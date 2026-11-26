@@ -70,7 +70,7 @@ describe('migration inventory', () => {
     // banking range, Arena 2C appended 0800-0802 after that, Arena 5 appended 0803–0804 for the
     // dual-lane (customer/agent) A6 financial authorization + external-ops, Arena 1 appended
     // 0805 (customer classes), PR #23 appended 0806 (durable inbound identity) and 0807
-    // (captured customer funding scope), PR #33 appended 0813 (Platform Funds vs. Bank Balance).
+    // (captured customer funding scope), this candidate adds 0809 (Agent submitter attribution), PR #33 appended 0813 (Platform Funds vs. Bank Balance).
     // Two independent candidates then extend the tail in timestamp order without renumbering:
     // the Monnify Banking journey (0900) and its governed return refunds (0901), then Arena 10's
     // settlement-report reconciliation (0910). The head is pinned exactly — a head-only allowance
@@ -104,18 +104,22 @@ describe('migration inventory', () => {
       name: 'CustomerTierDefaultClassMappings1785753600810',
     });
     expect(migrations.at(-8)).toMatchObject({
+      timestamp: '1785753600809',
+      name: 'AgentApplicationSubmitterAttribution1785753600809',
+    });
+    expect(migrations.at(-9)).toMatchObject({
       timestamp: '1785753600807',
       name: 'CaptureCustomerFundingScope1785753600807',
     });
-    expect(migrations.at(-9)).toMatchObject({
+    expect(migrations.at(-10)).toMatchObject({
       timestamp: '1785753600806',
       name: 'DurableInboundIdentity1785753600806',
     });
-    expect(migrations.at(-10)).toMatchObject({
+    expect(migrations.at(-11)).toMatchObject({
       timestamp: '1785753600805',
       name: 'CreateCustomerClasses1785753600805',
     });
-    expect(migrations.at(-11)).toMatchObject({
+    expect(migrations.at(-12)).toMatchObject({
       timestamp: '1785753600804',
       name: 'GeneralizeExternalOperationsForAgents1785753600804',
     });
@@ -190,6 +194,7 @@ describe('migration inventory', () => {
       ['1785753600805', 'CreateCustomerClasses1785753600805'],
       ['1785753600806', 'DurableInboundIdentity1785753600806'],
       ['1785753600807', 'CaptureCustomerFundingScope1785753600807'],
+      ['1785753600809', 'AgentApplicationSubmitterAttribution1785753600809'],
       ['1785753600810', 'CustomerTierDefaultClassMappings1785753600810'],
       ['1785753600811', 'LimitRuleUnlimited1785753600811'],
       ['1785753600812', 'CustomerRestrictionConfigurationReview1785753600812'],
@@ -212,7 +217,7 @@ describe('migration inventory', () => {
     // Arena 2C, two by Arena 5 (agent financial authorization + external-ops), the additive
     // fee-targeting migration contributed by PR #4 (0506), the Prembly credential-governance
     // migration (0507), the customer-class migration contributed by Arena 1 (0805), the durable
-    // inbound identity (0806), captured customer funding scope (0807), the tier-default
+    // inbound identity (0806), captured customer funding scope (0807), Agent submitter attribution (0809), the tier-default
     // configuration migrations (0810-0812), the platform-funds bank comparisons migration
     // contributed by PR #33 (0813), the Monnify Bank→Wallet journey (0900) and its governed
     // return refunds (0901), and the settlement-report reconciliation migration contributed by
@@ -231,6 +236,11 @@ describe('migration inventory', () => {
       timestamp: '1785753600805',
       name: 'CreateCustomerClasses1785753600805',
       file: '1785753600805-CreateCustomerClasses.ts',
+    });
+    expect(migrations).toContainEqual({
+      timestamp: '1785753600809',
+      name: 'AgentApplicationSubmitterAttribution1785753600809',
+      file: '1785753600809-AgentApplicationSubmitterAttribution.ts',
     });
     for (const [timestamp, name, file] of [
       [
@@ -267,7 +277,7 @@ describe('migration inventory', () => {
       name: 'SettlementReportReconciliation1785753600910',
       file: '1785753600910-SettlementReportReconciliation.ts',
     });
-    expect(migrations.length).toBe(178);
+    expect(migrations.length).toBe(179);
   });
 
   it('orders the adopted Arena 2 evidence migrations before the institutional chain', () => {

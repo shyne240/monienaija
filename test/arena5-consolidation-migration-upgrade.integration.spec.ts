@@ -25,7 +25,7 @@ import {
  *  2. upgrade from an Arena 2C database (chain applied through 0802) — the combined application must
  *     apply exactly 0506, 0507, 0606–0614 and then 0803–0807 on top of it, in order, and nothing else;
  *  3. a full fresh install plus idempotent replay, with the applied ledger compared identity-for-identity
- *     against the migration files on disk — 178 timestamp/name pairs, unique, head 1785753600910.
+ *     against the migration files on disk — 179 timestamp/name pairs, unique, head 1785753600910.
  *
  *  PR #33 appended the platform-funds bank comparisons migration (0813) after the historical sets were
  *  defined. It is part of the combined head and is never renumbered; the historical upgrade legs must
@@ -70,6 +70,7 @@ const PREMBLY_GOVERNANCE = 'PremblyKycCredentialGovernance1785753600507';
 
 // Arena 1 appended the customer-class model (0805). Published identity; never renumber.
 const ARENA1_ONLY = ['CreateCustomerClasses1785753600805'] as const;
+const AGENT_SUBMITTER = 'AgentApplicationSubmitterAttribution1785753600809';
 
 const HISTORY_IDENTITY = [
   'DurableInboundIdentity1785753600806',
@@ -126,7 +127,7 @@ async function appliedLedger(ds: DataSource): Promise<Array<{ timestamp: number;
 
 async function expectLedgerMatchesFilesystem(ds: DataSource): Promise<void> {
   const onDisk = filesystemMigrations();
-  expect(onDisk).toHaveLength(178);
+  expect(onDisk).toHaveLength(179);
   const applied = await appliedLedger(ds);
   expect(applied).toHaveLength(onDisk.length);
   expect(applied).toEqual([...onDisk].sort((a, b) => a.timestamp - b.timestamp));
@@ -142,11 +143,12 @@ async function migrationNames(ds: DataSource): Promise<string[]> {
 }
 
 describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
-  it('contains the 178 identities from both frozen predecessors and later migration additions', () => {
+  it('contains the 179 identities from both frozen predecessors and later migration additions', () => {
     // 152 common + 9 Arena 3D + 3 Arena 2C + 2 Arena 5 + 0506 + 0507 + 0805 + 0806 + 0807
-    // + 0810-0812 (tier defaults) + 0813 + 0900 + 0901 (Banking) + 0910 (reconciliation) = 178.
+    // + 0809 (Agent submitter attribution) + 0810-0812 (tier defaults) + 0813 + 0900 + 0901
+    // (Banking) + 0910 (reconciliation) = 179.
     const onDisk = filesystemMigrations();
-    expect(onDisk).toHaveLength(178);
+    expect(onDisk).toHaveLength(179);
     const names = onDisk.map((m) => m.name);
     for (const name of [
       FEE_TARGETING,
@@ -156,6 +158,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
       ...ARENA5_ONLY,
       ...ARENA1_ONLY,
       ...HISTORY_IDENTITY,
+      AGENT_SUBMITTER,
       ...TIER_DEFAULT_ONLY,
       ...PLATFORM_FUNDS,
       ...MONNIFY_ONLY,
@@ -200,6 +203,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
               ...ARENA5_ONLY,
               ...ARENA1_ONLY,
               ...HISTORY_IDENTITY,
+              AGENT_SUBMITTER,
               ...TIER_DEFAULT_ONLY,
               ...PLATFORM_FUNDS,
               ...MONNIFY_ONLY,
@@ -219,6 +223,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
         ...ARENA5_ONLY,
         ...ARENA1_ONLY,
         ...HISTORY_IDENTITY,
+        AGENT_SUBMITTER,
         ...TIER_DEFAULT_ONLY,
         ...PLATFORM_FUNDS,
         ...MONNIFY_ONLY,
@@ -237,6 +242,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
         ...ARENA5_ONLY,
         ...ARENA1_ONLY,
         ...HISTORY_IDENTITY,
+        AGENT_SUBMITTER,
         ...TIER_DEFAULT_ONLY,
         ...PLATFORM_FUNDS,
         ...MONNIFY_ONLY,
@@ -277,6 +283,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
               ...ARENA5_ONLY,
               ...ARENA1_ONLY,
               ...HISTORY_IDENTITY,
+              AGENT_SUBMITTER,
               ...TIER_DEFAULT_ONLY,
               ...PLATFORM_FUNDS,
               ...MONNIFY_ONLY,
@@ -296,6 +303,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
         ...ARENA5_ONLY,
         ...ARENA1_ONLY,
         ...HISTORY_IDENTITY,
+        AGENT_SUBMITTER,
         ...TIER_DEFAULT_ONLY,
         ...PLATFORM_FUNDS,
         ...MONNIFY_ONLY,
@@ -313,6 +321,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
         ...ARENA5_ONLY,
         ...ARENA1_ONLY,
         ...HISTORY_IDENTITY,
+        AGENT_SUBMITTER,
         ...TIER_DEFAULT_ONLY,
         ...PLATFORM_FUNDS,
         ...MONNIFY_ONLY,
@@ -334,12 +343,12 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
     }
   }, 180_000);
 
-  it('fresh install from an empty database applies the full 178-identity chain exactly once; replay applies nothing', async () => {
+  it('fresh install from an empty database applies the full 179-identity chain exactly once; replay applies nothing', async () => {
     const ds = await createEmptyIntegrationDataSource('ar5fresh');
     try {
       await ds.initialize();
       const executed = await ds.runMigrations({ transaction: 'all' });
-      expect(executed).toHaveLength(178);
+      expect(executed).toHaveLength(179);
       await expect(ds.showMigrations()).resolves.toBe(false);
       await expect(ds.runMigrations({ transaction: 'all' })).resolves.toEqual([]);
       await expectLedgerMatchesFilesystem(ds);
