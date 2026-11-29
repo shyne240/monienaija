@@ -15,11 +15,12 @@
  *
  *  - every published identity keeps its exact timestamp and class name (nothing is renumbered);
  *  - a **fresh install** applies the whole chain once, in timestamp order, and a replay is a no-op;
- *  - an **upgrade from the current integration schema** (175 identities, 0813 head) applies exactly
+ *  - an **upgrade from the current integration schema** (176 identities, 0813 head) applies exactly
  *    the three Banking/reconciliation identities;
- *  - an **upgrade from the pre-#50 integration schema** (172 identities, 0813 head) applies the
+ *  - an **upgrade from the pre-#50 integration schema** (173 identities, 0813 head) applies the
  *    three tier-default identities and then the three Banking/reconciliation identities, in
- *    timestamp order, without touching anything already recorded.
+ *    timestamp order, without touching anything already recorded. Both fixture counts include the
+ *    Agent submitter-attribution identity at 0809; neither fixture removes or renumbers it.
  *
  * No live provider, credential or money movement is involved: this suite only opens disposable
  * PostgreSQL databases and runs the real migration classes.
@@ -46,9 +47,9 @@ const COMBINED_HEAD = '1785753600910';
 const BANKING_AND_RECONCILIATION = [BANKING, RETURN_REFUNDS, RECONCILIATION] as const;
 const APPENDED = [...TIER_DEFAULTS, ...BANKING_AND_RECONCILIATION] as const;
 
-const INTEGRATION_SCHEMA_SIZE = 175;
-const LEGACY_INTEGRATION_SCHEMA_SIZE = 172;
-const COMBINED_SCHEMA_SIZE = 178;
+const INTEGRATION_SCHEMA_SIZE = 176;
+const LEGACY_INTEGRATION_SCHEMA_SIZE = 173;
+const COMBINED_SCHEMA_SIZE = 179;
 
 interface MigrationFile {
   timestamp: number;
@@ -111,7 +112,7 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
     expect(new Set(onDisk.map((migration) => migration.name)).size).toBe(onDisk.length);
   });
 
-  it('fresh install applies all 178 identities once, in order, ending at 0910; replay applies nothing', async () => {
+  it('fresh install applies all 179 identities once, in order, ending at 0910; replay applies nothing', async () => {
     const onDisk = filesystemMigrations();
     expect(onDisk).toHaveLength(COMBINED_SCHEMA_SIZE);
     const ds = await createEmptyIntegrationDataSource('bankreconfresh');
