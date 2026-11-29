@@ -43,6 +43,18 @@ export class A2WorkforceSessionService {
   private get authoritySource(): DataSource {
     return this.protectedAuthority?.dataSource ?? this.dataSource;
   }
+
+  /** Only this aggregate leaves the protected session store; no session rows or token data. */
+  async countActiveSessions(): Promise<number> {
+    return this.authoritySource
+      .getRepository(A2WorkforceSession)
+      .createQueryBuilder('session')
+      .where('session.status = :status AND session.expiresAt > CURRENT_TIMESTAMP', {
+        status: 'ACTIVE',
+      })
+      .getCount();
+  }
+
   async establish(
     e: A2WorkforceAssertionEvidenceV1,
     now = new Date(),
