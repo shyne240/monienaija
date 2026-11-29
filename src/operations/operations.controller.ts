@@ -20,6 +20,9 @@ interface AuthenticatedRequest {
   authorizationPrincipal?: AuthorizationPrincipal;
 }
 
+/** Audit `entity_id` is a uuid column; anything else is refused before it reaches PostgreSQL. */
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * V1-ADMIN-AUTHORIZATION-READ-SURFACE-01: `metrics`/`diagnostics`/`outbox` previously had NO
  * authorization check inside this controller at all — they relied entirely on
@@ -222,6 +225,21 @@ export class OperationsController {
         );
       entityType = 'LIMIT_PROFILE';
       entityId = limitProfileAuditEntityId(normalized);
+    }
+    // Measured defect (2026-11-29): a journal reference (e.g. `A11-CORRECTION-001`) sent as
+    // Entity ID reached PostgreSQL's uuid comparison and failed as an unhandled 500. `entity_id`
+    // is a uuid column, so a non-UUID value cannot match any row. Refusing it here — after the
+    // limit-profile translation above, which legitimately derives a UUID — names the field and
+    // the accepted shape instead of surfacing a storage error. UUID entity lookups and
+    // correlation identifiers (which are free text) are unaffected.
+    if (entityId !== undefined && entityId !== null && `${entityId}`.trim() !== '') {
+      const candidate = `${entityId}`.trim();
+      if (!UUID_PATTERN.test(candidate)) {
+        throw new BadRequestException(
+          'entityId must be a UUID resource identifier. Journal, statement and other business references are not entity IDs — search them under Correlation ID.',
+        );
+      }
+      entityId = candidate;
     }
     const policy = {
       resourceType: 'notification-provider-config-audit',
