@@ -53,10 +53,10 @@ credentials from `A11_DB_ADMIN_USER` / `A11_DB_ADMIN_PASSWORD` / `DB_NAME`, requ
 `A11_REVOKE_HELPER` (the workforce revoke route cannot carry a 96-character principal id in its
 path, so the helper calls `InstitutionWorkforceScopeService.revoke()` directly).
 
-| Run | Result |
-| --- | --- |
+| Run                                                     | Result                       |
+| ------------------------------------------------------- | ---------------------------- |
 | Before (fixes stashed, pre-fix bundle, ports 4600/4601) | **11/19 pass**, 1 server 5xx |
-| After (this head, ports 4500/4501) | **19/19 pass**, 0 server 5xx |
+| After (this head, ports 4500/4501)                      | **19/19 pass**, 0 server 5xx |
 
 After-run highlights: B denial `404` at ≈1.26 s with `data-comparison-id` absent and no A
 reference in the pane; four-click rapid selection never rendered B; a late A response was released
@@ -67,13 +67,13 @@ with the message above; UUID and correlation searches returned 200.
 
 ## Tests
 
-| Suite | Result |
-| --- | --- |
-| `apps/admin-web` (all) | 111 suites / **1134 pass** |
-| `a11-platform-funds-selection.test.tsx` | 4 pass |
-| `a11-audit-surfaces.test.tsx` | 10 pass — 7 fail on pre-fix sources |
-| `m2-audit-redesign.test.tsx` (retrofitted to UUID fixtures) | 11 pass |
-| `test/a11-audit-paging.integration.spec.ts` (real PostgreSQL) | 4 pass — reverting `.limit()` fails all 4 |
+| Suite                                                            | Result                                         |
+| ---------------------------------------------------------------- | ---------------------------------------------- |
+| `apps/admin-web` (all)                                           | 111 suites / **1134 pass**                     |
+| `a11-platform-funds-selection.test.tsx`                          | 4 pass                                         |
+| `a11-audit-surfaces.test.tsx`                                    | 10 pass — 7 fail on pre-fix sources            |
+| `m2-audit-redesign.test.tsx` (retrofitted to UUID fixtures)      | 11 pass                                        |
+| `test/a11-audit-paging.integration.spec.ts` (real PostgreSQL)    | 4 pass — reverting `.limit()` fails all 4      |
 | `test/a11-audit-entity-id.integration.spec.ts` (real PostgreSQL) | 5 pass — removing the controller check fails 1 |
 
 `tsc --noEmit` clean in both packages; ESLint and Prettier clean on every changed file.
