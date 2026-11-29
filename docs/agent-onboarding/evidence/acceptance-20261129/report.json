@@ -1,0 +1,289 @@
+{
+  "generatedAt": "2026-11-29T11:54:57.860Z",
+  "environment": {
+    "adminWeb": "http://127.0.0.1:5173",
+    "api": "http://127.0.0.1:3000/api/v1",
+    "browser": "Chromium (serverless build) via playwright-core",
+    "note": "Real Admin Web dev server → real API → disposable local PostgreSQL with synthetic data. No response is stubbed.",
+    "apiStartup": "API started with scripts/local-dev-api-server.js: release readiness reported as error (financial_dependencies_not_ready) and NOT bypassed; bound to 127.0.0.1 only.",
+    "database": "Disposable local PostgreSQL, fully migrated, synthetic accounts and synthetic Agent applications only.",
+    "productionGate": "dist/main.js was NOT used and was NOT modified; it still refuses to start until the release-readiness blockers clear."
+  },
+  "syntheticIdentifiers": {
+    "applicantReference": "ACC-AGT-3A9D8FE5",
+    "applicationId": "1e1944cd-61e3-4192-8276-c2a8d20e49d6",
+    "applicationReference": "AGENT-APP-98248472",
+    "agentId": "12e80711-26c9-4460-8e0a-1bf857b4cdbf",
+    "chosenClassId": "b9882f3e-dad0-4a75-8514-baa259b0a57c",
+    "chosenClassCode": "DEMO_ORDINARY_L1",
+    "bareClassId": "0a9a32a4-79d1-49a2-befa-00166cabb0b3",
+    "bareClassCode": "ACC_BARE_3A9D8FE5",
+    "switchedClassId": "632ac2c3-4b28-4874-812f-9a302e831699",
+    "switchedClassCode": "DEMO_NO_FUNDING_L1"
+  },
+  "steps": [
+    {
+      "step": "maker session",
+      "detail": "agent-network-manager@monienaija.local roles=AGENT_NETWORK_MANAGER scopes=16"
+    },
+    {
+      "step": "maker signed in",
+      "detail": "signed in as agent-network-manager@monienaija.local; Agent Network loaded"
+    },
+    {
+      "step": "no class preselected",
+      "detail": "class selector empty; provenance states: \"No class selected — choose the class this Agent will operate under. No default is applied.\""
+    },
+    {
+      "step": "class selection required",
+      "detail": "save refused without a class (notice visible=true); POST issued=false"
+    },
+    {
+      "step": "class explicitly selected",
+      "detail": "selected Demo Ordinary Agent (Level 1) (DEMO_ORDINARY_L1); provenance: \"Explicitly selected by you — Demo Ordinary Agent (Level 1) (DEMO_ORDINARY_L1). That class decides which services this Agent will be permitted to perform, and which fees, commissions and limits apply.\""
+    },
+    {
+      "step": "class requirements",
+      "detail": "2 class-declared requirement field(s) rendered and filled"
+    },
+    {
+      "step": "class-required evidence",
+      "detail": "1 declared evidence reference(s) supplied"
+    },
+    {
+      "step": "draft saved",
+      "detail": "draft created for ACC-AGT-3A9D8FE5"
+    },
+    {
+      "step": "draft persisted",
+      "detail": "AGENT-APP-98248472 status=DRAFT class=b9882f3e-dad0-4a75-8514-baa259b0a57c"
+    },
+    {
+      "step": "submitted for review",
+      "detail": "application AGENT-APP-98248472 status=SUBMITTED"
+    },
+    {
+      "step": "submission confirmed",
+      "detail": "status=SUBMITTED submittedAt=2026-11-29T11:54:25.464Z submittedBy=recorded"
+    },
+    {
+      "step": "submitter cannot approve explained",
+      "detail": "notice: \"You submitted this application, so you cannot approve it. Separation of duties requires a different operator holding review permission to decide it.\" — and no Approve button is offered on this row"
+    },
+    {
+      "step": "independent reviewer session",
+      "detail": "super-admin@monienaija.local — a different principal from the maker (5fb0c7f1 vs a5035123)"
+    },
+    {
+      "step": "self-approval refused",
+      "detail": "submitter's own POST /approve -> HTTP 403 (\"Separation of duties: the operator who submitted this application cannot approve it. A different operator holding agent.review_application must decide it.\"); application remains SUBMITTED"
+    },
+    {
+      "step": "independent checker approved the same application",
+      "detail": "different principal -> HTTP 200 status=APPROVED"
+    },
+    {
+      "step": "same operator, new session is still the same submitter",
+      "detail": "second session (distinct session id) /review -> HTTP 409 (Only SUBMITTED applications can be moved to UNDER_REVIEW)"
+    },
+    {
+      "step": "review",
+      "detail": "POST /review -> 200 status=UNDER_REVIEW"
+    },
+    {
+      "step": "approval",
+      "detail": "POST /approve -> 200 status=APPROVED"
+    },
+    {
+      "step": "approved awaiting activation",
+      "detail": "application AGENT-APP-98248472 is APPROVED and awaiting activation"
+    },
+    {
+      "step": "pre activation class and services",
+      "detail": "class: \"Demo Ordinary Agent (Level 1) (DEMO_ORDINARY_L1) — active\" | services: \"CASH_IN, CASH_OUT, CASH_TO_CASH, WALLET_TRANSFER, AGENT_FUNDING, AGENT_DEFUNDING\""
+    },
+    {
+      "step": "pre activation fees commissions limits",
+      "detail": "limits: \"DEMO_AGENT_CLASS_ORDINARY\tactive assignment\" | pricing: \"Product Fee Commission CASH_TO_WALLET ₦2.50 total ₦502.50 0.5% · PERCENTAGE no commission rule — nothing would accrue WALLET_TO_CASH no fee rule — charge undefined, not zero — resolved CASH_TO_CASH un\""
+    },
+    {
+      "step": "pre activation gaps",
+      "detail": "no configuration gaps for this class"
+    },
+    {
+      "step": "activated",
+      "detail": "application AGENT-APP-98248472 → Agent ACTIVE"
+    },
+    {
+      "step": "activation receipt",
+      "detail": "applicationStatus=APPROVED agentId=12e80711-26c9-4460-8e0a-1bf857b4cdbf agentStatus=ACTIVE linkedAgentStatus=PENDING"
+    },
+    {
+      "step": "activated agent class persisted",
+      "detail": "agents.agent_class_id = b9882f3e-dad0-4a75-8514-baa259b0a57c (the chosen class), governing services: AGENT_DEFUNDING,AGENT_FUNDING,CASH_IN,CASH_OUT,CASH_TO_CASH,WALLET_TRANSFER"
+    },
+    {
+      "step": "class history",
+      "detail": "entries=0 — this surface records class SWITCHES only, and no switch has occurred; the assignment came from activation, which is verified above through agents.agent_class_id"
+    },
+    {
+      "step": "activation audit trail",
+      "detail": "CREATED_PENDING(class b9882f3e) → RECEIVING_NUMBER_ALLOCATED → ACTIVATED(class b9882f3e)"
+    },
+    {
+      "step": "persisted class confirmed in the database",
+      "detail": "agents row: status=ACTIVE agent_class_id=b9882f3e-dad0-4a75-8514-baa259b0a57c"
+    },
+    {
+      "step": "pre-switch runtime baseline",
+      "detail": "class=DEMO_ORDINARY_L1 allowed=WALLET_TRANSFER,CASH_IN,CASH_OUT,CASH_TO_CASH,AGENT_FUNDING,AGENT_DEFUNDING CASH_TO_WALLET daily amount limit=5000000"
+    },
+    {
+      "step": "class switch impact preview",
+      "detail": "Impact preview (read-only): moving this Agent to DEMO_NO_FUNDING_L1.\nWould WITHDRAW: AGENT_FUNDING, AGENT_DEFUNDING\n\n2 services would be withdrawn from this Agent immediately (AGENT_FUNDING, AGENT_DEFUNDING). In-flight operations that have already passed authorization are not cancelled.\n\nNothing was written and no fina"
+    },
+    {
+      "step": "class switch applied",
+      "detail": "class=DEMO_NO_FUNDING_L1; allowed=WALLET_TRANSFER,CASH_IN,CASH_OUT,CASH_TO_CASH; CASH_TO_WALLET daily amount limit 5000000 → 1000000; audit=CLASS_SWITCHED actor=https://idp.example.com:local-admin-credential:b4729569b2fe18d5b01aa8c1a5035123"
+    },
+    {
+      "step": "audited class switch",
+      "detail": "DEMO_ORDINARY_L1 → DEMO_NO_FUNDING_L1; persisted version 2 → 3; audit actor=https://idp.example.com:local-admin-credential:b4729569b2fe18d5b01aa8c1a5035123 source=WORKFORCE_MANUAL"
+    },
+    {
+      "step": "post-switch runtime eligibility and limits",
+      "detail": "allowed=WALLET_TRANSFER,CASH_IN,CASH_OUT,CASH_TO_CASH; AGENT_FUNDING and AGENT_DEFUNDING denied; CASH_TO_WALLET DAILY_AMOUNT 5000000 → 1000000 minor units via AgentLimitViewService"
+    },
+    {
+      "step": "stale-version rejection",
+      "detail": "HTTP 409; earlier version 2 was refused; current class remains DEMO_NO_FUNDING_L1"
+    },
+    {
+      "step": "foreign-institution denial",
+      "detail": "Agent affiliated with DEMO-MMO-001; maker assigned only to DEMO-MFB-001; readiness and class switch both returned 404; temporary scope revoked"
+    },
+    {
+      "step": "bare class created",
+      "detail": "POST /agents/classes -> 201 ACC_BARE_3A9D8FE5"
+    },
+    {
+      "step": "bare class impact",
+      "detail": "canSwitch=true losses=3"
+    },
+    {
+      "step": "bare class application approved",
+      "detail": "POST /approve -> 200 status=APPROVED"
+    },
+    {
+      "step": "missing configuration what staff see",
+      "detail": "gaps rendered: \"Required configuration still missing NO_EFFECTIVE_LIMITS (LIMITS): No active limit profile is assigned to this class. Limit-governed operations cannot resolve a profile — this is NOT the same as unlimited. Missing configuration does not block activation. It do\""
+    },
+    {
+      "step": "missing configuration explained to staff",
+      "detail": "services \"CASH_IN\" | limits \"No active limit profile is assigned to this class. Limit-governed operations can\" | pricing \"Product Fee Commission CASH_TO_WALLET ₦2.50 total ₦502.50 0.5% · PERCENTAGE no commission rule — nothing would accrue\" | gaps 3 line(s)"
+    },
+    {
+      "step": "missing configuration confirmed in the database",
+      "detail": "limit assignments=0, class-scoped fee rules=0, class=ACC_BARE_3A9D8FE5 — the gaps describe genuine absence, not a failed read"
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "docs/agent-onboarding/evidence/acceptance-20261129/01-maker-signed-in.png",
+      "note": "signed in as agent-network-manager@monienaija.local; Agent Network loaded"
+    },
+    {
+      "file": "docs/agent-onboarding/evidence/acceptance-20261129/02-no-class-preselected.png",
+      "note": "class selector empty; provenance states: \"No class selected — choose the class this Agent will operate under. No default is applied.\""
+    },
+    {
+      "file": "docs/agent-onboarding/evidence/acceptance-20261129/03-class-selection-required.png",
+      "note": "save refused without a class (notice visible=true); POST issued=false"
+    },
+    {
+      "file": "docs/agent-onboarding/evidence/acceptance-20261129/04-class-explicitly-selected.png",
+      "note": "selected Demo Ordinary Agent (Level 1) (DEMO_ORDINARY_L1); provenance: \"Explicitly selected by you — Demo Ordinary Agent (Level 1) (DEMO_ORDINARY_L1). That class decides which services this Agent will be permitted to perform, and which fees, commissions and limits apply.\""
+    },
+    {
+      "file": "docs/agent-onboarding/evidence/acceptance-20261129/05-class-requirements.png",
+      "note": "2 class-declared requirement field(s) rendered and filled"
+    },
+    {
+      "file": "docs/agent-onboarding/evidence/acceptance-20261129/06-draft-saved.png",
+      "note": "draft created for ACC-AGT-3A9D8FE5"
+    },
+    {
+      "file": "docs/agent-onboarding/evidence/acceptance-20261129/07-submitted-for-review.png",
+      "note": "application AGENT-APP-98248472 status=SUBMITTED"
+    },
+    {
+      "file": "docs/agent-onboarding/evidence/acceptance-20261129/08-submitter-cannot-approve-explained.png",
+      "note": "notice: \"You submitted this application, so you cannot approve it. Separation of duties requires a different operator holding review permission to decide it.\" — and no Approve button is offered on this row"
+    },
+    {
+      "file": "docs/agent-onboarding/evidence/acceptance-20261129/09-approved-awaiting-activation.png",
+      "note": "application AGENT-APP-98248472 is APPROVED and awaiting activation"
+    },
+    {
+      "file": "docs/agent-onboarding/evidence/acceptance-20261129/10-pre-activation-class-and-services.png",
+      "note": "class: \"Demo Ordinary Agent (Level 1) (DEMO_ORDINARY_L1) — active\" | services: \"CASH_IN, CASH_OUT, CASH_TO_CASH, WALLET_TRANSFER, AGENT_FUNDING, AGENT_DEFUNDING\""
+    },
+    {
+      "file": "docs/agent-onboarding/evidence/acceptance-20261129/11-pre-activation-fees-commissions-limits.png",
+      "note": "limits: \"DEMO_AGENT_CLASS_ORDINARY\tactive assignment\" | pricing: \"Product Fee Commission CASH_TO_WALLET ₦2.50 total ₦502.50 0.5% · PERCENTAGE no commission rule — nothing would accrue WALLET_TO_CASH no fee rule — charge undefined, not zero — resolved CASH_TO_CASH un\""
+    },
+    {
+      "file": "docs/agent-onboarding/evidence/acceptance-20261129/12-pre-activation-gaps.png",
+      "note": "no configuration gaps for this class"
+    },
+    {
+      "file": "docs/agent-onboarding/evidence/acceptance-20261129/13-activated.png",
+      "note": "application AGENT-APP-98248472 → Agent ACTIVE"
+    },
+    {
+      "file": "docs/agent-onboarding/evidence/acceptance-20261129/14-activated-agent-class-persisted.png",
+      "note": "agents.agent_class_id = b9882f3e-dad0-4a75-8514-baa259b0a57c (the chosen class), governing services: AGENT_DEFUNDING,AGENT_FUNDING,CASH_IN,CASH_OUT,CASH_TO_CASH,WALLET_TRANSFER"
+    },
+    {
+      "file": "docs/agent-onboarding/evidence/acceptance-20261129/15-class-switch-impact-preview.png",
+      "note": "Impact preview (read-only): moving this Agent to DEMO_NO_FUNDING_L1.\nWould WITHDRAW: AGENT_FUNDING, AGENT_DEFUNDING\n\n2 services would be withdrawn from this Agent immediately (AGENT_FUNDING, AGENT_DEFUNDING). In-flight operations that have already passed authorization are not cancelled.\n\nNothing was written and no fina"
+    },
+    {
+      "file": "docs/agent-onboarding/evidence/acceptance-20261129/16-class-switch-applied.png",
+      "note": "class=DEMO_NO_FUNDING_L1; allowed=WALLET_TRANSFER,CASH_IN,CASH_OUT,CASH_TO_CASH; CASH_TO_WALLET daily amount limit 5000000 → 1000000; audit=CLASS_SWITCHED actor=https://idp.example.com:local-admin-credential:b4729569b2fe18d5b01aa8c1a5035123"
+    },
+    {
+      "file": "docs/agent-onboarding/evidence/acceptance-20261129/17-missing-configuration-what-staff-see.png",
+      "note": "gaps rendered: \"Required configuration still missing NO_EFFECTIVE_LIMITS (LIMITS): No active limit profile is assigned to this class. Limit-governed operations cannot resolve a profile — this is NOT the same as unlimited. Missing configuration does not block activation. It do\""
+    }
+  ],
+  "findings": [],
+  "classLifecycle": {
+    "previousClassCode": "DEMO_ORDINARY_L1",
+    "currentClassCode": "DEMO_NO_FUNDING_L1",
+    "initialVersion": 2,
+    "finalVersion": 3,
+    "auditAction": "CLASS_SWITCHED",
+    "auditActor": "https://idp.example.com:local-admin-credential:b4729569b2fe18d5b01aa8c1a5035123",
+    "allowedServicesAfterSwitch": [
+      "WALLET_TRANSFER",
+      "CASH_IN",
+      "CASH_OUT",
+      "CASH_TO_CASH"
+    ],
+    "cashToWalletDailyAmountLimitMinorBefore": "5000000",
+    "cashToWalletDailyAmountLimitMinorAfter": "1000000",
+    "staleVersionHttpStatus": 409,
+    "foreignInstitutionReadHttpStatus": 404,
+    "foreignInstitutionSwitchHttpStatus": 404,
+    "temporaryWorkforceScopeRevoked": true
+  },
+  "separationOfDuties": {
+    "applicationId": "f70642ac-d74c-4568-9ab0-0fe46412340d",
+    "selfApproveHttpStatus": 403,
+    "selfApproveMessage": "Separation of duties: the operator who submitted this application cannot approve it. A different operator holding agent.review_application must decide it.",
+    "stateAfterRefusedSelfApproval": "SUBMITTED",
+    "independentCheckerApprovalStatus": 200,
+    "independentCheckerResultingState": "APPROVED"
+  }
+}

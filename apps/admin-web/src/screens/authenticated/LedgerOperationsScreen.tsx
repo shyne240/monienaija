@@ -14,10 +14,7 @@ import {
   type LedgerJournalSummary,
   type ReversalEligibility,
 } from '../../services/finance-operations-api';
-import {
-  resolveTransactionHistoryLink,
-  transactionHistoryLink,
-} from './transaction-history-link';
+import { resolveTransactionHistoryLink, transactionHistoryLink } from './transaction-history-link';
 
 interface LedgerAccount {
   id: string;
@@ -267,6 +264,17 @@ const LedgerWorkspace: React.FC<{
     !principal?.readOnlyPrincipal &&
     (principal?.roles.includes('FINANCE_CONTROLLER') === true || hasFn('privileged:execute'));
 
+  // POSTED is not sufficient: a settled external transfer (or a journal with an inverse)
+  // is still POSTED. Never offer a write until the scoped eligibility read agrees.
+  const actionable =
+    eligibility?.eligible === true &&
+    eligibility.journalId === journal?.id &&
+    (isController
+      ? eligibility.permissions.canExecute && eligibility.nextAction === 'EXECUTE_REVERSAL'
+      : isPreparer &&
+        eligibility.permissions.canRequest &&
+        eligibility.nextAction === 'REQUEST_REVERSAL');
+
   const canViewTransactionHistory = hasFn('transaction.view');
   const transactionHistoryResolution = journalDetail
     ? resolveTransactionHistoryLink(journalDetail.source, journalDetail)
@@ -377,10 +385,14 @@ const LedgerWorkspace: React.FC<{
       setJournalDetailError(
         `Institution attribution and source link unavailable: ${
           ((detail as PromiseRejectedResult).reason as any)?.message ??
-            'Finance operations service unavailable.'
+          'Finance operations service unavailable.'
         }`,
       );
-    if (eligible.status === 'fulfilled' && validEligibility(eligible.value))
+    if (
+      eligible.status === 'fulfilled' &&
+      validEligibility(eligible.value) &&
+      eligible.value.journalId === id
+    )
       setEligibility(eligible.value);
     else
       setJournalDetailError(
@@ -388,9 +400,16 @@ const LedgerWorkspace: React.FC<{
           current ||
           `Reversal eligibility unavailable: ${
             ((eligible as PromiseRejectedResult).reason as any)?.message ??
-              'Finance operations service unavailable.'
+            'Finance operations service unavailable.'
           }`,
       );
+  };
+
+  const refreshContext = (id: string) => {
+    setEligibility(null);
+    setJournalDetail(null);
+    setJournalDetailError('');
+    return loadJournalContext(id, ++detailGeneration.current, generations.current.journal);
   };
 
   const handleSearchJournal = async (e: React.FormEvent) => {
@@ -440,7 +459,8 @@ const LedgerWorkspace: React.FC<{
   };
 
   const handleLoadApproval = () => {
-    if (!eligibility?.approval || !eligibility.permissions.canExecute) return;
+    if (!actionable || !eligibility?.approval || eligibility.nextAction !== 'EXECUTE_REVERSAL')
+      return;
     if (reversalLoading || confirmReversal || confirmClearDraft) return;
     setReversalApprovalId(eligibility.approval.approvalId);
     setReversalReason(eligibility.approval.reason);
@@ -467,6 +487,7 @@ const LedgerWorkspace: React.FC<{
       if (request !== generations.current.journal) return;
       if (!validJournal(refreshed, id)) throw new Error('Journal refresh returned invalid data.');
       setJournal(refreshed);
+      void refreshContext(id);
       setReviewedJournalReads((current) => ({ ...current, [id]: true }));
     } catch (err: any) {
       if (request === generations.current.journal) {
@@ -485,6 +506,7 @@ const LedgerWorkspace: React.FC<{
       reversalLoading ||
       reversalLock.current ||
       !confirmReversal ||
+      !actionable ||
       reversalReviews[journal.id] ||
       (!isPreparer && !isController)
     )
@@ -551,7 +573,8 @@ const LedgerWorkspace: React.FC<{
         setReversalReason('');
         setReversalApprovalId('');
 
-        // Reload journal to view status changes
+        void refreshContext(journalId);
+        // Re-read the original; its POSTED state alone cannot confirm eligibility.
         try {
           const res = await ApiClient.get<Journal>(
             `/ledger/journals/${encodeURIComponent(journalId)}`,
@@ -603,12 +626,18 @@ const LedgerWorkspace: React.FC<{
           `Reversal maker request created (request ID ${request.approvalId}). Awaiting independent FINANCE_CONTROLLER approval.`,
         );
         setReversalReason('');
+        void refreshContext(journalId);
       } else {
         throw new Error('Unauthorized operational action.');
       }
     } catch (err: any) {
       if (generation === generations.current.reversal) {
         setReviewedJournalReads((current) => ({ ...current, [journalId]: false }));
+        if ([400, 403, 404, 409, 422].includes(err?.status)) {
+          setReversalError(`Reversal action refused: ${err.message}`);
+          void refreshContext(journalId);
+          return;
+        }
         setReversalReviews((current) => ({ ...current, [journalId]: 'uncertain' }));
         setReversalError(
           `Reversal outcome not confirmed. Check the journal and approval/audit records before retrying. ${err?.message || 'Service unavailable.'}`,
@@ -782,9 +811,7 @@ const LedgerWorkspace: React.FC<{
                       <tr key={record.id} style={styles.tableRow}>
                         <td style={styles.td}>
                           <code>{record.reference || record.id}</code>
-                          {record.reference && (
-                            <div style={styles.recordSubId}>{record.id}</div>
-                          )}
+                          {record.reference && <div style={styles.recordSubId}>{record.id}</div>}
                         </td>
                         <td style={styles.td}>
                           {record.institution
@@ -1056,7 +1083,8 @@ const LedgerWorkspace: React.FC<{
                       : 'Attribution unavailable'}
                 </p>
                 <p style={styles.metaItem}>
-                  <strong>Source transaction:</strong> {describeSource(journalDetail?.source ?? null)}
+                  <strong>Source transaction:</strong>{' '}
+                  {describeSource(journalDetail?.source ?? null)}
                 </p>
                 <p style={styles.metaItem}>
                   <strong>Reversal state:</strong>{' '}
@@ -1142,27 +1170,17 @@ const LedgerWorkspace: React.FC<{
                       <p style={styles.recordSubId}>
                         Requested reason: {eligibility.approval.reason}
                       </p>
-                      <button
-                        type="button"
-                        data-testid="load-approval"
-                        className="mn-ledger__detail-button"
-                        disabled={
-                          !eligibility.permissions.canExecute ||
-                          reversalLoading ||
-                          confirmReversal ||
-                          confirmClearDraft
-                        }
-                        title={
-                          eligibility.permissions.canExecute
-                            ? 'Copy the approval id and its exact reason into the reversal form'
-                            : 'Your principal cannot execute reversals; no approval can be loaded.'
-                        }
-                        onClick={handleLoadApproval}
-                      >
-                        {eligibility.permissions.canExecute
-                          ? 'Load approval into reversal form'
-                          : 'Execution requires CHECKER entitlement'}
-                      </button>
+                      {actionable && eligibility.nextAction === 'EXECUTE_REVERSAL' && (
+                        <button
+                          type="button"
+                          data-testid="load-approval"
+                          className="mn-ledger__detail-button"
+                          disabled={reversalLoading || confirmReversal || confirmClearDraft}
+                          onClick={handleLoadApproval}
+                        >
+                          Load approval into reversal form
+                        </button>
+                      )}
                     </div>
                   )}
                   <p style={styles.recordSubId}>
@@ -1234,7 +1252,8 @@ const LedgerWorkspace: React.FC<{
                   This journal is itself a reversal and cannot be reversed here.
                 </div>
               )}
-              {journal.status === 'POSTED' &&
+              {actionable &&
+                journal.status === 'POSTED' &&
                 !journal.reversalOfJournalId &&
                 (isPreparer || isController) && (
                   <div style={styles.reversalBlock}>

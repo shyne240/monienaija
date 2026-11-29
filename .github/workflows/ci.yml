@@ -212,7 +212,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y postgresql
       - name: Run the isolated PostgreSQL suites against a disposable cluster
         env:
-          NODE_OPTIONS: --require ./test/support/mission-25c-network-guard.cjs
+          NODE_OPTIONS: --max-old-space-size=3072 --require ./test/support/mission-25c-network-guard.cjs
           NOTIFICATION_WORKER_ENABLED: 'false'
           CASH_TO_CASH_EXPIRY_WORKER_ENABLED: 'false'
         run: npm run test:pg:isolated-kyc:ci

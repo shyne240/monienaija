@@ -1,6 +1,10 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
+import {
+  PROVIDER_RECOVERY_REASON,
+  requiresProviderRecovery,
+} from '../ledger/provider-settlement-reversal';
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
 import { BankingReadinessService } from '../banking/banking-readiness.service';
 import { InstitutionWorkforceScopeService } from '../institution/institution-workforce-scope.service';
@@ -499,6 +503,15 @@ export class FinanceOperationsService {
         code: 'JOURNAL_NOT_POSTED',
         message: 'The journal is not in a posted state.',
         action: 'Investigate the journal lifecycle; do not attempt a reversal.',
+      });
+    } else if (await requiresProviderRecovery(this.dataSource, id)) {
+      eligible = false;
+      reasonCode = 'PROVIDER_RECOVERY_REQUIRED';
+      reason = PROVIDER_RECOVERY_REASON;
+      blockers.push({
+        code: reasonCode,
+        message: reason,
+        action: 'Use governed provider recovery.',
       });
     } else if (approval?.status === 'REQUESTED') {
       eligible = true;

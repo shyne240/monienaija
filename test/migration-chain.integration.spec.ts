@@ -405,6 +405,7 @@ describe('institution 0400 historical upgrade (real PostgreSQL)', () => {
         'CreateCustomerClasses1785753600805',
         'DurableInboundIdentity1785753600806',
         'CaptureCustomerFundingScope1785753600807',
+        'AgentApplicationSubmitterAttribution1785753600809',
         'CustomerTierDefaultClassMappings1785753600810',
         'LimitRuleUnlimited1785753600811',
         'CustomerRestrictionConfigurationReview1785753600812',
