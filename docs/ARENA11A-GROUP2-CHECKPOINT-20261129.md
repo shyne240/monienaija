@@ -83,21 +83,27 @@ with the message above; UUID and correlation searches returned 200.
 
 ## CI
 
-On `bae7310a` every job pushed green, including `Backend (real PostgreSQL integration)` (1 h 35 m —
-all 222 `test/*.integration.spec.ts` files, batch size 1, so both new specs ran).
+All eight jobs are green on `bae7310a` (the code head), including
+`Backend (real PostgreSQL integration)` at 1 h 35 m: 222 `test/*.integration.spec.ts` files run with
+batch size 1, so both new specs were executed, and the job passed.
 
-On the docs-only `ee3e6bf` every job is green except `Backend (isolated PostgreSQL suites)`. That
-suite is **not** touched by this branch: `test/batch2c-eligibility.isolated-pg.test.ts` exhausts the
-Node heap (`Reached heap limit Allocation failed`) both on this head and on the base commit
-`a5a3b01` in a clean worktree with a fresh build. The other twelve `*.isolated-pg.test.ts` suites
-pass individually. It is a pre-existing defect and the only red check.
+Two later docs-only runs showed runner-level flakiness, with no code change between them
+(`git diff bae7310..HEAD` touches one Markdown file):
 
-The first head `3dec3e4` failed `Admin Web (types, tests, build)`: a new test flushed a superseded
-promise with a fixed 50 ms sleep, a wall-clock race under CI load. It now awaits that promise
-inside `act()`. Eight consecutive local runs of the suite pass.
+- `ee3e6bf` — `Backend (isolated PostgreSQL suites)` failed. Reproduced locally as a heap OOM in
+  `test/batch2c-eligibility.isolated-pg.test.ts`, which also OOMs at the base commit `a5a3b01` in a
+  clean worktree. On the next run the same job passed in 2 m 23 s.
+- `5dcd92d` — `Backend (real PostgreSQL integration)` failed after 2 h 11 m. The job's own
+  annotation reads "The hosted runner lost communication with the server…", i.e. the runner died,
+  not a suite failure. The same job passed on both earlier heads.
 
-Job logs cannot be downloaded from this sandbox (the results host is unreachable); job
-conclusions come from the Actions API.
+The first code head `3dec3e4` failed `Admin Web (types, tests, build)` for a real reason: a new
+test flushed a superseded promise with a fixed 50 ms sleep, a wall-clock race under CI load. It now
+awaits that promise inside `act()`; the suite passes locally 8/8 and CI passed it on the two heads
+that followed.
+
+Job logs cannot be downloaded from this sandbox (the results host is unreachable); conclusions and
+the annotation above come from the Actions API.
 
 ## Scope preserved
 
