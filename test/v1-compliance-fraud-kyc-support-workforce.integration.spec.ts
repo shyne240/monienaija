@@ -229,6 +229,70 @@ describe('V1 Compliance, Fraud, KYC Review, and Support Workforce Integration (r
     await fixture.grantWorkforceScope(instB.id, fraudB.principalId);
     await fixture.grantWorkforceScope(instA.id, supportA.principalId);
 
+    // Standalone creation is not limited to customers who already have a case. Look up the
+    // displayed reference, not contact data. Scope comes from the session, never the browser.
+    for (const [scope, token] of [
+      ['FRAUD', fraudA.token],
+      ['COMPLIANCE', instReviewerA.token],
+    ]) {
+      const options = `/api/v1/internal/compliance-cases/customer-options?scope=${scope}`;
+      const allowed = await request(app.getHttpServer())
+        .get(`${options}&search=cust-`)
+        .set(auth(token!))
+        .expect(200);
+      expect(allowed.body).toEqual({
+        items: [{ id: customerA, reference: expect.stringMatching(/^cust-alpha-/) }],
+        hasMore: false,
+      });
+      await request(app.getHttpServer())
+        .get(`${options}&search=${customerB}&institutionId=${instB.id}`)
+        .set(auth(token!))
+        .expect(200, { items: [], hasMore: false });
+      await request(app.getHttpServer())
+        .post(`/api/v1/customers/${customerB}/compliance-cases`)
+        .set(auth(token!))
+        .send({
+          caseNumber: 'cross-scope-denied',
+          category: scope === 'FRAUD' ? 'FRAUD' : 'AML',
+          severity: 'HIGH',
+        })
+        .expect(404);
+    }
+    const agents = '/api/v1/internal/support/agent-options';
+    const eligibleAgent = await request(app.getHttpServer())
+      .get(`${agents}?search=${agentA}`)
+      .set(auth(supportA.token))
+      .expect(200);
+    expect(eligibleAgent.body).toEqual({
+      items: [{ id: agentA, reference: expect.any(String) }],
+      hasMore: false,
+    });
+    await request(app.getHttpServer())
+      .get(`${agents}?search=${agentB}`)
+      .set(auth(supportA.token))
+      .expect(200, { items: [], hasMore: false });
+    await request(app.getHttpServer())
+      .get(`${agents}?search=${agentA}`)
+      .set(auth(fraudA.token))
+      .expect(403);
+    for (const [targetCustomerId, targetAgentId] of [
+      [customerA, agentB],
+      [customerB, agentA],
+    ]) {
+      await request(app.getHttpServer())
+        .post('/api/v1/internal/support/tickets')
+        .set(auth(supportA.token))
+        .send({
+          subject: 'Mixed-scope targets',
+          category: 'PROFILE',
+          description: 'Should not exist',
+          priority: 'LOW',
+          targetCustomerId,
+          targetAgentId,
+        })
+        .expect(404);
+    }
+
     // Seed non-FRAUD cases via platform SUPER_ADMIN and FRAUD cases via institution-scoped RISK_FRAUD
     const createCaseA = await request(app.getHttpServer())
       .post(`/api/v1/customers/${customerA}/compliance-cases`)
@@ -421,6 +485,27 @@ describe('V1 Compliance, Fraud, KYC Review, and Support Workforce Integration (r
       .get(`/api/v1/internal/support/tickets/${createAgentTicketBBySuper.body.id}`)
       .set(auth(supportA.token));
     expect(crossInstTicketGet.status).toBe(404);
+  });
+
+  it('bounds create lookup results and searches only displayed references or an exact UUID', async () => {
+    const { token } = await seedRolePrincipal('RISK_FRAUD');
+    await dataSource.query(`INSERT INTO customers (reference, customer_type,status,kyc_level,kyc_status,is_synthetic)
+      SELECT 'bounded-' || n, 'INDIVIDUAL','DRAFT','NONE','NOT_STARTED', true FROM generate_series(1,22) n`);
+    await dataSource.query(`INSERT INTO customers (reference,customer_type,status,kyc_level,kyc_status,is_synthetic)
+      VALUES ('mn-8000123456','INDIVIDUAL','DRAFT','NONE','NOT_STARTED',true)`);
+    const lookup = (search: string) =>
+      request(app.getHttpServer())
+        .get('/api/v1/internal/compliance-cases/customer-options')
+        .query({ scope: 'FRAUD', search })
+        .set(auth(token));
+    const bounded = await lookup('bounded-').expect(200).expect('Cache-Control', 'no-store');
+    expect(bounded.body.items).toHaveLength(20);
+    expect(bounded.body.hasMore).toBe(true);
+    const masked = await lookup('3456').expect(200);
+    expect(masked.body.items).toEqual([{ id: expect.any(String), reference: 'mn-••••3456' }]);
+    for (const term of ['mn-800012', '%%', '__'])
+      await lookup(term).expect(200, { items: [], hasMore: false });
+    await lookup('a').expect(400);
   });
 
   it('enforces strict non-FRAUD vs FRAUD case boundaries and restricted-role sensitive evidence redaction', async () => {

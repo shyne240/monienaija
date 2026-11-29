@@ -12,6 +12,7 @@ import {
   validCustomerCase,
   validQueueComplianceCase,
 } from '../../utils/compliance-case';
+import { ServicingTargetPicker, contextualTarget } from '../../components/ServicingTargetPicker';
 import { ComplianceCaseDrawer } from '../../components/ComplianceCaseDrawer';
 
 interface ComplianceScreenProps {
@@ -190,17 +191,21 @@ const ComplianceWorkspace: React.FC<
   const canLoadTierReviewQueue =
     mode === 'kyc' && hasFn('kyc.review') && principal?.assuranceLevel === 'MFA';
   const availableKycStatuses = [
-    ...(hasFn('kyc.review') ? ['NOT_STARTED', 'PENDING'] : []),
+    ...(hasFn('kyc.review') ? ['PENDING'] : []),
     ...(hasFn('kyc.approve') ? ['APPROVED'] : []),
     ...(hasFn('kyc.reject') ? ['REJECTED'] : []),
   ];
-  const canSubmitKyc = availableKycStatuses.length > 0 && !principal?.readOnlyPrincipal;
+  const canSubmitKyc =
+    availableKycStatuses.length > 0 &&
+    principal?.assuranceLevel === 'MFA' &&
+    !principal.readOnlyPrincipal;
   const canManageCases = hasFn('compliance.manage_case');
-  const canMutateCases = canManageCases && !principal?.readOnlyPrincipal;
+  const [canExecuteQueue, setCanExecuteQueue] = useState(!liveWorkspace);
+  const canMutateCases = canManageCases && canExecuteQueue && !principal?.readOnlyPrincipal;
   const canAccess =
     mode === 'cases' ? canManageCases : canViewKyc || availableKycStatuses.length > 0;
   const canUseOperationalKycWorkspace =
-    mode === 'kyc' && canAccess && principal?.assuranceLevel === 'MFA';
+    mode === 'kyc' && canViewKyc && principal?.assuranceLevel === 'MFA';
   // Verifying an identity is a customer-consented provider call, so it needs the same MFA-bound
   // review authority as the workspace itself and must be refused for a read-only principal.
   const canVerifyIdentity = canUseOperationalKycWorkspace && !principal?.readOnlyPrincipal;
@@ -266,7 +271,7 @@ const ComplianceWorkspace: React.FC<
 
   // Create Case state
   const [showCreateCase, setShowCreateCase] = useState(false);
-  const [newCaseCustomerId, setNewCaseCustomerId] = useState(initialCustomerId || '');
+  const [caseTarget, setCaseTarget] = useState(() => contextualTarget(initialCustomerId));
   const [newCaseNumber, setNewCaseNumber] = useState('');
   const [newCaseCategory, setNewCaseCategory] = useState('AML');
   const [newCaseSeverity, setNewCaseSeverity] = useState('HIGH');
@@ -284,8 +289,9 @@ const ComplianceWorkspace: React.FC<
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [searched, setSearched] = useState(false);
-  const [kycLevel, setKycLevel] = useState('LEVEL_1');
-  const [kycStatus, setKycStatus] = useState('APPROVED');
+  const defaultStatus = availableKycStatuses[0] ?? '';
+  const [kycLevel, setKycLevel] = useState(defaultStatus === 'APPROVED' ? 'LEVEL_1' : 'NONE');
+  const [kycStatus, setKycStatus] = useState(defaultStatus);
   const [kycReason, setKycReason] = useState('');
   const [assessMsg, setAssessMsg] = useState('');
   const [assessErr, setAssessErr] = useState('');
@@ -341,24 +347,34 @@ const ComplianceWorkspace: React.FC<
     return () => window.removeEventListener('beforeunload', warn);
   }, [complianceGuard]);
 
-  useEffect(() => {
-    if (availableKycStatuses.length > 0 && !availableKycStatuses.includes(kycStatus)) {
-      const fallback = availableKycStatuses.includes('APPROVED')
-        ? 'APPROVED'
-        : availableKycStatuses.includes('PENDING')
-          ? 'PENDING'
-          : availableKycStatuses[0];
-      setKycStatus(fallback);
-      if (fallback === 'PENDING' || fallback === 'REJECTED') {
-        setKycLevel('NONE');
-      }
-    }
-  }, [availableKycStatuses.join('|'), kycStatus]);
+  // Bind the affordance to this customer's dossier, not the last successful lookup. A
+  // write-only grant retains its independent-review workflow; it must never trigger a dossier read.
+  const decisions =
+    kycDossier?.customer?.id === customerId.trim().toLowerCase()
+      ? kycDossier.supportedDecisions
+      : null;
+  const eligibleLevel =
+    decisions?.canApprove === true &&
+    decisions?.approvalEligibleNow === true &&
+    ['LEVEL_1', 'LEVEL_2', 'LEVEL_3'].includes(decisions.approvalEligibleLevel)
+      ? (decisions.approvalEligibleLevel as string)
+      : null;
+  const approvalUnavailable = canViewKyc && (kycDossierLoading || !eligibleLevel);
+  const requestedLevel =
+    kycStatus === 'APPROVED' ? (canViewKyc ? (eligibleLevel ?? 'NONE') : kycLevel) : 'NONE';
+  const approvalHint = !canViewKyc
+    ? 'This session cannot read the dossier. Review evidence through an authorized source before requesting approval.'
+    : approvalUnavailable
+      ? `Approval unavailable: ${decisions?.approvalBlockedReason || 'load the evidence dossier for this customer to verify eligibility.'}`
+      : `Eligible tier: ${eligibleLevel}. The server rechecks current policy and trusted evidence on confirmation.`;
 
   const loadCustomerKycDossier = async (targetCustomerId: string) => {
     const id = targetCustomerId.trim();
     if (!canUseOperationalKycWorkspace || !CUSTOMER_UUID.test(id)) return;
     const gen = ++dossierGeneration.current;
+    setKycDossier(null);
+    setConsentNotice(null);
+    setConsentConfirmed(false);
     setKycDossierLoading(true);
     setKycDossierError('');
     try {
@@ -366,10 +382,10 @@ const ComplianceWorkspace: React.FC<
         ApiClient.get(`/internal/kyc/review-workspace/customers/${encodeURIComponent(id)}`),
       );
       if (gen !== dossierGeneration.current) return;
-      if (response && typeof response === 'object' && response.customer?.id === id) {
-        setKycDossier(response);
-        setConsentNotice(response.consentNotice ?? null);
-      }
+      if (response?.customer?.id !== id.toLowerCase())
+        throw new Error('Unverified customer dossier.');
+      setKycDossier(response);
+      setConsentNotice(response.consentNotice ?? null);
     } catch (err: any) {
       if (gen === dossierGeneration.current) {
         setKycDossierError(err?.message || 'Unable to load extended KYC review dossier.');
@@ -466,6 +482,8 @@ const ComplianceWorkspace: React.FC<
     }
   };
 
+  // A mutation refreshes the applied search, not text the operator has not submitted.
+  const appliedCaseSearch = useRef('');
   const loadComplianceCaseQueue = async (
     overrides?: Partial<{
       status: string;
@@ -480,11 +498,13 @@ const ComplianceWorkspace: React.FC<
     const gen = ++caseQueueGeneration.current;
     setQueueCasesLoading(true);
     setQueueCasesError('');
+    setQueueCounts(null);
     const st = overrides?.status ?? queueStatusFilter;
     const sev = overrides?.severity ?? queueSeverityFilter;
     const cat = overrides?.category ?? queueCategoryFilter;
     const asgn = overrides?.assignedTo ?? queueAssignedFilter;
     const srch = overrides?.search ?? queueSearch;
+    appliedCaseSearch.current = srch;
     const pg = overrides?.page ?? queuePage;
     try {
       const qs = new URLSearchParams({
@@ -504,11 +524,13 @@ const ComplianceWorkspace: React.FC<
       if (res && Array.isArray(res.items) && res.items.every(validQueueComplianceCase)) {
         setQueueCases(res.items.filter((r: CustomerComplianceCaseRow) => r.category !== 'FRAUD'));
         setQueueCounts(res.counts ?? null);
+        setCanExecuteQueue(res.capabilities?.canExecute === true);
         setQueueTotalPages(Math.max(1, Number(res.pagination?.totalPages ?? 1)));
         setQueueCasesLoaded(true);
-      }
+      } else throw new Error('Case queue returned an invalid response.');
     } catch (err: any) {
       if (gen === caseQueueGeneration.current) {
+        setCanExecuteQueue(false);
         setQueueCasesError(err?.message || 'Compliance case queue is unavailable.');
       }
     } finally {
@@ -529,6 +551,8 @@ const ComplianceWorkspace: React.FC<
     setError('');
     setSearched(false);
     setKyc(null);
+    dossierGeneration.current += 1;
+    setKycDossierLoading(false);
     setKycDossier(null);
     setKycDossierError('');
     setCases([]);
@@ -618,7 +642,7 @@ const ComplianceWorkspace: React.FC<
   useEffect(() => {
     if (liveWorkspace && canAccess) {
       if (mode === 'kyc') {
-        void loadOperationalKycQueue();
+        if (canUseOperationalKycWorkspace) void loadOperationalKycQueue();
         if (canLoadTierReviewQueue) void refreshReviewQueue();
       } else if (mode === 'cases') {
         void loadComplianceCaseQueue();
@@ -626,17 +650,16 @@ const ComplianceWorkspace: React.FC<
     }
     if (!initialCustomerId || !canAccess) return;
     setCustomerId(initialCustomerId);
-    setNewCaseCustomerId(initialCustomerId);
     void fetchForCustomer(initialCustomerId, liveWorkspace);
   }, [initialCustomerId, canAccess, mode, liveWorkspace]);
 
   const handleCreateComplianceCase = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!canMutateCases || creatingCase) return;
-    const targetCust = newCaseCustomerId.trim() || customerId.trim();
+    const targetCust = caseTarget?.id ?? '';
     const normalizedNum = newCaseNumber.trim().toLowerCase();
     if (!CUSTOMER_UUID.test(targetCust)) {
-      setCreateCaseErr('Enter a valid Customer UUID to open a compliance case.');
+      setCreateCaseErr('Select an authorized customer to open a compliance case.');
       return;
     }
     if (!/^[a-z0-9][a-z0-9_.:-]{0,99}$/.test(normalizedNum)) {
@@ -657,21 +680,29 @@ const ComplianceWorkspace: React.FC<
           severity: newCaseSeverity,
         },
       );
-      if (!created || typeof created.id !== 'string') {
+      if (
+        !validCustomerCase(created, targetCust) ||
+        created.caseNumber !== normalizedNum ||
+        created.category !== newCaseCategory
+      ) {
         throw new Error('Case creation response was invalid.');
       }
       setCreateCaseMsg(`Created compliance case ${created.caseNumber}.`);
       setNewCaseNumber('');
+      setCaseTarget(contextualTarget(initialCustomerId));
       setShowCreateCase(false);
       if (customerId.trim() === targetCust) {
         void fetchForCustomer(targetCust);
       }
       if (liveWorkspace || queueCasesLoaded) {
-        void loadComplianceCaseQueue();
+        void loadComplianceCaseQueue({ search: appliedCaseSearch.current });
       }
       setSelectedCase(created);
     } catch (err: any) {
-      setCreateCaseErr(err?.message || 'Failed to create compliance case.');
+      if (err?.status === 404) {
+        setCaseTarget(null);
+        setCreateCaseErr('Customer is no longer available in your scope. Search for an authorized customer.');
+      } else setCreateCaseErr(err?.message || 'Failed to create compliance case.');
     } finally {
       setCreatingCase(false);
     }
@@ -688,11 +719,12 @@ const ComplianceWorkspace: React.FC<
       completedDecision ||
       !canSubmitKyc ||
       !availableKycStatuses.includes(kycStatus) ||
+      (kycStatus === 'APPROVED' && approvalUnavailable) ||
       !customerId.trim() ||
       !principal?.principalId
     )
       return;
-    const effectiveLevel = kycStatus === 'PENDING' || kycStatus === 'REJECTED' ? 'NONE' : kycLevel;
+    const effectiveLevel = requestedLevel;
     const effectiveReason =
       (kycStatus === 'PENDING' || kycStatus === 'REJECTED') && !kycReason.trim()
         ? 'MANUAL_REVIEW'
@@ -703,6 +735,41 @@ const ComplianceWorkspace: React.FC<
       status: kycStatus,
       reason: effectiveReason,
     });
+  };
+
+  const decisionTargetLocked =
+    assessing || Boolean(pendingDecision || uncertain || completedDecision) || verifyPending;
+  const changeCustomer = (id: string, load = false) => {
+    if (decisionTargetLocked) return;
+    if (
+      decisionDirty &&
+      !window.confirm('Change customer and discard the current KYC decision draft?')
+    )
+      return;
+    lookupGeneration.current++;
+    dossierGeneration.current++;
+    setKycDossierLoading(false);
+    setLoading(false);
+    setCustomerId(id);
+    setKyc(null);
+    setKycDossier(null);
+    setKycDossierError('');
+    setConsentNotice(null);
+    setConsentConfirmed(false);
+    setVerifyIdentifier('');
+    setVerifyError('');
+    setVerifyResult(null);
+    setCases([]);
+    setSelectedCase(null);
+    setSearched(false);
+    setError('');
+    setAssessMsg('');
+    setAssessErr('');
+    setKycReason('');
+    setKycStatus(defaultStatus);
+    setKycLevel(defaultStatus === 'APPROVED' ? 'LEVEL_1' : 'NONE');
+    setDecisionDirty(false);
+    if (load && canViewKyc) void fetchForCustomer(id, true);
   };
 
   const reviewAssessment = async () => {
@@ -747,6 +814,9 @@ const ComplianceWorkspace: React.FC<
       completedDecision ||
       !canSubmitKyc ||
       !availableKycStatuses.includes(pendingDecision.status) ||
+      pendingDecision.id !== customerId.trim() ||
+      (pendingDecision.status === 'APPROVED' &&
+        (approvalUnavailable || pendingDecision.level !== requestedLevel)) ||
       !principal?.principalId
     )
       return;
@@ -788,6 +858,12 @@ const ComplianceWorkspace: React.FC<
       if (liveWorkspace || opQueueLoaded) void loadOperationalKycQueue();
     } catch (err: any) {
       if (request === mutationGeneration.current) {
+        if ([400, 403, 404, 409, 422].includes(err?.status)) {
+          setAssessErr(`Assessment refused: ${err.message}`);
+          if (decision.status === 'APPROVED' && canViewKyc)
+            void loadCustomerKycDossier(decision.id);
+          return;
+        }
         lookupGeneration.current++;
         setLoading(false);
         setReviewReady(false);
@@ -806,7 +882,7 @@ const ComplianceWorkspace: React.FC<
   };
 
   const syncUpdatedCase = (updated: CustomerComplianceCaseRow) => {
-    setSelectedCase(updated);
+    setSelectedCase((current) => (current?.id === updated.id ? updated : current));
     setCases((prev) => prev.map((c) => (c.id === updated.id ? { ...c, ...updated } : c)));
     setQueueCases((prev) => prev.map((c) => (c.id === updated.id ? { ...c, ...updated } : c)));
   };
@@ -1067,13 +1143,8 @@ const ComplianceWorkspace: React.FC<
                             type="button"
                             className="compliance-case-detail"
                             aria-label={`Review customer ${row.customerId}`}
-                            onClick={() => {
-                              setCustomerId(row.customerId);
-                              setError('');
-                              setSearched(false);
-                              if (canViewKyc) void fetchForCustomer(row.customerId, true);
-                              else void loadCustomerKycDossier(row.customerId);
-                            }}
+                            disabled={decisionTargetLocked}
+                            onClick={() => changeCustomer(row.customerId, true)}
                           >
                             Review customer
                           </button>
@@ -1177,12 +1248,8 @@ const ComplianceWorkspace: React.FC<
                           type="button"
                           className="compliance-case-detail"
                           aria-label={`Open KYC review for ${item.customer_id}`}
-                          onClick={() => {
-                            setCustomerId(item.customer_id);
-                            setError('');
-                            setSearched(false);
-                            if (canViewKyc) void fetchForCustomer(item.customer_id);
-                          }}
+                          disabled={decisionTargetLocked}
+                          onClick={() => changeCustomer(item.customer_id, true)}
                         >
                           Open customer review
                         </button>
@@ -1216,7 +1283,10 @@ const ComplianceWorkspace: React.FC<
                 <Button
                   variant="primary"
                   onClick={() => {
-                    setShowCreateCase((open) => !open);
+                    if (!caseTarget && searched && !error) {
+                    setCaseTarget(contextualTarget(customerId.trim()));
+                  }
+                  setShowCreateCase((open) => !open);
                     setCreateCaseErr('');
                     setCreateCaseMsg('');
                   }}
@@ -1272,15 +1342,12 @@ const ComplianceWorkspace: React.FC<
                   gap: 10,
                 }}
               >
-                <label style={inlineFilterLabel}>
-                  Target customer UUID
-                  <input
-                    aria-label="New case customer UUID"
-                    value={newCaseCustomerId}
-                    onChange={(e) => setNewCaseCustomerId(e.target.value)}
-                    placeholder="Customer UUID"
-                  />
-                </label>
+                <ServicingTargetPicker
+                  workflow="compliance"
+                  value={caseTarget}
+                  onChange={setCaseTarget}
+                  disabled={creatingCase}
+                />
                 <label style={inlineFilterLabel}>
                   Case number (lowercase)
                   <div style={{ display: 'flex', gap: 6 }}>
@@ -1333,7 +1400,7 @@ const ComplianceWorkspace: React.FC<
                 </label>
               </div>
               <div style={{ marginTop: 10 }}>
-                <Button type="submit" variant="primary" disabled={creatingCase}>
+                <Button type="submit" variant="primary" disabled={creatingCase || !caseTarget}>
                   {creatingCase ? 'Creating…' : 'Create compliance case'}
                 </Button>
               </div>
@@ -1663,45 +1730,8 @@ const ComplianceWorkspace: React.FC<
             <input
               id="compliance-customer-id"
               value={customerId}
-              onChange={(event) => {
-                if (
-                  decisionDirty &&
-                  !window.confirm('Change customer and discard the current KYC decision draft?')
-                )
-                  return;
-                lookupGeneration.current += 1;
-                dossierGeneration.current += 1;
-                setLoading(false);
-                setCustomerId(event.target.value);
-                setKyc(null);
-                setKycDossier(null);
-                setKycDossierError('');
-                setCases([]);
-                setSelectedCase(null);
-                setSearched(false);
-                setError('');
-                setAssessMsg('');
-                setAssessErr('');
-                setKycReason('');
-                if (mode === 'kyc') {
-                  const defaultSt = availableKycStatuses.includes('APPROVED')
-                    ? 'APPROVED'
-                    : availableKycStatuses.includes('PENDING')
-                      ? 'PENDING'
-                      : (availableKycStatuses[0] ?? 'APPROVED');
-                  setKycStatus(defaultSt);
-                  setKycLevel(
-                    defaultSt === 'PENDING' || defaultSt === 'REJECTED' ? 'NONE' : 'LEVEL_1',
-                  );
-                }
-                setDecisionDirty(false);
-              }}
-              disabled={
-                assessing ||
-                Boolean(pendingDecision) ||
-                Boolean(uncertain) ||
-                Boolean(completedDecision)
-              }
+              onChange={(event) => changeCustomer(event.target.value)}
+              disabled={decisionTargetLocked}
               placeholder={
                 initialCustomerId ? `Customer ${initialCustomerId.slice(0, 8)}…` : 'Customer UUID'
               }
@@ -1720,7 +1750,7 @@ const ComplianceWorkspace: React.FC<
               <Button
                 type="button"
                 variant="secondary"
-                disabled={kycDossierLoading}
+                disabled={kycDossierLoading || assessing || Boolean(pendingDecision)}
                 onClick={() => void loadCustomerKycDossier(customerId.trim())}
               >
                 {kycDossierLoading ? 'Loading dossier…' : 'Load KYC evidence dossier'}
@@ -2260,23 +2290,32 @@ const ComplianceWorkspace: React.FC<
           <p className="compliance-workspace__target">
             Decision customer: <code>{customerId.trim() || 'Enter a customer UUID above'}</code>
           </p>
+          {hasFn('kyc.approve') && (
+            <p role="note" id="kyc-approval-guidance">
+              {approvalHint}
+            </p>
+          )}
           <form onSubmit={beginAssessment} className="compliance-workspace__decision">
             <label>
               Level
               <select
                 disabled={
+                  kycStatus !== 'APPROVED' ||
+                  canViewKyc ||
                   assessing ||
                   Boolean(pendingDecision) ||
                   Boolean(uncertain) ||
                   Boolean(completedDecision)
                 }
-                value={kycLevel}
+                value={requestedLevel}
                 onChange={(event) => {
                   setKycLevel(event.target.value);
                   setDecisionDirty(true);
                 }}
               >
-                <option value="NONE">NONE</option>
+                <option value="NONE" disabled={kycStatus === 'APPROVED'}>
+                  NONE
+                </option>
                 <option value="LEVEL_1">LEVEL_1</option>
                 <option value="LEVEL_2">LEVEL_2</option>
                 <option value="LEVEL_3">LEVEL_3</option>
@@ -2291,6 +2330,7 @@ const ComplianceWorkspace: React.FC<
                   Boolean(uncertain) ||
                   Boolean(completedDecision)
                 }
+                aria-describedby={hasFn('kyc.approve') ? 'kyc-approval-guidance' : undefined}
                 value={kycStatus}
                 onChange={(event) => {
                   const next = event.target.value;
@@ -2304,7 +2344,11 @@ const ComplianceWorkspace: React.FC<
                 }}
               >
                 {availableKycStatuses.map((status) => (
-                  <option key={status} value={status}>
+                  <option
+                    key={status}
+                    value={status}
+                    disabled={status === 'APPROVED' && approvalUnavailable}
+                  >
                     {status}
                   </option>
                 ))}
@@ -2366,6 +2410,7 @@ const ComplianceWorkspace: React.FC<
                   Boolean(pendingDecision) ||
                   Boolean(uncertain) ||
                   Boolean(completedDecision) ||
+                  (kycStatus === 'APPROVED' && approvalUnavailable) ||
                   !customerId.trim()
                 }
               >
@@ -2398,6 +2443,9 @@ const ComplianceWorkspace: React.FC<
           canMutate={canMutateCases}
           principalId={principal?.principalId}
           onCaseUpdated={syncUpdatedCase}
+          onQueueChanged={() => {
+            if (liveWorkspace || queueCasesLoaded) void loadComplianceCaseQueue({ search: appliedCaseSearch.current });
+          }}
           onNavigateToCustomer={onNavigateToCustomer}
           onNavigateToSupport={onNavigateToSupport}
         />
@@ -2422,7 +2470,16 @@ const ComplianceWorkspace: React.FC<
               <button type="button" disabled={assessing} onClick={() => setPendingDecision(null)}>
                 Keep editing
               </button>
-              <button type="button" disabled={assessing} onClick={() => void submitAssessment()}>
+              <button
+                type="button"
+                disabled={
+                  assessing ||
+                  pendingDecision.id !== customerId.trim() ||
+                  (pendingDecision.status === 'APPROVED' &&
+                    (approvalUnavailable || pendingDecision.level !== requestedLevel))
+                }
+                onClick={() => void submitAssessment()}
+              >
                 {assessing ? 'Submitting…' : 'Confirm KYC decision'}
               </button>
             </div>

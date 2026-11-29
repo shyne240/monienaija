@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
   Optional,
   Param,
@@ -15,6 +16,7 @@ import {
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
 import { AuthorizationService } from '../authorization/authorization.service';
 import { InstitutionWorkforceScopeService } from '../institution/institution-workforce-scope.service';
+import { ServicingTargetLookupService } from '../institution/servicing-target-lookup.service';
 import { SupportService } from './support.service';
 import { SupportTicketStatus } from './support.enums';
 import { AssignSupportTicketDto } from './dto/assign-support-ticket.dto';
@@ -32,8 +34,19 @@ export class SupportInternalController {
   constructor(
     private readonly supportService: SupportService,
     private readonly auth: AuthorizationService,
+    private readonly targets: ServicingTargetLookupService,
     @Optional() private readonly institutionScope?: InstitutionWorkforceScopeService,
   ) {}
+
+  @Get('agent-options')
+  @Header('Cache-Control', 'no-store')
+  async agentOptions(@Req() req: AuthenticatedRequest, @Query('search') search?: string) {
+    const principal = this.requireWorkforce(req);
+    await this.requireFunction(req, 'customer.manage_support_case');
+    if (principal.readOnlyPrincipal)
+      throw new ForbiddenException('Ticket creation permission required');
+    return this.targets.search('agent', principal, search);
+  }
 
   @Get('tickets')
   async list(
@@ -81,8 +94,13 @@ export class SupportInternalController {
     const principal = this.requireWorkforce(req);
     await this.requireFunction(req, 'customer.manage_support_case');
     if (this.institutionScope) {
+      // A second, authorized link must not make a foreign target selectable at write time.
+      // Retain the existing scope check for single-target and unlinked operational tickets.
+      if (dto.targetCustomerId && dto.targetAgentId) {
+        await this.institutionScope.assertCanAccessCustomerRecord(principal, dto.targetCustomerId);
+      }
       await this.institutionScope.assertCanAccessSupportTicketRecord(principal, {
-        customerId: dto.targetCustomerId ?? null,
+        customerId: dto.targetAgentId ? null : (dto.targetCustomerId ?? null),
         agentId: dto.targetAgentId ?? null,
       });
     }

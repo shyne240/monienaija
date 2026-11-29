@@ -1,18 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { WorkspaceDrawer } from '../design-system/WorkspaceDrawer';
 import { ApiClient } from '../services/api-client';
-import { CustomerComplianceCaseRow } from '../utils/compliance-case';
+import { CustomerComplianceCaseRow, validCustomerCase } from '../utils/compliance-case';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const CASE_STATUSES = [
-  'OPEN',
-  'UNDER_REVIEW',
-  'PENDING_CUSTOMER',
-  'ESCALATED',
-  'RESOLVED',
-  'CLOSED',
-] as const;
 
 interface CaseCommentItem {
   id: string;
@@ -64,6 +55,7 @@ export function ComplianceCaseDrawer({
   canMutate = false,
   principalId,
   onCaseUpdated,
+  onQueueChanged,
   onNavigateToCustomer,
   onNavigateToKycReview,
   onNavigateToSupport,
@@ -72,6 +64,7 @@ export function ComplianceCaseDrawer({
   onClose: () => void;
   canMutate?: boolean;
   principalId?: string;
+  onQueueChanged?: () => void;
   onCaseUpdated?: (updated: CustomerComplianceCaseRow) => void;
   onNavigateToCustomer?: (customerId: string) => void;
   onNavigateToKycReview?: (customerId: string) => void;
@@ -119,12 +112,11 @@ export function ComplianceCaseDrawer({
       ]);
       if (gen !== reqGen.current) return;
       if (
-        detailRes &&
-        typeof detailRes === 'object' &&
-        !Array.isArray(detailRes) &&
-        (detailRes as any).id === caseId
+        validCustomerCase(detailRes, customerId) &&
+        detailRes.id === caseId &&
+        detailRes.category === record.category
       ) {
-        const detail = detailRes as CustomerComplianceCaseRow;
+        const detail = detailRes;
         const mergedRecord: CustomerComplianceCaseRow = {
           ...record,
           ...detail,
@@ -143,6 +135,8 @@ export function ComplianceCaseDrawer({
           setResolution((prev) => prev || detail.resolution || '');
           setAssigneeInput((prev) => prev || detail.assignedTo || '');
         }
+      } else {
+        setActiveRecord((prev) => ({ ...prev, allowedNextStatuses: undefined }));
       }
       if (Array.isArray(commentsRes)) setComments(commentsRes as CaseCommentItem[]);
       if (Array.isArray(evidenceRes)) setEvidence(evidenceRes as CaseEvidenceItem[]);
@@ -172,9 +166,23 @@ export function ComplianceCaseDrawer({
   const allowCaseEdits = Boolean(canMutate && !isClosed);
   const basePath = `/customers/${encodeURIComponent(activeRecord.customerId)}/compliance-cases/${encodeURIComponent(activeRecord.id)}`;
 
+  // The detail and PATCH receipt carry the same transition list used by the locked write.
+  // A list row (or an older server) without this fact is not permission to guess transitions.
+  const supplied = activeRecord.allowedNextStatuses;
+  const transitions =
+    Array.isArray(supplied) &&
+    supplied.every((st) => typeof st === 'string' && st.trim() && st !== activeRecord.status)
+      ? supplied
+      : null;
+  const statusAllowed =
+    Array.isArray(transitions) &&
+    (nextStatus === activeRecord.status
+      ? Boolean(resolution.trim()) && resolution.trim() !== (activeRecord.resolution ?? '')
+      : transitions.includes(nextStatus));
+
   const handleStatusUpdate = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!allowCaseEdits || busyAction) return;
+    if (!allowCaseEdits || busyAction || !statusAllowed) return;
     setBusyAction('status');
     setActionErr('');
     setActionMsg('');
@@ -183,17 +191,25 @@ export function ComplianceCaseDrawer({
       if (resolution.trim()) payload.resolution = resolution.trim();
       if (typeof activeRecord.version === 'number') payload.version = activeRecord.version;
       const updated = await ApiClient.patch<CustomerComplianceCaseRow>(basePath, payload);
-      if (!updated || typeof updated !== 'object' || updated.id !== activeRecord.id) {
+      if (
+        !validCustomerCase(updated, activeRecord.customerId) ||
+        updated.id !== activeRecord.id ||
+        updated.category !== activeRecord.category ||
+        updated.status !== nextStatus ||
+        (typeof activeRecord.version === 'number' && updated.version !== activeRecord.version + 1)
+      ) {
         throw new Error('Case update response did not match the requested record.');
       }
       const next = {
         ...activeRecord,
         ...updated,
+        allowedNextStatuses: updated.allowedNextStatuses,
       };
       setActiveRecord(next);
       setNextStatus(next.status);
       setResolution(next.resolution ?? '');
       onCaseUpdated?.(next);
+      onQueueChanged?.();
       setActionMsg(`Case updated to ${next.status}.`);
       if (isPersistedUuidCase)
         await loadSubresources(next.customerId, next.id, { syncDraftFields: false });
@@ -211,17 +227,20 @@ export function ComplianceCaseDrawer({
     setActionErr('');
     setActionMsg('');
     try {
-      await ApiClient.post(`${basePath}/assignment`, {
+      const receipt = await ApiClient.post<CaseAssignmentItem>(`${basePath}/assignment`, {
         assignedTo: assigneeInput.trim(),
       });
+      if (receipt?.caseId !== activeRecord.id || receipt.assignedTo !== assigneeInput.trim())
+        throw new Error('Assignment receipt did not match the request.');
       const next = {
         ...activeRecord,
         assignedTo: assigneeInput.trim(),
-        version:
-          typeof activeRecord.version === 'number' ? activeRecord.version + 1 : activeRecord.version,
+        // Re-read the version after assignment instead of predicting a database revision.
+        allowedNextStatuses: undefined,
       };
       setActiveRecord(next);
       onCaseUpdated?.(next);
+      onQueueChanged?.();
       setActionMsg(`Assigned case to ${assigneeInput.trim()}.`);
       if (isPersistedUuidCase)
         await loadSubresources(activeRecord.customerId, activeRecord.id, {
@@ -393,6 +412,11 @@ export function ComplianceCaseDrawer({
               aria-label="Update case status and resolution"
             >
               <h3 style={subheadStyle}>Status &amp; resolution</h3>
+              <p style={mutedStyle}>
+                {transitions
+                  ? `Only transitions allowed from ${activeRecord.status} are listed.`
+                  : 'Allowed transitions have not been verified for this case.'}
+              </p>
               <div style={{ display: 'grid', gap: 8 }}>
                 <label style={labelStyle}>
                   Case status
@@ -403,7 +427,7 @@ export function ComplianceCaseDrawer({
                     disabled={Boolean(busyAction)}
                     style={fieldStyle}
                   >
-                    {CASE_STATUSES.map((st) => (
+                    {[activeRecord.status, ...(transitions ?? [])].map((st) => (
                       <option key={st} value={st}>
                         {st}
                       </option>
@@ -425,7 +449,7 @@ export function ComplianceCaseDrawer({
                   <button
                     type="submit"
                     className="compliance-case-detail"
-                    disabled={Boolean(busyAction)}
+                    disabled={Boolean(busyAction) || !statusAllowed}
                   >
                     {busyAction === 'status' ? 'Updating…' : 'Save case status'}
                   </button>
@@ -435,6 +459,10 @@ export function ComplianceCaseDrawer({
 
             <form onSubmit={handleAssign} style={cardStyle} aria-label="Assign compliance case">
               <h3 style={subheadStyle}>Investigator assignment</h3>
+              <p style={mutedStyle}>
+                Use Assign to me, or enter a known investigator principal ID. No case-scoped staff
+                picker is available.
+              </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-end' }}>
                 <label style={{ ...labelStyle, flex: '1 1 220px' }}>
                   Assignee principal ID

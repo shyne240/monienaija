@@ -6,6 +6,43 @@ import type {
 } from './system-health-types';
 import { stamp } from './system-health-types';
 
+/** Readiness is deliberately coarser than the individual probes (e.g. WARNING still responds ok). */
+export function HealthComponentSummary({
+  status,
+  components,
+}: {
+  status: string;
+  components: HealthComponent[];
+}) {
+  const exceptions = components.filter((c) => c.availability !== 'CHECKED' || c.state !== 'ok');
+  return (
+    <div
+      className="health-redesign__component-summary"
+      data-attention={exceptions.length > 0}
+      role="status"
+    >
+      <strong>Diagnostics responded · readiness verdict: {status}</strong>
+      <p>
+        {exceptions.length === 0
+          ? 'All components in this response were checked and reported ok.'
+          : 'Readiness is not an all-clear for every component. Review these checks:'}
+      </p>
+      {exceptions.length > 0 && (
+        <ul>
+          {exceptions.map((c) => (
+            <li key={c.key}>
+              {c.label}:{' '}
+              <strong>
+                {c.availability === 'CHECKED' ? c.state : `${c.availability} (state ${c.state})`}
+              </strong>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /**
  * The "components checked" table ARENA 6 added to System Health.
  *
@@ -51,7 +88,7 @@ export const HealthComponentsTable: React.FC<{
           <td>
             <span
               className={`health-redesign__chip health-redesign__chip--${
-                component.availability === 'CHECKED' ? 'ok' : 'unknown'
+                component.availability === 'CHECKED' ? 'checked' : 'unknown'
               }`}
               data-testid={`health-component-${component.key}-availability`}
             >
@@ -74,7 +111,10 @@ export const HealthComponentsTable: React.FC<{
             )}
           </td>
           <td>
-            <span className="health-redesign__sub" data-testid={`health-component-${component.key}-checked-at`}>
+            <span
+              className="health-redesign__sub"
+              data-testid={`health-component-${component.key}-checked-at`}
+            >
               {stamp(component.checkedAt)}
             </span>
             <span className="health-redesign__sub">via {component.source}</span>
@@ -150,9 +190,11 @@ export const HealthSourceAvailability: React.FC<{
       <h3>Sources that could not be read</h3>
       {mergedCount === 0 ? (
         <p className="health-redesign__state" data-testid="health-no-unavailable-sources">
-          {metricsUnreadable
-            ? 'The operations centre reported no unreadable source, but the metrics snapshot could not be read, so availability is only partly known.'
-            : 'Every source consulted by these reads answered. This describes this refresh, not a permanent condition.'}
+          {centreUnreadable
+            ? 'The operations centre could not be read. Source availability is unknown.'
+            : metricsUnreadable
+              ? 'The operations centre reported no unreadable source, but the metrics snapshot could not be read, so availability is only partly known.'
+              : 'Every source consulted by these reads answered. This describes this refresh, not a permanent condition.'}
         </p>
       ) : (
         <ul className="health-redesign__unavailable" data-testid="health-unavailable-sources">

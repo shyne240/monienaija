@@ -8,6 +8,7 @@ export interface CustomerComplianceCaseRow {
   category: string;
   severity: string;
   status: string;
+  allowedNextStatuses?: string[];
   openedBy?: string;
   assignedTo?: string | null;
   resolution?: string | null;

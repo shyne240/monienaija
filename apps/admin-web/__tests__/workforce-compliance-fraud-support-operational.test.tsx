@@ -168,13 +168,14 @@ describe('Workforce Compliance, Fraud, KYC Review & Support Operational Surfaces
       if (url.startsWith('/internal/compliance-cases')) {
         return Promise.resolve({
           scopeMode: 'PLATFORM',
+          capabilities: { canExecute: true },
           total: 1,
           page: 1,
           limit: 20,
           counts: {
             total: 1,
-            open: 1,
-            underReview: 0,
+            open: currentStatus === 'OPEN' ? 1 : 0,
+            underReview: currentStatus === 'UNDER_REVIEW' ? 1 : 0,
             escalated: 0,
             resolved: 0,
             closed: 0,
@@ -203,6 +204,8 @@ describe('Workforce Compliance, Fraud, KYC Review & Support Operational Surfaces
           category: 'AML',
           severity: 'HIGH',
           status: currentStatus,
+          allowedNextStatuses:
+            currentStatus === 'OPEN' ? ['UNDER_REVIEW', 'ESCALATED'] : ['RESOLVED'],
           version: currentVersion,
           assignedTo: currentAssignedTo,
         });
@@ -217,7 +220,7 @@ describe('Workforce Compliance, Fraud, KYC Review & Support Operational Surfaces
       if (url === `/customers/${CUST_UUID}/compliance-cases/${CASE_UUID}/assignment`) {
         currentAssignedTo = body.assignedTo;
         currentVersion += 1;
-        return Promise.resolve({ assignedTo: currentAssignedTo });
+        return Promise.resolve({ caseId: CASE_UUID, assignedTo: currentAssignedTo });
       }
       if (url === `/customers/${CUST_UUID}/compliance-cases/${CASE_UUID}/comment`) {
         return Promise.resolve({ id: 'cmt-1', comment: body.comment });
@@ -236,6 +239,8 @@ describe('Workforce Compliance, Fraud, KYC Review & Support Operational Surfaces
           category: 'AML',
           severity: 'HIGH',
           status: currentStatus,
+          allowedNextStatuses:
+            currentStatus === 'OPEN' ? ['UNDER_REVIEW', 'ESCALATED'] : ['RESOLVED'],
           version: currentVersion,
           assignedTo: currentAssignedTo,
         });
@@ -274,6 +279,10 @@ describe('Workforce Compliance, Fraud, KYC Review & Support Operational Surfaces
         expect.objectContaining({ status: 'UNDER_REVIEW', version: 2 }),
       ),
     );
+    await waitFor(() =>
+      expect(screen.getByTestId('compliance-case-kpis').textContent).toContain('Under Review1'),
+    );
+    expect(screen.getByTestId('compliance-case-kpis').textContent).toContain('Open0');
   });
 
   test('RiskFraudScreen loads FRAUD scope queue without exposing non-FRAUD categories', async () => {

@@ -25,6 +25,7 @@ import {
 } from './financial-ownership.controller';
 import { FinancialInstitutionService } from './financial-institution.service';
 import { LedgerInstitutionScopeService } from './ledger-institution-scope.service';
+import { ServicingTargetLookupService } from './servicing-target-lookup.service';
 import { WalletInstitutionAttributionService } from './wallet-institution-attribution.service';
 import { InstitutionAffiliationService } from './institution-affiliation.service';
 import { AgentAffiliationController, InstitutionController } from './institution.controller';
@@ -57,6 +58,7 @@ import { InstitutionWorkforceScopeService } from './institution-workforce-scope.
     FinancialInstitutionService,
     InstitutionAffiliationService,
     InstitutionWorkforceScopeService,
+    ServicingTargetLookupService,
     InstitutionReconciliationService,
     DatabaseAgentInstitutionResolver,
     { provide: AGENT_INSTITUTION_RESOLVER, useExisting: DatabaseAgentInstitutionResolver },
@@ -74,6 +76,7 @@ import { InstitutionWorkforceScopeService } from './institution-workforce-scope.
     FinancialInstitutionService,
     InstitutionAffiliationService,
     InstitutionWorkforceScopeService,
+    ServicingTargetLookupService,
     InstitutionReconciliationService,
     CustomerInstitutionEnrolmentService,
     WalletInstitutionAttributionService,

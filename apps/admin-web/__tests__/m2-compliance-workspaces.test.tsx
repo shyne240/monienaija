@@ -79,14 +79,26 @@ test('switching the fraud customer clears prior results and ignores obsolete res
 });
 test('KYC submission distinguishes an incomplete receipt and keeps successful feedback visible after refresh', async () => {
   principal(['kyc.view', 'kyc.approve']);
-  (ApiClient.get as jest.Mock).mockResolvedValue({
-    customerId: 'synthetic-customer',
-    level: 'LEVEL_1',
-    status: 'APPROVED',
-  });
+  const customerId = '22222222-2222-4222-8222-222222222201';
+  (ApiClient.get as jest.Mock).mockImplementation(async (path: string) =>
+    path.includes('review-workspace/customers')
+      ? {
+          customer: { id: customerId },
+          supportedDecisions: {
+            canApprove: true,
+            approvalEligibleNow: true,
+            approvalEligibleLevel: 'LEVEL_1',
+          },
+        }
+      : {
+          customerId: customerId,
+          level: 'LEVEL_1',
+          status: 'APPROVED',
+        },
+  );
   (ApiClient.post as jest.Mock).mockResolvedValueOnce({}).mockResolvedValueOnce({
     id: 'assessment',
-    customerId: 'synthetic-customer',
+    customerId: customerId,
     level: 'LEVEL_1',
     status: 'APPROVED',
     assessedBy: 'synthetic',
@@ -95,8 +107,14 @@ test('KYC submission distinguishes an incomplete receipt and keeps successful fe
   });
   render(<ComplianceScreen mode="kyc" />);
   fireEvent.change(screen.getByLabelText('Customer UUID'), {
-    target: { value: 'synthetic-customer' },
+    target: { value: customerId },
   });
+  expect(screen.getByRole('button', { name: 'Submit Assessment' })).toHaveProperty(
+    'disabled',
+    true,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Load KYC evidence dossier' }));
+  await screen.findByText(/Eligible tier: LEVEL_1/);
   fireEvent.click(screen.getByRole('button', { name: 'Submit Assessment' }));
   fireEvent.click(screen.getByRole('button', { name: 'Confirm KYC decision' }));
   expect(await screen.findByText(/Assessment outcome not confirmed/)).toBeTruthy();
@@ -220,7 +238,7 @@ test('read-only KYC principals retain reads but cannot submit decisions', () => 
 });
 
 test('failed or cross-customer KYC review cannot unlock an uncertain decision', async () => {
-  principal(['kyc.view', 'kyc.approve']);
+  principal(['kyc.view', 'kyc.review']);
   const report = jest.fn();
   (ApiClient.post as jest.Mock).mockResolvedValue({});
   (ApiClient.get as jest.Mock)
@@ -399,4 +417,58 @@ test('recording consent sends the attested notice with the verification and repo
   });
   expect(String(body.consentRequestId)).toHaveLength(36);
   expect(await screen.findByTestId('kyc-verify-result')).toBeTruthy();
+});
+
+test('approval is bound to the current dossier and exact eligible tier; a definitive refusal refreshes eligibility', async () => {
+  principal(['kyc.view', 'kyc.approve']);
+  const old = '11111111-1111-4111-8111-111111111111';
+  const target = '22222222-2222-4222-8222-222222222222';
+  const delayed = deferred();
+  let eligible = true;
+  (ApiClient.get as jest.Mock).mockImplementation(async (path: string) => {
+    if (path.endsWith(old)) return delayed.promise;
+    return {
+      customer: { id: target },
+      supportedDecisions: {
+        canApprove: true,
+        approvalEligibleNow: eligible,
+        approvalEligibleLevel: eligible ? 'LEVEL_2' : null,
+        approvalBlockedReason: eligible ? null : 'Evidence is no longer current.',
+      },
+    };
+  });
+  (ApiClient.post as jest.Mock).mockImplementation(async () => {
+    eligible = false;
+    throw Object.assign(new Error('Evidence requirements are not satisfied'), { status: 409 });
+  });
+  render(<ComplianceScreen mode="kyc" />);
+  const customer = screen.getByLabelText('Customer UUID');
+  const submit = screen.getByRole('button', { name: 'Submit Assessment' });
+  fireEvent.change(customer, { target: { value: old } });
+  fireEvent.click(screen.getByText('Load KYC evidence dossier'));
+  fireEvent.change(customer, { target: { value: target } });
+  await act(async () => {
+    delayed.resolve({
+      customer: { id: old },
+      supportedDecisions: {
+        canApprove: true,
+        approvalEligibleNow: true,
+        approvalEligibleLevel: 'LEVEL_1',
+      },
+    });
+    await delayed.promise;
+  });
+  expect(submit).toHaveProperty('disabled', true);
+  fireEvent.click(screen.getByText('Load KYC evidence dossier'));
+  await screen.findByText(/Eligible tier: LEVEL_2/);
+  fireEvent.click(submit);
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm KYC decision' }));
+  await screen.findByText(/Assessment refused: Evidence requirements/);
+  await screen.findByText('Approval unavailable: Evidence is no longer current.');
+  expect(submit).toHaveProperty('disabled', true);
+  expect(ApiClient.post).toHaveBeenCalledWith(
+    `/customers/${target}/kyc-assessment`,
+    expect.objectContaining({ level: 'LEVEL_2', status: 'APPROVED' }),
+  );
+  expect(screen.queryByText(/outcome not confirmed/i)).toBeNull();
 });

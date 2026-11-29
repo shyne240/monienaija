@@ -546,7 +546,10 @@ describe('V1 Staff-Created Account Claim Journey (Real HTTP + PostgreSQL)', () =
       .get(`/api/v1/internal/kyc/review-workspace/customers/${customerId}`)
       .set('Authorization', `Bearer ${compliance.token}`)
       .expect(200);
-    expect(dossierAfter.body.supportedDecisions.approvalEligibleNow).toBe(true);
+    expect(dossierAfter.body.supportedDecisions).toMatchObject({
+      approvalEligibleNow: true,
+      approvalEligibleLevel: 'LEVEL_1',
+    });
 
     // 3. COMPLIANCE approves Tier 1 KYC assessment; OPERATIONS activates customer (DRAFT -> ACTIVE)
     await request(app.getHttpServer())

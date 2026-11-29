@@ -12,9 +12,17 @@ import { AuthorizationService } from '../authorization/authorization.service';
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
 import { InstitutionWorkforceScopeService } from '../institution/institution-workforce-scope.service';
 import { KycProviderGovernanceService } from './kyc-provider-governance.service';
-import { tier3HasAdditionalRequirement, type TierRequirements } from './kyc-tier-decision';
+import {
+  decideTier,
+  tier3HasAdditionalRequirement,
+  type TierRequirements,
+} from './kyc-tier-decision';
 import { KycTierEvidenceReader } from './kyc-tier-evidence.reader';
-import { validateTierPolicyDefinition, type TierPolicyDefinition } from './kyc-tier-policy.service';
+import {
+  KycTierPolicyService,
+  validateTierPolicyDefinition,
+  type TierPolicyDefinition,
+} from './kyc-tier-policy.service';
 import { PremblyCredentialGovernanceService } from './prembly-credential-governance.service';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -76,6 +84,7 @@ export class KycWorkforceReviewService {
     private readonly evidenceReader: KycTierEvidenceReader,
     private readonly providerGovernance: KycProviderGovernanceService,
     private readonly premblyCredentials: PremblyCredentialGovernanceService,
+    private readonly policies: KycTierPolicyService,
     @Optional() private readonly institutionScope?: InstitutionWorkforceScopeService,
   ) {}
 
@@ -570,20 +579,27 @@ export class KycWorkforceReviewService {
       ),
     ]);
 
-    // Check authoritative KycTierEvidenceReader readiness (non-locking read)
-    const trustedEvidenceReady = await this.db.transaction(async (manager) => {
-      const evidence = await this.evidenceReader.read(manager, normalizedCustomerId, {
+    // Advisory only. Use the same effective policy, clock, evidence reader and decision
+    // function as administrativeAssessment; the POST still rechecks under lock.
+    const { trustedEvidenceReady, eligibleLevel } = await this.db.transaction(async (manager) => {
+      const [{ now }] = await manager.query<[{ now: Date }]>('SELECT clock_timestamp() AS now');
+      const policy = await this.policies.effective(manager, now);
+      const source = await this.evidenceReader.read(manager, normalizedCustomerId, {
         lockMode: 'NONE',
       });
-      return Boolean(
-        evidence &&
-          evidence.evidence.some(
+      const decision =
+        source && decideTier({ customerId: normalizedCustomerId, now, policy, ...source });
+      return {
+        trustedEvidenceReady: Boolean(
+          source?.evidence.some(
             (item) =>
               item.status === 'VERIFIED' &&
               item.provenance === 'VERIFIED_PROVIDER' &&
               (item.type === 'BVN' || item.type === 'NIN'),
           ),
-      );
+        ),
+        eligibleLevel: decision?.status === 'ELIGIBLE' ? decision.highestTier : null,
+      };
     });
 
     // 3. Permission-bounded Customer Evidence Sub-resources
@@ -813,7 +829,18 @@ export class KycWorkforceReviewService {
     }
 
     const readOnly = Boolean(actor.readOnlyPrincipal);
-    const approvalBlocked = governance.tierPolicy.status !== 'EFFECTIVE' || !trustedEvidenceReady;
+    const approvalBlockedReason =
+      governance.tierPolicy.status === 'UNCONFIGURED'
+        ? 'Effective KYC tier policy is not published.'
+        : governance.tierPolicy.status !== 'EFFECTIVE'
+          ? 'Published KYC tier policy is outside its effective window.'
+          : !trustedEvidenceReady
+            ? 'Verified identity evidence is missing or unavailable for this customer.'
+            : !eligibleLevel
+              ? 'Trusted evidence does not satisfy the effective tier policy or requires review.'
+              : null;
+    const approvalEligibleNow =
+      !readOnly && canApproveKyc && eligibleLevel !== null && !approvalBlockedReason;
 
     return {
       customer: {
@@ -911,15 +938,12 @@ export class KycWorkforceReviewService {
       blockers,
       supportedDecisions: {
         readOnlyPrincipal: readOnly,
-        canPlaceHoldPending: !readOnly && (canReviewKyc || canApproveKyc || canRejectKyc),
+        canPlaceHoldPending: !readOnly && canReviewKyc,
         canReject: !readOnly && canRejectKyc,
         canApprove: !readOnly && canApproveKyc,
-        approvalEligibleNow: !readOnly && canApproveKyc && !approvalBlocked,
-        approvalBlockedReason: approvalBlocked
-          ? governance.tierPolicy.status !== 'EFFECTIVE'
-            ? 'Effective KYC tier policy is not published.'
-            : 'Trusted verification evidence reader is unavailable for this customer.'
-          : null,
+        approvalEligibleNow,
+        approvalEligibleLevel: approvalEligibleNow ? eligibleLevel : null,
+        approvalBlockedReason,
         governedHoldReasons: ['MANUAL_REVIEW', 'IDENTITY_CONFLICT', 'EVIDENCE_REVOKED'],
         canEscalateToComplianceCase: !readOnly && canManageComplianceCase,
         canViewCustomer360: canViewCustomer,
