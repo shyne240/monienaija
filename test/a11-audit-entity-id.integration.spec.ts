@@ -59,7 +59,7 @@ describe('audit entity id validation (real PostgreSQL)', () => {
 
   afterAll(async () => {
     if (app) await app.close();
-    if (dataSource) await destroyIntegrationDataSource(dataSource);
+    if (dataSource && dataSource.isInitialized) await destroyIntegrationDataSource(dataSource);
   });
 
   it('OperationsController is registered on the application', () => {

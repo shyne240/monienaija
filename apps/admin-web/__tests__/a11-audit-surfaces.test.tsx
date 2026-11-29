@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { AuditInspectionScreen } from '../src/screens/authenticated/AuditInspectionScreen';
 import { AuditTrailScreen } from '../src/screens/authenticated/AuditTrailScreen';
@@ -199,13 +199,16 @@ describe('audit inspection paging (Group 2.2)', () => {
     expect(screen.getByTestId('a4-audit-applied-filters').textContent).toContain('A11-NEWER');
 
     // The first (superseded) response finally arrives with different rows.
-    resolveSlow(
-      pageOf(
-        Array.from({ length: 25 }, (_, i) => row(i)),
-        999,
-      ),
-    );
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await act(async () => {
+      resolveSlow(
+        pageOf(
+          Array.from({ length: 25 }, (_, i) => row(i)),
+          999,
+        ),
+      );
+      // Flush the superseded promise's continuation instead of racing it on a wall clock.
+      await slow;
+    });
 
     const results = screen.getByTestId('a4-audit-results');
     expect(results.getAttribute('data-total')).toBe('1');

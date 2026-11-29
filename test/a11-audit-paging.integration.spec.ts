@@ -45,7 +45,7 @@ describe('audit inspection paging (real PostgreSQL)', () => {
   });
 
   afterAll(async () => {
-    if (dataSource) await destroyIntegrationDataSource(dataSource);
+    if (dataSource && dataSource.isInitialized) await destroyIntegrationDataSource(dataSource);
   });
 
   it('returns at most the requested page size while keeping the full total', async () => {
