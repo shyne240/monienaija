@@ -14,6 +14,8 @@ const setTestEnv = (key: string, value: string) => {
 
 setTestEnv('CUSTOMER_REGISTRATION_SIMULATION_ENABLED', 'false');
 setTestEnv('KYC_CUSTOMER_VERIFICATION_ENABLED', 'true');
+// These cases exercise the manual assessment POST, not automatic reevaluation.
+setTestEnv('KYC_TIER_WORKER_ENABLED', 'false');
 setTestEnv('KYC_REGISTRATION_ENABLED', 'true');
 setTestEnv('KYC_PROVIDER_CONTRACTS_REVIEWED', 'true');
 setTestEnv('KYC_PROVIDER_LIVE_CALLS_ENABLED', 'true');
@@ -44,6 +46,11 @@ setTestEnv(
 );
 
 import { A2FinanceRoleAssignment } from '../src/authorization/workforce-authentication.entity';
+import type { A2WorkforceSessionTokenV1 } from '../src/authorization/workforce-authentication.types';
+import {
+  KycTierPolicyService,
+  type TierPolicyDefinition,
+} from '../src/kyc-verification/kyc-tier-policy.service';
 import { A2_WORKFORCE_CONFIG } from '../src/authorization/workforce-oidc.service';
 import { A2WorkforceSessionService } from '../src/authorization/workforce-session.service';
 import type { PremblyTransport } from '../src/identity-verification/prembly-transport';
@@ -66,7 +73,7 @@ describe('V1 Staff-Created Account Claim Journey (Real HTTP + PostgreSQL)', () =
   let smsProvider!: RecordingSmsProvider;
 
   let superAdmin!: { principalId: string; token: string };
-  let compliance!: { principalId: string; token: string };
+  let compliance!: { principalId: string; token: string; session: A2WorkforceSessionTokenV1 };
   let operations!: { principalId: string; token: string };
 
   let phoneSequence = 4100;
@@ -89,6 +96,41 @@ describe('V1 Staff-Created Account Claim Journey (Real HTTP + PostgreSQL)', () =
     string,
     { firstName: string; lastName: string; dateOfBirth: string; phone: string }
   >();
+
+  const tierRules: Pick<TierPolicyDefinition['operator'], 'LEVEL_1' | 'LEVEL_2'> = {
+    LEVEL_1: { all: [], any: [['BVN', 'NIN']] },
+    LEVEL_2: { all: ['BVN', 'NIN'], any: [] },
+  };
+
+  async function publishTierPolicy(
+    expectedVersion: number,
+    from: Date,
+    operator: typeof tierRules,
+    until?: Date,
+  ) {
+    const proposals = '/api/v1/internal/kyc/tier-policies/proposals';
+    const proposal = await request(app.getHttpServer())
+      .post(proposals)
+      .set('Authorization', `Bearer ${superAdmin.token}`)
+      .send({
+        requestId: randomUUID(),
+        expectedVersion,
+        definition: {
+          regulatoryRequirementsConfirmed: true,
+          effectiveFrom: from.toISOString(),
+          effectiveUntil: until?.toISOString() ?? null,
+          regulatory: tierRules,
+          operator,
+        },
+      })
+      .expect(200);
+    const approval = await request(app.getHttpServer())
+      .post(`${proposals}/${proposal.body.id}/approve`)
+      .set('Authorization', `Bearer ${compliance.token}`)
+      .send({})
+      .expect(200);
+    expect(approval.body).toMatchObject({ state: 'APPROVED', version: expectedVersion + 1 });
+  }
 
   beforeAll(async () => {
     smsProvider = new RecordingSmsProvider();
@@ -222,7 +264,7 @@ describe('V1 Staff-Created Account Claim Journey (Real HTTP + PostgreSQL)', () =
         acr: null,
         signingKeyId: 'task1-test-key',
       });
-      return { principalId, token: established.accessToken };
+      return { principalId, token: established.accessToken, session: established };
     };
 
     superAdmin = await establishRole('SUPER_ADMIN', 'super-admin');
@@ -261,33 +303,7 @@ describe('V1 Staff-Created Account Claim Journey (Real HTTP + PostgreSQL)', () =
       .expect(200);
 
     // Governed Tier 1 KYC policy (maker SUPER_ADMIN -> checker COMPLIANCE)
-    const tierProp = await request(app.getHttpServer())
-      .post('/api/v1/internal/kyc/tier-policies/proposals')
-      .set('Authorization', `Bearer ${superAdmin.token}`)
-      .send({
-        requestId: randomUUID(),
-        expectedVersion: 0,
-        definition: {
-          regulatoryRequirementsConfirmed: true,
-          effectiveFrom: new Date(Date.now() - 60_000).toISOString(),
-          effectiveUntil: null,
-          regulatory: {
-            LEVEL_1: { all: [], any: [['BVN', 'NIN']] },
-            LEVEL_2: { all: ['BVN', 'NIN'], any: [] },
-          },
-          operator: {
-            LEVEL_1: { all: [], any: [['BVN', 'NIN']] },
-            LEVEL_2: { all: ['BVN', 'NIN'], any: [] },
-          },
-        },
-      })
-      .expect(200);
-
-    await request(app.getHttpServer())
-      .post(`/api/v1/internal/kyc/tier-policies/proposals/${tierProp.body.id}/approve`)
-      .set('Authorization', `Bearer ${compliance.token}`)
-      .send({})
-      .expect(200);
+    await publishTierPolicy(0, new Date(Date.now() - 60_000), tierRules);
 
     // Approved default Tier 1 customer class via supported Admin API
     await request(app.getHttpServer())
@@ -470,6 +486,29 @@ describe('V1 Staff-Created Account Claim Journey (Real HTTP + PostgreSQL)', () =
     return { customerId, phone, bvn, firstName, lastName, dateOfBirth };
   }
 
+  async function verifyBvn(customerId: string, noticeVersion: string) {
+    const verifyRes = await request(app.getHttpServer())
+      .post(`/api/v1/internal/kyc/review-workspace/customers/${customerId}/verify-identity`)
+      .set('Authorization', `Bearer ${compliance.token}`)
+      .send({
+        kind: 'BVN',
+        customerConsentConfirmed: true,
+        noticeVersion,
+        consentRequestId: randomUUID(),
+        requestId: randomUUID(),
+        expectedProvider: 'PREMBLY',
+        expectedRouteVersion: 1,
+      })
+      .expect(200);
+
+    expect(verifyRes.body).toMatchObject({
+      kind: 'BVN',
+      status: 'MATCH',
+      provider: 'PREMBLY',
+      routeVersion: 1,
+    });
+  }
+
   it('proves the complete staff-created Tier 1 registration -> mobile claim -> sign-in -> idempotent NGN wallet journey', async () => {
     const { customerId, phone, bvn } = await registerDraftCustomerByStaff();
 
@@ -520,26 +559,7 @@ describe('V1 Staff-Created Account Claim Journey (Real HTTP + PostgreSQL)', () =
       .expect(403);
 
     // 2. COMPLIANCE executes governed Prembly BVN verification with customer consent attestation
-    const verifyRes = await request(app.getHttpServer())
-      .post(`/api/v1/internal/kyc/review-workspace/customers/${customerId}/verify-identity`)
-      .set('Authorization', `Bearer ${compliance.token}`)
-      .send({
-        kind: 'BVN',
-        customerConsentConfirmed: true,
-        noticeVersion: dossierBefore.body.consentNotice.version,
-        consentRequestId: randomUUID(),
-        requestId: randomUUID(),
-        expectedProvider: 'PREMBLY',
-        expectedRouteVersion: 1,
-      })
-      .expect(200);
-
-    expect(verifyRes.body).toMatchObject({
-      kind: 'BVN',
-      status: 'MATCH',
-      provider: 'PREMBLY',
-      routeVersion: 1,
-    });
+    await verifyBvn(customerId, dossierBefore.body.consentNotice.version as string);
 
     // Dossier now truthfully reports approvalEligibleNow=true
     const dossierAfter = await request(app.getHttpServer())
@@ -1222,6 +1242,108 @@ describe('V1 Staff-Created Account Claim Journey (Real HTTP + PostgreSQL)', () =
     expect(recoveredState.body).toMatchObject({
       stage: 'CLAIM',
       claim: { available: true, matchedThisSession: false },
+    });
+  });
+
+  describe('scheduled tier policies', () => {
+    const day = 86_400_000;
+    let firstStart: number;
+    let firstExpiry: number;
+
+    beforeAll(async () => {
+      const [{ now }] = await dataSource.query<[{ now: Date }]>('SELECT clock_timestamp() AS now');
+      firstStart = now.getTime() + day;
+      firstExpiry = firstStart + 3_600_000; // A gap before v3. Expiry must not revive v1.
+      for (let n = 1; n <= 12; n++) {
+        // Scheduled rules require both identifiers. Unlike v1, a BVN alone will not suffice.
+        await publishTierPolicy(
+          n,
+          new Date(firstStart + (n - 1) * day),
+          {
+            ...tierRules,
+            LEVEL_1: { all: ['BVN', 'NIN'], any: [] },
+          },
+          n === 1 ? new Date(firstExpiry) : undefined,
+        );
+      }
+    });
+
+    it('switches at effectiveFrom (inclusive) and fails closed at effectiveUntil (exclusive)', async () => {
+      const policies = app.get<KycTierPolicyService>(KycTierPolicyService);
+      const at = (ms: number) => dataSource.transaction((m) => policies.effective(m, new Date(ms)));
+      expect((await at(firstStart - 1))?.version).toBe('1');
+      expect((await at(firstStart))?.version).toBe('2');
+      expect((await at(firstExpiry - 1))?.version).toBe('2');
+      expect(await at(firstExpiry)).toBeNull();
+    });
+
+    it('keeps Tier 1 approval on the effective policy with 12 newer scheduled policies', async () => {
+      const verified = (await registerDraftCustomerByStaff()).customerId;
+      const unverified = (await registerDraftCustomerByStaff()).customerId;
+      await verifyBvn(verified, 'v1.0-ng'); // Consented provider match; the evidence reader is not mocked.
+
+      const workspace = '/api/v1/internal/kyc/review-workspace';
+      const read = (path: string) =>
+        request(app.getHttpServer())
+          .get(path)
+          .set('Authorization', `Bearer ${compliance.token}`)
+          .expect(200);
+      const policy = { publishedVersion: 13, effectiveVersion: 1, status: 'EFFECTIVE' };
+      expect((await read(`${workspace}/queue`)).body.governance.tierPolicy).toMatchObject(policy);
+      for (const id of [unverified, verified]) {
+        const eligible = id === verified;
+        const dossier = await read(`${workspace}/customers/${id}`);
+        expect(dossier.body).toMatchObject({
+          customer: { id },
+          governance: {
+            tierPolicy: {
+              ...policy,
+              nextLevelRequirements: { level: 'LEVEL_1', operator: tierRules.LEVEL_1 },
+            },
+          },
+          evidenceStatus: {
+            trustedVerificationEngine: { readerStatus: eligible ? 'READY' : 'UNAVAILABLE' },
+          },
+          supportedDecisions: {
+            canApprove: true,
+            approvalEligibleNow: eligible,
+            approvalEligibleLevel: eligible ? 'LEVEL_1' : null,
+          },
+        });
+      }
+      if (process.env.KYC_SCHEDULE_BROWSER === 'yes') {
+        // The CI Admin Web server proxies /api/v1 to this suite's real AppModule.
+        await app.listen(3099, '127.0.0.1');
+        const { checkScheduledPolicyForm } = await import('./support/kyc-scheduled-policy-browser');
+        await checkScheduledPolicyForm(compliance.session, { verified, unverified });
+      } else {
+        const approve = (id: string) =>
+          request(app.getHttpServer())
+            .post(`/api/v1/customers/${id}/kyc-assessment`)
+            .set('Authorization', `Bearer ${compliance.token}`)
+            .send({ status: 'APPROVED', level: 'LEVEL_1', assessedBy: compliance.principalId });
+        expect((await approve(unverified).expect(409)).body.message).toBe(
+          'Evidence requirements are not satisfied',
+        );
+        expect((await approve(verified).expect(201)).body).toMatchObject({
+          customerId: verified,
+          status: 'APPROVED',
+          level: 'LEVEL_1',
+        });
+      }
+      // Re-read from the server: exactly the verified customer was promoted, on v1, not the head.
+      expect((await read(`${workspace}/customers/${verified}`)).body).toMatchObject({
+        customer: { kycStatus: 'APPROVED', kycLevel: 'LEVEL_1' },
+        reviewHistory: {
+          evaluations: expect.arrayContaining([
+            expect.objectContaining({ policyVersion: 1, newLevel: 'LEVEL_1' }),
+          ]),
+        },
+      });
+      expect((await read(`${workspace}/customers/${unverified}`)).body).toMatchObject({
+        customer: { kycLevel: 'NONE' },
+        assessmentState: { current: null },
+      });
     });
   });
 });

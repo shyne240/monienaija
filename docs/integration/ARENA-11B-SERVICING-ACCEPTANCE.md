@@ -26,3 +26,20 @@ Scope: the operational (Group 3) findings on `arena/5-main-web-integration` at `
 | Finance Auditor | Distinguish responsive diagnostics from degraded/unknown components. Open a failed delivery, follow its correlation to **Audit Events**, verify the rendered matching row and open its detail. | Risk & Fraud denied diagnostics, delivery and correlated audit reads. No change to Audit needed. |
 
 Automated regression entry points: `test/{v1-compliance-fraud-kyc-support-workforce,customer-compliance-authorization,v1-staff-account-claim-journey}.integration.spec.ts`; Admin Web `servicing-target-picker`, `workforce-compliance-fraud-support-operational`, `m2-compliance-workspaces`, `m2-support-lifecycle` and `arena6-system-health`. Positive provider evidence in an isolated integration test is not a claim that a live provider was called or an approval succeeded in the offline browser fixture.
+
+### Scheduled policy regression
+
+`publishedVersion` is the governance head, **not** necessarily the policy in force. The queue and dossier report the assessment resolver's effective version at the database clock. The dossier also uses that same snapshot for the tier requirements and decision. At the next policy's start instant the new version applies; at its expiry the system does not fall back to an older version.
+
+The `scheduled tier policies` cases in the staff claim suite publish v1 (BVN **or** NIN) and twelve future versions (BVN **and** NIN) through independent maker/checker sessions. They check the exact start and expiry instants without waiting or changing the wall clock. A verified synthetic BVN must yield `201 APPROVED / LEVEL_1`; an unverified document must yield `409` and no current assessment. Only the external provider transport is simulated in verification; no tier decision or evidence reader is stubbed.
+
+To repeat the CI browser step, use the disposable PostgreSQL integration environment from `.github/workflows/ci.yml`. Serve the Admin Web on port 5173 with `ADMIN_WEB_DEV_PROXY_TARGET=http://127.0.0.1:3099` and `ADMIN_WEB_DEV_AUTH_MOCK=false`. With Playwright Chromium installed, run:
+
+```sh
+PG_TEST_RUN_ID=kycschedule KYC_SCHEDULE_BROWSER=yes \
+NODE_OPTIONS='--require ./test/support/mission-25c-network-guard.cjs' \
+npx jest -c jest.integration.config.js --runInBand --runTestsByPath \
+  test/v1-staff-account-claim-journey.integration.spec.ts -t 'scheduled tier policies'
+```
+
+Chromium restores the suite-issued COMPLIANCE session, inspects the native approval option on both dossiers, makes the refused request directly, and submits the valid decision through the form's confirmation dialog. Screenshots and a redacted `observations.json` are written to `data/validation/kyc-scheduled-policy/` (or `KYC_SCHEDULE_OUT`). CI attaches them to the exact checkout. Without the browser flag the same PostgreSQL regression exercises both POSTs over HTTP.
