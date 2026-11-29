@@ -22,6 +22,8 @@ import type { GovernedChangeRequestView } from '../authorization/commercial-rule
 import { LedgerJournal } from './ledger-journal.entity';
 import type { LedgerJournalView } from './ledger.types';
 import { LedgerService } from './ledger.service';
+import { ProtectedAuthorityService } from '../authorization/protected-authority.service';
+import { PROVIDER_RECOVERY_REASON, requiresProviderRecovery } from './provider-settlement-reversal';
 
 /**
  * Ledger journal reversal maker-request governance (P0-B).
@@ -80,6 +82,7 @@ export class LedgerReversalGovernanceService {
     private readonly ledgerService: LedgerService,
     private readonly approvals: PrivilegedActionApprovalService,
     private readonly dataSource: DataSource,
+    private readonly authority: ProtectedAuthorityService,
   ) {}
 
   /**
@@ -151,7 +154,9 @@ export class LedgerReversalGovernanceService {
     const key = (command.idempotencyKey ?? `rev-${journalId}-${approvalId}`).trim();
     if (!key || key.length > 255) throw new BadRequestException('Invalid idempotency key');
     const fingerprint = ledgerReversalRequestFingerprint(journalId, reason);
-    const reversalId = await this.dataSource
+    // The approval lock, protected consumption, inverse and execution binding must use
+    // one authority transaction. Opening a second connection here breaks atomicity.
+    const reversalId = await this.authority
       .transaction(async (manager) => {
         // Serializes consumption and replays of the same approval. A separate journal lock
         // serializes distinct approvals for the same original, without touching its history.
@@ -208,17 +213,9 @@ export class LedgerReversalGovernanceService {
           throw new ConflictException(
             'Inbound funding reversal requires governed receipt recovery',
           );
-        const providerSettled = await manager.query<Array<{ id: string }>>(
-          `SELECT id FROM external_settlements
-            WHERE journal_id=$1 AND decision='SETTLE' AND status='POSTED'
-              AND lifecycle_state='SETTLED' AND reversal_journal_id IS NULL
-            LIMIT 1`,
-          [journalId],
-        );
-        if (providerSettled.length)
-          throw new ConflictException(
-            'Confirmed bank transfer settlement requires governed provider recovery, not a generic journal reversal',
-          );
+        if (await requiresProviderRecovery(manager, journalId)) {
+          throw new ConflictException(PROVIDER_RECOVERY_REASON);
+        }
         const consumed = await this.approvals.consumeInTransaction(manager, {
           principal: command.principal,
           approvalId,
@@ -297,33 +294,10 @@ export class LedgerReversalGovernanceService {
     if (existingReversal) {
       throw new ConflictException('This journal has already been reversed');
     }
-    await this.assertNotConfirmedProviderSettlement(journalId);
-    return journal;
-  }
-
-  /**
-   * Confirmed successful external bank transfers are not ordinary ledger corrections.
-   *
-   * A generic Admin Web reversal approval has no provider status enquiry, no recall/refund evidence
-   * and no Finance policy decision behind it. Reversing a posted provider settlement journal would
-   * assert the money did not move when the provider said it did. Recovery for those rows runs
-   * through the governed provider verification/refund/recall path instead. This check is applied
-   * at maker request AND checker execution so an approval requested before this guard cannot be
-   * used to cross it later.
-   */
-  private async assertNotConfirmedProviderSettlement(journalId: string): Promise<void> {
-    const rows = await this.dataSource.query<Array<{ id: string }>>(
-      `SELECT id FROM external_settlements
-        WHERE journal_id=$1 AND decision='SETTLE' AND status='POSTED'
-          AND lifecycle_state='SETTLED' AND reversal_journal_id IS NULL
-        LIMIT 1`,
-      [journalId],
-    );
-    if (rows.length) {
-      throw new ConflictException(
-        'Confirmed bank transfer settlement requires governed provider recovery, not a generic journal reversal',
-      );
+    if (await requiresProviderRecovery(this.dataSource, journalId)) {
+      throw new ConflictException(PROVIDER_RECOVERY_REASON);
     }
+    return journal;
   }
 
   private normalizeReason(reason: string): string {

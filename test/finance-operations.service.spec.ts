@@ -608,6 +608,23 @@ describe('FinanceOperationsService reversal eligibility', () => {
     resource_type: 'LEDGER_JOURNAL',
   });
 
+  it('requires provider recovery on a confirmed settlement even with an approved generic request', async () => {
+    const { service } = fixture({
+      scopes: { platform: true },
+      handler: (sql) => {
+        if (sql.includes('FROM external_settlements')) return [{ id: 'settled' }];
+        if (sql.includes('FROM privileged_action_approvals')) return [approvalRow('APPROVED')];
+        if (sql.includes('FROM ledger_journals j')) return [journalRow({})];
+        return [];
+      },
+    });
+    await expect(service.reversalEligibility(controller, JOURNAL_ID)).resolves.toMatchObject({
+      eligible: false,
+      nextAction: 'NONE',
+      reasonCode: 'PROVIDER_RECOVERY_REQUIRED',
+    });
+  });
+
   it('tells a read-only principal it may inspect but never request', async () => {
     const { service } = eligibilityFixture({}, null);
     const eligibility = await service.reversalEligibility(auditor, JOURNAL_ID);

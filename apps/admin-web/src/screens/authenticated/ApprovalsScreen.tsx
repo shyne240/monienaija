@@ -349,8 +349,9 @@ const ApprovalsWorkspace: React.FC<{
       <div className="approvals-redesign__boundary" role="note">
         <strong>Separate checker workflows</strong>
         <span>
-          Funding requests have a dedicated inbox and decision flow. Other privileged approvals
-          require a known approval ID.
+          Funding requests have a dedicated decision flow. For other privileged approvals, select an
+          inbox record, open Full evaluation and choose Load into checker decision, or enter a known
+          approval ID.
         </span>
       </div>
       <nav className="approvals-redesign__nav" aria-label="Approval workspace sections">
