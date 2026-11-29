@@ -15,6 +15,8 @@ import { AgentApplicationService } from '../src/agent/agent-application.service'
 import { AgentClassService } from '../src/agent/agent-class.service';
 import { AgentClassTransitionService } from '../src/agent/agent-class-transition.service';
 import { AgentLifecycleService } from '../src/agent/agent-lifecycle.service';
+import { AgentLimitViewService } from '../src/agent/agent-limit-view.service';
+import { FinancialInstitutionStatus } from '../src/institution/institution.enums';
 import { createIntegrationDataSource, destroyIntegrationDataSource } from './support/pg-harness';
 
 /**
@@ -35,6 +37,7 @@ describe('Agent class lifecycle (real PostgreSQL + real HTTP)', () => {
   let applicationService: AgentApplicationService;
   let lifecycleService: AgentLifecycleService;
   let transitions: AgentClassTransitionService;
+  let agentLimitView: AgentLimitViewService;
 
   const workforceConfig: A2WorkforceConfigurationV1 = {
     enabled: true,
@@ -48,7 +51,9 @@ describe('Agent class lifecycle (real PostgreSQL + real HTTP)', () => {
     adminScopes: ['privileged:execute'],
     financeRoles: [],
     makerCheckerRules: [],
-    rateLimits: [],
+    rateLimits: [
+      { category: 'privileged-approval', capacity: 1000, refillRatePerSecond: 1000, enabled: true },
+    ],
     trustedProxies: ['127.0.0.1'],
   } as unknown as A2WorkforceConfigurationV1;
 
@@ -67,10 +72,14 @@ describe('Agent class lifecycle (real PostgreSQL + real HTTP)', () => {
           principalId: `workforce-${type.toLowerCase()}-${roleKey?.toLowerCase() ?? 'legacy'}`,
           audience,
           roles: roleKey ? [roleKey] : [],
+          sessionId: randomUUID(),
           scopes: roleKey
-            ? AUTHORIZATION_ROLE_FUNCTION_SEED.filter(
-                (assignment) => assignment.roleKey === roleKey,
-              ).map((assignment) => assignment.functionCode)
+            ? [
+                ...AUTHORIZATION_ROLE_FUNCTION_SEED.filter(
+                  (assignment) => assignment.roleKey === roleKey,
+                ).map((assignment) => assignment.functionCode),
+                ...(roleKey === 'FINANCE_CONTROLLER' ? ['privileged:approve'] : []),
+              ]
             : [],
           customerAccess: 'NONE',
           agentAccess: 'NONE',
@@ -99,6 +108,7 @@ describe('Agent class lifecycle (real PostgreSQL + real HTTP)', () => {
     applicationService = moduleRef.get(AgentApplicationService);
     lifecycleService = moduleRef.get(AgentLifecycleService);
     transitions = moduleRef.get(AgentClassTransitionService);
+    agentLimitView = moduleRef.get(AgentLimitViewService);
   }, 240000);
 
   afterAll(async () => {
@@ -293,6 +303,51 @@ describe('Agent class lifecycle (real PostgreSQL + real HTTP)', () => {
     const target = await createClass(['CASH_IN', 'CASH_OUT', 'CASH_TO_CASH']);
     const agentId = await createActiveAgent(source.id);
     const auth = `Bearer ${token('OPERATOR', 'AGENT_NETWORK_MANAGER')}`;
+
+    async function assignRuntimeLimit(classId: string, profile: string, maxMinor: string) {
+      await dataSource.query(
+        `INSERT INTO limit_profiles (code, name, kind, status, enabled, configuration_status, created_by)
+         VALUES ($1,$1,'AGENT','ACTIVE',TRUE,'CONFIGURED','fixture')`,
+        [profile],
+      );
+      await dataSource.query(
+        `INSERT INTO limit_assignments
+           (subject_type, subject_id, limit_profile_code, precedence, is_active, effective_from, created_by)
+         VALUES ('AGENT_CLASS',$1,$2,10,TRUE,NOW()-interval '1 day','fixture')`,
+        [classId, profile],
+      );
+      await dataSource.query(
+        `INSERT INTO limit_rules
+           (id,limit_profile_code,product,direction,channel,currency,dimension,limit_value_minor,effective_from,is_active,created_by)
+         VALUES ($1,$2,'CASH_TO_WALLET','OUTGOING',NULL,'NGN','MAX_AMOUNT_PER_TX',$3,NOW()-interval '1 day',TRUE,'fixture')`,
+        [randomUUID(), profile, maxMinor],
+      );
+    }
+    await assignRuntimeLimit(
+      source.id,
+      `CLASS_SRC_${randomUUID().slice(0, 8).toUpperCase()}`,
+      '12000',
+    );
+    await assignRuntimeLimit(
+      target.id,
+      `CLASS_DST_${randomUUID().slice(0, 8).toUpperCase()}`,
+      '45000',
+    );
+
+    const limitsBefore = await agentLimitView.getMyLimits(agentId, 'NGN');
+    const cashInBefore = limitsBefore.products.find(
+      (product) => product.product === 'CASH_TO_WALLET' && product.direction === 'OUTGOING',
+    );
+    expect(cashInBefore).toMatchObject({ configured: true, perTransactionMaxMinor: '12000' });
+    const readinessBefore = await request(app.getHttpServer())
+      .get(`/api/v1/internal/agents/${agentId}/class/readiness`)
+      .set('Authorization', auth)
+      .expect(200);
+    expect(readinessBefore.body.allowedServices).toEqual(['CASH_IN']);
+    expect(readinessBefore.body.deniedServices).toEqual(
+      expect.arrayContaining([{ service: 'CASH_OUT', reason: 'SERVICE_NOT_PERMITTED' }]),
+    );
+
     const before = await dataSource.query<Array<{ version: number }>>(
       `SELECT version FROM agents WHERE id=$1`,
       [agentId],
@@ -327,6 +382,22 @@ describe('Agent class lifecycle (real PostgreSQL + real HTTP)', () => {
       .set('Authorization', auth)
       .expect(200);
     expect(detail.body.agentClassId).toBe(target.id);
+
+    const readinessAfter = await request(app.getHttpServer())
+      .get(`/api/v1/internal/agents/${agentId}/class/readiness`)
+      .set('Authorization', auth)
+      .expect(200);
+    expect(readinessAfter.body.allowedServices).toEqual(
+      expect.arrayContaining(['CASH_IN', 'CASH_OUT', 'CASH_TO_CASH']),
+    );
+    expect(readinessAfter.body.deniedServices).not.toEqual(
+      expect.arrayContaining([{ service: 'CASH_OUT', reason: 'SERVICE_NOT_PERMITTED' }]),
+    );
+    const limitsAfter = await agentLimitView.getMyLimits(agentId, 'NGN');
+    const cashInAfter = limitsAfter.products.find(
+      (product) => product.product === 'CASH_TO_WALLET' && product.direction === 'OUTGOING',
+    );
+    expect(cashInAfter).toMatchObject({ configured: true, perTransactionMaxMinor: '45000' });
 
     // Replaying the same assignment is a no-op and must not append a second audit row.
     const replay = await request(app.getHttpServer())
@@ -390,6 +461,158 @@ describe('Agent class lifecycle (real PostgreSQL + real HTTP)', () => {
       [agentId],
     );
     expect(rows[0]!.agent_class_id).toBe(first.id);
+  });
+
+  it('denies class lifecycle access to an Agent affiliated with a foreign institution', async () => {
+    const source = await createClass(['CASH_IN']);
+    const target = await createClass(['CASH_IN', 'CASH_OUT']);
+    const agentId = await createActiveAgent(source.id);
+    const maker = `Bearer ${token('OPERATOR', 'AGENT_NETWORK_MANAGER')}`;
+    const superAdmin = `Bearer ${token('PRIVILEGED', 'SUPER_ADMIN')}`;
+    const suffix = randomUUID().slice(0, 8).toUpperCase();
+
+    // Build a synthetic, operational institution through the real Admin Web API and the existing
+    // independent institution checker. The fixture has no provider, funds or customer records.
+    const registered = await request(app.getHttpServer())
+      .post('/api/v1/internal/institutions')
+      .set('Authorization', superAdmin)
+      .send({
+        reference: `FI-${suffix}`,
+        code: `FI_${suffix}`,
+        legalName: `Scope test ${suffix} Ltd`,
+        institutionType: 'MICROFINANCE_BANK',
+        regulatorName: 'Test regulator',
+        licenceReference: `LIC-${suffix}`,
+      })
+      .expect(201);
+    const institutionId = registered.body.id as string;
+    await request(app.getHttpServer())
+      .post(`/api/v1/internal/institutions/${institutionId}/evidence`)
+      .set('Authorization', superAdmin)
+      .send({
+        evidenceReference: `EVID-${suffix}`,
+        regulatorName: 'Test regulator',
+        licenceReference: `LIC-${suffix}`,
+      })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/api/v1/internal/institutions/${institutionId}/workforce`)
+      .set('Authorization', superAdmin)
+      .send({ principalId: 'workforce-operator-operations' })
+      .expect(201);
+    const lifecycleRequest = await request(app.getHttpServer())
+      .post(`/api/v1/internal/institutions/${institutionId}/lifecycle/request`)
+      .set('Authorization', `Bearer ${token('OPERATOR', 'OPERATIONS')}`)
+      .send({ targetStatus: 'APPROVED', reason: 'Synthetic scope test institution' })
+      .expect(201);
+    const lifecycleApprovalId = String(lifecycleRequest.body.approvalId);
+    const checker = `Bearer ${token('OPERATOR', 'FINANCE_CONTROLLER')}`;
+    await request(app.getHttpServer())
+      .post(`/api/v1/internal/institutions/${institutionId}/workforce`)
+      .set('Authorization', superAdmin)
+      .send({ principalId: 'workforce-operator-finance_controller' })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/api/v1/internal/a2/workforce/approvals/${lifecycleApprovalId}/approve`)
+      .set('Authorization', checker)
+      .send({ comment: 'Independent synthetic checker' })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/api/v1/internal/institutions/${institutionId}/lifecycle`)
+      .set('Authorization', checker)
+      .send({
+        approvalId: lifecycleApprovalId,
+        targetStatus: FinancialInstitutionStatus.APPROVED,
+        reason: 'Synthetic scope test institution',
+      })
+      .expect(201);
+
+    const affiliationBody = {
+      institutionId,
+      changeKind: 'ASSIGN',
+      evidenceType: 'INSTITUTION_APPROVAL_LETTER',
+      evidenceReference: `AFF-${suffix}`,
+      reason: 'Synthetic foreign-institution scope fixture',
+    };
+    const affiliationRequest = await request(app.getHttpServer())
+      .post(`/api/v1/internal/agent-affiliations/${agentId}/request`)
+      .set('Authorization', maker)
+      .send(affiliationBody)
+      .expect(201);
+    const affiliationApprovalId = String(affiliationRequest.body.approvalId);
+    await request(app.getHttpServer())
+      .post(`/api/v1/internal/a2/workforce/approvals/${affiliationApprovalId}/approve`)
+      .set('Authorization', checker)
+      .send({ comment: 'Independent synthetic checker' })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/api/v1/internal/agent-affiliations/${agentId}/execute`)
+      .set('Authorization', checker)
+      .send({ ...affiliationBody, approvalId: affiliationApprovalId })
+      .expect(201);
+
+    // The operator holds agent.view / agent.manage_classes but only an ACTIVE assignment to a
+    // different, real institution. The target's affiliation must not be enumerable or mutable.
+    const foreignInstitution = await request(app.getHttpServer())
+      .post('/api/v1/internal/institutions')
+      .set('Authorization', superAdmin)
+      .send({
+        reference: `FI-X-${suffix}`,
+        code: `FIX_${suffix}`,
+        legalName: `Different scope test ${suffix} Ltd`,
+        institutionType: 'MICROFINANCE_BANK',
+        regulatorName: 'Test regulator',
+        licenceReference: `LIC-X-${suffix}`,
+      })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/api/v1/internal/institutions/${String(foreignInstitution.body.id)}/workforce`)
+      .set('Authorization', superAdmin)
+      .send({ principalId: 'workforce-operator-agent_network_manager' })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/internal/agents/${agentId}/class/readiness`)
+      .set('Authorization', maker)
+      .expect(404);
+    await request(app.getHttpServer())
+      .get(`/api/v1/internal/agents/${agentId}/class/impact-preview`)
+      .query({ targetClassId: target.id })
+      .set('Authorization', maker)
+      .expect(404);
+    await request(app.getHttpServer())
+      .get(`/api/v1/internal/agents/${agentId}/class/history`)
+      .set('Authorization', maker)
+      .expect(404);
+    await request(app.getHttpServer())
+      .post(`/api/v1/internal/agents/${agentId}/class`)
+      .set('Authorization', maker)
+      .send({ targetClassId: target.id, reason: 'Foreign institution must not reclassify' })
+      .expect(404);
+
+    const persisted = await dataSource.query<Array<{ agent_class_id: string }>>(
+      `SELECT agent_class_id FROM agents WHERE id=$1`,
+      [agentId],
+    );
+    expect(persisted[0]!.agent_class_id).toBe(source.id);
+    const auditRows = await dataSource.query<Array<{ count: string }>>(
+      `SELECT count(*)::text AS count FROM audit_events
+        WHERE entity_type='AGENT' AND entity_id=$1 AND action='CLASS_SWITCHED'`,
+      [agentId],
+    );
+    expect(auditRows[0]!.count).toBe('0');
+    await request(app.getHttpServer())
+      .delete(
+        `/api/v1/internal/institutions/${String(foreignInstitution.body.id)}/workforce/workforce-operator-agent_network_manager`,
+      )
+      .set('Authorization', superAdmin)
+      .expect(200);
+    await request(app.getHttpServer())
+      .delete(
+        `/api/v1/internal/institutions/${institutionId}/workforce/workforce-operator-finance_controller`,
+      )
+      .set('Authorization', superAdmin)
+      .expect(200);
   });
 
   /**

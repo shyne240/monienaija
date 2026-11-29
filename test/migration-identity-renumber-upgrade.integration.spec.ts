@@ -1,5 +1,6 @@
 import type { DataSource } from 'typeorm';
 import {
+  createEmptyIntegrationDataSource,
   createIntegrationDataSourceFromScratch,
   destroyIntegrationDataSource,
 } from './support/pg-harness';
@@ -187,6 +188,52 @@ describe('Agent application submitter attribution — identity renumber upgrade 
       ),
     ).rejects.toThrow(/immutable/i);
   });
+
+  it('upgrades the current integration schema by applying only the new 0809 identity', async () => {
+    const upgrade = await createEmptyIntegrationDataSource('migcurrentbase');
+    try {
+      await upgrade.initialize();
+      const completeInventory = [...upgrade.migrations];
+      upgrade.migrations.splice(
+        0,
+        upgrade.migrations.length,
+        ...completeInventory.filter((migration) => migration.name !== NEW_NAME),
+      );
+
+      // This is the latest integration database before this candidate: all migrations through
+      // 0910, with the candidate's new 0809 attribution migration absent.
+      const baseRun = await upgrade.runMigrations({ transaction: 'all' });
+      expect(baseRun).toHaveLength(178);
+      const beforeColumn: Array<{ count: string }> = await upgrade.query(
+        `SELECT count(*)::text AS count FROM information_schema.columns
+          WHERE table_schema='public' AND table_name='agent_applications' AND column_name='submitted_by'`,
+      );
+      expect(beforeColumn[0]!.count).toBe('0');
+      const baseHead: Array<{ timestamp: string; name: string }> = await upgrade.query(
+        `SELECT timestamp::text AS timestamp, name FROM typeorm_migrations ORDER BY timestamp DESC LIMIT 1`,
+      );
+      expect(baseHead[0]).toEqual({
+        timestamp: '1785753600910',
+        name: 'SettlementReportReconciliation1785753600910',
+      });
+
+      upgrade.migrations.splice(0, upgrade.migrations.length, ...completeInventory);
+      const applied = await upgrade.runMigrations({ transaction: 'all' });
+      expect(applied.map((migration) => migration.name)).toEqual([NEW_NAME]);
+      await expect(upgrade.showMigrations()).resolves.toBe(false);
+      const inventory: Array<{ count: string }> = await upgrade.query(
+        `SELECT count(*)::text AS count FROM typeorm_migrations`,
+      );
+      expect(inventory[0]!.count).toBe('179');
+      const upgradedColumn: Array<{ count: string }> = await upgrade.query(
+        `SELECT count(*)::text AS count FROM information_schema.columns
+          WHERE table_schema='public' AND table_name='agent_applications' AND column_name='submitted_by'`,
+      );
+      expect(upgradedColumn[0]!.count).toBe('1');
+    } finally {
+      await destroyIntegrationDataSource(upgrade);
+    }
+  }, 240_000);
 
   it('is a no-op on a clean install that never saw the old identity', async () => {
     // Fresh database: applying the full chain already succeeded in beforeAll. Re-running with

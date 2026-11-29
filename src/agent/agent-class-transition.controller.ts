@@ -12,6 +12,7 @@ import {
 
 import { AuthorizationService } from '../authorization/authorization.service';
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
+import { InstitutionWorkforceScopeService } from '../institution/institution-workforce-scope.service';
 import { AgentClassTransitionService } from './agent-class-transition.service';
 import { SwitchAgentClassDto } from './dto/switch-agent-class.dto';
 
@@ -40,11 +41,13 @@ export class AgentClassTransitionController {
   constructor(
     private readonly transitions: AgentClassTransitionService,
     private readonly authorizationService: AuthorizationService,
+    private readonly institutionScope: InstitutionWorkforceScopeService,
   ) {}
 
   @Get(':id/class/readiness')
   async readiness(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     await this.requireRead(req);
+    await this.assertInstitutionScope(id, req);
     return this.transitions.readiness(id);
   }
 
@@ -55,6 +58,7 @@ export class AgentClassTransitionController {
     @Req() req: AuthenticatedRequest,
   ) {
     await this.requireRead(req);
+    await this.assertInstitutionScope(id, req);
     const parsed = limit === undefined ? 25 : Number.parseInt(limit, 10);
     return this.transitions.history(id, Number.isFinite(parsed) && parsed > 0 ? parsed : 25);
   }
@@ -67,12 +71,14 @@ export class AgentClassTransitionController {
     @Req() req: AuthenticatedRequest,
   ) {
     await this.requireRead(req);
+    await this.assertInstitutionScope(id, req);
     return this.transitions.impactPreview(id, targetClassId ?? '');
   }
 
   @Get(':id/class')
   async current(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     await this.requireRead(req);
+    await this.assertInstitutionScope(id, req);
     const readiness = await this.transitions.readiness(id);
     return {
       agentId: readiness.agentId,
@@ -99,12 +105,20 @@ export class AgentClassTransitionController {
     if (req.authorizationPrincipal?.readOnlyPrincipal) {
       throw new ForbiddenException('Read-only principal cannot reclassify an Agent');
     }
+    await this.assertInstitutionScope(id, req);
     return this.transitions.switchClass({
       agentId: id,
       targetClassId: dto.targetClassId,
       reason: dto.reason,
       actor,
       expectedVersion: dto.expectedVersion,
+    });
+  }
+
+  private async assertInstitutionScope(id: string, req: AuthenticatedRequest): Promise<void> {
+    await this.institutionScope.assertCanAccessSupportTicketRecord(req.authorizationPrincipal, {
+      customerId: null,
+      agentId: id,
     });
   }
 
