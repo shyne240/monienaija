@@ -74,6 +74,7 @@ beforeAll(async () => {
     database,
     synchronize: false,
     migrationsRun: false,
+    migrationsTableName: 'typeorm_migrations',
     entities: [`${__dirname}/../src/**/*.entity.ts`],
     migrations: [`${__dirname}/../src/migrations/*.ts`],
   });
