@@ -2,8 +2,11 @@
 
 Draft PR: **#59** — <https://github.com/shyn240/monienaija/pull/59> (open, unmerged)
 Base: `arena/5-main-web-integration` @ `a5a3b01a4a5861cc6bb31eaaa5af8801ff34edf6`
-Head: `arena/da503fee-monienaija` @ **`bae7310a9f3f9e343546577e0a2c8775bcc86b0e`**
-Earlier head `3dec3e4f588bd9acfeb41042dd174dbf6ee0e8b9` is superseded (see "CI" below).
+Current head: `arena/da503fee-monienaija` @ **`ee3e6bf5cbbb940556420b410a587bc5df38cd9d`**
+
+- `bae7310a9f3f9e343546577e0a2c8775bcc86b0e` — last head with the full green CI matrix (real PostgreSQL too).
+- `ee3e6bf5cbbb940556420b410a587bc5df38cd9d` — adds only this checkpoint document; the code tree is identical to `bae7310a` (`git diff bae7310..ee3e6bf` touches one docs file).
+- `3dec3e4f588bd9acfeb41042dd174dbf6ee0e8b9` — first push; superseded (see "CI").
 
 PR #57 and PR #58 (Arena 11B) were not touched: no commits, no merges, no comments on #58.
 
@@ -80,8 +83,14 @@ with the message above; UUID and correlation searches returned 200.
 
 ## CI
 
-Every job passes on `bae7310a`, including `Backend (real PostgreSQL integration)` (1 h 35 m — all
-222 `test/*.integration.spec.ts` files, batch size 1, so both new specs ran).
+On `bae7310a` every job pushed green, including `Backend (real PostgreSQL integration)` (1 h 35 m —
+all 222 `test/*.integration.spec.ts` files, batch size 1, so both new specs ran).
+
+On the docs-only `ee3e6bf` every job is green except `Backend (isolated PostgreSQL suites)`. That
+suite is **not** touched by this branch: `test/batch2c-eligibility.isolated-pg.test.ts` exhausts the
+Node heap (`Reached heap limit Allocation failed`) both on this head and on the base commit
+`a5a3b01` in a clean worktree with a fresh build. The other twelve `*.isolated-pg.test.ts` suites
+pass individually. It is a pre-existing defect and the only red check.
 
 The first head `3dec3e4` failed `Admin Web (types, tests, build)`: a new test flushed a superseded
 promise with a fixed 50 ms sleep, a wall-clock race under CI load. It now awaits that promise
