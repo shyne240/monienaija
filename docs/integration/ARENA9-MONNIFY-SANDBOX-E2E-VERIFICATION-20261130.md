@@ -828,3 +828,94 @@ ten suites were therefore verified here against real PostgreSQL 18.4 using the C
 (`npm run test:pg`, disposable-cluster confirmation, isolated databases): **10/10 pass**, plus
 `migration-inventory` 5/5 and `production-readiness` 13/13, and the full unit suite
 **325/325 suites, 3788/3788 tests**.
+
+---
+
+# Addendum D — the real-browser acceptance, and what it can honestly claim
+
+Commit `2a4ce64b` adds `test/a9-banking-credential-browser.integration.spec.ts` and
+`scripts/run-a9-browser-acceptance.js`. This addendum records the design, what has actually been
+executed, and what has not.
+
+## D.1 Why the suite owns the API process
+
+The assertion that matters is not "the screen showed a green badge". It is:
+
+> the adapter, on its next provider call, presents the credential an *independent* checker approved —
+> not the one it replaced — in the same process, with no restart.
+
+Answering that requires the browser and the assertion to be looking at **one** database and **one**
+application instance. So the suite boots `AppModule` itself over `createIntegrationDataSource`, binds
+an ephemeral port, writes the port to `A9_API_PORT_FILE`, waits for `A9_READY_FILE`, and polls
+`A9_ADMIN_ORIGIN/api/v1/health` to prove the Admin Web's proxy reaches *that* process. A fixed-port
+API, or a Vite proxy pointed at some other backend, would make the assertions true of a different
+database than the one the browser wrote to.
+
+`scripts/run-a9-browser-acceptance.js` exists because ordering is the risky part: start the suite,
+wait for the port file, launch the Admin Web with `ADMIN_WEB_DEV_PROXY_TARGET` set to that port,
+wait for `/` and for `/api/v1/health` *through* the proxy, write the ready file, propagate the exit
+code. It also fails fast — a `suiteExited` listener aborts the file wait immediately, so a suite that
+dies early reports in seconds instead of hanging for the full timeout.
+
+## D.2 The two principals are not SUPER_ADMINs, and not each other
+
+`FINANCE_PREPARER` proposes; `FINANCE_CONTROLLER` approves. Both are seeded into the disposable
+database by the suite itself, via the repository's synthetic-role fixture, which refuses to run
+outside a confirmed throwaway cluster. Consequences:
+
+- the non-production `SUPER_ADMIN` approval widening is **not** what lets the approval through;
+- the maker cannot approve its own proposal (`403 ROLE_MISSING`) and the checker cannot propose
+  (`403`);
+- the run does not depend on a previous job having populated a particular database name.
+
+That last point matters: an earlier draft relied on a CI seed step writing to a *different* database
+than the one the suite created, and the resulting 401s looked like an auth bug. The dependency was
+the bug. The CI seed step is gone.
+
+## D.3 The evidence file derives its claims
+
+`results.json` is written in `afterAll` and every field is computed from what happened:
+
+| field | derived from |
+| --- | --- |
+| `realBrowser` | whether a browser was actually launched |
+| `browserDriveSkipped` | whether the driving was deliberately skipped |
+| `outcomes` | each test records its own `PASS` as its final statement; `afterEach` files anything reached-but-unfinished as `FAIL` |
+| `result` | `FAIL` if any recorded outcome is `FAIL` |
+| `providerLeg` | the constant `DETERMINISTIC_CANNED_RESPONSES` |
+| `nonProductionSuperAdminExceptionUsed` | `NO` — the grants are recorded verbatim beside it |
+
+This is deliberate: an evidence file that hard-codes `result: 'PASS'` and `realBrowser: true` is
+worse than none, because it launders a partial run into a full one. Both were caught and fixed here,
+and each direction was tested — a forced assertion failure produced `result: 'FAIL'` with that test's
+outcome `FAIL`, while a skipped browser produced `realBrowser: false`.
+
+## D.4 What has been executed, and where
+
+Executed here, on PostgreSQL 18.4 against disposable databases, on commit `2a4ce64b`:
+
+| leg | result |
+| --- | --- |
+| grant matrix — `FINANCE_PREPARER` has `propose`+`view` but not `approve`; `FINANCE_CONTROLLER` the inverse; both `MFA`; maker→approve `403`; checker→propose `403` | **pass** |
+| adapter presents the approved credential — pending proposal moves nothing; approval advances the governed version by one; the login digest changes from the original to the rotated one; the Bearer token matches the rotated digest; `credentialSource` is `APPROVED_PROFILE` | **pass** |
+| full runner orchestration — suite boots, seeds, publishes its port; Admin Web binds and reaches `/api/v1/health` through the proxy; ready file written | **pass** |
+| browser driving | **not executed here** |
+
+The browser leg stops at Chromium launch: `libnspr4.so: cannot open shared object file`. This sandbox
+has no `libnspr4/libnss3/libnssutil3` and no apt egress, so it cannot be installed. The run is
+therefore **not** a passing browser walkthrough and is not reported as one.
+
+## D.5 Two defects this work found
+
+Both were found by driving the real system, and both are fixed in earlier commits:
+
+1. **`POST …/proposals` returned 400 on valid input.** The controller compared the sorted key sets of
+   the incoming and stored credential payloads as serialised strings, so a legitimate `SET` that
+   supplied `disbursementSourceAccountNumber` differently could be refused on ordering alone. Now
+   compared element-wise. Verified live: 400 before, 200 after, then the full 4 → 5 version advance.
+2. **Sandbox execution needs `BANKING_ENABLED`.** Without it `decryptForAdapter` refuses a Sandbox
+   profile by design, and the adapter reports `MONNIFY_CREDENTIAL_UNAVAILABLE` — which reads like a
+   missing profile rather than a missing flag. The runner now sets it. Live remains unreachable from
+   that path: it needs `NODE_ENV=production` **and** `BANK_TO_WALLET_PRODUCTION_ENABLED`, neither of
+   which the runner sets.
+
