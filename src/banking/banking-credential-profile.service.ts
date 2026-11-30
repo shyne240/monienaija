@@ -276,8 +276,14 @@ export class BankingCredentialProfileService {
       productionEnabled: boolean;
       bankingEnabled: boolean;
     },
-    /** The live registry, so status can report what the adapter actually resolved. */
-    private readonly registry: { find: (key: string) => unknown } | null = null,
+    /**
+     * The live registry, so status can report what the adapter actually resolved. A holder rather
+     * than the registry itself: the registry closes over this service, so injecting it directly
+     * would be a construction cycle.
+     */
+    private readonly registry: {
+      readonly registry: { find: (key: string) => unknown } | null;
+    } | null = null,
   ) {}
 
   private get authoritySource(): DataSource {
@@ -386,7 +392,7 @@ export class BankingCredentialProfileService {
         selectable: environment === 'sandbox' ? this.sandboxExecutionAvailable() : live,
       };
     };
-    const adapter = await this.adapterEvidence(this.registry);
+    const adapter = await this.adapterEvidence(this.registry?.registry ?? null);
     return {
       providerKey: PROVIDER_KEY,
       encryptionAvailable: this.encryption.status().available,

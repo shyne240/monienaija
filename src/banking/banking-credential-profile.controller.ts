@@ -18,6 +18,7 @@ import type { AuthorizationPrincipal } from '../authorization/authorization.type
 import {
   BankingCredentialProfileService,
   type BankingCredentialEnvironment,
+  type CredentialProfileInput,
   type CredentialProfileOperation,
 } from './banking-credential-profile.service';
 
@@ -106,7 +107,7 @@ export class BankingCredentialProfileController {
       if (value.operation === 'CLEAR' && keys !== required) {
         throw new BadRequestException('Invalid credential proposal');
       }
-      let credentials: Record<string, unknown> | undefined;
+      let credentials: CredentialProfileInput | undefined;
       if (value.operation === 'SET') {
         if (
           !value.credentials ||
@@ -124,39 +125,35 @@ export class BankingCredentialProfileController {
         ) {
           throw new BadRequestException('Invalid credential proposal');
         }
-        for (const key of ['apiKey', 'secretKey', 'clientSecret', 'contractCode']) {
-          if (typeof raw[key] !== 'string')
-            throw new BadRequestException('Invalid credential proposal');
-        }
+        const apiKey = raw.apiKey;
+        const secretKey = raw.secretKey;
+        const clientSecret = raw.clientSecret;
+        const contractCode = raw.contractCode;
+        const disbursement = raw.disbursementSourceAccountNumber;
         if (
-          raw.disbursementSourceAccountNumber !== undefined &&
-          raw.disbursementSourceAccountNumber !== null &&
-          typeof raw.disbursementSourceAccountNumber !== 'string'
+          typeof apiKey !== 'string' ||
+          typeof secretKey !== 'string' ||
+          typeof clientSecret !== 'string' ||
+          typeof contractCode !== 'string' ||
+          (disbursement !== undefined && disbursement !== null && typeof disbursement !== 'string')
         ) {
           throw new BadRequestException('Invalid credential proposal');
         }
-        credentials = raw;
+        credentials = {
+          apiKey,
+          secretKey,
+          clientSecret,
+          contractCode,
+          disbursementSourceAccountNumber:
+            typeof disbursement === 'string' && disbursement !== '' ? disbursement : null,
+        };
       }
       return this.profiles.propose(req.authorizationPrincipal, {
-        // `value` was validated as `Record<string, unknown>` and each field's type was checked above,
-        // so these are already `string`; the casts are for the narrowed union types only.
         requestId: value.requestId,
         environment: value.environment as BankingCredentialEnvironment,
         operation: value.operation as CredentialProfileOperation,
         reason: value.reason,
-        ...(credentials
-          ? {
-              credentials: {
-                // Narrowed above by the `typeof === 'string'` loop, so no assertion is needed here.
-                apiKey: credentials.apiKey,
-                secretKey: credentials.secretKey,
-                clientSecret: credentials.clientSecret,
-                contractCode: credentials.contractCode,
-                disbursementSourceAccountNumber: (credentials.disbursementSourceAccountNumber ??
-                  null) as string | null,
-              },
-            }
-          : {}),
+        ...(credentials ? { credentials } : {}),
       });
     });
   }
