@@ -117,11 +117,26 @@ export class BankingCredentialProfileController {
           throw new BadRequestException('Invalid credential proposal');
         }
         const raw = value.credentials as Record<string, unknown>;
+        // Must be compared in sorted order, matching how `credentialKeys` is built. Two literal
+        // strings were compared against a sorted join and neither was itself sorted, so the set of
+        // accepted key sets did not intersect what the comparison produced: a proposal carrying the
+        // *optional* disbursement account was rejected in **every** case, while one omitting it
+        // slipped past this check and was only caught by the per-field type checks below. Build the
+        // accepted sets from sorted arrays so the two representations cannot drift apart again.
         const credentialKeys = Object.keys(raw).sort().join(',');
-        const base = 'apiKey,clientSecret,contractCode,secretKey';
+        const requiredCredentialKeys = [
+          'apiKey',
+          'clientSecret',
+          'contractCode',
+          'secretKey',
+        ].sort();
+        const optionalCredentialKeys = [
+          ...requiredCredentialKeys,
+          'disbursementSourceAccountNumber',
+        ].sort();
         if (
-          credentialKeys !== base &&
-          credentialKeys !== `${base},disbursementSourceAccountNumber`
+          credentialKeys !== requiredCredentialKeys.join(',') &&
+          credentialKeys !== optionalCredentialKeys.join(',')
         ) {
           throw new BadRequestException('Invalid credential proposal');
         }
