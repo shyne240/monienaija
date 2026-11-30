@@ -158,3 +158,20 @@ PostgreSQL; `tsc --noEmit` clean in both packages; ESLint and Prettier clean.
 | ------------------------------ | -------------------------- |
 | `d986bce` (old base `a5a3b01`) | all 8 jobs green           |
 | `82adda67` (base `723a9c99`)   | results recorded on PR #59 |
+
+## Merged — 2026-11-30
+
+PR #59 was marked ready and merged into `arena/5-main-web-integration` as the merge commit
+**`460d911fb024bb9a0a4736e20a071dab0da113e6`** (parents `723a9c99`, `84c0ab50`).
+
+- Reviewed head: `84c0ab50`. All eight CI jobs passed on that SHA in run
+  [46416054819](https://github.com/shyn240/monienaija/actions/runs/46416054819).
+- Browser-tested revision `82adda67` differs from `84c0ab50` by one Markdown file only.
+- The integration tip was still `723a9c99` at merge time, so no re-comparison was needed.
+- Post-merge CI on `460d911f`: run
+  [46456917093](https://github.com/shyn240/monienaija/actions/runs/46456917093) — all eight jobs
+  passed.
+- `git diff 84c0ab50 origin/arena/5-main-web-integration` after the merge is empty: the merge
+  introduced nothing beyond the reviewed tree.
+
+No other PR was touched: #58 had already been merged by its author before this review began.
