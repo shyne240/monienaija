@@ -663,3 +663,133 @@ adapter reads its credentials from*; it does not change any of the above.
   exactly one `FINANCE_CONTROLLER`, so the two-person control could not otherwise be demonstrated end to
   end without editing a role assignment. It is gated on `NODE_ENV` and therefore cannot apply to a
   deployment that moves money; in production only `FINANCE_CONTROLLER` may approve.
+---
+
+## Addendum C — resume run: CI regression fixed, workflow re-verified
+
+### C.1 The one confirmed CI regression, and its exact cause
+
+The **Backend (lint, format, build, unit tests)** job failed at the step _"Run unit tests with
+outbound network blocked"_: 7 assertions in `test/production-readiness.spec.ts`, every one reporting
+`reason: 'schema_incompatible'`.
+
+**Cause, confirmed rather than guessed.** Shipping a migration is _required_ to advance
+`EXPECTED_MIGRATION_TIMESTAMP` / `EXPECTED_MIGRATION_NAME` in
+`src/production/production-readiness.service.ts`, which is pinned to the newest file in
+`src/migrations`. The new `0920` migration became the schema head while the constant still named
+`0910`. A freshly migrated database was therefore reported incompatible and production readiness
+failed closed — which is the intended design ("advancing this constant is part of shipping a
+migration, not an afterthought"); the constant was simply not advanced in the feature commit.
+
+Two earlier CI failures in the same job had already been fixed and are not outstanding:
+
+| Failure                  | Step                | Cause                                                             | Status              |
+| ------------------------ | ------------------- | ----------------------------------------------------------------- | ------------------- |
+| `TS2345` / `TS2459`      | `Run npm run build` | two real type errors (registry holder type; credential narrowing) | fixed in `eee6bc88` |
+| `schema_incompatible` ×7 | unit tests          | stale expected schema head                                        | fixed in `1756f0f1` |
+
+Along with the constant: the migration inventory's expected count (179 → **180**), its pinned head
+and tail indices, and a stale test title. Verified: `production-readiness.spec.ts` **13/13**,
+`migration-inventory.spec.ts` **5/5**.
+
+**Not a regression:** `test/alert-delivery.spec.ts` asserted `'receiver answered HTTP 503'` but
+received `'delivery timed out after 2000ms'`, solely under parallel load (2 workers, sandbox under
+load average 15). It passes on the base commit `dc098096` and passes in isolation on this branch. It
+is a timing-sensitive assertion, not a behaviour change, so it is reported rather than "fixed" by
+loosening an assertion.
+
+### C.2 The workflow re-verified on the fixed build
+
+Synthetic credentials, local API + real PostgreSQL 18.4 at migration head `1785753600920`.
+
+**Governed flow — 19/19** (anonymous read 401; wrong role propose 403; maker proposes; idempotent
+replay; no credential in any response; masked fingerprints; self-approval 403; independent approval
+200; version 0 → 1; proposal id recorded; Live disabled and non-selectable).
+
+**Adapter follows the approved profile across two approvals inside one process:**
+
+```json
+{
+  "readings": [
+    {
+      "stage": "after first approval (v1)",
+      "source": "APPROVED_PROFILE",
+      "version": 1,
+      "contractPresent": true
+    },
+    {
+      "stage": "after second approval (v2), SAME process",
+      "source": "APPROVED_PROFILE",
+      "version": 2,
+      "contractPresent": true
+    }
+  ],
+  "processReused": true,
+  "liveMaterialInThisProcess": "REFUSED (null)",
+  "adapterFollowedApproval": true
+}
+```
+
+One long-lived application context, two independent approvals made over HTTP against the running
+API, adapter version advancing 1 → 2. **No source edit, no restart, no redeploy.**
+
+**Negative claims — 16/16:**
+
+| Claim                            | Evidence                                                                                                                                                                                       |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a PENDING proposal has no effect | applied version `v2 → v2`; fingerprint `****Y_Z9 → ****Y_Z9`; DB row untouched                                                                                                                 |
+| secrets stay masked              | 0 leak(s) in status, in the proposal list, and in the stored row                                                                                                                               |
+| only envelopes are stored        | `MNBK1:…` (95 chars) in the row; 3 envelopes in the queued proposal, 0 plaintext secrets                                                                                                       |
+| sandbox cannot dial Live         | sandbox pinned to `sandbox.monnify.com`, Live to `api.monnify.com`; `liveExecutionAvailable=false`; `production.selectable=false`; **the database refuses a sandbox row naming the live host** |
+
+One assertion was corrected during this run, and the correction is the interesting part: the queued
+proposal legitimately stores **`contractCode` in plaintext**. That is by design — a contract code is
+an _identifier_, exactly like an account number, not a secret — and every projection of it is masked
+(`****TACT`). The three secrets are encrypted. The original assertion was over-broad; it now checks
+the three secrets specifically, and separately checks that the contract code is masked in every
+projection.
+
+### C.3 The real Admin Web client against the real API — 7/7
+
+`apps/admin-web/__tests__/a9-live-backend-walkthrough.test.tsx` stubs **nothing** between the UI and
+the backend: `ApiClient` performs real HTTP, the component uses the real endpoints, the API uses real
+PostgreSQL.
+
+```
+✓ renders the real server state, including the adapter evidence panel
+✓ shows masked fingerprints for a real configured profile
+✓ exposes no plaintext credential anywhere in the rendered DOM
+✓ creates a proposal through the real API when the maker submits the form
+✓ refuses self-approval through the real API
+✓ lets an independent checker approve, and the adapter version advances
+✓ renders the approved state after the checker approves
+```
+
+The suite **skips** rather than fails when `A9_API_BASE_URL` is unset, so CI never reports a false
+green.
+
+**What this is not:** the browser. `playwright install chromium` still fails — the download is blocked
+by the same egress control that blocks Monnify. The DOM is jsdom. A genuine click-through browser
+session remains **unverified** and needs a browser-capable runner, not a code change.
+
+### C.4 The live Monnify step — still blocked, unchanged
+
+I have real sandbox credentials available, but this environment still cannot reach
+`sandbox.monnify.com:443` (TLS-layer allowlist; TCP opens, TLS returns EOF with no certificate) and
+has no public HTTPS ingress, so the real journey cannot be attempted from here. Nothing in this
+addendum weakens or changes the prerequisites recorded in §9–11 and A1–A7.
+
+**Exact staging requirements to finish the real step**, unchanged:
+
+1. **Egress to `sandbox.monnify.com:443`** that is not filtered at the TLS layer. This is the blocker.
+2. The five real `BANKING_MONNIFY_*` values, including a **funded disbursement source account**
+   (refunds and outbound transfers are refused without one).
+3. A **stable public HTTPS URL** for `POST /api/v1/webhooks/monnify`, registered in the Monnify
+   dashboard for **Transaction Completion** and **Settlement**, reachable from Monnify's IPs
+   (whitelist `35.242.133.146`).
+4. **Reserved Accounts** entitlement, with BVN + NIN.
+5. **Payment Simulator** access, and refund-API activation.
+
+Everything except the webhook is **outbound-only**: the platform calls Monnify, and only the webhook
+is inbound. Production execution stays disabled: `BANK_TO_WALLET_PRODUCTION_ENABLED=false`,
+`BANKING_ENVIRONMENT=sandbox` for every run recorded here.
