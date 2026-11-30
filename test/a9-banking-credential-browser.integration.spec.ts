@@ -145,6 +145,8 @@ describe('Arena 9 Monnify credential profiles — real browser acceptance', () =
   let browserLaunched = false;
   /** Per-test outcomes, so the file reports what happened rather than a hopeful constant. */
   const outcomes: Record<string, 'PASS' | 'FAIL' | 'SKIPPED'> = {};
+  /** Interactive steps the browser completed. Absent means "not reached", never "assumed". */
+  const steps: Record<string, boolean> = {};
   const screenshots: string[] = [];
   const checks: Record<string, unknown> = {};
 
@@ -297,6 +299,7 @@ describe('Arena 9 Monnify credential profiles — real browser acceptance', () =
           nonProductionSuperAdminExceptionUsed:
             'NO — maker FINANCE_PREPARER, checker FINANCE_CONTROLLER',
           checks,
+          browserStepsCompleted: steps,
           screenshots,
           transportRequests: transport?.requests ?? [],
         },
@@ -398,7 +401,9 @@ describe('Arena 9 Monnify credential profiles — real browser acceptance', () =
         const makerPage = await makerContext.newPage();
         await makerPage.goto(origin);
         await signIn(makerPage, MAKER);
+        steps.makerSignedIn = true;
         await openBankingCredentials(makerPage);
+        steps.financeNavReached = true;
         const baselineEvidence = await makerPage
           .getByTestId('banking-adapter-evidence')
           .innerText();
@@ -430,6 +435,7 @@ describe('Arena 9 Monnify credential profiles — real browser acceptance', () =
           .locator('[data-testid^="banking-credential-proposal-"]')
           .first()
           .waitFor({ timeout: 60_000 });
+        steps.proposalSubmittedThroughUi = true;
         await shot(makerPage, '03-proposal-submitted-as-maker');
 
         // A pending proposal must move nothing the adapter uses.
@@ -438,12 +444,14 @@ describe('Arena 9 Monnify credential profiles — real browser acceptance', () =
         const pendingEvidence = await makerPage.getByTestId('banking-adapter-evidence').innerText();
         checks.adapterEvidenceWhilePending = pendingEvidence;
         checks.adapterVersionWhilePending = await adapterVersion(makerPage);
+        steps.pendingProposalChangedNothing = pendingEvidence === baselineEvidence;
         await shot(makerPage, '04-pending-proposal-has-no-effect');
 
         // ------------------------------------------------------------ checker approves
         const checkerPage = await checkerContext.newPage();
         await checkerPage.goto(origin);
         await signIn(checkerPage, CHECKER);
+        steps.checkerSignedInSeparately = true;
         await openBankingCredentials(checkerPage);
         await checkerPage
           .locator('[data-testid^="banking-credential-proposal-"]')
@@ -451,9 +459,11 @@ describe('Arena 9 Monnify credential profiles — real browser acceptance', () =
           .waitFor({ timeout: 60_000 });
         await shot(checkerPage, '05-checker-sees-pending-proposal');
         await checkerPage.getByRole('button', { name: 'Approve', exact: true }).first().click();
+        steps.checkerApprovedThroughUi = true;
         const restartNotice = checkerPage.getByText(/no restart required/i).first();
         await restartNotice.waitFor({ timeout: 60_000 });
         checks.restartNotice = await restartNotice.innerText();
+        steps.restartNoticeSeen = true;
         await shot(checkerPage, '06-approval-recorded');
 
         // ------------------------------------------------------------ the adapter followed
