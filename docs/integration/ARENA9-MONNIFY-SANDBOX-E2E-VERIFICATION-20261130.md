@@ -337,3 +337,107 @@ Ordered; each item is a hard gate. Nothing here is applied — this is the check
 - **Platform contract verified** on an isolated, disposable, fully-migrated staging deployment with the 11 workforce accounts and passwords preserved: replay-safe inbound, fail-closed verification, single-credit semantics, business reference carried through History/Ledger/reconciliation, Wallet→Bank single-posting, governed refunds.
 - **Not verified, and not claimable:** any behaviour of Monnify itself. No credential, no egress to `sandbox.monnify.com`, no public webhook URL, no simulator access.
 - **To finish the brief:** supply the five items in §4.3 and the CSV exports in §7.
+
+---
+
+# Addendum — resume run (2026-11-30, from report commit `9ab55c9e`)
+
+Resumed to attempt the actual sandbox leg: Reserved Account, Payment Simulator, provider verification, one NGN credit, Admin Web History, ledger journal, replay, settlement evidence. **The sandbox leg again could not start**, for the same two reasons, now diagnosed precisely. Nothing new was reached at Monnify. No secret was printed, no real money moved, no PR merged.
+
+## A1. Deployed SHA re-confirmed
+
+| Item | Value |
+| --- | --- |
+| `HEAD` (report commit added on top) | `9ab55c9e33408c33b0b6f31651c948b0e2cb81d3` |
+| **Deployed application code under test** | `dc098096b8d7ec9f529346855699ee85b600eeb0` |
+| Latest `arena/5-main-web-integration` | `dc098096b8d7ec9f529346855699ee85b600eeb0` — unchanged, identical |
+| PR #44 merge in ancestry | `57b41a71`, confirmed |
+
+`9ab55c9e` adds only this report; the deployed code is still `dc098096`, and no product source changed between runs.
+
+## A2. Corrected connectivity diagnosis
+
+The first report said the sandbox was simply "unreachable". That was imprecise. The precise finding:
+
+| Probe | Result |
+| --- | --- |
+| DNS `sandbox.monnify.com` A records | `172.64.149.192`, `104.18.38.64` (Cloudflare — resolves correctly) |
+| Raw TCP to `sandbox.monnify.com:443` | **TCP OPEN** — the socket connects |
+| TLS to `sandbox.monnify.com:443` (`openssl s_client`, 1.2 and 1.3) | **`unexpected eof while reading`**; `SSL handshake has read 0 bytes and written 223/260 bytes`; `no peer certificate available` |
+| TLS to `monnify.com`, `api.monnify.com`, `app.monnify.com`, `team.monnify.com` | same `http=000` |
+| TLS to **allowlisted** `github.com:443` | `subject=O = E2B, CN = github.com`, `issuer=O = E2B, CN = E2B Proxy CA` — **TLS 1.3, succeeds** |
+| TLS to allowlisted `pypi.org` | succeeds, real GlobalSign chain |
+| TLS to **non-allowlisted** `arxiv.org`, `example.com` | `SSL_ERROR_SYSCALL` — identical failure to Monnify |
+
+**Root cause: this sandbox enforces an outbound host allowlist at the TLS layer via a MITM proxy (`E2B Proxy CA`).** `github.com` and `pypi.org` are intercepted and served with proxy-issued certificates; any host off the allowlist has its handshake dropped. `sandbox.monnify.com` is off the allowlist. This is an environment policy, not a Monnify, DNS, TLS-version or Cloudflare problem — proven by `arxiv.org` and `example.com` failing identically while allowlisted hosts succeed on the same shell in the same minute.
+
+Consequence worth stating plainly: the *application's* own outbound guard is **not** the obstacle. `createMonnifyHttpClient` would resolve and try to dial `sandbox.monnify.com` correctly (established in §3 by injecting a fake resolver). The block sits below it, in the sandbox network. Even with perfect credentials loaded, no call can complete here.
+
+## A3. Credential check — still absent, everywhere
+
+| Location checked | Result |
+| --- | --- |
+| Process environment (17 variables) | No `BANKING_MONNIFY_*`, no `MONNIFY_*` |
+| `.env` in the repository | Does not exist (only `.env.example`, every Monnify value blank) |
+| Secret mounts (`/run/secrets`, `/var/run/secrets`) | None |
+| Google Drive (connected at resume) — filename search for `monnify`/`MONNIFY` | **0 files** |
+| Google Drive — filename search for `secret`/`credential`/`sandbox`/`staging` | **0 files** |
+| Google Drive — full listing | 19 files, none Monnify- or credential-related (patches, git bundles, a logo, unrelated PDFs) |
+
+Redacted runtime attestation of what the staging deployment actually holds:
+
+```json
+{
+  "provider_secrets_present": { "BANKING_MONNIFY_API_KEY": true, "BANKING_MONNIFY_SECRET_KEY": true,
+    "BANKING_MONNIFY_CLIENT_SECRET": true, "BANKING_MONNIFY_CONTRACT_CODE": true,
+    "BANKING_MONNIFY_DISBURSEMENT_SOURCE_ACCOUNT_NUMBER": true },
+  "secret_values_are_synthetic": { "API_KEY": true, "SECRET_KEY": true, "CLIENT_SECRET": true, "CONTRACT_CODE": true },
+  "environment": "sandbox",
+  "production_flags": { "BANK_TO_WALLET_ENABLED": "true",
+    "BANK_TO_WALLET_PRODUCTION_ENABLED": "false",
+    "BANK_TO_WALLET_RETURN_EXECUTION_ENABLED": "false" }
+}
+```
+
+The five variables are **populated but synthetic** — the placeholders from the first run. Every API key / secret / client secret / contract code is still a `SYNTHETIC`/`not-real` staging value. These cannot authenticate to Monnify, and they were deliberately kept because the staging secret loader requires them to be present for the provider to register at all. **No real sandbox Banking/Collections credential has been loaded.**
+
+## A4. Registered HTTPS webhook — none
+
+- No public-base-URL setting exists in the configuration surface (`PUBLIC_BASE_URL` / `APP_BASE_URL` / `WEBHOOK_URL` return nothing in `.env.example` or `src/config/environment.ts`). The callback target is not modelled as configuration; it is the deployment's own public ingress.
+- The endpoint that must be registered is `POST /api/v1/webhooks/monnify` (`setGlobalPrefix('api/v1')` in `src/main.ts` + `@Controller('webhooks')`).
+- Nothing in this environment is bound on ports 80, 443 or 3500. There is no public HTTPS ingress to register, so no Monnify notification can be delivered.
+
+## A5. Reuse of prior evidence — re-executed, not quoted
+
+The previously-passing suites were re-run on the restarted staging cluster (179 migrations, head `1785753600910`) rather than cited from memory:
+
+| Check | Result |
+| --- | --- |
+| `bank-to-wallet-pg.integration.spec.ts` | **10/10 PASS** — incl. "gives concurrent replays exactly one credit", "never credits an unverifiable payment and leaves a traceable exception" |
+| 11 workforce accounts, passwords re-derived from stored PBKDF2 | **11/11 verified**; 11 canonical ACTIVE assignments; hashes unchanged (`bada3ca6…`, `b6589a03…`, …) |
+| Staging DB state | 179 migrations, 11 credentials, 11 canonical assignments, 0 credits |
+
+Note: PostgreSQL's log showed the expected `could not serialize access due to concurrent update` errors during the concurrent-replay test — that is the SERIALIZABLE retry path doing its job, and the test still ended with exactly one credit. Worth knowing so a future reader does not mistake those log lines for a failure.
+
+**Net: the reused evidence stands. Nothing beyond it was newly proven against Monnify.**
+
+## A6. What the sandbox leg required, and where it stopped
+
+| Required step | Reached? | Exact blocker |
+| --- | --- | --- |
+| Valid sandbox Banking/Collections credentials in staging secrets | **No** | None exist in env, `.env`, secret mounts or Google Drive; only synthetic placeholders are loaded |
+| Egress to `sandbox.monnify.com` | **No** | TLS handshake dropped by the sandbox's `E2B Proxy CA` allowlist; other off-allowlist hosts fail identically |
+| Create/retrieve a Reserved Account | **No** | Needs both of the above |
+| Send a Payment Simulator payment | **No** | Needs credentials + a logged-in sandbox dashboard session; the simulate call targets `sandbox.monnify.com` |
+| Receive the notification on staging | **No** | No public HTTPS ingress and no registered callback |
+| Verify the payment with Monnify | **No** | Needs egress + credentials |
+| Prove exactly one NGN credit, trace the business reference through Admin Web History and the ledger journal | **No (against Monnify)** | Blocked at the first step. Proven only on staging PG with a deterministic transport (§5.2, §5.4, re-run above) |
+| Verify replay creates no additional credit | **No (against Monnify)** | Same. Proven on staging PG + DB constraints (§5.3) |
+| Settlement evidence | **No** | Nothing reached Monnify, so no settlement or export was produced; format contract unchanged from §7 (JSON verified against published schemas, **all CSV unverified**) |
+
+## A7. Unchanged conclusion
+
+- **Deployed SHA:** `dc098096`, still identical to the latest integration tip, PR #44 in ancestry.
+- **App-side config is correct and keeps production off:** `BANKING_ENVIRONMENT=sandbox`, `BANK_TO_WALLET_PRODUCTION_ENABLED=false`, `BANK_TO_WALLET_RETURN_EXECUTION_ENABLED=false`; the client resolves `sandbox.monnify.com` and refuses production without the explicit second flag.
+- **Newly established this run:** the connectivity blocker is specifically an `E2B Proxy CA` TLS allowlist (TCP opens, TLS is dropped), not DNS/Cloudflare/port; and there are no credentials stored in Google Drive either.
+- **Nothing about Monnify's own behaviour is claimable.** The blocker is fully environmental; the moment real sandbox credentials are loaded and `sandbox.monnify.com` is allowlisted, the journeys already proven on staging PostgreSQL are the ones that will run against Monnify.
