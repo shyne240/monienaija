@@ -793,3 +793,38 @@ addendum weakens or changes the prerequisites recorded in §9–11 and A1–A7.
 Everything except the webhook is **outbound-only**: the platform calls Monnify, and only the webhook
 is inbound. Production execution stays disabled: `BANK_TO_WALLET_PRODUCTION_ENABLED=false`,
 `BANKING_ENVIRONMENT=sandbox` for every run recorded here.
+
+### C.5 What shipping a migration actually touches (learned the hard way)
+
+The `schema_incompatible` failure was one symptom of a wider fact, and it is worth writing down so
+the next migration does not repeat it. Appending a migration does **not** only require the migration
+file. These all pin the head and must move together:
+
+| Location | What pins the head |
+| --- | --- |
+| `src/production/production-readiness.service.ts` | `EXPECTED_MIGRATION_TIMESTAMP` / `EXPECTED_MIGRATION_NAME` — readiness fails **closed** if stale |
+| `test/migration-inventory.spec.ts` | expected count, pinned head, and the `at(-N)` tail |
+| `test/stage8-financial-engine-migration.integration.spec.ts` | ledger tail `at(-N)`, `latestTimestamp` |
+| `test/stage10-recovery-migration.integration.spec.ts` | ledger tail `at(-N)`, `latestTimestamp` |
+| `test/banking-reconciliation-migration-upgrade.integration.spec.ts` | schema size, `COMBINED_HEAD`, tail |
+| `test/arena5-consolidation-migration-upgrade.integration.spec.ts` | schema size, `COMBINED_HEAD_*`, every contribution-set list |
+| `test/migration-chain.integration.spec.ts` | the full expected ordered name list |
+| `test/migration-identity-renumber-upgrade.integration.spec.ts` | total count, pre-candidate base count |
+| `test/migration-0804-owner-authority.integration.spec.ts` | a *windowed* tail — the `LIMIT N` must grow too |
+| `test/a8`/`a19`/`a20` integration specs | the latest applied ledger row |
+
+Two details that are easy to get wrong:
+
+- **Windowed assertions must grow.** `migration-0804` asserts a `LIMIT 12` window. Bumping only the
+  head assertion would silently drop `0910` out of the window instead of failing — a test that
+  quietly checks less. The window is now 13.
+- **Tail indices shift, and must stay complete.** `stage8`/`stage10` asserted the last four names.
+  Adding one identity while only changing `at(-1)` would have stopped asserting reconciliation
+  entirely. They now assert the last five, so every earlier identity is still covered.
+
+Because these live in the real-PostgreSQL job — which is skipped when a push changes nothing it
+selects — a stale pin can survive several green runs and only appear once that job is selected. All
+ten suites were therefore verified here against real PostgreSQL 18.4 using the CI entry point
+(`npm run test:pg`, disposable-cluster confirmation, isolated databases): **10/10 pass**, plus
+`migration-inventory` 5/5 and `production-readiness` 13/13, and the full unit suite
+**325/325 suites, 3788/3788 tests**.
