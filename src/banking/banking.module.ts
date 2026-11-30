@@ -70,6 +70,7 @@ import { BankingCredentialProfileController } from './banking-credential-profile
 import { GovernedMonnifyCredentialSource } from './banking-credential-source';
 import { PostgresWebhookAttribution } from './banking-webhook.config';
 import { MonnifyIdentityAssertionService } from './monnify-identity-assertion.service';
+import type { MonnifyHttpClient } from './monnify/monnify.http';
 import { BankToWalletExceptionService } from './bank-to-wallet-exception.service';
 import { BankToWalletService } from './bank-to-wallet.service';
 
@@ -80,6 +81,15 @@ interface RegistryHolder {
   registry: { find: (key: string) => unknown } | null;
 }
 export const BANKING_PROVIDER_KEYS = Symbol('BANKING_PROVIDER_KEYS');
+/**
+ * Optional provider transport, supplied only by an acceptance/integration test.
+ *
+ * Deliberately a symbol with no binding: production code can never resolve it, and nothing maps an
+ * environment variable onto it. A test overrides it explicitly, and `resolveMonnifyTransport` still
+ * refuses it unless `BANKING_DETERMINISTIC_PROVIDER_TRANSPORT` marks the process as a deterministic
+ * run — so an override can never be silently honoured in a process that could move money.
+ */
+export const BANKING_MONNIFY_TRANSPORT = Symbol('BANKING_MONNIFY_TRANSPORT');
 
 export interface BankingRuntime {
   readonly enabled: boolean;
@@ -204,12 +214,19 @@ export interface BankingRuntime {
         BANKING_RUNTIME,
         BankingCredentialProfileService,
         BANKING_REGISTRY_HOLDER,
+        {
+          token: BANKING_MONNIFY_TRANSPORT,
+          // Absent by default: an unbound token would break every existing context, so the parameter
+          // is explicitly optional rather than required.
+          optional: true,
+        },
       ],
       useFactory: (
         config: ConfigService<Environment, true>,
         _runtime: BankingRuntime,
         profiles: BankingCredentialProfileService,
         registryHolder: RegistryHolder,
+        transport?: MonnifyHttpClient,
       ): BankingProviderRegistry => {
         const logger = new Logger('BankingRegistration');
         const bankingEnvironment = config.get('BANKING_ENVIRONMENT', { infer: true });
@@ -241,6 +258,8 @@ export interface BankingRuntime {
             refundsEnabled: config.get('BANK_TO_WALLET_RETURN_EXECUTION_ENABLED', {
               infer: true,
             }),
+            // Undefined in every real deployment. Refused unless the deterministic flag is set.
+            ...(transport === undefined ? {} : { transport }),
             // Consulted on every call, so an approval changes what the adapter uses immediately.
             credentials: new GovernedMonnifyCredentialSource(
               bankingEnvironment,

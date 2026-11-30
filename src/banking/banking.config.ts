@@ -2,7 +2,11 @@ import type { Logger } from '@nestjs/common';
 
 import { BankingProviderRegistry } from './banking-provider.registry';
 import { MonnifyProvider, type MonnifyCredentialSource } from './monnify/monnify.provider';
-import { createMonnifyHttpClient } from './monnify/monnify.http';
+import {
+  createMonnifyHttpClient,
+  isDeterministicMonnifyTransportEnabled,
+  type MonnifyHttpClient,
+} from './monnify/monnify.http';
 
 /**
  * Banking provider registration, and the deliberate absence of one.
@@ -30,6 +34,43 @@ export interface BankingRuntimeConfiguration {
    * adapter picks up a change on its next request without a restart.
    */
   readonly credentials?: MonnifyCredentialSource | undefined;
+  /**
+   * Transport override, consulted only by `resolveMonnifyTransport` below.
+   *
+   * This is NOT configuration. It exists so an acceptance run can prove the adapter hierarchy
+   * end to end (real HTTP to the app, real approval, real envelope decryption) while answering the
+   * *provider* deterministically, because the sandbox host is unreachable from CI. Nothing binds it
+   * from an environment variable, so no deployment can accidentally substitute a transport.
+   */
+  readonly transport?: MonnifyHttpClient | undefined;
+}
+
+/**
+ * Chooses the transport for the Monnify adapter.
+ *
+ * There is exactly one supported override, and it is guarded rather than merely convenient:
+ * `BANKING_DETERMINISTIC_PROVIDER_TRANSPORT` must be `'deterministic-canned-responses'` AND the
+ * process must be a test or development process. Outside that, a configured transport is *refused*
+ * (the registry is not built) rather than silently ignored — a request to inject a transport into a
+ * process that moves money should be loud, not quietly downgraded to a real provider call.
+ */
+export function resolveMonnifyTransport(
+  config: BankingRuntimeConfiguration,
+  environment: 'sandbox' | 'production',
+): { ok: true; transport: MonnifyHttpClient } | { ok: false; reason: string } {
+  if (config.transport === undefined) {
+    return { ok: true, transport: createMonnifyHttpClient({ environment }) };
+  }
+  if (!isDeterministicMonnifyTransportEnabled()) {
+    return {
+      ok: false,
+      reason:
+        'a provider transport was supplied but deterministic transport is not enabled ' +
+        '(set BANKING_DETERMINISTIC_PROVIDER_TRANSPORT=deterministic-canned-responses in a test or ' +
+        'development process)',
+    };
+  }
+  return { ok: true, transport: config.transport };
 }
 
 export interface BankingRegistrationResult {
@@ -68,6 +109,14 @@ export function buildBankingRegistry(
     return { registry, registered, skipped };
   }
 
+  const transport = resolveMonnifyTransport(config, config.environment);
+  if (!transport.ok) {
+    // Fail closed and say why. Registering with a real transport here would turn a misconfigured
+    // test into a live provider call.
+    skipped.push({ provider: 'MONNIFY', reason: transport.reason });
+    return { registry, registered, skipped };
+  }
+
   registry.register(
     new MonnifyProvider({
       environment: config.environment,
@@ -80,7 +129,7 @@ export function buildBankingRegistry(
           }),
       disbursementSourceAccountNumber: config.disbursementSourceAccountNumber,
       refundsEnabled: config.refundsEnabled === true,
-      http: createMonnifyHttpClient(),
+      http: transport.transport,
     }),
   );
   registered.push('MONNIFY');
