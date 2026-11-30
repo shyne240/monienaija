@@ -94,7 +94,7 @@ const CHECKER = {
 
 /** The profile the deployment already holds. The run proves *rotation* away from it. */
 const ORIGINAL = {
-  apiKey: 'MK_TEST_BROWSERLEGACY0001',
+  apiKey: 'MK_TEST_BROWSERLEGACY1001',
   secretKey: 'BROWSER_LEGACY_SECRET_0002',
   clientSecret: 'BROWSER_LEGACY_CLIENT_0003',
   contractCode: 'BROWSERLEGACY',
@@ -102,7 +102,7 @@ const ORIGINAL = {
 };
 /** What the operator types into the browser. */
 const ROTATED = {
-  apiKey: 'MK_TEST_BROWSERROTATED0001',
+  apiKey: 'MK_TEST_BROWSERROTATED9002',
   secretKey: 'BROWSER_ROTATED_SECRET_0002',
   clientSecret: 'BROWSER_ROTATED_CLIENT_0003',
   contractCode: 'BROWSERROTATED',
@@ -325,8 +325,16 @@ describe('Arena 9 Monnify credential profiles — real browser acceptance', () =
     screenshots.push(`${name}.png`);
   }
 
-  const adapterVersion = (text: string) =>
-    text.match(/Approved profile version\s*(\d+)/)?.[1] ?? null;
+  /**
+   * The version as the screen states it. Read from a dedicated element: a regex against the card's
+   * whole text silently yielded `null` for both baseline and post-approval, which made a
+   * `null + 1` comparison pass as if the approval had advanced something.
+   */
+  const adapterVersion = async (page: Page): Promise<number> => {
+    const raw = (await page.getByTestId('banking-adapter-credential-version').innerText()).trim();
+    expect(raw).toMatch(/^\d+$/);
+    return Number(raw);
+  };
 
   /**
    * Establishes the profile the run will rotate away from, over the real API, as the maker.
@@ -394,7 +402,7 @@ describe('Arena 9 Monnify credential profiles — real browser acceptance', () =
         const baselineEvidence = await makerPage
           .getByTestId('banking-adapter-evidence')
           .innerText();
-        const baselineVersion = adapterVersion(baselineEvidence);
+        const baselineVersion = await adapterVersion(makerPage);
         checks.adapterEvidenceBefore = baselineEvidence;
         checks.adapterVersionBefore = baselineVersion;
         await shot(makerPage, '01-maker-settings-before');
@@ -429,7 +437,7 @@ describe('Arena 9 Monnify credential profiles — real browser acceptance', () =
         await openBankingCredentials(makerPage);
         const pendingEvidence = await makerPage.getByTestId('banking-adapter-evidence').innerText();
         checks.adapterEvidenceWhilePending = pendingEvidence;
-        checks.adapterVersionWhilePending = adapterVersion(pendingEvidence);
+        checks.adapterVersionWhilePending = await adapterVersion(makerPage);
         await shot(makerPage, '04-pending-proposal-has-no-effect');
 
         // ------------------------------------------------------------ checker approves
@@ -455,7 +463,7 @@ describe('Arena 9 Monnify credential profiles — real browser acceptance', () =
           .getByTestId('banking-adapter-evidence')
           .innerText();
         checks.adapterEvidenceAfterApproval = approvedEvidence;
-        checks.adapterVersionAfterApproval = adapterVersion(approvedEvidence);
+        checks.adapterVersionAfterApproval = await adapterVersion(checkerPage);
         await shot(checkerPage, '07-adapter-followed-approval');
 
         const sandboxCard = await checkerPage
@@ -524,15 +532,25 @@ describe('Arena 9 Monnify credential profiles — real browser acceptance', () =
         );
 
         // ------------------------------------------------------------ assertions
+        // Guard the evidence itself before asserting on it. The first CI run compared two `null`s
+        // (`null` from a regex that never matched) and `null + 1 === null` let the "approval advanced
+        // the version" claim pass while proving nothing. Every value the assertions depend on is
+        // pinned to its real type here, so a silently-missing reading fails loudly.
+        expect(typeof baselineVersion).toBe('number');
+        expect(Number.isInteger(baselineVersion)).toBe(true);
+        expect(typeof checks.adapterVersionWhilePending).toBe('number');
+        expect(typeof checks.adapterVersionAfterApproval).toBe('number');
         expect(checks.makerCannotSeeApproveControl).toBe(true);
         // Pending moved nothing.
         expect(checks.adapterVersionWhilePending).toBe(baselineVersion);
         expect(checks.adapterEvidenceWhilePending).toBe(baselineEvidence);
         // Approval advanced the governed version by exactly one, with no restart in between.
-        expect(Number(checks.adapterVersionAfterApproval)).toBe(Number(baselineVersion) + 1);
+        expect(checks.adapterVersionAfterApproval).toBe(baselineVersion + 1);
         expect(checks.adapterEvidenceAfterApproval).toContain('APPROVED_PROFILE');
         // The rotation really rotated, and only the mask is shown.
+        // Distinct masks: the card shows the rotated key's mask and no longer the original's.
         expect(sandboxCard).toContain(ROTATED.apiKey.slice(-4));
+        expect(sandboxCard).not.toContain(ORIGINAL.apiKey.slice(-4));
         expect(sandboxCard).not.toContain(ROTATED.apiKey);
         expect(checks.plaintextSecretsInDom).toEqual([]);
         // Sandbox cannot route to Live.

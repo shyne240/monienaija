@@ -304,7 +304,9 @@ export const BankingCredentialSettings: React.FC<Props> = ({ principal, onGuardC
             </div>
             <div>
               <dt>Approved profile version</dt>
-              <dd>{status.adapter.describeConfiguration?.credentialVersion ?? '—'}</dd>
+              <dd data-testid="banking-adapter-credential-version">
+                {status.adapter.describeConfiguration?.credentialVersion ?? '—'}
+              </dd>
             </div>
             <div>
               <dt>Contract code present</dt>
