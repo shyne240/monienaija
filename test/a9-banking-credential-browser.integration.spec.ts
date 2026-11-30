@@ -477,7 +477,30 @@ describe('Arena 9 Monnify credential profiles — real browser acceptance', () =
           .getByTestId('banking-credential-card-production')
           .innerText();
         checks.liveCard = liveCard;
-        checks.liveHostIsLiveEndpoint = /api\.monnify\.com/.test(liveCard);
+        // The Live card renders its endpoint from the *profile row*, and no Live profile has been
+        // configured, so that row reads "—". Asserting a Live hostname against the card would have
+        // been an assertion that can never pass. The derived host is on the status payload, which is
+        // where "Sandbox cannot route to Live" is actually decided.
+        const statusBody = (await (
+          await fetch(`${apiBase}/api/v1/internal/banking/credential-profiles`, {
+            headers: { authorization: `Bearer ${await sessionToken(CHECKER)}` },
+          })
+        ).json()) as {
+          sandbox: { apiHost: string };
+          production: { apiHost: string; configured: boolean; selectable: boolean };
+          liveExecutionAvailable: boolean;
+        };
+        checks.sandboxHost = statusBody.sandbox.apiHost;
+        checks.productionHost = statusBody.production.apiHost;
+        checks.productionConfigured = statusBody.production.configured;
+        checks.productionSelectable = statusBody.production.selectable;
+        checks.liveExecutionAvailable = statusBody.liveExecutionAvailable;
+        // Each environment is pinned to its own host, server-side, with no control to change it.
+        // `hostForEnvironment` returns a bare hostname, not a URL — parsing it would throw.
+        checks.hostsAreEnvironmentSpecific =
+          statusBody.sandbox.apiHost === 'sandbox.monnify.com' &&
+          statusBody.production.apiHost === 'api.monnify.com';
+        // And it is explained in the UI rather than merely blocked.
         checks.liveNotDialledExplained = /not dialled from this deployment/i.test(liveCard);
 
         // No plaintext secret anywhere in the rendered DOM.
@@ -553,8 +576,11 @@ describe('Arena 9 Monnify credential profiles — real browser acceptance', () =
         expect(sandboxCard).not.toContain(ORIGINAL.apiKey.slice(-4));
         expect(sandboxCard).not.toContain(ROTATED.apiKey);
         expect(checks.plaintextSecretsInDom).toEqual([]);
-        // Sandbox cannot route to Live.
-        expect(checks.liveHostIsLiveEndpoint).toBe(true);
+        // Sandbox cannot route to Live: separate pinned hosts, Live not selectable, not dialled here.
+        expect(checks.hostsAreEnvironmentSpecific).toBe(true);
+        expect(checks.productionHost).not.toBe(checks.sandboxHost);
+        expect(checks.productionSelectable).toBe(false);
+        expect(checks.liveExecutionAvailable).toBe(false);
         expect(checks.liveNotDialledExplained).toBe(true);
         // Restart: not required, and the UI says so.
         expect(checks.restartNotice).toMatch(/no restart required/i);
