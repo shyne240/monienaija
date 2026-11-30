@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-11-30T19:05:12.494Z",
+  "error": "Customer 360 verified tier: Displayed nothing",
+  "steps": [
+    {
+      "check": "real COMPLIANCE workforce session (UI sign-in)",
+      "ok": true,
+      "evidence": "Signed in through the shipped Admin Web form; principal https://idp.example.com:local-admin-credential:99f6b2206f352b41848e28c6297a9ede, role(s) COMPLIANCE, assurance MFA."
+    },
+    {
+      "check": "reviewer sees verified evidence and the effective policy",
+      "ok": true,
+      "evidence": "Dossier shows BVN and NIN provider MATCH bound to the current identity revision, `Effective Tier Policy: EFFECTIVE · Published v1`, and `Eligible tier: LEVEL_2` — the server, not the page, computed that eligibility.",
+      "data": {
+        "dossierExcerpt": "Skip to main content▦♙◈◇MonieNaija OneWorkforce console‹OverviewDashboardCustomers & agentsCustomersCustomer classesInstitutionsInstitution directoryRisk & complianceKYC reviewsKYC providersKYC tier policiesCompliance cases☰MonieNaijaCOMPLIANCE⌕9COMPLIANCE⌄Compliance and riskKYC assessment lookup & reviewInspect the operational KYC review queue, evaluate customer tier evidence & blockers, and submit governed KYC decisions.KYC Provider Governance →KYC Tier Policy Governance →Compliance Cases →OPERATIONAL WORKSPACEOperational KYC customer queueInstitution-scoped customer KYC queue with tier progression, verification status, manual holds, and proof-of-address state.Refresh operational queueActionable0Pending0Rejected0Not Started0Approved0Manual / Auto Holds0Queue sliceActionable (Pending / Rejected / Holds)Pending reviewsRejected reviewsNot startedApproved customersAll customersTierAll tiersTier 0 (None)Tier 1Tier 2Tier 3Search customerApply filterNo customers match the selected operational KYC queue filter.AUTOMATED TIER REVIEWKYC review queueThis queue contains customer IDs and machine reason codes only. Provider evidence and identity values are not included.Refresh review queueCustomerReasonPolicy versionOpenedAction42133aa2-68d4-484a-983e-b6b7f74eb7dbTIER_2_REQUIREMENTS_MET12026-11-30T19:02:35.312ZOpen customer review8c1342dc-492d-450f-8dda-cec13eb51fc0TIER_1_REQUIREMENTS_MET1"
+      }
+    },
+    {
+      "check": "effective policy applied through the review form",
+      "ok": true,
+      "evidence": "Level=LEVEL_2, Status=APPROVED selected in the shipped form; the form guidance read \"Eligible tier: LEVEL_2. The server rechecks current policy and trusted evidence on confirmation.\"."
+    },
+    {
+      "check": "approved LEVEL_2 assessment committed",
+      "ok": true,
+      "evidence": "POST /api/v1/customers/:id/kyc-assessment → 201 with level=LEVEL_2 status=APPROVED assessment 784c96eb-9e42-453b-ac01-9e02307bbfdf. The tier came from locked authoritative evidence; the request body only named the tier to confirm.",
+      "data": {
+        "response": {
+          "id": "784c96eb-9e42-453b-ac01-9e02307bbfdf",
+          "level": "LEVEL_2",
+          "status": "APPROVED"
+        }
+      }
+    },
+    {
+      "check": "Customer 360 verified tier",
+      "ok": false,
+      "evidence": "Displayed nothing"
+    }
+  ]
+}
