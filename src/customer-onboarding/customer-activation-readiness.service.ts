@@ -4,6 +4,8 @@ import { DataSource, EntityManager } from 'typeorm';
 import { maskCustomerReference } from '../customer/customer-privacy';
 import type { EffectiveCustomerClass } from '../customer-class/customer-class.types';
 import { CustomerClassResolverService } from '../customer-class/customer-class-resolver.service';
+import { CustomerTierDefaultClassService } from '../customer-class/customer-tier-default-class.service';
+import { isUsableCustomerClass } from '../customer-class/customer-class-assignment.service';
 import { CustomerFinancialEligibilityService } from '../kyc-verification/customer-financial-eligibility.service';
 import { KycTierEvidenceReader } from '../kyc-verification/kyc-tier-evidence.reader';
 import { CustomerEffectiveConfigurationService } from './customer-effective-configuration.service';
@@ -119,10 +121,102 @@ export class CustomerActivationReadinessService {
     @Optional()
     @Inject(CustomerEffectiveConfigurationService)
     private readonly effectiveConfiguration?: CustomerEffectiveConfigurationService,
+    /**
+     * Approved tier-default class mapping. Optional only so hand-built unit contexts keep
+     * compiling; every runtime module that provides this service also provides the mapping
+     * service (CustomerWalletModule and AdminModule both import KycTierModule).
+     */
+    @Optional()
+    @Inject(CustomerTierDefaultClassService)
+    private readonly tierDefaults?: CustomerTierDefaultClassService,
   ) {}
 
   async evaluateOuter(customerId: string): Promise<CustomerOnboardingReadiness> {
     return this.dataSource.transaction((manager) => this.evaluate(manager, customerId));
+  }
+
+  /**
+   * The class the customer will actually transact under, resolved by the SAME precedence the
+   * customer's effective commercial configuration uses:
+   *
+   *   1. a live `customer_class_assignments` row (a manual/switch assignment, or the tier-default
+   *      assignment activation commits), then
+   *   2. the APPROVED tier default class for the customer's verified tier.
+   *
+   * Step 2 is not cosmetic. Between a KYC tier approval and activation there is no assignment row
+   * yet, and the approved tier default is exactly what activation will commit
+   * (`CustomerService.assertActivationConfigurationInManager`) and what Customer 360°/the effective
+   * configuration already report as `source: 'TIER_DEFAULT'`. Resolving only step 1 made this
+   * projection say "No class assigned" about the same customer and moment in which the other half
+   * of the very same HTTP response reported `STANDARD · TIER_DEFAULT` — a staff-visible
+   * contradiction, and one that made the Tier 2 walkthrough unable to confirm the approved class.
+   *
+   * A tier default is admitted only when the mapping itself is APPROVED *and* the class it points
+   * at is usable. `CustomerTierDefaultClassService.getApprovedDefaultForTier` applies exactly that
+   * predicate but locks the mapping `FOR UPDATE`, which is wrong for this read-only projection, so
+   * the unlocked read deliberately mirrors its predicate and `isUsableCustomerClass` is reused.
+   * Any failure still resolves to "not configured" — never to an invented class.
+   */
+  private async resolveEffectiveClass(
+    manager: EntityManager,
+    customerId: string,
+    verifiedTier: string | null | undefined,
+  ): Promise<EffectiveCustomerClass | null> {
+    const assigned = await this.classes.resolveInManager(manager, customerId);
+    if (assigned) return assigned;
+    if (
+      !this.tierDefaults ||
+      !verifiedTier ||
+      !['LEVEL_1', 'LEVEL_2', 'LEVEL_3'].includes(verifiedTier)
+    ) {
+      return null;
+    }
+    const rows = await manager.query<
+      Array<{
+        mapping_status: string;
+        class_id: string;
+        class_code: string;
+        class_name: string;
+        class_status: string;
+        class_enabled: boolean;
+        class_configuration_status: string;
+        class_deleted_at: Date | null;
+        class_version: number;
+      }>
+    >(
+      `SELECT m.status AS mapping_status, m.class_id, c.code AS class_code,
+              c.name AS class_name, c.status AS class_status, c.enabled AS class_enabled,
+              c.configuration_status AS class_configuration_status,
+              c.deleted_at AS class_deleted_at, c.version AS class_version
+         FROM customer_tier_default_classes m
+         JOIN customer_classes c ON c.id = m.class_id
+        WHERE m.tier = $1`,
+      [verifiedTier],
+    );
+    const row = rows[0];
+    if (!row || row.mapping_status !== 'APPROVED') return null;
+    if (
+      !isUsableCustomerClass({
+        enabled: Boolean(row.class_enabled),
+        status: String(row.class_status ?? ''),
+        configurationStatus: String(row.class_configuration_status ?? ''),
+        deletedAt: row.class_deleted_at ?? null,
+      })
+    ) {
+      return null;
+    }
+    return {
+      customerId,
+      assignmentId: '',
+      classId: row.class_id,
+      classCode: row.class_code,
+      className: row.class_name,
+      assignmentVersion: 0,
+      classVersion: Number(row.class_version),
+      source: 'TIER_DEFAULT',
+      effectiveFrom: new Date(0),
+      effectiveTo: null,
+    };
   }
 
   async evaluate(manager: EntityManager, customerId: string): Promise<CustomerOnboardingReadiness> {
@@ -240,9 +334,10 @@ export class CustomerActivationReadinessService {
 
     let customerClass: CustomerOnboardingReadiness['customerClass'];
     try {
-      const resolved: EffectiveCustomerClass | null = await this.classes.resolveInManager(
+      const resolved: EffectiveCustomerClass | null = await this.resolveEffectiveClass(
         manager,
         customerId,
+        customer.kyc_level,
       );
       customerClass = resolved
         ? {

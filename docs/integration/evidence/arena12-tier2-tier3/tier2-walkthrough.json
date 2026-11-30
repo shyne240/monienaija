@@ -1,0 +1,109 @@
+{
+  "generatedAt": "2026-11-30T19:06:31.166Z",
+  "database": "monienaija_t1",
+  "origin": "http://127.0.0.1:4501",
+  "legend": {
+    "phase1": "Admin Web production bundle in jsdom against the real Nest AppModule",
+    "phase2": "product TransferService + ledger against the same database and customer",
+    "phase3": "independent second workforce session, same customer"
+  },
+  "honesty": [
+    "No pixel screenshots: this sandbox has no Chromium runtime (libnspr4/libnss3 absent).",
+    "jsdom has no layout engine; layout, colour and CSS cascade are NOT verified by this run.",
+    "Provider responses are the deterministic synthetic fixtures already used by the Tier 1 fixture; no live provider was called.",
+    "All customers, accounts and amounts are synthetic. No real funds moved.",
+    "No commercial rule was changed: the higher commercial cap is configured throughout and never governs."
+  ],
+  "uiState": {
+    "customerId": "6447ae9b-ac50-44db-b07d-374b5521c675",
+    "approvedClass": "STANDARD (Standard)",
+    "verifiedTier": "LEVEL_2",
+    "ceiling": {
+      "displayMinor": "750000000",
+      "displayText": "7,500,000.00",
+      "ruleId": "79153594-ea77-4f89-be23-26f1de875cac",
+      "profileCode": "T1_INSTITUTION_TIER_CAP_L2",
+      "source": "TIER_POLICY",
+      "row": "Max amount per transactionNGN 7,500,000.0079153594-ea77-4f89-be23-26f1de875cac (T1_INSTITUTION_TIER_CAP_L2) · TIER_POLICYD"
+    },
+    "expectedCapMinor": "750000000",
+    "commercialCapMinor": "1000000000",
+    "expectedProfile": "T1_INSTITUTION_TIER_CAP_L2"
+  },
+  "runtime": {
+    "ceilingMinor": "750000000",
+    "belowMinor": "749000000",
+    "belowStatus": "COMPLETED",
+    "belowJournal": "807d9829-8122-4525-8e56-92db7303af6d",
+    "aboveMinor": "751000000",
+    "aboveHttp": 422,
+    "aboveCode": "LIMIT_MAX_AMOUNT_EXCEEDED"
+  },
+  "checks": [
+    {
+      "check": "real COMPLIANCE workforce session (UI sign-in)",
+      "ok": true,
+      "evidence": "Signed in through the shipped Admin Web form; principal https://idp.example.com:local-admin-credential:99f6b2206f352b41848e28c6297a9ede, role(s) COMPLIANCE, assurance MFA."
+    },
+    {
+      "check": "reviewer sees verified evidence and the effective policy",
+      "ok": true,
+      "evidence": "Dossier shows BVN and NIN provider MATCH bound to the current identity revision, `Effective Tier Policy: EFFECTIVE · Published v1`, and `Eligible tier: LEVEL_2` — the server, not the page, computed that eligibility.",
+      "data": {
+        "dossierExcerpt": "Skip to main content▦♙◈◇MonieNaija OneWorkforce console‹OverviewDashboardCustomers & agentsCustomersCustomer classesInstitutionsInstitution directoryRisk & complianceKYC reviewsKYC providersKYC tier policiesCompliance cases☰MonieNaijaCOMPLIANCE⌕9COMPLIANCE⌄Compliance and riskKYC assessment lookup & reviewInspect the operational KYC review queue, evaluate customer tier evidence & blockers, and submit governed KYC decisions.KYC Provider Governance →KYC Tier Policy Governance →Compliance Cases →OPERATIONAL WORKSPACEOperational KYC customer queueInstitution-scoped customer KYC queue with tier progression, verification status, manual holds, and proof-of-address state.Refresh operational queueActionable0Pending0Rejected0Not Started0Approved0Manual / Auto Holds0Queue sliceActionable (Pending / Rejected / Holds)Pending reviewsRejected reviewsNot startedApproved customersAll customersTierAll tiersTier 0 (None)Tier 1Tier 2Tier 3Search customerApply filterNo customers match the selected operational KYC queue filter.AUTOMATED TIER REVIEWKYC review queueThis queue contains customer IDs and machine reason codes only. Provider evidence and identity values are not included.Refresh review queueCustomerReasonPolicy versionOpenedAction42133aa2-68d4-484a-983e-b6b7f74eb7dbTIER_2_REQUIREMENTS_MET12026-11-30T19:02:35.312ZOpen customer review8c1342dc-492d-450f-8dda-cec13eb51fc0TIER_1_REQUIREMENTS_MET1"
+      }
+    },
+    {
+      "check": "effective policy applied through the review form",
+      "ok": true,
+      "evidence": "Level=LEVEL_2, Status=APPROVED selected in the shipped form; the form guidance read \"Eligible tier: LEVEL_2. The server rechecks current policy and trusted evidence on confirmation.\"."
+    },
+    {
+      "check": "approved LEVEL_2 assessment committed",
+      "ok": true,
+      "evidence": "POST /api/v1/customers/:id/kyc-assessment → 201 with level=LEVEL_2 status=APPROVED assessment 784c96eb-9e42-453b-ac01-9e02307bbfdf. The tier came from locked authoritative evidence; the request body only named the tier to confirm.",
+      "data": {
+        "response": {
+          "id": "784c96eb-9e42-453b-ac01-9e02307bbfdf",
+          "level": "LEVEL_2",
+          "status": "APPROVED"
+        }
+      }
+    },
+    {
+      "check": "approved default class and effective limits shown in Customer 360",
+      "ok": true,
+      "evidence": "Class \"STANDARD (Standard)\", verified tier LEVEL_2, MAX_AMOUNT_PER_TX 7,500,000.00 with source=TIER_POLICY — the approved profile T1_INSTITUTION_TIER_CAP_L2, while the commercial profile allows 10,000,000.",
+      "data": {
+        "classLabel": "STANDARD (Standard)",
+        "ceiling": {
+          "displayMinor": "750000000",
+          "displayText": "7,500,000.00",
+          "ruleId": "79153594-ea77-4f89-be23-26f1de875cac",
+          "profileCode": "T1_INSTITUTION_TIER_CAP_L2",
+          "source": "TIER_POLICY",
+          "row": "Max amount per transactionNGN 7,500,000.0079153594-ea77-4f89-be23-26f1de875cac (T1_INSTITUTION_TIER_CAP_L2) · TIER_POLICYD"
+        }
+      }
+    },
+    {
+      "check": "runtime enforcement at the governing ceiling",
+      "ok": true,
+      "evidence": "Below: 749000000 minor units → COMPLETED (journal 807d9829-8122-4525-8e56-92db7303af6d). Above: 751000000 minor units → 422 LIMIT_MAX_AMOUNT_EXCEEDED. Both ran through the product TransferService against the same customer the browser approved.",
+      "data": {
+        "ceilingMinor": "750000000",
+        "belowMinor": "749000000",
+        "belowStatus": "COMPLETED",
+        "belowJournal": "807d9829-8122-4525-8e56-92db7303af6d",
+        "aboveMinor": "751000000",
+        "aboveHttp": 422,
+        "aboveCode": "LIMIT_MAX_AMOUNT_EXCEEDED"
+      }
+    },
+    {
+      "check": "independent second session reads the same class and ceiling",
+      "ok": true,
+      "evidence": "A different workforce account (https://idp.example.com:local-admin-credential:b4729569b2fe18d5b01aa8c1a5035123) opened the same customer in a fresh bundle session and read 7,500,000.00 source=TIER_POLICY."
+    }
+  ]
+}
