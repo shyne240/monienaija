@@ -115,3 +115,46 @@ database holds 1 ACTIVE assignment and 11 local admin credentials. All evidence 
 
 The browser harness needs a disposable PostgreSQL and the operator-supplied revoke helper, so it
 is not a CI gate. Merging #59 is deliberately left to the reviewer.
+
+## Re-review on the merged base — 2026-11-30
+
+`arena/5-main-web-integration` moved to `723a9c99`, which includes #58 (`74a9a2c`) and #57
+(`30571bc`). This branch was merged into that base with **no conflicts**: the base changed none of
+the twelve files this PR owns.
+
+**Reviewed and pushed head: `82adda67e7cd01d878f0b107a15c9c88bb3bc464`** (parents: `723a9c99`,
+`d986bce`). `git diff 723a9c99 82adda67` is exactly the twelve Group 2 files.
+
+### Evidence on the combined tree
+
+Real Chromium, disposable PostgreSQL 18.4 at migration
+`AgentApplicationSubmitterAttribution1785753600809` (179 applied), synthetic data only.
+
+| Area                                          | Result                  |
+| --------------------------------------------- | ----------------------- |
+| 2.1 Platform Funds after revocation           | 8/8                     |
+| 2.2 Audit Inspection paging and stale results | 9/9                     |
+| 2.3 Audit Events Entity ID                    | 3/3                     |
+| #58 failed delivery → audit link              | 2/2                     |
+| **Browser total**                             | **21/21, 0 server 5xx** |
+
+- Revoked B: `404` at ≈1.26 s, `data-comparison-id` absent, A never shown as B; rapid selection and
+  a late A response both discarded.
+- Inspection: 25 rows for `limit=25` with `total=1903` / `totalPages=77`; empty and failed searches
+  leave zero stale detail controls; the newer search survives a late response.
+- Entity ID: journal reference refused before send; UUID and correlation searches still 200.
+- #58 link: delivery `39de1fdb-bfc6-4370-b222-3ba414bae3ed` → "Trace this request in audit events" →
+  Audit Events with correlation `A11B-FAILED-DELIVERY` and an empty Entity ID → exactly one
+  `DELIVERY_FAILED` row → detail opens event `f42483bf-08fc-4f24-bac1-7690e566d5ae`.
+
+### Local checks
+
+Admin Web **114 suites / 1152 tests**; `a11-audit-paging` 4/4 and `a11-audit-entity-id` 5/5 on real
+PostgreSQL; `tsc --noEmit` clean in both packages; ESLint and Prettier clean.
+
+### CI
+
+| Head                           | State                      |
+| ------------------------------ | -------------------------- |
+| `d986bce` (old base `a5a3b01`) | all 8 jobs green           |
+| `82adda67` (base `723a9c99`)   | results recorded on PR #59 |
