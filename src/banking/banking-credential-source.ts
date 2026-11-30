@@ -1,5 +1,8 @@
 import type { BankingEnvironment } from './banking-provider.types';
-import type { MonnifyCredentialSource, MonnifyResolvedCredentials } from './monnify/monnify.provider';
+import type {
+  MonnifyCredentialSource,
+  MonnifyResolvedCredentials,
+} from './monnify/monnify.provider';
 
 /**
  * Supplies the Monnify adapter with the credential material it must use *right now*.
@@ -103,7 +106,8 @@ export class GovernedMonnifyCredentialSource implements MonnifyCredentialSource 
       contractCode,
       apiKey,
       secretKey,
-      disbursementSourceAccountNumber: this.fallback.disbursementSourceAccountNumber?.trim() || null,
+      disbursementSourceAccountNumber:
+        this.fallback.disbursementSourceAccountNumber?.trim() || null,
       credentialVersion: 0,
       source: 'STATIC_ENV',
     };
@@ -114,8 +118,9 @@ export class GovernedMonnifyCredentialSource implements MonnifyCredentialSource 
    * Implementations report the latter so this source refuses rather than falling back.
    */
   private async profileHasUnreadableProfile(): Promise<boolean> {
-    const probe = (this.profile as { hasStoredProfile?: (env: BankingEnvironment) => Promise<boolean> })
-      .hasStoredProfile;
+    const probe = (
+      this.profile as { hasStoredProfile?: (env: BankingEnvironment) => Promise<boolean> }
+    ).hasStoredProfile;
     if (typeof probe !== 'function') return false;
     try {
       return await probe.call(this.profile, this.environment);

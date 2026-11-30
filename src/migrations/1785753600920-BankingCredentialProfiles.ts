@@ -289,8 +289,12 @@ export class BankingCredentialProfiles1785753600920 implements MigrationInterfac
       // Removing this table would destroy the only record of which credential version was live.
       throw new Error('Refusing to remove banking credential history');
     }
-    await q.query(`DROP TRIGGER IF EXISTS banking_provider_credentials_guard ON banking_provider_credentials`);
-    await q.query(`DROP FUNCTION IF EXISTS protected_authority.banking_provider_credential_guard()`);
+    await q.query(
+      `DROP TRIGGER IF EXISTS banking_provider_credentials_guard ON banking_provider_credentials`,
+    );
+    await q.query(
+      `DROP FUNCTION IF EXISTS protected_authority.banking_provider_credential_guard()`,
+    );
     await q.query(`DROP TABLE IF EXISTS banking_provider_credentials`);
     await q.query(
       `DROP TRIGGER IF EXISTS banking_credential_proposals_guard ON banking_provider_credential_proposals`,

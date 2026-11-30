@@ -89,10 +89,7 @@ export class BankingCredentialProfileController {
       const required = 'environment,operation,reason,requestId';
       const keys = Object.keys(value).sort().join(',');
       if (
-        !(
-          keys === required ||
-          (keys === allowed && value.operation === 'SET')
-        ) ||
+        !(keys === required || (keys === allowed && value.operation === 'SET')) ||
         typeof value.requestId !== 'string' ||
         typeof value.reason !== 'string' ||
         typeof value.environment !== 'string' ||
@@ -121,11 +118,15 @@ export class BankingCredentialProfileController {
         const raw = value.credentials as Record<string, unknown>;
         const credentialKeys = Object.keys(raw).sort().join(',');
         const base = 'apiKey,clientSecret,contractCode,secretKey';
-        if (credentialKeys !== base && credentialKeys !== `${base},disbursementSourceAccountNumber`) {
+        if (
+          credentialKeys !== base &&
+          credentialKeys !== `${base},disbursementSourceAccountNumber`
+        ) {
           throw new BadRequestException('Invalid credential proposal');
         }
         for (const key of ['apiKey', 'secretKey', 'clientSecret', 'contractCode']) {
-          if (typeof raw[key] !== 'string') throw new BadRequestException('Invalid credential proposal');
+          if (typeof raw[key] !== 'string')
+            throw new BadRequestException('Invalid credential proposal');
         }
         if (
           raw.disbursementSourceAccountNumber !== undefined &&
@@ -137,19 +138,22 @@ export class BankingCredentialProfileController {
         credentials = raw;
       }
       return this.profiles.propose(req.authorizationPrincipal, {
-        requestId: value.requestId as string,
+        // `value` was validated as `Record<string, unknown>` and each field's type was checked above,
+        // so these are already `string`; the casts are for the narrowed union types only.
+        requestId: value.requestId,
         environment: value.environment as BankingCredentialEnvironment,
         operation: value.operation as CredentialProfileOperation,
-        reason: value.reason as string,
+        reason: value.reason,
         ...(credentials
           ? {
               credentials: {
-                apiKey: credentials.apiKey as string,
-                secretKey: credentials.secretKey as string,
-                clientSecret: credentials.clientSecret as string,
-                contractCode: credentials.contractCode as string,
-                disbursementSourceAccountNumber:
-                  (credentials.disbursementSourceAccountNumber as string | undefined) ?? null,
+                // Narrowed above by the `typeof === 'string'` loop, so no assertion is needed here.
+                apiKey: credentials.apiKey,
+                secretKey: credentials.secretKey,
+                clientSecret: credentials.clientSecret,
+                contractCode: credentials.contractCode,
+                disbursementSourceAccountNumber: (credentials.disbursementSourceAccountNumber ??
+                  null) as string | null,
               },
             }
           : {}),

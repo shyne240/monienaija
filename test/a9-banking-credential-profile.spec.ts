@@ -1,4 +1,4 @@
-import { ConfigService } from '@nestjs/config';
+import type { ConfigService } from '@nestjs/config';
 
 import {
   BankingCredentialEncryptionError,
@@ -6,6 +6,7 @@ import {
 } from '../src/banking/banking-credential-encryption.service';
 import { GovernedMonnifyCredentialSource } from '../src/banking/banking-credential-source';
 import { MonnifyProvider } from '../src/banking/monnify/monnify.provider';
+import type { MonnifyResolvedCredentials } from '../src/banking/monnify/monnify.provider';
 import type { MonnifyHttpClient } from '../src/banking/monnify/monnify.http';
 
 /**
@@ -125,7 +126,13 @@ function resolverHarness() {
   let unreadable = false;
   return {
     approve(version: number, contractCode = SYNTHETIC.contractCode) {
-      approved = { ...SYNTHETIC, disbursementSourceAccountNumber: null, version, proposalId: `p-${version}`, contractCode };
+      approved = {
+        ...SYNTHETIC,
+        disbursementSourceAccountNumber: null,
+        version,
+        proposalId: `p-${version}`,
+        contractCode,
+      };
     },
     revoke() {
       approved = null;
@@ -133,8 +140,9 @@ function resolverHarness() {
     markUnreadable() {
       unreadable = true;
     },
-    resolve: async () => approved,
-    hasStoredProfile: async () => unreadable,
+    approved: () => approved,
+    resolve: () => Promise.resolve(approved),
+    hasStoredProfile: () => Promise.resolve(unreadable),
   };
 }
 
@@ -147,15 +155,11 @@ describe('GovernedMonnifyCredentialSource', () => {
   it('prefers the approved profile over static environment credentials', async () => {
     const harness = resolverHarness();
     harness.approve(3);
-    const source = new GovernedMonnifyCredentialSource(
-      'sandbox',
-      harness,
-      {
-        contractCode: 'STATICCONTRACT',
-        apiKey: 'STATIC_API_KEY',
-        secretKey: 'STATIC_SECRET',
-      },
-    );
+    const source = new GovernedMonnifyCredentialSource('sandbox', harness, {
+      contractCode: 'STATICCONTRACT',
+      apiKey: 'STATIC_API_KEY',
+      secretKey: 'STATIC_SECRET',
+    });
     const resolved = await source.resolve();
     expect(resolved?.source).toBe('APPROVED_PROFILE');
     expect(resolved?.credentialVersion).toBe(3);
@@ -176,15 +180,11 @@ describe('GovernedMonnifyCredentialSource', () => {
   it('refuses instead of falling back when a profile exists but cannot be decrypted', async () => {
     const harness = resolverHarness();
     harness.markUnreadable();
-    const source = new GovernedMonnifyCredentialSource(
-      'sandbox',
-      harness,
-      {
-        contractCode: 'STATICCONTRACT',
-        apiKey: 'STATIC_API_KEY',
-        secretKey: 'STATIC_SECRET',
-      },
-    );
+    const source = new GovernedMonnifyCredentialSource('sandbox', harness, {
+      contractCode: 'STATICCONTRACT',
+      apiKey: 'STATIC_API_KEY',
+      secretKey: 'STATIC_SECRET',
+    });
     // The dangerous outcome would be silently using STATIC_API_KEY here.
     expect(await source.resolve()).toBeNull();
   });
@@ -209,20 +209,20 @@ describe('GovernedMonnifyCredentialSource', () => {
  * realistically-shaped source rather than a stub that always answers.
  */
 function sourceFrom(harness: ReturnType<typeof resolverHarness>): {
-  resolve: () => Promise<import('../src/banking/monnify/monnify.provider').MonnifyResolvedCredentials | null>;
+  resolve: () => Promise<MonnifyResolvedCredentials | null>;
 } {
   return {
-    resolve: async () => {
-      const approved = await harness.resolve();
-      if (!approved) return null;
-      return {
+    resolve: () => {
+      const approved = harness.approved();
+      if (!approved) return Promise.resolve(null);
+      return Promise.resolve({
         contractCode: approved.contractCode,
         apiKey: approved.apiKey,
         secretKey: approved.secretKey,
         disbursementSourceAccountNumber: approved.disbursementSourceAccountNumber,
         credentialVersion: approved.version,
         source: 'APPROVED_PROFILE' as const,
-      };
+      });
     },
   };
 }
@@ -233,12 +233,20 @@ const CONTEXT = { correlationId: 'a9-test-correlation', signal: new AbortControl
 function recordingHttp() {
   const calls: Array<{ path: string; authorization: string }> = [];
   const http: MonnifyHttpClient = {
-    async send(request) {
+    send(request) {
       calls.push({ path: request.path, authorization: request.authorization });
       if (request.path === '/api/v1/auth/login') {
-        return { status: 200, headers: {}, body: JSON.stringify({ accessToken: 't', expiresIn: 3600 }) };
+        return Promise.resolve({
+          status: 200,
+          headers: {},
+          body: JSON.stringify({ accessToken: 't', expiresIn: 3600 }),
+        });
       }
-      return { status: 200, headers: {}, body: JSON.stringify({ requestSuccessful: true, responseBody: [] }) };
+      return Promise.resolve({
+        status: 200,
+        headers: {},
+        body: JSON.stringify({ requestSuccessful: true, responseBody: [] }),
+      });
     },
   };
   return { http, calls };

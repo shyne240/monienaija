@@ -199,7 +199,12 @@ export interface BankingRuntime {
       // only which provider keys exist and what they can do — code facts that a credential change must
       // never be able to alter.
       provide: BankingProviderRegistry,
-      inject: [ConfigService, BANKING_RUNTIME, BankingCredentialProfileService, BANKING_REGISTRY_HOLDER],
+      inject: [
+        ConfigService,
+        BANKING_RUNTIME,
+        BankingCredentialProfileService,
+        BANKING_REGISTRY_HOLDER,
+      ],
       useFactory: (
         config: ConfigService<Environment, true>,
         _runtime: BankingRuntime,
@@ -220,8 +225,11 @@ export interface BankingRuntime {
         // `BANKING_ENABLED` no longer requires static secrets: an approved profile can supply them.
         // It does still gate whether a provider is registered at all, which is an operational switch.
         const hasStaticOrGovernedSecrets =
-          Boolean(staticCredentials.contractCode && staticCredentials.apiKey && staticCredentials.secretKey) ||
-          profiles !== undefined;
+          Boolean(
+            staticCredentials.contractCode &&
+              staticCredentials.apiKey &&
+              staticCredentials.secretKey,
+          ) || profiles !== undefined;
         const result = buildBankingRegistry(
           {
             enabled: config.get('BANKING_ENABLED', { infer: true }) && hasStaticOrGovernedSecrets,

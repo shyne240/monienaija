@@ -223,7 +223,8 @@ export class MonnifyProvider implements BankingProvider {
    * still re-resolves, so a revocation is effective immediately.
    */
   private async resolveCredentials(): Promise<
-    { ok: true; credentials: MonnifyResolvedCredentials } | { ok: false; error: BankingProviderError }
+    | { ok: true; credentials: MonnifyResolvedCredentials }
+    | { ok: false; error: BankingProviderError }
   > {
     let resolved: MonnifyResolvedCredentials | null;
     try {
@@ -1081,7 +1082,8 @@ export class MonnifyProvider implements BankingProvider {
       provider: PROVIDER_KEY,
       environment: this.options.environment,
       contractCodePresent:
-        typeof this.credentials?.contractCode === 'string' && this.credentials.contractCode.length > 0,
+        typeof this.credentials?.contractCode === 'string' &&
+        this.credentials.contractCode.length > 0,
       // Which profile is actually in use, so the Admin Web can prove an approval took effect without
       // requiring anyone to read a log or trust a claim.
       credentialSource: this.credentials?.source ?? 'UNRESOLVED',
@@ -1109,19 +1111,19 @@ function staticCredentialSource(input: {
   disbursementSourceAccountNumber?: string;
 }): MonnifyCredentialSource {
   return {
-    async resolve(): Promise<MonnifyResolvedCredentials | null> {
+    resolve: () => {
       const contractCode = input.contractCode?.trim();
       const apiKey = input.apiKey?.trim();
       const secretKey = input.secretKey?.trim();
-      if (!contractCode || !apiKey || !secretKey) return null;
-      return {
+      if (!contractCode || !apiKey || !secretKey) return Promise.resolve(null);
+      return Promise.resolve({
         contractCode,
         apiKey,
         secretKey,
         disbursementSourceAccountNumber: input.disbursementSourceAccountNumber?.trim() || null,
         credentialVersion: 0,
-        source: 'STATIC_ENV',
-      };
+        source: 'STATIC_ENV' as const,
+      });
     },
   };
 }

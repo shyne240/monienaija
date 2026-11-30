@@ -323,9 +323,10 @@ export class BankingCredentialProfileService {
         throw new ForbiddenException('Banking credential access denied');
       }
     } else if (mode === 'approve') {
-      const allowed = this.environmentFlags().nodeEnv === 'production'
-        ? APPROVER_ROLES
-        : [...APPROVER_ROLES, ...NON_PRODUCTION_APPROVER_ROLES];
+      const allowed =
+        this.environmentFlags().nodeEnv === 'production'
+          ? APPROVER_ROLES
+          : [...APPROVER_ROLES, ...NON_PRODUCTION_APPROVER_ROLES];
       if (!principal.roles.some((role) => allowed.includes(role))) {
         throw new ForbiddenException('Banking credential access denied');
       }
@@ -360,7 +361,10 @@ export class BankingCredentialProfileService {
     const project = (environment: BankingCredentialEnvironment): CredentialProfileStatus => {
       const row = byEnvironment.get(environment);
       const configured = Boolean(
-        row?.encrypted_api_key && row.encrypted_secret_key && row.encrypted_client_secret && row.contract_code,
+        row?.encrypted_api_key &&
+          row.encrypted_secret_key &&
+          row.encrypted_client_secret &&
+          row.contract_code,
       );
       return {
         environment,
@@ -402,7 +406,9 @@ export class BankingCredentialProfileService {
     };
   }
 
-  async proposals(principal: AuthorizationPrincipal | undefined): Promise<CredentialProfileProposalView[]> {
+  async proposals(
+    principal: AuthorizationPrincipal | undefined,
+  ): Promise<CredentialProfileProposalView[]> {
     await this.authorize(principal, 'view');
     const rows = await this.db.query<
       Array<{
@@ -486,7 +492,10 @@ export class BankingCredentialProfileService {
           throw new BadRequestException(`${field} is required`);
         }
       }
-      if (typeof input.contractCode !== 'string' || !CONTRACT_CODE.test(input.contractCode.trim())) {
+      if (
+        typeof input.contractCode !== 'string' ||
+        !CONTRACT_CODE.test(input.contractCode.trim())
+      ) {
         throw new BadRequestException('contractCode is invalid');
       }
       if (
@@ -693,7 +702,13 @@ export class BankingCredentialProfileService {
         `UPDATE banking_provider_credential_proposals
             SET state=$1,checker_id=$2,checker_session_id=$3,decided_at=$4
           WHERE id=$5 AND state='REQUESTED'`,
-        [approve ? 'APPROVED' : 'REJECTED', checker.principalId, checker.sessionId, decidedAt, proposalId],
+        [
+          approve ? 'APPROVED' : 'REJECTED',
+          checker.principalId,
+          checker.sessionId,
+          decidedAt,
+          proposalId,
+        ],
       );
 
       const nextVersion = current.version + (approve ? 1 : 0);
@@ -737,7 +752,9 @@ export class BankingCredentialProfileService {
       await this.audit.record(manager, {
         entityType: 'BANKING_PROVIDER_CREDENTIAL',
         entityId: randomUUID(),
-        action: approve ? 'BANKING_CREDENTIAL_CHANGE_APPROVED' : 'BANKING_CREDENTIAL_CHANGE_REJECTED',
+        action: approve
+          ? 'BANKING_CREDENTIAL_CHANGE_APPROVED'
+          : 'BANKING_CREDENTIAL_CHANGE_REJECTED',
         actor: checker.principalId,
         correlationId: proposal.request_id,
         newValues: {
@@ -750,7 +767,10 @@ export class BankingCredentialProfileService {
           credentialVersion: nextVersion,
         },
       });
-      return { credentialVersion: nextVersion, state: approve ? ('APPROVED' as const) : ('REJECTED' as const) };
+      return {
+        credentialVersion: nextVersion,
+        state: approve ? ('APPROVED' as const) : ('REJECTED' as const),
+      };
     });
   }
 
@@ -848,7 +868,11 @@ export class BankingCredentialProfileService {
         // redirect a sandbox profile at the live host.
         apiHost: hostForEnvironment(environment),
         apiKey: this.encryption.decrypt(row.encrypted_api_key, environment, row.key_version),
-        secretKey: this.encryption.decrypt(row.encrypted_secret_key, environment, row.secret_key_version),
+        secretKey: this.encryption.decrypt(
+          row.encrypted_secret_key,
+          environment,
+          row.secret_key_version,
+        ),
         clientSecret: this.encryption.decrypt(
           row.encrypted_client_secret,
           environment,
@@ -909,7 +933,9 @@ export class BankingCredentialProfileService {
       await provider.refreshCredentials().catch(() => ({ ok: false }));
     }
     const described =
-      typeof provider.describeConfiguration === 'function' ? provider.describeConfiguration() : null;
+      typeof provider.describeConfiguration === 'function'
+        ? provider.describeConfiguration()
+        : null;
     const environment =
       described && (described.environment === 'production' || described.environment === 'sandbox')
         ? (described.environment as BankingCredentialEnvironment)

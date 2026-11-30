@@ -58,7 +58,10 @@ export class BankingCredentialEncryptionError extends Error {
  * wrong context. This is also what prevents a sandbox envelope being replayed into a live profile.
  */
 function aad(environment: BankingCredentialEnvironment, version: string): Buffer {
-  return Buffer.from(`monienaija:banking-provider-secret:v1:MONNIFY:${environment}:${version}`, 'utf8');
+  return Buffer.from(
+    `monienaija:banking-provider-secret:v1:MONNIFY:${environment}:${version}`,
+    'utf8',
+  );
 }
 
 function parseKey(value: unknown): Buffer | null {
