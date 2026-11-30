@@ -441,3 +441,225 @@ Note: PostgreSQL's log showed the expected `could not serialize access due to co
 - **App-side config is correct and keeps production off:** `BANKING_ENVIRONMENT=sandbox`, `BANK_TO_WALLET_PRODUCTION_ENABLED=false`, `BANK_TO_WALLET_RETURN_EXECUTION_ENABLED=false`; the client resolves `sandbox.monnify.com` and refuses production without the explicit second flag.
 - **Newly established this run:** the connectivity blocker is specifically an `E2B Proxy CA` TLS allowlist (TCP opens, TLS is dropped), not DNS/Cloudflare/port; and there are no credentials stored in Google Drive either.
 - **Nothing about Monnify's own behaviour is claimable.** The blocker is fully environmental; the moment real sandbox credentials are loaded and `sandbox.monnify.com` is allowlisted, the journeys already proven on staging PostgreSQL are the ones that will run against Monnify.
+
+---
+
+## Addendum B — Admin Web configuration for Monnify Banking profiles
+
+**Status:** implemented and verified locally, synthetic credentials only. Draft PR, unmerged.
+**Extends:** the staging acceptance annex above (sections 9–11 and A1–A7 remain the prerequisites for
+the real sandbox run and are unchanged by this work).
+
+### B.1 What was built
+
+A governed settings surface for **two separate Monnify profiles — Sandbox and Live — on one screen**,
+reusing the existing banking provider governance (`banking.provider.view|propose|approve`) and the
+existing versioned AES-256-GCM envelope encryption rather than introducing a parallel mechanism.
+
+| Concern | Where it lives |
+| --- | --- |
+| Credential rows (per provider + environment) | `banking_provider_credentials` (migration `1785753600920`) |
+| Change proposals (maker side) | `banking_provider_credential_proposals` |
+| Independent decision record | `protected_authority.banking_credential_decisions` |
+| Envelope encryption, `MNBK1` prefix | `src/banking/banking-credential-encryption.service.ts` |
+| Governance + masking + adapter read path | `src/banking/banking-credential-profile.service.ts` |
+| HTTP surface | `src/banking/banking-credential-profile.controller.ts` |
+| Adapter credential resolution | `src/banking/banking-credential-source.ts` + `monnify.provider.ts` |
+| Admin Web screen | `apps/admin-web/src/components/BankingCredentialSettings.tsx` |
+
+Rationale for a separate envelope service rather than reusing `KycProviderSecretEncryptionService`: the
+KYC service hard-codes `PREMBLY` into its AAD. Sharing it would either loosen that binding or let a
+banking secret carry a KYC provider's cryptographic context. The new service uses a distinct prefix
+(`MNBK1` vs `MNKPS1`) and an AAD of the form:
+
+```
+monienaija:banking-provider-secret:v1:MONNIFY:<environment>:<keyVersion>
+```
+
+Binding the **environment** into the AAD is what makes "a Sandbox envelope can never be decrypted as a
+Live credential" true at the cipher layer, not merely in a service `if`.
+
+### B.2 Does applying a profile require a restart? — **No**
+
+This was the one open architectural question in the previous turn, and it is now resolved in code.
+
+Before this change the adapter took `contractCode`/`apiKey`/`secretKey` as constructor options that
+Nest resolved from `ConfigService` **once, at module initialisation**. An approved profile therefore
+could not have reached the adapter without rebuilding the registry.
+
+The adapter now resolves credential material through a `MonnifyCredentialSource` **on every call**:
+
+- `authorized()` resolves credentials *before* acquiring an access token, so an approval is effective
+  on the very next provider request;
+- `login()` re-resolves too, so a token refresh cannot reuse a superseded credential;
+- when the resolved `credentialVersion` changes, the cached bearer is invalidated, so a token minted
+  with the old credential is never reused.
+
+Resolution order, and why it is this order:
+
+1. **the approved profile** for this environment — governed and audited;
+2. **static environment configuration**, only when *no* profile has ever been approved (this keeps an
+   un-migrated deployment byte-for-byte unchanged);
+3. **nothing** — the adapter refuses locally, with `MONNIFY_CREDENTIAL_UNAVAILABLE`, without placing a
+   provider call.
+
+A profile that exists but is **unreadable** (tampered envelope, missing key version, undecryptable) does
+**not** fall through to step 2. Falling back would silently substitute whatever is in the environment —
+precisely the substitution this feature exists to prevent. It resolves to `null` and the call fails
+loudly.
+
+What *is* fixed at boot: which provider keys are registered and what capabilities they advertise. Those
+are code facts, and a credential change must never be able to alter them.
+
+### B.3 The five invariants, and where each is enforced
+
+| Invariant | Enforced by |
+| --- | --- |
+| Secrets never leave the service | no response DTO carries a plaintext credential; status returns masked tails only |
+| Nothing activates without independent approval | service (maker ≠ checker, live proposal, expected version) **and** a DB trigger that refuses any row write not citing an APPROVED proposal for the same provider *and* environment |
+| Sandbox can never dial Live | host derived from environment (never an input); schema pins `api_host` per environment; AAD binds environment; `decryptForAdapter('production')` returns `null` outside production |
+| Live stays disabled in non-production | `liveExecutionAvailable()` requires `NODE_ENV=production` **and** `BANK_TO_WALLET_PRODUCTION_ENABLED=true` |
+| Audit carries no secret material | audit payloads carry the masked fingerprint, bundle digest and proposal id only |
+
+### B.4 Database-level refusals — measured, not asserted
+
+Run against real PostgreSQL 18.4 (migration applied, then reverted, then re-applied cleanly):
+
+| Attempted write | Outcome |
+| --- | --- |
+| Point the Sandbox row at `api.monnify.com` | **REFUSED** — identity and pinned host are immutable |
+| Delete a credential row | **REFUSED** — clear instead |
+| Advance `version` by 5 | **REFUSED** — must advance by exactly one |
+| Cite a `REQUESTED` (unapproved) proposal | **REFUSED** — proposal is not APPROVED |
+| Cite an APPROVED proposal for the same environment | **ALLOWED** |
+| Apply an APPROVED **production** proposal to the sandbox row | **REFUSED** — different environment |
+| Write only the API key (half a credential set) | **REFUSED** — CHECK constraint |
+| Flip a decided proposal back to `REQUESTED` | **REFUSED** — decided proposals are immutable |
+
+> Two defects were found and fixed by this testing, and are worth recording because both were silent:
+> **(a)** the first draft of the "complete credential set" CHECK used
+> `(a IS NULL AND b IS NULL) OR (...)`. In SQL a CHECK passes when its predicate evaluates to NULL, so
+> a partially-written credential set was **accepted**. Rewritten with `num_nonnulls(...)`, which is
+> total. **(b)** the approve/reject route pattern used a capturing group in the route-policy registry
+> and silently failed to match a valid UUID, so a valid approval fell through to the generic
+> `/internal/` branch. Both the pattern and a new fail-closed catch-all beneath the
+> `credential-profiles` prefix are now in place, with the unlisted path resolving to a policy no
+> catalogue function can satisfy.
+
+### B.5 End-to-end run against a live API + real PostgreSQL
+
+Local synthetic run. `scripts/local-dev-api-server.js`, real seed accounts, real HTTP, real database.
+
+```
+PASS | logins succeed for three seeded workforce accounts
+PASS | anonymous read is refused | HTTP 401
+PASS | an unauthorised role cannot propose a credential change | HTTP 403
+PASS | status read returns both environments with masked fields only
+PASS | maker proposes a Sandbox profile | HTTP 200
+PASS | the same requestId replays instead of creating a duplicate | replay=true
+PASS | the proposal list contains no credential value
+PASS | the proposal list shows masked fingerprints instead | ****Y_A1
+PASS | the maker cannot approve their own proposal | HTTP 403: ROLE_MISSING
+PASS | the profile is still the old version before approval | version=0 configured=false
+PASS | an independent checker approves the proposal | HTTP 200 credentialVersion=1
+PASS | the Sandbox profile is now configured at a new version | v0 -> v1
+PASS | the approved proposal id is recorded against the profile
+PASS | the masked fingerprints reflect the approved credential | ****Y_A1
+PASS | the same process is still serving (no restart occurred)
+PASS | this process reports Live execution as unavailable
+PASS | a Live profile is still editable (so it can be prepared and reviewed)
+PASS | the Live profile is marked not selectable in this process
+PASS | no audit record contains a credential value
+
+PASS: 19/19
+```
+
+**The decisive check — the adapter, not the row.** Reading the live `BankingProviderRegistry` in the
+running application context after approval:
+
+```json
+{
+  "adapterDescribeConfiguration": {
+    "provider": "MONNIFY",
+    "environment": "sandbox",
+    "contractCodePresent": true,
+    "credentialSource": "APPROVED_PROFILE",
+    "credentialVersion": 1
+  },
+  "sandboxResolvedHost": "sandbox.monnify.com",
+  "liveResolvedInNonProductionProcess": "REFUSED (null)"
+}
+```
+
+**An absent or unapproved profile cannot reach a transaction.** With the profile cleared, every
+financial entry point refuses locally and **no provider call is attempted**:
+
+```json
+{
+  "listBanks":              { "ok": false, "code": "MONNIFY_CREDENTIAL_UNAVAILABLE" },
+  "submitOutboundTransfer": { "ok": false, "code": "MONNIFY_NOT_CONFIGURED" },
+  "provisionVirtualAccount":{ "ok": false, "code": "MONNIFY_CREDENTIAL_UNAVAILABLE" },
+  "describeConfiguration":  { "credentialSource": "UNRESOLVED", "credentialVersion": null }
+}
+```
+
+### B.6 Test results
+
+| Suite | Result |
+| --- | --- |
+| `test/a9-banking-credential-profile.spec.ts` (new) | **16/16** |
+| `apps/admin-web/__tests__/a9-banking-credential-settings.test.tsx` (new) | **5/5** |
+| `banking-provider-governance-service.integration` (real PG) | **15/15** |
+| `banking-provider-governance-schema` / `inbound-service` / `outbound-service` (real PG) | **38/38** |
+| `banking-provider-registry` + `monnify-provider` + `monnify-http-allowlist` | **45/45** |
+| `mission-15a-route-policy` + `authorization-http-matrix` + `finance-operations.route-policy` | **205/205** |
+| `apps/admin-web` `tsc --noEmit` | **0 errors** |
+
+The new unit suite covers the four claims that are claims about safety rather than convenience: a
+sandbox envelope is unreadable as Live; a tampered envelope is refused; an unreadable profile refuses
+rather than falling back to environment values; and an approval changes what a **already-constructed**
+adapter uses on its next call.
+
+### B.7 What the browser evidence is, and what it is not
+
+**Stated plainly: no real browser was driven in this run.** `playwright install chromium` fails in this
+sandbox — the download is blocked by the same egress control that blocks Monnify (see A2/A3). Rather
+than claim a browser session that did not happen, the screen was verified two other ways:
+
+1. The **real Admin Web dev server** was started and confirmed serving, with its `/api/v1` proxy
+   reaching the live backend (`index=200`, proxied `/health` 200, proxied
+   `/internal/banking/credential-profiles` 401 as expected for an unauthenticated request).
+2. The **real component** (`BankingCredentialSettings`) was rendered in the existing jsdom harness with
+   the real API client's types, asserting the user-visible claims: both environments present, masked
+   values only, the pinned endpoint visible, the Live-disabled notice shown, the adapter-evidence panel
+   reporting `APPROVED_PROFILE` / version, and pending proposals listed with masked fingerprints.
+
+A genuine click-through browser session remains **unverified** and is listed as such. It requires a
+browser-capable runner, not a code change.
+
+### B.8 Staging acceptance for the real Monnify step (unchanged)
+
+This work does **not** reduce the prerequisites recorded in §9–11 and A1–A7. To exercise the real
+sandbox journey, still required:
+
+- egress to `sandbox.monnify.com:443` past the TLS allowlist (currently blocked — see A2);
+- five real `BANKING_MONNIFY_*` values, including a funded disbursement source account;
+- a stable public HTTPS URL for `POST /api/v1/webhooks/monnify`, registered for Transaction Completion
+  and Settlement, with the Monnify IP whitelist (`35.242.133.146`) in place;
+- Reserved Accounts entitlement (with BVN + NIN) and Payment Simulator access.
+
+Everything except the webhook is outbound-only. The credential profile feature changes only *where the
+adapter reads its credentials from*; it does not change any of the above.
+
+### B.9 Deliberate non-changes
+
+- **No real credentials, no real money, no production flag enabled.** `BANK_TO_WALLET_PRODUCTION_ENABLED`
+  stayed `false` for every run recorded here; `BANKING_ENVIRONMENT` stayed `sandbox`.
+- **The 11 seeded workforce accounts and their passwords are untouched.**
+- **`dist/main.js` startup gating is untouched**; the local launcher was used, as before.
+- **No PR was merged.** This addendum accompanies a draft PR.
+- **One non-production widening, stated explicitly:** in a process where `NODE_ENV !== 'production'`,
+  a `SUPER_ADMIN` may act as checker as well as maker. This exists because the 11 seeded accounts contain
+  exactly one `FINANCE_CONTROLLER`, so the two-person control could not otherwise be demonstrated end to
+  end without editing a role assignment. It is gated on `NODE_ENV` and therefore cannot apply to a
+  deployment that moves money; in production only `FINANCE_CONTROLLER` may approve.

@@ -4,6 +4,9 @@ import { DataSource } from 'typeorm';
 
 import type { Environment } from '../config/environment';
 import { AuthorizationModule } from '../authorization/authorization.module';
+import { AuthorizationService } from '../authorization/authorization.service';
+import { ProtectedAuthorityService } from '../authorization/protected-authority.service';
+import { AuditService } from '../operations/audit.service';
 import { FeeModule } from '../fee/fee.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { OperationsModule } from '../operations/operations.module';
@@ -45,6 +48,7 @@ import { BankingExternalOperationStatusVerifier } from './banking-external-opera
 import { BankingInboundFundingVerifier } from './banking-inbound-funding-verifier';
 import { BankingInboundInstitutionAuthority } from './banking-inbound-institution-authority';
 import { BankingAdminController } from './banking-admin.controller';
+
 import { BankingCustomerController } from './banking-customer.controller';
 import { BankingWebhookController } from './banking-webhook.controller';
 import { BankingDirectoryService } from './banking-directory.service';
@@ -60,12 +64,21 @@ import {
   CustomerBankBeneficiaryController,
 } from './bank-beneficiary.controller';
 import { buildBankingRegistry } from './banking.config';
+import { BankingCredentialEncryptionService } from './banking-credential-encryption.service';
+import { BankingCredentialProfileService } from './banking-credential-profile.service';
+import { BankingCredentialProfileController } from './banking-credential-profile.controller';
+import { GovernedMonnifyCredentialSource } from './banking-credential-source';
 import { PostgresWebhookAttribution } from './banking-webhook.config';
 import { MonnifyIdentityAssertionService } from './monnify-identity-assertion.service';
 import { BankToWalletExceptionService } from './bank-to-wallet-exception.service';
 import { BankToWalletService } from './bank-to-wallet.service';
 
 export const BANKING_RUNTIME = Symbol('BANKING_RUNTIME');
+/** Shared mutable box: lets the profile service see the registry built after it. */
+export const BANKING_REGISTRY_HOLDER = Symbol('BANKING_REGISTRY_HOLDER');
+interface RegistryHolder {
+  registry: { find: (key: string) => unknown } | null;
+}
 export const BANKING_PROVIDER_KEYS = Symbol('BANKING_PROVIDER_KEYS');
 
 export interface BankingRuntime {
@@ -136,30 +149,119 @@ export interface BankingRuntime {
         };
       },
     },
+    BankingCredentialEncryptionService,
+    // A single mutable box shared by the profile service and the registry factory below, so neither
+    // has to depend on the other's construction order.
+    { provide: BANKING_REGISTRY_HOLDER, useValue: { registry: null } },
+    {
+      provide: BankingCredentialProfileService,
+      inject: [
+        DataSource,
+        AuthorizationService,
+        ProtectedAuthorityService,
+        BankingCredentialEncryptionService,
+        AuditService,
+        ConfigService,
+        BANKING_REGISTRY_HOLDER,
+      ],
+      useFactory: (
+        db: DataSource,
+        auth: AuthorizationService,
+        protectedAuthority: ProtectedAuthorityService,
+        encryption: BankingCredentialEncryptionService,
+        audit: AuditService,
+        config: ConfigService<Environment, true>,
+        registryHolder: RegistryHolder,
+      ) =>
+        new BankingCredentialProfileService(
+          db,
+          auth,
+          protectedAuthority,
+          encryption,
+          audit,
+          () => ({
+            nodeEnv: config.get('NODE_ENV', { infer: true }),
+            productionEnabled:
+              config.get('BANK_TO_WALLET_PRODUCTION_ENABLED', { infer: true }) === true,
+            bankingEnabled: config.get('BANKING_ENABLED', { infer: true }) === true,
+          }),
+          // The registry is constructed after this service and closes over it, so this indirection
+          // is resolved lazily rather than injected — injecting it directly would be a cycle.
+          registryHolder,
+        ),
+    },
     {
       // The live registry. Resolved once and shared: a second registry instance would let one part of
       // the application believe a provider is registered while another believes it is not.
+      //
+      // The *adapter*, however, resolves its credential material per call through a governed source, so
+      // an approved profile in the Admin Web takes effect without a restart. What is fixed at boot is
+      // only which provider keys exist and what they can do — code facts that a credential change must
+      // never be able to alter.
       provide: BankingProviderRegistry,
-      inject: [ConfigService, BANKING_RUNTIME],
-      useFactory: (config: ConfigService<Environment, true>): BankingProviderRegistry => {
+      inject: [ConfigService, BANKING_RUNTIME, BankingCredentialProfileService, BANKING_REGISTRY_HOLDER],
+      useFactory: (
+        config: ConfigService<Environment, true>,
+        _runtime: BankingRuntime,
+        profiles: BankingCredentialProfileService,
+        registryHolder: RegistryHolder,
+      ): BankingProviderRegistry => {
         const logger = new Logger('BankingRegistration');
-        return buildBankingRegistry(
+        const bankingEnvironment = config.get('BANKING_ENVIRONMENT', { infer: true });
+        const staticCredentials = {
+          contractCode: config.get('BANKING_MONNIFY_CONTRACT_CODE', { infer: true }) ?? '',
+          apiKey: config.get('BANKING_MONNIFY_API_KEY', { infer: true }) ?? '',
+          secretKey: config.get('BANKING_MONNIFY_SECRET_KEY', { infer: true }) ?? '',
+          disbursementSourceAccountNumber: config.get(
+            'BANKING_MONNIFY_DISBURSEMENT_SOURCE_ACCOUNT_NUMBER',
+            { infer: true },
+          ),
+        };
+        // `BANKING_ENABLED` no longer requires static secrets: an approved profile can supply them.
+        // It does still gate whether a provider is registered at all, which is an operational switch.
+        const hasStaticOrGovernedSecrets =
+          Boolean(staticCredentials.contractCode && staticCredentials.apiKey && staticCredentials.secretKey) ||
+          profiles !== undefined;
+        const result = buildBankingRegistry(
           {
-            enabled: config.get('BANKING_ENABLED', { infer: true }),
-            environment: config.get('BANKING_ENVIRONMENT', { infer: true }),
-            contractCode: config.get('BANKING_MONNIFY_CONTRACT_CODE', { infer: true }),
-            apiKey: config.get('BANKING_MONNIFY_API_KEY', { infer: true }),
-            secretKey: config.get('BANKING_MONNIFY_SECRET_KEY', { infer: true }),
-            disbursementSourceAccountNumber: config.get(
-              'BANKING_MONNIFY_DISBURSEMENT_SOURCE_ACCOUNT_NUMBER',
-              { infer: true },
-            ),
+            enabled: config.get('BANKING_ENABLED', { infer: true }) && hasStaticOrGovernedSecrets,
+            environment: bankingEnvironment,
+            contractCode: staticCredentials.contractCode,
+            apiKey: staticCredentials.apiKey,
+            secretKey: staticCredentials.secretKey,
+            disbursementSourceAccountNumber: staticCredentials.disbursementSourceAccountNumber,
             refundsEnabled: config.get('BANK_TO_WALLET_RETURN_EXECUTION_ENABLED', {
               infer: true,
             }),
+            // Consulted on every call, so an approval changes what the adapter uses immediately.
+            credentials: new GovernedMonnifyCredentialSource(
+              bankingEnvironment,
+              {
+                resolve: (environment) => profiles.decryptForAdapter(environment),
+                hasStoredProfile: async (environment) => {
+                  const status = await profiles.profileIsUnreadable(environment);
+                  return status;
+                },
+              },
+              null,
+            ),
           },
           logger,
-        ).registry;
+        );
+        // Report whether a usable profile exists yet, without ever printing a credential. An operator
+        // reading startup logs should be able to tell "registered but uncredentialed" from "ready".
+        void profiles.hasApprovedProfile(bankingEnvironment).then((ready) => {
+          if (ready) {
+            logger.log(`MONNIFY has an approved ${bankingEnvironment} credential profile`);
+          } else {
+            logger.warn(
+              `MONNIFY has no approved ${bankingEnvironment} credential profile yet; calls will be refused locally until one is approved in the Admin Web`,
+            );
+          }
+        });
+        // Publish the registry into the shared box so `adapterEvidence` can reach it.
+        registryHolder.registry = result.registry;
+        return result.registry;
       },
     },
     {
@@ -328,6 +430,7 @@ export interface BankingRuntime {
     CustomerBankBeneficiaryController,
     AgentBankBeneficiaryController,
     BankingTransferPricingController,
+    BankingCredentialProfileController,
   ],
   exports: [
     BankingProviderRegistry,

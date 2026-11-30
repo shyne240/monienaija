@@ -14,6 +14,7 @@ export type AdminView =
   | 'reconciliation'
   | 'platformFunds'
   | 'bankingOperations'
+  | 'bankingCredentials'
   | 'feeRules'
   | 'commissionRules'
   | 'rewardRules'
@@ -167,6 +168,10 @@ export function canAccessAdminView(
       return has('kyc.view');
     case 'kycProviders':
       return has('kyc.provider.view');
+    case 'bankingCredentials':
+      // The settings screen can *view* profiles with banking.provider.view; entering or approving a
+      // credential additionally requires propose/approve, which the server enforces per route.
+      return has('banking.provider.view');
     case 'kycTierPolicies':
       return has('kyc.policy.view');
     case 'complianceCases':

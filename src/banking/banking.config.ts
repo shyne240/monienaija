@@ -1,7 +1,7 @@
 import type { Logger } from '@nestjs/common';
 
 import { BankingProviderRegistry } from './banking-provider.registry';
-import { MonnifyProvider } from './monnify/monnify.provider';
+import { MonnifyProvider, type MonnifyCredentialSource } from './monnify/monnify.provider';
 import { createMonnifyHttpClient } from './monnify/monnify.http';
 
 /**
@@ -24,6 +24,12 @@ export interface BankingRuntimeConfiguration {
   readonly secretKey?: string | undefined;
   readonly disbursementSourceAccountNumber?: string | undefined;
   readonly refundsEnabled?: boolean | undefined;
+  /**
+   * Governed credential source consulted per call. When present, registration no longer depends on
+   * static secrets being configured — an approved profile in the Admin Web can supply them, and the
+   * adapter picks up a change on its next request without a restart.
+   */
+  readonly credentials?: MonnifyCredentialSource | undefined;
 }
 
 export interface BankingRegistrationResult {
@@ -47,11 +53,15 @@ export function buildBankingRegistry(
     return { registry, registered, skipped };
   }
 
+  // With a governed credential source, static secrets are optional: the approved profile is the
+  // source of truth and the adapter refuses locally until one exists. Without one, behaviour is
+  // unchanged — incomplete configuration means no registration rather than a half-built adapter.
+  const needsStaticSecrets = config.credentials === undefined;
   const missing: string[] = [];
-  if (!config.contractCode) missing.push('contractCode');
-  if (!config.apiKey) missing.push('apiKey');
-  if (!config.secretKey) missing.push('secretKey');
-  if (!config.contractCode || !config.apiKey || !config.secretKey) {
+  if (needsStaticSecrets && !config.contractCode) missing.push('contractCode');
+  if (needsStaticSecrets && !config.apiKey) missing.push('apiKey');
+  if (needsStaticSecrets && !config.secretKey) missing.push('secretKey');
+  if (missing.length > 0) {
     // Names only, never values: a log line that lists which secrets are absent is useful; one that
     // echoes a partially-correct value is a leak.
     skipped.push({ provider: 'MONNIFY', reason: `missing configuration: ${missing.join(', ')}` });
@@ -61,9 +71,13 @@ export function buildBankingRegistry(
   registry.register(
     new MonnifyProvider({
       environment: config.environment,
-      contractCode: config.contractCode,
-      apiKey: config.apiKey,
-      secretKey: config.secretKey,
+      ...(config.credentials
+        ? { credentials: config.credentials }
+        : {
+            contractCode: config.contractCode,
+            apiKey: config.apiKey,
+            secretKey: config.secretKey,
+          }),
       disbursementSourceAccountNumber: config.disbursementSourceAccountNumber,
       refundsEnabled: config.refundsEnabled === true,
       http: createMonnifyHttpClient(),

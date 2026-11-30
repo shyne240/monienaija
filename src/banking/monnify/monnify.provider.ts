@@ -43,11 +43,37 @@ import { MonnifyTokenManager } from './monnify-token.manager';
  * The asymmetry matters: an unavailable capability fails loudly and visibly, whereas a guessed one
  * fails quietly, months later, as a reconciliation difference nobody can explain.
  */
-export interface MonnifyProviderOptions {
-  readonly environment: BankingEnvironment;
+/**
+ * Where the adapter gets its credential material.
+ *
+ * Consulted on every call rather than captured at construction, so an approved profile change takes
+ * effect on the next request with **no process restart**. Returning `null` means "no usable
+ * credential" and the adapter refuses locally instead of dialling the provider with a guess.
+ */
+export interface MonnifyCredentialSource {
+  resolve(): Promise<MonnifyResolvedCredentials | null>;
+}
+
+export interface MonnifyResolvedCredentials {
   readonly contractCode: string;
   readonly apiKey: string;
   readonly secretKey: string;
+  readonly disbursementSourceAccountNumber: string | null;
+  /** 0 for the static environment fallback; the governed profile version otherwise. */
+  readonly credentialVersion: number;
+  readonly source: 'APPROVED_PROFILE' | 'STATIC_ENV';
+}
+
+export interface MonnifyProviderOptions {
+  readonly environment: BankingEnvironment;
+  /**
+   * Governed credential source. Preferred over the legacy static fields below, which remain supported
+   * only so an un-migrated deployment keeps working.
+   */
+  readonly credentials?: MonnifyCredentialSource;
+  readonly contractCode?: string;
+  readonly apiKey?: string;
+  readonly secretKey?: string;
   readonly http: MonnifyHttpClient;
   /** Wallet id for balance enquiry; documented endpoint is deprecated but the parameter is required. */
   readonly walletId?: string;
@@ -69,6 +95,8 @@ const PROVIDER_KEY = 'MONNIFY';
 export class MonnifyProvider implements BankingProvider {
   readonly descriptor: BankingProviderDescriptor;
   private readonly tokens: MonnifyTokenManager;
+  /** Credential material as of the last successful resolution. Never logged, never serialised. */
+  private credentials?: MonnifyResolvedCredentials;
 
   constructor(private readonly options: MonnifyProviderOptions) {
     this.descriptor = {
@@ -174,15 +202,65 @@ export class MonnifyProvider implements BankingProvider {
       ],
     };
     this.tokens = new MonnifyTokenManager({ login: () => this.login() });
+    this.credentialSource =
+      options.credentials ??
+      staticCredentialSource({
+        contractCode: options.contractCode ?? '',
+        apiKey: options.apiKey ?? '',
+        secretKey: options.secretKey ?? '',
+        disbursementSourceAccountNumber: options.disbursementSourceAccountNumber,
+      });
+  }
+
+  private readonly credentialSource: MonnifyCredentialSource;
+
+  /**
+   * Resolves the credential material for this call.
+   *
+   * Deliberately not memoised in the constructor: the whole point is that an approval in the Admin Web
+   * changes what the adapter uses without a restart. The resolved values are cached in `this.credentials`
+   * only so `describeConfiguration()` can report *which* credential version was last used; every call
+   * still re-resolves, so a revocation is effective immediately.
+   */
+  private async resolveCredentials(): Promise<
+    { ok: true; credentials: MonnifyResolvedCredentials } | { ok: false; error: BankingProviderError }
+  > {
+    let resolved: MonnifyResolvedCredentials | null;
+    try {
+      resolved = await this.credentialSource.resolve();
+    } catch {
+      resolved = null;
+    }
+    if (!resolved || !resolved.apiKey || !resolved.secretKey || !resolved.contractCode) {
+      // Fail closed, and say why in terms an operator can act on. No provider call is attempted.
+      return {
+        ok: false,
+        error: monnifyError(
+          'MONNIFY_CREDENTIAL_UNAVAILABLE',
+          'No approved Monnify credential profile is available for this environment',
+        ),
+      };
+    }
+    if (this.credentials?.credentialVersion !== resolved.credentialVersion) {
+      // A new credential version invalidates any bearer minted with the previous one.
+      this.tokens.invalidate();
+    }
+    this.credentials = resolved;
+    return { ok: true, credentials: resolved };
   }
 
   // ---------------------------------------------------------------- auth
 
   private async login(): Promise<{ accessToken: string; expiresIn: number }> {
+    // Resolution happens here as well as in `authorized`, because a refresh triggered by the token
+    // manager must use the credential that is approved *now*, not the one that was approved when the
+    // previous token was minted.
+    const credentials = await this.resolveCredentials();
+    if (!credentials.ok) throw new MonnifyProviderError(credentials.error);
     const result = await this.send(
       'POST',
       '/api/v1/auth/login',
-      basicAuthorization(this.options.apiKey, this.options.secretKey),
+      basicAuthorization(credentials.credentials.apiKey, credentials.credentials.secretKey),
       undefined,
     );
     if (!result.ok) throw new MonnifyProviderError(result.error);
@@ -271,6 +349,10 @@ export class MonnifyProvider implements BankingProvider {
     body: unknown,
     context: BankingRequestContext,
   ): Promise<BankingProviderResult<unknown>> {
+    // Resolve before acquiring a token: if no approved credential exists we must not even attempt a
+    // login, and a refusal here is a local decision rather than a provider error.
+    const credentials = await this.resolveCredentials();
+    if (!credentials.ok) return credentials;
     const token = await this.tokens.getToken(context.signal);
     if (!token.ok) return token;
     return this.send(method, path, `Bearer ${token.token}`, body, context.signal);
@@ -391,7 +473,9 @@ export class MonnifyProvider implements BankingProvider {
         accountReference: request.accountReference,
         accountName: request.accountName,
         currencyCode: request.currency,
-        contractCode: this.options.contractCode,
+        contractCode: (await this.resolveCredentials()).ok
+          ? (this.credentials as MonnifyResolvedCredentials).contractCode
+          : '',
         customerEmail: request.customerEmail,
         customerName: request.customerName,
         // Reserve with all partner banks so the customer receives a bank the payer recognises.
@@ -514,7 +598,10 @@ export class MonnifyProvider implements BankingProvider {
     // Fail locally BEFORE the request is sent when the documented source wallet is not configured.
     // A CONFIGURATION error is NOT_SENT by definition; the dispatch service may keep the record
     // inspectable, but nothing here can be mistaken for a transfer that might have moved money.
-    const source = this.options.disbursementSourceAccountNumber?.trim();
+    const resolvedSource = await this.resolveCredentials();
+    const source = resolvedSource.ok
+      ? resolvedSource.credentials.disbursementSourceAccountNumber?.trim()
+      : undefined;
     if (!source || !/^[0-9]{6,20}$/.test(source)) {
       return {
         ok: false,
@@ -970,13 +1057,35 @@ export class MonnifyProvider implements BankingProvider {
     return String(Math.round(value * 100));
   }
 
+  /**
+   * Resolves and caches the credential material without placing a provider call.
+   *
+   * Exists so an operator-facing readiness view can report which profile the adapter *would* use
+   * right now, rather than reporting `UNRESOLVED` until the first real transaction — which would be a
+   * terrible moment to discover that no approved profile exists.
+   */
+  async refreshCredentials(): Promise<{ ok: boolean; code?: string }> {
+    const resolved = await this.resolveCredentials();
+    return resolved.ok ? { ok: true } : { ok: false, code: resolved.error.code };
+  }
+
   /** Exposed for diagnostics only; never includes credential material. */
-  describeConfiguration(): { provider: string; environment: string; contractCodePresent: boolean } {
+  describeConfiguration(): {
+    provider: string;
+    environment: string;
+    contractCodePresent: boolean;
+    credentialSource: 'APPROVED_PROFILE' | 'STATIC_ENV' | 'UNRESOLVED';
+    credentialVersion: number | null;
+  } {
     return {
       provider: PROVIDER_KEY,
       environment: this.options.environment,
       contractCodePresent:
-        typeof this.options.contractCode === 'string' && this.options.contractCode.length > 0,
+        typeof this.credentials?.contractCode === 'string' && this.credentials.contractCode.length > 0,
+      // Which profile is actually in use, so the Admin Web can prove an approval took effect without
+      // requiring anyone to read a log or trust a claim.
+      credentialSource: this.credentials?.source ?? 'UNRESOLVED',
+      credentialVersion: this.credentials?.credentialVersion ?? null,
     };
   }
 
@@ -984,6 +1093,37 @@ export class MonnifyProvider implements BankingProvider {
   static safeText(value: unknown): string | undefined {
     return sanitizeProviderText(value);
   }
+}
+
+/**
+ * Adapts the legacy static (environment-variable) credential fields to a `MonnifyCredentialSource`.
+ *
+ * Kept so a deployment whose profile has never been configured behaves exactly as it did before this
+ * change. It does not decrypt, look anything up, or change over time — which is precisely why the
+ * governed source takes precedence whenever an approved profile exists.
+ */
+function staticCredentialSource(input: {
+  contractCode: string;
+  apiKey: string;
+  secretKey: string;
+  disbursementSourceAccountNumber?: string;
+}): MonnifyCredentialSource {
+  return {
+    async resolve(): Promise<MonnifyResolvedCredentials | null> {
+      const contractCode = input.contractCode?.trim();
+      const apiKey = input.apiKey?.trim();
+      const secretKey = input.secretKey?.trim();
+      if (!contractCode || !apiKey || !secretKey) return null;
+      return {
+        contractCode,
+        apiKey,
+        secretKey,
+        disbursementSourceAccountNumber: input.disbursementSourceAccountNumber?.trim() || null,
+        credentialVersion: 0,
+        source: 'STATIC_ENV',
+      };
+    },
+  };
 }
 
 /** Carries a normalized provider error through a promise boundary without losing its structure. */
