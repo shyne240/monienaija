@@ -25,6 +25,24 @@ const MINOR_UNITS = /^-?\d{1,19}$/;
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+/**
+ * Detail-read refusals are shown as the outcome they are, not as a raw transport error.
+ *
+ * A 404 here is the server's deliberate, uniform refusal for "absent, or outside your institution
+ * scope" — it is the same answer a revoked assignment produces, and it must never be softened into
+ * a generic failure: staff need to know the comparison was not shown because access was not
+ * granted, while knowing nothing about whether the record exists.
+ */
+const describeDetailFailure = (error: unknown): string => {
+  const status = (error as { status?: number } | null)?.status;
+  if (status === 404)
+    return 'Comparison not available: it may have been removed, or this session no longer has institution access to it. Nothing from the previously opened comparison is being shown.';
+  if (status === 403)
+    return 'Forbidden: this session does not hold the finance authorization this comparison requires.';
+  if (status === 401) return 'Your session is no longer authorized. Sign in again to continue.';
+  return errorMessage(error);
+};
+
 /** Deterministic, locale-independent rendering of a server ISO timestamp (UTC). */
 const fmtUtc = (iso: string): string => {
   const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/.exec(iso);
@@ -91,7 +109,10 @@ const BreakdownTable: React.FC<{ breakdown: PlatformFundsBreakdown }> = ({ break
   const gapOk = gap === '0';
 
   // Sub-line grouping inside OTHER_HELD (and any other bucket) for readability.
-  const renderAccounts = (lineKey: string, accounts: PlatformFundsBreakdown['lines'][number]['accounts']) => {
+  const renderAccounts = (
+    lineKey: string,
+    accounts: PlatformFundsBreakdown['lines'][number]['accounts'],
+  ) => {
     const bySubLine = new Map<string, typeof accounts>();
     for (const account of accounts) {
       const group = bySubLine.get(account.subLine) ?? [];
@@ -192,7 +213,9 @@ const BreakdownTable: React.FC<{ breakdown: PlatformFundsBreakdown }> = ({ break
               <strong>{breakdown.controlLine.label}</strong>
               <div style={{ fontSize: 11, opacity: 0.75 }}>
                 {breakdown.controlLine.accountCount} account(s) ·{' '}
-                {breakdown.controlLine.ok ? 'nets to zero — books conserved' : 'NON-ZERO — books broken'}
+                {breakdown.controlLine.ok
+                  ? 'nets to zero — books conserved'
+                  : 'NON-ZERO — books broken'}
               </div>
             </td>
             <td className="num">{breakdown.controlLine.accountCount}</td>
@@ -211,13 +234,15 @@ const BreakdownTable: React.FC<{ breakdown: PlatformFundsBreakdown }> = ({ break
             <td>
               <strong>Ledger expected balance (settlement account)</strong>
               <div style={{ fontSize: 11, opacity: 0.75 }}>
-                {breakdown.settlementAccount.code} · debits {breakdown.settlementAccount.debitMinor} −
-                credits {breakdown.settlementAccount.creditMinor}
+                {breakdown.settlementAccount.code} · debits {breakdown.settlementAccount.debitMinor}{' '}
+                − credits {breakdown.settlementAccount.creditMinor}
               </div>
             </td>
             <td className="num" />
             <td className="num">
-              <strong>{formatFinancialAmount(breakdown.settlementAccount.expectedMinor, ccy)}</strong>
+              <strong>
+                {formatFinancialAmount(breakdown.settlementAccount.expectedMinor, ccy)}
+              </strong>
             </td>
           </tr>
           <tr>
@@ -233,9 +258,11 @@ const BreakdownTable: React.FC<{ breakdown: PlatformFundsBreakdown }> = ({ break
       </table>
       <div style={{ fontSize: 11, marginTop: 10, opacity: 0.85, lineHeight: 1.5 }}>
         <div>
-          Journals considered (posted ≤ cutoff): {breakdown.journalEvidence.journalsConsidered} · lines:{' '}
-          {breakdown.journalEvidence.linesConsidered} · latest posted:{' '}
-          {breakdown.journalEvidence.maxPostedAt ? fmtUtc(breakdown.journalEvidence.maxPostedAt) : '—'}
+          Journals considered (posted ≤ cutoff): {breakdown.journalEvidence.journalsConsidered} ·
+          lines: {breakdown.journalEvidence.linesConsidered} · latest posted:{' '}
+          {breakdown.journalEvidence.maxPostedAt
+            ? fmtUtc(breakdown.journalEvidence.maxPostedAt)
+            : '—'}
         </div>
         <div>
           Ledger conservation (Σ debits = Σ credits):{' '}
@@ -269,9 +296,7 @@ const MoneyTile: React.FC<{
   alert?: boolean;
   signed?: boolean;
 }> = ({ label, value, currency, sub, alert, signed }) => (
-  <div
-    className={`mn-platform-funds__tile${alert ? ' mn-platform-funds__tile--alert' : ''}`}
-  >
+  <div className={`mn-platform-funds__tile${alert ? ' mn-platform-funds__tile--alert' : ''}`}>
     <div className="mn-platform-funds__tile-label">{label}</div>
     <div className="mn-platform-funds__tile-value">
       {signed ? signedFinancialAmount(value, currency) : formatFinancialAmount(value, currency)}
@@ -324,6 +349,26 @@ export const PlatformFundsScreen: React.FC<{
   const [detail, setDetail] = useState<PlatformFundsComparisonDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
+
+  /**
+   * Compare-and-set guard for the comparison detail read (Arena 11A Group 2.1).
+   *
+   * Measured defect: comparison A was open, the separate admin revoked cached comparison B's
+   * institution assignment, and selecting B returned 404 — yet the screen kept rendering A's
+   * payload under B's highlight and never showed the denial. The read that lost the race also
+   * overwrote a newer selection. Every detail read now carries the sequence number it was issued
+   * under, and a response is applied only when it still owns the newest request AND still matches
+   * the selection on screen. Anything else is discarded, so the detail pane can never show one
+   * comparison's data under another comparison's label.
+   */
+  const detailSequence = useRef(0);
+
+  const clearDetail = useCallback(() => {
+    detailSequence.current += 1;
+    setDetail(null);
+    setDetailError('');
+    setDetailLoading(false);
+  }, []);
 
   const [mode, setMode] = useState<'detail' | 'create'>('detail');
   const [createForm, setCreateForm] = useState<CreateFormState>(emptyCreateForm);
@@ -383,32 +428,55 @@ export const PlatformFundsScreen: React.FC<{
   }, [refreshList]);
 
   const loadDetail = useCallback(async (id: string) => {
+    const sequence = detailSequence.current + 1;
+    detailSequence.current = sequence;
     setDetailLoading(true);
     setDetailError('');
+    // The previous comparison's payload is dropped before the read starts, so a denied,
+    // slow or superseded response can never be mistaken for the comparison being selected.
+    setDetail(null);
     try {
       const response = await PlatformFundsApi.detail(id);
+      if (detailSequence.current !== sequence) return;
+      if (!response || response.id !== id) {
+        // A response for a different comparison is not an answer to this selection.
+        setDetailError(
+          'This comparison detail did not match the selected comparison, so it was not displayed. Select it again to retry.',
+        );
+        return;
+      }
       setDetail(response);
     } catch (error) {
-      setDetailError(errorMessage(error));
+      if (detailSequence.current !== sequence) return;
+      setDetailError(describeDetailFailure(error));
     } finally {
-      setDetailLoading(false);
+      if (detailSequence.current === sequence) setDetailLoading(false);
     }
   }, []);
 
   const select = useCallback(
     (id: string) => {
+      if (id === selectedId && detail?.id === id) return;
       setSelectedId(id);
       setMode('detail');
       void loadDetail(id);
     },
-    [loadDetail],
+    [detail?.id, loadDetail, selectedId],
   );
 
-  const applyDetail = useCallback((next: PlatformFundsComparisonDetail) => {
-    setDetail(next);
-    setSelectedId(next.id);
-    void refreshList();
-  }, [refreshList]);
+  const applyDetail = useCallback(
+    (next: PlatformFundsComparisonDetail) => {
+      // A POST/PATCH response is applied for the comparison the operator is working on; it becomes
+      // the newest read so an older in-flight GET cannot overwrite it afterwards.
+      detailSequence.current += 1;
+      setDetail(next);
+      setSelectedId(next.id);
+      setDetailError('');
+      setDetailLoading(false);
+      void refreshList();
+    },
+    [refreshList],
+  );
 
   const selectedAccount = useMemo(
     () => accounts?.find((account) => account.id === createForm.settlementAccountId) ?? null,
@@ -432,7 +500,8 @@ export const PlatformFundsScreen: React.FC<{
     setPreview(null);
     try {
       const ledgerCutoff = new Date(createForm.ledgerCutoff);
-      if (Number.isNaN(ledgerCutoff.getTime())) throw new Error('Ledger cutoff is not a valid date');
+      if (Number.isNaN(ledgerCutoff.getTime()))
+        throw new Error('Ledger cutoff is not a valid date');
       const response = await PlatformFundsApi.preview({
         settlementAccountId: createForm.settlementAccountId,
         ledgerCutoff: ledgerCutoff.toISOString(),
@@ -451,7 +520,8 @@ export const PlatformFundsScreen: React.FC<{
     try {
       const ledgerCutoff = new Date(createForm.ledgerCutoff);
       const bankCutoff = new Date(createForm.bankCutoff);
-      if (Number.isNaN(ledgerCutoff.getTime())) throw new Error('Ledger cutoff is not a valid date');
+      if (Number.isNaN(ledgerCutoff.getTime()))
+        throw new Error('Ledger cutoff is not a valid date');
       if (Number.isNaN(bankCutoff.getTime())) throw new Error('Bank cutoff is not a valid date');
       const response = await PlatformFundsApi.create({
         settlementAccountId: createForm.settlementAccountId,
@@ -516,7 +586,11 @@ export const PlatformFundsScreen: React.FC<{
   }, [detailId]);
 
   const runAction = useCallback(
-    async (name: string, action: () => Promise<PlatformFundsComparisonDetail>, successNote: string) => {
+    async (
+      name: string,
+      action: () => Promise<PlatformFundsComparisonDetail>,
+      successNote: string,
+    ) => {
       setBusyAction(name);
       setActionError('');
       setActionNote('');
@@ -548,7 +622,8 @@ export const PlatformFundsScreen: React.FC<{
       () => {
         const ledgerCutoff = new Date(editLedgerCutoff);
         const bankCutoff = new Date(editBankCutoff);
-        if (Number.isNaN(ledgerCutoff.getTime())) throw new Error('Ledger cutoff is not a valid date');
+        if (Number.isNaN(ledgerCutoff.getTime()))
+          throw new Error('Ledger cutoff is not a valid date');
         if (Number.isNaN(bankCutoff.getTime())) throw new Error('Bank cutoff is not a valid date');
         return PlatformFundsApi.update(detail.id, {
           ledgerCutoff: ledgerCutoff.toISOString(),
@@ -669,8 +744,8 @@ export const PlatformFundsScreen: React.FC<{
       {listError ? <div className="mn-platform-funds__error">{listError}</div> : null}
       {scopeView?.mode === 'NONE' ? (
         <p style={{ fontSize: 13 }}>
-          No institution is assigned to your workforce session. Platform comparisons remain
-          visible; institution comparisons require an active assignment to the institution.
+          No institution is assigned to your workforce session. Platform comparisons remain visible;
+          institution comparisons require an active assignment to the institution.
         </p>
       ) : null}
       {listLoading ? <p style={{ fontSize: 13 }}>Loading comparisons…</p> : null}
@@ -688,7 +763,12 @@ export const PlatformFundsScreen: React.FC<{
           onClick={() => select(item.id)}
         >
           <div
-            style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              gap: 8,
+              alignItems: 'center',
+            }}
           >
             <strong>
               <code>{item.settlementAccountCode}</code>
@@ -760,7 +840,8 @@ export const PlatformFundsScreen: React.FC<{
               {institutionAccounts.map((account) => (
                 <option key={account.id} value={account.id}>
                   {account.code} — {account.name}
-                  {account.institutionCode ? ` (${account.institutionCode})` : ''} ({account.currency})
+                  {account.institutionCode ? ` (${account.institutionCode})` : ''} (
+                  {account.currency})
                 </option>
               ))}
             </optgroup>
@@ -798,7 +879,9 @@ export const PlatformFundsScreen: React.FC<{
           type="datetime-local"
           className="mn-platform-funds__input"
           value={createForm.bankCutoff}
-          onChange={(event) => setCreateForm((form) => ({ ...form, bankCutoff: event.target.value }))}
+          onChange={(event) =>
+            setCreateForm((form) => ({ ...form, bankCutoff: event.target.value }))
+          }
         />
         <small>The cutoff the independently verified bank statement is made up to.</small>
       </div>
@@ -810,7 +893,9 @@ export const PlatformFundsScreen: React.FC<{
           className="mn-platform-funds__input"
           placeholder="e.g. ZENITH-STMT-2026-11-24-0842"
           value={createForm.statementReference}
-          onChange={(event) => setCreateForm((form) => ({ ...form, statementReference: event.target.value }))}
+          onChange={(event) =>
+            setCreateForm((form) => ({ ...form, statementReference: event.target.value }))
+          }
         />
       </div>
 
@@ -822,7 +907,9 @@ export const PlatformFundsScreen: React.FC<{
           inputMode="numeric"
           placeholder="e.g. 245000000 (kobo)"
           value={createForm.bankBalanceMinor}
-          onChange={(event) => setCreateForm((form) => ({ ...form, bankBalanceMinor: event.target.value }))}
+          onChange={(event) =>
+            setCreateForm((form) => ({ ...form, bankBalanceMinor: event.target.value }))
+          }
         />
         <small>
           {bankBalancePreview
@@ -830,7 +917,9 @@ export const PlatformFundsScreen: React.FC<{
             : MINOR_UNITS.test(createForm.bankBalanceMinor.trim())
               ? ''
               : 'Enter a signed integer in minor units. '}
-          {bankBalanceValid ? 'Integer accepted.' : 'Signed integer string, e.g. 245000000 or -5000.'}
+          {bankBalanceValid
+            ? 'Integer accepted.'
+            : 'Signed integer string, e.g. 245000000 or -5000.'}
         </small>
       </div>
 
@@ -892,7 +981,9 @@ export const PlatformFundsScreen: React.FC<{
             />
           </div>
           {preview.mappingComplete ? (
-            <div className="mn-platform-funds__success">Mapping complete — sign-off is possible.</div>
+            <div className="mn-platform-funds__success">
+              Mapping complete — sign-off is possible.
+            </div>
           ) : (
             <BlockerList blockers={preview.blockers} />
           )}
@@ -905,17 +996,26 @@ export const PlatformFundsScreen: React.FC<{
   const editBankBalanceValid = detail ? MINOR_UNITS.test(editBankBalance.trim()) : false;
 
   const detailPane = detail ? (
-    <section className="mn-platform-funds__panel" aria-label="Comparison detail">
+    <section
+      className="mn-platform-funds__panel"
+      aria-label="Comparison detail"
+      data-comparison-id={detail.id}
+    >
       <div
-        style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' }}
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          gap: 12,
+          alignItems: 'flex-start',
+        }}
       >
         <div>
           <h2 style={{ margin: 0, fontSize: 16 }}>
             <code>{detail.settlementAccountCode}</code> — {detail.settlementAccountName}
           </h2>
           <div style={{ fontSize: 12, opacity: 0.8, marginTop: 4 }}>
-            Statement <strong>{detail.statementReference}</strong> · recorded by {detail.createdBy} ·{' '}
-            {fmtUtc(detail.createdAt)}
+            Statement <strong>{detail.statementReference}</strong> · recorded by {detail.createdBy}{' '}
+            · {fmtUtc(detail.createdAt)}
           </div>
           <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <StatusChip status={detail.status} />
@@ -984,8 +1084,8 @@ export const PlatformFundsScreen: React.FC<{
       <h3 style={{ fontSize: 14, margin: '16px 0 4px' }}>Timing items (recorded by Finance)</h3>
       <p style={{ fontSize: 12, marginTop: 0, opacity: 0.85 }}>
         Positive amounts explain why the bank holds MORE than the ledger expects (deposits in
-        transit). Negative amounts explain why it holds LESS (charges not yet posted). The
-        remaining unexplained difference stays visible above and is never netted away silently.
+        transit). Negative amounts explain why it holds LESS (charges not yet posted). The remaining
+        unexplained difference stays visible above and is never netted away silently.
       </p>
       {detail.timingItems.length === 0 ? (
         <p style={{ fontSize: 13, opacity: 0.8 }}>No timing items recorded.</p>
@@ -1178,7 +1278,9 @@ export const PlatformFundsScreen: React.FC<{
             <dt className="mn-platform-funds__tile-label">Verified balance</dt>
             <dd style={{ margin: 0 }}>
               {formatFinancialAmount(detail.bankBalanceMinor, detail.currency)}{' '}
-              <span style={{ opacity: 0.7 }}>({formatMinorUnits(detail.bankBalanceMinor, detail.currency)})</span>
+              <span style={{ opacity: 0.7 }}>
+                ({formatMinorUnits(detail.bankBalanceMinor, detail.currency)})
+              </span>
             </dd>
           </div>
         </dl>
@@ -1201,7 +1303,9 @@ export const PlatformFundsScreen: React.FC<{
             </ul>
           ) : null}
           <div className="mn-platform-funds__form-row">
-            <label htmlFor="pf-submit-reason">Submission note (recorded on the governed approval)</label>
+            <label htmlFor="pf-submit-reason">
+              Submission note (recorded on the governed approval)
+            </label>
             <input
               id="pf-submit-reason"
               className="mn-platform-funds__input"
@@ -1226,7 +1330,8 @@ export const PlatformFundsScreen: React.FC<{
       {detail.status === 'SUBMITTED' ? (
         <div>
           <p style={{ fontSize: 12, marginTop: 0 }}>
-            Submitted by {detail.submittedBy} · {detail.submittedAt ? fmtUtc(detail.submittedAt) : ''}
+            Submitted by {detail.submittedBy} ·{' '}
+            {detail.submittedAt ? fmtUtc(detail.submittedAt) : ''}
             {detail.approval ? (
               <>
                 {' '}
@@ -1257,7 +1362,9 @@ export const PlatformFundsScreen: React.FC<{
                 <button
                   type="button"
                   className="mn-platform-funds__btn"
-                  disabled={!detail.canReview || busyAction === 'approve' || reviewReason.trim().length < 3}
+                  disabled={
+                    !detail.canReview || busyAction === 'approve' || reviewReason.trim().length < 3
+                  }
                   onClick={() => void decide('APPROVE')}
                 >
                   {busyAction === 'approve' ? 'Recording decision…' : 'Approve — sign off'}
@@ -1265,7 +1372,9 @@ export const PlatformFundsScreen: React.FC<{
                 <button
                   type="button"
                   className="mn-platform-funds__btn mn-platform-funds__btn--danger"
-                  disabled={!detail.canReview || busyAction === 'reject' || reviewReason.trim().length < 3}
+                  disabled={
+                    !detail.canReview || busyAction === 'reject' || reviewReason.trim().length < 3
+                  }
                   onClick={() => void decide('REJECT')}
                 >
                   {busyAction === 'reject' ? 'Recording decision…' : 'Reject'}
@@ -1289,9 +1398,7 @@ export const PlatformFundsScreen: React.FC<{
           <strong>{detail.status === 'APPROVED' ? 'Signed off' : 'Rejected'}</strong> by{' '}
           {detail.reviewedBy} · {detail.reviewedAt ? fmtUtc(detail.reviewedAt) : ''}
           {detail.decisionReason ? (
-            <div style={{ marginTop: 6 }}>
-              Decision note: {detail.decisionReason}
-            </div>
+            <div style={{ marginTop: 6 }}>Decision note: {detail.decisionReason}</div>
           ) : null}
           <div style={{ fontSize: 11, opacity: 0.8, marginTop: 6 }}>
             The decided comparison and its evidence snapshots are immutable.
@@ -1311,7 +1418,9 @@ export const PlatformFundsScreen: React.FC<{
         {showSnapshots ? (
           <div style={{ marginTop: 8 }}>
             {snapshotsLoading ? <p style={{ fontSize: 13 }}>Loading snapshots…</p> : null}
-            {snapshotsError ? <div className="mn-platform-funds__error">{snapshotsError}</div> : null}
+            {snapshotsError ? (
+              <div className="mn-platform-funds__error">{snapshotsError}</div>
+            ) : null}
             {snapshots ? (
               <table className="mn-platform-funds__table">
                 <thead>
@@ -1352,12 +1461,20 @@ export const PlatformFundsScreen: React.FC<{
         <p style={{ fontSize: 13 }}>Loading comparison…</p>
       ) : (
         <div>
-          {detailError ? <div className="mn-platform-funds__error">{detailError}</div> : null}
+          {detailError ? (
+            <div
+              className="mn-platform-funds__error"
+              role="alert"
+              data-testid="platform-funds-detail-denial"
+            >
+              <strong>Comparison not shown.</strong> {detailError}
+            </div>
+          ) : null}
           {!detailError ? (
             <p style={{ fontSize: 13, opacity: 0.85 }}>
               Select a comparison on the left, or start a new one. The comparison records the
-              independently verified bank balance against what the ledger expects MonieNaija to hold —
-              never the automated provider reconciliation, and never an action that moves money.
+              independently verified bank balance against what the ledger expects MonieNaija to hold
+              — never the automated provider reconciliation, and never an action that moves money.
             </p>
           ) : null}
         </div>

@@ -111,15 +111,22 @@ export class AuditService {
     const builder = this.restrictedQuery(options);
     this.applyInspectionFilters(builder, input);
     const total = await builder.clone().getCount();
+    // Measured defect (2026-11-29): `take(limit)` alone returned the whole filtered set
+    // (1,081 rows for limit=25) while `total` stayed correct, so the console rejected an
+    // oversized page instead of rendering 25 rows. `limit`/`offset` make the SQL page
+    // authoritative, and the slice keeps the projection bounded even if a future builder path
+    // re-applies paging in memory rather than in SQL.
     const events = await builder
       .orderBy('audit.occurred_at', 'DESC')
       .addOrderBy('audit.id', 'DESC')
       .offset((page - 1) * limit)
+      .limit(limit)
       .take(limit)
       .getMany();
+    const pageEvents = events.slice(0, limit);
     const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
     return {
-      data: events.map((event) => this.toInspectionRow(event)),
+      data: pageEvents.map((event) => this.toInspectionRow(event)),
       total,
       page,
       limit,

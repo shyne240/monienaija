@@ -12,6 +12,14 @@ type AuditFilter = {
   limitProfileCode: string;
 };
 const SEARCH_LIMIT = 100;
+/**
+ * `audit_events.entity_id` is a UUID column. A journal/statement reference typed here cannot match
+ * any row, and used to fail server-side as a 500. The field is checked before the request so staff
+ * get a clear instruction instead of a failed search, while UUID entity lookups are untouched.
+ */
+const ENTITY_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ENTITY_ID_MESSAGE =
+  'Entity ID must be a UUID resource identifier. Journal, statement and other business references are not entity IDs — search them under Correlation ID instead.';
 const emptyFilter = (): AuditFilter => ({
   entityId: '',
   entityType: '',
@@ -150,6 +158,11 @@ const AuditTrailWorkspace: React.FC<{
     if (submitted.correlationId.length > 255) {
       setLoading(false);
       setError('Correlation ID must be 255 characters or fewer.');
+      return;
+    }
+    if (submitted.entityId && !ENTITY_ID_PATTERN.test(submitted.entityId)) {
+      setLoading(false);
+      setError(ENTITY_ID_MESSAGE);
       return;
     }
     if (submitted.limitProfileCode && !/^[A-Z0-9_]{3,80}$/.test(submitted.limitProfileCode)) {
@@ -336,7 +349,11 @@ const AuditTrailWorkspace: React.FC<{
             <p className="mn-audit__eyebrow">AUDIT RECORDS</p>
             <h2 id="audit-results-heading">Search results</h2>
           </div>
-          {applied && <span className="mn-audit__count">{events.length} returned</span>}
+          {applied && (
+            <span className="mn-audit__count" data-testid="audit-events-count">
+              {events.length} returned
+            </span>
+          )}
         </div>
         {applied && (
           <div className="mn-audit__summary">
@@ -348,7 +365,11 @@ const AuditTrailWorkspace: React.FC<{
             ))}
           </div>
         )}
-        {error && <Alert title="Audit search failed">{error}</Alert>}
+        {error && (
+          <div data-testid="audit-events-error">
+            <Alert title="Audit search failed">{error}</Alert>
+          </div>
+        )}
         {loading && (
           <p className="mn-audit__state" role="status">
             Searching audit events…

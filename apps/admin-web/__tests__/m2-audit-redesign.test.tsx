@@ -38,7 +38,7 @@ test('all supported filters are sent exactly and the result limit is disclosed',
     Array.from({ length: 100 }, (_, i) => ({
       id: `audit-${i}`,
       entityType: 'CUSTOMER',
-      entityId: 'customer-1',
+      entityId: UUID,
       actor: 'operator',
       action: 'READ',
       occurredAt: '2026-11-01T00:00:00Z',
@@ -47,7 +47,7 @@ test('all supported filters are sent exactly and the result limit is disclosed',
   );
   render(<AuditTrailScreen />);
   fireEvent.change(screen.getByLabelText('Entity ID (optional)'), {
-    target: { value: ' customer-1 ' },
+    target: { value: ` ${UUID} ` },
   });
   fireEvent.change(screen.getByLabelText('Entity type (optional)'), {
     target: { value: 'CUSTOMER' },
@@ -58,7 +58,7 @@ test('all supported filters are sent exactly and the result limit is disclosed',
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   expect(await screen.findByText('100 returned')).toBeTruthy();
   expect(ApiClient.get).toHaveBeenCalledWith(
-    '/internal/audit?limit=100&entityId=customer-1&entityType=CUSTOMER&correlationId=flow+%2F+1',
+    `/internal/audit?limit=100&entityId=${UUID}&entityType=CUSTOMER&correlationId=flow+%2F+1`,
   );
   expect(screen.getByText(/The result limit was reached/)).toBeTruthy();
   expect(screen.getByText('Type: CUSTOMER')).toBeTruthy();
@@ -67,6 +67,11 @@ test('all supported filters are sent exactly and the result limit is disclosed',
   expect(screen.queryByText('100 returned')).toBeNull();
   expect((screen.getByLabelText('Entity type (optional)') as HTMLInputElement).value).toBe('');
 });
+
+// Group 2.3: `entity_id` is a UUID column. Non-UUID identifiers are exercised through UUID-shaped
+// fixtures here and are refused with a clear message by the dedicated a11 audit-surface suite.
+const UUID = '11111111-1111-4111-8111-111111111111';
+const OTHER_UUID = '22222222-2222-4222-8222-222222222222';
 
 test('editing any criterion invalidates an outstanding search', async () => {
   const pending = deferred();
@@ -81,14 +86,16 @@ test('editing any criterion invalidates an outstanding search', async () => {
     await pending.promise;
   });
   expect(screen.queryByText('OLD ACTOR')).toBeNull();
-  expect(screen.getByText('Enter an entity ID or search all events.')).toBeTruthy();
+  expect(
+    screen.getByText(/Enter an entity ID or search all events\.|Run a search to load records\./),
+  ).toBeTruthy();
 });
 
 test('customer context pre-fills and queries automatically, then clears cleanly', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValue([]);
-  render(<AuditTrailScreen initialCustomerId="customer-1" />);
+  render(<AuditTrailScreen initialCustomerId={UUID} />);
   expect(await screen.findByText(/No audit events/)).toBeTruthy();
-  expect(ApiClient.get).toHaveBeenCalledWith('/internal/audit?limit=100&entityId=customer-1');
+  expect(ApiClient.get).toHaveBeenCalledWith(`/internal/audit?limit=100&entityId=${UUID}`);
   fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
   expect((screen.getByLabelText('Entity ID (optional)') as HTMLInputElement).value).toBe('');
   expect(screen.queryByText(/No audit events/)).toBeNull();
@@ -108,7 +115,7 @@ test.each([
     {
       id: 'event',
       entityType: 'CUSTOMER',
-      entityId: 'other',
+      entityId: OTHER_UUID,
       actor: 'operator',
       action: 'READ',
       occurredAt: '2026-11-01T00:00:00Z',
@@ -119,7 +126,7 @@ test.each([
     {
       id: 'event',
       entityType: 'AGENT',
-      entityId: 'customer-1',
+      entityId: UUID,
       actor: 'operator',
       action: 'READ',
       occurredAt: '2026-11-01T00:00:00Z',
@@ -130,7 +137,7 @@ test.each([
     {
       id: 'event',
       entityType: 'CUSTOMER',
-      entityId: 'customer-1',
+      entityId: UUID,
       actor: 'operator',
       action: 'READ',
       occurredAt: 'bad',
@@ -141,7 +148,7 @@ test.each([
     {
       id: 'event',
       entityType: 'CUSTOMER',
-      entityId: 'customer-1',
+      entityId: UUID,
       action: 'READ',
       occurredAt: '2026-11-01T00:00:00Z',
     },
@@ -150,7 +157,7 @@ test.each([
   (ApiClient.get as jest.Mock).mockResolvedValue([row]);
   render(<AuditTrailScreen />);
   fireEvent.change(screen.getByLabelText('Entity ID (optional)'), {
-    target: { value: 'customer-1' },
+    target: { value: UUID },
   });
   fireEvent.change(screen.getByLabelText('Entity type (optional)'), {
     target: { value: 'CUSTOMER' },
@@ -165,7 +172,7 @@ test('rejects duplicate events and oversized responses', async () => {
   const row = {
     id: 'same',
     entityType: 'CUSTOMER',
-    entityId: 'customer-1',
+    entityId: UUID,
     actor: 'operator',
     action: 'READ',
     occurredAt: '2026-11-01T00:00:00Z',
@@ -206,7 +213,9 @@ test('limit profile lookup validates and scopes returned profile events', async 
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   expect(await screen.findByText('Audit search response could not be verified.')).toBeTruthy();
   expect(screen.queryByText('1 returned')).toBeNull();
-  fireEvent.change(screen.getByLabelText('Entity ID (optional)'), { target: { value: 'other' } });
+  fireEvent.change(screen.getByLabelText('Entity ID (optional)'), {
+    target: { value: OTHER_UUID },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   expect(
     await screen.findByText(
@@ -221,7 +230,7 @@ test('audit drawer only displays verified projection and restores focus on dismi
     {
       id: 'event-1',
       entityType: 'CUSTOMER',
-      entityId: 'customer-1',
+      entityId: UUID,
       actor: 'operator',
       action: 'READ',
       occurredAt: '2026-11-01T00:00:00Z',

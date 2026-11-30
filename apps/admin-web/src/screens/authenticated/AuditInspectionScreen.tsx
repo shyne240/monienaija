@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Alert, Button, Field, PageHeader } from '../../design-system/primitives';
 import {
@@ -91,12 +91,21 @@ const isVerifiedAuditPage = (value: unknown, limit: number): value is AuditInspe
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const candidate = value as Record<string, unknown>;
   if (!Array.isArray(candidate.data)) return false;
-  if (typeof candidate.total !== 'number' || !Number.isSafeInteger(candidate.total) || candidate.total < 0)
+  if (
+    typeof candidate.total !== 'number' ||
+    !Number.isSafeInteger(candidate.total) ||
+    candidate.total < 0
+  )
     return false;
   if (candidate.page !== 1 || candidate.limit !== limit) return false;
   if (typeof candidate.totalPages !== 'number' || !Number.isSafeInteger(candidate.totalPages))
     return false;
   if (candidate.data.length > limit) return false;
+  // The page must be internally consistent: `total` is the whole result set, so the rows on this
+  // page can never outnumber it, and the last page must account for what `total` claims.
+  if (candidate.data.length > candidate.total) return false;
+  const expectedPages = candidate.total === 0 ? 0 : Math.ceil(candidate.total / limit);
+  if (candidate.totalPages !== expectedPages) return false;
   return candidate.data.every(
     (row) =>
       Boolean(row) &&
@@ -120,6 +129,8 @@ export const AuditInspectionScreen: React.FC = () => {
   );
 };
 
+const PAGE_LIMIT = 25;
+
 const AuditInspectionWorkspace: React.FC = () => {
   const [page, setPage] = useState<AuditInspectionPage | null>(null);
   const [detail, setDetail] = useState<AuditInspectionDetail | null>(null);
@@ -129,24 +140,45 @@ const AuditInspectionWorkspace: React.FC = () => {
   const [error, setError] = useState('');
   const [detailError, setDetailError] = useState('');
 
+  /**
+   * Every list read and every detail read carries the sequence number it was issued under
+   * (Arena 11A Group 2.2 — "prevent late responses from replacing newer results").
+   *
+   * Measured defect: results and detail from an earlier search stayed on screen after an empty
+   * search and after a rejected one, and a slow response for an old search could land on top of
+   * the newer search the operator had already run. A response is now applied only while it still
+   * owns the newest read for its own kind, so a stale answer is dropped rather than rendered.
+   */
+  const listSequence = useRef(0);
+  const detailSequence = useRef(0);
+
   const load = useCallback(async (criteria: Filters) => {
+    const sequence = listSequence.current + 1;
+    listSequence.current = sequence;
+    // A new search invalidates what is on screen *before* its own request is sent: previous rows
+    // and the detail opened from them are never presented as this search's result.
+    detailSequence.current += 1;
+    setDetail(null);
+    setDetailError('');
+    setPage(null);
     setLoading(true);
     setError('');
     try {
       const next = await Arena4OperationsApi.auditInspection({
-          actor: criteria.actor,
-          action: criteria.action,
-          entityType: criteria.entityType,
-          entityId: criteria.entityId,
-          correlationId: criteria.correlationId,
-          outcome: criteria.outcome,
-          institutionId: criteria.institutionId,
-          from: criteria.from ? new Date(criteria.from).toISOString() : undefined,
-          to: criteria.to ? new Date(criteria.to).toISOString() : undefined,
-          page: 1,
-          limit: 25,
-        });
-      if (!isVerifiedAuditPage(next, 25)) {
+        actor: criteria.actor,
+        action: criteria.action,
+        entityType: criteria.entityType,
+        entityId: criteria.entityId,
+        correlationId: criteria.correlationId,
+        outcome: criteria.outcome,
+        institutionId: criteria.institutionId,
+        from: criteria.from ? new Date(criteria.from).toISOString() : undefined,
+        to: criteria.to ? new Date(criteria.to).toISOString() : undefined,
+        page: 1,
+        limit: PAGE_LIMIT,
+      });
+      if (listSequence.current !== sequence) return;
+      if (!isVerifiedAuditPage(next, PAGE_LIMIT)) {
         // Stated separately from a transport failure on purpose: "the request worked and the answer is
         // unreadable" and "the request did not work" send the operator to different places.
         setError(
@@ -156,9 +188,10 @@ const AuditInspectionWorkspace: React.FC = () => {
       }
       setPage(next);
     } catch (loadError) {
+      if (listSequence.current !== sequence) return;
       setError(describeHttpError(loadError, 'Audit records could not be loaded.'));
     } finally {
-      setLoading(false);
+      if (listSequence.current === sequence) setLoading(false);
     }
   }, []);
 
@@ -169,10 +202,22 @@ const AuditInspectionWorkspace: React.FC = () => {
   const openDetail = async (row: Record<string, unknown>) => {
     const id = typeof row.id === 'string' ? row.id : '';
     if (!id) return;
+    const sequence = detailSequence.current + 1;
+    detailSequence.current = sequence;
+    setDetail(null);
     setDetailError('');
     try {
-      setDetail(await Arena4OperationsApi.auditInspectionDetail(id));
+      const next = await Arena4OperationsApi.auditInspectionDetail(id);
+      if (detailSequence.current !== sequence) return;
+      if (!next || next.event?.id !== id) {
+        setDetailError(
+          'The audit detail did not match the selected record, so it was not displayed. Open the record again to retry.',
+        );
+        return;
+      }
+      setDetail(next);
     } catch (detailFailure) {
+      if (detailSequence.current !== sequence) return;
       setDetail(null);
       setDetailError(describeHttpError(detailFailure, 'This audit record could not be inspected.'));
     }
@@ -322,11 +367,17 @@ const AuditInspectionWorkspace: React.FC = () => {
       </p>
 
       {loading ? (
-        <p role="status">Loading audit records…</p>
+        <p role="status" data-testid="a4-audit-loading">
+          Loading audit records…
+        </p>
       ) : page ? (
-        <>
+        <section
+          data-testid="a4-audit-results"
+          data-row-count={page.data.length}
+          data-total={page.total}
+        >
           <StructuredRecordTable
-            rows={page?.data ?? []}
+            rows={page.data}
             columns={AUDIT_COLUMNS}
             emptyMessage="No audit records match these filters."
             onViewDetails={(row) => {
@@ -334,12 +385,16 @@ const AuditInspectionWorkspace: React.FC = () => {
             }}
           />
           <p className="a4-ops__muted">
-            {page.total} record{page.total === 1 ? '' : 's'} · page {page.page} of{' '}
-            {page.totalPages || 1} · access mode {page.accessMode}
+            Showing {page.data.length} of {page.total} record{page.total === 1 ? '' : 's'} · page{' '}
+            {page.page} of {page.totalPages || 1} · access mode {page.accessMode}
           </p>
           <p className="a4-ops__muted">Excluded by default: {page.excludedCategories.join(', ')}</p>
-        </>
-      ) : null}
+        </section>
+      ) : (
+        <p className="a4-ops__muted" data-testid="a4-audit-no-results">
+          No audit records are displayed. Run a search to load records.
+        </p>
+      )}
 
       {detailError ? (
         <Alert tone="danger" title="Audit detail unavailable">
@@ -348,7 +403,12 @@ const AuditInspectionWorkspace: React.FC = () => {
       ) : null}
 
       {detail ? (
-        <section className="a4-ops__detail" aria-label="Audit record detail">
+        <section
+          className="a4-ops__detail"
+          aria-label="Audit record detail"
+          data-testid="a4-audit-detail"
+          data-event-id={detail.event.id}
+        >
           <h3>
             {detail.event.entityType} · {detail.event.action}{' '}
             <span className="a4-ops__pill">{String(detail.event['outcome'] ?? 'RECORDED')}</span>
