@@ -213,9 +213,8 @@ async function main() {
 
   const code = await new Promise((resolve) => {
     if (suite.exitCode !== null) return resolve(suite.exitCode);
-    suite.on('exit', (exitCode, signal) => resolve(exitCode === null ? 1 : exitCode));
+    suite.on('exit', (exitCode) => resolve(exitCode === null ? 1 : exitCode));
     suite.on('error', () => resolve(1));
-    void signal;
   });
 
   if (code !== 0) {
