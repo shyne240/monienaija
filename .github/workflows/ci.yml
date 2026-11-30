@@ -118,6 +118,25 @@ jobs:
       # catalogue required by AppModule integration tests. Existing CI DB env takes precedence.
       - name: Prepare isolated PostgreSQL test configuration
         run: node scripts/prepare-pg-test-env.js --create-if-missing
+      - name: Prepare workforce browser acceptance
+        run: |
+          npm ci --prefix apps/admin-web
+          npx playwright install --with-deps chromium
+          echo "HISTORY_MATRIX_CHROMIUM_PATH=$(node -e "console.log(require('playwright').chromium.executablePath())")" >> "$GITHUB_ENV"
+          ADMIN_WEB_DEV_AUTH_MOCK=false ADMIN_WEB_DEV_PROXY_TARGET=http://127.0.0.1:3099 npm run dev --prefix apps/admin-web -- --host 127.0.0.1 --strictPort > "$RUNNER_TEMP/workforce-vite.log" 2>&1 &
+      - name: Scheduled KYC policy (Chromium and real PostgreSQL)
+        env:
+          PG_TEST_RUN_ID: kycschedule
+          KYC_SCHEDULE_BROWSER: 'yes'
+          NODE_OPTIONS: --require ./test/support/mission-25c-network-guard.cjs
+        run: npx jest --config jest.integration.config.js --runInBand --runTestsByPath test/v1-staff-account-claim-journey.integration.spec.ts -t 'scheduled tier policies'
+      - name: Attach scheduled KYC browser evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: kyc-scheduled-policy-${{ github.sha }}
+          path: data/validation/kyc-scheduled-policy/
+          if-no-files-found: error
+
       - name: Run the real-PostgreSQL integration suites
         id: pg-suites
         env:
@@ -125,12 +144,6 @@ jobs:
           NODE_OPTIONS: --require ./test/support/mission-25c-network-guard.cjs
         run: npm run test:pg
 
-      - name: Prepare Transaction History browser acceptance
-        run: |
-          npm ci --prefix apps/admin-web
-          npx playwright install --with-deps chromium
-          echo "HISTORY_MATRIX_CHROMIUM_PATH=$(node -e "console.log(require('playwright').chromium.executablePath())")" >> "$GITHUB_ENV"
-          ADMIN_WEB_DEV_PROXY_TARGET=http://127.0.0.1:3099 npm run dev --prefix apps/admin-web -- --host 0.0.0.0 > "$RUNNER_TEMP/history-vite.log" 2>&1 &
       - name: Five-product real workforce browser acceptance
         env:
           PG_TEST_RUN_ID: historybrowser
@@ -212,7 +225,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y postgresql
       - name: Run the isolated PostgreSQL suites against a disposable cluster
         env:
-          NODE_OPTIONS: --require ./test/support/mission-25c-network-guard.cjs
+          NODE_OPTIONS: --max-old-space-size=3072 --require ./test/support/mission-25c-network-guard.cjs
           NOTIFICATION_WORKER_ENABLED: 'false'
           CASH_TO_CASH_EXPIRY_WORKER_ENABLED: 'false'
         run: npm run test:pg:isolated-kyc:ci

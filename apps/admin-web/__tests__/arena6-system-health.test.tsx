@@ -140,7 +140,7 @@ beforeEach(() => {
 describe('ARENA 6 — health components and source availability', () => {
   it('lists every component with its meaning, its own check time and its source', async () => {
     route({
-      diagnostics: diagnostics(fiveComponents),
+      diagnostics: { ...diagnostics(fiveComponents), status: 'ok' },
       'operations-centre': centre({ items: [], clear: true }),
       'operational-metrics': snapshot([]),
       metrics: { metrics: { jobs_completed: 4 } },
@@ -148,6 +148,10 @@ describe('ARENA 6 — health components and source availability', () => {
     });
     render(<SystemHealthScreen />);
     const table = await screen.findByTestId('health-components-table');
+    const summary = screen.getByText(/Diagnostics responded/).parentElement!;
+    expect(summary.textContent).toMatch(/readiness verdict: ok/);
+    expect(summary.textContent).toMatch(/Reconciliation: degraded/);
+    expect(summary.textContent).toMatch(/Worker supervision: UNAVAILABLE \(state unknown\)/);
     expect(
       within_rows(table).map((row) => row.querySelector('th')?.textContent),
     ).toEqual(['Database', 'Migrations', 'Reconciliation', 'Outbox backlog', 'Worker supervision']);

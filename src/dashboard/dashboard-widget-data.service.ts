@@ -5,6 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { A2WorkforceSessionService } from '../authorization/workforce-session.service';
 
 import { NON_FRAUD_CASE_CATEGORIES } from '../customer-compliance/customer-compliance-access';
 import { ReconciliationService } from '../reconciliation/reconciliation.service';
@@ -145,6 +146,7 @@ export class DashboardWidgetDataService {
     private readonly dataSource: DataSource,
     private readonly reconciliationService: ReconciliationService,
     private readonly auditService: AuditService,
+    private readonly workforceSessions: A2WorkforceSessionService,
     /**
      * V1-ADMIN-DASHBOARD-DRILLDOWN (ARENA 6). The delivery-exception card is a *projection* of the
      * read-only notification operations surface, not a second implementation of delivery counting:
@@ -403,14 +405,12 @@ export class DashboardWidgetDataService {
       this.rows(
         `SELECT role_key, COUNT(*)::text AS count FROM a2_finance_role_assignments WHERE status = 'ACTIVE' AND effective_to > NOW() GROUP BY role_key ORDER BY role_key`,
       ),
-      this.rows(
-        `SELECT COUNT(*)::text AS count FROM a2_workforce_sessions WHERE status = 'ACTIVE' AND expires_at > NOW()`,
-      ),
+      this.workforceSessions.countActiveSessions(),
     ]);
     return {
       activeWorkforceHeadcount: Number(headcount[0]?.count ?? 0),
       roleDistribution: byRole.map((r) => ({ roleKey: r.role_key, count: Number(r.count ?? 0) })),
-      activeSessionCount: Number(activeSessions[0]?.count ?? 0),
+      activeSessionCount: activeSessions,
     };
   }
 

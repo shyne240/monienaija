@@ -16,6 +16,7 @@ import { PrivilegedActionApproval } from '../src/authorization/privileged-action
 import { PrivilegedActionApprovalService } from '../src/authorization/privileged-action-approval.service';
 import { PrivilegedActionApprovalStatus } from '../src/authorization/privileged-action-approval.enums';
 import { SecurityEventHistory } from '../src/customer-authentication/security-event-history.entity';
+import type { ProtectedAuthorityService } from '../src/authorization/protected-authority.service';
 import { LedgerJournal } from '../src/ledger/ledger-journal.entity';
 import {
   LedgerReversalGovernanceService,
@@ -198,7 +199,10 @@ function fixture(journal?: Partial<LedgerJournal>) {
     journalRepository as unknown as TypeOrmRepository<LedgerJournal>,
     ledgerService,
     approvals,
-    dataSource as unknown as DataSource,
+    { query: dataSource.query.bind(dataSource) } as unknown as DataSource,
+    {
+      transaction: dataSource.transaction.bind(dataSource),
+    } as unknown as ProtectedAuthorityService,
   );
   return {
     governance,

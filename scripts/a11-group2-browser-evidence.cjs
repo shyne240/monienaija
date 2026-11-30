@@ -528,6 +528,93 @@ async function main() {
   });
   await events.context.close();
 
+  // ============================ Group 2.4 (#58) failed delivery -> matching audit event
+  // #58 links Notification Operations -> "Trace this request in audit events" -> Audit Events,
+  // pre-filled with the delivery's correlation. This branch changed AuditTrailScreen (2.3), so the
+  // link is retested on the combined tree: the delivery record must open, the link must carry the
+  // correlation, and the audit result must contain the one event for that delivery.
+  const link = await openSession();
+  await signIn(link.page, AUDITOR);
+  await nav(link.page, 'notificationOperations', 'platform');
+  const deliverySection = link.page.locator('section[aria-label="Notification operations"]');
+  await deliverySection.waitFor({ timeout: 30_000 });
+  const deliveryRows = await deliverySection.locator('table tbody tr').count();
+  const deliveryTriggers = deliverySection.locator('button.commercial-detail-trigger');
+  const triggerCount = await deliveryTriggers.count();
+  await deliveryTriggers.first().click();
+  const linkButton = link.page.locator('[data-testid="open-audit-from-delivery"]');
+  const linkVisible = await linkButton
+    .waitFor({ timeout: 30_000 })
+    .then(() => true)
+    .catch(() => false);
+  const deliveryPane = await link.page
+    .locator('section[aria-label="Notification delivery detail"]')
+    .innerText()
+    .catch(() => '');
+  fs.writeFileSync(path.join(OUT, 'link-1-delivery-pane.txt'), deliveryPane);
+  await link.page.screenshot({ path: path.join(OUT, 'link-1-delivery.png'), fullPage: true });
+  const paneHasDeliveryId = deliveryPane.includes('39de1fdb-bfc6-4370-b222-3ba414bae3ed');
+  const paneHasCorrelation = deliveryPane.includes('A11B-FAILED-DELIVERY');
+  record(
+    'failed delivery opens with its audit link',
+    linkVisible && paneHasDeliveryId && paneHasCorrelation,
+    `rows=${deliveryRows} triggers=${triggerCount} link=${linkVisible ? 'visible' : 'absent'} id=${paneHasDeliveryId} correlation=${paneHasCorrelation}`,
+  );
+
+  const auditFromLink = link.page.waitForResponse(
+    (r) => r.url().includes('/internal/audit?') && r.url().includes('correlationId='),
+    { timeout: 30_000 },
+  );
+  await linkButton.click();
+  const linkedResponse = await auditFromLink.catch(() => null);
+  await link.page.waitForSelector('#audit-correlation', { timeout: 30_000 });
+  await link.page.waitForTimeout(1500);
+  const carriedCorrelation = await link.page.inputValue('#audit-correlation').catch(() => '');
+  const entityInputValue = await link.page.inputValue('#audit-entity').catch(() => '');
+
+  // The results table shows actor/action/entity type/entity id; the event id lives on the
+  // detail button's accessible name and in the drawer, so the click is part of the check.
+  const auditRows = link.page.locator('table tbody tr');
+  const rowCount = await auditRows.count();
+  const firstRow = rowCount === 1 ? (await auditRows.first().innerText()).replace(/\s+/g, ' ') : '';
+  const detailButton = link.page.locator('button[aria-label^="View audit event "]').first();
+  const detailLabel = (await detailButton.getAttribute('aria-label').catch(() => '')) || '';
+  const detailVisible = await detailButton.isVisible().catch(() => false);
+  let drawerText = '';
+  if (detailVisible) {
+    await detailButton.click();
+    drawerText = await link.page
+      .locator('aside, [role="dialog"], .mn-audit__drawer')
+      .first()
+      .innerText()
+      .catch(() => '');
+  }
+  const rowMatches =
+    firstRow.includes('DELIVERY_FAILED') &&
+    firstRow.includes('NOTIFICATION_DELIVERY') &&
+    firstRow.includes('39de1fdb-bfc6-4370-b222-3ba414bae3ed');
+  const eventMatched =
+    detailLabel.includes('f42483bf-08fc-4f24-bac1-7690e566d5ae') ||
+    drawerText.includes('f42483bf-08fc-4f24-bac1-7690e566d5ae');
+  fs.writeFileSync(
+    path.join(OUT, 'link-2-audit.txt'),
+    `row: ${firstRow}\ndetailLabel: ${detailLabel}\ndrawer: ${drawerText.replace(/\s+/g, ' ')}`,
+  );
+  await link.page.screenshot({ path: path.join(OUT, 'link-2-audit.png'), fullPage: true });
+
+  record(
+    '#58 delivery link opens the matching audit event',
+    Boolean(linkedResponse) &&
+      linkedResponse.status() === 200 &&
+      carriedCorrelation === 'A11B-FAILED-DELIVERY' &&
+      entityInputValue === '' &&
+      rowCount === 1 &&
+      rowMatches &&
+      eventMatched,
+    `status=${linkedResponse ? linkedResponse.status() : 'none'} correlation="${carriedCorrelation}" entityId="${entityInputValue}" rows=${rowCount} rowMatches=${rowMatches} eventMatched=${eventMatched}`,
+  );
+  await link.context.close();
+
   await browser.close();
 
   fs.writeFileSync(path.join(OUT, 'network.json'), JSON.stringify(NET, null, 2));

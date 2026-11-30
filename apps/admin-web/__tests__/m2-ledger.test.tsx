@@ -1,4 +1,5 @@
 import React from 'react';
+import { mockEligibility, eligibleJournal } from './ledger-eligibility-fixture';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { LedgerOperationsScreen } from '../src/screens/authenticated/LedgerOperationsScreen';
 import { ApiClient } from '../src/services/api-client';
@@ -43,6 +44,7 @@ function deferred() {
 }
 beforeEach(() => {
   jest.resetAllMocks();
+  mockEligibility();
   principal();
 });
 test('ledger account requests do not overwrite the selected currency with older results', async () => {
@@ -467,4 +469,80 @@ test('account search and drawer use returned values without inventing a balance'
   });
   expect(screen.getByText('No returned accounts match this search.')).toBeTruthy();
   expect(ApiClient.post).not.toHaveBeenCalled();
+});
+
+test('confirmed reversal refreshes eligibility even though the original remains POSTED', async () => {
+  const read = mockEligibility()
+    .mockResolvedValueOnce(eligibleJournal(journal.id))
+    .mockResolvedValue({
+      ...eligibleJournal(journal.id),
+      eligible: false,
+      nextAction: 'NONE',
+      reasonCode: 'ALREADY_REVERSED',
+      nextActionLabel: 'No further action',
+      reason: 'A compensating journal already exists.',
+    });
+  (ApiClient.get as jest.Mock).mockImplementation(async (url: string) =>
+    url.startsWith('/ledger/journals/') ? journal : [],
+  );
+  (ApiClient.post as jest.Mock).mockImplementation(
+    async (_url: string, body: { idempotencyKey: string }) => ({
+      ...journal,
+      id: 'inverse',
+      idempotencyKey: body.idempotencyKey,
+      reversalOfJournalId: journal.id,
+      lines: journal.lines.map((l) => ({
+        ...l,
+        direction: l.direction === 'CREDIT' ? 'DEBIT' : 'CREDIT',
+      })),
+    }),
+  );
+  render(<LedgerOperationsScreen initialJournalId={journal.id} />);
+  await screen.findByRole('button', { name: 'Execute Approved Reversal' });
+  fireEvent.change(screen.getByLabelText(/Audit Reason for Reversal/), {
+    target: { value: 'correction' },
+  });
+  fireEvent.change(screen.getByLabelText('Approved Maker-Checker Request ID'), {
+    target: { value: 'approval' },
+  });
+  fireEvent.click(screen.getByText('Execute Approved Reversal'));
+  fireEvent.click(screen.getByText('Confirm reversal execution'));
+  await screen.findByText('Governed journal reversal executed from the approved request.');
+  expect(await screen.findByText('A compensating journal already exists.')).toBeTruthy();
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole('button', { name: 'Execute Approved Reversal' })).toBeNull();
+});
+
+test('a provider recovery refusal after inspection is definitive, not an uncertain posting', async () => {
+  const message = 'Confirmed bank transfer settlement requires governed provider recovery';
+  mockEligibility()
+    .mockResolvedValueOnce(eligibleJournal(journal.id))
+    .mockResolvedValue({
+      ...eligibleJournal(journal.id),
+      eligible: false,
+      nextAction: 'NONE',
+      nextActionLabel: 'No reversal action available',
+      reasonCode: 'PROVIDER_RECOVERY_REQUIRED',
+      reason: message,
+    });
+  (ApiClient.get as jest.Mock).mockImplementation(async (url: string) =>
+    url.startsWith('/ledger/journals/') ? journal : [],
+  );
+  (ApiClient.post as jest.Mock).mockRejectedValue(
+    Object.assign(new Error(message), { status: 409 }),
+  );
+  render(<LedgerOperationsScreen initialJournalId={journal.id} />);
+  await screen.findByRole('button', { name: 'Execute Approved Reversal' });
+  fireEvent.change(screen.getByLabelText(/Audit Reason for Reversal/), {
+    target: { value: 'correction' },
+  });
+  fireEvent.change(screen.getByLabelText('Approved Maker-Checker Request ID'), {
+    target: { value: 'approval' },
+  });
+  fireEvent.click(screen.getByText('Execute Approved Reversal'));
+  fireEvent.click(screen.getByText('Confirm reversal execution'));
+  expect(await screen.findByText(`Reversal action refused: ${message}`)).toBeTruthy();
+  await screen.findByText(message, { exact: true });
+  expect(screen.queryByText(/outcome not confirmed/i)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Execute Approved Reversal' })).toBeNull();
 });

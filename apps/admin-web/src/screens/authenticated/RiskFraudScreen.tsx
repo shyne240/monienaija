@@ -10,6 +10,7 @@ import {
   validCustomerCase,
   validQueueComplianceCase,
 } from '../../utils/compliance-case';
+import { ServicingTargetPicker, contextualTarget } from '../../components/ServicingTargetPicker';
 import { ComplianceCaseDrawer } from '../../components/ComplianceCaseDrawer';
 
 interface RiskFraudScreenProps {
@@ -36,12 +37,14 @@ export const RiskFraudScreen: React.FC<RiskFraudScreenProps> = ({
   onNavigateToCustomer,
   onNavigateToSupport,
 }) => {
-  const { principal } = useAuthStore();
+  const { principal, sessionId } = useAuthStore();
   const canView = principal?.scopes.includes('risk_fraud.manage_fraud_case') ?? false;
   const canMutate = canView && !principal?.readOnlyPrincipal;
   const key = JSON.stringify([
     principal?.principalId,
     principal?.sessionId,
+    sessionId,
+    principal?.scopes,
     principal?.type,
     principal?.assuranceLevel,
     principal?.roles,
@@ -68,7 +71,7 @@ const FraudWorkspace: React.FC<
   RiskFraudScreenProps & { canView: boolean; canMutate: boolean; principalId?: string }
 > = ({
   canView,
-  canMutate,
+  canMutate: grantedMutation,
   principalId,
   initialCustomerId,
   liveWorkspace = false,
@@ -113,15 +116,20 @@ const FraudWorkspace: React.FC<
   const [queuePage, setQueuePage] = useState(1);
   const [queueTotalPages, setQueueTotalPages] = useState(1);
 
+  const [canExecuteQueue, setCanExecuteQueue] = useState(!liveWorkspace);
+  const canMutate = grantedMutation && canExecuteQueue;
+
   // Create FRAUD Case state
   const [showCreate, setShowCreate] = useState(false);
-  const [newFraudCustomerId, setNewFraudCustomerId] = useState(initialCustomerId || '');
+  const [caseTarget, setCaseTarget] = useState(() => contextualTarget(initialCustomerId));
   const [newFraudCaseNumber, setNewFraudCaseNumber] = useState('');
   const [newFraudSeverity, setNewFraudSeverity] = useState('CRITICAL');
   const [creating, setCreating] = useState(false);
   const [createMsg, setCreateMsg] = useState('');
   const [createErr, setCreateErr] = useState('');
 
+  // A mutation refreshes the applied search, not text the operator has not submitted.
+  const appliedCaseSearch = useRef('');
   const loadFraudQueue = async (
     overrides?: Partial<{
       status: string;
@@ -135,10 +143,12 @@ const FraudWorkspace: React.FC<
     const req = ++queueGen.current;
     setQueueLoading(true);
     setQueueError('');
+    setQueueCounts(null);
     const st = overrides?.status ?? queueStatus;
     const sev = overrides?.severity ?? queueSeverity;
     const asgn = overrides?.assignedTo ?? queueAssigned;
     const srch = overrides?.search ?? queueSearch;
+    appliedCaseSearch.current = srch;
     const pg = overrides?.page ?? queuePage;
     try {
       const qs = new URLSearchParams({
@@ -157,11 +167,13 @@ const FraudWorkspace: React.FC<
       if (res && Array.isArray(res.items) && res.items.every(validQueueComplianceCase)) {
         setQueueCases(res.items.filter((r: CustomerComplianceCaseRow) => r.category === 'FRAUD'));
         setQueueCounts(res.counts ?? null);
+        setCanExecuteQueue(res.capabilities?.canExecute === true);
         setQueueTotalPages(Math.max(1, Number(res.pagination?.totalPages ?? 1)));
         setQueueLoaded(true);
-      }
+      } else throw new Error('Case queue returned an invalid response.');
     } catch (err: any) {
       if (req === queueGen.current) {
+        setCanExecuteQueue(false);
         setQueueError(err?.message || 'Fraud case queue is unavailable.');
       }
     } finally {
@@ -204,7 +216,6 @@ const FraudWorkspace: React.FC<
       void loadFraudQueue();
     }
     if (initialCustomerId && canView) {
-      setNewFraudCustomerId(initialCustomerId);
       void fetchFraud(initialCustomerId);
     }
   }, [initialCustomerId, canView, liveWorkspace]);
@@ -212,10 +223,10 @@ const FraudWorkspace: React.FC<
   const handleCreateFraudCase = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!canMutate || creating) return;
-    const targetCust = newFraudCustomerId.trim() || customerId.trim();
+    const targetCust = caseTarget?.id ?? '';
     const normalizedNum = newFraudCaseNumber.trim().toLowerCase();
     if (!CUSTOMER_UUID.test(targetCust)) {
-      setCreateErr('Enter a valid Customer UUID to open a FRAUD case.');
+      setCreateErr('Select an authorized customer to open a FRAUD case.');
       return;
     }
     if (!/^[a-z0-9][a-z0-9_.:-]{0,99}$/.test(normalizedNum)) {
@@ -236,28 +247,36 @@ const FraudWorkspace: React.FC<
           severity: newFraudSeverity,
         },
       );
-      if (!created || typeof created.id !== 'string') {
+      if (
+        !validCustomerCase(created, targetCust) ||
+        created.caseNumber !== normalizedNum ||
+        created.category !== 'FRAUD'
+      ) {
         throw new Error('Fraud case creation response was invalid.');
       }
       setCreateMsg(`Opened FRAUD case ${created.caseNumber}.`);
       setNewFraudCaseNumber('');
+      setCaseTarget(contextualTarget(initialCustomerId));
       setShowCreate(false);
       if (customerId.trim() === targetCust) {
         void fetchFraud(targetCust);
       }
       if (liveWorkspace || queueLoaded) {
-        void loadFraudQueue();
+        void loadFraudQueue({ search: appliedCaseSearch.current });
       }
       setSelectedCase(created);
     } catch (err: any) {
-      setCreateErr(err?.message || 'Failed to open FRAUD case.');
+      if (err?.status === 404) {
+        setCaseTarget(null);
+        setCreateErr('Customer is no longer available in your scope. Search for an authorized customer.');
+      } else setCreateErr(err?.message || 'Failed to open FRAUD case.');
     } finally {
       setCreating(false);
     }
   };
 
   const syncUpdatedCase = (updated: CustomerComplianceCaseRow) => {
-    setSelectedCase(updated);
+    setSelectedCase((current) => (current?.id === updated.id ? updated : current));
     setCases((prev) => prev.map((c) => (c.id === updated.id ? { ...c, ...updated } : c)));
     setQueueCases((prev) => prev.map((c) => (c.id === updated.id ? { ...c, ...updated } : c)));
   };
@@ -300,6 +319,9 @@ const FraudWorkspace: React.FC<
               <Button
                 variant="primary"
                 onClick={() => {
+                  if (!caseTarget && searched && !error) {
+                    setCaseTarget(contextualTarget(customerId.trim()));
+                  }
                   setShowCreate((open) => !open);
                   setCreateErr('');
                   setCreateMsg('');
@@ -323,7 +345,10 @@ const FraudWorkspace: React.FC<
         </div>
 
         {createMsg && (
-          <div className="compliance-workspace__state compliance-workspace__state--success" role="status">
+          <div
+            className="compliance-workspace__state compliance-workspace__state--success"
+            role="status"
+          >
             {createMsg}
           </div>
         )}
@@ -351,15 +376,12 @@ const FraudWorkspace: React.FC<
                 gap: 10,
               }}
             >
-              <label style={inlineFilterLabel}>
-                Target customer UUID
-                <input
-                  aria-label="New FRAUD case customer UUID"
-                  value={newFraudCustomerId}
-                  onChange={(e) => setNewFraudCustomerId(e.target.value)}
-                  placeholder="Customer UUID"
-                />
-              </label>
+              <ServicingTargetPicker
+                workflow="fraud"
+                value={caseTarget}
+                onChange={setCaseTarget}
+                disabled={creating}
+              />
               <label style={inlineFilterLabel}>
                 Case number (lowercase)
                 <div style={{ display: 'flex', gap: 6 }}>
@@ -394,7 +416,7 @@ const FraudWorkspace: React.FC<
               </label>
             </div>
             <div style={{ marginTop: 10 }}>
-              <Button type="submit" variant="primary" disabled={creating}>
+              <Button type="submit" variant="primary" disabled={creating || !caseTarget}>
                 {creating ? 'Opening…' : 'Create FRAUD case'}
               </Button>
             </div>
@@ -512,7 +534,10 @@ const FraudWorkspace: React.FC<
         </div>
 
         {queueError && (
-          <div className="compliance-workspace__state compliance-workspace__state--error" role="alert">
+          <div
+            className="compliance-workspace__state compliance-workspace__state--error"
+            role="alert"
+          >
             {queueError}
           </div>
         )}
@@ -742,6 +767,9 @@ const FraudWorkspace: React.FC<
           canMutate={canMutate}
           principalId={principalId}
           onCaseUpdated={syncUpdatedCase}
+          onQueueChanged={() => {
+            if (liveWorkspace || queueLoaded) void loadFraudQueue({ search: appliedCaseSearch.current });
+          }}
           onNavigateToCustomer={onNavigateToCustomer}
           onNavigateToSupport={onNavigateToSupport}
         />

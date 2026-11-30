@@ -37,6 +37,37 @@ import type {
   UpdateComplianceCaseCommand,
 } from './customer-compliance.types';
 
+export const ALLOWED_NEXT_STATUSES: Readonly<
+  Record<ComplianceCaseStatus, readonly ComplianceCaseStatus[]>
+> = {
+  [ComplianceCaseStatus.OPEN]: [
+    ComplianceCaseStatus.UNDER_REVIEW,
+    ComplianceCaseStatus.PENDING_CUSTOMER,
+    ComplianceCaseStatus.ESCALATED,
+    ComplianceCaseStatus.RESOLVED,
+    ComplianceCaseStatus.CLOSED,
+  ],
+  [ComplianceCaseStatus.UNDER_REVIEW]: [
+    ComplianceCaseStatus.PENDING_CUSTOMER,
+    ComplianceCaseStatus.ESCALATED,
+    ComplianceCaseStatus.RESOLVED,
+    ComplianceCaseStatus.CLOSED,
+  ],
+  [ComplianceCaseStatus.PENDING_CUSTOMER]: [
+    ComplianceCaseStatus.UNDER_REVIEW,
+    ComplianceCaseStatus.ESCALATED,
+    ComplianceCaseStatus.RESOLVED,
+    ComplianceCaseStatus.CLOSED,
+  ],
+  [ComplianceCaseStatus.ESCALATED]: [
+    ComplianceCaseStatus.UNDER_REVIEW,
+    ComplianceCaseStatus.RESOLVED,
+    ComplianceCaseStatus.CLOSED,
+  ],
+  [ComplianceCaseStatus.RESOLVED]: [ComplianceCaseStatus.CLOSED],
+  [ComplianceCaseStatus.CLOSED]: [],
+};
+
 @Injectable()
 export class CustomerComplianceService {
   constructor(
@@ -873,35 +904,7 @@ export class CustomerComplianceService {
   }
 
   private assertStatusTransition(current: ComplianceCaseStatus, next: ComplianceCaseStatus): void {
-    const allowed: Record<ComplianceCaseStatus, ComplianceCaseStatus[]> = {
-      [ComplianceCaseStatus.OPEN]: [
-        ComplianceCaseStatus.UNDER_REVIEW,
-        ComplianceCaseStatus.PENDING_CUSTOMER,
-        ComplianceCaseStatus.ESCALATED,
-        ComplianceCaseStatus.RESOLVED,
-        ComplianceCaseStatus.CLOSED,
-      ],
-      [ComplianceCaseStatus.UNDER_REVIEW]: [
-        ComplianceCaseStatus.PENDING_CUSTOMER,
-        ComplianceCaseStatus.ESCALATED,
-        ComplianceCaseStatus.RESOLVED,
-        ComplianceCaseStatus.CLOSED,
-      ],
-      [ComplianceCaseStatus.PENDING_CUSTOMER]: [
-        ComplianceCaseStatus.UNDER_REVIEW,
-        ComplianceCaseStatus.ESCALATED,
-        ComplianceCaseStatus.RESOLVED,
-        ComplianceCaseStatus.CLOSED,
-      ],
-      [ComplianceCaseStatus.ESCALATED]: [
-        ComplianceCaseStatus.UNDER_REVIEW,
-        ComplianceCaseStatus.RESOLVED,
-        ComplianceCaseStatus.CLOSED,
-      ],
-      [ComplianceCaseStatus.RESOLVED]: [ComplianceCaseStatus.CLOSED],
-      [ComplianceCaseStatus.CLOSED]: [],
-    };
-    if (!allowed[current].includes(next))
+    if (!ALLOWED_NEXT_STATUSES[current].includes(next))
       throw new ConflictException(`Invalid compliance case transition from ${current} to ${next}`);
   }
 

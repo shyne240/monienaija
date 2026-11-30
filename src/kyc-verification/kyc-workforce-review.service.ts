@@ -6,19 +6,31 @@ import {
   Optional,
   UnauthorizedException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
 
 import { AuthorizationService } from '../authorization/authorization.service';
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
 import { InstitutionWorkforceScopeService } from '../institution/institution-workforce-scope.service';
 import { KycProviderGovernanceService } from './kyc-provider-governance.service';
-import { tier3HasAdditionalRequirement, type TierRequirements } from './kyc-tier-decision';
+import {
+  decideTier,
+  tier3HasAdditionalRequirement,
+  type TierDecisionPolicy,
+  type TierRequirements,
+} from './kyc-tier-decision';
 import { KycTierEvidenceReader } from './kyc-tier-evidence.reader';
-import { validateTierPolicyDefinition, type TierPolicyDefinition } from './kyc-tier-policy.service';
+import { KycTierPolicyService } from './kyc-tier-policy.service';
 import { PremblyCredentialGovernanceService } from './prembly-credential-governance.service';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WORKFORCE_TYPES = ['OPERATOR', 'PRIVILEGED'] as const;
+
+interface ReviewPolicySnapshot {
+  now: Date;
+  effective: TierDecisionPolicy | null;
+  publishedVersion: number;
+  latestApprovedAt: string | null;
+}
 
 export interface KycQueueQuery {
   search?: string;
@@ -76,6 +88,7 @@ export class KycWorkforceReviewService {
     private readonly evidenceReader: KycTierEvidenceReader,
     private readonly providerGovernance: KycProviderGovernanceService,
     private readonly premblyCredentials: PremblyCredentialGovernanceService,
+    private readonly policies: KycTierPolicyService,
     @Optional() private readonly institutionScope?: InstitutionWorkforceScopeService,
   ) {}
 
@@ -356,7 +369,8 @@ export class KycWorkforceReviewService {
       };
     });
 
-    const governance = await this.buildGovernanceSummary(actor, {
+    const policy = await this.db.transaction((manager) => this.readPolicySnapshot(manager));
+    const governance = await this.buildGovernanceSummary(actor, policy, {
       canViewProvider,
       canViewPolicy,
     });
@@ -570,21 +584,36 @@ export class KycWorkforceReviewService {
       ),
     ]);
 
-    // Check authoritative KycTierEvidenceReader readiness (non-locking read)
-    const trustedEvidenceReady = await this.db.transaction(async (manager) => {
-      const evidence = await this.evidenceReader.read(manager, normalizedCustomerId, {
-        lockMode: 'NONE',
-      });
-      return Boolean(
-        evidence &&
-          evidence.evidence.some(
-            (item) =>
-              item.status === 'VERIFIED' &&
-              item.provenance === 'VERIFIED_PROVIDER' &&
-              (item.type === 'BVN' || item.type === 'NIN'),
+    // Advisory only. Use the same effective policy, clock, evidence reader and decision
+    // function as administrativeAssessment; the POST still rechecks under lock.
+    const { policy, trustedEvidenceReady, eligibleLevel } = await this.db.transaction(
+      async (manager) => {
+        const policy = await this.readPolicySnapshot(manager);
+        const source = await this.evidenceReader.read(manager, normalizedCustomerId, {
+          lockMode: 'NONE',
+        });
+        const decision =
+          source &&
+          decideTier({
+            customerId: normalizedCustomerId,
+            now: policy.now,
+            policy: policy.effective,
+            ...source,
+          });
+        return {
+          policy,
+          trustedEvidenceReady: Boolean(
+            source?.evidence.some(
+              (item) =>
+                item.status === 'VERIFIED' &&
+                item.provenance === 'VERIFIED_PROVIDER' &&
+                (item.type === 'BVN' || item.type === 'NIN'),
+            ),
           ),
-      );
-    });
+          eligibleLevel: decision?.status === 'ELIGIBLE' ? decision.highestTier : null,
+        };
+      },
+    );
 
     // 3. Permission-bounded Customer Evidence Sub-resources
     let primaryPhone:
@@ -753,7 +782,7 @@ export class KycWorkforceReviewService {
     }
 
     // 4. Governance & Readiness (Provider routing & Tier policy publication)
-    const governance = await this.buildGovernanceSummary(actor, {
+    const governance = await this.buildGovernanceSummary(actor, policy, {
       canViewProvider,
       canViewPolicy,
       targetNextLevel: nextLevelFor(customer.kyc_level),
@@ -813,7 +842,18 @@ export class KycWorkforceReviewService {
     }
 
     const readOnly = Boolean(actor.readOnlyPrincipal);
-    const approvalBlocked = governance.tierPolicy.status !== 'EFFECTIVE' || !trustedEvidenceReady;
+    const approvalBlockedReason =
+      governance.tierPolicy.status === 'UNCONFIGURED'
+        ? 'Effective KYC tier policy is not published.'
+        : governance.tierPolicy.status !== 'EFFECTIVE'
+          ? 'Published KYC tier policy is outside its effective window.'
+          : !trustedEvidenceReady
+            ? 'Verified identity evidence is missing or unavailable for this customer.'
+            : !eligibleLevel
+              ? 'Trusted evidence does not satisfy the effective tier policy or requires review.'
+              : null;
+    const approvalEligibleNow =
+      !readOnly && canApproveKyc && eligibleLevel !== null && !approvalBlockedReason;
 
     return {
       customer: {
@@ -911,15 +951,12 @@ export class KycWorkforceReviewService {
       blockers,
       supportedDecisions: {
         readOnlyPrincipal: readOnly,
-        canPlaceHoldPending: !readOnly && (canReviewKyc || canApproveKyc || canRejectKyc),
+        canPlaceHoldPending: !readOnly && canReviewKyc,
         canReject: !readOnly && canRejectKyc,
         canApprove: !readOnly && canApproveKyc,
-        approvalEligibleNow: !readOnly && canApproveKyc && !approvalBlocked,
-        approvalBlockedReason: approvalBlocked
-          ? governance.tierPolicy.status !== 'EFFECTIVE'
-            ? 'Effective KYC tier policy is not published.'
-            : 'Trusted verification evidence reader is unavailable for this customer.'
-          : null,
+        approvalEligibleNow,
+        approvalEligibleLevel: approvalEligibleNow ? eligibleLevel : null,
+        approvalBlockedReason,
         governedHoldReasons: ['MANUAL_REVIEW', 'IDENTITY_CONFLICT', 'EVIDENCE_REVOKED'],
         canEscalateToComplianceCase: !readOnly && canManageComplianceCase,
         canViewCustomer360: canViewCustomer,
@@ -927,50 +964,33 @@ export class KycWorkforceReviewService {
     };
   }
 
+  /** Read publication metadata under the shared policy lock acquired by the write-path resolver.
+   * The head can be scheduled in the future; only `effective` determines the current rules. */
+  private async readPolicySnapshot(manager: EntityManager): Promise<ReviewPolicySnapshot> {
+    const [{ now }] = await manager.query<[{ now: Date }]>('SELECT clock_timestamp() AS now');
+    const effective = await this.policies.effective(manager, now);
+    const [head] = await manager.query<[{ version: number; approved_at: Date | null }]>(
+      `SELECT h.version, v.approved_at FROM kyc_tier_policy_head h
+         LEFT JOIN kyc_tier_policy_versions v ON v.version = h.version
+        WHERE h.singleton = TRUE`,
+    );
+    return {
+      now,
+      effective,
+      publishedVersion: head.version,
+      latestApprovedAt: head.approved_at?.toISOString() ?? null,
+    };
+  }
+
   private async buildGovernanceSummary(
     actor: AuthorizationPrincipal,
+    { effective, publishedVersion, latestApprovedAt }: ReviewPolicySnapshot,
     opts: {
       canViewProvider: boolean;
       canViewPolicy: boolean;
       targetNextLevel?: 'LEVEL_1' | 'LEVEL_2' | 'LEVEL_3' | null;
     },
   ) {
-    const now = new Date();
-    const headRows = await this.db.query<Array<{ version: number }>>(
-      'SELECT version FROM kyc_tier_policy_head WHERE singleton = TRUE',
-    );
-    const publishedVersion = Number(headRows[0]?.version ?? 0);
-    const versionRows = await this.db.query<
-      Array<{
-        version: number;
-        definition: unknown;
-        maker_id: string;
-        checker_id: string;
-        approved_at: Date;
-      }>
-    >(
-      'SELECT version, definition, maker_id, checker_id, approved_at FROM kyc_tier_policy_versions ORDER BY version DESC LIMIT 12',
-    );
-
-    let effectiveVersion: number | null = null;
-    let effectiveDefinition: TierPolicyDefinition | null = null;
-    let latestApprovedAt: string | null = null;
-    for (const row of versionRows) {
-      if (!latestApprovedAt) latestApprovedAt = row.approved_at.toISOString();
-      try {
-        const parsed = validateTierPolicyDefinition(row.definition);
-        const from = new Date(parsed.effectiveFrom).getTime();
-        const until = parsed.effectiveUntil ? new Date(parsed.effectiveUntil).getTime() : null;
-        if (from <= now.getTime() && (until === null || until > now.getTime())) {
-          effectiveVersion = row.version;
-          effectiveDefinition = parsed;
-          break;
-        }
-      } catch {
-        // Ignore invalid historical definition
-      }
-    }
-
     let pendingPolicyProposals = 0;
     if (opts.canViewPolicy) {
       const pendingRows = await this.db.query<Array<{ count: string }>>(
@@ -988,19 +1008,13 @@ export class KycWorkforceReviewService {
     if (opts.targetNextLevel) {
       const lvl = opts.targetNextLevel;
       const configured =
-        effectiveDefinition !== null &&
-        (lvl !== 'LEVEL_3' || tier3HasAdditionalRequirement(effectiveDefinition));
+        effective !== null && (lvl !== 'LEVEL_3' || tier3HasAdditionalRequirement(effective));
       nextLevelRequirements = {
         level: lvl,
         configured,
         regulatory:
-          opts.canViewPolicy && configured && effectiveDefinition
-            ? effectiveDefinition.regulatory[lvl]
-            : null,
-        operator:
-          opts.canViewPolicy && configured && effectiveDefinition
-            ? effectiveDefinition.operator[lvl]
-            : null,
+          opts.canViewPolicy && configured && effective ? effective.regulatory[lvl] : null,
+        operator: opts.canViewPolicy && configured && effective ? effective.operator[lvl] : null,
       };
     }
 
@@ -1008,18 +1022,17 @@ export class KycWorkforceReviewService {
       access: opts.canViewPolicy ? ('GRANTED' as const) : ('SUMMARY_ONLY' as const),
       requiredDetailScope: 'kyc.policy.view',
       publishedVersion,
-      effectiveVersion,
+      effectiveVersion: effective ? Number(effective.version) : null,
       status:
         publishedVersion === 0
           ? ('UNCONFIGURED' as const)
-          : effectiveVersion !== null
+          : effective !== null
             ? ('EFFECTIVE' as const)
             : ('PUBLISHED_NOT_EFFECTIVE' as const),
       latestApprovedAt: opts.canViewPolicy ? latestApprovedAt : null,
-      effectiveFrom:
-        opts.canViewPolicy && effectiveDefinition ? effectiveDefinition.effectiveFrom : null,
+      effectiveFrom: opts.canViewPolicy && effective ? effective.effectiveFrom.toISOString() : null,
       effectiveUntil:
-        opts.canViewPolicy && effectiveDefinition ? effectiveDefinition.effectiveUntil : null,
+        opts.canViewPolicy && effective ? (effective.effectiveUntil?.toISOString() ?? null) : null,
       pendingProposalsCount: opts.canViewPolicy ? pendingPolicyProposals : null,
       nextLevelRequirements,
     };

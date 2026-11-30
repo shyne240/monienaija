@@ -12,7 +12,11 @@ import {
   StructuredKeyValueList,
   StructuredRecordTable,
 } from '../../components/StructuredData';
-import { HealthComponentsTable, HealthSourceAvailability } from '../../components/SystemHealthPanels';
+import {
+  HealthComponentSummary,
+  HealthComponentsTable,
+  HealthSourceAvailability,
+} from '../../components/SystemHealthPanels';
 import {
   asRecord,
   HEALTH_SOURCE_PATHS,
@@ -444,9 +448,9 @@ const SystemHealthWorkspace: React.FC<{
           <h2>What was checked, what it means, and when</h2>
           <p className="health-redesign__sub">
             One row per component the diagnostics service probed for this request. A row exists only
-            where a probe was attempted; a probe that could not run reports <strong>UNAVAILABLE</strong>{' '}
-            with the reason, which means that component&rsquo;s state is unknown — not healthy, and not
-            zero.
+            where a probe was attempted; a probe that could not run reports{' '}
+            <strong>UNAVAILABLE</strong> with the reason, which means that component&rsquo;s state
+            is unknown — not healthy, and not zero.
           </p>
           {panelLoading.diagnostics ? (
             <div className="health-redesign__state" role="status">
@@ -456,20 +460,29 @@ const SystemHealthWorkspace: React.FC<{
             <div className="health-redesign__error" role="alert">
               {loadErrors.diagnostics} — no component state can be shown for this refresh.
             </div>
-          ) : isHealthComponentArray(diagnostics?.components) ? (
-            <HealthComponentsTable
-              components={diagnostics!.components as any}
-              reportTimestamp={typeof diagnostics?.timestamp === 'string' ? diagnostics.timestamp : undefined}
-            />
+          ) : isHealthComponentArray(diagnostics?.components) &&
+            diagnostics.components.length > 0 ? (
+            <>
+              <HealthComponentSummary
+                status={diagnostics.status ?? 'not reported'}
+                components={diagnostics.components}
+              />
+              <HealthComponentsTable
+                components={diagnostics.components}
+                reportTimestamp={
+                  typeof diagnostics?.timestamp === 'string' ? diagnostics.timestamp : undefined
+                }
+              />
+            </>
           ) : (
             <div
               className="health-redesign__state"
               role="status"
               data-testid="health-components-absent"
             >
-              This build&rsquo;s diagnostics service returned no component breakdown, so per-component
-              check times are unavailable. The aggregate verdict and the raw diagnostics below are all
-              that can honestly be shown.
+              This build&rsquo;s diagnostics service returned no component breakdown, so
+              per-component check times are unavailable. The aggregate verdict and the raw
+              diagnostics below are all that can honestly be shown.
             </div>
           )}
         </section>
@@ -487,8 +500,8 @@ const SystemHealthWorkspace: React.FC<{
           <p className="health-redesign__sub">
             The operations centre ranks the findings an operator may need to act on and states which
             subsystems it could not consult; the metrics snapshot names the signals it could not
-            collect in this process. Both are separate reads, and both are shown as unavailable rather
-            than empty when they fail.
+            collect in this process. Both are separate reads, and both are shown as unavailable
+            rather than empty when they fail.
           </p>
           {componentsError ? (
             <div className="health-redesign__error" role="alert">
@@ -622,7 +635,23 @@ const SystemHealthWorkspace: React.FC<{
                 {loadErrors.diagnostics}
               </div>
             ) : (
-              <StructuredKeyValueList data={diagnostics} />
+              <>
+                <p className="health-redesign__sub">
+                  Status is the readiness verdict, not a summary of component health. See the
+                  component checks above.
+                </p>
+                <StructuredKeyValueList
+                  data={
+                    isHealthComponentArray(diagnostics?.components) && diagnostics.components.length
+                      ? {
+                          readiness: diagnostics.status,
+                          version: diagnostics.version,
+                          assembledAt: diagnostics.timestamp,
+                        }
+                      : diagnostics
+                  }
+                />
+              </>
             )}
           </section>
         )}

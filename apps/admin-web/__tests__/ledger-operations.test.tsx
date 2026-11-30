@@ -1,4 +1,5 @@
 import React from 'react';
+import { mockEligibility } from './ledger-eligibility-fixture';
 import { render, fireEvent, waitFor } from '@testing-library/react';
 import App from '../src/App';
 import { useAuthStore } from '../src/store/auth-store';
@@ -40,6 +41,7 @@ describe('Admin Web Portal W3 Ledger Operations & Reversals Tests', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockEligibility();
 
     useAuthStore.setState({
       isAuthenticated: true,

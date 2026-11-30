@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nest
 
 import type { ComplianceCaseRequest } from './customer-compliance-access';
 import { CustomerComplianceAccessGuard } from './customer-compliance-access.guard';
-import { CustomerComplianceService } from './customer-compliance.service';
+import { ALLOWED_NEXT_STATUSES, CustomerComplianceService } from './customer-compliance.service';
 import { CreateComplianceCaseAssignmentDto } from './dto/create-compliance-case-assignment.dto';
 import { CreateComplianceCaseCommentDto } from './dto/create-compliance-case-comment.dto';
 import { CreateComplianceCaseDto } from './dto/create-compliance-case.dto';
@@ -29,22 +29,29 @@ export class CustomerComplianceController {
   }
 
   @Get(':id/compliance-cases/:caseId')
-  getCase(
+  async getCase(
     @Param('id') id: string,
     @Param('caseId') caseId: string,
     @Req() req: ComplianceCaseRequest,
   ) {
-    return this.complianceService.getCase(id, caseId, req.complianceCaseAccess);
+    const record = await this.complianceService.getCase(id, caseId, req.complianceCaseAccess);
+    return { ...record, allowedNextStatuses: ALLOWED_NEXT_STATUSES[record.status] };
   }
 
   @Patch(':id/compliance-cases/:caseId')
-  updateCase(
+  async updateCase(
     @Param('id') id: string,
     @Param('caseId') caseId: string,
     @Body() dto: UpdateComplianceCaseDto,
     @Req() req: ComplianceCaseRequest,
   ) {
-    return this.complianceService.updateCase(id, caseId, dto, req.complianceCaseAccess);
+    const record = await this.complianceService.updateCase(
+      id,
+      caseId,
+      dto,
+      req.complianceCaseAccess,
+    );
+    return { ...record, allowedNextStatuses: ALLOWED_NEXT_STATUSES[record.status] };
   }
 
   @Post(':id/compliance-cases/:caseId/comment')
