@@ -1,0 +1,339 @@
+# Arena 9 — Monnify Sandbox End-to-End Verification Report
+
+**Date:** 2026-11-30
+**Branch:** `arena/9cc84100-monienaija`
+**Verdict:** The platform-side contract is verified end-to-end on an isolated staging deployment. **No journey reached the Monnify sandbox.** Monnify credentials and sandbox network reachability are both absent in this environment, so every statement about Monnify's own behaviour below is labelled **local simulation** or **still unverified** — not "actual Monnify sandbox".
+
+---
+
+## 1. Deployed SHA
+
+| Item | Exact SHA |
+| --- | --- |
+| **Deployed / verified commit** | `dc098096b8d7ec9f529346855699ee85b600eeb0` |
+| Latest `arena/5-main-web-integration` (fetched live) | `dc098096b8d7ec9f529346855699ee85b600eeb0` — identical |
+| PR #44 merge commit ("[DRAFT] Banking integration candidate: Monnify Bank→Wallet lifecycle, governed returns + #51 reconciliation") | `57b41a71b9217e5035c6f2f58cad931f40220bfd`, merged 2026-11-28T10:05:15Z |
+| PR #44 in the verified ancestry | **Yes** — `git merge-base --is-ancestor 57b41a71… HEAD` returns true after a full (non-shallow) fetch |
+
+> Correction worth recording: the working checkout was a **shallow** clone (depth 1). Before unshallowing, `git merge-base --is-ancestor 57b41a71… HEAD` reported "NOT ancestor", which is a shallow-object artifact, not a real finding. After `git fetch --unshallow origin` the ancestry is unambiguous. Always unshallow before making an ancestry claim.
+
+---
+
+## 2. What was actually set up
+
+Everything below is disposable and loopback-only.
+
+| Component | Detail |
+| --- | --- |
+| Disposable PostgreSQL | Embedded PostgreSQL **18.4**, loopback `127.0.0.1:55432`, freshly initialised data directory, dedicated database `monienaija` |
+| Migration chain | **179 migrations applied**, head `SettlementReportReconciliation1785753600910` (`1785753600910`). Includes the three Monnify journey migrations: `BankToWalletMonnifyJourney1785753600900`, `BankToWalletReturnRefunds1785753600901`, `SettlementReportReconciliation1785753600910` |
+| Application build | `npm run build` from `dc098096`, clean |
+| Workforce accounts | All **11** seeded via the repo's own `scripts/local-dev-seed-11-roles.js` |
+| Synthetic customer records | Institution + customer + customer-type wallet + attributed institution scope + synthetic reserved account, created through the platform's own governed fixture (`GovernedFinancialFixture`), not by direct SQL |
+| Monnify credentials | **Synthetic only**: `BANKING_ENVIRONMENT=sandbox`, `BANKING_MONNIFY_CLIENT_SECRET=staging-synthetic-client-secret-not-real`, contract code `STAGINGSYNTHETICCONTRACT`. These are not real Monnify credentials and cannot authenticate to Monnify |
+| Production execution | **Disabled** — `BANK_TO_WALLET_PRODUCTION_ENABLED=false`, `BANK_TO_WALLET_RETURN_EXECUTION_ENABLED=false`, `BANKING_ENVIRONMENT=sandbox` |
+
+### 11 workforce accounts and passwords — preserved
+
+Verified by re-deriving PBKDF2 from the stored hash for every account: **11/11 passwords match**, 11 single ACTIVE role assignments, one per role, no conflicts, no orphaned or expired assignments.
+
+| Role | Account | Password (unchanged) | Stored hash (sha256 of the hash, first 16) |
+| --- | --- | --- | --- |
+| SUPER_ADMIN | `super-admin@monienaija.local` | `MonieNaija_SUPER_ADMIN_123!` | `bada3ca632124eb5` |
+| FINANCE_PREPARER | `finance-preparer@monienaija.local` | `MonieNaija_FINANCE_PREPARER_123!` | `b6589a03f08a2be8` |
+| FINANCE_CONTROLLER | `finance-controller@monienaija.local` | `MonieNaija_FINANCE_CONTROLLER_123!` | `1c6ea193e0faee28` |
+| FINANCE_AUDITOR | `finance-auditor@monienaija.local` | `MonieNaija_FINANCE_AUDITOR_123!` | `f85488a18205c0d1` |
+| ADMINISTRATOR | `administrator@monienaija.local` | `MonieNaija_ADMINISTRATOR_123!` | `a3a4e79701df9878` |
+| OPERATIONS | `operations@monienaija.local` | `MonieNaija_OPERATIONS_123!` | `b5a7be6b3111b004` |
+| AGENT_NETWORK_MANAGER | `agent-network-manager@monienaija.local` | `MonieNaija_AGENT_NETWORK_MANAGER_123!` | `2805e8e34c20bb32` |
+| COMPLIANCE | `compliance@monienaija.local` | `MonieNaija_COMPLIANCE_123!` | `2f28cd7adfd796c5` |
+| RISK_FRAUD | `risk-fraud@monienaija.local` | `MonieNaija_RISK_FRAUD_123!` | `eaa093a6f23ef715` |
+| CUSTOMER_SERVICE | `customer-service@monienaija.local` | `MonieNaija_CUSTOMER_SERVICE_123!` | `1bf29234ddf7ddec` |
+| TREASURY | `treasury@monienaija.local` | `MonieNaija_TREASURY_123!` | `ec40a968b3ca15f6` |
+
+No credential, password, role definition or grant was created, changed or removed for any pre-existing account. Everything above is the disposable staging fixture set.
+
+---
+
+## 3. API host and production-execution proof
+
+Run against the **deployed build** (`dist/`), by injecting a fake resolver + transport into the real `createMonnifyHttpClient` and observing the hostname it dials:
+
+| Check | Result |
+| --- | --- |
+| `BANKING_ENVIRONMENT=sandbox` → dialled host | **`sandbox.monnify.com`**, port 443, TLS `servername=sandbox.monnify.com` |
+| `BANKING_ENVIRONMENT=production` → dialled host | `api.monnify.com`, port 443, TLS `servername=api.monnify.com` |
+| Private/loopback address resolves for the host | **`Blocked`** — the client refuses to dial |
+| Path allowlist | `…/auth/login`, `…/merchant/transactions/query?…`, `…/bank-transfer/reserved-accounts`, `…/refunds/initiate-refund` allowed; `https://evil.example/api/v1/banks` and `/api/v1/banks/../admin` rejected |
+
+Production-execution guard, evaluated on the real `enabled()` predicate of `BankToWalletService`:
+
+| Configuration | Executes? |
+| --- | --- |
+| `BANK_TO_WALLET_ENABLED=true`, `BANKING_ENVIRONMENT=sandbox` (this staging) | **true** |
+| `BANK_TO_WALLET_ENABLED=true`, `BANKING_ENVIRONMENT=production`, `BANK_TO_WALLET_PRODUCTION_ENABLED=false` | **false** |
+| `BANK_TO_WALLET_ENABLED=true`, `BANKING_ENVIRONMENT=production`, `BANK_TO_WALLET_PRODUCTION_ENABLED=true` | true (flag is the deliberate second authorisation) |
+| `BANK_TO_WALLET_ENABLED=false` | **false** |
+
+Additionally, `dist/main.js` refuses to listen at all while `FINANCIAL_DEPENDENCY_BLOCKERS` is non-empty (8 items, `src/production/production-readiness.service.ts`). The staging API was therefore started with the repo's own `scripts/local-dev-api-server.js`, which re-reports that refusal rather than bypassing it; it listens on loopback only and loads the outbound-network guard.
+
+**Confirmed: API host is `sandbox.monnify.com`; production execution remains disabled.**
+
+---
+
+## 4. Why no journey reached the Monnify sandbox
+
+Two independent, hard blockers. Both are environment/setup gaps, not product defects.
+
+### 4.1 Credentials are absent
+No `BANKING_MONNIFY_*` or `MONNIFY_*` secret is present in the environment (17 total environment variables, none credential-bearing) and no `.env` exists — only `.env.example`, where every Monnify value is blank. There is no Monnify sandbox API key, secret key, client secret, contract code, or disbursement source account.
+
+### 4.2 The sandbox host is not reachable from this environment
+```
+getent hosts sandbox.monnify.com  ->  2a06:98c1:310a::6812:2640 (DNS resolves)
+curl https://sandbox.monnify.com/api/v1/auth/login
+  -> curl: (35) OpenSSL SSL_connect: SSL_ERROR_SYSCALL
+```
+`api.github.com` returns **200** from the same shell, so egress is not globally broken — the sandbox is specifically unreachable (outbound allowlist / TLS interception).
+
+### 4.3 No reachable public webhook URL
+`POST /api/v1/webhooks/monnify` exists and is verified (see §5), but this deployment has **no public HTTPS ingress**. The staging API binds loopback only; the sandbox proxy address here is ephemeral and not a stable, provider-registrable callback target. Monnify cannot deliver a notification to it.
+
+### Exact setup needed to complete the "actual Monnify sandbox" run
+
+1. **Sandbox credentials** — from the Monnify sandbox dashboard, for the *banking/collections* product (these are distinct from the BVN/NIN verification product):
+   - `BANKING_MONNIFY_API_KEY`, `BANKING_MONNIFY_SECRET_KEY`, `BANKING_MONNIFY_CLIENT_SECRET`, `BANKING_MONNIFY_CONTRACT_CODE`
+   - `BANKING_MONNIFY_DISBURSEMENT_SOURCE_ACCOUNT_NUMBER` (a funded sandbox disbursement wallet, required for Wallet→Bank and refunds)
+   - Supply them as environment secrets on the staging deployment. **Do not** commit them, and do not reuse the `MONNIFY_*` identity-verification variables.
+2. **Sandbox egress** — allow outbound HTTPS 443 to `sandbox.monnify.com` (and `api.monnify.com` only if a production check is ever explicitly authorised) from the staging egress path, with no TLS-intercepting proxy that breaks `SSL_connect`.
+3. **A stable public webhook URL** — a resolvable HTTPS endpoint mapping to `POST /api/v1/webhooks/monnify` on the staging deployment, registered in the Monnify dashboard as the **Transaction Completion** (and, for settlement evidence, **Settlement**) callback. The repo already documents that the production signature header is absent in sandbox and that `35.242.133.146` must be whitelisted.
+4. **Payment Simulator access** — confirmed entitlement to Monnify's sandbox Payment Simulator for the contract (see §6.1 entitlement note).
+5. **Reserved Accounts entitlement** confirmed for the contract, plus a BVN or NIN to present at reservation (the code re-presents independently verified KYC evidence and stores only SHA-256 digests).
+
+---
+
+## 5. Journeys verified (all labelled)
+
+Legend: **[STAGING]** = real code + real staging PostgreSQL, deterministic in-process provider transport. **[LOCAL]** = local simulation. **[UNVERIFIED]** = could not be exercised.
+
+### 5.1 Bank → Wallet, failure-closed half — **[STAGING], actual Monnify contract not exercised**
+
+Driven over real HTTP against the fully migrated staging database, signed with an HMAC-SHA512 `monnify-signature` derived from the configured client secret:
+
+| Step | Observed |
+| --- | --- |
+| Forged webhook, no signature | **HTTP 401** `{"received":false}` — refused, nothing recorded |
+| Genuine signed delivery #1 | **HTTP 200** `{"received":true}` |
+| Byte-identical replay | **HTTP 200** `{"received":true}` — acknowledged, not re-recorded |
+| 4 concurrent replays | `200,200,200,200` |
+| `banking_inbound_payments` rows for that provider transaction reference | **exactly 1** — `business_reference` `B2W-1B97185EA55CE260ECF32B3A00B7BFDB`, gross `1000000` minor (₦10,000.00), state `PENDING` |
+| Wallet ledger credit total after all deliveries | **delta 0** — the webhook records, it never credits |
+| Verification via `POST /api/v1/internal/banking/bank-to-wallet/process` as `super-admin@monienaija.local` | **HTTP 201**, `status: EXCEPTION`, `reason: UNVERIFIABLE_PAYMENT`, `permittedNextAction: RETRY_PROVIDER_VERIFICATION` |
+| Ledger delta after verification, and after 2 further replays | **0 / 0** |
+| `bank_to_wallet_credits` rows | **0** |
+
+This is the semantically correct outcome and is the most valuable result here: with no reachable provider, the platform **refuses to credit**, retains a traceable exception with a permitted next action, and cannot be double-credited by replay. It is *not* evidence that Monnify returned those values.
+
+**Still unverified [UNVERIFIED]:** reserved-account creation/retrieval against real Monnify; Payment Simulator payment; real `monnify-signature`; the "exactly one credit" positive path end to end over HTTP with a real provider 200. That positive path **is** proven below on the real staging DB with a deterministic transport.
+
+### 5.2 Bank → Wallet, positive path — **[STAGING] + [LOCAL] provider transport**
+
+Against the same isolated, fully-migrated staging PostgreSQL, with the real `BankToWalletService` / `MonnifyProvider` / ledger boundary and a deterministic in-memory Monnify transport (`test/bank-to-wallet-pg.integration.spec.ts`, 10/10):
+
+| Test | Result |
+| --- | --- |
+| credits once with a stable business reference and keeps the amount chain separate | ✓ |
+| **gives concurrent replays exactly one credit** | ✓ |
+| never credits an unverifiable payment and leaves a traceable exception | ✓ |
+| refuses a destination that does not belong to the stored assignment | ✓ |
+| records an unmatched receiving account with no invented institution | ✓ |
+| records a limit-blocked verified payment without a wallet journal | ✓ |
+| returns the receiving account and deposit states the Customer App renders | ✓ |
+| requires an independent Finance checker before a return decision is executed | ✓ |
+| refuses a governed release without confirmed provider settlement evidence | ✓ |
+| projects one customer deposit and one history row for a credit | ✓ |
+
+### 5.3 Replay cannot double-credit — structurally enforced
+
+Database-level constraints on the staging schema, not only application logic:
+
+- `banking_inbound_payments`: `UNIQUE (institution_id, provider_key, environment, provider_transaction_reference)` and `UNIQUE (business_reference) WHERE business_reference IS NOT NULL`
+- `bank_to_wallet_credits`: `UNIQUE (business_reference)`, `UNIQUE (inbound_payment_id)`, `UNIQUE (journal_id)`
+- `bank_to_wallet_settlements`: `UNIQUE (business_reference)`
+- `bank_to_wallet_return_refunds`: `UNIQUE (exception_id)`, `UNIQUE (approval_id)`, `UNIQUE (institution_id, return_reference)`, `UNIQUE (refund_reference)`
+
+Combined with the SERIALIZABLE + advisory-lock posting path, a second credit for the same provider payment is impossible at both the service and storage layers. **Confirmed.**
+
+### 5.4 Same business reference through Admin Web History, Ledger and reconciliation — **[STAGING]**
+
+`test/bank-to-wallet-history-compatibility.integration.spec.ts`, 4/4 on staging PostgreSQL with all 11 workforce credentials seeded:
+
+| Test | Result |
+| --- | --- |
+| posts through PR #40 and shows **one** CREDITED Bank to Wallet row with canonical IDs and journal | ✓ |
+| does not report pending or return-authorised payments as credited | ✓ |
+| preserves institution scoping, `ledger.view`, and all 11 workforce credentials | ✓ |
+| drives the real Admin Web History → journal → same-transaction round trip | ✓ |
+
+The history key is the immutable bank-intake UUID; the business reference (`B2W-…`) is the display/exact-search reference, and the credit journal resolves back to the same transaction. `ledger.view` is required to see the journal id, and a foreign institution gets 404. **Confirmed.**
+
+### 5.5 Reconciliation — **[STAGING]**
+
+`test/banking-reconciliation.integration.spec.ts` **15/15** — including: agreement recorded as an observation; `AMOUNT_MISMATCH` raised as CRITICAL with both figures; exactly one open exception for a repeated difference; missing provider record reported as an exception, never as a failure verdict; unverifiable check never reported as agreement; append-only evidence (no edit/delete of observations or amounts); no resolution vocabulary implying money adjustment; no money-movement column on a reconciliation run; severity-ordered worklist.
+
+`test/settlement-reconciliation.integration.spec.ts` **6/6** — including the 11-role workforce matrix, Customer/Agent/Aggregator/unauthenticated/non-MFA denial, 404 for unassigned institutions, idempotent import, bank-account masking, maker-checker SoD, Settlement Batch → Gross Collections / Monnify Fee / Net Settlement → Bank Statement Credit reconciliation, and Append-only + **zero ledger journals** (reconciliation observes, it does not post money).
+
+> Both suites require explicit workforce configuration to boot. Without `A2_WORKFORCE_ENABLED`, the OIDC variables and the three policy JSON blocks they fail in `beforeAll` with `Workforce authentication and issuer must be configured` / `A2_TRUSTED_PROXY_ADDRESSES_JSON: malformed JSON`. That is a **test-harness prerequisite**, not an integration defect — worth documenting so the next runner does not misread it as a failure.
+
+### 5.6 Wallet → Bank — **[STAGING] + [LOCAL] provider transport**
+
+`test/wallet-to-bank-lifecycle.integration.spec.ts` **5/5**:
+
+| Test | Result |
+| --- | --- |
+| customer transfer: timeout prompts one status lookup, retries cannot resend, one journal posts | ✓ |
+| provider-reported FAILED releases the reservation without posting a settlement | ✓ |
+| provider REVERSED stays distinct from FAILED and cannot release or settle the reservation | ✓ |
+| agent transfer uses the same atomic reservation, verified status and single-posting controls | ✓ |
+| a generic reversal cannot unwind a confirmed provider settlement journal | ✓ |
+
+**Actual Monnify sandbox Wallet→Bank [UNVERIFIED]:** additionally gated on `BANKING_MONNIFY_DISBURSEMENT_SOURCE_ACCOUNT_NUMBER` pointing at a funded sandbox disbursement wallet, and on OTP/`validate-otp` entitlement. Neither exists here.
+
+### 5.7 Governed refunds — **[STAGING] + [LOCAL] provider transport**, execution fail-closed
+
+`test/bank-to-wallet-return-refund.integration.spec.ts` **3/3**:
+
+| Test | Result |
+| --- | --- |
+| refuses to prepare a refund without a consumed RETURN approval | ✓ |
+| timeout resolves by status lookup; retries never send a second refund | ✓ |
+| a duplicate-provider response stays uncertain until status lookup confirms failure | ✓ |
+
+Execution gates verified in code: `MonnifyProvider.initiateRefund` returns `MONNIFY_ENTITLEMENT_DENIED — "Refund API activation has not been confirmed for this contract"` unless `refundsEnabled === true`, which is wired from `BANK_TO_WALLET_RETURN_EXECUTION_ENABLED` (default `false`). A RETURN decision is therefore recorded as *authorised only*.
+
+**Actual Monnify sandbox refund [UNVERIFIED]:** needs confirmed refund-API activation for the contract, a funded wallet, and a destination account (Monnify refuses refunds to virtual account numbers).
+
+---
+
+## 6. Entitlement and simulator limitations recorded
+
+### 6.1 Monnify sandbox Payment Simulator
+The simulator is a **dashboard-side capability**, not an API. It cannot be reached by this deployment even with network access, because it requires a logged-in Monnify sandbox session that no credential here provides. **Entitlement unconfirmed.**
+
+### 6.2 Reserved Accounts entitlement
+Requires BVN and/or NIN. The repo documents that duplicate `accountReference` and more than one active account per customer email are errors, and `getAllAvailableBanks=true` is needed for all partner banks. **Entitlement for this contract unconfirmed.**
+
+### 6.3 Refund API
+**Unconfirmed** (see §5.7) — a per-transaction fee (the documented ₦10 wallet transfer fee) also applies and is not configured.
+
+### 6.4 Sandbox does not send the webhook signature
+By contract, the sandbox notification omits `monnify-signature` while production always sends it. The code models this honestly: a missing header is `NOT_PERMITTED_IN_PRODUCTION` in production, and in sandbox is accepted **only** over an explicitly flagged trusted fixture transport — otherwise `MISSING_SIGNATURE`. Verified directly: trusted transport → `ok / SANDBOX_NO_SIGNATURE`; same payload untrusted → `false / MISSING_SIGNATURE`; over real HTTP → **401**.
+
+**Consequence to state plainly:** sandbox activity can never prove production webhook authenticity. The sandbox acceptance path deliberately requires an out-of-band trust flag, so it is *not* a production-shaped authentication test.
+
+### 6.5 Sandbox cannot prove real bank transfers
+The repo's own provenance note records that sandbox does not support real bank transfers — hence the need for the simulator, and hence why "credited by an actual NIBSS-originated transfer" cannot be claimed from sandbox at all.
+
+---
+
+## 7. Settlement / export format, and what it can prove
+
+No sandbox activity produced a settlement or export here, so nothing below is a sample. What *is* established is the deployed adapter's declared contract (`MonnifySettlementReportAdapter.formatDescriptors`, 12 descriptors):
+
+| Report type | JSON | CSV |
+| --- | --- | --- |
+| COLLECTIONS | **VERIFIED_OFFICIAL_API_JSON** | UNVERIFIED_MISSING_REDACTED_EXPORT |
+| PAYOUTS | **VERIFIED_OFFICIAL_API_JSON** | UNVERIFIED_MISSING_REDACTED_EXPORT |
+| SETTLEMENTS | **VERIFIED_OFFICIAL_API_JSON** | UNVERIFIED_MISSING_REDACTED_EXPORT |
+| WALLET_STATEMENT | **VERIFIED_OFFICIAL_API_JSON** | UNVERIFIED_MISSING_REDACTED_EXPORT |
+| BANK_STATEMENT | UNVERIFIED_MISSING_REDACTED_EXPORT | UNVERIFIED_MISSING_REDACTED_EXPORT |
+| REFUNDS_DISPUTES | VERIFIED_OFFICIAL_API_JSON *(dispute-email sample still missing)* | UNVERIFIED_MISSING_REDACTED_EXPORT |
+
+- **JSON** formats are verified against Monnify's published API/webhook schemas (e.g. `transactionReference`, `paymentReference`, `amountPaid`, `settlementAmount`, `fee`, `paidOn`, `paymentStatus`; settlement adds `settlementReference`, `payoutReference`, `settledDate`, `underlying transactions[]`).
+- **Every CSV format is explicitly unverified** — Monnify publishes the *export path* (Dashboard → Transactions / Transfers / Settlement / Balances) but not exact CSV header names. The adapter accepts canonical + alias columns on synthetic fixtures and says so.
+- **Adapter spec provenance is `SYNTHETIC_ADAPTER_SPEC` for all 12**, i.e. even the "verified JSON" descriptors are verified against published schemas, **not** against a captured live sandbox payload.
+
+**What a real settlement export could prove for reconciliation:** a Monnify settlement record would let Finance tie *Gross Collections → Monnify Fee → Net Settlement → Bank/Wallet credit* per settlement batch, matching each underlying `transactionReference` back to the `B2W-…` business reference and its single credit journal — i.e. it would close the `PENDING_PROVIDER_SETTLEMENT` gap in `bank_to_wallet_settlements`. Reconciliation itself posts **zero** ledger journals by design, so an export proves **evidence and agreement**, never money movement.
+
+**To close this:** supply the four redacted CSV exports (Collections, Payouts/Transfers, Settlements, Full Wallet Statement) from the sandbox dashboard plus one BANK_STATEMENT CSV. Until then the CSV ingestion path remains schema-guessed.
+
+---
+
+## 8. Test-suite summary on `dc098096`
+
+| Suite | Config | Result |
+| --- | --- | --- |
+| `bank-to-wallet-pg.integration.spec.ts` | staging PG | **10/10** |
+| `bank-to-wallet-history-compatibility.integration.spec.ts` | staging PG | **4/4** |
+| `bank-to-wallet-return-refund.integration.spec.ts` | staging PG | **3/3** |
+| `wallet-to-bank-lifecycle.integration.spec.ts` | staging PG | **5/5** |
+| `banking-reconciliation.integration.spec.ts` | staging PG | **15/15** |
+| `settlement-reconciliation.integration.spec.ts` | staging PG | **6/6** |
+| Arena 9 staging journey harness (throwaway, not committed) | staging PG, real HTTP | **1/1** |
+
+All provider responses were deterministic fixtures or the adapter's own fail-closed refusals. No live provider, no real money, no production switch.
+
+---
+
+## 9. Confirmed integration defects
+
+**None.** Every observable behaviour on `dc098096` matched the documented contract, including the fail-closed paths. Two items are worth recording as *conditions*, not defects:
+
+1. **Harness prerequisite, not a defect.** Workforce-dependent integration suites abort in `beforeAll` unless `A2_WORKFORCE_ENABLED`, the OIDC variables and `A2_FINANCE_ROLES_JSON` / `A2_MAKER_CHECKER_RULES_JSON` / `A2_WORKFORCE_RATE_LIMITS_JSON` / `A2_TRUSTED_PROXY_ADDRESSES_JSON` are set. The error text names the missing key, so it is diagnosable, but it reads like a product failure at first glance.
+2. **Operational fragility outside Git's control.** Loading the staging env with POSIX `set -a; . file` silently strips quotes from JSON values, producing `A2_FINANCE_ROLES_JSON: malformed JSON` at Nest bootstrap. Load via `dotenv`, not shell sourcing. (This bit me during setup and is worth a line in the runbook.)
+
+No live credentials, live money, production switch or PR merge was touched.
+
+---
+
+## 10. Exact production configuration checklist
+
+Ordered; each item is a hard gate. Nothing here is applied — this is the checklist for the owner who authorises go-live.
+
+**A. Provider contract and entitlement**
+- [ ] Reserved Accounts entitlement confirmed in writing for the production Monnify contract
+- [ ] Refund API activation confirmed, plus the per-transaction fee acknowledged
+- [ ] Disbursement wallet funded; the **operational owner of that float is named**
+- [ ] Settlement destination (Monnify Wallet vs bank account) and reconciliation authority confirmed
+
+**B. Credentials (environment secrets only — never in Git)**
+- [ ] `BANKING_MONNIFY_API_KEY`, `BANKING_MONNIFY_SECRET_KEY`, `BANKING_MONNIFY_CLIENT_SECRET`, `BANKING_MONNIFY_CONTRACT_CODE`
+- [ ] `BANKING_MONNIFY_DISBURSEMENT_SOURCE_ACCOUNT_NUMBER` (production disbursement wallet — not a reserved account, not a settlement destination)
+- [ ] Secrets fed from the deployment's secret store; `src/config/environment.ts` already rejects placeholder/weak values when `NODE_ENV=production`
+
+**C. Switches — all default off, each flipped only after the corresponding proof**
+- [ ] `BANKING_ENABLED=true`
+- [ ] `BANKING_ENVIRONMENT=production`
+- [ ] `BANK_TO_WALLET_ENABLED=true`
+- [ ] `BANK_TO_WALLET_PRODUCTION_ENABLED=true` — the deliberate second authorisation, only after an independently authorised live test
+- [ ] `BANK_TO_WALLET_RETURN_EXECUTION_ENABLED` — leave `false` unless B.2 and the refund proof are complete
+- [ ] `BANKING_INTAKE_DISABLED=false`; `BANKING_DISPATCH_WORKER_ENABLED` only with an owner for the dispatch loop
+- [ ] `KYC_TIER_WORKER_ENABLED`, notification and C2C expiry workers deliberately set
+
+**D. Webhook ingress**
+- [ ] Public HTTPS endpoint → `POST /api/v1/webhooks/monnify`, with the raw body preserved (`rawBody: true` in the Fastify adapter — **without it every webhook is 401**, verified)
+- [ ] Transaction Completion **and** Settlement callbacks registered in the Monnify dashboard
+- [ ] `35.242.133.146` whitelisted at the edge
+- [ ] TLS terminated in front, but the HMAC-SHA512 is computed over the **exact received bytes** — no body re-serialisation
+- [ ] A monitored alarm on webhook 401 rate (a spike means a secret rotation or a forgery attempt)
+
+**E. Production-grade dependencies**
+- [ ] `FINANCIAL_DEPENDENCY_BLOCKERS` emptied — **8 blockers currently outstanding** in `src/production/production-readiness.service.ts`; `dist/main.js` will not listen until this is done
+- [ ] Release readiness gate (`npm run gate:release`) passing
+- [ ] `PROTECTED_AUTHORITY_DB_*` set to a **different** login from the runtime DB user (the readiness check verifies this against the live connection)
+
+**F. Pre-cutover proof**
+- [ ] One controlled live test with an authorised, small, real transfer — requested and approved separately
+- [ ] Return-destination policy decided for third-party payers (Monnify refuses refunds to virtual accounts; a destination must be supplied, never guessed)
+- [ ] CSV export formats closed by supplying redacted sandbox exports (§7)
+- [ ] During Monnify's retirement, outstanding collections/settlements reconciled per provider transaction and settlement reference through `bank_to_wallet_settlements`
+
+---
+
+## 11. Bottom line
+
+- **Deployed SHA recorded:** `dc098096b8d7ec9f529346855699ee85b600eeb0`, identical to the latest `arena/5-main-web-integration`, with PR #44 (`57b41a71`) in its ancestry.
+- **API host confirmed:** `sandbox.monnify.com`; production execution **disabled** and independently verified off.
+- **Platform contract verified** on an isolated, disposable, fully-migrated staging deployment with the 11 workforce accounts and passwords preserved: replay-safe inbound, fail-closed verification, single-credit semantics, business reference carried through History/Ledger/reconciliation, Wallet→Bank single-posting, governed refunds.
+- **Not verified, and not claimable:** any behaviour of Monnify itself. No credential, no egress to `sandbox.monnify.com`, no public webhook URL, no simulator access.
+- **To finish the brief:** supply the five items in §4.3 and the CSV exports in §7.
