@@ -5,6 +5,7 @@ import './operational-surfaces.css';
 import './support-redesign.css';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
+import { ServicingTargetPicker, contextualTarget } from '../../components/ServicingTargetPicker';
 import { AgentTransactionPinSupportPanel } from '../../components/AgentTransactionPinSupportPanel';
 
 interface Ticket {
@@ -126,7 +127,8 @@ const SupportWorkspace: React.FC<SupportProps> = ({
   const [newPriority, setNewPriority] = useState('HIGH');
   const [newDescription, setNewDescription] = useState('');
   const [newTargetCustomerId, setNewTargetCustomerId] = useState(initialCustomerId || '');
-  const [newTargetAgentId, setNewTargetAgentId] = useState(initialAgentId || '');
+  const [linkAgent, setLinkAgent] = useState(Boolean(initialAgentId));
+  const [agentTarget, setAgentTarget] = useState(() => contextualTarget(initialAgentId));
   const [creatingTicket, setCreatingTicket] = useState(false);
   const [createTicketErr, setCreateTicketErr] = useState('');
   const [createTicketMsg, setCreateTicketMsg] = useState('');
@@ -227,6 +229,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
     const requestId = ++listRequestId.current;
     setLoading(true);
     setError('');
+    setSummaryCounts(null);
     try {
       const query = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
       if (status) query.set('status', status);
@@ -298,7 +301,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
 
   const handleCreateSupportTicket = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!canChange || creatingTicket) return;
+    if (!canChange || creatingTicket || (linkAgent && !agentTarget)) return;
     const subj = newSubject.trim();
     const desc = newDescription.trim();
     if (subj.length < 3 || desc.length < 3) {
@@ -321,21 +324,30 @@ const SupportWorkspace: React.FC<SupportProps> = ({
         description: desc,
       };
       if (newTargetCustomerId.trim()) payload.targetCustomerId = newTargetCustomerId.trim();
-      if (newTargetAgentId.trim()) payload.targetAgentId = newTargetAgentId.trim();
+      if (linkAgent && agentTarget) payload.targetAgentId = agentTarget.id;
       const created = await ApiClient.post<Ticket>('/internal/support/tickets', payload, {
         idempotencyKey: idemKey,
       });
-      if (!validTicket(created)) {
+      if (
+        !validTicket(created) ||
+        (created.customerId ?? null) !== (payload.targetCustomerId ?? null) ||
+        (created.agentId ?? null) !== (payload.targetAgentId ?? null)
+      ) {
         throw new Error('Ticket creation receipt was invalid.');
       }
       setCreateTicketMsg(`Created support ticket ${created.reference || created.id}.`);
       setNewSubject('');
       setNewDescription('');
+      setAgentTarget(contextualTarget(initialAgentId));
+      setLinkAgent(Boolean(initialAgentId));
       setShowCreateForm(false);
       void latestFetchList.current();
       void open(created);
     } catch (err: any) {
-      setCreateTicketErr(err?.message || 'Failed to create support ticket.');
+      if (err?.status === 404 && linkAgent) {
+        setAgentTarget(null);
+        setCreateTicketErr('A ticket target is no longer available. Check the customer link and select an authorized agent.');
+      } else setCreateTicketErr(err?.message || 'Failed to create support ticket.');
     } finally {
       setCreatingTicket(false);
     }
@@ -822,16 +834,31 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                   style={input}
                 />
               </label>
-              <label style={fieldLabel}>
-                Agent UUID (optional)
-                <input
-                  aria-label="Target agent UUID"
-                  value={newTargetAgentId}
-                  onChange={(e) => setNewTargetAgentId(e.target.value)}
-                  placeholder="Optional agent UUID"
-                  style={input}
-                />
-              </label>
+              <div>
+                <label style={fieldLabel}>
+                  Agent link
+                  <select
+                    value={linkAgent ? 'linked' : 'none'}
+                    style={statusSelect}
+                    disabled={creatingTicket}
+                    onChange={(e) => {
+                      setLinkAgent(e.target.value === 'linked');
+                      setAgentTarget(null);
+                    }}
+                  >
+                    <option value="none">No agent linked</option>
+                    <option value="linked">Link an authorized agent</option>
+                  </select>
+                </label>
+                {linkAgent && (
+                  <ServicingTargetPicker
+                    workflow="support"
+                    value={agentTarget}
+                    onChange={setAgentTarget}
+                    disabled={creatingTicket}
+                  />
+                )}
+              </div>
             </div>
             <label style={fieldLabel}>
               Description
@@ -845,7 +872,11 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               />
             </label>
             <div>
-              <button type="submit" style={btn} disabled={creatingTicket}>
+              <button
+                type="submit"
+                style={btn}
+                disabled={creatingTicket || (linkAgent && !agentTarget)}
+              >
                 {creatingTicket ? 'Creating…' : 'Create support ticket'}
               </button>
             </div>
@@ -1354,8 +1385,8 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               </button>
             </form>
             <div style={helpText}>
-              Assignment uses an existing workforce principal ID; the API does not provide an
-              assignee directory. Resolved and closed tickets cannot be reassigned.
+              Use Assign to me, or enter a known staff principal ID. No ticket-scoped staff picker
+              is available. Resolved and closed tickets cannot be reassigned.
             </div>
 
             <div style={actionRow}>

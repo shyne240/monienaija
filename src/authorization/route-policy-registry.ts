@@ -2268,7 +2268,10 @@ export class RoutePolicyRegistry {
       };
     }
 
-    if (path === '/api/v1/internal/compliance-cases') {
+    if (
+      path === '/api/v1/internal/compliance-cases' ||
+      (lookedUpMethod === 'GET' && path === '/api/v1/internal/compliance-cases/customer-options')
+    ) {
       return {
         public: false,
         authenticationMode: 'WORKFORCE_SESSION',

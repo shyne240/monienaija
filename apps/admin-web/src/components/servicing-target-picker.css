@@ -1,0 +1,22 @@
+.servicing-picker,
+.servicing-picker label {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  font-size: 13px;
+}
+.servicing-picker ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+.servicing-picker button {
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.servicing-picker li button {
+  width: 100%;
+}

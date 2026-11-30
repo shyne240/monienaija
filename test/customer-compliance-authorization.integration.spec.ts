@@ -567,6 +567,10 @@ describe('Customer compliance authorization (real PostgreSQL + real HTTP)', () =
         [accessType],
       );
       await request(app.getHttpServer())
+        .get(`/api/v1/internal/compliance-cases/customer-options?scope=COMPLIANCE&search=${id}`)
+        .set(auth(user.token))
+        .expect(403);
+      await request(app.getHttpServer())
         .get(casesUrl(id))
         .set(auth(user.token))
         .expect(accessType === 'VIEW' ? 200 : 403);
