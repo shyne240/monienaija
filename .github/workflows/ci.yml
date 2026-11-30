@@ -145,6 +145,42 @@ jobs:
           path: data/validation/transaction-history-browser-matrix/
           if-no-files-found: warn
 
+      # ---------------------------------------------------------------------------------------
+      # Arena 9: Monnify credential profiles, real-browser acceptance.
+      #
+      # This is the only place a browser and a real PostgreSQL server exist in the same job, and
+      # the feature's central claim — that an approved profile reaches the adapter, and a pending
+      # one does not — is a claim about that whole path. Proving it against a stubbed client would
+      # prove nothing, so the browser drives the real Admin Web against the real API.
+      #
+      # The provider leg is deterministic (BANKING_DETERMINISTIC_PROVIDER_TRANSPORT): the Monnify
+      # sandbox is unreachable from CI, so canned responses stand in for it and record what they
+      # were asked. Everything above that seam is real. The suite fails rather than skips if the
+      # browser, the Admin Web server or the API is missing.
+      # ---------------------------------------------------------------------------------------
+      # The acceptance suite boots its own API on a disposable database and seeds its own two
+      # principals — FINANCE_PREPARER proposing and FINANCE_CONTROLLER approving, so the run
+      # exercises the production approval rule rather than the non-production SUPER_ADMIN widening.
+      # It does not depend on any earlier seeding step, which is what makes the proof about this run
+      # rather than about leftover state. The suite's API must bind the port the Admin Web proxies to,
+      # so the ordering lives in a script rather than in YAML.
+      - name: Run the credential browser acceptance
+        env:
+          A9_CHROMIUM_PATH: ${{ env.HISTORY_MATRIX_CHROMIUM_PATH }}
+          A9_BROWSER_OUT: data/validation/a9-banking-credential-browser
+          PG_TEST_RUN_ID: a9browser
+          # The encryption keyring is generated per run by the runner when absent, so CI needs no
+          # secret here. BANKING_ENABLED is likewise set by the runner, and nothing sets
+          # BANK_TO_WALLET_PRODUCTION_ENABLED.
+        run: node scripts/run-a9-browser-acceptance.js
+      - name: Attach the credential browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a9-banking-credential-browser-${{ github.sha }}
+          path: data/validation/a9-banking-credential-browser/
+          if-no-files-found: error
+
       # Jest annotations cover individual assertions, but not a suite that cannot start,
       # a child killed by a signal, or a failure in global teardown. Keep the gate mandatory.
       - name: Identify failed PostgreSQL batches
