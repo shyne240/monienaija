@@ -16,8 +16,24 @@ PR: **#64**, draft, base `arena/5-main-web-integration`, left **unmerged**.
 
 ## In flight right now
 
-A merge of `d0d16b2a` into this branch. **All conflicts are resolved and staged; the merge is not yet
-committed.** Resolutions:
+The merge of `d0d16b2a` is **committed** (`0d382dd6`) together with the follow-up assertion fixes
+(`45bc6580`), and the whole migration family is green at that tree (see below). The next unfinished
+step is the **real-Chromium** acceptance the owner asked for; the sandbox has no runnable browser
+(see "Browser" below).
+
+### Verified at `45bc6580` (all against disposable DBs, run id `a12m*`)
+
+- `migration-inventory` + `migration-chain`: 20/20 — 181 identities, head `1785753601000`.
+- `arena5-consolidation` + `banking-reconciliation`: 8/8 (fresh install 181, upgrade legs 0920+1000).
+- Whole migration family together: **70/70**, 7 suites.
+- `stage8`, `stage10`, `migration-0804`, `migration-identity-renumber`: 45/45 after the fixes.
+- `production-readiness` + `v1-release-01-...-migration-sync`: 8/8.
+- `arena12-tier3-address-evidence` + `kyc-fixture-contract` + `tier2-tier3-ceiling-coverage`:
+  **26/26** on the merged tree.
+
+### Merge resolutions (for the record)
+
+All conflicts resolved and committed:
 
 - Everything that names the schema head keeps `1785753601000` / `KycAddressEvidenceAndLifetime`,
   because `0920` (Arena 9) sorts *before* `1000` (Arena 12); both apply, in that order.
@@ -26,7 +42,9 @@ committed.** Resolutions:
   `arena5-consolidation-migration-upgrade.integration.spec.ts`).
 - `test/migration-chain.integration.spec.ts` had an **auto-merged hunk that silently dropped
   `BankingCredentialProfiles1785753600920`** from the expected upgrade list; restored by hand.
-  Types did not catch this — only running the suite will.
+  Types did not catch this — only running the suite did.
+- Four more upgrade legs (`stage8`, `stage10`, `migration-0804`, `migration-identity-renumber`)
+  still assumed a 180-identity chain; fixed in `45bc6580`.
 
 ## Exact next step
 
