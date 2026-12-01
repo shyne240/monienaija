@@ -34,7 +34,8 @@ function newRequestId(): string {
   // A caller-owned idempotency reference, so a retried submission cannot open a second provider
   // call for the same intent.
   const cryptoObject = typeof crypto !== 'undefined' ? crypto : undefined;
-  if (cryptoObject && typeof cryptoObject.randomUUID === 'function') return cryptoObject.randomUUID();
+  if (cryptoObject && typeof cryptoObject.randomUUID === 'function')
+    return cryptoObject.randomUUID();
   return `00000000-0000-4000-8000-${Date.now().toString(16).padStart(12, '0').slice(-12)}`;
 }
 
@@ -77,7 +78,6 @@ export function Tier3AddressReviewPanel({
       ]);
       setCapabilities(caps);
       setUpgrades(Array.isArray(requests) ? requests : []);
-      setError(null);
     } catch (err: any) {
       setError(err?.message || 'Tier 3 address review could not be loaded.');
     }
@@ -111,6 +111,10 @@ export function Tier3AddressReviewPanel({
       );
     } finally {
       setBusy(false);
+      // Refreshing after an action must not swallow the outcome. `load()` used to clear the error
+      // it had just been given, so a server refusal ("No current verified address evidence...",
+      // SELF_APPROVAL_FORBIDDEN, a missing lifetime) disappeared before staff could read why the
+      // action was blocked. The refresh only replaces the lists and capabilities now.
       await load();
     }
   };
@@ -120,7 +124,9 @@ export function Tier3AddressReviewPanel({
       const result = await tier3AddressApi.verify(customerId, newRequestId());
       setMessage(
         `Provider answer recorded: ${result.outcome}${
-          result.expiresAt ? `, valid until ${formatWhen(result.expiresAt)}` : ' (no expiry — not usable evidence)'
+          result.expiresAt
+            ? `, valid until ${formatWhen(result.expiresAt)}`
+            : ' (no expiry — not usable evidence)'
         }.`,
       );
     });
@@ -146,7 +152,15 @@ export function Tier3AddressReviewPanel({
   const routeMissing = capabilities !== null && !capabilities.addressVerificationAvailable;
 
   return (
-    <div style={panelStyle} data-testid="tier3-address-review">
+    // The customer this panel is bound to is part of the panel's identity, not just its props: a
+    // stale render must never be mistakable for the customer staff are currently reviewing, and a
+    // remount is forced when the customer changes so no message or error carries across.
+    <div
+      key={customerId}
+      style={panelStyle}
+      data-testid="tier3-address-review"
+      data-customer-id={customerId}
+    >
       <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>Tier 3 — Address Evidence &amp; Upgrade</h3>
 
       {error && (
@@ -179,8 +193,8 @@ export function Tier3AddressReviewPanel({
         </div>
         {lifetimeMissing && (
           <p style={blockerStyle} data-testid="tier3-address-lifetime-blocker">
-            No approved address-evidence lifetime is in force, so no address evidence can be recorded
-            and Tier 3 cannot be entered. Approve one with{' '}
+            No approved address-evidence lifetime is in force, so no address evidence can be
+            recorded and Tier 3 cannot be entered. Approve one with{' '}
             <code>KYC_EVIDENCE_LIFETIME_CONFIGURE</code> — it requires{' '}
             <code>kyc.policy.approve</code>, and the checker must not be the submitter. No default
             period is applied.
@@ -251,7 +265,7 @@ export function Tier3AddressReviewPanel({
                 <td style={{ padding: '4px 6px' }}>{row.decision_reason || '—'}</td>
                 {canApprove && (
                   <td style={{ padding: '4px 6px' }}>
-                    {row.status === 'PENDING' ? (
+                    {row.approval_status === 'REQUESTED' ? (
                       <Button
                         onClick={() => void approveUpgrade(row.id)}
                         disabled={busy}

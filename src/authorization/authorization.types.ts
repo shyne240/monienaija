@@ -62,6 +62,17 @@ export interface AuthorizationPolicy {
   internalScopes?: readonly string[];
   requiredRoles?: readonly string[];
   /**
+   * Roles of which the principal must hold **at least one**, in addition to `requiredRoles`.
+   *
+   * Exists so a governed action can name a set of equally-authorised roles (the KYC approver
+   * roles `SUPER_ADMIN` and `COMPLIANCE`, both of which hold `kyc.approve` in the catalogue)
+   * without `requiredRoles`' all-of semantics forcing a single operator to hold every one of
+   * them. Omitting the field (the default) changes nothing: `requiredRoles` stays all-of, and an
+   * empty array is treated exactly like an omitted one. The authority is still the function code
+   * checked separately — this only decides which roles may exercise it.
+   */
+  requiredAnyRole?: readonly string[];
+  /**
    * V1-ADMIN-AUTHORIZATION-RUNTIME-01. Function codes from the `authorization_functions`
    * catalogue (e.g. `workforce.role.assign`) that the principal must hold in `principal.scopes`
    * (populated by A2WorkforceSessionService from `authorization_role_functions`). Evaluated with

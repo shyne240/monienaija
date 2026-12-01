@@ -127,6 +127,7 @@ export class AuthorizationService {
         ? [...requiredScopes, ...(policy?.internalScopes ?? [])]
         : requiredScopes;
     const requiredRoles = policy?.requiredRoles ?? [];
+    const requiredAnyRole = policy?.requiredAnyRole ?? [];
     const requiredFunctions = policy?.requiredFunctions ?? [];
     const base = {
       resourceType: resource.type,
@@ -194,6 +195,20 @@ export class AuthorizationService {
       };
     }
     if (!requiredRoles.every((role) => principal.roles.includes(role))) {
+      return {
+        ...base,
+        allowed: false,
+        reason: 'ROLE_MISSING',
+        principalType: principal.type,
+        principalId: principal.principalId,
+      };
+    }
+    // At-least-one-of, in addition to the all-of check above. Only policies that opt in by naming
+    // `requiredAnyRole` are affected; every existing policy leaves it unset.
+    if (
+      requiredAnyRole.length > 0 &&
+      !requiredAnyRole.some((role) => principal.roles.includes(role))
+    ) {
       return {
         ...base,
         allowed: false,

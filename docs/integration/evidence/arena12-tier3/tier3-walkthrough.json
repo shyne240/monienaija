@@ -1,0 +1,106 @@
+{
+  "generatedAt": "2026-12-01T14:17:31.422Z",
+  "database": "monienaija_t36",
+  "origin": "http://127.0.0.1:4611",
+  "browser": "jsdom (real bundle, real HTTP; no pixel screenshots in this sandbox)",
+  "syntheticLifetime": {
+    "lifetimeSeconds": 7776000,
+    "policyId": "ba68029f-11e5-4648-a2f4-1a28d7f303d3",
+    "approvalId": "6d77e40d-813c-4481-9201-9fbf35dc062b",
+    "proposedBy": "71e83612-b580-4a51-b574-1c273ed21987",
+    "approvedBy": "b2d3bf3e-d8ac-43df-b10b-d63b05d41bbc",
+    "note": "SYNTHETIC test period; the real validity period is an owner decision"
+  },
+  "steps": [
+    {
+      "check": "Staff are told the exact missing configuration and who must act",
+      "ok": true,
+      "evidence": "Panel said: \"No approved address-evidence lifetime is in force, so no address evidence can be recorded and Tier 3 cannot be entered. Approve one with KYC_EVIDENCE_LIFETIME_CONFIGURE — it requires kyc.policy.approve, and the checker must not be the submitter. No default period is applied.\""
+    },
+    {
+      "check": "Tier 3 cannot proceed without an approved lifetime",
+      "ok": true,
+      "evidence": "The \"Submit address verification\" control is disabled, and no default period is offered."
+    },
+    {
+      "check": "An approved lifetime is created by a maker/checker pair",
+      "ok": true,
+      "evidence": "Synthetic test period 7776000s (90 days) approved by b2d3bf3e-d8ac-43df-b10b-d63b05d41bbc, not the submitter 71e83612-b580-4a51-b574-1c273ed21987. Clearly synthetic: no owner decision has been made.",
+      "data": {
+        "lifetimeSeconds": 7776000,
+        "policyId": "ba68029f-11e5-4648-a2f4-1a28d7f303d3",
+        "approvalId": "6d77e40d-813c-4481-9201-9fbf35dc062b",
+        "proposedBy": "71e83612-b580-4a51-b574-1c273ed21987",
+        "approvedBy": "b2d3bf3e-d8ac-43df-b10b-d63b05d41bbc",
+        "note": "SYNTHETIC test period; the real validity period is an owner decision"
+      }
+    },
+    {
+      "check": "Authorised operator submits current verified address evidence",
+      "ok": true,
+      "evidence": "Panel reported: \"Provider answer recorded: VERIFIED, valid until 2027-03-01 14:16.\""
+    },
+    {
+      "check": "The submitter cannot approve their own Tier 3 upgrade",
+      "ok": true,
+      "evidence": "The panel showed \"Not approved: SELF_APPROVAL_FORBIDDEN.\"; the request is still REQUESTED and the customer is still LEVEL_2."
+    },
+    {
+      "check": "An independent checker approves the Tier 3 upgrade",
+      "ok": true,
+      "evidence": "The panel reports the customer is now LEVEL_3."
+    },
+    {
+      "check": "Runtime tier, default class and effective limits agree with the approval",
+      "ok": true,
+      "evidence": "tier=LEVEL_3, class=A12_T3_STANDARD, MAX_AMOUNT_PER_TX=2000000000 source=TIER_POLICY (commercial cap 5000000000 did not govern)",
+      "data": {
+        "tier": "LEVEL_3",
+        "classCode": "A12_T3_STANDARD",
+        "profile": "A12_T3_TIER_CAP_LEVEL_3",
+        "maxPerTxMinor": "2000000000",
+        "source": "TIER_POLICY"
+      }
+    },
+    {
+      "check": "identity-only customer (no address evidence at all): cannot promote to Tier 3",
+      "ok": true,
+      "evidence": "Panel refused; customer remains LEVEL_2."
+    },
+    {
+      "check": "customer whose address answer is still PENDING: the answer is recorded but unusable",
+      "ok": true,
+      "evidence": "Stored outcome REVIEW with no expiry, so it can never support Tier 3."
+    },
+    {
+      "check": "customer whose address answer is still PENDING: cannot promote to Tier 3",
+      "ok": true,
+      "evidence": "Panel refused; customer remains LEVEL_2."
+    },
+    {
+      "check": "customer whose address answer has no positive indication: the answer is recorded but unusable",
+      "ok": true,
+      "evidence": "Stored outcome UNKNOWN with no expiry, so it can never support Tier 3."
+    },
+    {
+      "check": "customer whose address answer has no positive indication: cannot promote to Tier 3",
+      "ok": true,
+      "evidence": "Panel refused; customer remains LEVEL_2."
+    },
+    {
+      "check": "Expired address evidence cannot promote",
+      "ok": true,
+      "evidence": "Evidence expired at Tue Dec 01 2026 13:17:12 GMT+0000 (Coordinated Universal Time); the request was refused and the customer stayed LEVEL_2."
+    },
+    {
+      "check": "Superseded address evidence cannot promote",
+      "ok": true,
+      "evidence": "A later REVIEW answer is the most recent evidence, so the earlier MATCH no longer supports Tier 3."
+    },
+    {
+      "check": "Verified address evidence still cannot activate Tier 3 without commercial configuration",
+      "ok": true,
+      "evidence": "Tier reached LEVEL_3, MAX_AMOUNT_PER_TX none, runtime gate: Customer commercial configuration requires review before financial access"
+    }
+  ]
+}

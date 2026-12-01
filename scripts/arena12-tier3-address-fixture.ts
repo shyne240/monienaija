@@ -159,15 +159,19 @@ async function seedProductsAndLimits(): Promise<void> {
 }
 
 async function seedCommercialConfiguration(): Promise<string> {
-  const classId = randomUUID();
-  await q(
-    `INSERT INTO customer_classes(id,reference,code,name,kind,status,enabled,configuration_status,
-                                  is_default,created_by,version,created_at,updated_at)
-     VALUES ($1,$2,$3,'Arena 12 Tier 3 standard','CUSTOMER','ACTIVE',true,'CONFIGURED',false,$4,1,
-             clock_timestamp(),clock_timestamp())
-     ON CONFLICT (id) DO NOTHING`,
-    [classId, `cc-${classId.slice(0, 8)}`, CLASS_CODE, ACTOR],
-  );
+  const existingClass = await q<{ id: string }>(`SELECT id FROM customer_classes WHERE code=$1`, [
+    CLASS_CODE,
+  ]);
+  const classId = existingClass[0]?.id ?? randomUUID();
+  if (!existingClass[0]) {
+    await q(
+      `INSERT INTO customer_classes(id,reference,code,name,kind,status,enabled,configuration_status,
+                                    is_default,created_by,version,created_at,updated_at)
+       VALUES ($1,$2,$3,'Arena 12 Tier 3 standard','CUSTOMER','ACTIVE',true,'CONFIGURED',false,$4,1,
+               clock_timestamp(),clock_timestamp())`,
+      [classId, `cc-${classId.slice(0, 8)}`, CLASS_CODE, ACTOR],
+    );
+  }
   for (const tier of ['LEVEL_1', 'LEVEL_2', 'LEVEL_3'] as const) {
     await q(
       `INSERT INTO customer_tier_default_classes(tier,class_id,status,approved_at,approved_by,reason,
@@ -191,17 +195,47 @@ async function seedCommercialConfiguration(): Promise<string> {
   return classId;
 }
 
+/**
+ * A customer class that is deliberately NOT commercially complete: it exists and is approved, but
+ * no fee rule is configured for it and no tier maps to it, so the effective-configuration
+ * evaluation for a customer in this class reports a real gap.
+ */
+async function seedUnconfiguredClass(): Promise<string> {
+  const code = 'A12_T3_UNCONFIGURED';
+  const existing = await q<{ id: string }>(`SELECT id FROM customer_classes WHERE code=$1`, [code]);
+  if (existing[0]) return existing[0].id;
+  const id = randomUUID();
+  await q(
+    `INSERT INTO customer_classes(id,reference,code,name,kind,status,enabled,configuration_status,
+                                  is_default,created_by,version,created_at,updated_at)
+     VALUES ($1,$2,$3,'Arena 12 Tier 3 unconfigured','CUSTOMER','ACTIVE',true,'CONFIGURED',false,$4,1,
+             clock_timestamp(),clock_timestamp())`,
+    [id, `cc-${id.slice(0, 8)}`, code, ACTOR],
+  );
+  return id;
+}
+
 async function seedInstitution(): Promise<string> {
   const existing = await q<{ id: string }>(`SELECT id FROM financial_institutions WHERE code=$1`, [
     INSTITUTION_CODE,
   ]);
   if (existing[0]) return existing[0].id;
   const id = randomUUID();
-  await q(
-    `INSERT INTO financial_institutions(id,code,name,status,created_at,updated_at)
-     VALUES ($1,$2,'Arena 12 Tier 3 synthetic institution','ACTIVE',clock_timestamp(),clock_timestamp())`,
-    [id, INSTITUTION_CODE],
-  );
+  // Disposable DB only: the lifecycle guard has no route that approves an institution without a
+  // live ceremony, so it is disabled for this single insert and immediately restored.
+  await q(`ALTER TABLE financial_institutions DISABLE TRIGGER financial_institution_guard`);
+  try {
+    await q(
+      `INSERT INTO financial_institutions
+         (id,reference,code,legal_name,institution_type,status,created_by,version,created_at,updated_at,
+          operational_approved_at,operational_approved_by)
+       VALUES ($1,$2,$3,'Arena 12 Tier 3 synthetic institution','COMMERCIAL_BANK','APPROVED',$4,1,
+               clock_timestamp(),clock_timestamp(),clock_timestamp(),$4)`,
+      [id, `ref-${id.slice(0, 8)}`, INSTITUTION_CODE, ACTOR],
+    );
+  } finally {
+    await q(`ALTER TABLE financial_institutions ENABLE TRIGGER financial_institution_guard`);
+  }
   return id;
 }
 
@@ -336,9 +370,17 @@ async function seedCustomer(
 ): Promise<string> {
   const prior = await q<{ id: string }>(`SELECT id FROM customers WHERE reference=$1`, [reference]);
   for (const row of prior) {
-    await q(`DELETE FROM kyc_verification_attempts WHERE customer_id=$1`, [row.id]);
+    // Child rows first: an identity claim references its attempt, so deleting the attempt first
+    // failed the FK and aborted the whole re-seed (leaving an earlier run's state in place).
+    await q(
+      `DELETE FROM kyc_tier3_address_upgrade_requests
+        WHERE customer_id=$1 AND status <> 'REQUESTED'`,
+      [row.id],
+    );
     await q(`DELETE FROM kyc_identity_claims WHERE customer_id=$1`, [row.id]);
+    await q(`DELETE FROM kyc_verification_attempts WHERE customer_id=$1`, [row.id]);
     await q(`DELETE FROM kyc_consents WHERE customer_id=$1`, [row.id]);
+    await q(`DELETE FROM customer_class_assignments WHERE customer_id=$1`, [row.id]);
     await q(`DELETE FROM customers WHERE id=$1`, [row.id]);
   }
 
@@ -383,14 +425,39 @@ async function seedCustomer(
         [customerId],
       )
     )[0]!.revision;
+    // The trusted reader only treats a customer-granted consent as genuine when it was recorded
+    // from a live customer session (session_id set, actor = the customer, session audience
+    // customer-api/customer-onboarding). A consent row with a NULL session and the customer as
+    // actor is deliberately unreadable, so the fixture reproduces the same shape a real completed
+    // onboarding leaves behind — exactly as the acceptance suite does.
+    const sessionId = randomUUID();
+    const credentialId = randomUUID();
+    await q(
+      `INSERT INTO customer_authentication_credentials
+         (id,customer_id,credential_type,password_hash,hash_algorithm,password_version)
+       VALUES ($1,$2,'PASSWORD','$argon2id$v=19$m=65536,t=3,p=4$arena12$tier3fixture','ARGON2ID',1)`,
+      [credentialId, customerId],
+    );
+    await q(
+      `INSERT INTO authentication_sessions
+         (id,customer_id,credential_id,token_hash,audience,status,issued_at,expires_at,last_seen_at)
+       VALUES ($1,$2,$3,$4,'customer-api','ACTIVE',clock_timestamp()-interval '1 hour',
+               clock_timestamp()+interval '1 day',clock_timestamp())`,
+      [
+        sessionId,
+        customerId,
+        credentialId,
+        randomUUID().replace(/-/g, '').padEnd(64, 'a').slice(0, 64),
+      ],
+    );
     for (const kind of ['BVN', 'NIN'] as const) {
       const consentId = randomUUID();
       await q(
-        `INSERT INTO kyc_consents(id,customer_id,kind,notice_version,actor_id,granted_at,expires_at,
-                                  identity_revision,provider,route_version)
-         VALUES ($1,$2,$3,'arena12-tier3-v1',$2,clock_timestamp(),clock_timestamp()+interval '30 days',
-                 $4,'MONNIFY',1)`,
-        [consentId, customerId, kind, revision],
+        `INSERT INTO kyc_consents(id,customer_id,session_id,kind,notice_version,actor_id,granted_at,
+                                  expires_at,identity_revision,provider,route_version)
+         VALUES ($1,$2,$3,$4,'arena12-tier3-v1',$2,clock_timestamp()-interval '1 hour',
+                 clock_timestamp()+interval '30 days',$5,'MONNIFY',1)`,
+        [consentId, customerId, sessionId, kind, revision],
       );
       const mac = randomUUID().replace(/-/g, '').padEnd(64, '0').slice(0, 64);
       const attemptId = randomUUID();
@@ -493,22 +560,76 @@ async function main(): Promise<void> {
     ADDRESSES.verified.street,
     true,
   );
-  for (const id of [positive, missingConfig, identityOnly]) await enrol(id, institutionId);
+  // Dedicated customers for the two "unusable provider answer" cases. Each has its own address in
+  // the state under test, so the negative cases never have to rewrite the positive customer and
+  // every run starts from the same fixture rather than from whatever an earlier run left behind.
+  const pendingAddress = await seedCustomer(
+    'a12-t3-pending-address',
+    'LEVEL_2',
+    ADDRESSES.pending.street,
+    true,
+  );
+  const unverifiedAddress = await seedCustomer(
+    'a12-t3-unverified-address',
+    'LEVEL_2',
+    ADDRESSES.unverified.street,
+    true,
+  );
+  // Two more dedicated customers for the "was verified, is no longer usable" cases: the walkthrough
+  // expires one customer's evidence and supersedes the other's with a later unusable answer, so the
+  // positive customer is never touched by a negative case.
+  const expiredEvidence = await seedCustomer(
+    'a12-t3-expired-evidence',
+    'LEVEL_2',
+    ADDRESSES.verified.street,
+    true,
+  );
+  const supersededEvidence = await seedCustomer(
+    'a12-t3-superseded-evidence',
+    'LEVEL_2',
+    ADDRESSES.verified.street,
+    true,
+  );
+  for (const id of [
+    positive,
+    missingConfig,
+    identityOnly,
+    pendingAddress,
+    unverifiedAddress,
+    expiredEvidence,
+    supersededEvidence,
+  ])
+    await enrol(id, institutionId);
 
-  // The "commercial configuration missing" customer is the positive one minus its class and fee:
-  // a genuine per-customer gap (the product IS enabled), not the "no products at all" environment
-  // state the transition deliberately ignores.
-  await q(`DELETE FROM fee_rules WHERE product_code=$1 AND customer_class_code=$2`, [
-    PRODUCT,
-    CLASS_CODE,
-  ]);
+  // The "commercial configuration missing" customer gets its OWN class, which deliberately has no
+  // fee rule for the product: a genuine per-customer gap (the product IS enabled), not the "no
+  // products at all" environment state the transition deliberately ignores.
+  //
+  // It must NOT be expressed by deleting the shared fee rule. That rule is what makes the positive
+  // customer's configuration complete, so deleting it made the positive path fail the
+  // CONFIGURATION_REVIEW gate and no Tier 3 promotion could ever be demonstrated.
+  const gapClassId = await seedUnconfiguredClass();
+  // Real columns only, and no swallowed error: a failing insert here previously did nothing and
+  // said nothing, so this customer silently kept a complete configuration and the case was
+  // untestable.
   await q(
-    `INSERT INTO customer_class_assignments(id,customer_id,class_id,status,effective_from,effective_to,
-                                            assigned_by,reason,created_at,updated_at)
-     VALUES ($1,$2,$3,'ACTIVE',clock_timestamp()-interval '1 day',NULL,$4,'Tier 3 fixture',clock_timestamp(),clock_timestamp())
-     ON CONFLICT DO NOTHING`,
-    [randomUUID(), missingConfig, classId, ACTOR],
-  ).catch(() => undefined);
+    `INSERT INTO customer_class_assignments(id,customer_id,class_id,is_active,effective_from,
+                                            effective_to,source,reason,created_by,updated_by,
+                                            version,created_at,updated_at)
+     VALUES ($1,$2,$3,true,clock_timestamp()-interval '1 day',NULL,'MANUAL',
+             'Arena 12 Tier 3 unconfigured class',$4,$4,1,clock_timestamp(),clock_timestamp())`,
+    [randomUUID(), missingConfig, gapClassId, ACTOR],
+  );
+  // The positive customer is explicitly placed in the fully configured class, so the two cases
+  // differ only in commercial configuration.
+  await q(
+    `INSERT INTO customer_class_assignments(id,customer_id,class_id,is_active,effective_from,
+                                            effective_to,source,reason,created_by,updated_by,
+                                            version,created_at,updated_at)
+     VALUES ($1,$2,$3,true,clock_timestamp()-interval '1 day',NULL,'MANUAL',
+             'Arena 12 Tier 3 configured class',$4,$4,1,clock_timestamp(),clock_timestamp())`,
+    [randomUUID(), positive, classId, ACTOR],
+  );
 
   const summary = {
     generatedAt: new Date().toISOString(),
@@ -523,6 +644,10 @@ async function main(): Promise<void> {
       positive: { id: positive, reference: 'a12-t3-positive', expectedTier: 'LEVEL_3' },
       missingConfig: { id: missingConfig, reference: 'a12-t3-missing-config' },
       identityOnly: { id: identityOnly, reference: 'a12-t3-identity-only' },
+      pendingAddress: { id: pendingAddress, reference: 'a12-t3-pending-address' },
+      unverifiedAddress: { id: unverifiedAddress, reference: 'a12-t3-unverified-address' },
+      expiredEvidence: { id: expiredEvidence, reference: 'a12-t3-expired-evidence' },
+      supersededEvidence: { id: supersededEvidence, reference: 'a12-t3-superseded-evidence' },
     },
     approvedTierCaps: TIER_CAPS,
     commercialCapMinor: COMMERCIAL_CAP_MINOR,

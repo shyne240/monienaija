@@ -195,6 +195,12 @@ export class KycAddressVerificationService {
       const lifetime = await this.lifetimes.expiryFor(manager, 'ADDR', now);
       const expiresAt = outcome === 'MATCH' ? lifetime.expiresAt : null;
 
+      // `kyc_consents.actor_id` is a uuid column, and the store's workforce writer (see
+      // PostgresKycStore.grantWorkforceConsent) records the workforce *session* there, with the
+      // private audit row carrying the same value so the trusted reader's join
+      // (pa.actor_id = c.actor_id) proves staff-granted consent. `requirePrincipal` has already
+      // established that sessionId is a UUID, so this is the same identity, in the column's type.
+      const workforceSessionId = actor.sessionId as string;
       const consentId = randomUUIDFrom(`${requestId}:consent`);
       await manager.query(
         `INSERT INTO kyc_consents
@@ -204,7 +210,7 @@ export class KycAddressVerificationService {
         [
           consentId,
           customerId,
-          actor.principalId,
+          workforceSessionId,
           lifetime ? lifetime.expiresAt : new Date(now.getTime() + 24 * 60 * 60 * 1000),
           requestId,
           route.provider,
@@ -220,7 +226,7 @@ export class KycAddressVerificationService {
       await manager.query(
         `INSERT INTO kyc_private_audit (id, customer_id, resource_id, action, actor_id, outcome)
          VALUES ($1,$2,$3,'CONSENT_GRANTED',$4,'WORKFORCE_MFA')`,
-        [randomUUIDFrom(`${requestId}:consent-audit`), customerId, consentId, actor.principalId],
+        [randomUUIDFrom(`${requestId}:consent-audit`), customerId, consentId, workforceSessionId],
       );
 
       const attemptId = randomUUIDFrom(`${requestId}:attempt`);
