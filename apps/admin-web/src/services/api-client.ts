@@ -24,6 +24,12 @@ export class ApiError extends Error {
      * actionable thing staff can be told — a generic "conflict" message is not.
      */
     public readonly issues?: Array<{ code?: string; message?: string; productCode?: string }>,
+    /**
+     * Structured "what is missing" detail a governed endpoint attaches to a fail-closed refusal
+     * (an unapproved evidence lifetime, for example). Staff need the actionable decision, not a
+     * generic conflict message.
+     */
+    public readonly missing?: Record<string, unknown>,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -88,6 +94,10 @@ function apiErrorFrom(response: Response, data: any): ApiError {
   const code = data?.code || data?.error || 'UNKNOWN_ERROR';
   const validationErrors = data?.validationErrors || data?.errors || undefined;
   const issues = Array.isArray(data?.issues) ? data.issues : undefined;
+  const missing =
+    data?.missing && typeof data.missing === 'object' && !Array.isArray(data.missing)
+      ? (data.missing as Record<string, unknown>)
+      : undefined;
   clearExpiredSession(response.status);
   return new ApiError(
     Array.isArray(message) ? message.join(', ') : String(message),
@@ -95,6 +105,7 @@ function apiErrorFrom(response: Response, data: any): ApiError {
     code,
     validationErrors,
     issues,
+    missing,
   );
 }
 

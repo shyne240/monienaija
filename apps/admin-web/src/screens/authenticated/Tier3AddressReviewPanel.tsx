@@ -96,10 +96,17 @@ export function Tier3AddressReviewPanel({
     try {
       await action();
     } catch (err: any) {
-      const missing = err?.body?.missing ?? err?.response?.missing ?? null;
+      // The server fails closed with the exact missing configuration; surface it verbatim rather
+      // than replacing it with a generic refusal.
+      const missing = err?.missing ?? null;
+      const requiredFunctions = Array.isArray(missing?.requiredFunctions)
+        ? (missing.requiredFunctions as string[]).join(', ')
+        : '';
       setError(
         missing
-          ? `${err?.message || 'Refused.'} Missing: approve ${missing.requiresApprovalAction} with ${(missing.requiredFunctions ?? []).join(', ')}, by someone other than the submitter.`
+          ? `${err?.message || 'Refused.'} Missing: approve ${String(
+              missing.requiresApprovalAction,
+            )} with ${requiredFunctions}, by someone other than the submitter.`
           : err?.message || 'The action was refused.',
       );
     } finally {
