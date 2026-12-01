@@ -9,6 +9,7 @@
  *   1785753600900  BankToWalletMonnifyJourney          (PR #40 Banking adapter migration)
  *   1785753600901  BankToWalletReturnRefunds           (governed Bank→Wallet return refunds)
  *   1785753600910  SettlementReportReconciliation      (PR #51, Arena 10)
+ *   1785753601000  KycAddressEvidenceAndLifetime       (Arena 12, Tier 3 address evidence)
  *
  * They were authored on separate branches, and the first three were published *below* an already
  * published head (0813). The resolution therefore has to prove — not assert — that:
@@ -43,13 +44,16 @@ const BANKING = 'BankToWalletMonnifyJourney1785753600900';
 const RETURN_REFUNDS = 'BankToWalletReturnRefunds1785753600901';
 const RECONCILIATION = 'SettlementReportReconciliation1785753600910';
 const INTEGRATION_HEAD = 'CreatePlatformFundsBankComparisons1785753600813';
-const COMBINED_HEAD = '1785753600910';
+const COMBINED_HEAD = '1785753601000';
+// Arena 12 appended trusted address evidence after the reconciliation identity; the earlier three
+// stay in place, so the chain now ends one identity later.
+const ADDRESS_EVIDENCE = 'KycAddressEvidenceAndLifetime1785753601000';
 const BANKING_AND_RECONCILIATION = [BANKING, RETURN_REFUNDS, RECONCILIATION] as const;
 const APPENDED = [...TIER_DEFAULTS, ...BANKING_AND_RECONCILIATION] as const;
 
 const INTEGRATION_SCHEMA_SIZE = 176;
 const LEGACY_INTEGRATION_SCHEMA_SIZE = 173;
-const COMBINED_SCHEMA_SIZE = 179;
+const COMBINED_SCHEMA_SIZE = 180;
 
 interface MigrationFile {
   timestamp: number;
@@ -100,9 +104,10 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
     const integrationHead = byName.get(INTEGRATION_HEAD)!;
     for (const name of TIER_DEFAULTS) expect(byName.get(name)!).toBeLessThan(integrationHead);
     expect(integrationHead).toBeLessThan(1785753600900);
-    expect(onDisk.at(-3)!.name).toBe(BANKING);
-    expect(onDisk.at(-2)!.name).toBe(RETURN_REFUNDS);
-    expect(onDisk.at(-1)!.name).toBe(RECONCILIATION);
+    expect(onDisk.at(-4)!.name).toBe(BANKING);
+    expect(onDisk.at(-3)!.name).toBe(RETURN_REFUNDS);
+    expect(onDisk.at(-2)!.name).toBe(RECONCILIATION);
+    expect(onDisk.at(-1)!.name).toBe(ADDRESS_EVIDENCE);
 
     // Ordered, unique identities across the whole chain.
     expect(onDisk.map((migration) => migration.timestamp)).toEqual(
@@ -112,7 +117,7 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
     expect(new Set(onDisk.map((migration) => migration.name)).size).toBe(onDisk.length);
   });
 
-  it('fresh install applies all 179 identities once, in order, ending at 0910; replay applies nothing', async () => {
+  it('fresh install applies all 180 identities once, in order, ending at 1000; replay applies nothing', async () => {
     const onDisk = filesystemMigrations();
     expect(onDisk).toHaveLength(COMBINED_SCHEMA_SIZE);
     const ds = await createEmptyIntegrationDataSource('bankreconfresh');
@@ -123,7 +128,8 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
       const applied = await appliedLedger(ds);
       expect(applied).toEqual(onDisk);
       expect(applied.at(-1)!.timestamp).toBe(Number(COMBINED_HEAD));
-      expect(applied.at(-1)!.name).toBe(RECONCILIATION);
+      expect(applied.at(-1)!.name).toBe(ADDRESS_EVIDENCE);
+      expect(applied.at(-2)!.name).toBe(RECONCILIATION);
 
       // Idempotent replay: nothing pending, nothing re-applied.
       await expect(ds.showMigrations()).resolves.toBe(false);

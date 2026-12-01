@@ -424,6 +424,7 @@ function providerRuntimeFromConfig(
         KycProviderGovernanceService,
         PremblyCredentialGovernanceService,
         KycTierPolicyService,
+        KycEvidenceLifetimePolicyService,
         InstitutionWorkforceScopeService,
       ],
       useFactory: (
@@ -433,6 +434,7 @@ function providerRuntimeFromConfig(
         providerGovernance: KycProviderGovernanceService,
         premblyCredentials: PremblyCredentialGovernanceService,
         policies: KycTierPolicyService,
+        evidenceLifetimes: KycEvidenceLifetimePolicyService,
         institutionScope: InstitutionWorkforceScopeService,
       ) =>
         new KycWorkforceReviewService(
@@ -442,6 +444,7 @@ function providerRuntimeFromConfig(
           providerGovernance,
           premblyCredentials,
           policies,
+          evidenceLifetimes,
           institutionScope,
         ),
     },

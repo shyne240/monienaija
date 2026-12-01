@@ -18,6 +18,7 @@ import {
   type TierDecisionPolicy,
   type TierRequirements,
 } from './kyc-tier-decision';
+import type { KycEvidenceLifetimePolicyService } from './kyc-evidence-lifetime.service';
 import { KycTierEvidenceReader } from './kyc-tier-evidence.reader';
 import { KycTierPolicyService } from './kyc-tier-policy.service';
 import { PremblyCredentialGovernanceService } from './prembly-credential-governance.service';
@@ -89,6 +90,7 @@ export class KycWorkforceReviewService {
     private readonly providerGovernance: KycProviderGovernanceService,
     private readonly premblyCredentials: PremblyCredentialGovernanceService,
     private readonly policies: KycTierPolicyService,
+    private readonly evidenceLifetimes: KycEvidenceLifetimePolicyService,
     @Optional() private readonly institutionScope?: InstitutionWorkforceScopeService,
   ) {}
 
@@ -832,12 +834,28 @@ export class KycWorkforceReviewService {
       });
     }
     if (nextLevelFor(customer.kyc_level) === 'LEVEL_3') {
+      // Tier 3 is reachable only through provider-verified address evidence with an approved
+      // lifetime. Report the exact missing configuration rather than a generic "unconfigured":
+      // staff need to know which decision is outstanding and which function approves it.
+      const lifetime = await this.evidenceLifetimes.report();
+      const address = lifetime.find((row) => row.evidenceKind === 'ADDR');
+      if (!address || !address.configured) {
+        blockers.push({
+          code: 'TIER_3_ADDRESS_LIFETIME_UNCONFIGURED',
+          severity: 'BLOCKING_APPROVAL',
+          title: 'No approved address-evidence lifetime is in force',
+          detail:
+            'Tier 3 requires provider-verified address evidence, and that evidence needs an approved validity period. ' +
+            'Approve an address-evidence lifetime with KYC_EVIDENCE_LIFETIME_CONFIGURE (requires kyc.policy.approve, and a checker who is not the submitter).',
+        });
+      }
       blockers.push({
-        code: 'TIER_3_ADDRESS_WORKFLOW_UNCONFIGURED',
+        code: 'TIER_3_ADDRESS_EVIDENCE_REQUIRED',
         severity: 'ATTENTION',
-        title: 'Tier 3 documentary & physical address verification workflows are not enabled',
+        title: 'Tier 3 requires current, provider-verified address evidence',
         detail:
-          'Stored Proof of Address files are malware-scanned only and do not establish documentary or physical address verification.',
+          'Stored Proof of Address files are malware-scanned only and do not establish address verification. ' +
+          'Submit address verification for the customer, then have an independent checker approve the Tier 3 upgrade.',
       });
     }
 

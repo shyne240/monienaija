@@ -25,7 +25,7 @@ import {
  *  2. upgrade from an Arena 2C database (chain applied through 0802) — the combined application must
  *     apply exactly 0506, 0507, 0606–0614 and then 0803–0807 on top of it, in order, and nothing else;
  *  3. a full fresh install plus idempotent replay, with the applied ledger compared identity-for-identity
- *     against the migration files on disk — 179 timestamp/name pairs, unique, head 1785753600910.
+ *     against the migration files on disk — 180 timestamp/name pairs, unique, head 1785753601000.
  *
  *  PR #33 appended the platform-funds bank comparisons migration (0813) after the historical sets were
  *  defined. It is part of the combined head and is never renumbered; the historical upgrade legs must
@@ -89,6 +89,10 @@ const TIER_DEFAULT_ONLY = [
 const PLATFORM_FUNDS = ['CreatePlatformFundsBankComparisons1785753600813'] as const;
 const SETTLEMENT_RECONCILIATION = ['SettlementReportReconciliation1785753600910'] as const;
 
+// Arena 12 appended trusted address evidence and the approved evidence lifetime (1000) after the
+// frozen predecessors. A new identity at the head; the earlier ones are never renumbered.
+const ARENA12_ONLY = ['KycAddressEvidenceAndLifetime1785753601000'] as const;
+
 // Arena 9 appended the Monnify Bank→Wallet journey (0900) and its governed return refunds (0901).
 // Published identities; never renumber.
 const MONNIFY_ONLY = [
@@ -98,8 +102,8 @@ const MONNIFY_ONLY = [
 
 // Arena 10 appended the settlement-report reconciliation (0910) after both Banking
 // identities. The combined head is the newest published identity.
-const COMBINED_HEAD_TIMESTAMP = 1785753600910;
-const COMBINED_HEAD_NAME = 'SettlementReportReconciliation1785753600910';
+const COMBINED_HEAD_TIMESTAMP = 1785753601000;
+const COMBINED_HEAD_NAME = 'KycAddressEvidenceAndLifetime1785753601000';
 
 interface MigrationFile {
   timestamp: number;
@@ -127,7 +131,7 @@ async function appliedLedger(ds: DataSource): Promise<Array<{ timestamp: number;
 
 async function expectLedgerMatchesFilesystem(ds: DataSource): Promise<void> {
   const onDisk = filesystemMigrations();
-  expect(onDisk).toHaveLength(179);
+  expect(onDisk).toHaveLength(180);
   const applied = await appliedLedger(ds);
   expect(applied).toHaveLength(onDisk.length);
   expect(applied).toEqual([...onDisk].sort((a, b) => a.timestamp - b.timestamp));
@@ -143,12 +147,12 @@ async function migrationNames(ds: DataSource): Promise<string[]> {
 }
 
 describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
-  it('contains the 179 identities from both frozen predecessors and later migration additions', () => {
+  it('contains the 180 identities from both frozen predecessors and later migration additions', () => {
     // 152 common + 9 Arena 3D + 3 Arena 2C + 2 Arena 5 + 0506 + 0507 + 0805 + 0806 + 0807
     // + 0809 (Agent submitter attribution) + 0810-0812 (tier defaults) + 0813 + 0900 + 0901
     // (Banking) + 0910 (reconciliation) = 179.
     const onDisk = filesystemMigrations();
-    expect(onDisk).toHaveLength(179);
+    expect(onDisk).toHaveLength(180);
     const names = onDisk.map((m) => m.name);
     for (const name of [
       FEE_TARGETING,
@@ -163,6 +167,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
       ...PLATFORM_FUNDS,
       ...MONNIFY_ONLY,
       ...SETTLEMENT_RECONCILIATION,
+      ...ARENA12_ONLY,
     ]) {
       expect(names).toContain(name);
     }
@@ -343,12 +348,12 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
     }
   }, 180_000);
 
-  it('fresh install from an empty database applies the full 179-identity chain exactly once; replay applies nothing', async () => {
+  it('fresh install from an empty database applies the full 180-identity chain exactly once; replay applies nothing', async () => {
     const ds = await createEmptyIntegrationDataSource('ar5fresh');
     try {
       await ds.initialize();
       const executed = await ds.runMigrations({ transaction: 'all' });
-      expect(executed).toHaveLength(179);
+      expect(executed).toHaveLength(180);
       await expect(ds.showMigrations()).resolves.toBe(false);
       await expect(ds.runMigrations({ transaction: 'all' })).resolves.toEqual([]);
       await expectLedgerMatchesFilesystem(ds);

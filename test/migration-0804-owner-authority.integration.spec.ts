@@ -82,55 +82,59 @@ describe('Migration 0804 owner authority (real PostgreSQL)', () => {
 
   it('migration 0804 remains beneath customer classes, tier defaults, platform funds, the Monnify head and settlement reconciliation', async () => {
     const rows: Array<{ timestamp: string; name: string }> = await dataSource.query(
-      `SELECT timestamp::text AS timestamp, name FROM typeorm_migrations ORDER BY timestamp DESC LIMIT 12`,
+      `SELECT timestamp::text AS timestamp, name FROM typeorm_migrations ORDER BY timestamp DESC LIMIT 13`,
     );
     expect(rows[0]).toEqual({
+      timestamp: '1785753601000',
+      name: 'KycAddressEvidenceAndLifetime1785753601000',
+    });
+    expect(rows[1]).toEqual({
       timestamp: '1785753600910',
       name: 'SettlementReportReconciliation1785753600910',
     });
-    expect(rows[1]).toEqual({
+    expect(rows[2]).toEqual({
+      timestamp: '1785753600910',
+      name: 'SettlementReportReconciliation1785753600910',
+    });
+    expect(rows[3]).toEqual({
       timestamp: '1785753600901',
       name: 'BankToWalletReturnRefunds1785753600901',
     });
-    expect(rows[2]).toEqual({
+    expect(rows[4]).toEqual({
       timestamp: '1785753600900',
       name: 'BankToWalletMonnifyJourney1785753600900',
     });
-    expect(rows[3]).toEqual({
+    expect(rows[5]).toEqual({
       timestamp: '1785753600813',
       name: 'CreatePlatformFundsBankComparisons1785753600813',
     });
-    expect(rows[4]).toEqual({
+    expect(rows[6]).toEqual({
       timestamp: '1785753600812',
       name: 'CustomerRestrictionConfigurationReview1785753600812',
     });
-    expect(rows[5]).toEqual({
+    expect(rows[7]).toEqual({
       timestamp: '1785753600811',
       name: 'LimitRuleUnlimited1785753600811',
     });
-    expect(rows[6]).toEqual({
+    expect(rows[8]).toEqual({
       timestamp: '1785753600810',
       name: 'CustomerTierDefaultClassMappings1785753600810',
     });
-    expect(rows[7]).toEqual({
+    expect(rows[9]).toEqual({
       timestamp: '1785753600809',
       name: 'AgentApplicationSubmitterAttribution1785753600809',
     });
-    expect(rows[8]).toEqual({
+    expect(rows[10]).toEqual({
       timestamp: '1785753600807',
       name: 'CaptureCustomerFundingScope1785753600807',
     });
-    expect(rows[9]).toEqual({
+    expect(rows[11]).toEqual({
       timestamp: '1785753600806',
       name: 'DurableInboundIdentity1785753600806',
     });
-    expect(rows[10]).toEqual({
+    expect(rows[12]).toEqual({
       timestamp: '1785753600805',
       name: 'CreateCustomerClasses1785753600805',
-    });
-    expect(rows[11]).toEqual({
-      timestamp: '1785753600804',
-      name: 'GeneralizeExternalOperationsForAgents1785753600804',
     });
   });
 

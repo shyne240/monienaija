@@ -1,3 +1,4 @@
+import { UnprocessableEntityException } from '@nestjs/common';
 import type { DataSource, EntityManager } from 'typeorm';
 
 /**
@@ -97,7 +98,22 @@ export class KycEvidenceLifetimePolicyService {
     verifiedAt: Date,
   ): Promise<{ expiresAt: Date; policy: EvidenceLifetimePolicy }> {
     const policy = await this.effectiveIn(manager, kind, verifiedAt);
-    if (!policy) throw new Error(`No approved evidence lifetime policy for ${kind}`);
+    if (!policy) {
+      // Fail closed *and* say what is missing: staff must be able to act on this without reading
+      // code. There is no fallback lifetime anywhere in the system, by design.
+      throw new UnprocessableEntityException({
+        code: 'EVIDENCE_LIFETIME_POLICY_MISSING',
+        message:
+          `No approved evidence lifetime policy is in force for ${kind}. Tier 3 cannot be entered ` +
+          'until one is approved.',
+        missing: {
+          evidenceKind: kind,
+          requiresApprovalAction: 'KYC_EVIDENCE_LIFETIME_CONFIGURE',
+          requiredFunctions: ['kyc.policy.approve'],
+          mustDifferFromSubmitter: true,
+        },
+      });
+    }
     return {
       expiresAt: new Date(verifiedAt.getTime() + policy.lifetimeSeconds * 1000),
       policy,

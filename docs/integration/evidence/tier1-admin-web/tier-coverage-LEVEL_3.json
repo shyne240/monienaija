@@ -1,23 +1,9 @@
 {
-  "generatedAt": "2026-11-26T17:31:48.849Z",
-  "database": "monienaija_t1",
+  "generatedAt": "2026-12-01T11:35:36.676Z",
+  "database": "monienaija",
   "tier": "LEVEL_3",
-  "reachable": false,
-  "reason": "EVIDENCE_STORE_ACCEPTS_ONLY_BVN_AND_NIN",
-  "detail": "Tier 3 requires a non-BVN/NIN evidence type on every satisfying path, but kyc_consents, kyc_verification_attempts and kyc_identity_claims constrain kind to (BVN,NIN) in varchar(3).",
-  "highestReachableTier": "LEVEL_2",
-  "constraints": [
-    {
-      "table": "kyc_identity_claims",
-      "definition": "CHECK (((kind)::text = ANY ((ARRAY['BVN'::character varying, 'NIN'::character varying])::text[])))"
-    },
-    {
-      "table": "kyc_verification_attempts",
-      "definition": "CHECK (((kind)::text = ANY ((ARRAY['BVN'::character varying, 'NIN'::character varying])::text[])))"
-    },
-    {
-      "table": "kyc_consents",
-      "definition": "CHECK (((kind)::text = ANY ((ARRAY['BVN'::character varying, 'NIN'::character varying])::text[])))"
-    }
-  ]
+  "reachable": true,
+  "reason": "ADDRESS_EVIDENCE_APPROVED_KIND",
+  "detail": "ADDR is an approved evidence kind bound to an approved lifetime policy, so a current verified address can support Level 3. The kind list stays closed: biometric, utility, GPS and free-text types remain unstorable.",
+  "identityOnlyCustomerResolvedTier": "LEVEL_2"
 }

@@ -689,6 +689,79 @@ describe('Arena 12 — Tier 3 trusted address evidence', () => {
     expect(customer[0]!.kyc_level).toBe('LEVEL_2');
   });
 
+  it('a customer with no address evidence at all cannot even request a Tier 3 upgrade', async () => {
+    await seedAddressRoute();
+    await seedLifetime('ADDR', 60 * 60 * 24 * 90);
+    await seedTierPolicy(true);
+    const { customerId, revision } = await seedCustomer('LEVEL_2');
+    await seedIdentity(customerId, revision);
+    // No address verification is submitted: the store holds nothing to rely on.
+
+    const upgrades = moduleRef.get(
+      (await import('../src/kyc-verification/kyc-tier3-upgrade.service')).KycTier3UpgradeService,
+    );
+    await expect(
+      upgrades.request(submitter, customerId, 'Customer supplied a verified residential address'),
+    ).rejects.toThrow(/No current verified address evidence/);
+
+    const customer = await dataSource.query<Array<{ kyc_level: string }>>(
+      `SELECT kyc_level FROM customers WHERE id=$1`,
+      [customerId],
+    );
+    expect(customer[0]!.kyc_level).toBe('LEVEL_2');
+    const requests = await dataSource.query<Array<{ count: string }>>(
+      `SELECT count(*)::text AS count FROM kyc_tier3_address_upgrade_requests WHERE customer_id=$1`,
+      [customerId],
+    );
+    expect(requests[0]!.count).toBe('0');
+  });
+
+  it('verified address evidence still cannot activate Tier 3 when the commercial configuration is missing', async () => {
+    await seedAddressRoute();
+    await seedLifetime('ADDR', 60 * 60 * 24 * 90);
+    await seedTierPolicy(true);
+    // A customer product IS enabled, so a missing class/fee is a genuine customer-configuration
+    // gap (not the "no products configured at all" environment state the transition ignores).
+    // Deliberately NO approved default class and NO fee rule.
+    await dataSource.query(
+      `INSERT INTO products (code, name, domain, status, enabled, configuration_status,
+                             product_scope, currency, created_by)
+       VALUES ('WALLET_TRANSFER','Wallet Transfer','CUSTOMER','ACTIVE',true,'CONFIGURED','V1','NGN','a12-t3')
+       ON CONFLICT (code) DO UPDATE SET status='ACTIVE', enabled=true, configuration_status='CONFIGURED'`,
+    );
+    const { customerId, revision } = await seedCustomer('LEVEL_2');
+    await seedIdentity(customerId, revision);
+    await address.submitVerification(submitter, customerId, randomUUID());
+
+    const upgrades = moduleRef.get(
+      (await import('../src/kyc-verification/kyc-tier3-upgrade.service')).KycTier3UpgradeService,
+    );
+    const request = await upgrades.request(
+      submitter,
+      customerId,
+      'Customer supplied a provider-verified residential address',
+    );
+    await upgrades.approve(checker, request.requestId, 'Independently checked');
+
+    // The tier decision itself succeeds, and the runtime gate still refuses financial access:
+    // a tier is not an entitlement while the commercial configuration is incomplete.
+    const customer = await dataSource.query<Array<{ kyc_level: string }>>(
+      `SELECT kyc_level FROM customers WHERE id=$1`,
+      [customerId],
+    );
+    expect(customer[0]!.kyc_level).toBe('LEVEL_3');
+    const restriction = await dataSource.query<Array<{ type: string; is_active: boolean }>>(
+      `SELECT type, is_active FROM customer_restrictions WHERE customer_id=$1 AND is_active = true`,
+      [customerId],
+    );
+    expect(restriction.some((row) => row.type === 'CONFIGURATION_REVIEW')).toBe(true);
+    await expect(
+      dataSource.transaction((manager) =>
+        eligibility.require(manager, customerId, { lockMode: 'NONE' }),
+      ),
+    ).rejects.toThrow(/commercial configuration requires review/i);
+  });
+
   it('an independent principal can approve, and the runtime ceiling follows the new tier', async () => {
     await seedAddressRoute();
     await seedLifetime('ADDR', 60 * 60 * 24 * 90);

@@ -203,7 +203,7 @@ describe('Agent application submitter attribution — identity renumber upgrade 
       // This is the latest integration database before this candidate: all migrations through
       // 0910, with the candidate's new 0809 attribution migration absent.
       const baseRun = await upgrade.runMigrations({ transaction: 'all' });
-      expect(baseRun).toHaveLength(178);
+      expect(baseRun).toHaveLength(179);
       const beforeColumn: Array<{ count: string }> = await upgrade.query(
         `SELECT count(*)::text AS count FROM information_schema.columns
           WHERE table_schema='public' AND table_name='agent_applications' AND column_name='submitted_by'`,
@@ -213,8 +213,8 @@ describe('Agent application submitter attribution — identity renumber upgrade 
         `SELECT timestamp::text AS timestamp, name FROM typeorm_migrations ORDER BY timestamp DESC LIMIT 1`,
       );
       expect(baseHead[0]).toEqual({
-        timestamp: '1785753600910',
-        name: 'SettlementReportReconciliation1785753600910',
+        timestamp: '1785753601000',
+        name: 'KycAddressEvidenceAndLifetime1785753601000',
       });
 
       upgrade.migrations.splice(0, upgrade.migrations.length, ...completeInventory);

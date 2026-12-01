@@ -58,7 +58,7 @@ const CAPS: Record<'LEVEL_1' | 'LEVEL_2', string> = {
 const HIGH_OTHER_LIMIT = '900000000000';
 const tierProfileCode = (tier: Tier | 'LEVEL_3') => `A12_NEG_TIER_CAP_${tier}`;
 
-describe('Arena 12 — pending, expired and unverified evidence cannot promote', () => {
+describe('Arena 12 — only current, verified, approved-kind evidence can promote', () => {
   let dataSource: DataSource;
   let moduleRef: TestingModule;
   let app: NestFastifyApplication;
@@ -592,23 +592,30 @@ describe('Arena 12 — pending, expired and unverified evidence cannot promote',
     }
   });
 
-  it('the evidence store structurally cannot hold address or biometric evidence', async () => {
+  it('the evidence store admits only the approved evidence kinds and nothing wider', async () => {
+    // Upgraded expectation: `ADDR` is now an approved kind (Arena 12), because a provider-verified
+    // address answer is recorded through the same consent/attempt/claim binding as BVN and NIN.
+    // What must still hold is that the list is closed — no biometric, utility, GPS or free-text
+    // code may be stored, and the column stays narrow enough to keep the list bounded.
     const constraints = await dataSource.query<Array<{ table_name: string; definition: string }>>(
       `SELECT c.relname AS table_name, pg_get_constraintdef(p.oid) AS definition
          FROM pg_constraint p
          JOIN pg_class c ON c.oid = p.conrelid
         WHERE c.relname IN ('kyc_consents','kyc_verification_attempts','kyc_identity_claims')
           AND p.contype = 'c'
-          AND pg_get_constraintdef(p.oid) ILIKE '%kind%'`,
+          AND p.conname LIKE '%kind_check'`,
     );
     expect(constraints.length).toBeGreaterThanOrEqual(3);
     for (const constraint of constraints) {
       expect(constraint.definition).toMatch(/BVN/);
       expect(constraint.definition).toMatch(/NIN/);
-      // No address, biometric, utility or GPS code is admissible in `kind` today.
-      expect(constraint.definition).not.toMatch(/ADDRESS|BIOMETRIC|UTILITY|GPS/);
+      expect(constraint.definition).toMatch(/ADDR/);
+      // The closed list is the guarantee: nothing else is admissible in `kind`.
+      expect(constraint.definition).not.toMatch(
+        /BIOMETRIC|UTILITY|GPS|PASSPORT|LICENSE|VOTERS|POA|SELFIE/,
+      );
     }
-    // And the column is too narrow to hold such a code even if the CHECK were relaxed.
+    // The column is still narrow: a bounded code list cannot become a free-text field.
     const widths = await dataSource.query<
       Array<{ table_name: string; character_maximum_length: number }>
     >(
@@ -618,6 +625,6 @@ describe('Arena 12 — pending, expired and unverified evidence cannot promote',
           AND column_name = 'kind'`,
     );
     expect(widths).toHaveLength(3);
-    for (const width of widths) expect(width.character_maximum_length).toBe(3);
+    for (const width of widths) expect(width.character_maximum_length).toBe(4);
   });
 });
