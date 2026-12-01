@@ -6,10 +6,12 @@
  *
  * - The link is `#transaction-history/<TYPE>/<UUID>`.
  * - The UUID is the **business transaction key**, never a ledger line, event or arbitrary journal.
- * - Supported types are `WALLET_TRANSFER`, `CASH_IN`, `CASH_OUT`, `CASH_TO_CASH` and
- *   `BANK_TO_WALLET`.
+ * - Supported types are `WALLET_TRANSFER`, `CASH_IN`, `CASH_OUT`, `CASH_TO_CASH`,
+ *   `BANK_TO_WALLET`, `AGENT_FUNDING` and `AGENT_DEFUNDING`.
  * - Cash-in/cash-out use the **original posted canonical-service journal ID**; a reversal journal
  *   ID is never a substitute.
+ * - Agent Funding/Defunding return by the **governed funding request UUID** the journal was posted
+ *   for (Arena 3 / B03), never by the journal ID, the approval ID or the agent ID.
  * - A product with no supported history mapping reports that the link is unavailable instead of
  *   guessing a type from a reference prefix.
  *
@@ -24,7 +26,9 @@ export type UnifiedTransactionHistoryType =
   | 'CASH_IN'
   | 'CASH_OUT'
   | 'CASH_TO_CASH'
-  | 'BANK_TO_WALLET';
+  | 'BANK_TO_WALLET'
+  | 'AGENT_FUNDING'
+  | 'AGENT_DEFUNDING';
 
 export interface UnifiedTransactionTarget {
   type: UnifiedTransactionHistoryType;
@@ -85,6 +89,27 @@ export function resolveTransactionHistoryLink(
       }
       return { available: true, target: { type: 'BANK_TO_WALLET', id: source.id } };
     }
+    case 'AGENT_FUNDING':
+    case 'AGENT_DEFUNDING': {
+      // B03: the governed funding request row is the authoritative business transaction. The
+      // server emits it only when `agent_funding_requests.journal_id` really equals this journal,
+      // so the request UUID is the exact instruction the operator came from. The ID is a UUID by
+      // construction; refuse anything else rather than emitting a hash that cannot resolve.
+      if (!UUID.test(source.id)) {
+        return {
+          available: false,
+          reason:
+            'No governing Agent funding instruction was resolved for this journal, so there is no instruction to return to.',
+        };
+      }
+      return {
+        available: true,
+        target: {
+          type: source.type === 'AGENT_DEFUNDING' ? 'AGENT_DEFUNDING' : 'AGENT_FUNDING',
+          id: source.id,
+        },
+      };
+    }
     case 'DEPOSIT':
     case 'WITHDRAWAL': {
       if (!journal) {
@@ -109,11 +134,12 @@ export function resolveTransactionHistoryLink(
       };
     }
     default:
+      // Plain language, and no detail about the record: an unsupported or unknown source type is a
+      // statement about this console's coverage, never about whether some other record exists.
       return {
         available: false,
-        reason: `Unified Transaction History has no mapping for ${source.type
-          .replace(/_/g, ' ')
-          .toLowerCase()} yet.`,
+        reason:
+          'This record type is not linked to an instruction in Transaction History, so there is no return link.',
       };
   }
 }

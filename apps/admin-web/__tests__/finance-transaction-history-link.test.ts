@@ -2,6 +2,7 @@ import {
   resolveTransactionHistoryLink,
   transactionHistoryLink,
 } from '../src/screens/authenticated/transaction-history-link';
+import { missingHistoryScopes } from '../src/screens/authenticated/TransactionHistoryScreen';
 
 const journal = (kind: 'NORMAL' | 'IS_REVERSAL' | 'REVERSED' = 'NORMAL') => ({
   id: '5f0c6f4e-1111-4222-8333-444455556666',
@@ -87,13 +88,41 @@ describe('Finance → Transaction History detail-link contract', () => {
     if (!reversal.available) expect(reversal.reason).toMatch(/reversal journal/i);
   });
 
+  it('returns Agent Funding to its governed funding request UUID (B03)', () => {
+    const requestId = '8b1d0f4e-2222-4333-8444-555566667777';
+    const resolved = resolveTransactionHistoryLink(
+      { type: 'AGENT_FUNDING', id: requestId },
+      journal(),
+    );
+    expect(resolved).toEqual({
+      available: true,
+      target: { type: 'AGENT_FUNDING', id: requestId },
+    });
+  });
+
+  it('returns Agent Defunding as AGENT_DEFUNDING, never as a funding instruction', () => {
+    const requestId = '8b1d0f4e-2222-4333-8444-555566667777';
+    const resolved = resolveTransactionHistoryLink(
+      { type: 'AGENT_DEFUNDING', id: requestId },
+      journal(),
+    );
+    expect(resolved).toEqual({
+      available: true,
+      target: { type: 'AGENT_DEFUNDING', id: requestId },
+    });
+  });
+
+  it('never builds an Agent funding link from a non-UUID or journal-derived identity', () => {
+    const journalId = journal().id;
+    for (const id of ['not-a-uuid', journalId.replace(/-/g, ''), 'AGENT-FUNDING-1']) {
+      const resolved = resolveTransactionHistoryLink({ type: 'AGENT_FUNDING', id }, journal());
+      expect(resolved.available).toBe(false);
+      if (!resolved.available) expect(resolved.reason).toMatch(/governing Agent funding/i);
+    }
+  });
+
   it('reports unavailable for products without a history mapping', () => {
-    for (const type of [
-      'CUSTOMER_FUNDING',
-      'AGENT_FUNDING',
-      'INBOUND_FUNDING',
-      'CASH_OUT_EXECUTION',
-    ]) {
+    for (const type of ['CUSTOMER_FUNDING', 'INBOUND_FUNDING', 'CASH_OUT_EXECUTION']) {
       const resolved = resolveTransactionHistoryLink({ type, id: 'x' }, journal());
       expect(resolved.available).toBe(false);
     }
@@ -101,5 +130,37 @@ describe('Finance → Transaction History detail-link contract', () => {
 
   it('reports unavailable when no source transaction is linked', () => {
     expect(resolveTransactionHistoryLink(null, journal()).available).toBe(false);
+  });
+
+  it('keeps unavailable feedback plain and silent about foreign records (B03)', () => {
+    const unsupported = resolveTransactionHistoryLink(
+      { type: 'INBOUND_FUNDING', id: 'x' },
+      journal(),
+    );
+    const missing = resolveTransactionHistoryLink(undefined, journal());
+    for (const resolved of [unsupported, missing]) {
+      expect(resolved.available).toBe(false);
+      if (resolved.available) continue;
+      // No internal vocabulary, identifiers, or hints about records the caller cannot see.
+      expect(resolved.reason).not.toMatch(/inbound funding|_|UUID|not found|does not exist/i);
+      expect(resolved.reason).toMatch(/[.!]$/);
+    }
+  });
+});
+
+describe('Agent Funding detail requires both reads (B03)', () => {
+  it('names the missing scope for a single-entitlement session', () => {
+    expect(missingHistoryScopes('AGENT_FUNDING', ['transaction.view'])).toEqual(['ledger.view']);
+    expect(missingHistoryScopes('AGENT_FUNDING', ['ledger.view'])).toEqual(['transaction.view']);
+    expect(missingHistoryScopes('AGENT_DEFUNDING', [])).toEqual([
+      'transaction.view',
+      'ledger.view',
+    ]);
+  });
+
+  it('allows a session holding both reads and every other product on transaction.view alone', () => {
+    expect(missingHistoryScopes('AGENT_FUNDING', ['transaction.view', 'ledger.view'])).toEqual([]);
+    expect(missingHistoryScopes('WALLET_TRANSFER', ['transaction.view'])).toEqual([]);
+    expect(missingHistoryScopes('BANK_TO_WALLET', ['transaction.view'])).toEqual([]);
   });
 });

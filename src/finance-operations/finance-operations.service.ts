@@ -1757,7 +1757,11 @@ export class FinanceOperationsService {
           SELECT 'CUSTOMER_FUNDING', c.id::text, c.reference, c.status, 'JOURNAL_ID', c.created_at
             FROM customer_funding_requests c WHERE c.journal_id = $1
           UNION ALL
-          SELECT 'AGENT_FUNDING', a.id::text, a.reference, a.status, 'JOURNAL_ID', a.created_at
+          -- Arena 3 / B03: the governed Agent Funding request row is the authoritative business
+          -- transaction for both directions. A DEFUND request keeps its own AGENT_DEFUNDING TYPE
+          -- so the return link reopens the same instruction instead of a same-shaped sibling.
+          SELECT CASE a.direction WHEN 'DEFUND' THEN 'AGENT_DEFUNDING' ELSE 'AGENT_FUNDING' END,
+                 a.id::text, a.reference, a.status, 'JOURNAL_ID', a.created_at
             FROM agent_funding_requests a WHERE a.journal_id = $1
           UNION ALL
           SELECT 'CASH_TO_CASH', cc.id::text, cc.reference, cc.status, 'JOURNAL_ID', cc.created_at
@@ -1778,7 +1782,17 @@ export class FinanceOperationsService {
       reference: row.reference,
       status: row.status,
       linkedBy: row.linked_by,
-      navigable: ['TRANSFER', 'DEPOSIT', 'WITHDRAWAL', 'BANK_TO_WALLET'].includes(row.source_type),
+      // Arena 3 / B03: Agent Funding and Agent Defunding are now mapped by the Finance → History
+      // adapter, so a posted funding journal declares itself navigable. Anything unmapped stays
+      // false rather than promising a link the adapter would refuse.
+      navigable: [
+        'TRANSFER',
+        'DEPOSIT',
+        'WITHDRAWAL',
+        'BANK_TO_WALLET',
+        'AGENT_FUNDING',
+        'AGENT_DEFUNDING',
+      ].includes(row.source_type),
     };
   }
 

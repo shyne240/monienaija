@@ -44,6 +44,7 @@ export type JournalSourceType =
   | 'INBOUND_FUNDING'
   | 'CUSTOMER_FUNDING'
   | 'AGENT_FUNDING'
+  | 'AGENT_DEFUNDING'
   | 'CASH_TO_CASH'
   | 'BANK_TO_WALLET';
 

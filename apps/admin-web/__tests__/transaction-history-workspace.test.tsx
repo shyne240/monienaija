@@ -206,11 +206,11 @@ describe('Transaction history CSV export', () => {
     });
     Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: () => {} });
     // Capture the download handoff without letting jsdom navigate.
-    const click = jest
-      .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(function (this: HTMLAnchorElement) {
-        saved.push({ name: this.download, text: String(created[created.length - 1]?.size ?? '') });
-      });
+    const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push({ name: this.download, text: String(created[created.length - 1]?.size ?? '') });
+    });
     click.mockClear();
   });
   beforeEach(() => {
@@ -284,13 +284,15 @@ describe('Transaction history CSV export', () => {
 
   test('an oversized export explains how to narrow it and produces no file', async () => {
     get.mockResolvedValue({ items: [row], nextCursor: null });
-    (ApiClient as unknown as { getFile: jest.Mock }).getFile = jest.fn().mockRejectedValue(
-      new ApiError(
-        'This export matches more than 50,000 transactions, which is above the supported export size. Narrow the date range or add a product, status or reference filter and export again. No file was produced.',
-        413,
-        'PAYLOAD_TOO_LARGE',
-      ),
-    );
+    (ApiClient as unknown as { getFile: jest.Mock }).getFile = jest
+      .fn()
+      .mockRejectedValue(
+        new ApiError(
+          'This export matches more than 50,000 transactions, which is above the supported export size. Narrow the date range or add a product, status or reference filter and export again. No file was produced.',
+          413,
+          'PAYLOAD_TOO_LARGE',
+        ),
+      );
     render(<TransactionHistoryScreen />);
     await screen.findByText('SYN-C2C');
     fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
@@ -324,5 +326,90 @@ describe('Transaction history CSV export', () => {
     expect(exportUrl({ from: '', to: '', type: '', status: '', reference: '' })).toBe(
       '/internal/admin/transaction-history/export.csv',
     );
+  });
+});
+
+/**
+ * Arena 3 / B03 — the Agent Funding return target enforces BOTH reads before the detail request.
+ *
+ * The drawer is only reachable from a journal that already required ledger.view, so a session that
+ * holds just one of the two entitlements must be refused on the instruction itself instead of
+ * silently rendering a detail with no journal action.
+ */
+describe('Agent Funding return target needs both reads (B03)', () => {
+  const funding = {
+    ...row,
+    id: '33333333-3333-4333-8333-333333333333',
+    type: 'AGENT_FUNDING',
+    reference: 'AGF-SYN-0031',
+    status: 'EXECUTED',
+    feeMinor: null,
+    journals: ['44444444-4444-4444-8444-444444444444'],
+  };
+  const setScopes = (scopes: string[]) => {
+    const principal = useAuthStore.getState().principal!;
+    useAuthStore.setState({ principal: { ...principal, scopes } });
+  };
+
+  test('refuses the instruction for a session holding transaction.view only', async () => {
+    setScopes(['transaction.view']);
+    window.location.hash = transactionDetailLink(funding.type, funding.id);
+    get.mockResolvedValue({ items: [], nextCursor: null });
+    render(<TransactionHistoryScreen />);
+    expect(
+      await screen.findByText('This funding instruction needs ledger.view access to open.'),
+    ).toBeTruthy();
+    expect(
+      get.mock.calls.some(([url]) => String(url).includes(`/${funding.type}/${funding.id}`)),
+    ).toBe(false);
+  });
+
+  test('a session holding only ledger.view never reaches History at all', async () => {
+    setScopes(['ledger.view']);
+    window.location.hash = transactionDetailLink(funding.type, funding.id);
+    get.mockResolvedValue({ items: [], nextCursor: null });
+    render(<TransactionHistoryScreen />);
+    expect(
+      await screen.findByText(
+        'Permission required: transaction.view. Contact your workforce administrator.',
+      ),
+    ).toBeTruthy();
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  test('opens the instruction for a session holding both reads and exposes the exact journal', async () => {
+    setScopes(['transaction.view', 'ledger.view']);
+    window.location.hash = transactionDetailLink(funding.type, funding.id);
+    get.mockImplementation((url: string) =>
+      Promise.resolve(
+        String(url).includes(`/${funding.type}/${funding.id}`)
+          ? funding
+          : { items: [funding], nextCursor: null },
+      ),
+    );
+    const onOpenJournal = jest.fn();
+    render(<TransactionHistoryScreen onOpenJournal={onOpenJournal} />);
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByRole('heading', { name: funding.reference });
+    expect(within(dialog).getByText(funding.journals[0])).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open journal' }));
+    expect(onOpenJournal).toHaveBeenCalledWith(funding.journals[0]);
+  });
+
+  test('a defunding instruction is addressed by its own type, not as funding', async () => {
+    setScopes(['transaction.view', 'ledger.view']);
+    const defunding = { ...funding, type: 'AGENT_DEFUNDING', reference: 'AGD-SYN-0032' };
+    window.location.hash = transactionDetailLink(defunding.type, defunding.id);
+    get.mockImplementation((url: string) =>
+      Promise.resolve(
+        String(url).includes(`/${defunding.type}/${defunding.id}`)
+          ? defunding
+          : { items: [defunding], nextCursor: null },
+      ),
+    );
+    render(<TransactionHistoryScreen />);
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByRole('heading', { name: defunding.reference });
+    expect(within(dialog).getByText('Agent Defunding')).toBeTruthy();
   });
 });
