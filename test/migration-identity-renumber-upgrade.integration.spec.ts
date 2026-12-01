@@ -200,10 +200,10 @@ describe('Agent application submitter attribution — identity renumber upgrade 
         ...completeInventory.filter((migration) => migration.name !== NEW_NAME),
       );
 
-      // This is the latest integration database before this candidate: all migrations through
-      // 0910, with the candidate's new 0809 attribution migration absent.
+      // This is the latest integration database before this candidate: every published migration
+      // through 0920, with the candidate's new 0809 attribution migration absent.
       const baseRun = await upgrade.runMigrations({ transaction: 'all' });
-      expect(baseRun).toHaveLength(178);
+      expect(baseRun).toHaveLength(179);
       const beforeColumn: Array<{ count: string }> = await upgrade.query(
         `SELECT count(*)::text AS count FROM information_schema.columns
           WHERE table_schema='public' AND table_name='agent_applications' AND column_name='submitted_by'`,
@@ -213,8 +213,8 @@ describe('Agent application submitter attribution — identity renumber upgrade 
         `SELECT timestamp::text AS timestamp, name FROM typeorm_migrations ORDER BY timestamp DESC LIMIT 1`,
       );
       expect(baseHead[0]).toEqual({
-        timestamp: '1785753600910',
-        name: 'SettlementReportReconciliation1785753600910',
+        timestamp: '1785753600920',
+        name: 'BankingCredentialProfiles1785753600920',
       });
 
       upgrade.migrations.splice(0, upgrade.migrations.length, ...completeInventory);
@@ -224,7 +224,7 @@ describe('Agent application submitter attribution — identity renumber upgrade 
       const inventory: Array<{ count: string }> = await upgrade.query(
         `SELECT count(*)::text AS count FROM typeorm_migrations`,
       );
-      expect(inventory[0]!.count).toBe('179');
+      expect(inventory[0]!.count).toBe('180');
       const upgradedColumn: Array<{ count: string }> = await upgrade.query(
         `SELECT count(*)::text AS count FROM information_schema.columns
           WHERE table_schema='public' AND table_name='agent_applications' AND column_name='submitted_by'`,

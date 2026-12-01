@@ -45,6 +45,35 @@ export interface MonnifyHttpClient {
   send(request: MonnifyHttpRequest, signal: AbortSignal): Promise<MonnifyHttpResponse>;
 }
 
+/**
+ * Deterministic transport, for acceptance runs only.
+ *
+ * The real client below dials a public Monnify host. CI cannot reach it, and the acceptance test
+ * must still prove the parts of the hierarchy that live inside this process: authorization, the
+ * approval workflow, envelope decryption, adapter credential resolution and error mapping. This
+ * switch is how the *provider leg* is answered deterministically without weakening anything above
+ * it — the application still receives real HTTP, the database is still real, and the transport is
+ * still reached through the same `MonnifyHttpClient` interface.
+ *
+ * It is deliberately awkward to enable and impossible to enable in production:
+ *
+ *  - the value must be exactly `deterministic-canned-responses`, not `true` or `1`;
+ *  - `NODE_ENV` must be `test` or `development`.
+ *
+ * `resolveMonnifyTransport` additionally treats an injected transport in any other process as a
+ * fatal configuration error rather than ignoring it.
+ */
+export const DETERMINISTIC_TRANSPORT_FLAG = 'BANKING_DETERMINISTIC_PROVIDER_TRANSPORT';
+export const DETERMINISTIC_TRANSPORT_VALUE = 'deterministic-canned-responses';
+
+export function isDeterministicMonnifyTransportEnabled(): boolean {
+  const nodeEnv = process.env.NODE_ENV;
+  return (
+    process.env[DETERMINISTIC_TRANSPORT_FLAG] === DETERMINISTIC_TRANSPORT_VALUE &&
+    (nodeEnv === 'test' || nodeEnv === 'development')
+  );
+}
+
 export const MONNIFY_MAX_RESPONSE_BYTES = 256 * 1024;
 export const MONNIFY_REQUEST_TIMEOUT_MS = 20_000;
 

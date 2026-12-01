@@ -15,10 +15,11 @@ import {
 // refuses to serve traffic, which is the intended behaviour — advancing this constant is part of shipping
 // a migration, not an afterthought.
 // The combined Banking + reconciliation chain appends 0900 (Monnify journey), 0901 (governed
-// return refunds) and 0910 (Arena 10 settlement-report reconciliation) after 0813. The newest
-// published identity is the expected head.
-const EXPECTED_MIGRATION_TIMESTAMP = '1785753600910';
-const EXPECTED_MIGRATION_NAME = 'SettlementReportReconciliation1785753600910';
+// return refunds), 0910 (Arena 10 settlement-report reconciliation) and 0920 (Arena 9 governed
+// Monnify Sandbox/Live credential profiles) after 0813. The newest published identity is the
+// expected head.
+const EXPECTED_MIGRATION_TIMESTAMP = '1785753600920';
+const EXPECTED_MIGRATION_NAME = 'BankingCredentialProfiles1785753600920';
 
 type Row = Record<string, unknown>;
 

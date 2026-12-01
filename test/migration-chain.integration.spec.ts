@@ -413,6 +413,7 @@ describe('institution 0400 historical upgrade (real PostgreSQL)', () => {
         'BankToWalletMonnifyJourney1785753600900',
         'BankToWalletReturnRefunds1785753600901',
         'SettlementReportReconciliation1785753600910',
+        'BankingCredentialProfiles1785753600920',
       ]);
       const boundary = await db.query<
         Array<{ decisions: string | null; consumptions: string | null; guarded: boolean }>

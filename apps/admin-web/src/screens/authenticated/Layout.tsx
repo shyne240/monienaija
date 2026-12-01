@@ -21,6 +21,7 @@ import { TransactionHistoryScreen } from './TransactionHistoryScreen';
 import { SupportTicketsScreen } from './SupportTicketsScreen';
 import { ComplianceScreen } from './ComplianceScreen';
 import { KycProviderManagementScreen } from './KycProviderManagementScreen';
+import { BankingCredentialSettings } from '../../components/BankingCredentialSettings';
 import { KycTierPolicyManagementScreen } from './KycTierPolicyManagementScreen';
 import { RiskFraudScreen } from './RiskFraudScreen';
 import { WorkforceAdminScreen } from './WorkforceAdminScreen';
@@ -151,6 +152,10 @@ export const Layout: React.FC = () => {
   const [complianceBusy, setComplianceBusy] = useState(false);
   const [kycProviderGuard, setKycProviderGuard] = useState(false);
   const [kycProviderBusy, setKycProviderBusy] = useState(false);
+  // An unsaved credential draft must block navigation away from the settings screen, exactly as an
+  // unsaved KYC provider change does — losing a half-typed secret silently is worse than a prompt.
+  const [bankingCredentialGuard, setBankingCredentialGuard] = useState(false);
+  const [bankingCredentialBusy, setBankingCredentialBusy] = useState(false);
   const [kycTierPolicyGuard, setKycTierPolicyGuard] = useState(false);
   const [kycTierPolicyBusy, setKycTierPolicyBusy] = useState(false);
   const [recoveryGuard, setRecoveryGuard] = useState(false);
@@ -178,6 +183,11 @@ export const Layout: React.FC = () => {
   const reportKycProviderGuard = useCallback((guarded: boolean, busy: boolean) => {
     setKycProviderGuard(guarded);
     setKycProviderBusy(busy);
+  }, []);
+
+  const reportBankingCredentialGuard = useCallback((guarded: boolean, busy: boolean) => {
+    setBankingCredentialGuard(guarded);
+    setBankingCredentialBusy(busy);
   }, []);
   const reportKycTierPolicyGuard = useCallback((guarded: boolean, busy: boolean) => {
     setKycTierPolicyGuard(guarded);
@@ -421,6 +431,11 @@ export const Layout: React.FC = () => {
           label: 'Banking operations',
           visible: isVisible('bankingOperations'),
         },
+        {
+          key: 'bankingCredentials' as View,
+          label: 'Monnify credentials',
+          visible: isVisible('bankingCredentials'),
+        },
       ],
     },
     {
@@ -545,6 +560,8 @@ export const Layout: React.FC = () => {
     setComplianceBusy(false);
     setKycProviderGuard(false);
     setKycProviderBusy(false);
+    setBankingCredentialGuard(false);
+    setBankingCredentialBusy(false);
     setKycTierPolicyGuard(false);
     setKycTierPolicyBusy(false);
     setRecoveryGuard(false);
@@ -593,6 +610,7 @@ export const Layout: React.FC = () => {
       (workforceGuard && canonicalAdminView(currentView) === 'workforceAccess') ||
       (complianceGuard && canonicalAdminView(currentView) === 'kycQueue') ||
       (kycProviderGuard && canonicalAdminView(currentView) === 'kycProviders') ||
+      (bankingCredentialGuard && canonicalAdminView(currentView) === 'bankingCredentials') ||
       (kycTierPolicyGuard && canonicalAdminView(currentView) === 'kycTierPolicies') ||
       (recoveryGuard && canonicalAdminView(currentView) === 'superAdminRecovery') ||
       (ledgerGuard && canonicalAdminView(currentView) === 'ledgerExplorer') ||
@@ -619,6 +637,7 @@ export const Layout: React.FC = () => {
       (workforceGuard && canonicalAdminView(currentView) === 'workforceAccess') ||
       (complianceGuard && canonicalAdminView(currentView) === 'kycQueue') ||
       (kycProviderGuard && canonicalAdminView(currentView) === 'kycProviders') ||
+      (bankingCredentialGuard && canonicalAdminView(currentView) === 'bankingCredentials') ||
       (kycTierPolicyGuard && canonicalAdminView(currentView) === 'kycTierPolicies') ||
       (recoveryGuard && canonicalAdminView(currentView) === 'superAdminRecovery') ||
       (ledgerGuard && canonicalAdminView(currentView) === 'ledgerExplorer') ||
@@ -770,6 +789,15 @@ export const Layout: React.FC = () => {
               })
             }
           />
+        );
+      case 'bankingCredentials':
+        return (
+          <div className="layout-screen">
+            <BankingCredentialSettings
+              principal={principal ?? null}
+              onGuardChange={reportBankingCredentialGuard}
+            />
+          </div>
         );
       case 'feeRules':
         return <CommercialRulesScreen initialTab="fees" />;
@@ -1308,6 +1336,7 @@ export const Layout: React.FC = () => {
               workforceBusy ||
               complianceBusy ||
               kycProviderBusy ||
+              bankingCredentialBusy ||
               kycTierPolicyBusy ||
               recoveryBusy ||
               ledgerBusy ||

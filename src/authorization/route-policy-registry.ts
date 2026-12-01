@@ -233,6 +233,42 @@ const BANKING_ADMIN_ROUTE_POLICIES: ReadonlyArray<{
     allowedPrincipalTypes: ['PRIVILEGED'],
     requiredFunctions: ['banking.provider.approve'],
   },
+  // ---------------------------------------------------------------- credential profiles
+  // Arena 9 — Monnify Sandbox/Live credential profiles for the Admin Web.
+  //
+  // Three distinct capabilities because they are three distinct risks: reading the masked status,
+  // *supplying* a credential, and *publishing* one. Note that approval is PRIVILEGED-only and that the
+  // pattern deliberately does not overlap the proposal routes below, so a wrong method cannot fall
+  // through to a read policy.
+  {
+    method: 'GET',
+    pattern: /^\/api\/v1\/internal\/banking\/credential-profiles$/,
+    resourceType: 'banking-credential-profile',
+    allowedPrincipalTypes: ['OPERATOR', 'SERVICE', 'PRIVILEGED'],
+    requiredFunctions: ['banking.provider.view'],
+  },
+  {
+    method: 'GET',
+    pattern: /^\/api\/v1\/internal\/banking\/credential-profiles\/proposals$/,
+    resourceType: 'banking-credential-profile',
+    allowedPrincipalTypes: ['OPERATOR', 'SERVICE', 'PRIVILEGED'],
+    requiredFunctions: ['banking.provider.view'],
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/v1\/internal\/banking\/credential-profiles\/proposals$/,
+    resourceType: 'banking-credential-proposal',
+    allowedPrincipalTypes: ['OPERATOR', 'PRIVILEGED'],
+    requiredFunctions: ['banking.provider.propose'],
+  },
+  {
+    method: 'POST',
+    pattern:
+      /^\/api\/v1\/internal\/banking\/credential-profiles\/proposals\/[0-9a-f-]{36}\/(?:approve|reject)$/i,
+    resourceType: 'banking-credential-approval',
+    allowedPrincipalTypes: ['PRIVILEGED'],
+    requiredFunctions: ['banking.provider.approve'],
+  },
   {
     method: 'GET',
     pattern: /^\/api\/v1\/internal\/banking\/reconciliation\/[0-9a-f-]{36}\/runs$/i,
@@ -773,8 +809,41 @@ export class RoutePolicyRegistry {
         policy: {
           resourceType: bankingAdmin.resourceType,
           action: `${method}:${path}`,
+          // Approval of a banking provider *credential* is the one banking route where the
+          // capability is not enough: the catalogue grants `banking.provider.approve` to
+          // FINANCE_CONTROLLER, and a Super Admin who both proposes and approves would complete
+          // both halves of a two-person control alone. Narrowed here as well as in the service, so
+          // the refusal happens before the handler runs.
           allowedPrincipalTypes: [...bankingAdmin.allowedPrincipalTypes],
           requiredFunctions: [...bankingAdmin.requiredFunctions],
+          ...(bankingAdmin.resourceType === 'banking-credential-approval'
+            ? { requiredRoles: ['FINANCE_CONTROLLER'] }
+            : {}),
+          customerAccess: 'NONE',
+          agentAccess: 'NONE',
+          aggregatorAccess: 'NONE',
+        },
+      };
+    }
+
+    // Fail closed under the credential-profile prefix. Every route in this surface is listed above;
+    // anything else beneath it (a typo, an unlisted sub-path, a future route someone forgot to
+    // register) must refuse rather than inherit the generic internal branch, which authenticates a
+    // caller without constraining what they may do. This is a denial, never a widening.
+    if (
+      path === '/api/v1/internal/banking/credential-profiles' ||
+      path.startsWith('/api/v1/internal/banking/credential-profiles/')
+    ) {
+      return {
+        public: false,
+        authenticationMode: 'WORKFORCE_SESSION',
+        resourceType: 'banking-credential-profile-unlisted',
+        policy: {
+          resourceType: 'banking-credential-profile-unlisted',
+          action: `${method}:${path}`,
+          allowedPrincipalTypes: ['PRIVILEGED'],
+          // No catalogue function can satisfy this: the route is not implemented.
+          requiredFunctions: ['banking.credential-profile.unlisted-route'],
           customerAccess: 'NONE',
           agentAccess: 'NONE',
           aggregatorAccess: 'NONE',
