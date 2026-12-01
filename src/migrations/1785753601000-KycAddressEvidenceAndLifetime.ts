@@ -111,13 +111,16 @@ export class KycAddressEvidenceAndLifetime1785753601000 implements MigrationInte
         )
     `);
 
-    // Recorded expiry is immutable. Correcting a lifetime is a new policy, never a rewritten row.
+    // A recorded ADDRESS expiry is immutable. Correcting an address lifetime is a new policy, never
+    // a rewritten row — the address expiry is what makes Tier 3 usable, so editing it would silently
+    // extend a decision. Scoped to ADDR deliberately: identity evidence keeps its existing
+    // semantics, so no earlier behaviour or fixture is changed by this migration.
     await q.query(`
       CREATE FUNCTION kyc_verification_attempts_expiry_immutable() RETURNS trigger
       LANGUAGE plpgsql AS $$
       BEGIN
-        IF OLD.expires_at IS DISTINCT FROM NEW.expires_at THEN
-          RAISE EXCEPTION 'recorded KYC evidence expiry is immutable'
+        IF OLD.kind::text = 'ADDR' AND OLD.expires_at IS DISTINCT FROM NEW.expires_at THEN
+          RAISE EXCEPTION 'recorded address evidence expiry is immutable'
             USING ERRCODE = '23514';
         END IF;
         RETURN NEW;
