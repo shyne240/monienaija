@@ -14,6 +14,7 @@ import {
 } from '../../utils/compliance-case';
 import { ServicingTargetPicker, contextualTarget } from '../../components/ServicingTargetPicker';
 import { ComplianceCaseDrawer } from '../../components/ComplianceCaseDrawer';
+import { Tier3AddressReviewPanel } from './Tier3AddressReviewPanel';
 
 interface ComplianceScreenProps {
   initialCustomerId?: string;
@@ -1848,6 +1849,19 @@ const ComplianceWorkspace: React.FC<
           >
             {kycDossierError}
           </div>
+        )}
+
+        {mode === 'kyc' && kycDossier && canUseOperationalKycWorkspace && (
+          <Tier3AddressReviewPanel
+            customerId={customerId}
+            canUseWorkspace={canUseOperationalKycWorkspace}
+            hasFunction={hasFn}
+            onUpgradeSettled={() => {
+              // Re-read the assessment the runtime would enforce, so the panel never reports a
+              // tier the server has not actually written.
+              void fetchForCustomer(customerId, true);
+            }}
+          />
         )}
 
         {mode === 'kyc' && kycDossier && canVerifyIdentity && (
