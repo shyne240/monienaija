@@ -46,27 +46,41 @@ All conflicts resolved and committed:
 - Four more upgrade legs (`stage8`, `stage10`, `migration-0804`, `migration-identity-renumber`)
   still assumed a 180-identity chain; fixed in `45bc6580`.
 
+### Browser: SOLVED — real Chromium 158 runs
+
+`playwright install chromium` cannot reach `cdn.playwright.dev`, no browser exists in
+`~/.cache/ms-playwright`, and `apt-get` cannot reach `deb.debian.org`. But the **npm registry is
+reachable**, so:
+
+```sh
+npm pack @sparticuz/chromium          # 78 MB: bin/chromium.br + bin/al2023.tar.br
+# brotli-decompress chromium.br -> /tmp/chromium-sparticuz   (227 MB, Chromium 158.0.8127.0)
+# brotli-decompress al2023.tar.br, untar -> /tmp/al2023/lib  (12 NSS/NSPR libs)
+LD_LIBRARY_PATH=/tmp/al2023/lib /tmp/chromium-sparticuz --version    # Chromium 158.0.8127.0
+```
+
+Verified: `playwright-core@1.63` drives it with
+`chromium.launch({ executablePath: '/tmp/chromium-sparticuz' })`.
+**Every browser run must export `LD_LIBRARY_PATH=/tmp/al2023/lib`.**
+
 ## Exact next step
 
-1. `npx tsc --noEmit` (already clean before the last edit), `npx prettier --check`, `npx eslint`.
-2. Run the migration integration suites against a disposable DB and confirm 181 identities:
-   `migration-inventory`, `migration-chain`, `arena5-consolidation-migration-upgrade`,
-   `banking-reconciliation-migration-upgrade`, `stage8-`, `stage10-`, `migration-0804-`,
-   `migration-identity-renumber-`, `a8-`, `a19-`, `a20-`, `production-readiness`.
-   Invocation: `PG_TEST_CONFIRM_DISPOSABLE_CLUSTER=yes PG_TEST_RUN_ID=<^[a-z][a-z0-9]{3,15}$>
-   DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=monienaija DB_PASSWORD=monienaija-pw NODE_ENV=test
-   node -r ./test/support/mission-25c-network-guard.cjs ./node_modules/jest/bin/jest.js
-   --config jest.integration.config.js --runInBand <specs>`
-   (`PG_TEST_RUN_ID` must be lower-case alphanumeric, 4–16 chars, **no hyphens**.)
-3. Re-run the Tier 3 integration + fixture-contract pair and the Tier 3 walkthrough **only if** the
-   merged tree changes its result; the existing evidence is tied to this same Tier 3 revision.
-4. Commit the merge, push, and let the existing PR #64 CI run cover it (do not open a second PR).
-5. Report: pushed SHA, browser results, CI links, blockers.
+1. Rebuild the admin bundle from this merged tree (`ADMIN_WEB_API_BASE_URL=/api/v1`, wiped outDir)
+   and start the harness; rebuild a fresh fixture DB from the merged migrations and reseed the 11
+   roles (the old harness on :4611 serves a *pre-merge* bundle and must be restarted).
+2. Port the Tier 3 walkthrough from jsdom to **real Chromium** with the binary above. Keep all 15
+   existing assertions and add the acceptance the owner asked for:
+   - find the customer by **business reference** (not a UUID),
+   - see **which evidence is missing or expired** in words a staff member can act on,
+   - see **who must act next** without copying technical IDs,
+   - **reopen** the case and prove the saved result is still correct.
+3. Push; let **PR #64's** existing CI cover the new SHA (do not open a second PR).
+4. Report: pushed SHA, browser results, CI links, remaining blockers.
 
 ## Standing constraints
 
 - No default evidence lifetime. Tier 3 stays blocked without an approved, effective policy
   (`EVIDENCE_LIFETIME_POLICY_MISSING`); the production validity period is the owner's decision.
-- Synthetic lifetimes are test-only and labelled as such.
+- Synthetic lifetimes are test-only and visibly labelled as such.
 - Self-approval refused even for `SUPER_ADMIN`.
 - PR stays **draft and unmerged**.
