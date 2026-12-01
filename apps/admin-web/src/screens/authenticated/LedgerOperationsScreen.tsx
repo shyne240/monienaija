@@ -1122,12 +1122,18 @@ const LedgerWorkspace: React.FC<{
                       data-testid="transaction-history-unavailable"
                       style={styles.linkUnavailable}
                     >
-                      Transaction history link unavailable
+                      {/*
+                        Arena 3 / B03: plain language only. This sentence never says whether an
+                        instruction record exists elsewhere, whether it was rejected, or whether a
+                        different principal can see it — an unavailable link is a statement about
+                        this console view, not about the record.
+                      */}
+                      This journal cannot be opened from Transaction History here
                       {!canViewTransactionHistory
-                        ? ' — this principal lacks transaction.view.'
+                        ? ' because your access does not include transaction.view.'
                         : transactionHistoryResolution && !transactionHistoryResolution.available
-                          ? ` — ${transactionHistoryResolution.reason}`
-                          : ' — the journal context has not loaded yet.'}
+                          ? `. ${transactionHistoryResolution.reason}`
+                          : '. The journal is still loading; try again in a moment.'}
                     </span>
                   )}
                 </div>

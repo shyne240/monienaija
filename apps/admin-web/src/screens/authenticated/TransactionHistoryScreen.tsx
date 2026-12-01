@@ -17,6 +17,23 @@ const types = {
   AGENT_FUNDING: 'Agent Funding',
   AGENT_DEFUNDING: 'Agent Defunding',
 };
+/**
+ * Arena 3 / B03 — which catalogue reads a Finance → History return target needs.
+ *
+ * `transaction.view` is always required (the drawer reads the scoped History detail and the shell
+ * never resolves a target the caller cannot read). Agent Funding and Agent Defunding instructions
+ * add the explicit `ledger.view` pairing because the return link exists *only* to reopen a journal
+ * that itself requires `ledger.view`; without it the drawer would open an instruction whose
+ * journal the operator was never permitted to see.
+ */
+export const HISTORY_DETAIL_REQUIRED_SCOPES: Record<string, readonly string[]> = {
+  AGENT_FUNDING: ['transaction.view', 'ledger.view'],
+  AGENT_DEFUNDING: ['transaction.view', 'ledger.view'],
+};
+export function missingHistoryScopes(type: string, scopes: readonly string[]): string[] {
+  const required = ['transaction.view', ...(HISTORY_DETAIL_REQUIRED_SCOPES[type] ?? [])];
+  return [...new Set(required)].filter((scope) => !scopes.includes(scope));
+}
 type Row = {
   id: string;
   type: string;
@@ -74,6 +91,7 @@ export const TransactionHistoryScreen: React.FC<{
       key={JSON.stringify([sessionId, principal])}
       allowed={!!principal?.scopes.includes('transaction.view')}
       canViewLedger={!!principal?.scopes.includes('ledger.view')}
+      scopes={principal?.scopes ?? []}
       onOpenJournal={onOpenJournal}
     />
   );
@@ -81,10 +99,12 @@ export const TransactionHistoryScreen: React.FC<{
 function History({
   allowed,
   canViewLedger,
+  scopes,
   onOpenJournal,
 }: {
   allowed: boolean;
   canViewLedger: boolean;
+  scopes: readonly string[];
   onOpenJournal?: (journalId: string) => void;
 }) {
   const [draft, setDraft] = useState(empty);
@@ -145,6 +165,15 @@ function History({
     setDetail(null);
     setDetailError('');
     if (!key || !allowed) return;
+    // Arena 3 / B03: both reads are enforced before the detail read, not after rendering it.
+    // A target whose type needs `ledger.view` is refused here, so a principal holding only one of
+    // the two entitlements never sees the instruction's detail or a journal action.
+    const [type] = key.split('/');
+    const missing = missingHistoryScopes(type, scopes);
+    if (missing.length) {
+      setDetailError(`This funding instruction needs ${missing.join(' and ')} access to open.`);
+      return;
+    }
     let active = true;
     ApiClient.get<Row>(`${endpoint}/${key}`)
       .then((r) => {
@@ -157,7 +186,7 @@ function History({
     return () => {
       active = false;
     };
-  }, [key, allowed]);
+  }, [key, allowed, scopes]);
   const runExport = async () => {
     setExporting(true);
     setExportError('');
@@ -243,15 +272,15 @@ function History({
             <p>{exportError}</p>
             <p className="th-muted">
               No file was produced. The export covers every record matching the applied filters,
-              across all pages; if the result set is above the supported size, narrow the date
-              range or add a product, status or reference filter.
+              across all pages; if the result set is above the supported size, narrow the date range
+              or add a product, status or reference filter.
             </p>
           </div>
         )}
         <p className="th-muted" id="th-export-note">
-          Export CSV writes every record matching the applied filters — all pages, not just the
-          page on screen — using the same Lagos date boundaries and institution scope as the list.
-          Only CSV is supported.
+          Export CSV writes every record matching the applied filters — all pages, not just the page
+          on screen — using the same Lagos date boundaries and institution scope as the list. Only
+          CSV is supported.
         </p>
       </div>
       <p className="th-muted" role="note">

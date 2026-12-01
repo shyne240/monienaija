@@ -28,10 +28,11 @@ Filters (`type`, `status`, exact `reference`, Lagos `from`/`to`) are ANDed befor
 
 **Mixed-product query update:** [MIXED-VOLUME-PLANS.md](MIXED-VOLUME-PLANS.md) records 90,300 rows across all nine TYPEs / four institutions, three-sample before-and-after ANALYZE/BUFFERS plans for both real session scopes, and clean-head correctness checks at `7d2c0412494ebdfe6344cffd08cf29dc76484c17`. List-only projection avoids detail JSON work; residual full scans/top-N sorts and production-SLO limits are explicit. This supersedes the inbound-only volume-plan limitation below.
 
+**B03 Agent Funding return link:** [B03-AGENT-FUNDING-RETURN.md](B03-AGENT-FUNDING-RETURN.md) records the reproduced audit failure, the authoritative `direction`-derived source mapping, the both-reads enforcement and the real-Chromium round trip with evidence.
+
 **Latest journal navigation update:** [JOURNAL-NAVIGATION.md](JOURNAL-NAVIGATION.md) records the implemented Open journal action, PR23-owned Layout resolution and successful real-session wallet + Bank to Wallet round trips with Finance `8301fa2` on the explicitly resolved tree. Integration adoption and eventual-head rerun still required; merge held. The older diagnostic below is historical, not current forward-link status.
 
 Finance #25 combined real-session browser diagnostic: **BLOCKED**, with exact PR heads, tree provenance and fresh screenshots in [FINANCE25-ROUNDTRIP.md](FINANCE25-ROUNDTRIP.md). Wallet journal return and both-record denial checks pass, but missing History → journal navigation and Finance Bank to Wallet source mapping prevent the requested two-product round trip. Do not close that gate. The separate five-product browser acceptance is documented in [BROWSER-ACCEPTANCE.md](BROWSER-ACCEPTANCE.md).
-
 
 The follow-up volume test runs the full migration chain and real AppModule against an independently created disposable PostgreSQL cluster. All six local-role integration tests pass, including authentication of all 11 existing fixture accounts, unchanged hashes, institution isolation, direct/reference denial and immediate revocation. The local-role suite is HTTP-only. New Bank to Wallet identity browser evidence is recorded separately below. Prior Bank to Wallet browser evidence remains in `evidence/real-workforce-results.json`; the latest HTTP run is recorded separately in `evidence/real-workforce-http-results.json`.
 

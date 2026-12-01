@@ -380,6 +380,64 @@ describe('FinanceOperationsService journal detail & transaction link', () => {
     expect(journal.reversal.kind).toBe('NORMAL');
   });
 
+  /**
+   * Arena 3 / B03 — the Finance → History adapter's Agent Funding/Defunding mapping.
+   *
+   * The governed funding request row is the authoritative business transaction for a posted
+   * funding journal, in both directions, and only that row may be returned as the source.
+   */
+  it.each([
+    ['FUND', 'AGENT_FUNDING'],
+    ['DEFUND', 'AGENT_DEFUNDING'],
+  ])('maps a posted %s journal to its governed funding request UUID', async (direction, type) => {
+    const requestId = '3f9a1e7c-5555-4666-8777-888899990000';
+    let sourceSql = '';
+    const { service } = fixture({
+      scopes: { institutions: [INSTITUTION_A] },
+      handler: (sql) => {
+        if (sql.includes('FROM agent_funding_requests a')) {
+          sourceSql = sql;
+          return [
+            {
+              source_type: type,
+              id: requestId,
+              reference: `SYN-${direction}-1`,
+              status: 'EXECUTED',
+              linked_by: 'JOURNAL_ID',
+            },
+          ];
+        }
+        if (sql.includes('i.code AS institution_code')) return [journalRow()];
+        return [];
+      },
+    });
+    const journal = await service.getJournal(preparerA, JOURNAL_ID);
+    expect(journal.source).toMatchObject({
+      type,
+      id: requestId,
+      status: 'EXECUTED',
+      linkedBy: 'JOURNAL_ID',
+      navigable: true,
+    });
+    // The TYPE is derived from the stored direction inside SQL — never from the caller or a prefix.
+    expect(sourceSql).toContain("CASE a.direction WHEN 'DEFUND' THEN 'AGENT_DEFUNDING'");
+    expect(sourceSql).toContain('WHERE a.journal_id = $1');
+    // The approval ID and journal ID are never presented as the business key.
+    expect(journal.source?.id).not.toBe(JOURNAL_ID);
+  });
+
+  it('keeps an unposted funding request out of the journal source mapping', async () => {
+    const { service } = fixture({
+      scopes: { institutions: [INSTITUTION_A] },
+      handler: (sql) => {
+        if (sql.includes('i.code AS institution_code')) return [journalRow()];
+        return [];
+      },
+    });
+    // A rejected/unposted instruction has no journal, so no journal can resolve back to it.
+    expect((await service.getJournal(preparerA, JOURNAL_ID)).source).toBeNull();
+  });
+
   it('resolves Bank to Wallet from the durable bank-intake link, never the receipt id', async () => {
     const intakeId = '1c8c3340-ccec-41f5-882b-80a0c93a3a82';
     const receiptId = '4d4d4d4d-4444-4444-8444-444444444444';
