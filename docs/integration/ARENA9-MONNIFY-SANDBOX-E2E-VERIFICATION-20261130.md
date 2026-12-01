@@ -937,7 +937,8 @@ This is worth recording because the first attempt looked fine and was not.
 | run | SHA | outcome |
 | --- | --- | --- |
 | 46497191994 | `2a4ce64b` | **fail** — step 15, one assertion at spec line 532 |
-| 46525596264 | `aaa7b7b1` | **success** |
+| 46525596264 | `aaa7b7b1` | **success** — all eight jobs |
+| 46552115285 | `b87e8390` | **success** after one re-run: the *Admin Web* job failed once in a suite this commit does not touch (`apps/admin-web` unchanged, and `git diff aaa7b7b1 b87e8390` is the spec only), then passed on re-run and passed three times locally. The PostgreSQL job — including the browser acceptance — passed on the first attempt. |
 
 The failing assertion was `Number(after).toBe(Number(before) + 1)` with both sides `null`. The
 adapter-version helper read the evidence card with `Approved profile version\s*(\d+)`, but the card
