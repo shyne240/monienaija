@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T18:47:24.288Z",
+  "generatedAt": "2026-12-01T18:50:25.929Z",
   "branch": null,
   "database": "monienaija_t40",
   "origin": "http://127.0.0.1:4611",
@@ -37,19 +37,19 @@
     },
     {
       "check": "A SYNTHETIC test lifetime is approved by a maker/checker pair",
-      "detail": "Test period 7776000s (90 days) approved by ea53867a-9d13-483b-be93-6a0bdf918759, not the proposer d61021c4-4687-4e17-85bd-a29988824863. Clearly synthetic — the real validity period remains an owner decision.",
+      "detail": "Test period 7776000s (90 days) approved by 3df5680a-ab7c-4d4f-b232-4d6e90fa04d5, not the proposer c87bf1f5-a99f-453c-b014-370a0f4533c7. Clearly synthetic — the real validity period remains an owner decision.",
       "status": "PASS",
       "data": {
         "lifetimeSeconds": 7776000,
-        "policyId": "f7e3c391-bf9c-481c-a4aa-4171b0c8f150",
-        "approvalId": "62dd505a-1204-4355-9f8f-ea5319e75ba4",
-        "proposedBy": "d61021c4-4687-4e17-85bd-a29988824863",
-        "approvedBy": "ea53867a-9d13-483b-be93-6a0bdf918759"
+        "policyId": "e4c5f843-9d0c-4ca2-acbd-8dad37c4d406",
+        "approvalId": "838a1c1c-708d-46cd-8719-5bd92e6d3cf0",
+        "proposedBy": "c87bf1f5-a99f-453c-b014-370a0f4533c7",
+        "approvedBy": "3df5680a-ab7c-4d4f-b232-4d6e90fa04d5"
       }
     },
     {
       "check": "Authorised staff record current verified address evidence",
-      "detail": "Panel: \"Provider answer recorded: VERIFIED, valid until 2027-03-01 18:46.\" | Summary: \"Address evidence: verified (2026-12-01 18:46). Valid until 2027-03-01 18:46. A second reviewer who is not the submitter must approve the Tier 3 upgrade.\"",
+      "detail": "Panel: \"Provider answer recorded: VERIFIED, valid until 2027-03-01 18:49.\" | Summary: \"Address evidence: verified (2026-12-01 18:49). Valid until 2027-03-01 18:49. A second reviewer who is not the submitter must approve the Tier 3 upgrade.\"",
       "status": "PASS"
     },
     {
@@ -64,7 +64,7 @@
     },
     {
       "check": "The saved result is correct after reopening the case in a second authorized session",
-      "detail": "The approver's browser was closed; compliance@monienaija.local signed in fresh and found the customer by business reference. Lifetime \"Approved evidence lifetime 90 days\", evidence \"Address evidence: verified (2026-12-01 18:46). Valid until 2027-03-01 18:46. A second reviewer who is not the submitter must approve the Tier 3 upgrade.\", request \"2026-12-01 18:46 https://idp.example.com:local-admin-credential:99f6b2206f352b41848e28c6297a9ede APPROVED https://idp.example.com:local-admin-credential:b4729569b2fe18d5b01aa8c1a5035123 APPROVED —\", customer LEVEL_3.",
+      "detail": "The approver's browser was closed; compliance@monienaija.local signed in fresh and found the customer by business reference. Lifetime \"Approved evidence lifetime 90 days\", evidence \"Address evidence: verified (2026-12-01 18:49). Valid until 2027-03-01 18:49. A second reviewer who is not the submitter must approve the Tier 3 upgrade.\", request \"2026-12-01 18:49 https://idp.example.com:local-admin-credential:99f6b2206f352b41848e28c6297a9ede APPROVED https://idp.example.com:local-admin-credential:b4729569b2fe18d5b01aa8c1a5035123 APPROVED —\", customer LEVEL_3.",
       "status": "PASS"
     },
     {
@@ -74,27 +74,27 @@
     },
     {
       "check": "A PENDING provider answer is recorded but cannot promote",
-      "detail": "Summary: \"Address evidence: awaiting the provider's answer (2026-12-01 18:46). The provider has not confirmed the address yet. A reviewer should re-check before requesting the upgrade.\" | stored REVIEW with no expiry | upgrade refused 409: \"No current verified address evidence supports a Tier 3 upgrade for this customer\"",
+      "detail": "Summary: \"Address evidence: awaiting the provider's answer (2026-12-01 18:47). The provider has not confirmed the address yet. A reviewer should re-check before requesting the upgrade.\" | stored REVIEW with no expiry | upgrade refused 409: \"No current verified address evidence supports a Tier 3 upgrade for this customer\"",
       "status": "PASS"
     },
     {
       "check": "An UNKNOWN provider answer is recorded but cannot promote",
-      "detail": "Summary: \"Address evidence: awaiting the provider's answer (2026-12-01 18:46). The provider has not confirmed the address yet. A reviewer should re-check before requesting the upgrade.\" | stored UNKNOWN with no expiry | upgrade refused 409: \"No current verified address evidence supports a Tier 3 upgrade for this customer\"",
+      "detail": "Summary: \"Address evidence: awaiting the provider's answer (2026-12-01 18:50). The provider has not confirmed the address yet. A reviewer should re-check before requesting the upgrade.\" | stored UNKNOWN with no expiry | upgrade refused 409: \"No current verified address evidence supports a Tier 3 upgrade for this customer\"",
       "status": "PASS"
     },
     {
       "check": "Expired address evidence is reported and cannot promote",
-      "detail": "Summary: \"Address evidence: expired on 2026-11-29 18:47. A reviewer must collect current address evidence before the Tier 3 upgrade can be approved.\" | refused 409: \"No current verified address evidence supports a Tier 3 upgrade for this customer\" | customer stayed LEVEL_2.",
+      "detail": "Summary: \"Address evidence: expired on 2026-11-29 18:50. A reviewer must collect current address evidence before the Tier 3 upgrade can be approved.\" | refused 409: \"No current verified address evidence supports a Tier 3 upgrade for this customer\" | customer stayed LEVEL_2.",
       "status": "PASS"
     },
     {
       "check": "Superseded evidence cannot promote, and staff see the governing answer",
-      "detail": "Summary: \"Address evidence: awaiting the provider's answer (2026-12-01 18:47). The provider has not confirmed the address yet. A reviewer should re-check before requesting the upgrade.\" | refused 409: \"No current verified address evidence supports a Tier 3 upgrade for this customer\"",
+      "detail": "Summary: \"Address evidence: awaiting the provider's answer (2026-12-01 18:50). The provider has not confirmed the address yet. A reviewer should re-check before requesting the upgrade.\" | refused 409: \"No current verified address evidence supports a Tier 3 upgrade for this customer\"",
       "status": "PASS"
     },
     {
       "check": "Complete evidence cannot promote past an incomplete commercial configuration",
-      "detail": "Panel said \"Address evidence: none recorded for this customer. A reviewer should submit an address verification, then request the Tier 3 upgrade.\" | provider answer \"Provider answer recorded: VERIFIED, valid until 2027-03-01 18:47.\" | upgrade requested and approved, customer LEVEL_3, but financial access is still refused: \"Customer commercial configuration requires review before financial access\"",
+      "detail": "Panel said \"Address evidence: none recorded for this customer. A reviewer should submit an address verification, then request the Tier 3 upgrade.\" | provider answer \"Provider answer recorded: VERIFIED, valid until 2027-03-01 18:50.\" | upgrade requested and approved, customer LEVEL_3, but financial access is still refused: \"Customer commercial configuration requires review before financial access\"",
       "status": "PASS"
     }
   ]
