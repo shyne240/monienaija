@@ -85,6 +85,34 @@ Product changes made for it:
 
 ## Where this stands
 
+`cf888519` is pushed and clean; PR **#64** is **draft, unmerged**, base `arena/5-main-web-integration`.
+CI: 7/8 jobs pass. `Backend (real PostgreSQL integration)` for run `46702871149` has been
+`in_progress` for ~2 hours with no new step — it looks stalled at "Run the real-PostgreSQL
+integration suites", not failing. Treat it as a CI blocker to report, not a code failure; the same
+suites were run green locally (see below).
+
+Verified locally at this revision:
+- `arena12-tier3-*` + `kyc-fixture-contract` + `tier2-tier3-ceiling-coverage`: **26/26**.
+- Whole migration family on the merged base (181 identities): **70/70**; `production-readiness` 8/8.
+- Real Chromium: **13/13**, twice consecutively. jsdom: 15/15.
+- Root and admin-web `tsc`, prettier, eslint: clean.
+
+## Exact next unfinished step
+
+Two acceptance details the owner asked for are not yet covered by the Chromium run:
+
+1. **Find by NAME as well as business reference.** The run searches `a12-t3-positive` only; add a
+   pass that types the customer's display name (`Arena 12 Tier 3`) and confirms the same case opens.
+2. **Reopen with a SECOND authorized session.** The current reopen reuses the approver's browser
+   context (reload + fresh navigation). Close that context, sign in as a *different* authorised
+   principal in a brand-new context, find the customer again, and confirm the lifetime, evidence,
+   request and `LEVEL_3` all persist.
+
+After that: re-run the Chromium walkthrough twice (reproducibility), `tsc`/prettier, commit, push,
+and let the same PR's CI cover it. No second PR. Script-only change — no bundle rebuild needed.
+
+## Where this stands
+
 Pushed `3783b168`; PR **#64** is updated, **draft**, **unmerged**, base `arena/5-main-web-integration`.
 CI: 7 of 8 jobs pass; `Backend (real PostgreSQL integration)` was still running when the turn ended
 (it also runs the repo's own Chromium/PostgreSQL acceptance steps).
