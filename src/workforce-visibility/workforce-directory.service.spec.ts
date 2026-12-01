@@ -1,5 +1,6 @@
 import type { DataSource } from 'typeorm';
 
+import type { ProtectedAuthorityService } from '../authorization/protected-authority.service';
 import { WorkforceDirectoryService } from './workforce-directory.service';
 
 function dataSourceWith(responses: unknown[][]): DataSource {
@@ -14,6 +15,8 @@ const NOW = new Date();
 describe('ARENA 4 workforce directory', () => {
   it('derives account status and never reports an absent assignment as platform reach', async () => {
     const dataSource = dataSourceWith([
+      // session principal ids
+      [{ principal_id: 'admin-1' }, { principal_id: 'idle-1' }],
       // candidates
       [{ principal_id: 'admin-1' }, { principal_id: 'finance-1' }, { principal_id: 'idle-1' }],
       // assignments
@@ -106,6 +109,8 @@ describe('ARENA 4 workforce directory', () => {
 
   it('filters by derived status and paginates deterministically', async () => {
     const dataSource = dataSourceWith([
+      // session principal ids
+      [],
       [{ principal_id: 'a' }, { principal_id: 'b' }],
       [
         {
@@ -130,6 +135,48 @@ describe('ARENA 4 workforce directory', () => {
     expect(page.total).toBe(1);
     expect(page.data).toHaveLength(1);
     expect(page.hasNextPage).toBe(false);
+  });
+
+  it('routes only narrow session-metadata queries through ProtectedAuthorityService', async () => {
+    const runtimeQueries: string[] = [];
+    const authorityQueries: string[] = [];
+    const runtimeResponses: unknown[][] = [
+      [{ principal_id: 'sup-1' }],
+      [],
+      [],
+      [{ id: 'sup-1', username: 'ada.support', status: 'ACTIVE' }],
+      [],
+    ];
+    const authorityResponses: unknown[][] = [
+      [{ principal_id: 'sup-1' }],
+      [{ principal_id: 'sup-1', status: 'ACTIVE', last_seen_at: NOW }],
+    ];
+    const runtimeDs = {
+      query: jest.fn((sql: string) => {
+        runtimeQueries.push(sql);
+        return Promise.resolve(runtimeResponses.shift() ?? []);
+      }),
+    } as unknown as DataSource;
+    const authorityDs = {
+      query: jest.fn((sql: string) => {
+        authorityQueries.push(sql);
+        return Promise.resolve(authorityResponses.shift() ?? []);
+      }),
+    } as unknown as DataSource;
+
+    const service = new WorkforceDirectoryService(runtimeDs, {
+      dataSource: authorityDs,
+    } as unknown as ProtectedAuthorityService);
+
+    const page = await service.list({ page: 1, limit: 20, search: 'ada' });
+    expect(page.data).toHaveLength(1);
+    expect(page.data[0]?.displayName).toBe('ada.support');
+    expect(runtimeQueries.every((sql) => !sql.includes('a2_workforce_sessions'))).toBe(true);
+    expect(authorityQueries).toHaveLength(2);
+    for (const sql of authorityQueries) {
+      expect(sql).toContain('a2_workforce_sessions');
+      expect(sql).not.toMatch(/token_hash|assertion_evidence|revoke_reason|\bsubject\b|\bissuer\b/);
+    }
   });
 
   it('rejects invalid filters before querying', async () => {
@@ -230,5 +277,45 @@ describe('ARENA 4 workforce directory', () => {
   it('throws not found for an unknown principal', async () => {
     const service = new WorkforceDirectoryService(dataSourceWith([[]]));
     await expect(service.detail('missing')).rejects.toThrow('Workforce principal not found');
+  });
+
+  it('returns empty list and hides foreign detail when caller lacks institution.attribution.view and has no active institution scope', async () => {
+    const dataSource = dataSourceWith([[], []]);
+    const service = new WorkforceDirectoryService(dataSource);
+    const scopedCaller = { principalId: 'scoped-admin', scopes: ['workforce.role.view'] };
+
+    const page = await service.list({ page: 1, limit: 20 }, scopedCaller);
+    expect(page.total).toBe(0);
+    expect(page.data).toEqual([]);
+
+    await expect(service.detail('foreign-principal', scopedCaller)).rejects.toThrow(
+      'Workforce principal not found',
+    );
+  });
+
+  it('denies direct detail access to a foreign principal outside the caller active institutions', async () => {
+    const instA = '11111111-1111-4111-8111-111111111111';
+    const instB = '22222222-2222-4222-8222-222222222222';
+    const dataSource = dataSourceWith([
+      // caller active institutions
+      [{ institution_id: instA }],
+      // EXISTS check for foreign target returns false
+      [{ allowed: false }],
+    ]);
+    const service = new WorkforceDirectoryService(dataSource);
+    const scopedCaller = { principalId: 'scoped-admin', scopes: ['workforce.role.view'] };
+
+    await expect(service.detail('foreign-principal', scopedCaller)).rejects.toThrow(
+      'Workforce principal not found',
+    );
+
+    const listDs = dataSourceWith([
+      // caller active institutions
+      [{ institution_id: instA }],
+    ]);
+    const listService = new WorkforceDirectoryService(listDs);
+    await expect(
+      listService.list({ institutionId: instB, page: 1, limit: 20 }, scopedCaller),
+    ).rejects.toThrow('Institution not found');
   });
 });

@@ -1,0 +1,81 @@
+{
+  "mission": "ARENA 4 — B01 Workforce Directory",
+  "generatedAt": "2026-12-01T14:57:34.897Z",
+  "database": "monienaija_b01_browser",
+  "runtimeRole": "mn_b01_brw_runtime",
+  "authorityRole": "mn_b01_brw_authority",
+  "browserVersion": "153.0.8010.0",
+  "checks": [
+    {
+      "id": "DB-RUNTIME-SESSION-DENIED",
+      "ok": true,
+      "detail": "mn_b01_brw_runtime denied direct SELECT on a2_workforce_sessions"
+    },
+    {
+      "id": "SIDEBAR-OPEN-AND-200",
+      "ok": true,
+      "detail": "status=200 adaVisible=true"
+    },
+    {
+      "id": "PAGINATION",
+      "ok": true,
+      "detail": "limit5=200 page2=200 page1=200"
+    },
+    {
+      "id": "STATE-SEARCH-NO-MATCHES",
+      "ok": true,
+      "detail": "Distinct search-with-no-matches state rendered"
+    },
+    {
+      "id": "SEARCH-BY-NAME-AND-INSPECT",
+      "ok": true,
+      "detail": "search=200 detail=200 redacted=true"
+    },
+    {
+      "id": "HANDOFF-TO-ROLE-GOVERNANCE",
+      "ok": true,
+      "detail": "card=\"ada.okafor@monienaija.local · ACTIVE\" prefilled=true"
+    },
+    {
+      "id": "SIMULATED-STATE-FAILED-READ-AND-RETRY",
+      "ok": true,
+      "detail": "Simulated 500 read error via page.route rendered distinctly and Retry recovered live"
+    },
+    {
+      "id": "SIMULATED-STATE-EMPTY-DIRECTORY",
+      "ok": true,
+      "detail": "Simulated empty directory via page.route rendered distinctly from no-matches and error"
+    },
+    {
+      "id": "SCOPED-FOREIGN-RECORD-404",
+      "ok": true,
+      "detail": "foreignHidden=true directDetail=404 foreignFilter=404"
+    },
+    {
+      "id": "LIVE-SCOPE-REVOCATION-NON-EXPOSURE",
+      "ok": true,
+      "detail": "revoke=200 handoff404=404 detail404=404 cleared=true dirExcludes=true"
+    },
+    {
+      "id": "FORBIDDEN-OPERATIONS-403",
+      "ok": true,
+      "detail": "navVisible=false apiStatus=403"
+    },
+    {
+      "id": "REVOKED-SESSION-401",
+      "ok": true,
+      "detail": "revokedStatus=401 returnedToLogin=true"
+    },
+    {
+      "id": "NO-SENSITIVE-SESSION-FIELDS",
+      "ok": true,
+      "detail": "responses=24 leaked=false pageErrors=0"
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "passed": true
+}

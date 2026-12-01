@@ -82,6 +82,11 @@
 .a4-ops__muted {
   color: #64748b;
   font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.a4-ops__staff-cell {
+  max-width: 260px;
+  overflow-wrap: anywhere;
 }
 
 .a4-ops__trace {
@@ -121,4 +126,31 @@
   text-transform: uppercase;
   color: #5a6b80;
   padding: 0 4px;
+}
+
+.a4-ops__empty {
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+  padding: 20px 18px;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.a4-ops__empty strong {
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.a4-ops__pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+.a4-ops__pagination-actions {
+  display: flex;
+  gap: 8px;
 }

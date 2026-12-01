@@ -156,6 +156,7 @@ export interface NotificationDeliveryDetail {
 export interface WorkforceDirectoryPage {
   data: Array<{
     principalId: string;
+    displayName?: string;
     principalType: string;
     accountStatus: string;
     roles: Array<{ roleKey: string; status: string; readOnly: boolean }>;
@@ -179,11 +180,13 @@ export interface WorkforceDirectoryPage {
   page: number;
   limit: number;
   totalPages: number;
+  hasNextPage?: boolean;
   accessMode: 'READ_ONLY';
 }
 
 export interface WorkforcePrincipalDetail {
   principalId: string;
+  displayName?: string;
   principalType: string;
   accountStatus: string;
   roles: Array<{
