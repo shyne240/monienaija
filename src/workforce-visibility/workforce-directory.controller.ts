@@ -39,21 +39,24 @@ export class WorkforceDirectoryController {
     @Query('limit') limit?: string,
   ) {
     await this.authorize(req);
-    return this.directory.list({
-      ...(search ? { search } : {}),
-      ...(roleKey ? { roleKey } : {}),
-      ...(institutionId ? { institutionId } : {}),
-      ...(principalType ? { principalType: principalType as 'WORKFORCE' | 'SUPPORT' } : {}),
-      ...(status ? { status: status as WorkforceAccountStatus } : {}),
-      page: page ? Number(page) : 1,
-      limit: limit ? Number(limit) : 20,
-    });
+    return this.directory.list(
+      {
+        ...(search ? { search } : {}),
+        ...(roleKey ? { roleKey } : {}),
+        ...(institutionId ? { institutionId } : {}),
+        ...(principalType ? { principalType: principalType as 'WORKFORCE' | 'SUPPORT' } : {}),
+        ...(status ? { status: status as WorkforceAccountStatus } : {}),
+        page: page ? Number(page) : 1,
+        limit: limit ? Number(limit) : 20,
+      },
+      req.authorizationPrincipal,
+    );
   }
 
   @Get('directory/:principalId')
   async detail(@Req() req: AuthenticatedRequest, @Param('principalId') principalId: string) {
     await this.authorize(req);
-    return this.directory.detail(principalId);
+    return this.directory.detail(principalId, req.authorizationPrincipal);
   }
 
   private authorize(req: AuthenticatedRequest): Promise<string> {

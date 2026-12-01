@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Alert, Button, Field, PageHeader } from '../../design-system/primitives';
 import {
@@ -27,7 +27,7 @@ import './arena4-operations.css';
 const DIRECTORY_COLUMNS: StructuredColumn[] = [
   {
     key: 'principalId',
-    label: 'Staff / Principal',
+    label: 'Staff member',
     render: (value, row) => {
       const principalId = typeof value === 'string' ? value : '';
       const displayName =
@@ -36,9 +36,8 @@ const DIRECTORY_COLUMNS: StructuredColumn[] = [
           : principalId;
       if (!displayName || displayName === principalId) return principalId || '—';
       return (
-        <div>
+        <div className="a4-ops__staff-cell" title={principalId}>
           <strong>{displayName}</strong>
-          <div className="a4-ops__muted">{principalId}</div>
         </div>
       );
     },
@@ -123,27 +122,59 @@ const WorkforceDirectoryWorkspace: React.FC<{
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [detailError, setDetailError] = useState('');
+  const openDetailIdRef = useRef<string | null>(null);
+  const appliedRef = useRef(applied);
+  appliedRef.current = applied;
+  openDetailIdRef.current = detail?.principalId ?? null;
 
-  const load = useCallback(async (criteria: typeof applied) => {
-    setLoading(true);
-    setError('');
-    try {
-      setPage(
-        await Arena4OperationsApi.workforceDirectory({
+  const scopeRevokedMessage =
+    'This staff record is no longer visible in your directory scope. Their institution assignment or yours may have changed. Refresh the directory to view staff in your scope, or ask a platform administrator to review institution assignments.';
+
+  const load = useCallback(
+    async (criteria: typeof applied, options?: { preserveDetailError?: boolean }) => {
+      setLoading(true);
+      setError('');
+      if (!options?.preserveDetailError) {
+        setDetailError('');
+      }
+      try {
+        const nextPage = await Arena4OperationsApi.workforceDirectory({
           search: criteria.search,
           roleKey: criteria.roleKey,
           status: criteria.status,
           page: criteria.page,
           limit: criteria.limit,
-        }),
-      );
-    } catch (loadError) {
-      setPage(null);
-      setError(describeHttpError(loadError, 'The workforce directory could not be loaded.'));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+        });
+        setPage(nextPage);
+
+        const openPrincipalId = openDetailIdRef.current;
+        if (openPrincipalId) {
+          try {
+            const freshDetail = await Arena4OperationsApi.workforcePrincipal(openPrincipalId);
+            setDetail(freshDetail);
+          } catch (refreshDetailError) {
+            setDetail(null);
+            const statusCode = (refreshDetailError as { status?: number } | null)?.status;
+            setDetailError(
+              statusCode === 404
+                ? scopeRevokedMessage
+                : describeHttpError(
+                    refreshDetailError,
+                    'Staff details could not be refreshed. Refresh or select a staff member again.',
+                  ),
+            );
+          }
+        }
+      } catch (loadError) {
+        setPage(null);
+        setDetail(null);
+        setError(describeHttpError(loadError, 'The workforce directory could not be loaded.'));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     void load(applied);
@@ -157,7 +188,13 @@ const WorkforceDirectoryWorkspace: React.FC<{
       setDetail(await Arena4OperationsApi.workforcePrincipal(principalId));
     } catch (detailFailure) {
       setDetail(null);
-      setDetailError(describeHttpError(detailFailure, 'Principal detail could not be loaded.'));
+      const statusCode = (detailFailure as { status?: number } | null)?.status;
+      if (statusCode === 404) {
+        setDetailError(scopeRevokedMessage);
+        void load(appliedRef.current, { preserveDetailError: true });
+      } else {
+        setDetailError(describeHttpError(detailFailure, 'Principal detail could not be loaded.'));
+      }
     }
   };
 
@@ -199,13 +236,13 @@ const WorkforceDirectoryWorkspace: React.FC<{
         <Field
           label="Search staff member"
           htmlFor="a4-workforce-search"
-          hint="Matches staff name, email, username, or principal id."
+          hint="Search by staff name, email, or username — no need to copy an ID."
         >
           <input
             id="a4-workforce-search"
             type="search"
             value={search}
-            placeholder="e.g. ada, super-admin, support"
+            placeholder="e.g. ada.okafor, tunde"
             onChange={(event) => setSearch(event.target.value)}
           />
         </Field>
@@ -248,6 +285,15 @@ const WorkforceDirectoryWorkspace: React.FC<{
         <Button type="submit" variant="primary" disabled={loading}>
           Apply filters
         </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={loading}
+          data-testid="a4-workforce-refresh"
+          onClick={() => void load(applied)}
+        >
+          Refresh
+        </Button>
         {hasActiveFilters ? (
           <Button type="button" variant="secondary" disabled={loading} onClick={clearFilters}>
             Clear filters
@@ -261,6 +307,9 @@ const WorkforceDirectoryWorkspace: React.FC<{
         <Alert tone="danger" title="Unable to load the workforce directory">
           <div data-testid="a4-workforce-read-error">
             <p>{error}</p>
+            <p className="a4-ops__muted">
+              Check your connection or sign in again if your session expired, then retry.
+            </p>
             <Button type="button" variant="secondary" onClick={() => void load(applied)}>
               Retry
             </Button>
@@ -270,18 +319,25 @@ const WorkforceDirectoryWorkspace: React.FC<{
 
       {!loading && !error && page && page.total === 0 && !hasActiveFilters ? (
         <div className="a4-ops__empty" role="status" data-testid="a4-workforce-empty-directory">
-          <strong>Workforce directory is empty</strong>
+          <strong>No staff records visible in your scope</strong>
           <p className="a4-ops__muted">
-            No workforce principals, role assignments, or active sessions are currently recorded.
+            No staff members are currently visible in your directory scope. If your institution
+            assignment has not been granted or was recently revoked, ask a platform administrator to
+            assign or restore your institution scope, then refresh this page.
           </p>
+          <Button type="button" variant="secondary" onClick={() => void load(applied)}>
+            Refresh
+          </Button>
         </div>
       ) : null}
 
       {!loading && !error && page && page.total === 0 && hasActiveFilters ? (
         <div className="a4-ops__empty" role="status" data-testid="a4-workforce-no-matches">
-          <strong>No matching workforce principals</strong>
+          <strong>No matching staff members</strong>
           <p className="a4-ops__muted">
-            No workforce principals match the current search or filter criteria.
+            No staff members in your scope match the current search or filter criteria. Clear your
+            filters to view everyone in your scope, or ask a platform administrator if you expected
+            staff from another institution.
           </p>
           <Button type="button" variant="secondary" onClick={clearFilters}>
             Clear filters
@@ -331,8 +387,13 @@ const WorkforceDirectoryWorkspace: React.FC<{
       ) : null}
 
       {detailError ? (
-        <Alert tone="danger" title="Principal detail unavailable">
-          {detailError}
+        <Alert tone="danger" title="Staff record unavailable">
+          <div data-testid="a4-workforce-detail-error">
+            <p>{detailError}</p>
+            <Button type="button" variant="secondary" onClick={() => void load(applied)}>
+              Refresh directory
+            </Button>
+          </div>
         </Alert>
       ) : null}
 
@@ -340,12 +401,19 @@ const WorkforceDirectoryWorkspace: React.FC<{
         <section className="a4-ops__detail" aria-label="Workforce principal detail">
           <h3>
             {detail.displayName && detail.displayName !== detail.principalId
-              ? `${detail.displayName} (${detail.principalId})`
+              ? detail.displayName
               : detail.principalId}{' '}
             <span className="a4-ops__pill">{detail.accountStatus}</span>
           </h3>
-          {canGovern && onGovernAccess ? (
-            <p>
+          {detail.displayName && detail.displayName !== detail.principalId ? (
+            <p className="a4-ops__muted">
+              System identifier: <code>{detail.principalId}</code>
+            </p>
+          ) : null}
+          <div
+            style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}
+          >
+            {canGovern && onGovernAccess ? (
               <Button
                 variant="primary"
                 onClick={() => onGovernAccess(detail.principalId)}
@@ -353,14 +421,23 @@ const WorkforceDirectoryWorkspace: React.FC<{
               >
                 Govern access changes
               </Button>
-            </p>
-          ) : (
+            ) : null}
+            <Button
+              type="button"
+              variant="secondary"
+              data-testid="a4-workforce-refresh-detail"
+              onClick={() => void openDetail({ principalId: detail.principalId })}
+            >
+              Refresh details
+            </Button>
+          </div>
+          {!canGovern || !onGovernAccess ? (
             <p className="a4-ops__muted">
               Viewing only: changing access requires a role-assignment function
               (workforce.role.assign, workforce.role.assign_operational, workforce.role.revoke or
               workforce.role.revoke_operational) plus the authorized initiator role.
             </p>
-          )}
+          ) : null}
           <div className="a4-ops__grid">
             <div className="a4-ops__card">
               <h3>Roles</h3>

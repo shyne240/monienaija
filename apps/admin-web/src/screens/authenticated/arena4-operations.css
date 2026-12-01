@@ -82,6 +82,11 @@
 .a4-ops__muted {
   color: #64748b;
   font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.a4-ops__staff-cell {
+  max-width: 260px;
+  overflow-wrap: anywhere;
 }
 
 .a4-ops__trace {

@@ -307,3 +307,45 @@ test('displays staff displayName and supports pagination', async () => {
     'page 2 of 2',
   );
 });
+
+test('clears open detail and explains next steps when scope is revoked (404)', async () => {
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path.startsWith('/internal/workforce/directory?')) return Promise.resolve(directory);
+    if (path === '/internal/workforce/directory/workforce-principal-a') {
+      return Promise.resolve({
+        ...detail,
+        displayName: 'ada.okafor@monienaija.local',
+      });
+    }
+    return Promise.reject(new Error(`unexpected ${path}`));
+  });
+
+  render(<WorkforceDirectoryScreen />);
+  await screen.findByText('workforce-principal-a');
+  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+  expect(await screen.findByText('ada.okafor@monienaija.local')).toBeTruthy();
+
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path.startsWith('/internal/workforce/directory?')) {
+      return Promise.resolve({
+        data: [],
+        total: 0,
+        page: 1,
+        limit: 20,
+        totalPages: 0,
+        hasNextPage: false,
+        accessMode: 'READ_ONLY',
+      });
+    }
+    if (path === '/internal/workforce/directory/workforce-principal-a') {
+      return Promise.reject({ status: 404, message: 'Not Found' });
+    }
+    return Promise.reject(new Error(`unexpected ${path}`));
+  });
+
+  fireEvent.click(screen.getByTestId('a4-workforce-refresh'));
+  const detailErr = await screen.findByTestId('a4-workforce-detail-error');
+  expect(detailErr.textContent).toContain('no longer visible in your directory scope');
+  expect(screen.queryByText('Effective permissions (2)')).toBeNull();
+  expect(screen.getByTestId('a4-workforce-empty-directory')).toBeTruthy();
+});

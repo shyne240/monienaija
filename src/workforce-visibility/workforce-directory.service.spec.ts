@@ -278,4 +278,44 @@ describe('ARENA 4 workforce directory', () => {
     const service = new WorkforceDirectoryService(dataSourceWith([[]]));
     await expect(service.detail('missing')).rejects.toThrow('Workforce principal not found');
   });
+
+  it('returns empty list and hides foreign detail when caller lacks institution.attribution.view and has no active institution scope', async () => {
+    const dataSource = dataSourceWith([[], []]);
+    const service = new WorkforceDirectoryService(dataSource);
+    const scopedCaller = { principalId: 'scoped-admin', scopes: ['workforce.role.view'] };
+
+    const page = await service.list({ page: 1, limit: 20 }, scopedCaller);
+    expect(page.total).toBe(0);
+    expect(page.data).toEqual([]);
+
+    await expect(service.detail('foreign-principal', scopedCaller)).rejects.toThrow(
+      'Workforce principal not found',
+    );
+  });
+
+  it('denies direct detail access to a foreign principal outside the caller active institutions', async () => {
+    const instA = '11111111-1111-4111-8111-111111111111';
+    const instB = '22222222-2222-4222-8222-222222222222';
+    const dataSource = dataSourceWith([
+      // caller active institutions
+      [{ institution_id: instA }],
+      // EXISTS check for foreign target returns false
+      [{ allowed: false }],
+    ]);
+    const service = new WorkforceDirectoryService(dataSource);
+    const scopedCaller = { principalId: 'scoped-admin', scopes: ['workforce.role.view'] };
+
+    await expect(service.detail('foreign-principal', scopedCaller)).rejects.toThrow(
+      'Workforce principal not found',
+    );
+
+    const listDs = dataSourceWith([
+      // caller active institutions
+      [{ institution_id: instA }],
+    ]);
+    const listService = new WorkforceDirectoryService(listDs);
+    await expect(
+      listService.list({ institutionId: instB, page: 1, limit: 20 }, scopedCaller),
+    ).rejects.toThrow('Institution not found');
+  });
 });

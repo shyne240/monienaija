@@ -1,6 +1,6 @@
 {
   "mission": "ARENA 4 — B01 Workforce Directory",
-  "generatedAt": "2026-12-01T13:59:49.770Z",
+  "generatedAt": "2026-12-01T14:57:34.897Z",
   "database": "monienaija_b01_browser",
   "runtimeRole": "mn_b01_brw_runtime",
   "authorityRole": "mn_b01_brw_authority",
@@ -34,17 +34,27 @@
     {
       "id": "HANDOFF-TO-ROLE-GOVERNANCE",
       "ok": true,
-      "detail": "card=\"Verified target · ada.okafor@monienaija.local · ACTIVE\" prefilled=true"
+      "detail": "card=\"ada.okafor@monienaija.local · ACTIVE\" prefilled=true"
     },
     {
-      "id": "STATE-FAILED-READ-AND-RETRY",
+      "id": "SIMULATED-STATE-FAILED-READ-AND-RETRY",
       "ok": true,
-      "detail": "Failed read rendered distinctly and Retry recovered"
+      "detail": "Simulated 500 read error via page.route rendered distinctly and Retry recovered live"
     },
     {
-      "id": "STATE-EMPTY-DIRECTORY",
+      "id": "SIMULATED-STATE-EMPTY-DIRECTORY",
       "ok": true,
-      "detail": "Empty directory rendered distinctly from no-matches and error"
+      "detail": "Simulated empty directory via page.route rendered distinctly from no-matches and error"
+    },
+    {
+      "id": "SCOPED-FOREIGN-RECORD-404",
+      "ok": true,
+      "detail": "foreignHidden=true directDetail=404 foreignFilter=404"
+    },
+    {
+      "id": "LIVE-SCOPE-REVOCATION-NON-EXPOSURE",
+      "ok": true,
+      "detail": "revoke=200 handoff404=404 detail404=404 cleared=true dirExcludes=true"
     },
     {
       "id": "FORBIDDEN-OPERATIONS-403",
@@ -59,7 +69,7 @@
     {
       "id": "NO-SENSITIVE-SESSION-FIELDS",
       "ok": true,
-      "detail": "responses=13 leaked=false pageErrors=0"
+      "detail": "responses=24 leaked=false pageErrors=0"
     }
   ],
   "pageErrors": [],

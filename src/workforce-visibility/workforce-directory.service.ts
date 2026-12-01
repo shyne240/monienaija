@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
+import type { AuthorizationPrincipal } from '../authorization/authorization.types';
 import { ProtectedAuthorityService } from '../authorization/protected-authority.service';
 
 /**
@@ -183,7 +184,30 @@ export class WorkforceDirectoryService {
     return this.protectedAuthority?.dataSource ?? this.dataSource;
   }
 
-  async list(query: WorkforceDirectoryQuery): Promise<WorkforceDirectoryPage> {
+  /**
+   * Resolves request-time institution scope from `workforce_institution_assignments`.
+   * Platform-wide access requires the explicit `institution.attribution.view` catalogue function;
+   * everyone else is restricted to staff sharing an ACTIVE institution assignment, evaluated on
+   * every request so revocations take effect immediately for active sessions.
+   */
+  private async resolveCallerInstitutionScope(
+    caller?: Pick<AuthorizationPrincipal, 'principalId' | 'scopes'>,
+  ): Promise<string[] | null> {
+    if (!caller || caller.scopes.includes('institution.attribution.view')) {
+      return null;
+    }
+    const rows = await this.dataSource.query<Array<{ institution_id: string }>>(
+      `SELECT institution_id FROM workforce_institution_assignments
+        WHERE principal_id = $1 AND status = 'ACTIVE'`,
+      [caller.principalId],
+    );
+    return rows.map((row) => row.institution_id);
+  }
+
+  async list(
+    query: WorkforceDirectoryQuery,
+    caller?: Pick<AuthorizationPrincipal, 'principalId' | 'scopes'>,
+  ): Promise<WorkforceDirectoryPage> {
     if (query.roleKey && !ROLE_KEY_PATTERN.test(query.roleKey)) {
       throw new BadRequestException('roleKey must be an upper-case role key');
     }
@@ -197,6 +221,32 @@ export class WorkforceDirectoryService {
       throw new BadRequestException('principalType must be WORKFORCE or SUPPORT');
     }
 
+    const limit = Math.min(Math.max(Math.trunc(query.limit) || 20, 1), 50);
+    const page = Math.max(Math.trunc(query.page) || 1, 1);
+
+    const allowedInstitutionIds = await this.resolveCallerInstitutionScope(caller);
+    if (allowedInstitutionIds !== null) {
+      if (
+        query.institutionId &&
+        !allowedInstitutionIds.some(
+          (institutionId) => institutionId.toLowerCase() === query.institutionId!.toLowerCase(),
+        )
+      ) {
+        throw new NotFoundException('Institution not found');
+      }
+      if (allowedInstitutionIds.length === 0) {
+        return {
+          data: [],
+          total: 0,
+          page,
+          limit,
+          totalPages: 0,
+          hasNextPage: false,
+          accessMode: 'READ_ONLY',
+        };
+      }
+    }
+
     const sessionPrincipalRows = await this.sessionSource.query<Array<{ principal_id: string }>>(
       `SELECT DISTINCT principal_id FROM a2_workforce_sessions ORDER BY principal_id LIMIT 5000`,
     );
@@ -204,6 +254,15 @@ export class WorkforceDirectoryService {
 
     const conditions: string[] = [];
     const params: unknown[] = [sessionPrincipalIds];
+    if (allowedInstitutionIds !== null) {
+      params.push(allowedInstitutionIds);
+      conditions.push(`EXISTS (
+        SELECT 1 FROM workforce_institution_assignments scope_w
+         WHERE scope_w.principal_id = p.principal_id
+           AND scope_w.status = 'ACTIVE'
+           AND scope_w.institution_id = ANY($${params.length}::uuid[])
+      )`);
+    }
     const search = query.search?.trim();
     if (search) {
       params.push(`%${search.replace(/[\\%_]/g, (character) => `\\${character}`)}%`);
@@ -234,7 +293,9 @@ export class WorkforceDirectoryService {
       params.push(query.institutionId);
       conditions.push(`EXISTS (
         SELECT 1 FROM workforce_institution_assignments w
-         WHERE w.principal_id = p.principal_id AND w.institution_id = $${params.length}
+         WHERE w.principal_id = p.principal_id
+           AND w.status = 'ACTIVE'
+           AND w.institution_id = $${params.length}
       )`);
     }
     if (query.principalType === 'SUPPORT') {
@@ -248,8 +309,6 @@ export class WorkforceDirectoryService {
       );
     }
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
-    const limit = Math.min(Math.max(Math.trunc(query.limit) || 20, 1), 50);
-    const page = Math.max(Math.trunc(query.page) || 1, 1);
 
     // Account-status filtering is derived from the joined evidence, so it is evaluated over the
     // bounded candidate set below rather than duplicated in SQL (where the derivation could drift).
@@ -269,7 +328,10 @@ export class WorkforceDirectoryService {
       params,
     );
 
-    const entries = await this.hydrate(candidates.map((row) => row.principal_id));
+    const entries = await this.hydrate(
+      candidates.map((row) => row.principal_id),
+      allowedInstitutionIds,
+    );
     const filtered = (
       query.status ? entries.filter((entry) => entry.accountStatus === query.status) : entries
     ).sort(
@@ -289,11 +351,32 @@ export class WorkforceDirectoryService {
     };
   }
 
-  async detail(principalId: string): Promise<WorkforcePrincipalDetail> {
+  async detail(
+    principalId: string,
+    caller?: Pick<AuthorizationPrincipal, 'principalId' | 'scopes'>,
+  ): Promise<WorkforcePrincipalDetail> {
     if (!principalId || principalId.length > 160) {
       throw new BadRequestException('principalId is invalid');
     }
-    const entries = await this.hydrate([principalId]);
+    const allowedInstitutionIds = await this.resolveCallerInstitutionScope(caller);
+    if (allowedInstitutionIds !== null) {
+      if (allowedInstitutionIds.length === 0) {
+        throw new NotFoundException('Workforce principal not found');
+      }
+      const scopeRows = await this.dataSource.query<Array<{ allowed: boolean }>>(
+        `SELECT EXISTS (
+           SELECT 1 FROM workforce_institution_assignments
+            WHERE principal_id = $1
+              AND status = 'ACTIVE'
+              AND institution_id = ANY($2::uuid[])
+         ) AS allowed`,
+        [principalId, allowedInstitutionIds],
+      );
+      if (!scopeRows[0]?.allowed) {
+        throw new NotFoundException('Workforce principal not found');
+      }
+    }
+    const entries = await this.hydrate([principalId], allowedInstitutionIds);
     const entry = entries[0];
     if (!entry) throw new NotFoundException('Workforce principal not found');
 
@@ -400,7 +483,10 @@ export class WorkforceDirectoryService {
   }
 
   /** Bounded hydration for one page of principals; no per-principal query fan-out. */
-  private async hydrate(principalIds: string[]): Promise<WorkforceDirectoryEntry[]> {
+  private async hydrate(
+    principalIds: string[],
+    allowedInstitutionIds: string[] | null = null,
+  ): Promise<WorkforceDirectoryEntry[]> {
     if (principalIds.length === 0) return [];
     const assignments = await this.dataSource.query<AssignmentRow[]>(
       `SELECT a.principal_id, a.role_key, a.status, a.effective_from, a.effective_to,
@@ -428,13 +514,21 @@ export class WorkforceDirectoryService {
         code: string | null;
       }>
     >(
-      `SELECT w.principal_id, w.institution_id, w.status, w.granted_by, w.granted_at,
-              i.legal_name, i.code
-         FROM workforce_institution_assignments w
-         LEFT JOIN financial_institutions i ON i.id = w.institution_id
-        WHERE w.principal_id = ANY($1::text[])
-        ORDER BY w.principal_id, w.granted_at DESC`,
-      [principalIds],
+      allowedInstitutionIds !== null
+        ? `SELECT w.principal_id, w.institution_id, w.status, w.granted_by, w.granted_at,
+                  i.legal_name, i.code
+             FROM workforce_institution_assignments w
+             LEFT JOIN financial_institutions i ON i.id = w.institution_id
+            WHERE w.principal_id = ANY($1::text[])
+              AND w.institution_id = ANY($2::uuid[])
+            ORDER BY w.principal_id, w.granted_at DESC`
+        : `SELECT w.principal_id, w.institution_id, w.status, w.granted_by, w.granted_at,
+                  i.legal_name, i.code
+             FROM workforce_institution_assignments w
+             LEFT JOIN financial_institutions i ON i.id = w.institution_id
+            WHERE w.principal_id = ANY($1::text[])
+            ORDER BY w.principal_id, w.granted_at DESC`,
+      allowedInstitutionIds !== null ? [principalIds, allowedInstitutionIds] : [principalIds],
     );
     const supportUsers = await this.dataSource.query<
       Array<{ id: string; username?: string; status: 'ACTIVE' | 'DISABLED' }>

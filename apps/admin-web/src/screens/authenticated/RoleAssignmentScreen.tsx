@@ -43,7 +43,9 @@ export const RoleAssignmentScreen: React.FC<{
    * exact principal the operator inspected instead of asking them to retype an identifier.
    */
   initialTargetPrincipalId?: string;
-}> = ({ onRoleGuardChange, initialTargetPrincipalId }) => {
+  onOpenDirectory?: () => void;
+  onClearHandoff?: () => void;
+}> = ({ onRoleGuardChange, initialTargetPrincipalId, onOpenDirectory, onClearHandoff }) => {
   const { principal, sessionId } = useAuthStore();
   const hasFn = (code: string) => principal?.scopes.includes(code) ?? false;
   const isSuperAdmin = principal?.roles.includes('SUPER_ADMIN') === true;
@@ -94,6 +96,8 @@ export const RoleAssignmentScreen: React.FC<{
       canDecideDefinitions={canDecideDefinitions}
       canApplyDefinitions={canApplyDefinitions}
       initialTargetPrincipalId={initialTargetPrincipalId}
+      onOpenDirectory={onOpenDirectory}
+      onClearHandoff={onClearHandoff}
       onRoleGuardChange={onRoleGuardChange}
     />
   );
@@ -111,6 +115,8 @@ const RoleWorkspace: React.FC<{
   canDecideDefinitions: boolean;
   canApplyDefinitions: boolean;
   initialTargetPrincipalId?: string;
+  onOpenDirectory?: () => void;
+  onClearHandoff?: () => void;
   onRoleGuardChange?: (guarded: boolean, busy: boolean) => void;
 }> = ({
   principalId,
@@ -124,6 +130,8 @@ const RoleWorkspace: React.FC<{
   canDecideDefinitions,
   canApplyDefinitions,
   initialTargetPrincipalId,
+  onOpenDirectory,
+  onClearHandoff,
   onRoleGuardChange,
 }) => {
   const requestGeneration = useRef(0);
@@ -163,6 +171,8 @@ const RoleWorkspace: React.FC<{
     detail: WorkforcePrincipalDetail | null;
     problem: string;
   }>({ id: '', loading: false, detail: null, problem: '' });
+  const hadVerifiedTargetRef = useRef(false);
+  hadVerifiedTargetRef.current = Boolean(identity.detail);
   const [roleKey, setRoleKey] = useState(
     initialDomain === 'finance' ? 'FINANCE_PREPARER' : 'OPERATIONS',
   );
@@ -223,16 +233,32 @@ const RoleWorkspace: React.FC<{
   const effectiveRole =
     domain === 'finance' && customRoleKey.trim() ? customRoleKey.trim() : roleKey;
 
+  const clearStaleTargetScope = useCallback(
+    (message: string) => {
+      setTargetPrincipalId('');
+      setPendingReview(null);
+      setUncertainRole(null);
+      setSuccess(false);
+      setSuccessDetails(null);
+      setApprovalIds('');
+      setApprovalNotice('');
+      setError('');
+      setIdentity({ id: '', loading: false, detail: null, problem: message });
+      onClearHandoff?.();
+    },
+    [onClearHandoff],
+  );
+
   const loadIdentity = useCallback(
-    async (id: string) => {
+    async (id: string): Promise<WorkforcePrincipalDetail | null> => {
       if (!id) {
         setIdentity({
           id: '',
           loading: false,
           detail: null,
-          problem: 'Enter a principal id before looking it up.',
+          problem: 'Enter a principal id or choose a staff member from the Workforce directory.',
         });
-        return;
+        return null;
       }
       if (!canViewDirectory) {
         setIdentity({
@@ -242,28 +268,46 @@ const RoleWorkspace: React.FC<{
           problem:
             'Identity lookup requires the workforce.role.view function. Enter the principal id from an authorized record; this form cannot show its current roles.',
         });
-        return;
+        return null;
       }
+      const wasTrackedTarget =
+        Boolean((initialTargetPrincipalId ?? '').trim() === id) || hadVerifiedTargetRef.current;
       setIdentity({ id, loading: true, detail: null, problem: '' });
       try {
         const detail = await Arena4OperationsApi.workforcePrincipal(id);
         setIdentity({ id, loading: false, detail, problem: '' });
+        return detail;
       } catch (lookupFailure: any) {
+        const statusCode = (lookupFailure as { status?: number } | null)?.status;
+        if (statusCode === 404) {
+          if (wasTrackedTarget) {
+            clearStaleTargetScope(
+              'This staff member is no longer visible in your directory scope (their institution assignment or yours may have changed). Stale target details have been cleared. Return to the Workforce directory to select an in-scope staff member, or ask a platform administrator to review institution scope.',
+            );
+          } else {
+            setIdentity({
+              id,
+              loading: false,
+              detail: null,
+              problem:
+                'No staff member in your current directory scope matches that identifier. Return to the Workforce directory to pick an in-scope person by name, or ask a platform administrator to review institution scope.',
+            });
+          }
+          return null;
+        }
         setIdentity({
           id,
           loading: false,
           detail: null,
-          problem:
-            lookupFailure?.status === 404
-              ? 'No workforce identity in the authoritatively scoped directory matches that principal id. Confirm the identifier from an authorized record before acting.'
-              : describeHttpError(
-                  lookupFailure,
-                  'The target identity could not be read. Submit only after verifying the principal in an authorized record.',
-                ),
+          problem: describeHttpError(
+            lookupFailure,
+            'The target identity could not be read. Refresh or verify the staff member in the Workforce directory before acting.',
+          ),
         });
+        return null;
       }
     },
-    [canViewDirectory],
+    [canViewDirectory, clearStaleTargetScope, initialTargetPrincipalId],
   );
 
   // A directory hand-off opens this workspace with a principal already chosen. Read that identity
@@ -314,7 +358,7 @@ const RoleWorkspace: React.FC<{
     setSuccess(false);
   };
 
-  const handleRoleAction = (event: React.FormEvent) => {
+  const handleRoleAction = async (event: React.FormEvent) => {
     event.preventDefault();
     if (
       uncertainRole ||
@@ -328,11 +372,12 @@ const RoleWorkspace: React.FC<{
     setError('');
     setSuccess(false);
     setSuccessDetails(null);
-    if (!targetPrincipalId.trim()) {
+    const trimmedTarget = targetPrincipalId.trim();
+    if (!trimmedTarget) {
       setError('Target Principal ID is required');
       return;
     }
-    if (targetPrincipalId.trim() === principalId) {
+    if (trimmedTarget === principalId) {
       setError('Self assignment or revocation is prohibited.');
       return;
     }
@@ -350,10 +395,31 @@ const RoleWorkspace: React.FC<{
       setError('Enter a valid effective window where Effective To is later than Effective From.');
       return;
     }
+    if (canViewDirectory) {
+      const freshDetail = await loadIdentity(trimmedTarget);
+      if (!freshDetail) {
+        return;
+      }
+      const freshActiveRoles = freshDetail.roles
+        .filter((role) => role.status === 'ACTIVE')
+        .map((role) => role.roleKey);
+      const freshConflict =
+        action === 'assign'
+          ? freshActiveRoles.includes(effectiveRole)
+            ? `The target already holds an active ${effectiveRole} assignment. Revoke that assignment instead of assigning it again.`
+            : ''
+          : freshActiveRoles.includes(effectiveRole)
+            ? ''
+            : `The target holds no active ${effectiveRole} assignment, so there is nothing to revoke.`;
+      if (freshConflict) {
+        setError(freshConflict);
+        return;
+      }
+    }
     setPendingReview({
       domain,
       action,
-      target: targetPrincipalId.trim(),
+      target: trimmedTarget,
       role: effectiveRole,
       from: start.toISOString(),
       to: end.toISOString(),
@@ -613,9 +679,15 @@ const RoleWorkspace: React.FC<{
                 </dd>
               </div>
               <div>
-                <dt>Target principal</dt>
+                <dt>Target staff member</dt>
                 <dd>
-                  {targetPrincipalId.trim() ? (
+                  {verifiedIdentity?.displayName &&
+                  verifiedIdentity.displayName !== targetPrincipalId.trim() ? (
+                    <>
+                      <strong>{verifiedIdentity.displayName}</strong>{' '}
+                      <code>{targetPrincipalId.trim()}</code>
+                    </>
+                  ) : targetPrincipalId.trim() ? (
                     <code>{targetPrincipalId.trim()}</code>
                   ) : (
                     'Not entered'
@@ -695,8 +767,11 @@ const RoleWorkspace: React.FC<{
                 <div className="role-redesign__section-title">
                   <span>01</span>
                   <div>
-                    <h3>Principal and entitlement</h3>
-                    <p>Select the role and identify the principal from an authorized record.</p>
+                    <h3>Staff member and entitlement</h3>
+                    <p>
+                      Select the role for the staff member chosen from the Workforce directory, or
+                      look up an in-scope identifier without copying UUIDs for routine work.
+                    </p>
                   </div>
                 </div>
                 <div style={styles.inputGroup}>
@@ -707,7 +782,7 @@ const RoleWorkspace: React.FC<{
                     id="role-target-principal"
                     type="text"
                     style={styles.input}
-                    placeholder="e.g. https://identity.issuer:operator-sub"
+                    placeholder="Prefilled when opened from Workforce directory"
                     value={targetPrincipalId}
                     onChange={(event) => {
                       const value = event.target.value;
@@ -724,9 +799,21 @@ const RoleWorkspace: React.FC<{
                       style={styles.lookupButton}
                       disabled={isLoading || Boolean(pendingReview) || identity.loading}
                       onClick={() => void loadIdentity(targetPrincipalId.trim())}
+                      data-testid="role-lookup-access"
                     >
                       {identity.loading ? 'Reading identity…' : 'Look up current access'}
                     </button>
+                    {onOpenDirectory ? (
+                      <button
+                        type="button"
+                        style={styles.lookupButton}
+                        disabled={isLoading || Boolean(pendingReview)}
+                        onClick={onOpenDirectory}
+                        data-testid="role-back-to-directory"
+                      >
+                        Return to Workforce directory
+                      </button>
+                    ) : null}
                     {initialTargetPrincipalId?.trim() === targetPrincipalId.trim() &&
                     targetPrincipalId.trim() ? (
                       <span style={styles.lookupHint}>Prefilled from the workforce directory.</span>
@@ -739,25 +826,38 @@ const RoleWorkspace: React.FC<{
                     </p>
                   ) : null}
                   {identity.problem ? (
-                    <p
+                    <div
                       style={styles.lookupProblem}
                       role="note"
                       data-testid="role-target-identity-problem"
                     >
-                      {identity.problem}
-                    </p>
+                      <p style={{ margin: 0 }}>{identity.problem}</p>
+                    </div>
                   ) : null}
                   {verifiedIdentity ? (
                     <div style={styles.identityCard} data-testid="role-target-identity">
                       <p style={styles.identityTitle}>
-                        Verified target
                         {verifiedIdentity.displayName &&
-                        verifiedIdentity.displayName !== verifiedIdentity.principalId
-                          ? ` · ${verifiedIdentity.displayName}`
-                          : ''}{' '}
-                        · {verifiedIdentity.accountStatus}
-                        {verifiedIdentity.readOnlyPrincipal ? ' · read-only principal' : ''}
+                        verifiedIdentity.displayName !== verifiedIdentity.principalId ? (
+                          <>
+                            <strong>{verifiedIdentity.displayName}</strong> ·{' '}
+                            {verifiedIdentity.accountStatus}
+                            {verifiedIdentity.readOnlyPrincipal ? ' · read-only principal' : ''}
+                          </>
+                        ) : (
+                          <>
+                            Verified target · {verifiedIdentity.accountStatus}
+                            {verifiedIdentity.readOnlyPrincipal ? ' · read-only principal' : ''}
+                          </>
+                        )}
                       </p>
+                      {verifiedIdentity.displayName &&
+                      verifiedIdentity.displayName !== verifiedIdentity.principalId ? (
+                        <p style={styles.lookupMuted}>
+                          Verified staff member · System identifier:{' '}
+                          <code>{verifiedIdentity.principalId}</code>
+                        </p>
+                      ) : null}
                       <dl style={styles.identityGrid}>
                         <div>
                           <dt style={styles.identityDt}>Current roles</dt>
@@ -1031,9 +1131,17 @@ const RoleWorkspace: React.FC<{
             </p>
             <dl>
               <div>
-                <dt>Target principal</dt>
+                <dt>Target staff member</dt>
                 <dd>
-                  <code>{pendingReview.target}</code>
+                  {verifiedIdentity?.displayName &&
+                  verifiedIdentity.displayName !== pendingReview.target ? (
+                    <>
+                      <strong>{verifiedIdentity.displayName}</strong>{' '}
+                      <code>{pendingReview.target}</code>
+                    </>
+                  ) : (
+                    <code>{pendingReview.target}</code>
+                  )}
                 </dd>
               </div>
               <div>

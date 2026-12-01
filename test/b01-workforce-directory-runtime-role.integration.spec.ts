@@ -61,11 +61,15 @@ describe('B01 Workforce directory under deployed-equivalent runtime/authority DB
 
   let staffAdaEmail: string;
   let staffAdaPrincipalId: string;
+  let foreignStaffEmail: string;
+  let foreignStaffPrincipalId: string;
   let supportTundeId: string;
   let operationsPrincipal: { principalId: string; token: string };
   let auditorPrincipal: { principalId: string; token: string };
   let revocablePrincipal: { principalId: string; token: string; sessionId: string };
+  let scopedAdminPrincipal: { principalId: string; token: string; sessionId: string };
   let institutionId: string;
+  let foreignInstitutionId: string;
 
   const savedEnvironment: Record<string, string | undefined> = {};
   const ENVIRONMENT_KEYS = [
@@ -219,6 +223,40 @@ describe('B01 Workforce directory under deployed-equivalent runtime/authority DB
        VALUES ($1, $2, 'ACTIVE', 'b01-suite')`,
       [staffAdaPrincipalId, institutionId],
     );
+
+    // Seed foreign institution and foreign staff member
+    foreignInstitutionId = randomUUID();
+    await adminOnDatabase.query(
+      `INSERT INTO financial_institutions
+        (id, reference, code, legal_name, institution_type, created_by)
+       VALUES ($1, $2, 'B01ABJ', 'Abuja Commercial Bank', 'COMMERCIAL_BANK', 'b01-suite')`,
+      [foreignInstitutionId, `B01-FI-${foreignInstitutionId.slice(0, 8).toUpperCase()}`],
+    );
+    foreignStaffEmail = 'foreign.staff@monienaija.local';
+    foreignStaffPrincipalId = localAdminPrincipalId(issuer, foreignStaffEmail);
+    await adminOnDatabase.query(
+      `INSERT INTO local_admin_credentials (id, email, password_hash, hash_algorithm)
+       VALUES ($1, $2, $3, 'PBKDF2')`,
+      [randomUUID(), foreignStaffEmail, pbkdf2Hash('Foreign-Strong-Pass!123')],
+    );
+    await seedRoleAssignment(foreignStaffPrincipalId, 'OPERATIONS');
+    await authority.query(
+      `INSERT INTO workforce_institution_assignments
+        (principal_id, institution_id, status, granted_by)
+       VALUES ($1, $2, 'ACTIVE', 'b01-suite')`,
+      [foreignStaffPrincipalId, foreignInstitutionId],
+    );
+
+    // Seed institution-scoped ADMINISTRATOR operator assigned to Kano Microfinance Bank only
+    const scopedAdminId = `b01:scoped-admin:${randomUUID()}`;
+    await seedRoleAssignment(scopedAdminId, 'ADMINISTRATOR');
+    await authority.query(
+      `INSERT INTO workforce_institution_assignments
+        (principal_id, institution_id, status, granted_by)
+       VALUES ($1, $2, 'ACTIVE', 'b01-suite')`,
+      [scopedAdminId, institutionId],
+    );
+    scopedAdminPrincipal = await establishSessionFor(scopedAdminId);
 
     // Seed named support workforce user Tunde
     supportTundeId = randomUUID();
@@ -378,5 +416,56 @@ describe('B01 Workforce directory under deployed-equivalent runtime/authority DB
       .get(`${DIRECTORY}?page=1&limit=20`)
       .set(auth(revocablePrincipal.token));
     expect(revokedList.status).toBe(401);
+  });
+
+  it('scopes directory & detail to active institution assignments, denies foreign records (404), and enforces immediate revocation', async () => {
+    const scopedList = await request(app.getHttpServer())
+      .get(`${DIRECTORY}?page=1&limit=20`)
+      .set(auth(scopedAdminPrincipal.token));
+    expect(scopedList.status).toBe(200);
+    const listedIds = (scopedList.body.data as Array<{ principalId: string }>).map(
+      (row) => row.principalId,
+    );
+    expect(listedIds).toContain(staffAdaPrincipalId);
+    expect(listedIds).not.toContain(foreignStaffPrincipalId);
+
+    const ownDetail = await request(app.getHttpServer())
+      .get(`${DIRECTORY}/${encodeURIComponent(staffAdaPrincipalId)}`)
+      .set(auth(scopedAdminPrincipal.token));
+    expect(ownDetail.status).toBe(200);
+    expect(ownDetail.body.displayName).toBe(staffAdaEmail);
+
+    // Direct access to foreign staff record and foreign institution filter must return 404
+    const foreignDetail = await request(app.getHttpServer())
+      .get(`${DIRECTORY}/${encodeURIComponent(foreignStaffPrincipalId)}`)
+      .set(auth(scopedAdminPrincipal.token));
+    expect(foreignDetail.status).toBe(404);
+
+    const foreignFilter = await request(app.getHttpServer())
+      .get(`${DIRECTORY}?institutionId=${encodeURIComponent(foreignInstitutionId)}`)
+      .set(auth(scopedAdminPrincipal.token));
+    expect(foreignFilter.status).toBe(404);
+
+    // Separate SUPER_ADMIN session revokes the operator's institution assignment via HTTP
+    const revokeScope = await request(app.getHttpServer())
+      .delete(
+        `/api/v1/internal/institutions/${encodeURIComponent(institutionId)}/workforce/${encodeURIComponent(scopedAdminPrincipal.principalId)}`,
+      )
+      .set(auth(superAdminToken));
+    expect(revokeScope.status).toBe(200);
+    expect(revokeScope.body.status).toBe('REVOKED');
+
+    // Keeping the operator signed in: directory and detail immediately stop exposing Ada
+    const afterRevokeList = await request(app.getHttpServer())
+      .get(`${DIRECTORY}?search=ada.okafor&page=1&limit=20`)
+      .set(auth(scopedAdminPrincipal.token));
+    expect(afterRevokeList.status).toBe(200);
+    expect(afterRevokeList.body.total).toBe(0);
+    expect(afterRevokeList.body.data).toEqual([]);
+
+    const afterRevokeDetail = await request(app.getHttpServer())
+      .get(`${DIRECTORY}/${encodeURIComponent(staffAdaPrincipalId)}`)
+      .set(auth(scopedAdminPrincipal.token));
+    expect(afterRevokeDetail.status).toBe(404);
   });
 });

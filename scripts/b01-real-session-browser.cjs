@@ -16,13 +16,15 @@ require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const DIST = path.resolve(process.env.B01_DIST_DIR || '/tmp/b01-admin-dist');
 const OUT = path.resolve(
-  process.env.B01_OUT_DIR || path.join(__dirname, '..', 'docs', 'integration', 'evidence', 'b01-workforce-directory'),
+  process.env.B01_OUT_DIR ||
+    path.join(__dirname, '..', 'docs', 'integration', 'evidence', 'b01-workforce-directory'),
 );
 const API_PORT = Number(process.env.B01_API_PORT || 4410);
 const PREVIEW_PORT = Number(process.env.B01_PREVIEW_PORT || 4411);
 const BASE_URL = `http://127.0.0.1:${PREVIEW_PORT}`;
 const DB_NAME = process.env.B01_DB_NAME || 'monienaija_b01_browser';
-const ISSUER = process.env.A2_WORKFORCE_OIDC_ISSUER || 'https://local-dev-identity.monienaija.invalid';
+const ISSUER =
+  process.env.A2_WORKFORCE_OIDC_ISSUER || 'https://local-dev-identity.monienaija.invalid';
 
 const ROLES = {
   runtimeRole: 'mn_b01_brw_runtime',
@@ -164,12 +166,36 @@ async function seedAccounts() {
   await authorityClient.connect();
 
   const staff = [
-    { email: 'super-admin@monienaija.local', password: 'MonieNaija_SUPER_ADMIN_123!', role: 'SUPER_ADMIN' },
-    { email: 'ada.okafor@monienaija.local', password: 'MonieNaija_ADA_123!', role: 'ADMINISTRATOR' },
-    { email: 'chidi.nnamdi@monienaija.local', password: 'MonieNaija_CHIDI_123!', role: 'FINANCE_AUDITOR' },
-    { email: 'bode.adeyemi@monienaija.local', password: 'MonieNaija_BODE_123!', role: 'FINANCE_CONTROLLER' },
-    { email: 'zainab.usman@monienaija.local', password: 'MonieNaija_ZAINAB_123!', role: 'FINANCE_PREPARER' },
-    { email: 'operations@monienaija.local', password: 'MonieNaija_OPERATIONS_123!', role: 'OPERATIONS' },
+    {
+      email: 'super-admin@monienaija.local',
+      password: 'MonieNaija_SUPER_ADMIN_123!',
+      role: 'SUPER_ADMIN',
+    },
+    {
+      email: 'ada.okafor@monienaija.local',
+      password: 'MonieNaija_ADA_123!',
+      role: 'ADMINISTRATOR',
+    },
+    {
+      email: 'chidi.nnamdi@monienaija.local',
+      password: 'MonieNaija_CHIDI_123!',
+      role: 'FINANCE_AUDITOR',
+    },
+    {
+      email: 'bode.adeyemi@monienaija.local',
+      password: 'MonieNaija_BODE_123!',
+      role: 'FINANCE_CONTROLLER',
+    },
+    {
+      email: 'zainab.usman@monienaija.local',
+      password: 'MonieNaija_ZAINAB_123!',
+      role: 'FINANCE_PREPARER',
+    },
+    {
+      email: 'operations@monienaija.local',
+      password: 'MonieNaija_OPERATIONS_123!',
+      role: 'OPERATIONS',
+    },
   ];
 
   const assignRole = async (principalId, roleKey) => {
@@ -195,16 +221,53 @@ async function seedAccounts() {
       await assignRole(principalFor(user.email), user.role);
     }
 
-    const instId = randomUUID();
+    const kanoInstId = randomUUID();
+    const lagosInstId = randomUUID();
     await adminClient.query(
       `INSERT INTO financial_institutions (id, reference, code, legal_name, institution_type, created_by)
-       VALUES ($1, $2, 'B01KANO', 'Kano Microfinance Bank', 'PSP', 'b01-browser-seed')`,
-      [instId, `B01-FI-${instId.slice(0, 8).toUpperCase()}`],
+       VALUES ($1, $2, 'B01KANO', 'Kano Microfinance Bank', 'PSP', 'b01-browser-seed'),
+              ($3, $4, 'B01LAGOS', 'Lagos Zenith Bank', 'PSP', 'b01-browser-seed')`,
+      [
+        kanoInstId,
+        `B01-FI-${kanoInstId.slice(0, 8).toUpperCase()}`,
+        lagosInstId,
+        `B01-FI-${lagosInstId.slice(0, 8).toUpperCase()}`,
+      ],
     );
+
+    const extraScopedStaff = [
+      {
+        email: 'tunde.ade@monienaija.local',
+        password: 'MonieNaija_TUNDE_123!',
+        role: 'OPERATIONS',
+      },
+      {
+        email: 'ngozi.foreign@monienaija.local',
+        password: 'MonieNaija_NGOZI_123!',
+        role: 'FINANCE_AUDITOR',
+      },
+    ];
+    for (const user of extraScopedStaff) {
+      await adminClient.query(
+        `INSERT INTO local_admin_credentials (id, email, password_hash, hash_algorithm)
+         VALUES ($1, $2, $3, 'PBKDF2')`,
+        [randomUUID(), user.email, hashPassword(user.password)],
+      );
+      await assignRole(principalFor(user.email), user.role);
+    }
+
     await authorityClient.query(
       `INSERT INTO workforce_institution_assignments (principal_id, institution_id, status, granted_by)
-       VALUES ($1, $2, 'ACTIVE', 'b01-browser-seed')`,
-      [principalFor('ada.okafor@monienaija.local'), instId],
+       VALUES ($1, $2, 'ACTIVE', 'b01-browser-seed'),
+              ($3, $2, 'ACTIVE', 'b01-browser-seed'),
+              ($4, $5, 'ACTIVE', 'b01-browser-seed')`,
+      [
+        principalFor('ada.okafor@monienaija.local'),
+        kanoInstId,
+        principalFor('tunde.ade@monienaija.local'),
+        principalFor('ngozi.foreign@monienaija.local'),
+        lagosInstId,
+      ],
     );
 
     const supportId = randomUUID();
@@ -214,6 +277,7 @@ async function seedAccounts() {
       [supportId, hashPassword('Tunde-Support!123')],
     );
     await assignRole(supportId, 'FINANCE_AUDITOR');
+    return { kanoInstId, lagosInstId };
   } finally {
     await authorityClient.end();
     await adminClient.end();
@@ -221,24 +285,28 @@ async function seedAccounts() {
 }
 
 async function startServer() {
-  const child = spawn(process.execPath, [path.join(__dirname, 'b9-real-session-server.cjs'), DIST], {
-    cwd: path.join(__dirname, '..'),
-    env: {
-      ...process.env,
-      NODE_ENV: 'test',
-      DB_NAME,
-      DB_USER: ROLES.runtimeRole,
-      DB_PASSWORD: ROLES.runtimePassword,
-      PROTECTED_AUTHORITY_DB_USER: ROLES.authorityRole,
-      PROTECTED_AUTHORITY_DB_PASSWORD: ROLES.authorityPassword,
-      A2_WORKFORCE_ENABLED: 'true',
-      A5_PILOT_EMERGENCY_STOP: 'true',
-      KYC_TIER_WORKER_ENABLED: 'false',
-      B9_API_PORT: String(API_PORT),
-      B9_PREVIEW_PORT: String(PREVIEW_PORT),
+  const child = spawn(
+    process.execPath,
+    [path.join(__dirname, 'b9-real-session-server.cjs'), DIST],
+    {
+      cwd: path.join(__dirname, '..'),
+      env: {
+        ...process.env,
+        NODE_ENV: 'test',
+        DB_NAME,
+        DB_USER: ROLES.runtimeRole,
+        DB_PASSWORD: ROLES.runtimePassword,
+        PROTECTED_AUTHORITY_DB_USER: ROLES.authorityRole,
+        PROTECTED_AUTHORITY_DB_PASSWORD: ROLES.authorityPassword,
+        A2_WORKFORCE_ENABLED: 'true',
+        A5_PILOT_EMERGENCY_STOP: 'true',
+        KYC_TIER_WORKER_ENABLED: 'false',
+        B9_API_PORT: String(API_PORT),
+        B9_PREVIEW_PORT: String(PREVIEW_PORT),
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
     },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  );
 
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('Server startup timed out')), 45_000);
@@ -287,7 +355,7 @@ async function dropDisposableDatabase() {
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   await provisionDisposableDatabase();
-  await seedAccounts();
+  const { kanoInstId, lagosInstId } = await seedAccounts();
   const server = await startServer();
   const browser = await launchChromium();
 
@@ -337,9 +405,13 @@ async function main() {
     // 1. Authorized SUPER_ADMIN opens Workforce directory from sidebar
     await signIn('super-admin@monienaija.local', 'MonieNaija_SUPER_ADMIN_123!');
     const initialRes = await openSidebarWorkforceDirectory();
-    await page.waitForSelector('[data-testid="a4-workforce-pagination-summary"]', { timeout: 15_000 });
+    await page.waitForSelector('[data-testid="a4-workforce-pagination-summary"]', {
+      timeout: 15_000,
+    });
     const initialBody = await initialRes.text();
-    const hasAdaName = (await page.locator('body').innerText()).includes('ada.okafor@monienaija.local');
+    const hasAdaName = (await page.locator('body').innerText()).includes(
+      'ada.okafor@monienaija.local',
+    );
     record(
       'SIDEBAR-OPEN-AND-200',
       initialRes.status() === 200 && hasAdaName && !SENSITIVE_PATTERN.test(initialBody),
@@ -352,32 +424,32 @@ async function main() {
       page.waitForResponse((r) => r.url().includes('limit=5')),
       page.selectOption('#a4-workforce-limit', '5'),
     ]);
-    await page.waitForFunction(
-      () =>
-        document
-          .querySelector('[data-testid="a4-workforce-pagination-summary"]')
-          ?.textContent?.includes('page 1 of 2'),
+    await page.waitForFunction(() =>
+      document
+        .querySelector('[data-testid="a4-workforce-pagination-summary"]')
+        ?.textContent?.includes('page 1 of 2'),
     );
     const [page2Res] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('page=2')),
       page.click('[data-testid="a4-workforce-next-page"]'),
     ]);
-    await page.waitForFunction(
-      () =>
-        document
-          .querySelector('[data-testid="a4-workforce-pagination-summary"]')
-          ?.textContent?.includes('page 2 of 2'),
+    await page.waitForFunction(() =>
+      document
+        .querySelector('[data-testid="a4-workforce-pagination-summary"]')
+        ?.textContent?.includes('page 2 of 2'),
     );
-    await page.screenshot({ path: path.join(OUT, '02-directory-paginated-page2.png'), fullPage: true });
+    await page.screenshot({
+      path: path.join(OUT, '02-directory-paginated-page2.png'),
+      fullPage: true,
+    });
     const [page1AgainRes] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('page=1')),
       page.click('[data-testid="a4-workforce-prev-page"]'),
     ]);
-    await page.waitForFunction(
-      () =>
-        document
-          .querySelector('[data-testid="a4-workforce-pagination-summary"]')
-          ?.textContent?.includes('page 1 of 2'),
+    await page.waitForFunction(() =>
+      document
+        .querySelector('[data-testid="a4-workforce-pagination-summary"]')
+        ?.textContent?.includes('page 1 of 2'),
     );
     record(
       'PAGINATION',
@@ -394,17 +466,34 @@ async function main() {
     await page.waitForSelector('[data-testid="a4-workforce-no-matches"]', { timeout: 10_000 });
     const noMatchesOnly =
       (await page.locator('[data-testid="a4-workforce-no-matches"]').isVisible()) &&
-      !(await page.locator('[data-testid="a4-workforce-empty-directory"]').isVisible().catch(() => false)) &&
-      !(await page.locator('[data-testid="a4-workforce-read-error"]').isVisible().catch(() => false));
-    record('STATE-SEARCH-NO-MATCHES', noMatchesOnly, 'Distinct search-with-no-matches state rendered');
-    await page.screenshot({ path: path.join(OUT, '03-directory-search-no-matches.png'), fullPage: true });
+      !(await page
+        .locator('[data-testid="a4-workforce-empty-directory"]')
+        .isVisible()
+        .catch(() => false)) &&
+      !(await page
+        .locator('[data-testid="a4-workforce-read-error"]')
+        .isVisible()
+        .catch(() => false));
+    record(
+      'STATE-SEARCH-NO-MATCHES',
+      noMatchesOnly,
+      'Distinct search-with-no-matches state rendered',
+    );
+    await page.screenshot({
+      path: path.join(OUT, '03-directory-search-no-matches.png'),
+      fullPage: true,
+    });
 
     // Clear filters
     await Promise.all([
       page.waitForResponse((r) => r.url().includes('/api/v1/internal/workforce/directory?')),
-      page.locator('[data-testid="a4-workforce-no-matches"] button:has-text("Clear filters")').click(),
+      page
+        .locator('[data-testid="a4-workforce-no-matches"] button:has-text("Clear filters")')
+        .click(),
     ]);
-    await page.waitForSelector('[data-testid="a4-workforce-pagination-summary"]', { timeout: 10_000 });
+    await page.waitForSelector('[data-testid="a4-workforce-pagination-summary"]', {
+      timeout: 10_000,
+    });
 
     // 4. Search by name & inspect staff record
     await page.fill('#a4-workforce-search', 'ada.okafor');
@@ -412,14 +501,15 @@ async function main() {
       page.waitForResponse((r) => r.url().includes('search=ada.okafor')),
       page.click('button:has-text("Apply filters")'),
     ]);
-    await page.waitForFunction(
-      () =>
-        document
-          .querySelector('[data-testid="a4-workforce-pagination-summary"]')
-          ?.textContent?.includes('1 principal'),
+    await page.waitForFunction(() =>
+      document
+        .querySelector('[data-testid="a4-workforce-pagination-summary"]')
+        ?.textContent?.includes('1 principal'),
     );
     const [detailRes] = await Promise.all([
-      page.waitForResponse((r) => /\/api\/v1\/internal\/workforce\/directory\/[^?]+$/.test(r.url())),
+      page.waitForResponse((r) =>
+        /\/api\/v1\/internal\/workforce\/directory\/[^?]+$/.test(r.url()),
+      ),
       page.click('button:has-text("View details")'),
     ]);
     await page.waitForSelector('[aria-label="Workforce principal detail"]', { timeout: 10_000 });
@@ -436,16 +526,24 @@ async function main() {
       detailOk,
       `search=${searchRes.status()} detail=${detailRes.status()} redacted=${!SENSITIVE_PATTERN.test(detailBody)}`,
     );
-    await page.screenshot({ path: path.join(OUT, '04-directory-search-and-detail.png'), fullPage: true });
+    await page.screenshot({
+      path: path.join(OUT, '04-directory-search-and-detail.png'),
+      fullPage: true,
+    });
 
     // 5. Carry selected person into Role Governance without copying a UUID
     await Promise.all([
-      page.waitForResponse((r) => /\/api\/v1\/internal\/workforce\/directory\/[^?]+$/.test(r.url())),
+      page.waitForResponse((r) =>
+        /\/api\/v1\/internal\/workforce\/directory\/[^?]+$/.test(r.url()),
+      ),
       page.click('[data-testid="a4-govern-access"]'),
     ]);
     await page.waitForSelector('[data-testid="role-target-identity"]', { timeout: 15_000 });
     const targetCardText = await page.locator('[data-testid="role-target-identity"]').innerText();
-    const targetInputVal = await page.locator('#role-target-principal').inputValue().catch(() => '');
+    const targetInputVal = await page
+      .locator('#role-target-principal')
+      .inputValue()
+      .catch(() => '');
     const handoffOk =
       targetCardText.includes('ada.okafor@monienaija.local') &&
       targetInputVal === principalFor('ada.okafor@monienaija.local');
@@ -454,9 +552,12 @@ async function main() {
       handoffOk,
       `card="${targetCardText.split('\n')[0]}" prefilled=${Boolean(targetInputVal)}`,
     );
-    await page.screenshot({ path: path.join(OUT, '05-role-governance-handoff.png'), fullPage: true });
+    await page.screenshot({
+      path: path.join(OUT, '05-role-governance-handoff.png'),
+      fullPage: true,
+    });
 
-    // 6. Distinct failed-read state (single intercepted 500 -> Retry recovers)
+    // 6. Distinct failed-read state (SIMULATED via Playwright page.route -> Retry recovers live)
     let failOnce = true;
     await page.route('**/api/v1/internal/workforce/directory?*', async (route) => {
       if (failOnce) {
@@ -483,18 +584,32 @@ async function main() {
     await page.waitForSelector('[data-testid="a4-workforce-read-error"]', { timeout: 10_000 });
     const failedStateOk =
       (await page.locator('[data-testid="a4-workforce-read-error"]').isVisible()) &&
-      !(await page.locator('[data-testid="a4-workforce-empty-directory"]').isVisible().catch(() => false)) &&
-      !(await page.locator('[data-testid="a4-workforce-no-matches"]').isVisible().catch(() => false));
+      !(await page
+        .locator('[data-testid="a4-workforce-empty-directory"]')
+        .isVisible()
+        .catch(() => false)) &&
+      !(await page
+        .locator('[data-testid="a4-workforce-no-matches"]')
+        .isVisible()
+        .catch(() => false));
     await page.screenshot({ path: path.join(OUT, '06-directory-failed-read.png'), fullPage: true });
     await Promise.all([
-      page.waitForResponse((r) => r.url().includes('/api/v1/internal/workforce/directory?') && r.status() === 200),
+      page.waitForResponse(
+        (r) => r.url().includes('/api/v1/internal/workforce/directory?') && r.status() === 200,
+      ),
       page.click('[data-testid="a4-workforce-read-error"] button:has-text("Retry")'),
     ]);
-    await page.waitForSelector('[data-testid="a4-workforce-pagination-summary"]', { timeout: 10_000 });
+    await page.waitForSelector('[data-testid="a4-workforce-pagination-summary"]', {
+      timeout: 10_000,
+    });
     await page.unroute('**/api/v1/internal/workforce/directory?*');
-    record('STATE-FAILED-READ-AND-RETRY', failedStateOk, 'Failed read rendered distinctly and Retry recovered');
+    record(
+      'SIMULATED-STATE-FAILED-READ-AND-RETRY',
+      failedStateOk,
+      'Simulated 500 read error via page.route rendered distinctly and Retry recovered live',
+    );
 
-    // 7. Distinct empty-directory state (unfiltered total=0)
+    // 7. Distinct empty-directory state (SIMULATED unfiltered total=0 via page.route)
     await page.route('**/api/v1/internal/workforce/directory?*', async (route) => {
       await route.fulfill({
         status: 200,
@@ -514,13 +629,264 @@ async function main() {
     await page.waitForSelector('[data-testid="a4-workforce-empty-directory"]', { timeout: 10_000 });
     const emptyDirOk =
       (await page.locator('[data-testid="a4-workforce-empty-directory"]').isVisible()) &&
-      !(await page.locator('[data-testid="a4-workforce-no-matches"]').isVisible().catch(() => false)) &&
-      !(await page.locator('[data-testid="a4-workforce-read-error"]').isVisible().catch(() => false));
+      !(await page
+        .locator('[data-testid="a4-workforce-no-matches"]')
+        .isVisible()
+        .catch(() => false)) &&
+      !(await page
+        .locator('[data-testid="a4-workforce-read-error"]')
+        .isVisible()
+        .catch(() => false));
     await page.screenshot({ path: path.join(OUT, '07-directory-empty.png'), fullPage: true });
     await page.unroute('**/api/v1/internal/workforce/directory?*');
-    record('STATE-EMPTY-DIRECTORY', emptyDirOk, 'Empty directory rendered distinctly from no-matches and error');
+    record(
+      'SIMULATED-STATE-EMPTY-DIRECTORY',
+      emptyDirOk,
+      'Simulated empty directory via page.route rendered distinctly from no-matches and error',
+    );
 
-    // 8. Forbidden access: OPERATIONS cannot see Workforce directory in nav & API returns 403
+    // 8. Scoped operator acceptance: name search -> open detail -> Govern access ->
+    //    foreign direct 404 -> separate-session scope revocation while signed in ->
+    //    verify directory, open detail, and Role Governance clear stale UI & explain next steps
+    const opContext = await browser.newContext({ viewport: { width: 1440, height: 960 } });
+    const opPage = await opContext.newPage();
+    opPage.on('pageerror', (err) => pageErrors.push(err.message));
+    opPage.on('response', async (res) => {
+      if (res.url().includes('/api/v1/internal/workforce/directory')) {
+        const text = await res.text().catch(() => '');
+        apiBodies.push({ status: res.status(), url: res.url(), text });
+      }
+    });
+
+    await opPage.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
+    await opPage.fill('#admin-login-email', 'ada.okafor@monienaija.local');
+    await opPage.fill('#admin-login-password', 'MonieNaija_ADA_123!');
+    await opPage.click('button[type="submit"]');
+    await opPage.waitForSelector('[data-testid="desktop-nav"]', { timeout: 20_000 });
+
+    const opSidebarDir = opPage.locator('[data-testid="nav-workforceDirectory"]');
+    if (!(await opSidebarDir.isVisible().catch(() => false))) {
+      const sec = opPage.locator('[data-testid="section-platform"]').first();
+      if ((await sec.getAttribute('aria-expanded')) === 'false') await sec.click();
+    }
+    const [opListRes] = await Promise.all([
+      opPage.waitForResponse((r) => r.url().includes('/api/v1/internal/workforce/directory?')),
+      opSidebarDir.click(),
+    ]);
+    await opPage.waitForSelector('[data-testid="a4-workforce-pagination-summary"]', {
+      timeout: 15_000,
+    });
+    const opListBody = await opListRes.text();
+    const foreignHiddenInList = !opListBody.includes('ngozi.foreign@monienaija.local');
+
+    // Direct access checks to foreign staff record & foreign institution filter (404 anti-probe)
+    const tundeId = principalFor('tunde.ade@monienaija.local');
+    const ngoziId = principalFor('ngozi.foreign@monienaija.local');
+    const foreignChecks = await opPage.evaluate(
+      async ({ ngoziPrincipalId, foreignInstId }) => {
+        const token = localStorage.getItem('admin_workforce_token');
+        const detailResp = await fetch(
+          `/api/v1/internal/workforce/directory/${encodeURIComponent(ngoziPrincipalId)}`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+        const filterResp = await fetch(
+          `/api/v1/internal/workforce/directory?institutionId=${encodeURIComponent(foreignInstId)}`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+        return { detailStatus: detailResp.status, filterStatus: filterResp.status };
+      },
+      { ngoziPrincipalId: ngoziId, foreignInstId: lagosInstId },
+    );
+    record(
+      'SCOPED-FOREIGN-RECORD-404',
+      foreignHiddenInList &&
+        foreignChecks.detailStatus === 404 &&
+        foreignChecks.filterStatus === 404,
+      `foreignHidden=${foreignHiddenInList} directDetail=${foreignChecks.detailStatus} foreignFilter=${foreignChecks.filterStatus}`,
+    );
+
+    // Search scoped staff member by name (no UUID copied!)
+    await opPage.fill('#a4-workforce-search', 'tunde.ade');
+    await Promise.all([
+      opPage.waitForResponse((r) => r.url().includes('search=tunde.ade')),
+      opPage.click('button:has-text("Apply filters")'),
+    ]);
+    await opPage.waitForFunction(() =>
+      document
+        .querySelector('[data-testid="a4-workforce-pagination-summary"]')
+        ?.textContent?.includes('1 principal'),
+    );
+    await Promise.all([
+      opPage.waitForResponse((r) =>
+        /\/api\/v1\/internal\/workforce\/directory\/[^?]+$/.test(r.url()),
+      ),
+      opPage.click('button:has-text("View details")'),
+    ]);
+    await opPage.waitForSelector('[aria-label="Workforce principal detail"]', { timeout: 10_000 });
+    const scopedDetailHeading = await opPage
+      .locator('[aria-label="Workforce principal detail"] h3')
+      .first()
+      .innerText();
+
+    // Open a second tab in the same signed-in operator context keeping Tunde's detail open
+    const opDetailTab = await opContext.newPage();
+    await opDetailTab.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
+    await opDetailTab.waitForSelector('[data-testid="desktop-nav"]', { timeout: 20_000 });
+    const tabSidebarDir = opDetailTab.locator('[data-testid="nav-workforceDirectory"]');
+    if (!(await tabSidebarDir.isVisible().catch(() => false))) {
+      const sec = opDetailTab.locator('[data-testid="section-platform"]').first();
+      if ((await sec.getAttribute('aria-expanded')) === 'false') await sec.click();
+    }
+    await Promise.all([
+      opDetailTab.waitForResponse((r) => r.url().includes('/api/v1/internal/workforce/directory?')),
+      tabSidebarDir.click(),
+    ]);
+    await opDetailTab.waitForSelector('[data-testid="a4-workforce-pagination-summary"]', {
+      timeout: 15_000,
+    });
+    await opDetailTab.fill('#a4-workforce-search', 'tunde.ade');
+    await Promise.all([
+      opDetailTab.waitForResponse((r) => r.url().includes('search=tunde.ade')),
+      opDetailTab.click('button:has-text("Apply filters")'),
+    ]);
+    await opDetailTab.waitForFunction(() =>
+      document
+        .querySelector('[data-testid="a4-workforce-pagination-summary"]')
+        ?.textContent?.includes('1 principal'),
+    );
+    await Promise.all([
+      opDetailTab.waitForResponse((r) =>
+        /\/api\/v1\/internal\/workforce\/directory\/[^?]+$/.test(r.url()),
+      ),
+      opDetailTab.click('button:has-text("View details")'),
+    ]);
+    await opDetailTab.waitForSelector('[aria-label="Workforce principal detail"]', {
+      timeout: 10_000,
+    });
+
+    // On opPage, follow Govern access into Role Governance
+    await Promise.all([
+      opPage.waitForResponse((r) =>
+        /\/api\/v1\/internal\/workforce\/directory\/[^?]+$/.test(r.url()),
+      ),
+      opPage.click('[data-testid="a4-govern-access"]'),
+    ]);
+    await opPage.waitForSelector('[data-testid="role-target-identity"]', { timeout: 15_000 });
+    const preRevokeCard = await opPage.locator('[data-testid="role-target-identity"]').innerText();
+    const operatorSessionBefore = await opPage.evaluate(() =>
+      localStorage.getItem('admin_workforce_session_id'),
+    );
+
+    // Separate authorized SUPER_ADMIN session revokes Tunde's Kano institution scope live
+    const superAuthResp = await fetch(
+      `http://127.0.0.1:${API_PORT}/api/v1/internal/a2/workforce/local-admin-sessions`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'super-admin@monienaija.local',
+          password: 'MonieNaija_SUPER_ADMIN_123!',
+        }),
+      },
+    );
+    const superAuth = await superAuthResp.json();
+    const superToken = superAuth.sessionToken || superAuth.accessToken || superAuth.token;
+    if (!superToken) {
+      throw new Error(`SUPER_ADMIN login did not return token: ${JSON.stringify(superAuth)}`);
+    }
+    const revokeScopeResp = await fetch(
+      `http://127.0.0.1:${API_PORT}/api/v1/internal/institutions/${kanoInstId}/workforce/${encodeURIComponent(tundeId)}`,
+      {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${superToken}` },
+      },
+    );
+
+    // Operator stays signed in on Role Governance and attempts to proceed -> 404 clears stale handoff
+    await opPage.selectOption('#role-key', 'CUSTOMER_SERVICE');
+    await opPage.fill('#role-effective-from', '2026-12-02T10:00');
+    await opPage.fill('#role-effective-to', '2027-01-02T10:00');
+    const [handoff404Res] = await Promise.all([
+      opPage.waitForResponse((r) =>
+        /\/api\/v1\/internal\/workforce\/directory\/[^?]+$/.test(r.url()),
+      ),
+      opPage.click('button:has-text("Commit Role Assignment")'),
+    ]);
+    await opPage.waitForSelector('[data-testid="role-target-identity-problem"]', {
+      timeout: 10_000,
+    });
+    const roleProblemText = await opPage
+      .locator('[data-testid="role-target-identity-problem"]')
+      .innerText();
+    const roleIdentityGone =
+      (await opPage.locator('[data-testid="role-target-identity"]').count()) === 0;
+    const roleTargetCleared = (await opPage.locator('#role-target-principal').inputValue()) === '';
+    await opPage.screenshot({
+      path: path.join(OUT, '09-role-governance-scope-revoked.png'),
+      fullPage: true,
+    });
+
+    // Return to Workforce directory -> Tunde is no longer exposed
+    const afterRevokeListPromise = opPage.waitForResponse((r) =>
+      r.url().includes('/api/v1/internal/workforce/directory?'),
+    );
+    await opPage.click('[data-testid="role-back-to-directory"]');
+    const leaveConfirm = opPage.locator('button:has-text("Discard and leave")').first();
+    if (await leaveConfirm.isVisible().catch(() => false)) {
+      await leaveConfirm.click();
+    }
+    const afterRevokeListRes = await afterRevokeListPromise;
+    await opPage.waitForSelector('[data-testid="a4-workforce-pagination-summary"]', {
+      timeout: 10_000,
+    });
+    const afterRevokeListBody = await afterRevokeListRes.text();
+    const directoryExcludesRevoked = !afterRevokeListBody.includes('tunde.ade@monienaija.local');
+
+    // On opDetailTab (open detail panel), Refresh details -> 404 clears stale detail & refreshes directory
+    const [openDetail404Res] = await Promise.all([
+      opDetailTab.waitForResponse((r) =>
+        /\/api\/v1\/internal\/workforce\/directory\/[^?]+$/.test(r.url()),
+      ),
+      opDetailTab.click('[data-testid="a4-workforce-refresh-detail"]'),
+    ]);
+    await opDetailTab.waitForSelector('[data-testid="a4-workforce-detail-error"]', {
+      timeout: 10_000,
+    });
+    const openDetailErrorText = await opDetailTab
+      .locator('[data-testid="a4-workforce-detail-error"]')
+      .innerText();
+    const openDetailCleared =
+      (await opDetailTab.locator('[aria-label="Workforce principal detail"]').count()) === 0;
+    await opDetailTab.screenshot({
+      path: path.join(OUT, '10-directory-open-detail-revoked.png'),
+      fullPage: true,
+    });
+
+    const operatorSessionAfter = await opPage.evaluate(() =>
+      localStorage.getItem('admin_workforce_session_id'),
+    );
+    const scopeRevocationAcceptanceOk =
+      scopedDetailHeading.startsWith('tunde.ade@monienaija.local') &&
+      preRevokeCard.includes('tunde.ade@monienaija.local') &&
+      revokeScopeResp.status === 200 &&
+      operatorSessionBefore === operatorSessionAfter &&
+      handoff404Res.status() === 404 &&
+      roleIdentityGone &&
+      roleTargetCleared &&
+      roleProblemText.includes('no longer visible in your directory scope') &&
+      directoryExcludesRevoked &&
+      openDetail404Res.status() === 404 &&
+      openDetailCleared &&
+      openDetailErrorText.includes('no longer visible in your directory scope');
+
+    record(
+      'LIVE-SCOPE-REVOCATION-NON-EXPOSURE',
+      scopeRevocationAcceptanceOk,
+      `revoke=${revokeScopeResp.status} handoff404=${handoff404Res.status()} detail404=${openDetail404Res.status()} cleared=${roleIdentityGone && roleTargetCleared && openDetailCleared} dirExcludes=${directoryExcludesRevoked}`,
+    );
+    await opContext.close();
+
+    // 9. Forbidden access: OPERATIONS cannot see Workforce directory in nav & API returns 403
     const opsContext = await browser.newContext({ viewport: { width: 1440, height: 960 } });
     const opsPage = await opsContext.newPage();
     await opsPage.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
@@ -528,7 +894,8 @@ async function main() {
     await opsPage.fill('#admin-login-password', 'MonieNaija_OPERATIONS_123!');
     await opsPage.click('button[type="submit"]');
     await opsPage.waitForSelector('[data-testid="desktop-nav"]', { timeout: 20_000 });
-    const opsCanSeeNav = (await opsPage.locator('[data-testid="nav-workforceDirectory"]').count()) > 0;
+    const opsCanSeeNav =
+      (await opsPage.locator('[data-testid="nav-workforceDirectory"]').count()) > 0;
     const opsApiStatus = await opsPage.evaluate(async () => {
       const token = localStorage.getItem('admin_workforce_token');
       const res = await fetch('/api/v1/internal/workforce/directory?page=1&limit=20', {
@@ -573,7 +940,10 @@ async function main() {
       revokedRes.status() === 401,
       `revokedStatus=${revokedRes.status()} returnedToLogin=true`,
     );
-    await page.screenshot({ path: path.join(OUT, '08-revoked-session-401-login.png'), fullPage: true });
+    await page.screenshot({
+      path: path.join(OUT, '08-revoked-session-401-login.png'),
+      fullPage: true,
+    });
 
     // Confirm no sensitive session fields ever appeared in any directory HTTP body
     const leakedSensitive = apiBodies.some((b) => SENSITIVE_PATTERN.test(b.text));
@@ -608,7 +978,9 @@ async function main() {
       '',
       '| Check | Status | Detail |',
       '| --- | --- | --- |',
-      ...checks.map((c) => `| ${c.id} | ${c.ok ? 'PASS' : 'FAIL'} | ${c.detail.replace(/\|/g, '\\|')} |`),
+      ...checks.map(
+        (c) => `| ${c.id} | ${c.ok ? 'PASS' : 'FAIL'} | ${c.detail.replace(/\|/g, '\\|')} |`,
+      ),
       '',
       '## Screenshots',
       '- `01-directory-loaded.png`',
@@ -616,9 +988,11 @@ async function main() {
       '- `03-directory-search-no-matches.png`',
       '- `04-directory-search-and-detail.png`',
       '- `05-role-governance-handoff.png`',
-      '- `06-directory-failed-read.png`',
-      '- `07-directory-empty.png`',
+      '- `06-directory-failed-read.png` (simulated via Playwright page.route)',
+      '- `07-directory-empty.png` (simulated via Playwright page.route)',
       '- `08-revoked-session-401-login.png`',
+      '- `09-role-governance-scope-revoked.png`',
+      '- `10-directory-open-detail-revoked.png`',
     ];
     fs.writeFileSync(path.join(OUT, 'SUMMARY.md'), summaryLines.join('\n') + '\n');
 
