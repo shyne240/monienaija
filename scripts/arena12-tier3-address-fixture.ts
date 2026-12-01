@@ -368,52 +368,124 @@ async function seedCustomer(
   street: string,
   withIdentityEvidence: boolean,
 ): Promise<string> {
+  // Re-seeding RESETS the fixture customer in place rather than deleting it. Deleting a customer is
+  // not always permitted — institution enrolments are protected by a trigger that requires them to
+  // be closed, and several dozen tables RESTRICT the customer row — so the fixture clears only the
+  // state it owns and keeps the identity. The business reference therefore stays stable across runs,
+  // which is also what the browser acceptance navigates by.
   const prior = await q<{ id: string }>(`SELECT id FROM customers WHERE reference=$1`, [reference]);
-  for (const row of prior) {
-    // Child rows first: an identity claim references its attempt, so deleting the attempt first
-    // failed the FK and aborted the whole re-seed (leaving an earlier run's state in place).
+  const customerId = prior[0]?.id ?? randomUUID();
+  const existed = Boolean(prior[0]);
+
+  if (existed) {
+    await q(`DELETE FROM kyc_tier3_address_upgrade_requests WHERE customer_id=$1`, [customerId]);
+    await q(`DELETE FROM kyc_identity_claims WHERE customer_id=$1`, [customerId]);
+    await q(`DELETE FROM kyc_verification_attempts WHERE customer_id=$1`, [customerId]);
+    await q(`DELETE FROM kyc_consents WHERE customer_id=$1`, [customerId]);
+    await q(`DELETE FROM customer_kyc_assessments WHERE customer_id=$1`, [customerId]);
+    // Reused customers keep their credentials and sessions, so a re-seed must not insert a second
+    // active password credential — it reuses the existing one instead.
+    await q(`DELETE FROM kyc_evaluation_refresh WHERE customer_id=$1`, [customerId]);
+    // Class assignment is unique while active, so the previous one is cleared before re-assigning.
+    await q(`DELETE FROM customer_class_assignments WHERE customer_id=$1`, [customerId]);
+    await q(`UPDATE customers SET kyc_level=$2, kyc_status='APPROVED' WHERE id=$1`, [
+      customerId,
+      tier,
+    ]);
+    // A reused customer must still have an identity revision, and an existing one is never rewound:
+    // the revision is monotonic in production, so the fixture only ever creates the missing row.
     await q(
-      `DELETE FROM kyc_tier3_address_upgrade_requests
-        WHERE customer_id=$1 AND status <> 'REQUESTED'`,
-      [row.id],
+      `INSERT INTO kyc_customer_identity_revisions(customer_id,revision) VALUES($1,1)
+       ON CONFLICT (customer_id) DO NOTHING`,
+      [customerId],
     );
-    await q(`DELETE FROM kyc_identity_claims WHERE customer_id=$1`, [row.id]);
-    await q(`DELETE FROM kyc_verification_attempts WHERE customer_id=$1`, [row.id]);
-    await q(`DELETE FROM kyc_consents WHERE customer_id=$1`, [row.id]);
-    await q(`DELETE FROM customer_class_assignments WHERE customer_id=$1`, [row.id]);
-    await q(`DELETE FROM customers WHERE id=$1`, [row.id]);
+  } else {
+    await q(
+      `INSERT INTO customers (id,reference,customer_type,status,kyc_level,kyc_status,is_synthetic,version)
+     VALUES ($1,$2,'INDIVIDUAL','ACTIVE',$3,'APPROVED',false,1)`,
+      [customerId, reference, tier],
+    );
+    // profile is restored below for new and reused customers alike
+    await q(
+      `INSERT INTO customer_contact_methods(customer_id,type,value,normalized_value,is_primary,verified_at)
+     VALUES ($1,'PHONE',$2,$2,true,clock_timestamp())`,
+      [customerId, `+2348${Math.floor(1000000000 + Math.random() * 899999999)}`],
+    );
+    await q(
+      `INSERT INTO customer_addresses(id,customer_id,type,line_one,city,state,country,is_primary)
+     VALUES ($1,$2,'RESIDENTIAL',$3,'Kano Municipal','Kano','NG',true)`,
+      [randomUUID(), customerId, street],
+    );
+    await q(
+      `INSERT INTO kyc_customer_identity_revisions(customer_id,revision) VALUES($1,1)
+     ON CONFLICT (customer_id) DO NOTHING`,
+      [customerId],
+    );
   }
 
-  const customerId = randomUUID();
-  await q(
-    `INSERT INTO customers (id,reference,customer_type,status,kyc_level,kyc_status,is_synthetic,version)
-     VALUES ($1,$2,'INDIVIDUAL','ACTIVE',$3,'APPROVED',false,1)`,
-    [customerId, reference, tier],
-  );
-  await q(
-    `INSERT INTO customer_profiles(customer_id,display_name,first_name,last_name,date_of_birth,is_active)
-     VALUES ($1,'Arena 12 Tier 3','Arena','Three','1990-01-01',true)`,
+  // The directory row is only legible if the customer has a name, so the profile is restored for a
+  // reused customer too — a reset must not leave the reference without a human label.
+  // `customer_profiles` has no unique constraint on customer_id (only a primary key on id), so this
+  // is an explicit update-then-insert rather than an upsert.
+  const existingProfile = await q<{ id: string }>(
+    `SELECT id FROM customer_profiles WHERE customer_id=$1 LIMIT 1`,
     [customerId],
   );
-  await q(
-    `INSERT INTO customer_contact_methods(customer_id,type,value,normalized_value,is_primary,verified_at)
-     VALUES ($1,'PHONE',$2,$2,true,clock_timestamp())`,
-    [customerId, `+2348${Math.floor(1000000000 + Math.random() * 899999999)}`],
+  if (existingProfile[0]) {
+    await q(
+      `UPDATE customer_profiles
+          SET display_name='Arena 12 Tier 3', first_name='Arena', last_name='Three', is_active=true
+        WHERE id=$1`,
+      [existingProfile[0].id],
+    );
+  } else {
+    await q(
+      `INSERT INTO customer_profiles(customer_id,display_name,first_name,last_name,date_of_birth,is_active)
+       VALUES ($1,'Arena 12 Tier 3','Arena','Three','1990-01-01',true)`,
+      [customerId],
+    );
+  }
+
+  // The provider-verification path refuses without a residential address on file, so the address
+  // is restored for a reused customer too (the reset must not silently remove the thing under test).
+  const existingAddress = await q<{ id: string }>(
+    `SELECT id FROM customer_addresses WHERE customer_id=$1 AND type='RESIDENTIAL' LIMIT 1`,
+    [customerId],
   );
-  await q(
-    `INSERT INTO customer_addresses(id,customer_id,type,line_one,city,state,country,is_primary)
-     VALUES ($1,$2,'RESIDENTIAL',$3,'Kano Municipal','Kano','NG',true)`,
-    [randomUUID(), customerId, street],
+  if (existingAddress[0]) {
+    await q(
+      `UPDATE customer_addresses
+          SET line_one=$2, city='Kano Municipal', state='Kano', country='NG', is_primary=true
+        WHERE id=$1`,
+      [existingAddress[0].id, street],
+    );
+  } else {
+    await q(
+      `INSERT INTO customer_addresses(id,customer_id,type,line_one,city,state,country,is_primary)
+       VALUES ($1,$2,'RESIDENTIAL',$3,'Kano Municipal','Kano','NG',true)`,
+      [randomUUID(), customerId, street],
+    );
+  }
+  // A primary contact is what the directory shows; restored for the same reason.
+  const existingContact = await q<{ id: string }>(
+    `SELECT id FROM customer_contact_methods WHERE customer_id=$1 AND is_primary=true LIMIT 1`,
+    [customerId],
   );
+  if (!existingContact[0]) {
+    const phone = `+2348${Math.floor(1000000000 + Math.random() * 899999999)}`;
+    await q(
+      `INSERT INTO customer_contact_methods(customer_id,type,value,normalized_value,is_primary,verified_at)
+       VALUES ($1,'PHONE',$2,$2,true,clock_timestamp())`,
+      [customerId, phone],
+    );
+  }
+
+  // A current assessment is required for the KYC workspace to render at all, so every re-seed
+  // leaves one behind — a reset that dropped it made the panel silently disappear.
   await q(
     `INSERT INTO customer_kyc_assessments(id,customer_id,kyc_level,kyc_status,reason,assessed_by,is_current,expires_at)
      VALUES ($1,$2,$3,'APPROVED','ARENA12_TIER3_FIXTURE',$4,true,clock_timestamp()+interval '30 days')`,
     [randomUUID(), customerId, tier, ACTOR],
-  );
-  await q(
-    `INSERT INTO kyc_customer_identity_revisions(customer_id,revision) VALUES($1,1)
-     ON CONFLICT (customer_id) DO NOTHING`,
-    [customerId],
   );
 
   if (withIdentityEvidence) {
@@ -431,13 +503,21 @@ async function seedCustomer(
     // actor is deliberately unreadable, so the fixture reproduces the same shape a real completed
     // onboarding leaves behind — exactly as the acceptance suite does.
     const sessionId = randomUUID();
-    const credentialId = randomUUID();
-    await q(
-      `INSERT INTO customer_authentication_credentials
-         (id,customer_id,credential_type,password_hash,hash_algorithm,password_version)
-       VALUES ($1,$2,'PASSWORD','$argon2id$v=19$m=65536,t=3,p=4$arena12$tier3fixture','ARGON2ID',1)`,
-      [credentialId, customerId],
+    // Reuse the existing active credential on a re-seed: only one may exist per customer.
+    const existingCredential = await q<{ id: string }>(
+      `SELECT id FROM customer_authentication_credentials
+        WHERE customer_id=$1 AND credential_type='PASSWORD' AND status='ACTIVE' LIMIT 1`,
+      [customerId],
     );
+    const credentialId = existingCredential[0]?.id ?? randomUUID();
+    if (!existingCredential[0]) {
+      await q(
+        `INSERT INTO customer_authentication_credentials
+           (id,customer_id,credential_type,password_hash,hash_algorithm,password_version)
+         VALUES ($1,$2,'PASSWORD','$argon2id$v=19$m=65536,t=3,p=4$arena12$tier3fixture','ARGON2ID',1)`,
+        [credentialId, customerId],
+      );
+    }
     await q(
       `INSERT INTO authentication_sessions
          (id,customer_id,credential_id,token_hash,audience,status,issued_at,expires_at,last_seen_at)

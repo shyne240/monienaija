@@ -63,32 +63,35 @@ Verified: `playwright-core@1.63` drives it with
 `chromium.launch({ executablePath: '/tmp/chromium-sparticuz' })`.
 **Every browser run must export `LD_LIBRARY_PATH=/tmp/al2023/lib`.**
 
-## Exact next step (Chromium acceptance — in progress)
+## DONE since the last checkpoint
 
-Agreed plan for the real-browser run (each step is idempotent, DB name `monienaija_t40`):
+**Real-Chromium acceptance: 13/13, reproduced on consecutive runs.** Evidence:
+`docs/integration/evidence/arena12-tier3/tier3-chromium-walkthrough.json` (DB `monienaija_t40`,
+Chromium 158 bundled via `@sparticuz/chromium`). The run navigates by **business reference**
+(`a12-t3-positive`), passes through Customer 360 into the KYC workspace, and proves promotion,
+self-approval refusal, expired/superseded/pending/unverified refusals, the commercial-configuration
+refusal, and that the saved result survives a **full page reload**.
 
-1. `node /tmp/mkdb.js monienaija_t40`, then run migrations against it, then
-   `node scripts/local-dev-seed-11-roles.js` (workforce logins).
-2. `TIER3_FIXTURE_CONFIRM=disposable-database DB_NAME=monienaija_t40 npx ts-node
-   scripts/arena12-tier3-address-fixture.ts` -> 7 customers, writes
-   `docs/integration/evidence/arena12-tier3/tier3-fixture.json`.
-3. Kill the **stale** harness (pid 27936 on :4611, serving a pre-merge bundle), rebuild `dist/` and
-   `npm --prefix apps/admin-web run build` with `ADMIN_WEB_API_BASE_URL=/api/v1` into a wiped
-   `/tmp/tier3-admin-dist`, move the address fixtures to `/tmp/t3-address-fixtures.json`, then start
-   `scripts/tier1-admin-web-server.cjs` with `T1_API_PORT=4610 T1_PREVIEW_PORT=4611` and
-   `LD_LIBRARY_PATH=/tmp/al2023/lib` for the browser step.
-4. Write `scripts/arena12-tier3-chromium-walkthrough.cjs` using `playwright-core` +
-   `/tmp/chromium-sparticuz`: the 15 existing assertions, **plus** the new acceptance — search the
-   Customer Directory by business reference (`a12-t3-positive`), open the customer, reach the KYC
-   workspace through the UI, read which evidence is missing/expired in words, see who must act next
-   with **no UUIDs/action constants in the staff-facing text**, and **reopen** the case to prove the
-   saved result persists.
-5. Push and let PR #64's CI cover the SHA. No second PR.
+Product changes made for it:
+- `Tier3AddressReviewPanel` now leads with *next step + who acts*, keeps raw action constants only as
+  a trailing audit reference, and renders a `tier3-address-evidence-state` summary describing exactly
+  which evidence is missing/expired and who must act.
+- New read endpoint `GET …/customers/:id/address-verification/evidence` (`KycAddressVerificationService.evidenceFor`),
+  reading through the SAME governed reader the tier engine uses. It reports the newest attempt even
+  when unusable, and only marks `usable` when the outcome is `VERIFIED`.
+- `arena12-tier3-address-fixture.ts` reseeds **in place** (a customer delete is blocked by a trigger
+  that requires institution enrolments to be closed, and ~30 tables RESTRICT it); it now also restores
+  profile, residential address, primary contact and a current assessment, which a reset used to drop.
 
-Known environment detail: this identity's customers have `customers.reference` values like
-`a12-t3-positive`, but `admin-customer.controller.ts` deliberately excludes references matching
-`^mn-[0-9]{6,15}$` from search only — so a business reference is searchable. Reference display is
-masked in the directory table (`maskCustomerReference`).
+## Exact next step
+
+1. `npx tsc --noEmit`, admin-web `tsc`, prettier, eslint — then `npm run build`.
+2. Re-run the Tier 3 integration suites (the service gained `evidenceFor` and a new reader injection):
+   `arena12-tier3-address-evidence`, `kyc-fixture-contract`, `tier2-tier3-ceiling-coverage`.
+3. Re-run the **jsdom** walkthrough against the new bundle — the panel markup changed, so its
+   `tier3-address-lifetime-blocker` assertions must still hold.
+4. Commit, push, and let PR #64's CI cover the SHA (no second PR). Report SHA, browser results,
+   CI links, blockers.
 
 ## Standing constraints
 

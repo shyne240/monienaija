@@ -46,6 +46,118 @@ function formatLifetime(seconds: number | null): string {
   return `${seconds} seconds`;
 }
 
+type EvidenceView = {
+  outcome: string;
+  expiresAt: string | null;
+  completedAt: string | null;
+} | null;
+
+type EvidenceStateCode =
+  | 'NO_LIFETIME'
+  | 'NO_ROUTE'
+  | 'NO_EVIDENCE'
+  | 'PENDING'
+  | 'EXPIRED'
+  | 'UNUSABLE'
+  | 'VERIFIED';
+
+interface EvidenceState {
+  code: EvidenceStateCode;
+  tone: 'blocked' | 'attention' | 'ready';
+  headline: string;
+  nextStep: string;
+}
+
+/**
+ * Translates the stored evidence into the two things a reviewer needs: what is wrong, and who acts
+ * next. Kept pure so the wording is testable without a browser.
+ */
+export function describeEvidence(
+  evidence: EvidenceView,
+  lifetimeMissing: boolean,
+  routeMissing: boolean,
+): EvidenceState {
+  if (lifetimeMissing) {
+    return {
+      code: 'NO_LIFETIME',
+      tone: 'blocked',
+      headline: 'Address evidence: cannot be recorded yet — no approved validity period.',
+      nextStep:
+        'A Compliance approver (not the submitter) must approve how long address evidence stays valid. Nothing else can happen until then.',
+    };
+  }
+  if (routeMissing) {
+    return {
+      code: 'NO_ROUTE',
+      tone: 'blocked',
+      headline: 'Address evidence: cannot be recorded — no approved address provider route.',
+      nextStep:
+        'Compliance must enable an approved address-verification provider. No evidence can be collected until one is available.',
+    };
+  }
+  if (!evidence) {
+    return {
+      code: 'NO_EVIDENCE',
+      tone: 'attention',
+      headline: 'Address evidence: none recorded for this customer.',
+      nextStep:
+        'A reviewer should submit an address verification, then request the Tier 3 upgrade.',
+    };
+  }
+  const completed = evidence.completedAt ? ` (${formatWhen(evidence.completedAt)})` : '';
+  if (evidence.outcome === 'EXPIRED') {
+    // The newest attempt was a verified address whose validity period has passed. This is the most
+    // common real-world block, and it is not the same as "never verified", so it gets its own words.
+    return {
+      code: 'EXPIRED',
+      tone: 'attention',
+      headline: evidence.expiresAt
+        ? `Address evidence: expired on ${formatWhen(evidence.expiresAt)}.`
+        : 'Address evidence: recorded but no longer within its validity period.',
+      nextStep:
+        'A reviewer must collect current address evidence before the Tier 3 upgrade can be approved.',
+    };
+  }
+  if (evidence.outcome === 'MATCH') {
+    const expired = evidence.expiresAt
+      ? new Date(evidence.expiresAt).getTime() <= Date.now()
+      : true;
+    if (expired) {
+      return {
+        code: 'EXPIRED',
+        tone: 'attention',
+        headline: evidence.expiresAt
+          ? `Address evidence: expired on ${formatWhen(evidence.expiresAt)}.`
+          : 'Address evidence: no expiry recorded, so it cannot be relied on.',
+        nextStep:
+          'A reviewer must collect current address evidence before the upgrade can be approved.',
+      };
+    }
+    return {
+      code: 'VERIFIED',
+      tone: 'ready',
+      headline: `Address evidence: verified${completed}.`,
+      nextStep: `Valid until ${formatWhen(evidence.expiresAt)}. A second reviewer who is not the submitter must approve the Tier 3 upgrade.`,
+    };
+  }
+  if (evidence.outcome === 'REVIEW') {
+    return {
+      code: 'PENDING',
+      tone: 'attention',
+      headline: `Address evidence: awaiting the provider's answer${completed}.`,
+      nextStep:
+        'The provider has not confirmed the address yet. A reviewer should re-check before requesting the upgrade.',
+    };
+  }
+  return {
+    code: 'UNUSABLE',
+    tone: 'attention',
+    headline: `Address evidence: the provider could not confirm the address${completed}.`,
+    nextStep:
+      'A reviewer should collect address evidence again, or ask the customer to correct their address, before requesting the upgrade.',
+  };
+}
+
 function formatWhen(value: string | null): string {
   if (!value) return '—';
   const parsed = new Date(value);
@@ -65,6 +177,7 @@ export function Tier3AddressReviewPanel({
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('Customer supplied a provider-verified residential address');
   const [comment, setComment] = useState('Independently checked against the provider record');
+  const [evidence, setEvidence] = useState<EvidenceView>(null);
 
   const canReview = canUseWorkspace && hasFunction('kyc.review');
   const canApprove = canUseWorkspace && hasFunction('kyc.approve');
@@ -72,12 +185,32 @@ export function Tier3AddressReviewPanel({
   const load = useCallback(async () => {
     if (!canUseWorkspace || !customerId) return;
     try {
-      const [caps, requests] = await Promise.all([
+      const [caps, requests, stored] = await Promise.all([
         tier3AddressApi.capabilities(),
         tier3AddressApi.list(customerId),
+        tier3AddressApi.evidence(customerId).catch(() => null),
       ]);
       setCapabilities(caps);
       setUpgrades(Array.isArray(requests) ? requests : []);
+      // The stored evidence is what the promotion engine would read. Its absence is meaningful
+      // ("nothing recorded"), so a failed read must not be presented as "no evidence".
+      const latest = stored?.latest ?? null;
+      // The server speaks in outcomes (`VERIFIED`, `REVIEW`, `UNKNOWN`, `MATCH`); the summariser
+      // speaks in what staff must do. Map explicitly rather than passing a string through, so an
+      // unrecognised outcome can never be silently described as verified.
+      setEvidence(
+        latest
+          ? {
+              outcome: latest.expired
+                ? 'EXPIRED'
+                : latest.outcome === 'VERIFIED' || latest.outcome === 'MATCH'
+                  ? 'MATCH'
+                  : latest.outcome,
+              expiresAt: latest.expiresAt,
+              completedAt: latest.completedAt,
+            }
+          : null,
+      );
     } catch (err: any) {
       setError(err?.message || 'Tier 3 address review could not be loaded.');
     }
@@ -151,6 +284,14 @@ export function Tier3AddressReviewPanel({
   const lifetimeMissing = capabilities !== null && !capabilities.lifetimeConfigured;
   const routeMissing = capabilities !== null && !capabilities.addressVerificationAvailable;
 
+  /**
+   * What a reviewer must be told, in their own words, before they touch any control: which evidence
+   * is missing or unusable, and who has to act next. This is deliberately derived rather than shown
+   * as raw provider outcomes — `UNKNOWN` and a past `expires_at` are not things staff should have to
+   * translate, and the next actor differs depending on whether the customer or Compliance is stuck.
+   */
+  const evidenceState = describeEvidence(evidence, lifetimeMissing, routeMissing);
+
   return (
     // The customer this panel is bound to is part of the panel's identity, not just its props: a
     // stale render must never be mistakable for the customer staff are currently reviewing, and a
@@ -193,13 +334,23 @@ export function Tier3AddressReviewPanel({
         </div>
         {lifetimeMissing && (
           <p style={blockerStyle} data-testid="tier3-address-lifetime-blocker">
-            No approved address-evidence lifetime is in force, so no address evidence can be
-            recorded and Tier 3 cannot be entered. Approve one with{' '}
-            <code>KYC_EVIDENCE_LIFETIME_CONFIGURE</code> — it requires{' '}
-            <code>kyc.policy.approve</code>, and the checker must not be the submitter. No default
-            period is applied.
+            <strong>Next step:</strong> a Compliance approver must approve an address-evidence
+            validity period. Until that decision exists, no address evidence can be recorded and
+            Tier 3 cannot be entered. It is a second-person decision: the approver must not be the
+            person who proposed the period, and no default period is applied. Technical reference
+            for the audit trail: <code>KYC_EVIDENCE_LIFETIME_CONFIGURE</code> with{' '}
+            <code>kyc.policy.approve</code>.
           </p>
         )}
+      </div>
+
+      <div
+        style={stateStyle(evidenceState.tone)}
+        data-testid="tier3-address-evidence-state"
+        data-evidence-status={evidenceState.code}
+      >
+        <strong>{evidenceState.headline}</strong>
+        <span style={{ display: 'block', marginTop: 2 }}>{evidenceState.nextStep}</span>
       </div>
 
       {canReview && (
@@ -319,6 +470,25 @@ const blockerStyle: React.CSSProperties = {
   borderRadius: 6,
   padding: '6px 8px',
 };
+function stateStyle(tone: EvidenceState['tone']): React.CSSProperties {
+  if (tone === 'ready')
+    return {
+      ...blockerStyle,
+      color: '#065F46',
+      background: '#ECFDF5',
+      borderColor: '#A7F3D0',
+      marginBottom: 8,
+    };
+  if (tone === 'attention')
+    return { ...blockerStyle, color: '#92400E', background: '#FFFBEB', marginBottom: 8 };
+  return {
+    ...blockerStyle,
+    color: '#B91C1C',
+    background: '#FEF2F2',
+    borderColor: '#FECACA',
+    marginBottom: 8,
+  };
+}
 const errorStyle: React.CSSProperties = {
   ...blockerStyle,
   color: '#B91C1C',

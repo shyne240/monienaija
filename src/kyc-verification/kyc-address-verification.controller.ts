@@ -54,6 +54,16 @@ export class KycAddressVerificationController {
     return this.address.submitVerification(req.authorizationPrincipal, customerId, body.requestId);
   }
 
+  /**
+   * The stored address evidence for one customer. Read-only and deliberately customer-scoped: it
+   * answers "what is missing or expired here, and whose turn is it" for the reviewer's panel.
+   */
+  @Get('customers/:customerId/address-verification/evidence')
+  @Header('Cache-Control', 'no-store')
+  evidence(@Param('customerId') customerId: string) {
+    return this.address.evidenceFor(customerId);
+  }
+
   @Get('customers/:customerId/tier3-upgrades')
   @Header('Cache-Control', 'no-store')
   list(@Req() req: WorkforceRequest, @Param('customerId') customerId: string) {

@@ -18,6 +18,7 @@ import {
   type DojahAddressAssuranceSource,
 } from './dojah-assurance-kyc.provider';
 import { KycEvidenceLifetimePolicyService } from './kyc-evidence-lifetime.service';
+import type { KycTierEvidenceReader } from './kyc-tier-evidence.reader';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -59,6 +60,12 @@ export class KycAddressVerificationService {
     private readonly governance: KycProviderGovernanceService,
     private readonly lifetimes: KycEvidenceLifetimePolicyService,
     private readonly source?: DojahAddressAssuranceSource,
+    /**
+     * The same governed reader the tier decision uses. Reading evidence for *display* through the
+     * identical query is deliberate: staff must never be shown evidence the promotion engine would
+     * refuse to rely on, nor denied sight of the very attempt that is blocking them.
+     */
+    private readonly reader?: KycTierEvidenceReader,
   ) {}
 
   /** Capability report used by Admin Web and by the acceptance harness. */
@@ -80,6 +87,73 @@ export class KycAddressVerificationService {
       lifetimeSeconds: address?.lifetimeSeconds ?? null,
       // Every gate that must be satisfied before a Tier 3 upgrade can even be proposed.
       tier3UpgradesEnabled: providerRoute !== null && address?.configured === true,
+    };
+  }
+
+  /**
+   * The address evidence a reviewer would actually be relying on, plus the reason nothing is usable.
+   *
+   * The tier engine admits only the newest attempt per kind (that is what makes an older `MATCH`
+   * superseded), so this reports exactly that row. When the newest attempt is unusable it is still
+   * reported — with `stored: true` and its outcome — because "the provider could not confirm the
+   * address" and "we never asked" are different situations and staff must act differently on each.
+   */
+  async evidenceFor(customerId: string): Promise<{
+    identityRevision: string | null;
+    latest: {
+      outcome: string;
+      completedAt: string | null;
+      expiresAt: string | null;
+      expired: boolean;
+    } | null;
+    usable: boolean;
+  }> {
+    if (!UUID.test(customerId)) throw new BadRequestException('customerId must be a UUID');
+    const snapshot = this.reader
+      ? await this.reader.read(this.db.manager, customerId, { lockMode: 'NONE' })
+      : null;
+    const address = snapshot?.evidence.find((row) => row.type === 'ADDRESS_VERIFICATION') ?? null;
+    // The reader admits REVIEW/UNKNOWN rows as evidence, but only VERIFIED is *usable* for
+    // promotion. Reporting a REVIEW row as usable would tell staff "verified" when the provider
+    // never confirmed anything.
+    const usable = address && address.status === 'VERIFIED' ? address : null;
+    if (usable) {
+      return {
+        identityRevision: snapshot?.identityRevision ?? null,
+        latest: {
+          outcome: usable.status === 'VERIFIED' ? 'VERIFIED' : 'REVIEW',
+          completedAt: usable.verifiedAt ? new Date(usable.verifiedAt).toISOString() : null,
+          expiresAt: usable.expiresAt ? new Date(usable.expiresAt).toISOString() : null,
+          expired: false,
+        },
+        usable: true,
+      };
+    }
+    // Nothing usable. Report the newest attempt of any outcome so staff can see *why* — an expired
+    // verification and a provider that could not confirm the address are not the same problem.
+    const rows = await this.db.manager.query<
+      Array<{ outcome: string; completed_at: Date | null; expires_at: Date | null }>
+    >(
+      `SELECT outcome, completed_at, expires_at
+         FROM kyc_verification_attempts
+        WHERE customer_id=$1 AND kind='ADDR'
+        ORDER BY completed_at DESC NULLS LAST, created_at DESC, id DESC
+        LIMIT 1`,
+      [customerId],
+    );
+    const latest = rows[0];
+    if (!latest) {
+      return { identityRevision: snapshot?.identityRevision ?? null, latest: null, usable: false };
+    }
+    return {
+      identityRevision: snapshot?.identityRevision ?? null,
+      latest: {
+        outcome: latest.outcome,
+        completedAt: latest.completed_at ? new Date(latest.completed_at).toISOString() : null,
+        expiresAt: latest.expires_at ? new Date(latest.expires_at).toISOString() : null,
+        expired: latest.expires_at ? new Date(latest.expires_at).getTime() <= Date.now() : false,
+      },
+      usable: false,
     };
   }
 

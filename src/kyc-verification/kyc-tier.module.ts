@@ -262,11 +262,17 @@ function providerRuntimeFromConfig(
     },
     {
       provide: KycAddressVerificationService,
-      inject: [DataSource, KycProviderGovernanceService, KycEvidenceLifetimePolicyService],
+      inject: [
+        DataSource,
+        KycProviderGovernanceService,
+        KycEvidenceLifetimePolicyService,
+        KycTierEvidenceReader,
+      ],
       useFactory: (
         db: DataSource,
         governance: KycProviderGovernanceService,
         lifetimes: KycEvidenceLifetimePolicyService,
+        reader: KycTierEvidenceReader,
       ) =>
         // Resolved at composition time: undefined in production and when no registry is named, so
         // the address path degrades to unavailable rather than silently deterministic.
@@ -275,6 +281,7 @@ function providerRuntimeFromConfig(
           governance,
           lifetimes,
           deterministicAddressConnector(),
+          reader,
         ),
     },
     {
