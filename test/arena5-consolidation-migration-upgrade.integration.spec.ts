@@ -190,7 +190,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
     expect(onDisk[onDisk.length - 1]!.name).toBe(COMBINED_HEAD_NAME);
   });
 
-  it('upgrades an Arena 3D database to the combined head by applying exactly 0506, 0507, 0800–0807, 0810–0813, 0900–0901 and 0910', async () => {
+  it('upgrades an Arena 3D database to the combined head by applying exactly 0506, 0507, 0800–0807, 0810–0813, 0900–0901, 0910 and 1000', async () => {
     const ds = await createEmptyIntegrationDataSource('ar5up3d');
     try {
       await ds.initialize();
@@ -213,6 +213,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
               ...PLATFORM_FUNDS,
               ...MONNIFY_ONLY,
               ...SETTLEMENT_RECONCILIATION,
+              ...ARENA12_ONLY,
             ] as readonly string[]
           ).includes(name);
         }),
@@ -233,6 +234,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
         ...PLATFORM_FUNDS,
         ...MONNIFY_ONLY,
         ...SETTLEMENT_RECONCILIATION,
+        ...ARENA12_ONLY,
       ]) {
         expect(historicalNames).not.toContain(name);
       }
@@ -252,6 +254,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
         ...PLATFORM_FUNDS,
         ...MONNIFY_ONLY,
         ...SETTLEMENT_RECONCILIATION,
+        ...ARENA12_ONLY,
       ]);
 
       // Idempotent replay: nothing remains pending and nothing is re-applied.
@@ -270,7 +273,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
     }
   }, 180_000);
 
-  it('upgrades an Arena 2C database to the combined head by applying exactly 0506, 0507, 0606–0614, 0803–0807, 0810–0813, 0900–0901 and 0910', async () => {
+  it('upgrades an Arena 2C database to the combined head by applying exactly 0506, 0507, 0606–0614, 0803–0807, 0810–0813, 0900–0901, 0910 and 1000', async () => {
     const ds = await createEmptyIntegrationDataSource('ar5up2c');
     try {
       await ds.initialize();
@@ -293,6 +296,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
               ...PLATFORM_FUNDS,
               ...MONNIFY_ONLY,
               ...SETTLEMENT_RECONCILIATION,
+              ...ARENA12_ONLY,
             ] as readonly string[]
           ).includes(name);
         }),
@@ -313,6 +317,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
         ...PLATFORM_FUNDS,
         ...MONNIFY_ONLY,
         ...SETTLEMENT_RECONCILIATION,
+        ...ARENA12_ONLY,
       ]) {
         expect(historicalNames).not.toContain(name);
       }
@@ -331,6 +336,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
         ...PLATFORM_FUNDS,
         ...MONNIFY_ONLY,
         ...SETTLEMENT_RECONCILIATION,
+        ...ARENA12_ONLY,
       ]);
 
       await expect(ds.showMigrations()).resolves.toBe(false);

@@ -49,7 +49,7 @@ const COMBINED_HEAD = '1785753601000';
 // stay in place, so the chain now ends one identity later.
 const ADDRESS_EVIDENCE = 'KycAddressEvidenceAndLifetime1785753601000';
 const BANKING_AND_RECONCILIATION = [BANKING, RETURN_REFUNDS, RECONCILIATION] as const;
-const APPENDED = [...TIER_DEFAULTS, ...BANKING_AND_RECONCILIATION] as const;
+const APPENDED = [...TIER_DEFAULTS, ...BANKING_AND_RECONCILIATION, ADDRESS_EVIDENCE] as const;
 
 const INTEGRATION_SCHEMA_SIZE = 176;
 const LEGACY_INTEGRATION_SCHEMA_SIZE = 173;
@@ -140,12 +140,12 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
     }
   }, 300_000);
 
-  it('upgrades the current integration schema by applying exactly 0900, 0901 and 0910', async () => {
+  it('upgrades the current integration schema by applying exactly 0900, 0901, 0910 and 1000', async () => {
     const ds = await createEmptyIntegrationDataSource('bankreconup');
     try {
       await ds.initialize();
       const full = [...ds.migrations];
-      withoutMigrations(ds, BANKING_AND_RECONCILIATION);
+      withoutMigrations(ds, [...BANKING_AND_RECONCILIATION, ADDRESS_EVIDENCE]);
       await ds.runMigrations({ transaction: 'all' });
       const before = await appliedLedger(ds);
       expect(before).toHaveLength(INTEGRATION_SCHEMA_SIZE);
@@ -157,7 +157,10 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
       // Hand the same database the combined application, exactly as a deployment would.
       ds.migrations.splice(0, ds.migrations.length, ...full);
       const upgraded = await ds.runMigrations({ transaction: 'all' });
-      expect(upgraded.map((migration) => migration.name)).toEqual([...BANKING_AND_RECONCILIATION]);
+      expect(upgraded.map((migration) => migration.name)).toEqual([
+        ...BANKING_AND_RECONCILIATION,
+        ADDRESS_EVIDENCE,
+      ]);
 
       const after = await appliedLedger(ds);
       expect(after).toHaveLength(COMBINED_SCHEMA_SIZE);
@@ -192,7 +195,8 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
     try {
       await ds.initialize();
       const full = [...ds.migrations];
-      withoutMigrations(ds, APPENDED);
+      // The legacy base predates the new head too, so every appended identity must be withheld.
+      withoutMigrations(ds, [...APPENDED, ADDRESS_EVIDENCE]);
       await ds.runMigrations({ transaction: 'all' });
       const before = await appliedLedger(ds);
       expect(before).toHaveLength(LEGACY_INTEGRATION_SCHEMA_SIZE);
@@ -210,7 +214,8 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
       for (const migration of before) {
         expect(after.filter((row) => row.name === migration.name)).toEqual([migration]);
       }
-      expect(after.at(-1)!.name).toBe(RECONCILIATION);
+      expect(after.at(-1)!.name).toBe(ADDRESS_EVIDENCE);
+      expect(after.at(-2)!.name).toBe(RECONCILIATION);
       await expect(ds.showMigrations()).resolves.toBe(false);
       await expect(ds.runMigrations({ transaction: 'all' })).resolves.toEqual([]);
     } finally {

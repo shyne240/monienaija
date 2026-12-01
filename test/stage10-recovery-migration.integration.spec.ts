@@ -206,9 +206,10 @@ describe('Stage 10 — recovery migration 0402 and historical upgrade (real Post
         const executed = await db.runMigrations({ transaction: 'all' });
         const applied = executed.map((migration) => String(migration.name));
         expect(applied).toContain('CreateCustomerCredentialRecoveryChallenges1785753600402');
-        expect(applied.at(-4)).toBe('CreatePlatformFundsBankComparisons1785753600813');
-        expect(applied.at(-3)).toBe('BankToWalletMonnifyJourney1785753600900');
-        expect(applied.at(-2)).toBe('BankToWalletReturnRefunds1785753600901');
+        expect(applied.at(-5)).toBe('CreatePlatformFundsBankComparisons1785753600813');
+        expect(applied.at(-4)).toBe('BankToWalletMonnifyJourney1785753600900');
+        expect(applied.at(-3)).toBe('BankToWalletReturnRefunds1785753600901');
+        expect(applied.at(-2)).toBe('SettlementReportReconciliation1785753600910');
         expect(applied.at(-1)).toBe('KycAddressEvidenceAndLifetime1785753601000');
         expect(
           applied.indexOf('CreateCustomerCredentialRecoveryChallenges1785753600402'),
