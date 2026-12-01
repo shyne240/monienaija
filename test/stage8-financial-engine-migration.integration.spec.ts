@@ -217,10 +217,11 @@ describe('Stage 8 consolidated financial-engine migration acceptance (real Postg
       expect(appliedNames).toContain('CreateGovernedLedgerReversalExecutions1785753600117');
       expect(appliedNames).toContain('CreateFinancialCommitments1785753600140');
       expect(appliedNames).toContain('LinkA7InboundExecution1785753600146');
-      expect(appliedNames.at(-5)).toBe('CreatePlatformFundsBankComparisons1785753600813');
-      expect(appliedNames.at(-4)).toBe('BankToWalletMonnifyJourney1785753600900');
-      expect(appliedNames.at(-3)).toBe('BankToWalletReturnRefunds1785753600901');
-      expect(appliedNames.at(-2)).toBe('SettlementReportReconciliation1785753600910');
+      expect(appliedNames.at(-6)).toBe('CreatePlatformFundsBankComparisons1785753600813');
+      expect(appliedNames.at(-5)).toBe('BankToWalletMonnifyJourney1785753600900');
+      expect(appliedNames.at(-4)).toBe('BankToWalletReturnRefunds1785753600901');
+      expect(appliedNames.at(-3)).toBe('SettlementReportReconciliation1785753600910');
+      expect(appliedNames.at(-2)).toBe('BankingCredentialProfiles1785753600920');
       expect(appliedNames.at(-1)).toBe('KycAddressEvidenceAndLifetime1785753601000');
       expect(await upgrade.showMigrations()).toBe(false);
     } finally {

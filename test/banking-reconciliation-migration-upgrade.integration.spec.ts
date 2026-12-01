@@ -148,7 +148,7 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
     }
   }, 300_000);
 
-  it('upgrades the current integration schema by applying exactly 0900, 0901, 0910 and 1000', async () => {
+  it('upgrades the current integration schema by applying exactly 0900, 0901, 0910, 0920 and 1000', async () => {
     const ds = await createEmptyIntegrationDataSource('bankreconup');
     try {
       await ds.initialize();

@@ -200,10 +200,10 @@ describe('Agent application submitter attribution — identity renumber upgrade 
         ...completeInventory.filter((migration) => migration.name !== NEW_NAME),
       );
 
-      // This is the latest integration database before this candidate: every published migration
-      // through 0920, with the candidate's new 0809 attribution migration absent.
+      // This is the integration database before this candidate: every published migration through
+      // 1000, with the candidate's own 0809 attribution migration absent (181 - 1 = 180).
       const baseRun = await upgrade.runMigrations({ transaction: 'all' });
-      expect(baseRun).toHaveLength(179);
+      expect(baseRun).toHaveLength(180);
       const beforeColumn: Array<{ count: string }> = await upgrade.query(
         `SELECT count(*)::text AS count FROM information_schema.columns
           WHERE table_schema='public' AND table_name='agent_applications' AND column_name='submitted_by'`,
@@ -224,7 +224,7 @@ describe('Agent application submitter attribution — identity renumber upgrade 
       const inventory: Array<{ count: string }> = await upgrade.query(
         `SELECT count(*)::text AS count FROM typeorm_migrations`,
       );
-      expect(inventory[0]!.count).toBe('180');
+      expect(inventory[0]!.count).toBe('181');
       const upgradedColumn: Array<{ count: string }> = await upgrade.query(
         `SELECT count(*)::text AS count FROM information_schema.columns
           WHERE table_schema='public' AND table_name='agent_applications' AND column_name='submitted_by'`,
