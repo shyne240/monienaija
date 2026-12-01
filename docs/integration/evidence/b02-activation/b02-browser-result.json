@@ -1,0 +1,1490 @@
+{
+  "task": "B02 — Customer 360 staff activation state",
+  "kind": "ADMIN WEB · REAL CHROMIUM · REAL AppModule · DISPOSABLE POSTGRESQL",
+  "baseUrl": "http://127.0.0.1:4501",
+  "runner": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.0 Safari/537.36",
+  "checks": 7,
+  "steps": [
+    {
+      "check": "Real workforce session established in the Admin Web browser",
+      "evidence": "Signed in as admin@monienaija.local through the normal login form; POST /api/v1/internal/a2/workforce/local-admin-sessions returned a workforce session and the desktop navigation rendered."
+    },
+    {
+      "check": "Customer found from the Customers menu by BUSINESS NAME",
+      "evidence": "Typed the business name \"B02 Synthetic Tier One Traders\" into the directory search; the directory row \"B B02 Synthetic Tier One Traders b02-tier1-eligible BUSINESS DRAFT LEVEL_1 APPROVED +234*****0002 Verified 1 Dec 2026 Open Customer 360°\" was returned and Customer 360 opened on \"B02 Synthetic Tier One Traders\".",
+      "data": {
+        "query": "B02 Synthetic Tier One Traders",
+        "row": "B B02 Synthetic Tier One Traders b02-tier1-eligible BUSINESS DRAFT LEVEL_1 APPROVED +234*****0002 Verified 1 Dec 2026 Open Customer 360°",
+        "heading": "B02 Synthetic Tier One Traders"
+      }
+    },
+    {
+      "check": "Customer found from the Customers menu by BUSINESS REFERENCE",
+      "evidence": "Typed the business reference \"b02-tier2-eligible\"; the directory returned \"B B02 Synthetic Tier Two Logistics b02-tier2-eligible BUSINESS DRAFT LEVEL_2 APPROVED +234*****0003 Verified 1 Dec 2026 Open Customer 360°\" and Customer 360 opened on \"B02 Synthetic Tier Two Logistics\".",
+      "data": {
+        "query": "b02-tier2-eligible",
+        "row": "B B02 Synthetic Tier Two Logistics b02-tier2-eligible BUSINESS DRAFT LEVEL_2 APPROVED +234*****0003 Verified 1 Dec 2026 Open Customer 360°",
+        "heading": "B02 Synthetic Tier Two Logistics"
+      }
+    },
+    {
+      "check": "Unverified-phone draft is REFUSED with the reason and the next action, and stays DRAFT",
+      "evidence": "PATCH /api/v1/customers/39afdcca-048f-4f8a-913b-61a30b614143 was refused 400. Staff were told: \"This customer was not activated. Activation needs one verified primary phone number, and this customer does not have one yet. Next action: open Personal information & contact, send the one-time code to the primary phone and verify it, then activate again from this screen. Nothing was changed — the customer is still DRAFT.\" The customer was still DRAFT on the server and on the screen after re-opening from the directory, and the Activate action remained available for a retry.",
+      "data": {
+        "confirmText": "LIFECYCLE CHANGE Confirm active Change B02 Synthetic Unverified Phone Stores from DRAFT to ACTIVE? Activation requires a verified primary phone, approved KYC evidence and configured fees and limits. It creates no wallet and no customer sign-in or transaction credentials; those belong to the customer’s own claim. This customer has no verified primary phone yet, so activation will be refused. The registration review below reports outstanding requirements; activation will be refused until they are resolved. Cancel Confirm change",
+        "refusalText": "This customer was not activated. Activation needs one verified primary phone number, and this customer does not have one yet. Next action: open Personal information & contact, send the one-time code to the primary phone and verify it, then activate again from this screen. Nothing was changed — the customer is still DRAFT.",
+        "refusalShot": "docs/integration/evidence/b02-activation/shots/05-unverified-phone-refusal.png",
+        "refusalShotDialog": "docs/integration/evidence/b02-activation/shots/04-unverified-phone-confirm.png",
+        "afterRefusal": {
+          "badge": "Activation blocked",
+          "activation": "STAFF ACTIVATION Not possible yet Next action: resolve 2 outstanding requirements below.",
+          "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY No Financial eligibility: NOT_ELIGIBLE. The customer may not transact until the eligibility gate passes.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Account activated by MonieNaija · Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "lifecycle": "DRAFT",
+          "readiness": "Not activated yet",
+          "chips": "Draft BUSINESS LEVEL_1 · APPROVED b02-unverified-phone",
+          "activateActionPresent": true,
+          "notices": null
+        }
+      }
+    },
+    {
+      "check": "Tier 1 staff activation completes and every view agrees",
+      "evidence": "b02-tier1-eligible: DRAFT \"Ready to activate\" → PATCH /api/v1/customers/28b217a2-21bf-4831-8cee-609b55fdf981 → 200 ACTIVE. Immediate screen: chips ACTIVE, review \"Activated\", staff activation \"Complete\", financial activity \"Yes\", still owed by the customer \"Wallet setup\", no Activate action, readiness card \"Onboarding complete\". Hard refresh and a fresh authorized session showed the same, and GET registration-review reported customerStatus=ACTIVE. The staff wallet read returned 0 wallets.",
+      "data": {
+        "reference": "b02-tier1-eligible",
+        "tier": "LEVEL_1",
+        "before": {
+          "badge": "Ready to activate",
+          "activation": "STAFF ACTIVATION Not yet done Next action: activate the customer on the governed lifecycle route.",
+          "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Account activated by MonieNaija · Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "lifecycle": "DRAFT",
+          "readiness": "Not activated yet",
+          "chips": "Draft BUSINESS LEVEL_1 · APPROVED b02-tier1-eligible",
+          "activateActionPresent": true,
+          "notices": null
+        },
+        "immediate": {
+          "badge": "Activated",
+          "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
+          "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "lifecycle": "ACTIVE",
+          "readiness": "Onboarding complete",
+          "chips": "Active BUSINESS LEVEL_1 · APPROVED b02-tier1-eligible",
+          "activateActionPresent": false,
+          "notices": "B02 Synthetic Tier One Traders is now ACTIVE. Staff activation is complete. Their wallet and claim setup stay with the customer, and this step created neither."
+        },
+        "afterRefresh": {
+          "badge": "Activated",
+          "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
+          "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "lifecycle": "ACTIVE",
+          "readiness": "Onboarding complete",
+          "chips": "Active BUSINESS LEVEL_1 · APPROVED b02-tier1-eligible",
+          "activateActionPresent": false,
+          "notices": null
+        },
+        "freshSession": {
+          "badge": "Activated",
+          "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
+          "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "lifecycle": "ACTIVE",
+          "readiness": "Onboarding complete",
+          "chips": "Active BUSINESS LEVEL_1 · APPROVED b02-tier1-eligible",
+          "activateActionPresent": false,
+          "notices": null
+        },
+        "serverReview": {
+          "customerStatus": "ACTIVE",
+          "activatable": true,
+          "verifiedTier": "LEVEL_1",
+          "outstanding": [
+            "wallet"
+          ]
+        },
+        "shots": {
+          "beforeShot": "docs/integration/evidence/b02-activation/shots/06-tier-1-before-activation.png",
+          "immediateShot": "docs/integration/evidence/b02-activation/shots/07-tier-1-immediate-after.png",
+          "refreshShot": "docs/integration/evidence/b02-activation/shots/08-tier-1-after-hard-refresh.png",
+          "freshShot": "docs/integration/evidence/b02-activation/shots/09-tier-1-fresh-session.png"
+        }
+      }
+    },
+    {
+      "check": "Tier 2 staff activation completes and every view agrees",
+      "evidence": "b02-tier2-eligible: DRAFT \"Ready to activate\" → PATCH /api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50 → 200 ACTIVE. Immediate screen: chips ACTIVE, review \"Activated\", staff activation \"Complete\", financial activity \"Yes\", still owed by the customer \"Wallet setup\", no Activate action, readiness card \"Onboarding complete\". Hard refresh and a fresh authorized session showed the same, and GET registration-review reported customerStatus=ACTIVE. The staff wallet read returned 0 wallets.",
+      "data": {
+        "reference": "b02-tier2-eligible",
+        "tier": "LEVEL_2",
+        "before": {
+          "badge": "Ready to activate",
+          "activation": "STAFF ACTIVATION Not yet done Next action: activate the customer on the governed lifecycle route.",
+          "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Account activated by MonieNaija · Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "lifecycle": "DRAFT",
+          "readiness": "Not activated yet",
+          "chips": "Draft BUSINESS LEVEL_2 · APPROVED b02-tier2-eligible",
+          "activateActionPresent": true,
+          "notices": null
+        },
+        "immediate": {
+          "badge": "Activated",
+          "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
+          "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "lifecycle": "ACTIVE",
+          "readiness": "Onboarding complete",
+          "chips": "Active BUSINESS LEVEL_2 · APPROVED b02-tier2-eligible",
+          "activateActionPresent": false,
+          "notices": "B02 Synthetic Tier Two Logistics is now ACTIVE. Staff activation is complete. Their wallet and claim setup stay with the customer, and this step created neither."
+        },
+        "afterRefresh": {
+          "badge": "Activated",
+          "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
+          "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "lifecycle": "ACTIVE",
+          "readiness": "Onboarding complete",
+          "chips": "Active BUSINESS LEVEL_2 · APPROVED b02-tier2-eligible",
+          "activateActionPresent": false,
+          "notices": null
+        },
+        "freshSession": {
+          "badge": "Activated",
+          "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
+          "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "lifecycle": "ACTIVE",
+          "readiness": "Onboarding complete",
+          "chips": "Active BUSINESS LEVEL_2 · APPROVED b02-tier2-eligible",
+          "activateActionPresent": false,
+          "notices": null
+        },
+        "serverReview": {
+          "customerStatus": "ACTIVE",
+          "activatable": true,
+          "verifiedTier": "LEVEL_2",
+          "outstanding": [
+            "wallet"
+          ]
+        },
+        "shots": {
+          "beforeShot": "docs/integration/evidence/b02-activation/shots/10-tier-2-before-activation.png",
+          "immediateShot": "docs/integration/evidence/b02-activation/shots/11-tier-2-immediate-after.png",
+          "refreshShot": "docs/integration/evidence/b02-activation/shots/12-tier-2-after-hard-refresh.png",
+          "freshShot": "docs/integration/evidence/b02-activation/shots/13-tier-2-fresh-session.png"
+        }
+      }
+    },
+    {
+      "check": "Staff activation alone created no wallet and no customer credential",
+      "evidence": "The fixture recorded before the run: wallets=0, transaction PINs=0, customer sign-ins=0, claim-issued credentials=0. After both activations the staff wallet read returns 0 wallets for each customer and no customer authentication surface was exercised; the claim (passcode, PIN, session, wallet) remains the customer's own journey.",
+      "data": {
+        "wallets": 0,
+        "customerSignIns": 0,
+        "transactionPins": 0,
+        "claimCredentials": 0
+      }
+    }
+  ],
+  "results": {
+    "refusal": {
+      "refusalText": "This customer was not activated. Activation needs one verified primary phone number, and this customer does not have one yet. Next action: open Personal information & contact, send the one-time code to the primary phone and verify it, then activate again from this screen. Nothing was changed — the customer is still DRAFT.",
+      "shot": "docs/integration/evidence/b02-activation/shots/05-unverified-phone-refusal.png"
+    },
+    "tiers": {
+      "tierOne": {
+        "reference": "b02-tier1-eligible",
+        "immediate": {
+          "badge": "Activated",
+          "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
+          "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "lifecycle": "ACTIVE",
+          "readiness": "Onboarding complete",
+          "chips": "Active BUSINESS LEVEL_1 · APPROVED b02-tier1-eligible",
+          "activateActionPresent": false,
+          "notices": "B02 Synthetic Tier One Traders is now ACTIVE. Staff activation is complete. Their wallet and claim setup stay with the customer, and this step created neither."
+        },
+        "afterRefresh": {
+          "badge": "Activated",
+          "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
+          "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "lifecycle": "ACTIVE",
+          "readiness": "Onboarding complete",
+          "chips": "Active BUSINESS LEVEL_1 · APPROVED b02-tier1-eligible",
+          "activateActionPresent": false,
+          "notices": null
+        },
+        "freshSession": {
+          "badge": "Activated",
+          "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
+          "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "lifecycle": "ACTIVE",
+          "readiness": "Onboarding complete",
+          "chips": "Active BUSINESS LEVEL_1 · APPROVED b02-tier1-eligible",
+          "activateActionPresent": false,
+          "notices": null
+        },
+        "shots": {
+          "beforeShot": "docs/integration/evidence/b02-activation/shots/06-tier-1-before-activation.png",
+          "immediateShot": "docs/integration/evidence/b02-activation/shots/07-tier-1-immediate-after.png",
+          "refreshShot": "docs/integration/evidence/b02-activation/shots/08-tier-1-after-hard-refresh.png",
+          "freshShot": "docs/integration/evidence/b02-activation/shots/09-tier-1-fresh-session.png"
+        }
+      },
+      "tierTwo": {
+        "reference": "b02-tier2-eligible",
+        "immediate": {
+          "badge": "Activated",
+          "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
+          "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "lifecycle": "ACTIVE",
+          "readiness": "Onboarding complete",
+          "chips": "Active BUSINESS LEVEL_2 · APPROVED b02-tier2-eligible",
+          "activateActionPresent": false,
+          "notices": "B02 Synthetic Tier Two Logistics is now ACTIVE. Staff activation is complete. Their wallet and claim setup stay with the customer, and this step created neither."
+        },
+        "afterRefresh": {
+          "badge": "Activated",
+          "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
+          "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "lifecycle": "ACTIVE",
+          "readiness": "Onboarding complete",
+          "chips": "Active BUSINESS LEVEL_2 · APPROVED b02-tier2-eligible",
+          "activateActionPresent": false,
+          "notices": null
+        },
+        "freshSession": {
+          "badge": "Activated",
+          "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
+          "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "lifecycle": "ACTIVE",
+          "readiness": "Onboarding complete",
+          "chips": "Active BUSINESS LEVEL_2 · APPROVED b02-tier2-eligible",
+          "activateActionPresent": false,
+          "notices": null
+        },
+        "shots": {
+          "beforeShot": "docs/integration/evidence/b02-activation/shots/10-tier-2-before-activation.png",
+          "immediateShot": "docs/integration/evidence/b02-activation/shots/11-tier-2-immediate-after.png",
+          "refreshShot": "docs/integration/evidence/b02-activation/shots/12-tier-2-after-hard-refresh.png",
+          "freshShot": "docs/integration/evidence/b02-activation/shots/13-tier-2-fresh-session.png"
+        }
+      }
+    }
+  },
+  "consoleErrors": [],
+  "apiCalls": [
+    {
+      "method": "POST",
+      "status": 201,
+      "url": "/api/v1/internal/a2/workforce/local-admin-sessions"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/my-dashboard"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=1"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/metrics"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20&search=B02+Synthetic+Tier+One+Traders"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customer-classes"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/class"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/class/history"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/28b217a2-21bf-4831-8cee-609b55fdf981/eligibility"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/phone-verification"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/wallets"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/transactions?page=1&limit=5"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/28b217a2-21bf-4831-8cee-609b55fdf981/onboarding-readiness"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/registration-review"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20&search=B02+Synthetic+Tier+One+Traders"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20&search=b02-tier2-eligible"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customer-classes"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/phone-verification"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/transactions?page=1&limit=5"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/class/history"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/class"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/eligibility"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/onboarding-readiness"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/wallets"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/registration-review"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20&search=b02-tier2-eligible"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20&search=B02+Synthetic+Unverified+Phone+Stores"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customer-classes"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/class"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/phone-verification"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/class/history"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/39afdcca-048f-4f8a-913b-61a30b614143/onboarding-readiness"
+    },
+    {
+      "method": "GET",
+      "status": 404,
+      "url": "/api/v1/customers/39afdcca-048f-4f8a-913b-61a30b614143/eligibility"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/transactions?page=1&limit=5"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/wallets"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/registration-review"
+    },
+    {
+      "method": "PATCH",
+      "status": 400,
+      "url": "/api/v1/customers/39afdcca-048f-4f8a-913b-61a30b614143"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/wallets"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/phone-verification"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/transactions?page=1&limit=5"
+    },
+    {
+      "method": "GET",
+      "status": 404,
+      "url": "/api/v1/customers/39afdcca-048f-4f8a-913b-61a30b614143/eligibility"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/39afdcca-048f-4f8a-913b-61a30b614143/onboarding-readiness"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/registration-review"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20&search=B02+Synthetic+Unverified+Phone+Stores"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customer-classes"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/class"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/phone-verification"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/class/history"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/transactions?page=1&limit=5"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/39afdcca-048f-4f8a-913b-61a30b614143/onboarding-readiness"
+    },
+    {
+      "method": "GET",
+      "status": 404,
+      "url": "/api/v1/customers/39afdcca-048f-4f8a-913b-61a30b614143/eligibility"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/wallets"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/registration-review"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20&search=B02+Synthetic+Unverified+Phone+Stores"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20&search=b02-tier1-eligible"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customer-classes"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/phone-verification"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/class/history"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/class"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/28b217a2-21bf-4831-8cee-609b55fdf981/eligibility"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/transactions?page=1&limit=5"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/wallets"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/28b217a2-21bf-4831-8cee-609b55fdf981/onboarding-readiness"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/registration-review"
+    },
+    {
+      "method": "PATCH",
+      "status": 200,
+      "url": "/api/v1/customers/28b217a2-21bf-4831-8cee-609b55fdf981"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/phone-verification"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/wallets"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/28b217a2-21bf-4831-8cee-609b55fdf981/eligibility"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/transactions?page=1&limit=5"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/28b217a2-21bf-4831-8cee-609b55fdf981/onboarding-readiness"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20&search=b02-tier1-eligible"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/registration-review"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/my-dashboard"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=1"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/metrics"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20&search=b02-tier1-eligible"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customer-classes"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/phone-verification"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/class/history"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/class"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/transactions?page=1&limit=5"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/28b217a2-21bf-4831-8cee-609b55fdf981/eligibility"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/28b217a2-21bf-4831-8cee-609b55fdf981/onboarding-readiness"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/wallets"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/registration-review"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/my-dashboard"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=1"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/metrics"
+    },
+    {
+      "method": "POST",
+      "status": 201,
+      "url": "/api/v1/internal/a2/workforce/local-admin-sessions"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/my-dashboard"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=1"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/metrics"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20&search=b02-tier1-eligible"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customer-classes"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/class"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/class/history"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/phone-verification"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/28b217a2-21bf-4831-8cee-609b55fdf981/eligibility"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/28b217a2-21bf-4831-8cee-609b55fdf981/onboarding-readiness"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/wallets"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/transactions?page=1&limit=5"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/registration-review"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20&search=b02-tier1-eligible"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20&search=b02-tier2-eligible"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customer-classes"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/class/history"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/class"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/phone-verification"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/transactions?page=1&limit=5"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/eligibility"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/wallets"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/onboarding-readiness"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/registration-review"
+    },
+    {
+      "method": "PATCH",
+      "status": 200,
+      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/phone-verification"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/transactions?page=1&limit=5"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/eligibility"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/wallets"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/onboarding-readiness"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20&search=b02-tier2-eligible"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/registration-review"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/my-dashboard"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=1"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/metrics"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20&search=b02-tier2-eligible"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customer-classes"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/class"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/class/history"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/phone-verification"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/onboarding-readiness"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/transactions?page=1&limit=5"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/eligibility"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/wallets"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/registration-review"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/my-dashboard"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=1"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/metrics"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "POST",
+      "status": 201,
+      "url": "/api/v1/internal/a2/workforce/local-admin-sessions"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/my-dashboard"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=1"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/metrics"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=20&search=b02-tier2-eligible"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customer-classes"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/class"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/phone-verification"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/class/history"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/eligibility"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/transactions?page=1&limit=5"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/onboarding-readiness"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/wallets"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/registration-review"
+    }
+  ],
+  "finishedAt": "2026-12-01T20:24:21.965Z"
+}

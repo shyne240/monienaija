@@ -221,7 +221,11 @@ async function safeGet<T>(path: string): Promise<SafeResult<T>> {
  * `PATCH /customers/:id` answers `409 ACTIVATION_CONFIGURATION_INCOMPLETE` with the exact products
  * and issue codes that are missing. Telling staff to "refresh and review" would be actively
  * misleading — refreshing never configures a missing fee rule. The server's issues are the only
- * actionable information, so they are what the operator is shown.
+ * actionable information, so they are what the operator is shown, in the order they appear:
+ *   1. what happened, in plain language;
+ *   2. exactly what is missing;
+ *   3. the next action, and where it is taken;
+ *   4. that nothing changed.
  */
 function activationConfigurationMessage(error: unknown): string {
   const issues =
@@ -239,8 +243,28 @@ function activationConfigurationMessage(error: unknown): string {
         })
         .filter((entry): entry is string => Boolean(entry))
     : [];
-  const detail = described.length > 0 ? ` Missing: ${described.join('; ')}.` : '';
-  return `Activation blocked — configuration is incomplete, so this customer cannot be activated yet.${detail} Nothing was changed; fix the commercial configuration, then return here.`;
+  const detail = described.length > 0 ? ` What is missing: ${described.join('; ')}.` : '';
+  return `This customer was not activated. Their fees and limits are not fully set up yet, so the platform will not let them transact.${detail} Next action: a pricing or commercial administrator completes that configuration in Products & pricing, then you activate again from this screen. Nothing was changed — the customer is still ${'DRAFT'} or their previous status.`;
+}
+
+const PHONE_REFUSAL_PATTERN = /verified primary phone|verified phone|phone/i;
+
+/**
+ * Names the actual reason an activation was refused.
+ *
+ * The verified-primary-phone gate answers `400` with its own message, and the workspace used to
+ * collapse every `400` into "blocked by a customer lifecycle rule" — which hid the one thing staff
+ * could act on. A `400` whose message is not about the phone is still reported as a lifecycle rule,
+ * but never as a phone problem they cannot fix.
+ */
+function activationRefusalMessage(status: number | undefined, message: string): string | null {
+  if (status === 400 && PHONE_REFUSAL_PATTERN.test(message)) {
+    return 'This customer was not activated. Activation needs one verified primary phone number, and this customer does not have one yet. Next action: open Personal information & contact, send the one-time code to the primary phone and verify it, then activate again from this screen. Nothing was changed — the customer is still DRAFT.';
+  }
+  if (status === 400) {
+    return 'This customer was not activated. A customer lifecycle rule blocked the change. Next action: check the current lifecycle status and the lifecycle history above before trying again. Nothing was changed.';
+  }
+  return null;
 }
 
 function normalizeRegistrationReview(
@@ -560,8 +584,17 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
       if (!updated || updated.id !== customer.id || updated.status !== pendingStatus)
         throw new Error('Unconfirmed lifecycle receipt');
       onCustomerUpdated({ ...customer, ...updated });
-      setActionMessage(`Customer status updated to ${pendingStatus}.`);
+      setActionMessage(
+        pendingStatus === 'ACTIVE'
+          ? `${customerName} is now ACTIVE. Staff activation is complete. Their wallet and claim setup stay with the customer, and this step created neither.`
+          : `Customer status updated to ${pendingStatus}.`,
+      );
       setPendingStatus(null);
+      // Activation changes what every dependent panel may read: the readiness projection gains the
+      // "Account activated by MonieNaija" step, the class of service gains the assignment activation
+      // commits, and eligibility/wallets may change too. Without this the screen kept showing the
+      // pre-activation snapshot next to an ACTIVE chip until the operator left and came back.
+      setOverviewReloadVersion((version) => version + 1);
     } catch (error) {
       if (!mounted.current) return;
       const status =
@@ -579,17 +612,26 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
         setStatusUnconfirmed(true);
         setStatusReviewLoaded(false);
       }
+      const refusalMessage =
+        error && typeof error === 'object' && 'message' in error
+          ? String((error as { message?: unknown }).message ?? '')
+          : '';
       setActionError(
         status === 409 && code === 'ACTIVATION_CONFIGURATION_INCOMPLETE'
           ? activationConfigurationMessage(error)
           : status === 409
-            ? 'The status change conflicted with the current lifecycle state. Refresh and review the customer before another action.'
-            : status === 400
-              ? 'The status change was blocked by a customer lifecycle rule.'
-              : status === 401 || status === 403 || status === 404
-                ? 'The customer status change was rejected or the customer is unavailable.'
-                : 'The customer status change could not be confirmed. Return to the directory, refresh and review the customer record before any later action. This safeguard is local to this workspace.',
+            ? 'This customer was not activated. The lifecycle status changed while this screen was open, so the change conflicts with the customer’s current state. Next action: refresh the customer for lifecycle review below, confirm the current status, then act again. Nothing was changed by this attempt.'
+            : (activationRefusalMessage(status, refusalMessage) ??
+              (status === 400
+                ? 'This customer was not activated. A customer lifecycle rule blocked the change. Next action: check the current lifecycle status above before trying again. Nothing was changed.'
+                : status === 401 || status === 403 || status === 404
+                  ? 'This customer was not activated. This session is not allowed to change the customer’s lifecycle, or the customer is no longer available. Next action: confirm your permissions with an administrator before trying again. Nothing was changed.'
+                  : 'The customer status change could not be confirmed. Return to the directory, refresh and review the customer record before any later action. This safeguard is local to this workspace.')),
       );
+      // A refusal is still the moment the review panel most needs to be truthful: a refusal is
+      // frequently caused by configuration the review already reports, and the reload proves the
+      // customer really is unchanged rather than leaving a stale optimistic view on screen.
+      if (!statusUnconfirmed) setOverviewReloadVersion((version) => version + 1);
     } finally {
       statusLock.current = false;
       if (mounted.current) setIsUpdatingStatus(false);
@@ -942,16 +984,34 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 <p className="cm-muted">Loading readiness…</p>
               ) : readiness ? (
                 <>
+                  {/*
+                    This card is the onboarding WORKFLOW readiness (`/onboarding-readiness`), not the
+                    activation decision. An ACTIVE customer whose onboarding workflow was never
+                    completed — which is normal after a verified-KYC activation that had no address or
+                    document on file — is reported NOT_READY here, and the bare "Not ready" beside an
+                    ACTIVE chip read as a contradiction to staff. Lifecycle state is the authority on
+                    activation, so the card names it rather than implying activation failed.
+                  */}
                   <p
-                    className={`cm-large-value ${readiness.status === 'READY' ? 'cm-positive' : 'cm-warning'}`}
+                    className={`cm-large-value ${readiness.status === 'READY' ? 'cm-positive' : customer.status === 'ACTIVE' ? 'cm-neutral' : 'cm-warning'}`}
+                    data-testid="b02-readiness-headline"
                   >
-                    {readiness.status === 'READY' ? 'Ready' : 'Not ready'}
+                    {readiness.status === 'READY'
+                      ? 'Onboarding complete'
+                      : customer.status === 'ACTIVE'
+                        ? 'Activated — onboarding steps remaining'
+                        : 'Not activated yet'}
+                  </p>
+                  <p className="cm-supporting-text">
+                    {customer.status === 'ACTIVE'
+                      ? 'The customer is ACTIVE. The items below are onboarding workflow steps, not barriers to the activation that already happened.'
+                      : 'These onboarding workflow steps must be completed before the customer is activated.'}
                   </p>
                   <p className="cm-supporting-text">
                     Onboarding state: {readiness.onboardingStatus ?? 'Not started'}
                   </p>
                   <p className="cm-muted">
-                    {readiness.missing.length} outstanding readiness item
+                    {readiness.missing.length} outstanding onboarding step
                     {readiness.missing.length === 1 ? '' : 's'}
                   </p>
                 </>
@@ -1286,7 +1346,24 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
             </p>
             {pendingStatus === 'ACTIVE' && (
               <p className="cm-confirm-note">
-                Activation will be rejected unless the customer has a verified primary phone.
+                Activation requires a verified primary phone, approved KYC evidence and configured
+                fees and limits. It creates no wallet and no customer sign-in or transaction
+                credentials; those belong to the customer’s own claim.
+                {phone && !phone.activationGate.verifiedPrimaryPhone && (
+                  <strong data-testid="b02-confirm-phone-missing">
+                    {' '}
+                    This customer has no verified primary phone yet, so activation will be refused.
+                  </strong>
+                )}
+                {registrationReview && !registrationReview.activatable && (
+                  <>
+                    {' '}
+                    <strong>
+                      The registration review below reports outstanding requirements; activation
+                      will be refused until they are resolved.
+                    </strong>
+                  </>
+                )}
               </p>
             )}
             {actionError && (

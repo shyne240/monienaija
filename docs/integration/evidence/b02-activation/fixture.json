@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-01T20:13:55.520Z",
+  "actor": "b02-activation-fixture",
+  "database": "monienaija_t1",
+  "basis": "docs/integration/evidence/tier1-admin-web/fixture.json",
+  "customers": {
+    "unverifiedPhone": {
+      "id": "39afdcca-048f-4f8a-913b-61a30b614143",
+      "reference": "b02-unverified-phone",
+      "businessName": "B02 Synthetic Unverified Phone Stores",
+      "phone": "+2348099100001",
+      "tier": "LEVEL_1",
+      "phoneVerified": false,
+      "status": "DRAFT"
+    },
+    "tierOne": {
+      "id": "28b217a2-21bf-4831-8cee-609b55fdf981",
+      "reference": "b02-tier1-eligible",
+      "businessName": "B02 Synthetic Tier One Traders",
+      "phone": "+2348099100002",
+      "tier": "LEVEL_1",
+      "phoneVerified": true,
+      "status": "DRAFT"
+    },
+    "tierTwo": {
+      "id": "d2df1e49-d983-4e7f-bf30-a6c243099c50",
+      "reference": "b02-tier2-eligible",
+      "businessName": "B02 Synthetic Tier Two Logistics",
+      "phone": "+2348099100003",
+      "tier": "LEVEL_2",
+      "phoneVerified": true,
+      "status": "DRAFT"
+    }
+  },
+  "walletStateBefore": {
+    "wallets": 0,
+    "customerSignIns": 0,
+    "transactionPins": 0,
+    "claimCredentials": 0
+  }
+}

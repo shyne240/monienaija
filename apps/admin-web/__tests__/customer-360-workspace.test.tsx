@@ -170,7 +170,7 @@ describe('Batch 1 Customer 360° workspace', () => {
     );
 
     expect(await view.findByRole('heading', { name: 'Synthetic Customer 360' })).toBeTruthy();
-    expect(await view.findByText('Ready')).toBeTruthy();
+    expect(await view.findByText('Onboarding complete')).toBeTruthy();
     expect((await view.findAllByText('ELIGIBLE')).length).toBe(2);
     expect((await view.findAllByText('₦3,500.50')).length).toBe(2);
     expect(await view.findByText('+234*****4321')).toBeTruthy();
@@ -496,7 +496,7 @@ describe('Batch 1 Customer 360° workspace', () => {
     const view = render(
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
-    await view.findByText('Ready');
+    await view.findByText('Onboarding complete');
     const overview = view.getByRole('tab', { name: 'Overview' });
     overview.focus();
     fireEvent.keyDown(overview, { key: 'ArrowRight' });
@@ -511,7 +511,7 @@ describe('Batch 1 Customer 360° workspace', () => {
     const view = render(
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
-    await view.findByText('Ready');
+    await view.findByText('Onboarding complete');
     const trigger = view.getByRole('button', { name: 'Suspend' });
     trigger.focus();
     fireEvent.click(trigger);
@@ -679,7 +679,7 @@ test('lifecycle conflict requires a fresh matching record and explicit audit rev
   const view = render(<Harness />);
   fireEvent.click(view.getByRole('button', { name: 'Suspend' }));
   fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
-  expect(await view.findByText(/status change conflicted/)).toBeTruthy();
+  expect(await view.findByText(/lifecycle status changed while this screen was open/)).toBeTruthy();
   expect((view.getByRole('button', { name: 'Confirm change' }) as HTMLButtonElement).disabled).toBe(
     true,
   );
@@ -763,4 +763,152 @@ test('wallet drawer is absent without wallet permission or when the returned wal
   );
   await other.findByText('Wallet information is unavailable.');
   expect(other.queryByRole('button', { name: /wallet details/ })).toBeNull();
+});
+
+/**
+ * B02 — the refusals and the post-activation refresh, as staff experience them.
+ *
+ * Before the fix every `400` from the governed lifecycle route was rendered as "blocked by a
+ * customer lifecycle rule", which hid the verified-primary-phone reason that the server had
+ * actually returned and that staff could actually fix.
+ */
+describe('B02 — activation refusals and post-activation refresh', () => {
+  const draft: DirectoryCustomer = { ...customer, status: 'DRAFT' };
+  const activationReview = {
+    customerId: draft.id,
+    reference: 'mn-••••4321',
+    customerType: 'INDIVIDUAL',
+    customerStatus: 'DRAFT',
+    isSynthetic: false,
+    defaults: {
+      customerClass: { configured: true, classCode: 'STANDARD', className: 'Standard', source: 'TIER_DEFAULT', effectiveFrom: null },
+      kyc: { level: 'LEVEL_1', status: 'APPROVED', assessment: null },
+    },
+    onboardingWorkflow: { status: null, eligibility: null, completed: false },
+    financialEligibility: 'ELIGIBLE',
+    restrictions: { active: [] },
+    identityConflicts: 0,
+    trustedEvidence: { state: 'VERIFIED', verifiedKinds: ['BVN'] },
+    wallet: null,
+    requirements: [
+      { code: 'phone_verified', label: 'Phone verified', state: 'OUTSTANDING' },
+      { code: 'account_active', label: 'Account activated by MonieNaija', state: 'OUTSTANDING' },
+      { code: 'wallet', label: 'Wallet provisioned', state: 'OUTSTANDING' },
+    ],
+    outstanding: ['phone_verified', 'account_active', 'wallet'],
+    activatable: false,
+    activationRoute: 'PATCH /api/v1/customers/:id',
+    evaluatedAt: '2026-12-01T00:00:00.000Z',
+  };
+
+  function mockDraftReads(overrides: { phoneVerified?: boolean } = {}) {
+    (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+      if (path.endsWith('/phone-verification')) {
+        return Promise.resolve({
+          customerId: draft.id,
+          customerStatus: draft.status,
+          phones: overrides.phoneVerified
+            ? [{ isPrimary: true, maskedValue: '+234*****4321', verifiedAt: '2026-11-01T00:00:00.000Z' }]
+            : [{ isPrimary: true, maskedValue: '+234*****4321', verifiedAt: null }],
+          activationGate: { verifiedPrimaryPhone: Boolean(overrides.phoneVerified) },
+        });
+      }
+      if (path.endsWith('/onboarding-readiness'))
+        return Promise.resolve({ status: 'NOT_READY', onboardingStatus: null, missing: ['customer_active'] });
+      if (path.endsWith('/registration-review')) return Promise.resolve(activationReview);
+      if (path.endsWith('/eligibility'))
+        return Promise.resolve({ status: 'ELIGIBLE', statusChangedAt: '2026-11-01T00:00:00.000Z' });
+      return Promise.resolve({ items: [], data: [], total: 0 });
+    });
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    setPrincipal([
+      'customer.view',
+      'customer.activate',
+      'customer.suspend',
+      'customer.view_wallets',
+      'customer.view_transactions',
+    ]);
+  });
+
+  test('an unverified-phone refusal names the phone reason and the next action', async () => {
+    mockDraftReads();
+    (ApiClient.patch as jest.Mock).mockRejectedValueOnce(
+      Object.assign(new Error('Customer activation requires a verified primary phone'), {
+        status: 400,
+        code: 'Bad Request',
+      }),
+    );
+    const view = render(
+      <Customer360Workspace customer={draft} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    fireEvent.click(await view.findByRole('button', { name: 'Activate' }));
+    // The dialog warns before the attempt, because the review already knows the phone is missing.
+    expect(await view.findByTestId('b02-confirm-phone-missing')).toBeTruthy();
+    fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
+    const alert = await view.findByRole('alert');
+    expect(alert.textContent).toMatch(/verified primary phone/i);
+    expect(alert.textContent).toMatch(/Personal information & contact/i);
+    expect(alert.textContent).toMatch(/Nothing was changed/i);
+    // It must NOT be the generic lifecycle message that hid the reason.
+    expect(alert.textContent).not.toMatch(/blocked by a customer lifecycle rule/i);
+  });
+
+  test('a non-phone 400 keeps the lifecycle wording rather than blaming the phone', async () => {
+    mockDraftReads({ phoneVerified: true });
+    (ApiClient.patch as jest.Mock).mockRejectedValueOnce(
+      Object.assign(new Error('Invalid customer status transition from DRAFT to ACTIVE'), {
+        status: 400,
+        code: 'Bad Request',
+      }),
+    );
+    const view = render(
+      <Customer360Workspace customer={draft} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    fireEvent.click(await view.findByRole('button', { name: 'Activate' }));
+    fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
+    const alert = await view.findByRole('alert');
+    expect(alert.textContent).toMatch(/lifecycle rule/i);
+    expect(alert.textContent).not.toMatch(/verified primary phone/i);
+  });
+
+  test('activation refreshes the dependent panels and removes the activate action', async () => {
+    mockDraftReads({ phoneVerified: true });
+    (ApiClient.patch as jest.Mock).mockResolvedValue({ ...draft, status: 'ACTIVE' });
+    const updates: DirectoryCustomer[] = [];
+    const Harness = () => {
+      const [current, setCurrent] = React.useState<DirectoryCustomer>(draft);
+      return (
+        <Customer360Workspace
+          customer={current}
+          onBack={jest.fn()}
+          onCustomerUpdated={(next) => {
+            updates.push(next);
+            setCurrent(next);
+          }}
+        />
+      );
+    };
+    const view = render(<Harness />);
+    const reviewCallsBefore = (ApiClient.get as jest.Mock).mock.calls.filter(([path]) =>
+      String(path).endsWith('/registration-review'),
+    ).length;
+    fireEvent.click(await view.findByRole('button', { name: 'Activate' }));
+    fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
+    await waitFor(() => expect(updates.some((item) => item.status === 'ACTIVE')).toBe(true));
+
+    // Dependent panels re-read after the transition instead of showing the pre-activation snapshot.
+    await waitFor(() => {
+      const reviewCallsAfter = (ApiClient.get as jest.Mock).mock.calls.filter(([path]) =>
+        String(path).endsWith('/registration-review'),
+      ).length;
+      expect(reviewCallsAfter).toBeGreaterThan(reviewCallsBefore);
+    });
+    // The activation action is gone; suspension remains the available lifecycle change.
+    expect(view.queryByRole('button', { name: 'Activate' })).toBeNull();
+    expect(view.getByRole('button', { name: 'Suspend' })).toBeTruthy();
+    expect(view.getByRole('status').textContent).toMatch(/Staff activation is complete/i);
+  });
 });

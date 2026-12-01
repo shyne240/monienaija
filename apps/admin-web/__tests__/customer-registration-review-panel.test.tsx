@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 
 import {
   CustomerRegistrationReviewPanel,
+  deriveStaffActivationReadiness,
   type RegistrationReview,
 } from '../src/screens/authenticated/CustomerRegistrationReviewPanel';
 
@@ -105,7 +106,12 @@ describe('CustomerRegistrationReviewPanel', () => {
       within(requirements).getByText('Trusted identity evidence could not be read'),
     ).toBeTruthy();
 
-    expect(screen.getByText('Not ready')).toBeTruthy();
+    // B02: the badge names the STAFF ACTIVATION decision, not "ready to activate" for a customer
+    // whose lifecycle is not ACTIVE. An unreadable requirement makes it unconfirmable, never "ready".
+    expect(document.querySelector('.cm-regreview__heading .cm-status')?.textContent).toBe(
+      'Cannot be confirmed',
+    );
+    expect(screen.queryByText('Ready to activate')).toBeNull();
     expect(
       screen.getByText(/requirement\(s\) cannot be confirmed from authoritative records/i),
     ).toBeTruthy();
@@ -148,5 +154,95 @@ describe('CustomerRegistrationReviewPanel', () => {
     expect(text).toContain('mn-••••4321');
     expect(text).not.toContain(baseReview.customerId);
     expect(text).not.toMatch(/identityMac|macKeyVersion/i);
+  });
+});
+
+/**
+ * B02 — the audit defect this suite exists to keep fixed.
+ *
+ * After a successful staff activation the panel still showed "Ready to activate" (and, beside it,
+ * the readiness card said "Not ready") because the review's `activatable` flag only ever covers the
+ * PRE-activation requirements while the wallet/claim steps stay outstanding by design. Activation
+ * looked unfinished on an ACTIVE customer, and the only actionable reason for a refusal was hidden.
+ */
+describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () => {
+  const activated: RegistrationReview = {
+    ...baseReview,
+    customerStatus: 'ACTIVE',
+    requirements: [
+      { code: 'phone_verified', label: 'Phone verified', state: 'MET' },
+      { code: 'identity_evidence', label: 'Identity verified by an approved provider', state: 'MET' },
+      { code: 'kyc_assessment', label: 'KYC assessment approved', state: 'MET' },
+      { code: 'account_active', label: 'Account activated by MonieNaija', state: 'MET' },
+      { code: 'wallet', label: 'Wallet provisioned', state: 'OUTSTANDING' },
+    ],
+    outstanding: ['wallet'],
+    activatable: true,
+  };
+
+  it('treats the lifecycle status, not activatable, as the activation decision', () => {
+    expect(deriveStaffActivationReadiness(activated).state).toBe('ACTIVE');
+    expect(
+      deriveStaffActivationReadiness({ ...baseReview, customerStatus: 'DRAFT' }).state,
+    ).toBe('READY_TO_ACTIVATE');
+  });
+
+  it('reports staff activation as complete and never says "Ready to activate" once ACTIVE', () => {
+    render(<CustomerRegistrationReviewPanel review={activated} />);
+
+    expect(document.querySelector('.cm-regreview__heading .cm-status')?.textContent).toBe(
+      'Activated',
+    );
+    expect(screen.queryByText('Ready to activate')).toBeNull();
+    expect(screen.getByTestId('b02-activation-state').textContent).toMatch(/Staff activationComplete/i);
+    expect(screen.getByTestId('b02-lifecycle-status').textContent).toBe('ACTIVE');
+  });
+
+  it('separates the customer-owned claim and wallet step from activation blockers', () => {
+    render(<CustomerRegistrationReviewPanel review={activated} />);
+
+    const answers = screen.getByTestId('b02-customer-outstanding');
+    expect(answers.textContent).toMatch(/Wallet setup/);
+    expect(answers.textContent).toMatch(/claim journey, not by staff activation/i);
+    // The wallet step is outstanding, yet nothing is listed as a reason activation cannot happen.
+    expect(deriveStaffActivationReadiness(activated).outstanding).toHaveLength(0);
+    expect(screen.getByTestId('b02-activation-state').textContent).not.toMatch(
+      /outstanding requirement/i,
+    );
+  });
+
+  it('names financial eligibility separately from activation completeness', () => {
+    render(
+      <CustomerRegistrationReviewPanel
+        review={{ ...activated, financialEligibility: 'NOT_ELIGIBLE' }}
+      />,
+    );
+    const eligibility = screen.getByTestId('b02-financial-activity');
+    expect(eligibility.textContent).toMatch(/No/);
+    expect(eligibility.textContent).toMatch(/may not transact/i);
+    // Activation is still complete: the two questions have different answers.
+    expect(screen.getByTestId('b02-activation-state').textContent).toMatch(/Complete/);
+  });
+
+  it('keeps a genuinely blocked draft blocked and names what must be resolved', () => {
+    const blocked: RegistrationReview = {
+      ...baseReview,
+      activatable: false,
+      requirements: [
+        { code: 'phone_verified', label: 'Phone verified', state: 'OUTSTANDING' },
+        { code: 'account_active', label: 'Account activated by MonieNaija', state: 'OUTSTANDING' },
+        { code: 'wallet', label: 'Wallet provisioned', state: 'OUTSTANDING' },
+      ],
+      outstanding: ['phone_verified', 'account_active', 'wallet'],
+    };
+    render(<CustomerRegistrationReviewPanel review={blocked} />);
+    const state = screen.getByTestId('b02-activation-state');
+    expect(state.textContent).toMatch(/Not possible yet/);
+    expect(state.textContent).toMatch(/Next action: resolve/i);
+    // Only the pre-activation requirement counts; activation and the wallet are not "fix it" items.
+    expect(deriveStaffActivationReadiness(blocked).outstanding.map((item) => item.code)).toEqual([
+      'phone_verified',
+    ]);
+    expect(screen.queryByText('Ready to activate')).toBeNull();
   });
 });

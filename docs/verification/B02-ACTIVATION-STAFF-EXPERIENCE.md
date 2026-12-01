@@ -1,0 +1,194 @@
+# B02 — Staff activation in Customer 360 and registration review
+
+- **Task:** B02 — make Customer 360 and the registration review show the true staff activation state
+- **Status:** Fixed, proved in a real browser, pinned by tests
+- **Branch:** `arena/e65d6cbb-monienaija`
+- **Base:** `644433a1baafb9b93968bef61ed846499637009c` — the exact tip of `arena/5-main-web-integration`
+  (`git ls-remote origin refs/heads/arena/5-main-web-integration` returned that SHA before any edit)
+- **Evidence:** `docs/integration/evidence/b02-activation/` (`b02-browser-result.json`, `api-calls.json`,
+  `fixture.json`, `shots/01`–`13`)
+
+## 1. The defects, as reproduced
+
+Reproduced in real Chromium (`HeadlessChrome/153`) against the real Nest `AppModule` on a fully
+migrated disposable PostgreSQL, with the production Admin Web bundle served from one origin.
+
+| #   | Defect                                                                 | What staff saw                                                                                                                                                                       | What the server actually said                                                                                                                                                                                                                                               |
+| --- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **ACTIVE customer still labelled "Ready to activate"**                 | After a successful activation the Registration review badge read `Ready to activate` while the lifecycle chips above it read `Active`.                                               | `registration-review` returns `activatable: true` — a flag that only ever describes the _pre-explained_ requirements, and never flips to "done" once the lifecycle transition has happened.                                                                                 |
+| 2   | **Contradictory readiness beside an ACTIVE chip**                      | The Onboarding → Readiness card read `Not ready · 1 outstanding readiness item` on the same ACTIVE record.                                                                           | `/onboarding-readiness` is the _onboarding workflow_ projection (`customer_active` + profile + address + document + agreements + tasks), not the activation decision. A verified-KYC activation with no address/document on file correctly leaves that workflow incomplete. |
+| 3   | **The lifecycle row contradicted the header**                          | The review's own `Lifecycle status` row read `DRAFT` while the header said `Active`, because the panel was never re-fetched after the transition.                                    | The write succeeded; only the dependent panels were stale.                                                                                                                                                                                                                  |
+| 4   | **The actionable reason for a refusal was hidden**                     | An unverified-phone refusal rendered as `The status change was blocked by a customer lifecycle rule.`                                                                                | `PATCH /customers/:id` answered `400 Customer activation requires a verified primary phone`. The workspace collapsed every `400` into one generic lifecycle sentence.                                                                                                       |
+| 5   | **"Outstanding" mixed the customer's own steps into staff activation** | `Account activated by MonieNaija — Outstanding` and `Wallet provisioned — Outstanding` appeared under the same heading as genuine blockers, so an ACTIVE customer looked unfinished. | Wallet provisioning is the customer's claim journey; staff activation never performs it.                                                                                                                                                                                    |
+
+Defects 1–5 are one product bug: the screen had one flag for three different questions — _is staff
+activation complete_, _is the customer eligible for financial activity_, and _what does the customer
+still owe_.
+
+## 2. The fix
+
+Client-side only, in the two screens the task owns. No lifecycle, tier, claim, configuration or
+authorization rule was changed; no endpoint, migration or fixture behaviour was altered.
+
+### `CustomerRegistrationReviewPanel.tsx`
+
+- `deriveStaffActivationReadiness(review)` answers the three questions from the payload the server
+  already returns — no second source of truth:
+  - **`ACTIVE`** when `customerStatus === 'ACTIVE'` (lifecycle status is the only authority);
+  - **`READY_TO_ACTIVATE`** when every pre-activation requirement is met;
+  - **`BLOCKED`** / **`UNCONFIRMED`** otherwise, with `UNCONFIRMED` reserved for `UNAVAILABLE` reads
+    so an unreadable dependency is never shown as a pass _or_ a refusal.
+- The heading badge is now `Activated` / `Ready to activate` / `Activation blocked` /
+  `Cannot be confirmed` — never `Ready to activate` on an ACTIVE customer.
+- A three-answer strip above the detail grid:
+  **Staff activation** (`Complete` / `Not yet done` / `Not possible yet` / `Cannot be confirmed`, with
+  the next action), **Eligible for financial activity** (from `financialEligibility`, the same gate
+  the money-movement services call), and **Still owed by the customer** (`Wallet setup`, explicitly
+  described as the customer's own claim journey).
+- `account_active` and `wallet` are excluded from the _staff activation blockers_ list but stay in
+  the requirements table, so the panel still shows exactly what the customer's own activation view
+  shows.
+- The panel keeps its deliberate read-only contract: still no activation control, still points at
+  the governed `PATCH /api/v1/customers/:id` route.
+
+### `Customer360Workspace.tsx`
+
+- **Dependent panels refresh on success.** After a confirmed transition the overview projection is
+  re-read (`registration-review`, `phone-verification`, `onboarding-readiness`, `eligibility`,
+  wallets, transactions), so the review, class of service and readiness cards match the new status
+  immediately instead of showing the pre-activation snapshot.
+- **Refusals explain themselves and name the next action.** A `400` whose message is about the
+  verified primary phone renders the phone reason, the route to fix it (Personal information &
+  contact → send the one-time code → verify), and `Nothing was changed`. Other `400`s keep the
+  lifecycle-rule wording; `409 ACTIVATION_CONFIGURATION_INCOMPLETE` keeps the server's own missing
+  products; `409` conflicts, `401/403/404` and unconfirmed outcomes each name their own next action.
+  A refusal also re-reads the panels, so a stale optimistic view cannot survive it.
+- **Readiness card stops contradicting the header.** It reads `Onboarding complete` /
+  `Activated — onboarding steps remaining` / `Not activated yet` and states that the remaining items
+  are onboarding workflow steps, not barriers to the activation that already happened.
+- **The confirm dialog names the real prerequisites** — verified primary phone, approved KYC
+  evidence, configured fees and limits — and says that activation creates no wallet, no sign-in and
+  no transaction credential. When the review already knows the phone is unverified, the dialog says
+  activation will be refused _before_ the attempt.
+- **Success message** states that staff activation is complete and that wallet/claim setup stay with
+  the customer, and that this step created neither.
+- The Activate action disappears the moment the record is ACTIVE (it always did — it is derived from
+  `customer.status`); the refresh makes the surrounding panels agree with it.
+
+## 3. Rules preserved
+
+- **Lifecycle:** `DRAFT → ACTIVE` still requires the server's own verification. The UI gains no
+  transition; `customer.status` remains the only activation authority.
+- **Tier:** tier is still read from the verified assessment (`verifiedTier`), and the effective
+  configuration still resolves fees/limits from the governing rule set. Tier 2's own approved
+  profile governs its own ceilings — unchanged.
+- **Claim:** nothing in the change issues a passcode, PIN, session or wallet; the claim journey
+  stays outside staff surfaces, and the panel says so.
+- **Authorization:** the panel still requires `customer.view`; activation still requires
+  `customer.activate`; every read goes through the same endpoints with the same functions.
+
+## 4. Reproduction and acceptance
+
+Both runs use the same stack: disposable PostgreSQL (embedded PostgreSQL 18.4) created and migrated
+for this run, `scripts/tier1-admin-web-fixture.ts` for the tier/commercial baseline,
+`scripts/b02-activation-fixture.ts` for the B02 synthetic prerequisites, the production Admin Web
+bundle served with `/api/*` reverse-proxied to the real `AppModule`, and real Chromium driven by
+Playwright.
+
+```bash
+# 1. disposable database + migrations + workforce accounts
+node scripts/embedded-pg.js                       # EMBEDDED_PG_CONFIRM_DISPOSABLE=yes
+DB_NAME=monienaija_t1 npx typeorm-ts-node-commonjs migration:run -d src/config/data-source.ts
+npm run build
+DB_NAME=monienaija_t1 node scripts/local-dev-seed-admin.js
+DB_NAME=monienaija_t1 LOCAL_DB_CONFIRMED_ISOLATED=yes \
+  LOCAL_DEV_SEED_CONFIRM=disposable-local-database node scripts/local-dev-seed-11-roles.js
+
+# 2. the bundle, the API and the synthetic prerequisites
+(cd apps/admin-web && ADMIN_WEB_API_BASE_URL=/api/v1 npx vite build --outDir /tmp/tier1-admin-dist)
+DB_NAME=monienaija_t1 TIER1_FIXTURE_CONFIRM=disposable-database \
+  npx ts-node --transpile-only scripts/tier1-admin-web-fixture.ts
+DB_NAME=monienaija_t1 B02_FIXTURE_CONFIRM=disposable-database \
+  npx ts-node --transpile-only scripts/b02-activation-fixture.ts
+DB_NAME=monienaija_t1 NODE_ENV=development node scripts/tier1-admin-web-server.cjs /tmp/tier1-admin-dist
+
+# 3. the real-browser acceptance (the driver names the captured evidence itself)
+B02_BASE_URL=http://127.0.0.1:4501 node scripts/b02-activation-browser-acceptance.cjs
+```
+
+`scripts/b02-activation-fixture.ts` refuses to run unless `DB_NAME` looks disposable and
+`B02_FIXTURE_CONFIRM=disposable-database` is set. It is idempotent: it rewinds only what staff
+activation itself writes (lifecycle status, the `TIER_DEFAULT` assignment, wallets) and re-asserts
+the synthetic prerequisites.
+
+### Synthetic prerequisites (clearly labelled)
+
+| Subject          | Reference              | Business name                           | Tier                | Phone                           | Purpose     |
+| ---------------- | ---------------------- | --------------------------------------- | ------------------- | ------------------------------- | ----------- |
+| Unverified phone | `b02-unverified-phone` | `B02 Synthetic Unverified Phone Stores` | LEVEL_1             | `+2348099100001` **unverified** | the refusal |
+| Tier 1 eligible  | `b02-tier1-eligible`   | `B02 Synthetic Tier One Traders`        | LEVEL_1             | `+2348099100002` verified       | activation  |
+| Tier 2 eligible  | `b02-tier2-eligible`   | `B02 Synthetic Tier Two Logistics`      | LEVEL_2 (BVN + NIN) | `+2348099100003` verified       | activation  |
+
+Every row is synthetic and every value is labelled `B02 Synthetic …`. The customers are **not**
+flagged `is_synthetic` because the activation gate refuses synthetic customers outright — the label
+is carried by the name, the reference and the reserved phone range instead, and the run is confined
+to a database whose name matches the disposable pattern.
+
+### Browser results — 7 checks, all passing
+
+1. **Real workforce session** — signed in through the normal login form.
+2. **Found from the Customers menu by BUSINESS NAME** — `B02 Synthetic Tier One Traders` typed into
+   the directory search returned the business row and opened Customer 360 on that business.
+3. **Found from the Customers menu by BUSINESS REFERENCE** — `b02-tier2-eligible` did the same.
+4. **Unverified-phone draft refused, with reason and next action, and still DRAFT** —
+   `PATCH /api/v1/customers/:id` refused `400`; staff were told:
+   _"This customer was not activated. Activation needs one verified primary phone number, and this
+   customer does not have one yet. Next action: open Personal information & contact, send the
+   one-time code to the primary phone and verify it, then activate again from this screen. Nothing
+   was changed — the customer is still DRAFT."_ The server record and the re-opened screen both said
+   `DRAFT`, and the Activate action stayed available for the retry. Screenshot `05`.
+5. **Tier 1 activation, every view agreeing** — `Ready to activate` → `PATCH` → `200 ACTIVE`;
+   immediate screen: chips `Active`, review `Activated`, **Staff activation `Complete`**,
+   **financial activity `Yes`**, **still owed by the customer `Wallet setup`**, no Activate action,
+   readiness card `Onboarding complete`. Hard refresh: identical. Fresh authorized session:
+   identical. `GET registration-review`: `customerStatus=ACTIVE`. `0` wallets. Screenshots `06`–`09`.
+6. **Tier 2 activation, every view agreeing** — the same sequence at Tier 2 (its own approved profile
+   and ceiling). Screenshots `10`–`13`.
+7. **Staff activation alone created no wallet and no customer credential** — before the run:
+   wallets `0`, transaction PINs `0`, customer sign-ins `0`, claim-issued credentials `0`; after both
+   activations the staff wallet read returns `0` wallets for each customer.
+
+The driver also asserts the review panel is read at least twice per customer (proving the dependent
+panels were re-read, not left stale), that no page error occurred, and it fails rather than skips if
+any of it is missing.
+
+## 5. Tests pinning the behaviour
+
+`apps/admin-web/__tests__/customer-registration-review-panel.test.tsx` (5 new cases):
+lifecycle status — not `activatable` — is the decision; an ACTIVE customer never reads
+`Ready to activate`; the customer-owned wallet step is reported separately from activation blockers;
+financial eligibility is answered independently; a genuinely blocked draft stays blocked and names
+what must be resolved.
+
+`apps/admin-web/__tests__/customer-360-workspace.test.tsx` (3 new cases): the unverified-phone
+refusal names the phone reason and the next action and never the generic lifecycle sentence; a
+non-phone `400` keeps the lifecycle wording rather than blaming the phone; activation refreshes the
+dependent panels, removes the Activate action and keeps Suspend.
+
+Full suites: `apps/admin-web` **1175 passed / 7 skipped** (`npm test`), backend `npm run build` and
+`tsc --noEmit` clean.
+
+## 6. Scope and coordination
+
+Touched files (all administrative-web surfaces and B02-owned tooling):
+
+- `apps/admin-web/src/screens/authenticated/CustomerRegistrationReviewPanel.tsx`
+- `apps/admin-web/src/screens/authenticated/Customer360Workspace.tsx`
+- `apps/admin-web/src/screens/authenticated/customer-registration-review.css`
+- `apps/admin-web/src/screens/authenticated/customer-management.css`
+- the three test files above
+- `scripts/b02-activation-fixture.ts`, `scripts/b02-activation-browser-acceptance.cjs`
+- `docs/integration/evidence/b02-activation/`, this document
+
+No file from Arena 12's draft #64 or Arena 4's draft #62 was modified (their file lists are disjoint
+from the above), and no backend, migration, lifecycle, tier, claim or authorization code changed.
