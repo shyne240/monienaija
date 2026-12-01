@@ -63,19 +63,32 @@ Verified: `playwright-core@1.63` drives it with
 `chromium.launch({ executablePath: '/tmp/chromium-sparticuz' })`.
 **Every browser run must export `LD_LIBRARY_PATH=/tmp/al2023/lib`.**
 
-## Exact next step
+## Exact next step (Chromium acceptance — in progress)
 
-1. Rebuild the admin bundle from this merged tree (`ADMIN_WEB_API_BASE_URL=/api/v1`, wiped outDir)
-   and start the harness; rebuild a fresh fixture DB from the merged migrations and reseed the 11
-   roles (the old harness on :4611 serves a *pre-merge* bundle and must be restarted).
-2. Port the Tier 3 walkthrough from jsdom to **real Chromium** with the binary above. Keep all 15
-   existing assertions and add the acceptance the owner asked for:
-   - find the customer by **business reference** (not a UUID),
-   - see **which evidence is missing or expired** in words a staff member can act on,
-   - see **who must act next** without copying technical IDs,
-   - **reopen** the case and prove the saved result is still correct.
-3. Push; let **PR #64's** existing CI cover the new SHA (do not open a second PR).
-4. Report: pushed SHA, browser results, CI links, remaining blockers.
+Agreed plan for the real-browser run (each step is idempotent, DB name `monienaija_t40`):
+
+1. `node /tmp/mkdb.js monienaija_t40`, then run migrations against it, then
+   `node scripts/local-dev-seed-11-roles.js` (workforce logins).
+2. `TIER3_FIXTURE_CONFIRM=disposable-database DB_NAME=monienaija_t40 npx ts-node
+   scripts/arena12-tier3-address-fixture.ts` -> 7 customers, writes
+   `docs/integration/evidence/arena12-tier3/tier3-fixture.json`.
+3. Kill the **stale** harness (pid 27936 on :4611, serving a pre-merge bundle), rebuild `dist/` and
+   `npm --prefix apps/admin-web run build` with `ADMIN_WEB_API_BASE_URL=/api/v1` into a wiped
+   `/tmp/tier3-admin-dist`, move the address fixtures to `/tmp/t3-address-fixtures.json`, then start
+   `scripts/tier1-admin-web-server.cjs` with `T1_API_PORT=4610 T1_PREVIEW_PORT=4611` and
+   `LD_LIBRARY_PATH=/tmp/al2023/lib` for the browser step.
+4. Write `scripts/arena12-tier3-chromium-walkthrough.cjs` using `playwright-core` +
+   `/tmp/chromium-sparticuz`: the 15 existing assertions, **plus** the new acceptance — search the
+   Customer Directory by business reference (`a12-t3-positive`), open the customer, reach the KYC
+   workspace through the UI, read which evidence is missing/expired in words, see who must act next
+   with **no UUIDs/action constants in the staff-facing text**, and **reopen** the case to prove the
+   saved result persists.
+5. Push and let PR #64's CI cover the SHA. No second PR.
+
+Known environment detail: this identity's customers have `customers.reference` values like
+`a12-t3-positive`, but `admin-customer.controller.ts` deliberately excludes references matching
+`^mn-[0-9]{6,15}$` from search only — so a business reference is searchable. Reference display is
+masked in the directory table (`maskCustomerReference`).
 
 ## Standing constraints
 
