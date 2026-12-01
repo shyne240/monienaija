@@ -138,6 +138,55 @@ describe('AuthorizationService', () => {
     expect(service).toMatchObject({ allowed: true });
   });
 
+  it('treats requiredAnyRole as any-of while requiredRoles stays all-of', () => {
+    const testFixture = serviceFixture();
+    const compliance: AuthorizationPrincipal = {
+      type: 'SUPPORT',
+      principalId: PRINCIPAL_ID,
+      roles: ['COMPLIANCE'],
+      scopes: ['customer:read'],
+      customerAccess: 'ASSIGNED',
+      assignedCustomerIds: [CUSTOMER_ID],
+      audience: 'support-api',
+    };
+    const anyOfPolicy: AuthorizationPolicy = {
+      ...customerPolicy,
+      allowedPrincipalTypes: ['SUPPORT'],
+      customerAccess: 'ASSIGNED',
+      requiredRoles: [],
+      requiredAnyRole: ['SUPER_ADMIN', 'COMPLIANCE'],
+    };
+    // A COMPLIANCE maker must be admitted: registry entries list the whole
+    // initiating role set, and all-of semantics silently refused every maker
+    // except the first role (Arena 12 Tier 3 defect).
+    expect(
+      testFixture.service.evaluate(compliance, anyOfPolicy, {
+        type: 'customer',
+        customerId: CUSTOMER_ID,
+      }),
+    ).toMatchObject({ allowed: true });
+    // A principal holding none of the alternatives is still refused.
+    expect(
+      testFixture.service.evaluate({ ...compliance, roles: ['SUPPORT'] }, anyOfPolicy, {
+        type: 'customer',
+        customerId: CUSTOMER_ID,
+      }),
+    ).toMatchObject({ allowed: false, reason: 'ROLE_MISSING' });
+    // requiredRoles keeps its documented all-of meaning.
+    expect(
+      testFixture.service.evaluate(
+        compliance,
+        {
+          ...customerPolicy,
+          allowedPrincipalTypes: ['SUPPORT'],
+          customerAccess: 'ASSIGNED',
+          requiredRoles: ['COMPLIANCE', 'SUPER_ADMIN'],
+        },
+        { type: 'customer', customerId: CUSTOMER_ID },
+      ),
+    ).toMatchObject({ allowed: false, reason: 'ROLE_MISSING' });
+  });
+
   it('fails closed for missing principals, policies, roles, and MFA assurance', () => {
     const testFixture = serviceFixture();
     expect(
