@@ -199,6 +199,17 @@
     "tiers": {
       "tierOne": {
         "reference": "b02-tier1-eligible",
+        "viewsAgree": true,
+        "viewFieldsCompared": [
+          "badge",
+          "activation",
+          "financial",
+          "outstanding",
+          "lifecycle",
+          "readiness",
+          "chips",
+          "activateActionPresent"
+        ],
         "immediate": {
           "badge": "Activated",
           "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
@@ -241,6 +252,17 @@
       },
       "tierTwo": {
         "reference": "b02-tier2-eligible",
+        "viewsAgree": true,
+        "viewFieldsCompared": [
+          "badge",
+          "activation",
+          "financial",
+          "outstanding",
+          "lifecycle",
+          "readiness",
+          "chips",
+          "activateActionPresent"
+        ],
         "immediate": {
           "badge": "Activated",
           "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
@@ -308,16 +330,6 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
     },
     {
@@ -328,7 +340,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
     },
     {
       "method": "GET",
@@ -338,12 +355,17 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
     },
     {
       "method": "GET",
       "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
     },
     {
       "method": "GET",
@@ -383,7 +405,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/class"
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/phone-verification"
     },
     {
       "method": "GET",
@@ -393,22 +415,22 @@
     {
       "method": "GET",
       "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/class"
+    },
+    {
+      "method": "GET",
+      "status": 200,
       "url": "/api/v1/customers/28b217a2-21bf-4831-8cee-609b55fdf981/eligibility"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/phone-verification"
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/transactions?page=1&limit=5"
     },
     {
       "method": "GET",
       "status": 200,
       "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/wallets"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/transactions?page=1&limit=5"
     },
     {
       "method": "GET",
@@ -438,6 +460,16 @@
     {
       "method": "GET",
       "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/class"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/class/history"
+    },
+    {
+      "method": "GET",
+      "status": 200,
       "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/phone-verification"
     },
     {
@@ -448,22 +480,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/class/history"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/class"
+      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/onboarding-readiness"
     },
     {
       "method": "GET",
       "status": 200,
       "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/eligibility"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/onboarding-readiness"
     },
     {
       "method": "GET",
@@ -498,12 +520,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/phone-verification"
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/class/history"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/class/history"
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/phone-verification"
     },
     {
       "method": "GET",
@@ -518,12 +540,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/transactions?page=1&limit=5"
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/wallets"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/wallets"
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/transactions?page=1&limit=5"
     },
     {
       "method": "GET",
@@ -538,12 +560,17 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/wallets"
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/phone-verification"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/phone-verification"
+      "url": "/api/v1/customers/39afdcca-048f-4f8a-913b-61a30b614143/onboarding-readiness"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/wallets"
     },
     {
       "method": "GET",
@@ -554,11 +581,6 @@
       "method": "GET",
       "status": 404,
       "url": "/api/v1/customers/39afdcca-048f-4f8a-913b-61a30b614143/eligibility"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/customers/39afdcca-048f-4f8a-913b-61a30b614143/onboarding-readiness"
     },
     {
       "method": "GET",
@@ -578,7 +600,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/class"
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/class/history"
     },
     {
       "method": "GET",
@@ -588,7 +610,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/class/history"
+      "url": "/api/v1/internal/customers/39afdcca-048f-4f8a-913b-61a30b614143/class"
+    },
+    {
+      "method": "GET",
+      "status": 404,
+      "url": "/api/v1/customers/39afdcca-048f-4f8a-913b-61a30b614143/eligibility"
     },
     {
       "method": "GET",
@@ -599,11 +626,6 @@
       "method": "GET",
       "status": 200,
       "url": "/api/v1/customers/39afdcca-048f-4f8a-913b-61a30b614143/onboarding-readiness"
-    },
-    {
-      "method": "GET",
-      "status": 404,
-      "url": "/api/v1/customers/39afdcca-048f-4f8a-913b-61a30b614143/eligibility"
     },
     {
       "method": "GET",
@@ -633,17 +655,17 @@
     {
       "method": "GET",
       "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/class"
+    },
+    {
+      "method": "GET",
+      "status": 200,
       "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/phone-verification"
     },
     {
       "method": "GET",
       "status": 200,
       "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/class/history"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/class"
     },
     {
       "method": "GET",
@@ -718,7 +740,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+      "url": "/api/v1/internal/customers?page=1&limit=1"
     },
     {
       "method": "GET",
@@ -733,17 +755,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers?page=1&limit=1"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
     },
     {
       "method": "GET",
@@ -763,12 +780,17 @@
     {
       "method": "GET",
       "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+    },
+    {
+      "method": "GET",
+      "status": 200,
       "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
     },
     {
       "method": "GET",
@@ -778,12 +800,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      "url": "/api/v1/internal/metrics"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/metrics"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
     },
     {
       "method": "GET",
@@ -803,17 +825,17 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/phone-verification"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/class/history"
     },
     {
       "method": "GET",
       "status": 200,
       "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/class"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/phone-verification"
     },
     {
       "method": "GET",
@@ -828,12 +850,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/customers/28b217a2-21bf-4831-8cee-609b55fdf981/onboarding-readiness"
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/wallets"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/wallets"
+      "url": "/api/v1/customers/28b217a2-21bf-4831-8cee-609b55fdf981/onboarding-readiness"
     },
     {
       "method": "GET",
@@ -848,12 +870,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers?page=1&limit=1"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
+      "url": "/api/v1/internal/customers?page=1&limit=1"
     },
     {
       "method": "GET",
@@ -863,22 +885,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
     },
     {
       "method": "GET",
@@ -888,7 +900,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
     },
     {
       "method": "GET",
@@ -898,7 +910,17 @@
     {
       "method": "GET",
       "status": 200,
+      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+    },
+    {
+      "method": "GET",
+      "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
     },
     {
       "method": "GET",
@@ -908,12 +930,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      "url": "/api/v1/internal/metrics"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/metrics"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
     },
     {
       "method": "POST",
@@ -928,6 +950,11 @@
     {
       "method": "GET",
       "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
       "url": "/api/v1/internal/customers?page=1&limit=1"
     },
     {
@@ -938,17 +965,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
     },
     {
       "method": "GET",
@@ -978,17 +1000,17 @@
     {
       "method": "GET",
       "status": 200,
+      "url": "/api/v1/internal/metrics"
+    },
+    {
+      "method": "GET",
+      "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
     },
     {
       "method": "GET",
       "status": 200,
       "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/metrics"
     },
     {
       "method": "GET",
@@ -1033,17 +1055,17 @@
     {
       "method": "GET",
       "status": 200,
+      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/transactions?page=1&limit=5"
+    },
+    {
+      "method": "GET",
+      "status": 200,
       "url": "/api/v1/customers/28b217a2-21bf-4831-8cee-609b55fdf981/onboarding-readiness"
     },
     {
       "method": "GET",
       "status": 200,
       "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/wallets"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/customers/28b217a2-21bf-4831-8cee-609b55fdf981/transactions?page=1&limit=5"
     },
     {
       "method": "GET",
@@ -1068,6 +1090,11 @@
     {
       "method": "GET",
       "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/phone-verification"
+    },
+    {
+      "method": "GET",
+      "status": 200,
       "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/class/history"
     },
     {
@@ -1078,17 +1105,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/phone-verification"
+      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/eligibility"
     },
     {
       "method": "GET",
       "status": 200,
       "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/transactions?page=1&limit=5"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/eligibility"
     },
     {
       "method": "GET",
@@ -1118,11 +1140,6 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/transactions?page=1&limit=5"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/eligibility"
     },
     {
@@ -1134,6 +1151,11 @@
       "method": "GET",
       "status": 200,
       "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/onboarding-readiness"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/transactions?page=1&limit=5"
     },
     {
       "method": "GET",
@@ -1158,12 +1180,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
     },
     {
       "method": "GET",
@@ -1173,12 +1195,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
     },
     {
       "method": "GET",
@@ -1189,6 +1206,11 @@
       "method": "GET",
       "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
     },
     {
       "method": "GET",
@@ -1208,7 +1230,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/metrics"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
     },
     {
       "method": "GET",
@@ -1218,7 +1240,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      "url": "/api/v1/internal/metrics"
     },
     {
       "method": "GET",
@@ -1238,12 +1260,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/class"
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/class/history"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/class/history"
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/class"
     },
     {
       "method": "GET",
@@ -1258,12 +1280,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/transactions?page=1&limit=5"
+      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/eligibility"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/eligibility"
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/transactions?page=1&limit=5"
     },
     {
       "method": "GET",
@@ -1283,6 +1305,16 @@
     {
       "method": "GET",
       "status": 200,
+      "url": "/api/v1/internal/customers?page=1&limit=1"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
     },
     {
@@ -1293,27 +1325,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers?page=1&limit=1"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
     },
     {
       "method": "GET",
@@ -1328,17 +1345,22 @@
     {
       "method": "GET",
       "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+    },
+    {
+      "method": "GET",
+      "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
     },
     {
       "method": "GET",
       "status": 200,
       "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
     },
     {
       "method": "GET",
@@ -1363,11 +1385,6 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/internal/customers?page=1&limit=1"
     },
     {
@@ -1378,12 +1395,22 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
     },
     {
       "method": "GET",
       "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
     },
     {
       "method": "GET",
@@ -1398,27 +1425,22 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
     },
     {
       "method": "GET",
       "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+    },
+    {
+      "method": "GET",
+      "status": 200,
       "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
     },
     {
       "method": "GET",
@@ -1448,12 +1470,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/class"
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/phone-verification"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/phone-verification"
+      "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/class"
     },
     {
       "method": "GET",
@@ -1463,17 +1485,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/eligibility"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/transactions?page=1&limit=5"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/onboarding-readiness"
+      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/eligibility"
     },
     {
       "method": "GET",
@@ -1483,8 +1500,13 @@
     {
       "method": "GET",
       "status": 200,
+      "url": "/api/v1/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/onboarding-readiness"
+    },
+    {
+      "method": "GET",
+      "status": 200,
       "url": "/api/v1/internal/customers/d2df1e49-d983-4e7f-bf30-a6c243099c50/registration-review"
     }
   ],
-  "finishedAt": "2026-12-01T20:24:21.965Z"
+  "finishedAt": "2026-12-01T20:42:47.017Z"
 }

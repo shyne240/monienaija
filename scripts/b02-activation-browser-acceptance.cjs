@@ -481,6 +481,33 @@ async function main() {
     );
     const freshShot = await shot(`${label.toLowerCase().replace(' ', '-')}-fresh-session`);
 
+    // "All views agree" is asserted, not asserted-in-prose: every substantive field must match
+    // across the immediate screen, the hard refresh and the fresh session. The only permitted
+    // difference is the success notice, which is correctly transient.
+    const VIEW_FIELDS = [
+      'badge',
+      'activation',
+      'financial',
+      'outstanding',
+      'lifecycle',
+      'readiness',
+      'chips',
+      'activateActionPresent',
+    ];
+    const disagreeing = [
+      ['immediate', immediate],
+      ['after hard refresh', afterRefresh],
+      ['fresh session', freshSession],
+    ].flatMap(([view, state]) =>
+      VIEW_FIELDS.filter(
+        (field) => JSON.stringify(state[field]) !== JSON.stringify(immediate[field]),
+      ).map((field) => `${view}:${field}`),
+    );
+    assert(
+      disagreeing.length === 0,
+      `${label} views must agree; they differ on ${disagreeing.join(', ')}`,
+    );
+
     // Staff activation creates no wallet and no customer credential of any kind.
     const wallets = await request(
       'GET',
@@ -524,6 +551,8 @@ async function main() {
     );
     results.tiers[label === 'Tier 1' ? 'tierOne' : 'tierTwo'] = {
       reference: subject.reference,
+      viewsAgree: true,
+      viewFieldsCompared: VIEW_FIELDS,
       immediate,
       afterRefresh,
       freshSession,
