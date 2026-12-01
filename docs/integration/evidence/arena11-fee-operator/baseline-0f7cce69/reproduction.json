@@ -1,0 +1,50 @@
+{
+  "sha": "0f7cce698faa285cdf6890194e9e5ea15f31e6a5",
+  "fixture": "fresh 180-migration disposable PG + canonical 11 + official agent network data",
+  "runs": [
+    {
+      "zone": "Africa/Lagos",
+      "edits": {
+        "feeRules": {
+          "storedBps": 50,
+          "editRate": "",
+          "storedPriority": 0,
+          "editPriority": "",
+          "effectiveField": "2026-12-01T21:09"
+        },
+        "commissionRules": {
+          "storedBps": 25,
+          "editRate": "",
+          "storedPriority": 0,
+          "editPriority": "",
+          "effectiveField": "2026-12-01T21:09"
+        }
+      },
+      "blocked": [],
+      "typed": "2026-12-15T12:00",
+      "displayed": "2026-12-15T11:00"
+    },
+    {
+      "zone": "UTC",
+      "edits": {
+        "feeRules": {
+          "storedBps": 50,
+          "editRate": "",
+          "storedPriority": 0,
+          "editPriority": "",
+          "effectiveField": "2026-12-01T21:09"
+        },
+        "commissionRules": {
+          "storedBps": 25,
+          "editRate": "",
+          "storedPriority": 0,
+          "editPriority": "",
+          "effectiveField": "2026-12-01T21:09"
+        }
+      },
+      "blocked": [],
+      "typed": "2026-12-15T12:00",
+      "displayed": "2026-12-15T12:00"
+    }
+  ]
+}
