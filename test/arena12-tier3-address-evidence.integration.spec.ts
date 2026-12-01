@@ -582,6 +582,34 @@ describe('Arena 12 — Tier 3 trusted address evidence', () => {
     expect(addressRows.every((row) => row.status !== 'VERIFIED')).toBe(true);
   });
 
+  it('the reviewer projection says what staff can rely on, and never calls an unconfirmed answer usable', async () => {
+    await seedAddressRoute();
+    await seedLifetime('ADDR', 60 * 60 * 24 * 90);
+
+    // Nothing recorded yet: staff must be told "none", not shown an empty usable row.
+    const empty = await seedCustomer('LEVEL_2', '5 Nothing Recorded Close');
+    const before = await address.evidenceFor(empty.customerId);
+    expect(before).toMatchObject({ latest: null, usable: false });
+
+    // A verified answer is usable, carries the expiry the policy produced, and names the revision.
+    const verified = await seedCustomer('LEVEL_2', '12 Arena Close');
+    const result = await address.submitVerification(submitter, verified.customerId, randomUUID());
+    expect(result.outcome).toBe('VERIFIED');
+    const shown = await address.evidenceFor(verified.customerId);
+    expect(shown.usable).toBe(true);
+    expect(shown.latest).toMatchObject({ outcome: 'VERIFIED', expired: false });
+    expect(shown.latest!.expiresAt).toBeTruthy();
+    expect(new Date(shown.latest!.expiresAt!).getTime()).toBeGreaterThan(Date.now());
+    expect(shown.identityRevision).toBe(verified.revision);
+
+    // An unconfirmed answer is still REPORTED (staff need to know a visit happened) but is not usable.
+    const pending = await seedCustomer('LEVEL_2', '77 Pending Street');
+    await address.submitVerification(submitter, pending.customerId, randomUUID());
+    const pendingShown = await address.evidenceFor(pending.customerId);
+    expect(pendingShown.usable).toBe(false);
+    expect(pendingShown.latest).toMatchObject({ outcome: 'REVIEW', expiresAt: null });
+  });
+
   it('a completed visit without a positive indication is UNKNOWN, never VERIFIED', async () => {
     await seedAddressRoute();
     await seedLifetime('ADDR', 60 * 60 * 24 * 90);

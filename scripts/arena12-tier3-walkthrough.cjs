@@ -301,7 +301,7 @@ async function main() {
   for (const needle of [
     'KYC_EVIDENCE_LIFETIME_CONFIGURE',
     'kyc.policy.approve',
-    'must not be the submitter',
+    'must not be the person who proposed',
   ]) {
     assert(
       blockerText.includes(needle),

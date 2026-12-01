@@ -1,21 +1,21 @@
 {
-  "generatedAt": "2026-12-01T14:17:31.422Z",
-  "database": "monienaija_t36",
+  "generatedAt": "2026-12-01T16:39:34.357Z",
+  "database": "monienaija_t40",
   "origin": "http://127.0.0.1:4611",
   "browser": "jsdom (real bundle, real HTTP; no pixel screenshots in this sandbox)",
   "syntheticLifetime": {
     "lifetimeSeconds": 7776000,
-    "policyId": "ba68029f-11e5-4648-a2f4-1a28d7f303d3",
-    "approvalId": "6d77e40d-813c-4481-9201-9fbf35dc062b",
-    "proposedBy": "71e83612-b580-4a51-b574-1c273ed21987",
-    "approvedBy": "b2d3bf3e-d8ac-43df-b10b-d63b05d41bbc",
+    "policyId": "40831330-fe6a-4c46-8c3e-323340c66eaa",
+    "approvalId": "056d2c9a-eb9d-47ee-8a6a-8ffa473db907",
+    "proposedBy": "b901eefc-c26a-4f45-af4a-2d8f9397be2e",
+    "approvedBy": "2b8d63c0-b48d-4bd0-bf04-1c28ae1989b0",
     "note": "SYNTHETIC test period; the real validity period is an owner decision"
   },
   "steps": [
     {
       "check": "Staff are told the exact missing configuration and who must act",
       "ok": true,
-      "evidence": "Panel said: \"No approved address-evidence lifetime is in force, so no address evidence can be recorded and Tier 3 cannot be entered. Approve one with KYC_EVIDENCE_LIFETIME_CONFIGURE — it requires kyc.policy.approve, and the checker must not be the submitter. No default period is applied.\""
+      "evidence": "Panel said: \"Next step: a Compliance approver must approve an address-evidence validity period. Until that decision exists, no address evidence can be recorded and Tier 3 cannot be entered. It is a second-person decision: the approver must not be the person who proposed the period, and no default period is applied. Technical reference for the audit trail: KYC_EVIDENCE_LIFETIME_CONFIGURE with kyc.policy.approve.\""
     },
     {
       "check": "Tier 3 cannot proceed without an approved lifetime",
@@ -25,20 +25,20 @@
     {
       "check": "An approved lifetime is created by a maker/checker pair",
       "ok": true,
-      "evidence": "Synthetic test period 7776000s (90 days) approved by b2d3bf3e-d8ac-43df-b10b-d63b05d41bbc, not the submitter 71e83612-b580-4a51-b574-1c273ed21987. Clearly synthetic: no owner decision has been made.",
+      "evidence": "Synthetic test period 7776000s (90 days) approved by 2b8d63c0-b48d-4bd0-bf04-1c28ae1989b0, not the submitter b901eefc-c26a-4f45-af4a-2d8f9397be2e. Clearly synthetic: no owner decision has been made.",
       "data": {
         "lifetimeSeconds": 7776000,
-        "policyId": "ba68029f-11e5-4648-a2f4-1a28d7f303d3",
-        "approvalId": "6d77e40d-813c-4481-9201-9fbf35dc062b",
-        "proposedBy": "71e83612-b580-4a51-b574-1c273ed21987",
-        "approvedBy": "b2d3bf3e-d8ac-43df-b10b-d63b05d41bbc",
+        "policyId": "40831330-fe6a-4c46-8c3e-323340c66eaa",
+        "approvalId": "056d2c9a-eb9d-47ee-8a6a-8ffa473db907",
+        "proposedBy": "b901eefc-c26a-4f45-af4a-2d8f9397be2e",
+        "approvedBy": "2b8d63c0-b48d-4bd0-bf04-1c28ae1989b0",
         "note": "SYNTHETIC test period; the real validity period is an owner decision"
       }
     },
     {
       "check": "Authorised operator submits current verified address evidence",
       "ok": true,
-      "evidence": "Panel reported: \"Provider answer recorded: VERIFIED, valid until 2027-03-01 14:16.\""
+      "evidence": "Panel reported: \"Provider answer recorded: VERIFIED, valid until 2027-03-01 16:38.\""
     },
     {
       "check": "The submitter cannot approve their own Tier 3 upgrade",
@@ -90,7 +90,7 @@
     {
       "check": "Expired address evidence cannot promote",
       "ok": true,
-      "evidence": "Evidence expired at Tue Dec 01 2026 13:17:12 GMT+0000 (Coordinated Universal Time); the request was refused and the customer stayed LEVEL_2."
+      "evidence": "Evidence expired at Tue Dec 01 2026 15:39:14 GMT+0000 (Coordinated Universal Time); the request was refused and the customer stayed LEVEL_2."
     },
     {
       "check": "Superseded address evidence cannot promote",
