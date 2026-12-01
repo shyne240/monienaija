@@ -154,6 +154,59 @@ async function resetFixture() {
   });
 }
 
+/**
+ * Brings a fixture customer back to the state the check assumes.
+ *
+ * Every run has to reach the same assertions, and the missing-configuration case in particular
+ * changes the customer itself: once the tier transition has raised CONFIGURATION_REVIEW, the
+ * customer is correctly refused until that restriction is withdrawn. An acceptance run must not
+ * depend on the database having been hand-reset beforehand, so the case is restored here, in place,
+ * exactly as the fixture seeds it: LEVEL_2, approved, no address attempt, no open request, no
+ * effective restriction.
+ */
+async function restoreGapCustomer(customerId) {
+  return withDb(async (ds) => {
+    const restrictions = await ds.query(
+      `WITH cleared AS (
+         UPDATE customer_restrictions
+            SET is_active = false, reason = 'Cleared by the Arena 12 acceptance harness',
+                updated_at = clock_timestamp(), version = version + 1
+          WHERE customer_id = $1 AND type = 'CONFIGURATION_REVIEW'
+            AND is_active = true AND deleted_at IS NULL
+          RETURNING id
+       ) SELECT count(*)::int AS cleared FROM cleared`,
+      [customerId],
+    );
+    const requests = await ds.query(
+      `WITH doomed AS (
+         SELECT id FROM kyc_verification_attempts
+          WHERE customer_id = $1 AND kind = 'ADDR'
+       ), requests AS (
+         DELETE FROM kyc_tier3_address_upgrade_requests WHERE customer_id = $1
+       ), cases AS (
+         DELETE FROM kyc_reconciliation_cases WHERE attempt_id IN (SELECT id FROM doomed)
+       ), claims AS (
+         DELETE FROM kyc_identity_claims WHERE attempt_id IN (SELECT id FROM doomed)
+       )
+       DELETE FROM kyc_verification_attempts WHERE id IN (SELECT id FROM doomed)
+       RETURNING id`,
+      [customerId],
+    );
+    const reset = await ds.query(
+      `UPDATE customers SET kyc_level = 'LEVEL_2', kyc_status = 'APPROVED',
+              updated_at = clock_timestamp()
+        WHERE id = $1 AND (kyc_level <> 'LEVEL_2' OR kyc_status <> 'APPROVED')
+        RETURNING id`,
+      [customerId],
+    );
+    return {
+      restrictionsCleared: restrictions[0]?.cleared ?? 0,
+      addressAttemptsCleared: requests.length,
+      customerReset: reset.length,
+    };
+  });
+}
+
 async function readStoredAddressEvidence(customerId) {
   return withDb(async (ds) => {
     const rows = await ds.query(
@@ -232,30 +285,73 @@ async function runtimeAccess(customerId) {
       new KycTierPolicyService(ds, permissive, new ProtectedAuthorityService(ds, ds)),
       new KycTierEvidenceReader(),
     );
-    const tier = await ds.transaction((manager) =>
-      eligibility.require(manager, customerId, { lockMode: 'NONE' }),
-    );
+    // A refusal IS the answer for some customers, so it is reported instead of thrown: the caller
+    // has to record the exact sentence the runtime gives, not a generic failure.
+    let tier = null;
+    let refusal = null;
+    try {
+      tier = await ds.transaction((manager) =>
+        eligibility.require(manager, customerId, { lockMode: 'NONE' }),
+      );
+    } catch (error) {
+      refusal = error?.message ?? String(error);
+    }
     const assignment = await ds.query(
       `SELECT c.code FROM customer_class_assignments a JOIN customer_classes c ON c.id=a.class_id
         WHERE a.customer_id=$1 AND a.is_active=true AND a.effective_to IS NULL LIMIT 1`,
       [customerId],
     );
-    const limit = await ds.query(
-      `SELECT r.limit_value_minor::text AS minor
-         FROM limit_profiles p
-         JOIN limit_rules r ON r.limit_profile_code=p.code
-        WHERE p.code=$1 AND r.dimension='MAX_AMOUNT_PER_TX' AND r.is_active=true LIMIT 1`,
-      [fixture.tierProfiles[tier]],
-    );
+    const limit =
+      tier === null
+        ? []
+        : await ds.query(
+            `SELECT r.limit_value_minor::text AS minor
+               FROM limit_profiles p
+               JOIN limit_rules r ON r.limit_profile_code=p.code
+              WHERE p.code=$1 AND r.dimension='MAX_AMOUNT_PER_TX' AND r.is_active=true LIMIT 1`,
+            [fixture.tierProfiles[tier]],
+          );
     return {
       tier,
+      refusal,
       classCode: assignment[0]?.code ?? null,
       maxAmountPerTxMinor: limit[0]?.minor ?? null,
-      maxAmountPerTxSource: 'TIER_POLICY',
+      maxAmountPerTxSource: tier === null ? null : 'TIER_POLICY',
     };
   } finally {
     await ds.destroy();
   }
+}
+
+/**
+ * Moves a customer into the class that deliberately has no fee rule for the product. The tier
+ * transition then raises CONFIGURATION_REVIEW on its own — nothing is faked by writing a
+ * restriction directly, so what the check proves is the system's own behaviour.
+ */
+async function breakCommercialConfiguration(customerId) {
+  return withDb(async (ds) => {
+    const gapClass = await ds.query(
+      `SELECT id FROM customer_classes WHERE code = 'A12_T3_UNCONFIGURED' LIMIT 1`,
+    );
+    if (!gapClass[0]) throw new Error('The unconfigured fixture class is missing; re-seed first');
+    await ds.query(
+      `UPDATE customer_class_assignments
+          SET is_active = false, effective_to = clock_timestamp(), updated_at = clock_timestamp(),
+              version = version + 1
+        WHERE customer_id = $1 AND is_active = true`,
+      [customerId],
+    );
+    await ds.query(
+      `INSERT INTO customer_class_assignments(id,customer_id,class_id,is_active,effective_from,
+                                              effective_to,source,reason,created_by,updated_by,
+                                              version,created_at,updated_at)
+       VALUES (gen_random_uuid(),$1,$2,true,clock_timestamp()-interval '1 day',NULL,'MANUAL',
+               'Arena 12 acceptance: commercial configuration gap',$3,$3,1,clock_timestamp(),
+               clock_timestamp())`,
+      [customerId, gapClass[0].id, 'arena12-acceptance-harness'],
+    );
+    return gapClass[0].id;
+  });
 }
 
 /** Creates the SYNTHETIC 90-day period through the governed maker/checker action. */
@@ -278,9 +374,7 @@ async function approveSyntheticLifetime() {
       ds.getRepository(SecurityEventHistory),
       ds,
       new AuditService(
-        ds.getRepository(
-          require(path.join(ROOT, 'dist/operations/audit-event.entity')).AuditEvent,
-        ),
+        ds.getRepository(require(path.join(ROOT, 'dist/operations/audit-event.entity')).AuditEvent),
       ),
       { authorize: async () => ({ allowed: true }) },
     );
@@ -354,7 +448,9 @@ async function expireAddressEvidence(customerId) {
     try {
       // Recorded expiry is immutable in production; the fixture may age it, but only by disabling
       // that one trigger for one statement, and it is re-enabled whatever happens.
-      await ds.query('ALTER TABLE kyc_verification_attempts DISABLE TRIGGER kyc_verification_attempts_expiry_immutable');
+      await ds.query(
+        'ALTER TABLE kyc_verification_attempts DISABLE TRIGGER kyc_verification_attempts_expiry_immutable',
+      );
       await ds.query(
         `UPDATE kyc_verification_attempts
             SET expires_at = clock_timestamp() - interval '2 days'
@@ -362,7 +458,9 @@ async function expireAddressEvidence(customerId) {
         [customerId],
       );
     } finally {
-      await ds.query('ALTER TABLE kyc_verification_attempts ENABLE TRIGGER kyc_verification_attempts_expiry_immutable');
+      await ds.query(
+        'ALTER TABLE kyc_verification_attempts ENABLE TRIGGER kyc_verification_attempts_expiry_immutable',
+      );
       await ds.query('COMMIT');
     }
     return true;
@@ -441,7 +539,9 @@ async function signIn(browser, [email, password]) {
 async function showNav(page, testId) {
   const item = page.locator(`[data-testid="${testId}"]`);
   if (await item.isVisible().catch(() => false)) return;
-  const groups = await page.locator('[data-testid="desktop-nav"] button.mn-nav__group-toggle').all();
+  const groups = await page
+    .locator('[data-testid="desktop-nav"] button.mn-nav__group-toggle')
+    .all();
   // The groups are toggles, so clicking every one blindly opens some and CLOSES others — which is
   // exactly how an earlier version of this helper hid the item it was looking for. Open one group
   // at a time and stop as soon as the item appears, leaving the state as a person would.
@@ -476,10 +576,37 @@ async function findCustomerByReference(page, reference) {
   return { row, rowText };
 }
 
+/** Finds the customer by the NAME staff know them by, through the same directory search. */
+async function findCustomerByName(page, displayName) {
+  await showNav(page, 'nav-customers');
+  await page.locator('[data-testid="nav-customers"]').click();
+  await page.waitForSelector('#mn-dir-search', { timeout: 30_000 });
+  await page.locator('#mn-dir-search').fill(displayName);
+  await page.waitForFunction(
+    (name) =>
+      Array.from(document.querySelectorAll('table tbody tr')).some((row) =>
+        (row.textContent || '').includes(name),
+      ),
+    displayName,
+    { timeout: 30_000 },
+  );
+  const rows = page.locator('table tbody tr');
+  return {
+    rows: await rows.count(),
+    rowText: (await rows.first().innerText()).replace(/\s+/g, ' '),
+  };
+}
+
 /** Directory row -> Customer 360 -> the KYC review workspace, using only on-screen controls. */
 async function openKycWorkspaceViaUi(page) {
-  await page.getByRole('button', { name: /Open Customer 360/i }).first().click();
-  await page.getByRole('button', { name: /Open KYC review/i }).first().click();
+  await page
+    .getByRole('button', { name: /Open Customer 360/i })
+    .first()
+    .click();
+  await page
+    .getByRole('button', { name: /Open KYC review/i })
+    .first()
+    .click();
   await page.waitForSelector('[data-testid="tier3-address-review"]', { timeout: 60_000 });
   await page.waitForTimeout(1200);
 }
@@ -551,6 +678,24 @@ async function main() {
       'A staff member finds the customer by business reference',
       `Typed "${positive.reference}" into the Customer Directory search; one row matched: "${found.rowText}".`,
       { reference: positive.reference },
+    );
+
+    // The same customer must also be findable by the name staff actually know them by, because a
+    // reference is not always what a person has to hand.
+    const byName = await findCustomerByName(staff.page, 'Arena 12 Tier 3');
+    assert(
+      byName.rowText.includes(positive.reference) || /Arena 12 Tier 3/.test(byName.rowText),
+      'The customer is also findable by name',
+      `searching the display name did not surface the customer: ${byName.rowText}`,
+    );
+    assert(
+      byName.rows === 1,
+      'Searching the name yields exactly the one customer',
+      `${byName.rows} rows matched the display name`,
+    );
+    record(
+      'Staff find the customer by name as well as by business reference',
+      `Typed the display name into the same Customer Directory search; one row matched: "${byName.rowText}".`,
     );
 
     /* -- 2. No approved lifetime: what is missing, and who acts next. -------------------- */
@@ -776,14 +921,22 @@ async function main() {
       `Panel: "${approvalText}" | Runtime: tier=${access.tier}, MAX_AMOUNT_PER_TX=${access.maxAmountPerTxMinor} source=${access.maxAmountPerTxSource} (the 5,000,000,000 commercial cap correctly did not govern).`,
     );
 
-    /* -- 7. The saved result survives REOPENING. ---------------------------------------- */
-    await approver.page.reload({ waitUntil: 'domcontentloaded' });
-    await approver.page.waitForSelector('[data-testid="desktop-nav"]', { timeout: 45_000 });
-    await findCustomerByReference(approver.page, positive.reference);
-    await openKycWorkspaceViaUi(approver.page);
-    const reopenedTier = await testIdText(approver.page, 'tier3-address-evidence-state');
-    const reopenedRequests = await testIdText(approver.page, 'tier3-address-requests');
-    const reopenedLifetime = await testIdText(approver.page, 'tier3-address-lifetime');
+    /* -- 7. The saved result survives REOPENING IN A SECOND AUTHORIZED SESSION. --------- */
+    // Not a reload of the approver's own tab: that tab already holds the state in memory. The
+    // approver signs out of the browser entirely, and a DIFFERENT authorised principal signs in
+    // from scratch — which is what a colleague picking the case up tomorrow actually does.
+    await approver.context.close();
+    const reviewer = await signIn(browser, COMPLIANCE);
+    assert(
+      reviewer.email !== approver.email,
+      'The reopen uses a second, different authorised session',
+      `the reopening session was the same principal (${reviewer.email})`,
+    );
+    await findCustomerByReference(reviewer.page, positive.reference);
+    await openKycWorkspaceViaUi(reviewer.page);
+    const reopenedTier = await testIdText(reviewer.page, 'tier3-address-evidence-state');
+    const reopenedRequests = await testIdText(reviewer.page, 'tier3-address-requests');
+    const reopenedLifetime = await testIdText(reviewer.page, 'tier3-address-lifetime');
     assert(
       /90 days/.test(reopenedLifetime),
       'The approved lifetime is still shown after reopening',
@@ -806,22 +959,22 @@ async function main() {
       `customer is ${afterReopen.kyc_level}`,
     );
     // A full page load must not have to be told the answer: the panel reads it from the server.
-    const reopenedState = await testIdText(approver.page, 'tier3-address-evidence-state');
+    const reopenedState = await testIdText(reviewer.page, 'tier3-address-evidence-state');
     assert(
       !/none recorded/i.test(reopenedState),
       'Reopening does not fall back to "no evidence"',
       `the reopened panel claimed no evidence: ${reopenedState}`,
     );
     record(
-      'The saved result is correct after reopening the case',
-      `After a full reload and a fresh navigation by business reference: lifetime "${reopenedLifetime}", evidence "${reopenedTier}", request "${reopenedRequests}", customer ${afterReopen.kyc_level}.`,
+      'The saved result is correct after reopening the case in a second authorized session',
+      `The approver's browser was closed; ${reviewer.email} signed in fresh and found the customer by business reference. Lifetime "${reopenedLifetime}", evidence "${reopenedTier}", request "${reopenedRequests}", customer ${afterReopen.kyc_level}.`,
     );
 
     /* -- 8. Identity-only evidence cannot reach Level 3. -------------------------------- */
     const identityOnly = fixture.customers.identityOnly;
-    await findCustomerByReference(approver.page, identityOnly.reference);
-    await openKycWorkspaceViaUi(approver.page);
-    const identityState = await testIdText(approver.page, 'tier3-address-evidence-state');
+    await findCustomerByReference(reviewer.page, identityOnly.reference);
+    await openKycWorkspaceViaUi(reviewer.page);
+    const identityState = await testIdText(reviewer.page, 'tier3-address-evidence-state');
     assert(
       /none recorded/i.test(identityState),
       'A customer with no address evidence is told so',
@@ -977,10 +1130,7 @@ async function main() {
     const supersededStaff = await signIn(browser, COMPLIANCE);
     await findCustomerByReference(supersededStaff.page, superseded.reference);
     await openKycWorkspaceViaUi(supersededStaff.page);
-    const supersededState = await testIdText(
-      supersededStaff.page,
-      'tier3-address-evidence-state',
-    );
+    const supersededState = await testIdText(supersededStaff.page, 'tier3-address-evidence-state');
     assert(
       /awaiting the provider/i.test(supersededState),
       'The newest answer, not the older verified one, is what staff see',
@@ -1002,17 +1152,39 @@ async function main() {
       `Summary: "${supersededState}" | refused 409: "${supersededRefusal.body.message}"`,
     );
 
-    /* -- 12. A customer whose commercial configuration needs review. ------------------- */
+    /* -- 12. Complete evidence is still not enough without a complete configuration. ----- */
+    // This is a different refusal from every case above, and the order matters: the customer starts
+    // as an ordinary, complete Level 2 customer who collects provider-verified address evidence
+    // through the same panel staff use. Only then do we put them into a class with no fee rule.
+    // The point is that the address gate passing does not imply the commercial gate passes.
     const missingConfig = fixture.customers.missingConfig;
+    await restoreGapCustomer(missingConfig.id);
     const gapStaff = await signIn(browser, COMPLIANCE);
     await findCustomerByReference(gapStaff.page, missingConfig.reference);
     await openKycWorkspaceViaUi(gapStaff.page);
-    const gapState = await testIdText(gapStaff.page, 'tier3-address-evidence-state');
+    const gapBefore = await testIdText(gapStaff.page, 'tier3-address-evidence-state');
     assert(
-      gapState.length > 0,
+      gapBefore.length > 0,
       'The commercial-gap customer renders an evidence summary',
       'no summary was shown',
     );
+    await gapStaff.page.locator('[data-testid="tier3-address-verify"]').click();
+    await gapStaff.page.waitForFunction(
+      () =>
+        /Provider answer recorded/i.test(
+          document.querySelector('[data-testid="tier3-address-review"]')?.textContent || '',
+        ),
+      { timeout: 45_000 },
+    );
+    const gapRecorded = await testIdText(gapStaff.page, 'tier3-address-message');
+    assert(
+      /VERIFIED/i.test(gapRecorded) && /valid until/i.test(gapRecorded),
+      'Current address evidence is recorded for the gap customer',
+      `the recorded answer was: ${gapRecorded}`,
+    );
+    // Now the commercial gap: the customer is moved into a class with no fee rule for the product,
+    // so the NEXT tier transition raises CONFIGURATION_REVIEW.
+    await breakCommercialConfiguration(missingConfig.id);
     const gapRefusal = await httpJson(
       'post',
       `/internal/kyc/review-workspace/customers/${missingConfig.id}/tier3-upgrades`,
@@ -1020,13 +1192,35 @@ async function main() {
       gapStaff.token,
     );
     assert(
-      gapRefusal.status === 409,
-      'A customer whose configuration requires review is refused',
-      `expected 409, got ${gapRefusal.status}: ${JSON.stringify(gapRefusal.body)}`,
+      gapRefusal.status === 201,
+      'Address evidence alone lets the upgrade be requested',
+      `the request itself was refused (${gapRefusal.status}): ${JSON.stringify(gapRefusal.body)}`,
+    );
+    // A second, different principal: the maker/checker rule applies here too, so the requester
+    // cannot wave their own request through just because the configuration gap is the real issue.
+    const gapApprover = await signIn(browser, SUPER_ADMIN);
+    const gapApproval = await httpJson(
+      'post',
+      `/internal/kyc/review-workspace/tier3-upgrades/${gapRefusal.body.requestId}/approve`,
+      { comment: 'Independent check of a customer whose commercial configuration is incomplete' },
+      gapApprover.token,
+    );
+    assert(
+      gapApproval.status === 200,
+      'The independent decision is recorded for the gap customer',
+      `expected 200, got ${gapApproval.status}: ${JSON.stringify(gapApproval.body)}`,
+    );
+    const gapAfter = await readCustomerTier(missingConfig.id);
+    const gapLive = await runtimeAccess(missingConfig.id);
+    assert(
+      gapLive.refusal !== null && /commercial configuration requires review/i.test(gapLive.refusal),
+      'Financial access stays refused because the commercial configuration is incomplete',
+      `runtime eligibility said: ${JSON.stringify(gapLive)}`,
     );
     record(
-      'A customer whose commercial configuration requires review is refused, with the reason',
-      `Summary: "${gapState}" | refused 409: "${gapRefusal.body.message}"`,
+      'Complete evidence cannot promote past an incomplete commercial configuration',
+      `Panel said "${gapBefore}" | provider answer "${gapRecorded}" | upgrade requested and approved, ` +
+        `customer ${gapAfter.kyc_level}, but financial access is still refused: "${gapLive.refusal}"`,
     );
 
     evidence.browser = {

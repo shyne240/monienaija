@@ -3,152 +3,111 @@
 Branch: `arena/2aa91943-monienaija` (base `arena/5-main-web-integration`, branched from `460d911f`).
 PR: **#64**, draft, base `arena/5-main-web-integration`, left **unmerged**.
 
-## Last completed steps
+## State
 
-1. Tier 3 address-evidence workflow finished; 15/15 jsdom checks against the real built Admin Web
-   bundle, real HTTP and real workforce sessions. Evidence:
-   `docs/integration/evidence/arena12-tier3/tier3-walkthrough.json`.
-2. Commits `83f27479` and `f931d455` pushed (the CI lint failure at `npm run lint` is fixed, and the
-   any-of role gate plus the two new governed actions are covered by tests).
-3. CI for `f931d455` was green on every job that had finished, and the PR was reported
-   `CONFLICTING` only because the integration branch advanced to `d0d16b2a` (Arena 9, migration
-   `1785753600920-BankingCredentialProfiles`).
+Tier 3 address-evidence workflow is finished and the **real-Chromium acceptance is 14/14, reproduced
+on two consecutive runs** against a deliberately dirty database (`monienaija_t40`, Chromium
+158.0.8127.0 from `@sparticuz/chromium`). Evidence:
+`docs/integration/evidence/arena12-tier3/tier3-chromium-walkthrough.json`.
+jsdom walkthrough on the same bundle: 15/15.
 
-## In flight right now
+### What the 14 Chromium checks prove
 
-The merge of `d0d16b2a` is **committed** (`0d382dd6`) together with the follow-up assertion fixes
-(`45bc6580`), and the whole migration family is green at that tree (see below). The next unfinished
-step is the **real-Chromium** acceptance the owner asked for; the sandbox has no runnable browser
-(see "Browser" below).
+1. A staff member finds the customer by business reference from the normal Admin Web menu.
+2. Staff find the same customer **by name** — the two search paths lead to one case.
+3. Staff are told what is missing and who must act, without technical identifiers.
+4. A **SYNTHETIC** 90-day lifetime is approved by a maker/checker pair.
+5. Authorised staff record current verified address evidence.
+6. **Self-approval is refused** and changes nothing.
+7. A second, independent approver promotes the customer to Level 3, and the runtime ceiling is
+   `MAX_AMOUNT_PER_TX=2000000000 source=TIER_POLICY` (the 5,000,000,000 commercial cap correctly
+   does not govern).
+8. The saved result survives a **second authorised session**: the approver's browser is closed and a
+   _different_ COMPLIANCE principal signs in fresh, re-finds the customer by reference, and sees the
+   lifetime, evidence, request and `LEVEL_3` intact.
+   9–13. Identity-only, PENDING, UNKNOWN, expired and superseded evidence each cannot promote, and staff
+   see the governing reason.
+9. **Complete evidence cannot promote past an incomplete commercial configuration**: the customer
+   collects verified address evidence and the upgrade is requested _and approved_ (201/200), yet
+   financial access stays refused with "Customer commercial configuration requires review before
+   financial access".
 
-### Verified at `45bc6580` (all against disposable DBs, run id `a12m*`)
+Check 14 previously asserted a 409 on the upgrade request. That expectation was wrong, not the
+product: `KycTier3UpgradeService.request()` only consults approved evidence; the
+`CONFIGURATION_REVIEW` gate lives in `CustomerFinancialEligibilityService.require()`. The integration
+spec `test/arena12-tier3-address-evidence.integration.spec.ts:765-808` always encoded the behaviour
+the check now proves. The check also restores its customer in place (`restoreGapCustomer`) and drives
+the gap through the product (`breakCommercialConfiguration` moves the customer into the class with no
+fee rule, so the tier transition raises the restriction itself) — nothing is faked by writing a
+restriction by hand, and the run no longer depends on a hand-reset database.
 
-- `migration-inventory` + `migration-chain`: 20/20 — 181 identities, head `1785753601000`.
-- `arena5-consolidation` + `banking-reconciliation`: 8/8 (fresh install 181, upgrade legs 0920+1000).
-- Whole migration family together: **70/70**, 7 suites.
-- `stage8`, `stage10`, `migration-0804`, `migration-identity-renumber`: 45/45 after the fixes.
-- `production-readiness` + `v1-release-01-...-migration-sync`: 8/8.
-- `arena12-tier3-address-evidence` + `kyc-fixture-contract` + `tier2-tier3-ceiling-coverage`:
-  **26/26** on the merged tree.
+### Product changes made for the browser acceptance
 
-### Merge resolutions (for the record)
+- `Tier3AddressReviewPanel` leads with _next step + who acts_ and renders a
+  `tier3-address-evidence-state` summary naming what is missing or expired and who must act; raw
+  action constants survive only as a trailing audit reference.
+- `GET …/customers/:id/address-verification/evidence` (`KycAddressVerificationService.evidenceFor`)
+  reads through the SAME governed reader the tier engine uses, reports the newest attempt even when
+  unusable, and marks `usable` only for `VERIFIED`.
+- `scripts/arena12-tier3-address-fixture.ts` reseeds **in place** (a customer delete is blocked by a
+  trigger and ~30 RESTRICT FKs) and restores profile, residential address, primary contact and a
+  current assessment, which a reset used to drop.
 
-All conflicts resolved and committed:
+### Verified at the committed revision
 
-- Everything that names the schema head keeps `1785753601000` / `KycAddressEvidenceAndLifetime`,
-  because `0920` (Arena 9) sorts *before* `1000` (Arena 12); both apply, in that order.
-- Migration counts go **180 → 181** and the "last N identities" offsets shift by one
-  (`migration-inventory.spec.ts`, `banking-reconciliation-migration-upgrade.integration.spec.ts`,
-  `arena5-consolidation-migration-upgrade.integration.spec.ts`).
-- `test/migration-chain.integration.spec.ts` had an **auto-merged hunk that silently dropped
-  `BankingCredentialProfiles1785753600920`** from the expected upgrade list; restored by hand.
-  Types did not catch this — only running the suite did.
-- Four more upgrade legs (`stage8`, `stage10`, `migration-0804`, `migration-identity-renumber`)
-  still assumed a 180-identity chain; fixed in `45bc6580`.
-
-### Browser: SOLVED — real Chromium 158 runs
-
-`playwright install chromium` cannot reach `cdn.playwright.dev`, no browser exists in
-`~/.cache/ms-playwright`, and `apt-get` cannot reach `deb.debian.org`. But the **npm registry is
-reachable**, so:
-
-```sh
-npm pack @sparticuz/chromium          # 78 MB: bin/chromium.br + bin/al2023.tar.br
-# brotli-decompress chromium.br -> /tmp/chromium-sparticuz   (227 MB, Chromium 158.0.8127.0)
-# brotli-decompress al2023.tar.br, untar -> /tmp/al2023/lib  (12 NSS/NSPR libs)
-LD_LIBRARY_PATH=/tmp/al2023/lib /tmp/chromium-sparticuz --version    # Chromium 158.0.8127.0
-```
-
-Verified: `playwright-core@1.63` drives it with
-`chromium.launch({ executablePath: '/tmp/chromium-sparticuz' })`.
-**Every browser run must export `LD_LIBRARY_PATH=/tmp/al2023/lib`.**
-
-## DONE since the last checkpoint
-
-**Real-Chromium acceptance: 13/13, reproduced on consecutive runs.** Evidence:
-`docs/integration/evidence/arena12-tier3/tier3-chromium-walkthrough.json` (DB `monienaija_t40`,
-Chromium 158 bundled via `@sparticuz/chromium`). The run navigates by **business reference**
-(`a12-t3-positive`), passes through Customer 360 into the KYC workspace, and proves promotion,
-self-approval refusal, expired/superseded/pending/unverified refusals, the commercial-configuration
-refusal, and that the saved result survives a **full page reload**.
-
-Product changes made for it:
-- `Tier3AddressReviewPanel` now leads with *next step + who acts*, keeps raw action constants only as
-  a trailing audit reference, and renders a `tier3-address-evidence-state` summary describing exactly
-  which evidence is missing/expired and who must act.
-- New read endpoint `GET …/customers/:id/address-verification/evidence` (`KycAddressVerificationService.evidenceFor`),
-  reading through the SAME governed reader the tier engine uses. It reports the newest attempt even
-  when unusable, and only marks `usable` when the outcome is `VERIFIED`.
-- `arena12-tier3-address-fixture.ts` reseeds **in place** (a customer delete is blocked by a trigger
-  that requires institution enrolments to be closed, and ~30 tables RESTRICT it); it now also restores
-  profile, residential address, primary contact and a current assessment, which a reset used to drop.
-
-## Where this stands
-
-`cf888519` is pushed and clean; PR **#64** is **draft, unmerged**, base `arena/5-main-web-integration`.
-CI: 7/8 jobs pass. `Backend (real PostgreSQL integration)` for run `46702871149` has been
-`in_progress` for ~2 hours with no new step — it looks stalled at "Run the real-PostgreSQL
-integration suites", not failing. Treat it as a CI blocker to report, not a code failure; the same
-suites were run green locally (see below).
-
-Verified locally at this revision:
-- `arena12-tier3-*` + `kyc-fixture-contract` + `tier2-tier3-ceiling-coverage`: **26/26**.
+- Real Chromium **14/14**, twice consecutively. jsdom 15/15.
+- `arena12-tier3-address-evidence` + `kyc-fixture-contract` + `tier2-tier3-ceiling-coverage`: **26/26**.
 - Whole migration family on the merged base (181 identities): **70/70**; `production-readiness` 8/8.
-- Real Chromium: **13/13**, twice consecutively. jsdom: 15/15.
-- Root and admin-web `tsc`, prettier, eslint: clean.
+- Root and `apps/admin-web` `tsc`, prettier, eslint: clean.
 
 ## Exact next unfinished step
 
-Two acceptance details the owner asked for are not yet covered by the Chromium run:
-
-1. **Find by NAME as well as business reference.** The run searches `a12-t3-positive` only; add a
-   pass that types the customer's display name (`Arena 12 Tier 3`) and confirms the same case opens.
-2. **Reopen with a SECOND authorized session.** The current reopen reuses the approver's browser
-   context (reload + fresh navigation). Close that context, sign in as a *different* authorised
-   principal in a brand-new context, find the customer again, and confirm the lifetime, evidence,
-   request and `LEVEL_3` all persist.
-
-After that: re-run the Chromium walkthrough twice (reproducibility), `tsc`/prettier, commit, push,
-and let the same PR's CI cover it. No second PR. Script-only change — no bundle rebuild needed.
-
-## Where this stands
-
-Pushed `3783b168`; PR **#64** is updated, **draft**, **unmerged**, base `arena/5-main-web-integration`.
-CI: 7 of 8 jobs pass; `Backend (real PostgreSQL integration)` was still running when the turn ended
-(it also runs the repo's own Chromium/PostgreSQL acceptance steps).
-
-**Result of the real-Chromium acceptance: 13/13, reproduced on consecutive runs.**
-`docs/integration/evidence/arena12-tier3/tier3-chromium-walkthrough.json`.
-The jsdom walkthrough remains 15/15 on the same bundle.
-
-## Exact next step
-
-1. Read the outcome of `Backend (real PostgreSQL integration)` for run `46694054919`. If it failed,
-   check whether the failure is the known `mission-22a-fastify-dependency` load flake (unrelated) or
-   a real regression from `evidenceFor`/the new endpoint; fix only the latter.
-2. If it needs a change, commit, re-push, and let the same PR re-run. Do **not** open a second PR.
-3. Report in chat: pushed SHA, the 13/13 browser result, CI links, remaining blockers.
+1. Commit and push `arena/2aa91943-monienaija`; let the **existing** PR #64 CI cover it. No second PR,
+   no duplicate run.
+2. Read the job list for the new run. `Backend (real PostgreSQL integration)` in run `46702871149`
+   was `in_progress` with `updated_at` frozen for ~2 hours — treat as a CI blocker to report, not a
+   code failure, unless the new run fails for a real reason (the known
+   `mission-22a-fastify-dependency` load flake is unrelated).
+3. Report in chat: pushed SHA, the 14/14 browser result, CI links, remaining blockers, and the owned
+   file list below.
 
 ## Files Arena 12 owns (for the B02 customer-activation work)
 
-Arena 12 does **not** modify any shared Customer 360 or registration file. Verified against the
-integration base:
+Arena 12 modifies **no** shared Customer 360 or registration file. Verified against the integration
+base:
 
 - **Not touched:** `apps/admin-web/src/screens/authenticated/Customer360Workspace.tsx`,
   `CustomerRegistrationWizard.tsx`, `CustomerRegistrationReviewPanel.tsx`,
   `CustomerProofOfAddressPanel.tsx`, `CustomerTier3ReadinessPanel.tsx`, `CustomerDirectoryScreen.tsx`,
   and everything under `src/customer-registration/`, `src/customer-onboarding/`, `src/customer/`.
-- **Owned by Arena 12** (safe for B02 to avoid, but they are Tier 3/KYC files, not activation files):
-  - `src/kyc-verification/*` (address verification, evidence lifetime, tier 3 upgrade, tier module,
-    tier evidence reader, workforce review, `kyc.types`)
+- **Owned by Arena 12** (Tier 3 / KYC files, not activation files):
+  - `src/kyc-verification/*`
   - `src/migrations/1785753601000-KycAddressEvidenceAndLifetime.ts`
   - `src/authorization/{authorization.service,authorization.types,governed-action.registry,privileged-action-approval.service}.ts`
   - `apps/admin-web/src/screens/authenticated/{Tier3AddressReviewPanel.tsx,ComplianceScreen.tsx}`
   - `apps/admin-web/src/services/{tier3-address-api.ts,api-client.ts}`
   - `scripts/arena12-tier3-*.{ts,cjs}`
 
-The only shared-file edit is `ComplianceScreen.tsx`, and it is confined to keeping the dossier
-mounted across a refresh (a `keepDossier` flag) plus hosting the panel.
+The only shared-file edit is `ComplianceScreen.tsx`, confined to keeping the dossier mounted across a
+refresh (a `keepDossier` flag) plus hosting the panel.
+
+## Commands
+
+```sh
+# real Chromium acceptance (requires LD_LIBRARY_PATH)
+LD_LIBRARY_PATH=/tmp/al2023/lib DB_NAME=monienaija_t40 timeout 1500 \
+  node scripts/arena12-tier3-chromium-walkthrough.cjs
+
+# in-place fixture re-seed
+TIER3_FIXTURE_CONFIRM=disposable-database DB_NAME=monienaija_t40 DB_HOST=127.0.0.1 \
+  DB_PORT=5432 DB_USER=monienaija DB_PASSWORD=monienaija-pw NODE_ENV=development \
+  npx ts-node -T scripts/arena12-tier3-address-fixture.ts
+```
+
+Browser provisioning: `playwright install chromium` cannot work here (`cdn.playwright.dev` blocked)
+and `apt-get` cannot install `libnss3`/`libnspr4`. Use the unpacked `@sparticuz/chromium` binary at
+`/tmp/chromium-sparticuz` with the AL2023 libs at `/tmp/al2023/lib`. **Every browser run must export
+`LD_LIBRARY_PATH=/tmp/al2023/lib`.**
 
 ## Standing constraints
 
