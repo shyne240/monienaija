@@ -175,7 +175,6 @@ export interface StaffActivationReadiness {
 export function deriveStaffActivationReadiness(
   review: RegistrationReview,
 ): StaffActivationReadiness {
-  const byCode = new Map(review.requirements.map((requirement) => [requirement.code, requirement]));
   const outstanding = review.requirements
     .filter(
       (requirement) =>
@@ -207,8 +206,6 @@ export function deriveStaffActivationReadiness(
     return { state: 'READY_TO_ACTIVATE', outstanding, afterActivation, financialActivityBlocked };
   if (unconfirmed)
     return { state: 'UNCONFIRMED', outstanding, afterActivation, financialActivityBlocked };
-  // `account_status` may legitimately be suspended/closed; the lifecycle row wins over readiness.
-  void byCode;
   return { state: 'BLOCKED', outstanding, afterActivation, financialActivityBlocked };
 }
 
