@@ -83,15 +83,44 @@ Product changes made for it:
   that requires institution enrolments to be closed, and ~30 tables RESTRICT it); it now also restores
   profile, residential address, primary contact and a current assessment, which a reset used to drop.
 
+## Where this stands
+
+Pushed `3783b168`; PR **#64** is updated, **draft**, **unmerged**, base `arena/5-main-web-integration`.
+CI: 7 of 8 jobs pass; `Backend (real PostgreSQL integration)` was still running when the turn ended
+(it also runs the repo's own Chromium/PostgreSQL acceptance steps).
+
+**Result of the real-Chromium acceptance: 13/13, reproduced on consecutive runs.**
+`docs/integration/evidence/arena12-tier3/tier3-chromium-walkthrough.json`.
+The jsdom walkthrough remains 15/15 on the same bundle.
+
 ## Exact next step
 
-1. `npx tsc --noEmit`, admin-web `tsc`, prettier, eslint — then `npm run build`.
-2. Re-run the Tier 3 integration suites (the service gained `evidenceFor` and a new reader injection):
-   `arena12-tier3-address-evidence`, `kyc-fixture-contract`, `tier2-tier3-ceiling-coverage`.
-3. Re-run the **jsdom** walkthrough against the new bundle — the panel markup changed, so its
-   `tier3-address-lifetime-blocker` assertions must still hold.
-4. Commit, push, and let PR #64's CI cover the SHA (no second PR). Report SHA, browser results,
-   CI links, blockers.
+1. Read the outcome of `Backend (real PostgreSQL integration)` for run `46694054919`. If it failed,
+   check whether the failure is the known `mission-22a-fastify-dependency` load flake (unrelated) or
+   a real regression from `evidenceFor`/the new endpoint; fix only the latter.
+2. If it needs a change, commit, re-push, and let the same PR re-run. Do **not** open a second PR.
+3. Report in chat: pushed SHA, the 13/13 browser result, CI links, remaining blockers.
+
+## Files Arena 12 owns (for the B02 customer-activation work)
+
+Arena 12 does **not** modify any shared Customer 360 or registration file. Verified against the
+integration base:
+
+- **Not touched:** `apps/admin-web/src/screens/authenticated/Customer360Workspace.tsx`,
+  `CustomerRegistrationWizard.tsx`, `CustomerRegistrationReviewPanel.tsx`,
+  `CustomerProofOfAddressPanel.tsx`, `CustomerTier3ReadinessPanel.tsx`, `CustomerDirectoryScreen.tsx`,
+  and everything under `src/customer-registration/`, `src/customer-onboarding/`, `src/customer/`.
+- **Owned by Arena 12** (safe for B02 to avoid, but they are Tier 3/KYC files, not activation files):
+  - `src/kyc-verification/*` (address verification, evidence lifetime, tier 3 upgrade, tier module,
+    tier evidence reader, workforce review, `kyc.types`)
+  - `src/migrations/1785753601000-KycAddressEvidenceAndLifetime.ts`
+  - `src/authorization/{authorization.service,authorization.types,governed-action.registry,privileged-action-approval.service}.ts`
+  - `apps/admin-web/src/screens/authenticated/{Tier3AddressReviewPanel.tsx,ComplianceScreen.tsx}`
+  - `apps/admin-web/src/services/{tier3-address-api.ts,api-client.ts}`
+  - `scripts/arena12-tier3-*.{ts,cjs}`
+
+The only shared-file edit is `ComplianceScreen.tsx`, and it is confined to keeping the dossier
+mounted across a refresh (a `keepDossier` flag) plus hosting the panel.
 
 ## Standing constraints
 
