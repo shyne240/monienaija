@@ -1,58 +1,76 @@
-# Fee operator helpers — handoff for issue #66
+# Fees: from a proposal to a saved rule
 
-Base: `arena/5-main-web-integration` at `0f7cce698faa285cdf6890194e9e5ea15f31e6a5`. **Helpers only, not wired into the Admin Web.** The shared drawer, fee registry, checker cards, navigation and [#52](https://github.com/shyne240/monienaija/pull/52)'s authoring contract and test are untouched. [Issue #66](https://github.com/shyne240/monienaija/issues/66) is the handoff point: wait for a single agreed writer before integrating. No permission, rule-resolution, approval or posting policy changes.
+[Single-writer handoff, issue #66](https://github.com/shyne240/monienaija/issues/66#issuecomment-7327062653) · integration base `0f7cce698faa285cdf6890194e9e5ea15f31e6a5` · builds on the [tested conversion helpers](https://github.com/shyne240/monienaija/commit/0696b31f8aba8f5c8ca6f03d738eeb317ff9db74). This is a fee UI change, not a new authorization, pricing or posting policy. No change to the shared [#52](https://github.com/shyne240/monienaija/pull/52) contract or its test, the shell navigation, any backend route, or any stock role.
 
-## Tested files
+## What the three operators saw
 
-| Path (repository root) | Purpose |
+| Session | Screen from the real build | What it establishes |
+| --- | --- | --- |
+| Maker · Africa/Lagos | [Fee rules → maker receipt](governed-run/01-maker.png) | Picked **Wallet Transfer** and **Standard** by name. Reviewed ₦50.00, **0.00% VAT**, no fee rate, priority **0**, start **15 Dec 2026 12:00 WAT / 11:00 UTC**. Submission returned a *proposal*, not a saved rule. |
+| Independent controller · UTC | [Checker review](governed-run/02-checker.png) → [approved, not applied](governed-run/03-approved-not-applied.png) → [applied receipt](governed-run/04-applied.png) | Same terms and both clocks. The checker's Approvals menu and the maker's checker reference named the **same proposal**. Approval left zero matching fee rows. **Apply approved fee** replayed the stored, fingerprint-bound body; the API returned the actual saved row and version. |
+| Third operator · UTC, new browser context | [Reopened saved rule](governed-run/05-reopened-rule.png) | Followed the saved-rule address from the application receipt through real login. The page re-read **v1** from the rule API, showed both clocks and retained the proposal reference. No UUID entry, first-row guess or client-cached terms. |
+
+[Machine-readable observations](governed-run/walkthrough.json) include both references, the browser and database versions, bundle digests, the selected names, the absent vs zero fields, and the exact resolver responses checked against the UI. These are **synthetic** records in a discarded cluster, not production links. IDs will differ in a replay.
+
+**Authority matters.** The stock Finance Preparer has `product.view` but not `customer.view`: its class-directory read returns **403**. To demonstrate named selection without widening a production or stock grant, the fixture gives a *separate* fee maker the existing preparer role plus one synthetic read-only role granting `customer.view`. Its local password is the stock preparer's **demo** password. The checker is the stock Finance Controller; the third operator is the stock Finance Preparer. The UI uses only granted catalogues. Without a catalogue grant, product/customer class can be supplied as a known **business code**; an ungranted agent/institution directory is not fetched. An unset target means **any**, visibly so on review. The saved-rule link requires fee-read access; the proposal link is a **checker** reference, not an exemption for the maker. Bookmark/share the application receipt's links: CREATE approvals do not supply a rule ID before application. A rule bookmark re-reads the current authorized version, not an immutable historical snapshot.
+
+**Two distinct refusals.** The maker's direct decision attempt was denied at the role boundary (HTTP 403). To test separation of duties *past* that boundary, only the dedicated synthetic maker's tagged finance assignment is temporarily changed in the fixture; the same principal signs in afresh with real controller authority. The card disables Approve, and the decision API returns `approved:false, reason:SELF_APPROVAL_FORBIDDEN` (HTTP 201). The proposal remains REQUESTED. The fixture restores the assignment in `finally`. Only a different controller approves and applies. No tokens/claims are forged and no client action writes a live rule directly.
+
+### Resolver boundary and non-drift evidence
+
+`Products & pricing → Fee rules → Effective fee preview` evaluated `WALLET_TRANSFER`, `STANDARD`, `NGN` from the third operator's UTC browser. The **Evaluate at** field explicitly takes Lagos time. These are resolved configuration reads, not quotes, postings or money movement.
+
+| UTC instant | Result |
 | --- | --- |
-| `apps/admin-web/src/utils/fee-operator-values.ts` | `nairaToMinor` / `minorToNairaInput` for NGN; `percentToBps` / `bpsToPercentInput` for fee rate and VAT; `integerInput` for unscaled integer controls such as priority. |
-| `apps/admin-web/src/utils/fee-operator-time.ts` | `feeWallTimeToInstant(text, entryZone)` and `instantToFeeWallTime(instant, displayZone)`. Both require an explicit `Africa/Lagos` or `UTC`. |
-| `apps/admin-web/__tests__/fee-operator-helpers.test.ts` | Exact values, invalid input, zone switches, and create/modify payloads through the **existing** builder (including the commission bps regression). No HTTP writes. |
-| `scripts/check-fee-operator-clock.cjs` | Offline native Chromium `datetime-local` probe in two browser zones using the actual TypeScript helper. No mock operator screen or API. [Recorded readings](helper-clock.ndjson). |
+| `2026-12-15T10:59:59.999Z` | NOT_CONFIGURED, no matched rule |
+| `2026-12-15T11:00:00.000Z` | RESOLVED, the applied rule ID, **v1** (inclusive start) |
+| `2027-01-01T11:00:04.006Z` | RESOLVED, **same ID and v1** |
+| `2027-01-01T11:00:04.007Z` | NOT_CONFIGURED, no matched rule (exclusive end) |
 
-## What passed, and what still fails
+The seeded `CASH_TO_WALLET` edit displayed **0.50%** for 50 bps and **0** for priority. The maker proposed changing only Active; the independent controller approved and applied it. PostgreSQL showed version 1 → 2 with the same rate, priority and exact timestamp (including stored sub-millisecond precision). The `WALLET_TO_CASH` commission edit displayed **25** in its **basis-points** field and **0** priority. That commission was not modified or paid. A fee PATCH sends only edited mutable terms plus the loaded version and reason; blank is not zero or an instruction to clear a stored term. NGN flat/min/max use naira, non-NGN uses named minor units, fee rate and VAT use percent. Inputs that require rounding are refused.
 
-- ₦50.00 → **`"5000"`** minor units. Stored `50` bps → **`"0.50"`** in a percent-labelled input → `50` bps. Blank optional input is `undefined` (omitted); explicit ₦0.00 is `"0"`, 0% VAT is numeric `0`, and priority `0` renders as `"0"`. More than two decimal places, malformed numbers and unsafe numeric wire integers are refused, not rounded.
-- On 15 December 2026, **12:00 Lagos → 11:00 UTC**; **12:00 UTC → 13:00 Lagos**. In Chromium 153.0.8010.0, both Lagos and UTC browser contexts switched the display Lagos → UTC → Lagos. All six native input readings round-tripped to **`2026-12-31T23:04:05.007Z`**, including across midnight.
-- The 35 helper tests passed under **both** `TZ=Africa/Lagos` and `TZ=UTC`. The helper, existing authoring contract, surface and catalogue suites together passed **111/111 under UTC**. Under Lagos they passed **110/111**: the unchanged drawer test `fee creation submits a proposal and never claims the rule exists` expected `2026-03-01T00:00:00.000Z` but received `2026-02-28T23:00:00.000Z`. Reproduced separately on the unmodified base. **Do not change the test to bless the shift.** Admin Web type-check and build passed.
+## Reproduce on a private disposable machine
 
-### Run the helper checks
-
-From the tested checkout, Node 22 (full ICU). Only synthetic literals are used; no database, accounts, server or provider calls needed.
+Linux x64, **non-root**, Node 22 with full ICU, npm 10+, Chromium with its system libraries. Use a clean checkout of the draft's head **without `.env`**. The existing B9 server binds to all interfaces, so use only a private local machine/sandbox. No real accounts, provider connections or credentials are needed.
 
 ```sh
+npm ci
 npm ci --prefix apps/admin-web
-for zone in UTC Africa/Lagos; do
-  TZ="$zone" npm --prefix apps/admin-web test -- --runInBand \
-    --runTestsByPath __tests__/fee-operator-helpers.test.ts || exit 1
-done
-npm ci                         # root dev dependencies include Playwright and TypeScript
-npx playwright install chromium # skip if Chromium is already installed
-node scripts/check-fee-operator-clock.cjs
+npm run build
+ADMIN_WEB_API_BASE_URL=/api/v1 npm run build --prefix apps/admin-web
+npx playwright install chromium       # or set FEE_CHROMIUM_PATH to an installed Chromium
+FEE_PREVIEW_CONFIRM=synthetic-only scripts/fee-operator/preview.sh --verify
 ```
 
-For a system or repo-packaged Chromium, set `FEE_CHROMIUM_PATH` to its executable and provide its OS libraries rather than installing a second browser. The probe fails on a clock/precision mismatch and prints one JSON record per browser zone on success.
+The launcher initializes a new SCRAM PostgreSQL cluster, provisions separate migrator/runtime/protected-authority DB roles, runs the committed migrations and the 11-role / agent-network / fee fixtures, serves the Vite bundle with a same-origin API proxy, and tears the cluster down on exit. `--verify` drives real Chromium (separate Lagos/UTC contexts); it fails on any missing business assertion and writes screenshots and JSON to ignored `data/validation/fee-operator/`. `FEE_EVIDENCE_DIR` overrides the output. Optional port overrides: `FEE_PG_PORT` (55486), `FEE_API_PORT` (4752), `FEE_WEB_PORT` (4753). A preinstalled Chromium can use `FEE_CHROMIUM_PATH` and `LD_LIBRARY_PATH`; no browser installation is necessary in that case.
 
-## Intended call sites — for the confirmed writer, not changes in this commit
+**Interactive preview:** run `FEE_PREVIEW_CONFIRM=synthetic-only scripts/fee-operator/preview.sh` without `--verify` and open **http://127.0.0.1:4753** (or the web-port preview, not the API port). This starts **fresh**, not with somebody else's pending proposal. Obtain local demo login values from `scripts/local-dev-seed-11-roles.js` (`emailFor` / `passwordFor`); never use a real password. For example, `node -p "require('./scripts/local-dev-seed-11-roles.js').passwordFor('FINANCE_PREPARER')"` shows only the built-in test password on your local machine.
 
-1. **Maker / reopen — `apps/admin-web/src/screens/authenticated/CommercialAuthoringDrawer.tsx`** (`seedValues`, `AuthoringField` / `toInputValue`, `submit`, proposal receipt). Hydrate the NGN flat/min/max inputs with `minorToNairaInput`, and rate/VAT inputs labelled **%** with `bpsToPercentInput`. Keep operator text while typing. Convert on review/submission; report validation errors inline. For unscaled priority, or a commission field still labelled **bps**, use `integerInput` (25 bps displays **25**, not 0.25). Do not rescale minor units/bps twice or label other currencies ₦. Use the existing builder, version and immutable fields. These representation helpers do **not** widen the builder's 18-digit amount or priority limits. Blank is not an instruction to clear a saved field.
-2. **Schedule — same drawer.** Keep the exact saved ISO instant as the source of truth and the labelled entry/display zone separately. On zone change, project that instant with `instantToFeeWallTime`; **do not** reinterpret the old input string in the new zone. Allow millisecond input (`step="0.001"`). Only an intentional time edit calls `feeWallTimeToInstant`; preserve untouched values and reject incomplete/invalid edits. Show *both* clocks with zone labels on review. Fee start is inclusive and immutable on modify; end is exclusive and optional.
-3. **Registry / resolution / reopen — `apps/admin-web/src/screens/authenticated/CommercialRulesScreen.tsx`.** The parent currently closes the drawer in `onRequested`; retain the real proposal reference/receipt instead of implying a rule already exists. Format the authoritative saved terms in fee detail. Pass the explicit instant, not `new Date(localText)`, from `FeeResolutionPreview` to the existing `at` query. Carry the returned rule reference to authorized detail/reopen. Product/eligible target choices must come from authorized business-name/reference reads, not extra grants or hardcoded `STANDARD` outside test data.
-4. **Checker and applied receipt — `apps/admin-web/src/components/CommercialApprovalInbox.tsx`.** Render fee `policy.requestDetails` with the same units and both clocks. Keep this display separate from `resolveCommercialExecutionTarget`: replay the stored body, **never** text parsed from a review card. Separate **Awaiting review**, **Approved — not applied** and **Applied**. Only use the successful authorized execute response for the applied rule reference. Keep self-approval refusal, MFA, scope checks, and version/fingerprint binding unchanged.
+1. Sign in as `fee-maker@monienaija.local` with that demo preparer password. Choose **Products & pricing → Fee rules → New fee rule**. Select Wallet Transfer and Standard; set NGN flat fee `50.00`, VAT `0`, priority `0`. With Lagos selected, set start `2026-12-15 12:00`; for the boundary example use end `2027-01-01 12:00:04.007`. Add a reason, review the two clocks, then submit. Keep the proposal link.
+2. In another browser profile, sign in as the demo **FINANCE_CONTROLLER** (`finance-controller@monienaija.local`). Go to **Administration → Approvals**. Open the matching proposal from its card or use the maker's checker link. Approve, observe **Approved — not applied**, then explicitly **Apply approved fee**. Use **Open saved fee rule** from its receipt.
+3. Open that saved-rule link in a fresh signed-out profile. Sign in as a fee reader (the walkthrough uses `finance-preparer@monienaija.local`). Verify version, clocks, units and the linked proposal reference. Use **Return to the console → Fee rules → Effective fee preview** for the four instants above. Stop the foreground launcher with Ctrl-C to discard this run.
 
-### Baseline is not after-fix evidence
+**Regression checks:** `npm --prefix apps/admin-web run ts:check`, `TZ=UTC npm --prefix apps/admin-web test -- --runInBand`, and the six focused suites below under both process zones. The native clock probe (`node scripts/check-fee-operator-clock.cjs`) also exercises the millisecond switch across midnight. The existing opt-in `test/pr27-commercial-browser-walkthrough.integration.spec.ts` still tests VAT/min/max fingerprint replay and runtime quote parity as well as its limit/product regressions; it is separate from the three-operator walkthrough.
 
-Read-only reproduction from the normal Fee rules / Commission rules menu on this base, Finance Preparer, disposable PostgreSQL (180 migrations, 11-role and agent-network synthetic seeds): [two-zone observations](baseline-0f7cce69/reproduction.json), [Lagos time](baseline-0f7cce69/start-Africa-Lagos.png), [UTC time](baseline-0f7cce69/start-UTC.png), [fee edit](baseline-0f7cce69/edit-feeRules.png), [commission edit](baseline-0f7cce69/edit-commissionRules.png). The stored 50-bps fee, 25-bps commission and both zero priorities appeared blank in edit. No form was submitted. This proves a prefill defect, **not** a lost database value.
+```sh
+for zone in UTC Africa/Lagos; do
+  TZ="$zone" npm --prefix apps/admin-web test -- --runInBand --runTestsByPath \
+    __tests__/fee-operator-helpers.test.ts __tests__/fee-operator-workflow.test.tsx \
+    __tests__/m2-commercial-authoring-surfaces.test.tsx __tests__/m2-commercial-catalogue.test.tsx \
+    __tests__/m2-commercial-authoring-contract.test.ts __tests__/m2-approvals.test.tsx || exit 1
+done
+```
 
-## Remaining by Studio tab
+**Before, not after:** the unmodified integration build displayed a different clock for the same fee input depending on browser zone, and blank numeric edits for the saved fee/commission. [Baseline reproduction and screenshots](baseline-0f7cce69/) · [helper-only native clock proof](helper-clock.ndjson).
 
-| Tab | Remaining work |
+## Remaining Products & Pricing work by tab
+
+| Tab | Remaining work after this slice |
 | --- | --- |
-| Fees | After #66, wire the helpers and scoped lookups. Prove the ₦50 Wallet Transfer / Standard proposal (explicit 0% VAT), independent UTC checker, self-approval refusal, approved-but-unapplied state, entitled apply, reference-based fresh-session reopen, unrelated edit and before/at start/end boundaries on disposable PG. Capture actual maker, checker and reopened screens for the single draft PR. |
-| Commissions | Recheck the shared rate and priority prefill on the real drawer after wiring; model-specific authoring and payouts are separate work. |
-| Rewards | Review shared-control regressions when wired; reward definition and funded payout remain distinct. |
-| Products | Reuse authorized catalogue labels/references in Fees; catalogue lifecycle and navigation redesign stay separate. |
-| Limits | Keep count and amount units distinct; profile/rule authoring and tier ceilings stay with their owners. |
-| Assignments | No changes to assignment authority, scope, precedence or direct-vs-governed flows. |
-| Preview | Prove as-of fee results against the applied rule; wider advisory sections, statutory terms and accounting are outside this slice. |
+| Preview | Explain restricted vs missing inputs, competing rules, KYC limits and configuration vs posting across sections. Align transaction-type and accounting explanations with the commercial owner. |
+| Fees | Integrated-revision sign-off; decide whether ordinary preparers should have a narrower class-name lookup. Consider durable cross-session lookup from a consumed CREATE proposal back to its saved rule if the receipt is lost. Neither is solved by granting wider access here. |
+| Commissions | Model/recipient-specific terms and units; prove a full independent browser journey beyond the 25-bps prefill. Keep definitions distinct from accrual and settlement. |
+| Rewards | Explain eligibility, campaign, beneficiary and funding. Prove proposal → apply → reopen; a definition or preview is not a funded credit. |
+| Products | Improve lifecycle/readiness and commercial dependency explanations. Coordinate transaction-type policy and Studio navigation with their owners. |
+| Limits | Separate count/amount, direction, profile rules and tier ceilings in authoring and preview; coordinate Tier 3 with its owner. Missing configuration must not read as unlimited. |
+| Assignments | Make subject, institution scope, effective windows, precedence and the route to authorized management clear; distinguish direct assignments from governed definition changes. |

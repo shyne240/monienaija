@@ -320,13 +320,19 @@ test('CommercialApprovalInbox displays proposed parameters and executes an APPRO
     ],
     total: 1,
   });
-  (ApiClient.post as jest.Mock).mockResolvedValue({ id: 'rule-1' });
+  (ApiClient.post as jest.Mock).mockResolvedValue({
+    id: 'a11ca11c-0000-4000-8000-000000000001',
+    version: 1,
+    productCode: 'WALLET_TRANSFER',
+    currency: 'NGN',
+    effectiveFrom: '2026-01-01T00:00:00.000Z',
+  });
 
   render(<ApprovalsScreen />);
-  expect(await screen.findByText(/APPROVED \(Awaiting execution\)/)).toBeTruthy();
-  expect(screen.getByText(/productCode: WALLET_TRANSFER/)).toBeTruthy();
+  expect(await screen.findByText(/Approved — not applied/)).toBeTruthy();
+  expect(screen.getByText('₦1.00')).toBeTruthy();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Execute approved change' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Apply approved fee' }));
   expect(
     await screen.findByText(/Approved change approval-fee-1 executed and consumed/),
   ).toBeTruthy();

@@ -388,15 +388,12 @@ describeIfBrowser('PR27 Admin Web governed fee + limit walkthrough (real browser
   async function openView(page: Page, viewKey: string): Promise<void> {
     const sectionId = SECTION_FOR_VIEW[viewKey];
     const item = page.locator(`[data-testid="nav-${viewKey}"]`);
-    if (sectionId) {
-      const toggle = page.locator(`[data-testid="section-${sectionId}"]`);
-      if ((await toggle.count()) > 0) {
-        await toggle.scrollIntoViewIfNeeded().catch(() => undefined);
-        if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-          await toggle.click();
-          await page.waitForTimeout(250);
-        }
-      }
+    if (sectionId && !(await item.isVisible())) {
+      const section = sectionId === 'commercial' ? 'Products & pricing' : 'Administration';
+      await page
+        .getByTestId('desktop-nav')
+        .getByRole('button', { name: `Open ${section} navigation` })
+        .click();
     }
     try {
       await item.click({ timeout: 20_000 });
@@ -419,11 +416,25 @@ describeIfBrowser('PR27 Admin Web governed fee + limit walkthrough (real browser
   }
 
   /**
-   * Clicks "Submit for approval". On success the screen closes the drawer itself, so there is no
-   * receipt to read here: the pending approval is discovered in the Approvals inbox by the checker.
+   * Fees require review and return a maker receipt; the other resources close on submission.
+   * In either case the independent checker discovers the proposal in Approvals.
    * On refusal the drawer stays open and prints why — that text is what gets reported.
    */
   async function submitProposal(page: Page, form: any, label: string): Promise<void> {
+    if (label === 'fee-vat') {
+      await form.getByRole('button', { name: 'Review fee proposal' }).click();
+      await page
+        .getByRole('region', { name: 'Maker review' })
+        .getByRole('button', { name: 'Submit for approval' })
+        .click();
+      await page.getByRole('region', { name: 'Maker receipt' }).waitFor();
+      await page
+        .getByRole('dialog')
+        .last()
+        .getByRole('button', { name: 'Close', exact: true })
+        .click();
+      return;
+    }
     await form.getByRole('button', { name: 'Submit for approval' }).click();
     const closed = await form
       .waitFor({ state: 'detached', timeout: 30_000 })
@@ -487,7 +498,9 @@ describeIfBrowser('PR27 Admin Web governed fee + limit walkthrough (real browser
     if (action === 'approve') {
       await card.getByRole('button', { name: 'Approve', exact: true }).click();
     } else {
-      await card.getByRole('button', { name: 'Execute approved change' }).click();
+      await card
+        .getByRole('button', { name: /^(Apply approved fee|Execute approved change)$/ })
+        .click();
     }
   }
 
@@ -587,14 +600,15 @@ describeIfBrowser('PR27 Admin Web governed fee + limit walkthrough (real browser
     const form = page.locator('form[aria-label="Fee rule create form"]');
     await form.waitFor({ timeout: 30_000 });
     await form.locator('#authoring-reason').fill(options.reason);
-    await form.locator('#authoring-productCode').fill(PRODUCT);
+    await form.locator('#authoring-productCode').selectOption(PRODUCT);
     await form.locator('#authoring-currency').fill(CURRENCY);
-    await form.locator('#authoring-flatFeeMinor').fill(FEE_MINOR);
+    await form.locator('#fee-zone').selectOption('UTC');
+    await form.locator('#authoring-flatFeeMinor').fill('1.00');
     await form.locator('#authoring-percentageBps').fill('0');
     if (options.withVat) {
-      await form.locator('#authoring-minimumFeeMinor').fill(FEE_MINIMUM_MINOR);
-      await form.locator('#authoring-maximumFeeMinor').fill(FEE_MAXIMUM_MINOR);
-      await form.locator('#authoring-vatBps').fill(VAT_BPS);
+      await form.locator('#authoring-minimumFeeMinor').fill('0.50');
+      await form.locator('#authoring-maximumFeeMinor').fill('5.00');
+      await form.locator('#authoring-vatBps').fill('7.50');
     }
     await form.locator('#authoring-priority').fill(options.priority ?? '100');
     await form.locator('#authoring-effectiveFrom').fill('2026-01-01T00:00');
@@ -674,7 +688,7 @@ describeIfBrowser('PR27 Admin Web governed fee + limit walkthrough (real browser
     await decideInInbox(checker.page, feeApprovalId!, 'approve');
     const approvedNotice = await waitForNotice(
       checker.page,
-      new RegExp(`Approval ${feeApprovalId} recorded as APPROVED`),
+      new RegExp(`Approved — not applied. Proposal ${feeApprovalId}`),
       'fee-approve',
     );
     check('the independent checker approved the fee proposal', approvedNotice, {

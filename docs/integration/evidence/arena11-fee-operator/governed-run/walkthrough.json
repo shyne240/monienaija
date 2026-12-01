@@ -1,0 +1,106 @@
+{
+  "kind": "Synthetic Chromium / real workforce API / disposable PostgreSQL",
+  "clock": {
+    "maker": "Africa/Lagos",
+    "checker": "UTC"
+  },
+  "checks": {
+    "awaitingReview": {
+      "approval": {
+        "status": "REQUESTED",
+        "version": 1
+      },
+      "matchingRules": 0
+    },
+    "makerRoleDenied": 403,
+    "samePersonCheckerRefusal": {
+      "status": 201,
+      "reason": "SELF_APPROVAL_FORBIDDEN",
+      "approved": false
+    },
+    "approvedNotApplied": {
+      "approval": {
+        "status": "APPROVED",
+        "version": 2
+      },
+      "matchingRules": 0
+    },
+    "separatePrincipals": {
+      "maker": "synthetic fee-maker (preparer + class reader)",
+      "checker": "seeded FINANCE_CONTROLLER",
+      "reopen": "seeded FINANCE_PREPARER"
+    },
+    "reopenedFromReturnedLink": true,
+    "boundaries": [
+      {
+        "at": "2026-12-15T10:59:59.999Z",
+        "status": "NOT_CONFIGURED"
+      },
+      {
+        "at": "2026-12-15T11:00:00.000Z",
+        "status": "RESOLVED",
+        "rule": "203b8ddd-b6c3-4190-b4b6-84677270f487",
+        "version": 1
+      },
+      {
+        "at": "2027-01-01T11:00:04.006Z",
+        "status": "RESOLVED",
+        "rule": "203b8ddd-b6c3-4190-b4b6-84677270f487",
+        "version": 1
+      },
+      {
+        "at": "2027-01-01T11:00:04.007Z",
+        "status": "NOT_CONFIGURED"
+      }
+    ],
+    "savedFee": {
+      "before": {
+        "id": "8bf4de7d-c88e-4b1d-90e6-b930d53edabd",
+        "percentage_bps": 50,
+        "priority": 0,
+        "version": 1,
+        "instant": "2026-12-01 22:22:06.445654+00"
+      },
+      "after": {
+        "percentage_bps": 50,
+        "priority": 0,
+        "version": 2,
+        "is_active": false,
+        "instant": "2026-12-01 22:22:06.445654+00"
+      }
+    },
+    "commission": {
+      "id": "8be4830c-da93-4c70-a89e-587f9130f667",
+      "version": 1,
+      "percentage_bps": 25,
+      "priority": 0,
+      "inputBps": "25",
+      "inputPriority": "0"
+    }
+  },
+  "chromium": "153.0.8010.0",
+  "postgres": "18.4",
+  "assets": {
+    "index-6vnfTElu.js": "74195c021eaf75518bcc87166a007e66a3ddeedd0e000c9919bb5492f1a3eb67",
+    "index-CXE_ZoaP.css": "a49d846ef8dc9c9aa7ac563b5e9f779d8443d50b35b5d7937645446b89607b91"
+  },
+  "choices": {
+    "product": "Wallet Transfer · WALLET_TRANSFER",
+    "customerClass": "Standard · CUSTOMER-CLASS-STANDARD"
+  },
+  "proposalId": "23d99576-fa00-4f1e-a8dd-beb44eec1420",
+  "rule": {
+    "id": "203b8ddd-b6c3-4190-b4b6-84677270f487",
+    "version": 1,
+    "product_code": "WALLET_TRANSFER",
+    "customer_class_code": "STANDARD",
+    "flat_fee_minor": "5000",
+    "percentage_bps": null,
+    "vat_bps": 0,
+    "minimum_fee_minor": null,
+    "maximum_fee_minor": null,
+    "priority": 0,
+    "effective_from": "2026-12-15T11:00:00.000Z",
+    "effective_to": "2027-01-01T11:00:04.007Z"
+  }
+}

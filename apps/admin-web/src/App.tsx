@@ -3,6 +3,8 @@ import { useAuthStore } from './store/auth-store';
 import { LoginScreen } from './screens/unauthenticated/LoginScreen';
 import { Layout } from './screens/authenticated/Layout';
 
+import { FeeReferenceBoundary } from './components/FeeReferenceView';
+
 export const App: React.FC = () => {
   const { isAuthenticated, isLoading, restoreSession } = useAuthStore();
   /**
@@ -33,7 +35,13 @@ export const App: React.FC = () => {
     );
   }
 
-  return isAuthenticated ? <Layout /> : <LoginScreen />;
+  return isAuthenticated ? (
+    <FeeReferenceBoundary>
+      <Layout />
+    </FeeReferenceBoundary>
+  ) : (
+    <LoginScreen />
+  );
 };
 
 const styles = {

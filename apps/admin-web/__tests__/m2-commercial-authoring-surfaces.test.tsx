@@ -183,9 +183,7 @@ describe('effective-configuration preview panel', () => {
     render(<CommercialPreviewPanel />);
     fireEvent.click(screen.getByRole('button', { name: /evaluate configuration/i }));
 
-    expect(
-      await screen.findByText(/did not carry the backend read-only guarantee/),
-    ).toBeTruthy();
+    expect(await screen.findByText(/did not carry the backend read-only guarantee/)).toBeTruthy();
     expect(screen.queryByText(/Advisory preview/i)).toBeNull();
   });
 
@@ -215,7 +213,7 @@ describe('governed authoring drawer', () => {
     session(['fee_rule.create']);
     (ApiClient.get as jest.Mock).mockResolvedValue({ entries: [] });
     (ApiClient.post as jest.Mock).mockResolvedValue({
-      approvalId: 'approval-1',
+      approvalId: 'a11ca11c-0000-4000-8000-000000000001',
       status: 'REQUESTED',
       actionType: 'FEE_RULE_CREATE',
       resourceType: 'FEE_RULE',
@@ -236,12 +234,18 @@ describe('governed authoring drawer', () => {
       target: { value: 'wallet_transfer' },
     });
     fireEvent.change(screen.getByLabelText(/Currency/), { target: { value: 'NGN' } });
+    fireEvent.change(screen.getByLabelText(/Flat fee/), { target: { value: '50.00' } });
+    fireEvent.change(screen.getByLabelText('Entry timezone'), { target: { value: 'UTC' } });
     fireEvent.change(screen.getByLabelText(/Effective from/), {
       target: { value: '2026-03-01T00:00' },
     });
     fireEvent.change(screen.getByLabelText(/Reason for this change/), {
       target: { value: 'Add the standard transfer fee' },
     });
+    fireEvent.click(screen.getByRole('button', { name: /review fee proposal/i }));
+    expect(screen.getByText('2026-03-01 00:00 UTC')).toBeTruthy();
+    expect(screen.getByText('2026-03-01 01:00 WAT')).toBeTruthy();
+    expect(ApiClient.post).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /submit for approval/i }));
 
     await waitFor(() => expect(ApiClient.post).toHaveBeenCalledTimes(1));
@@ -255,10 +259,13 @@ describe('governed authoring drawer', () => {
     expect(body.effectiveFrom).toBe('2026-03-01T00:00:00.000Z');
 
     expect(await screen.findByText(/Proposal recorded/i)).toBeTruthy();
-    expect(screen.getByText('approval-1')).toBeTruthy();
+    expect(screen.getByText('a11ca11c-0000-4000-8000-000000000001')).toBeTruthy();
     expect(screen.getByText(/Waiting for an independent FINANCE_CONTROLLER/)).toBeTruthy();
     expect(onRequested).toHaveBeenCalledWith(
-      expect.objectContaining({ approvalId: 'approval-1', status: 'REQUESTED' }),
+      expect.objectContaining({
+        approvalId: 'a11ca11c-0000-4000-8000-000000000001',
+        status: 'REQUESTED',
+      }),
     );
   });
 
@@ -324,7 +331,9 @@ describe('governed authoring drawer', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText(/Limit profile code/), { target: { value: 'STANDARD' } });
+    fireEvent.change(screen.getByLabelText(/Limit profile code/), {
+      target: { value: 'STANDARD' },
+    });
     fireEvent.change(screen.getByLabelText(/^Product/), { target: { value: 'TRANSFER' } });
     fireEvent.change(screen.getByLabelText(/Currency/), { target: { value: 'NGN' } });
     fireEvent.change(screen.getByLabelText(/Dimension/), { target: { value: 'DAILY_COUNT' } });
@@ -362,7 +371,7 @@ describe('governed authoring drawer', () => {
     session(['fee_rule.create', 'fee_rule.modify']);
     (ApiClient.get as jest.Mock).mockResolvedValue({ entries: [] });
     (ApiClient.patch as jest.Mock).mockResolvedValue({
-      approvalId: 'approval-2',
+      approvalId: 'a11ca11c-0000-4000-8000-000000000002',
       status: 'REQUESTED',
       actionType: 'FEE_RULE_MODIFY',
       resourceType: 'FEE_RULE',
@@ -379,6 +388,7 @@ describe('governed authoring drawer', () => {
           productCode: 'WALLET_TRANSFER',
           currency: 'NGN',
           effectiveFrom: '2026-01-01T00:00:00.000Z',
+          flatFeeMinor: '100',
           maximumFeeMinor: '1000',
           isActive: true,
         }}
@@ -387,16 +397,17 @@ describe('governed authoring drawer', () => {
       />,
     );
 
-    expect(
-      (screen.getByLabelText(/Product code/) as HTMLElement).hasAttribute('disabled'),
-    ).toBe(true);
+    expect((screen.getByLabelText(/Product code/) as HTMLElement).hasAttribute('disabled')).toBe(
+      true,
+    );
     expect((screen.getByLabelText(/Currency/) as HTMLElement).hasAttribute('disabled')).toBe(true);
     expect(screen.getAllByText(/Immutable after creation/).length).toBeGreaterThanOrEqual(3);
 
-    fireEvent.change(screen.getByLabelText(/Maximum fee/), { target: { value: '2000' } });
+    fireEvent.change(screen.getByLabelText(/Maximum fee/), { target: { value: '20.00' } });
     fireEvent.change(screen.getByLabelText(/Reason for this change/), {
       target: { value: 'Raise the cap' },
     });
+    fireEvent.click(screen.getByRole('button', { name: /review fee proposal/i }));
     fireEvent.click(screen.getByRole('button', { name: /submit for approval/i }));
 
     await waitFor(() => expect(ApiClient.patch).toHaveBeenCalledTimes(1));
@@ -426,11 +437,13 @@ describe('governed authoring drawer', () => {
     );
 
     fireEvent.change(screen.getByLabelText(/Product code/), { target: { value: 'TRANSFER' } });
+    fireEvent.change(screen.getByLabelText(/Flat fee/), { target: { value: '0.00' } });
     fireEvent.change(screen.getByLabelText(/Currency/), { target: { value: 'NGN' } });
     fireEvent.change(screen.getByLabelText(/Effective from/), {
       target: { value: '2026-03-01T00:00' },
     });
     fireEvent.change(screen.getByLabelText(/Reason for this change/), { target: { value: 'x' } });
+    fireEvent.click(screen.getByRole('button', { name: /review fee proposal/i }));
     fireEvent.click(screen.getByRole('button', { name: /submit for approval/i }));
 
     expect(await screen.findByText(/Function fee_rule.create is not granted/)).toBeTruthy();
@@ -453,7 +466,7 @@ describe('governed authoring drawer', () => {
 
     expect(screen.getByText(/does not hold fee_rule.create/)).toBeTruthy();
     expect(
-      (screen.getByRole('button', { name: /submit for approval/i }) as HTMLElement).hasAttribute(
+      (screen.getByRole('button', { name: /review fee proposal/i }) as HTMLElement).hasAttribute(
         'disabled',
       ),
     ).toBe(true);
