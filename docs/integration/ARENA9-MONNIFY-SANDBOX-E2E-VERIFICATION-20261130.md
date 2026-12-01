@@ -919,3 +919,83 @@ Both were found by driving the real system, and both are fixed in earlier commit
    that path: it needs `NODE_ENV=production` **and** `BANK_TO_WALLET_PRODUCTION_ENABLED`, neither of
    which the runner sets.
 
+
+---
+
+# Addendum E — the browser walkthrough passed. Here is exactly what that means.
+
+**Run:** [CI 46525596264](https://github.com/shyne240/monienaija/actions/runs/46525596264),
+`pull_request` event on branch `arena/9cc84100-monienaija`, **tested SHA `aaa7b7b1f543f7bee7fe8d5e211b776ac021da15`**,
+conclusion **success**, all eight jobs green — including *Backend (real PostgreSQL integration)*, whose
+step 15 *Run the credential browser acceptance* and step 16 *Attach the credential browser evidence*
+both succeeded.
+
+## E.1 The honest sequence
+
+This is worth recording because the first attempt looked fine and was not.
+
+| run | SHA | outcome |
+| --- | --- | --- |
+| 46497191994 | `2a4ce64b` | **fail** — step 15, one assertion at spec line 532 |
+| 46525596264 | `aaa7b7b1` | **success** |
+
+The failing assertion was `Number(after).toBe(Number(before) + 1)` with both sides `null`. The
+adapter-version helper read the evidence card with `Approved profile version\s*(\d+)`, but the card
+separates the label from the value with markup, so the regex never matched. `Number(null)` is `0`, and
+`null + 1` arithmetic meant a comparison that could not fail was standing in for the central claim of
+the whole exercise. Fixed by rendering the version in a dedicated
+`banking-adapter-credential-version` element and guarding the readings as integers before asserting.
+
+Two more assertions that could never have passed were found and fixed in the same pass:
+
+- **the mask assertion proved nothing** — both synthetic API keys ended in `0001`, so
+  `toContain(ROTATED.apiKey.slice(-4))` was satisfied by the *original* key's mask. Keys are now
+  `…1001` → `…9002`, and the card is asserted to have dropped the original's mask;
+- **"Sandbox cannot route to Live" read the Live card**, which renders its endpoint from the profile
+  row; no Live profile is configured, so it reads `—`. Now asserted on the derived hosts in the status
+  payload, where the decision actually lives.
+
+## E.2 What the passing run proves
+
+Chromium was installed in CI and driven. Because the spec records interactive steps only as it reaches
+them, a pass means each of these happened in a real browser — not that they were assumed:
+
+| step | |
+| --- | --- |
+| maker signed in as `FINANCE_PREPARER` | ✅ |
+| Finance nav reached, settings screen rendered | ✅ |
+| Sandbox form filled and submitted from the UI | ✅ |
+| pending proposal changed nothing the adapter resolved | ✅ |
+| checker signed in separately as `FINANCE_CONTROLLER`, second browser context | ✅ |
+| checker approved through the UI | ✅ |
+| "no restart required" notice seen | ✅ |
+| governed version advanced by exactly one | ✅ |
+| adapter presented the rotated credential's digest, not the original's | ✅ |
+| Bearer token matched the login digest | ✅ |
+| mask shows the rotated key and no longer the original's | ✅ |
+| no plaintext secret in the DOM | ✅ |
+| Sandbox and Live pinned to distinct hosts; Live not selectable; Live not available | ✅ |
+
+No `SUPER_ADMIN` was involved: the maker and checker are distinct principals separated by capability,
+which is the production arrangement, so the non-production `SUPER_ADMIN` approval widening is not what
+let the approval through.
+
+## E.3 What it does not prove
+
+- **The transport is canned.** `providerLeg: DETERMINISTIC_CANNED_RESPONSES`. Everything above the
+  transport is real — envelope decryption, governed resolution, token handling, the HTTP shape the
+  adapter asks for — but Monnify's own responses are not. Monnify's sandbox host is still unreachable
+  from CI (TCP opens, TLS resets). This proves the platform half of the conversation.
+- **No Live transaction path was exercised**, and none can be from CI: that needs `NODE_ENV=production`
+  plus `BANK_TO_WALLET_PRODUCTION_ENABLED`, neither of which any of this sets.
+- **The evidence artifact is attached to the run, not readable from the dev sandbox.** Blob storage is
+  outside this environment's egress, so the `results.json` and screenshots were confirmed by the
+  step's success and the artifact's presence rather than read back here. The artifact is
+  `a9-banking-credential-browser-f8129938013856c2dad6122888ed893bb0e64b3a` on run 46525596264.
+
+## E.4 The claim, in one sentence
+
+On `aaa7b7b1`, in a real browser against real PostgreSQL and real HTTP, a `FINANCE_PREPARER` configured
+a Sandbox credential profile, a separate `FINANCE_CONTROLLER` approved it, pending changes had no
+effect, secrets stayed masked, the adapter began using the approved credential without a restart, and
+Sandbox remained unable to route to Live — with the provider leg serving canned responses.
