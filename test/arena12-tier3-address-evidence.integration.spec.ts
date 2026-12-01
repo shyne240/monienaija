@@ -501,19 +501,12 @@ describe('Arena 12 — Tier 3 trusted address evidence', () => {
   }
 
   async function maxPerTx(customerId: string): Promise<{ minor: string; source: string } | null> {
-    const config = await (
-      moduleRef.get(
+    const config = await moduleRef
+      .get(
         (await import('../src/customer-onboarding/customer-effective-configuration.service'))
           .CustomerEffectiveConfigurationService,
-      ) as unknown as {
-        evaluate: (id: string) => Promise<{
-          products: Array<{
-            productCode: string;
-            limits: Array<{ dimension: string; limitValueMinor: string; source: string }>;
-          }>;
-        }>;
-      }
-    ).evaluate(customerId);
+      )
+      .evaluate(customerId);
     const product = config.products.find((entry) => entry.productCode === 'WALLET_TRANSFER');
     const limit = product?.limits.find((entry) => entry.dimension === 'MAX_AMOUNT_PER_TX');
     return limit ? { minor: String(limit.limitValueMinor), source: String(limit.source) } : null;
@@ -598,17 +591,42 @@ describe('Arena 12 — Tier 3 trusted address evidence', () => {
     expect(result.expiresAt).toBeNull();
   });
 
+  it('reports no lifetime for address evidence until one is approved, and never invents one', async () => {
+    const before = await lifetimes.report();
+    const addressBefore = before.find((row) => row.evidenceKind === 'ADDR')!;
+    // No default period exists. Tier 3 stays shut, and staff are told why, until a decision lands.
+    expect(addressBefore).toMatchObject({
+      configured: false,
+      lifetimeSeconds: null,
+      approvedAt: null,
+      approvedBy: null,
+    });
+
+    await seedLifetime('ADDR', 60 * 60 * 24 * 90);
+    const after = await lifetimes.report();
+    const addressAfter = after.find((row) => row.evidenceKind === 'ADDR')!;
+    expect(addressAfter.configured).toBe(true);
+    expect(addressAfter.lifetimeSeconds).toBe(60 * 60 * 24 * 90);
+    // The lifetime names the person who approved it, and that person is not the requester:
+    // a lifetime is a maker/checker decision, never a unilateral one.
+    expect(addressAfter.approvedBy).toBe('a1200000-0000-4000-8000-000000000008');
+    expect(addressAfter.approvedBy).not.toBe('a1200000-0000-4000-8000-000000000007');
+    expect(addressAfter.approvedAt).not.toBeNull();
+    // The synthetic policy is scoped to ADDR: it cannot silently license identity evidence.
+    expect(after.find((row) => row.evidenceKind === 'BVN')!.configured).toBe(false);
+  });
+
   it('verification refuses to run at all when no lifetime policy is approved', async () => {
     await seedAddressRoute();
     const { customerId } = await seedCustomer('LEVEL_2');
     await expect(address.submitVerification(submitter, customerId, randomUUID())).rejects.toThrow(
       /No approved evidence lifetime policy/,
     );
-    const outcomes = await dataSource.query(
+    const outcomes = await dataSource.query<Array<{ c: string }>>(
       `SELECT count(*)::text AS c FROM kyc_verification_attempts WHERE customer_id=$1 AND kind='ADDR'`,
       [customerId],
     );
-    expect((outcomes as Array<{ c: string }>)[0]!.c).toBe('0');
+    expect(outcomes[0]!.c).toBe('0');
   });
 
   it('verified, current address evidence is read as VERIFIED ADDRESS bound to the identity revision', async () => {

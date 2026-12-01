@@ -52,6 +52,7 @@ import { KycEvidenceLifetimePolicyService } from './kyc-evidence-lifetime.servic
 import { KycTier3UpgradeService } from './kyc-tier3-upgrade.service';
 import { KycAddressVerificationController } from './kyc-address-verification.controller';
 import { deterministicAddressSourceFromEnvironment } from './address-evidence-source';
+import type { DojahAddressAssuranceSource } from './dojah-assurance-kyc.provider';
 import { PrivilegedActionApprovalService } from '../authorization/privileged-action-approval.service';
 import { InstitutionWorkforceScopeService } from '../institution/institution-workforce-scope.service';
 import type { KycProvider } from './kyc.types';
@@ -64,9 +65,7 @@ const KYC_PROVIDER_RUNTIME = 'KYC_PROVIDER_RUNTIME';
  * NODE_ENV=production), so the address capability stays dispatch-unready there and the governed
  * route cannot select it.
  */
-let addressConnector: {
-  value?: import('./dojah-assurance-kyc.provider').DojahAddressAssuranceSource;
-} | null = null;
+let addressConnector: { value?: DojahAddressAssuranceSource } | null = null;
 function deterministicAddressConnector() {
   if (addressConnector === null) {
     addressConnector = { value: deterministicAddressSourceFromEnvironment() };
