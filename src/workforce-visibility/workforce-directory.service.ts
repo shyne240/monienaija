@@ -1,5 +1,7 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+
+import { ProtectedAuthorityService } from '../authorization/protected-authority.service';
 
 /**
  * ARENA 4 — Workforce Administration visibility.
@@ -62,6 +64,8 @@ export interface WorkforceInstitutionScopeView {
 
 export interface WorkforceDirectoryEntry {
   principalId: string;
+  /** Human-readable staff name/email/username when known; falls back to `principalId`. */
+  displayName: string;
   principalType: 'WORKFORCE' | 'SUPPORT';
   accountStatus: WorkforceAccountStatus;
   roles: WorkforceRoleView[];
@@ -163,7 +167,21 @@ interface SessionRow {
 
 @Injectable()
 export class WorkforceDirectoryService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @Optional() private readonly protectedAuthority?: ProtectedAuthorityService,
+  ) {}
+
+  /**
+   * Narrow authority-scoped connection used ONLY for directory-safe projections of
+   * `a2_workforce_sessions` (principal presence, session status, timestamps, audience, assurance).
+   * Raw session records (`token_hash`, `assertion_evidence`, `subject`, `issuer`, `revoke_reason`)
+   * are never selected and `a2_workforce_sessions` remains completely inaccessible to the runtime
+   * database role.
+   */
+  private get sessionSource(): DataSource {
+    return this.protectedAuthority?.dataSource ?? this.dataSource;
+  }
 
   async list(query: WorkforceDirectoryQuery): Promise<WorkforceDirectoryPage> {
     if (query.roleKey && !ROLE_KEY_PATTERN.test(query.roleKey)) {
@@ -179,11 +197,31 @@ export class WorkforceDirectoryService {
       throw new BadRequestException('principalType must be WORKFORCE or SUPPORT');
     }
 
+    const sessionPrincipalRows = await this.sessionSource.query<Array<{ principal_id: string }>>(
+      `SELECT DISTINCT principal_id FROM a2_workforce_sessions ORDER BY principal_id LIMIT 5000`,
+    );
+    const sessionPrincipalIds = sessionPrincipalRows.map((row) => row.principal_id);
+
     const conditions: string[] = [];
-    const params: unknown[] = [];
-    if (query.search) {
-      params.push(`%${query.search.replace(/[\\%_]/g, (character) => `\\${character}`)}%`);
-      conditions.push(`(p.principal_id ILIKE $${params.length} ESCAPE '\\')`);
+    const params: unknown[] = [sessionPrincipalIds];
+    const search = query.search?.trim();
+    if (search) {
+      params.push(`%${search.replace(/[\\%_]/g, (character) => `\\${character}`)}%`);
+      const searchParam = `$${params.length}`;
+      conditions.push(`(
+        p.principal_id ILIKE ${searchParam} ESCAPE '\\'
+        OR EXISTS (
+          SELECT 1 FROM support_workforce_users s
+           WHERE s.id::text = p.principal_id
+             AND s.deleted_at IS NULL
+             AND s.username ILIKE ${searchParam} ESCAPE '\\'
+        )
+        OR EXISTS (
+          SELECT 1 FROM local_admin_credentials c
+           WHERE c.email ILIKE ${searchParam} ESCAPE '\\'
+             AND p.principal_id LIKE '%:local-admin-credential:' || substr(encode(sha256(convert_to(c.email, 'UTF8')), 'hex'), 1, 32)
+        )
+      )`);
     }
     if (query.roleKey) {
       params.push(query.roleKey);
@@ -201,12 +239,12 @@ export class WorkforceDirectoryService {
     }
     if (query.principalType === 'SUPPORT') {
       conditions.push(
-        'EXISTS (SELECT 1 FROM support_workforce_users s WHERE s.id::text = p.principal_id)',
+        'EXISTS (SELECT 1 FROM support_workforce_users s WHERE s.id::text = p.principal_id AND s.deleted_at IS NULL)',
       );
     }
     if (query.principalType === 'WORKFORCE') {
       conditions.push(
-        'NOT EXISTS (SELECT 1 FROM support_workforce_users s WHERE s.id::text = p.principal_id)',
+        'NOT EXISTS (SELECT 1 FROM support_workforce_users s WHERE s.id::text = p.principal_id AND s.deleted_at IS NULL)',
       );
     }
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -215,12 +253,11 @@ export class WorkforceDirectoryService {
 
     // Account-status filtering is derived from the joined evidence, so it is evaluated over the
     // bounded candidate set below rather than duplicated in SQL (where the derivation could drift).
-    const baseParams = [...params];
     const candidates = await this.dataSource.query<Array<{ principal_id: string }>>(
       `SELECT p.principal_id FROM (
          SELECT principal_id FROM a2_finance_role_assignments
          UNION
-         SELECT principal_id FROM a2_workforce_sessions
+         SELECT unnest($1::text[]) AS principal_id
          UNION
          SELECT principal_id FROM workforce_institution_assignments
          UNION
@@ -229,13 +266,16 @@ export class WorkforceDirectoryService {
        ${where}
        ORDER BY p.principal_id
        LIMIT 500`,
-      baseParams,
+      params,
     );
 
     const entries = await this.hydrate(candidates.map((row) => row.principal_id));
-    const filtered = query.status
-      ? entries.filter((entry) => entry.accountStatus === query.status)
-      : entries;
+    const filtered = (
+      query.status ? entries.filter((entry) => entry.accountStatus === query.status) : entries
+    ).sort(
+      (a, b) =>
+        a.displayName.localeCompare(b.displayName) || a.principalId.localeCompare(b.principalId),
+    );
     const total = filtered.length;
     const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
     return {
@@ -265,7 +305,7 @@ export class WorkforceDirectoryService {
           WHERE id::text=$1 AND deleted_at IS NULL LIMIT 1`,
         [principalId],
       ),
-      this.dataSource.query<
+      this.sessionSource.query<
         Array<{
           id: string;
           status: string;
@@ -371,7 +411,7 @@ export class WorkforceDirectoryService {
         ORDER BY a.principal_id, a.assigned_at DESC`,
       [principalIds],
     );
-    const sessions = await this.dataSource.query<SessionRow[]>(
+    const sessions = await this.sessionSource.query<SessionRow[]>(
       `SELECT principal_id, status, last_seen_at
          FROM a2_workforce_sessions
         WHERE principal_id = ANY($1::text[])`,
@@ -397,12 +437,22 @@ export class WorkforceDirectoryService {
       [principalIds],
     );
     const supportUsers = await this.dataSource.query<
-      Array<{ id: string; status: 'ACTIVE' | 'DISABLED' }>
+      Array<{ id: string; username?: string; status: 'ACTIVE' | 'DISABLED' }>
     >(
-      `SELECT id::text AS id, status FROM support_workforce_users
+      `SELECT id::text AS id, username, status FROM support_workforce_users
         WHERE id::text = ANY($1::text[]) AND deleted_at IS NULL`,
       [principalIds],
     );
+    const hasLocalAdminCandidates = principalIds.some((id) =>
+      id.includes(':local-admin-credential:'),
+    );
+    const localAdminRows = hasLocalAdminCandidates
+      ? await this.dataSource.query<Array<{ email: string; subject_key: string }>>(
+          `SELECT email,
+                  'local-admin-credential:' || substr(encode(sha256(convert_to(email, 'UTF8')), 'hex'), 1, 32) AS subject_key
+             FROM local_admin_credentials`,
+        )
+      : [];
     const permissionCounts = await this.dataSource.query<
       Array<{
         principal_id: string;
@@ -429,7 +479,10 @@ export class WorkforceDirectoryService {
       [principalIds],
     );
 
-    const supportById = new Map(supportUsers.map((row) => [row.id, row.status]));
+    const supportById = new Map(supportUsers.map((row) => [row.id, row]));
+    const localAdminBySubjectKey = new Map(
+      localAdminRows.map((row) => [row.subject_key, row.email]),
+    );
     const countsById = new Map(
       permissionCounts.map((row) => [
         row.principal_id,
@@ -447,7 +500,13 @@ export class WorkforceDirectoryService {
       const principalInstitutions = institutionAssignments.filter(
         (row) => row.principal_id === principalId,
       );
-      const supportStatus = supportById.get(principalId);
+      const supportUser = supportById.get(principalId);
+      const supportStatus = supportUser?.status;
+      const localAdminKey = principalId.includes(':local-admin-credential:')
+        ? principalId.slice(principalId.indexOf(':local-admin-credential:') + 1)
+        : '';
+      const localAdminEmail = localAdminKey ? localAdminBySubjectKey.get(localAdminKey) : undefined;
+      const displayName = supportUser?.username || localAdminEmail || principalId;
       const now = Date.now();
       const currentAssignments = principalAssignments.filter(
         (row) =>
@@ -479,6 +538,7 @@ export class WorkforceDirectoryService {
       }));
       return {
         principalId,
+        displayName,
         principalType: supportStatus !== undefined ? 'SUPPORT' : 'WORKFORCE',
         accountStatus,
         roles,

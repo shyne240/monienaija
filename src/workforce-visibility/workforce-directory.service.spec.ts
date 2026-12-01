@@ -1,5 +1,6 @@
 import type { DataSource } from 'typeorm';
 
+import type { ProtectedAuthorityService } from '../authorization/protected-authority.service';
 import { WorkforceDirectoryService } from './workforce-directory.service';
 
 function dataSourceWith(responses: unknown[][]): DataSource {
@@ -14,6 +15,8 @@ const NOW = new Date();
 describe('ARENA 4 workforce directory', () => {
   it('derives account status and never reports an absent assignment as platform reach', async () => {
     const dataSource = dataSourceWith([
+      // session principal ids
+      [{ principal_id: 'admin-1' }, { principal_id: 'idle-1' }],
       // candidates
       [{ principal_id: 'admin-1' }, { principal_id: 'finance-1' }, { principal_id: 'idle-1' }],
       // assignments
@@ -106,6 +109,8 @@ describe('ARENA 4 workforce directory', () => {
 
   it('filters by derived status and paginates deterministically', async () => {
     const dataSource = dataSourceWith([
+      // session principal ids
+      [],
       [{ principal_id: 'a' }, { principal_id: 'b' }],
       [
         {
@@ -130,6 +135,48 @@ describe('ARENA 4 workforce directory', () => {
     expect(page.total).toBe(1);
     expect(page.data).toHaveLength(1);
     expect(page.hasNextPage).toBe(false);
+  });
+
+  it('routes only narrow session-metadata queries through ProtectedAuthorityService', async () => {
+    const runtimeQueries: string[] = [];
+    const authorityQueries: string[] = [];
+    const runtimeResponses: unknown[][] = [
+      [{ principal_id: 'sup-1' }],
+      [],
+      [],
+      [{ id: 'sup-1', username: 'ada.support', status: 'ACTIVE' }],
+      [],
+    ];
+    const authorityResponses: unknown[][] = [
+      [{ principal_id: 'sup-1' }],
+      [{ principal_id: 'sup-1', status: 'ACTIVE', last_seen_at: NOW }],
+    ];
+    const runtimeDs = {
+      query: jest.fn((sql: string) => {
+        runtimeQueries.push(sql);
+        return Promise.resolve(runtimeResponses.shift() ?? []);
+      }),
+    } as unknown as DataSource;
+    const authorityDs = {
+      query: jest.fn((sql: string) => {
+        authorityQueries.push(sql);
+        return Promise.resolve(authorityResponses.shift() ?? []);
+      }),
+    } as unknown as DataSource;
+
+    const service = new WorkforceDirectoryService(runtimeDs, {
+      dataSource: authorityDs,
+    } as unknown as ProtectedAuthorityService);
+
+    const page = await service.list({ page: 1, limit: 20, search: 'ada' });
+    expect(page.data).toHaveLength(1);
+    expect(page.data[0]?.displayName).toBe('ada.support');
+    expect(runtimeQueries.every((sql) => !sql.includes('a2_workforce_sessions'))).toBe(true);
+    expect(authorityQueries).toHaveLength(2);
+    for (const sql of authorityQueries) {
+      expect(sql).toContain('a2_workforce_sessions');
+      expect(sql).not.toMatch(/token_hash|assertion_evidence|revoke_reason|\bsubject\b|\bissuer\b/);
+    }
   });
 
   it('rejects invalid filters before querying', async () => {

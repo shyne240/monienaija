@@ -192,3 +192,118 @@ test('a view-only operator sees the identity but is told governing needs a role 
     'changing access requires a role-assignment function',
   );
 });
+
+test('shows distinct states for failed read, empty directory and search with no matches', async () => {
+  (ApiClient.get as jest.Mock)
+    .mockRejectedValueOnce({ status: 500 })
+    .mockResolvedValueOnce({
+      data: [],
+      total: 0,
+      page: 1,
+      limit: 20,
+      totalPages: 0,
+      hasNextPage: false,
+      accessMode: 'READ_ONLY',
+    })
+    .mockResolvedValueOnce({
+      data: [],
+      total: 0,
+      page: 1,
+      limit: 20,
+      totalPages: 0,
+      hasNextPage: false,
+      accessMode: 'READ_ONLY',
+    })
+    .mockResolvedValueOnce({
+      data: [],
+      total: 0,
+      page: 1,
+      limit: 20,
+      totalPages: 0,
+      hasNextPage: false,
+      accessMode: 'READ_ONLY',
+    });
+
+  render(<WorkforceDirectoryScreen />);
+
+  // 1. Failed read
+  expect(await screen.findByTestId('a4-workforce-read-error')).toBeTruthy();
+  expect(screen.queryByTestId('a4-workforce-empty-directory')).toBeNull();
+  expect(screen.queryByTestId('a4-workforce-no-matches')).toBeNull();
+
+  // 2. Retry succeeds with genuinely empty directory (no filters)
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByTestId('a4-workforce-empty-directory')).toBeTruthy();
+  expect(screen.queryByTestId('a4-workforce-no-matches')).toBeNull();
+
+  // 3. Search with no matches
+  fireEvent.change(screen.getByLabelText('Search staff member'), {
+    target: { value: 'missing-staff' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  expect(await screen.findByTestId('a4-workforce-no-matches')).toBeTruthy();
+  expect(screen.queryByTestId('a4-workforce-empty-directory')).toBeNull();
+
+  // Clearing filters removes active search and re-fetches
+  fireEvent.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]);
+  expect(await screen.findByTestId('a4-workforce-empty-directory')).toBeTruthy();
+});
+
+test('displays staff displayName and supports pagination', async () => {
+  (ApiClient.get as jest.Mock)
+    .mockResolvedValueOnce({
+      data: [
+        {
+          ...directory.data[0],
+          displayName: 'ada.okafor@monienaija.local',
+        },
+      ],
+      total: 2,
+      page: 1,
+      limit: 5,
+      totalPages: 2,
+      hasNextPage: true,
+      accessMode: 'READ_ONLY',
+    })
+    .mockResolvedValueOnce({
+      data: [
+        {
+          ...directory.data[0],
+          displayName: 'ada.okafor@monienaija.local',
+        },
+      ],
+      total: 2,
+      page: 1,
+      limit: 5,
+      totalPages: 2,
+      hasNextPage: true,
+      accessMode: 'READ_ONLY',
+    })
+    .mockResolvedValueOnce({
+      data: [
+        {
+          ...directory.data[0],
+          principalId: 'workforce-principal-b',
+          displayName: 'bode.ade@monienaija.local',
+        },
+      ],
+      total: 2,
+      page: 2,
+      limit: 5,
+      totalPages: 2,
+      hasNextPage: false,
+      accessMode: 'READ_ONLY',
+    });
+
+  render(<WorkforceDirectoryScreen />);
+  expect(await screen.findByText('ada.okafor@monienaija.local')).toBeTruthy();
+
+  fireEvent.change(screen.getByLabelText('Rows per page'), { target: { value: '5' } });
+  await screen.findByText('ada.okafor@monienaija.local');
+
+  fireEvent.click(screen.getByTestId('a4-workforce-next-page'));
+  expect(await screen.findByText('bode.ade@monienaija.local')).toBeTruthy();
+  expect(screen.getByTestId('a4-workforce-pagination-summary').textContent).toContain(
+    'page 2 of 2',
+  );
+});

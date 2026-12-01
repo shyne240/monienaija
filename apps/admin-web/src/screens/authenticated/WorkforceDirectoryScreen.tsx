@@ -25,7 +25,24 @@ import './arena4-operations.css';
  */
 
 const DIRECTORY_COLUMNS: StructuredColumn[] = [
-  { key: 'principalId', label: 'Principal' },
+  {
+    key: 'principalId',
+    label: 'Staff / Principal',
+    render: (value, row) => {
+      const principalId = typeof value === 'string' ? value : '';
+      const displayName =
+        typeof row.displayName === 'string' && row.displayName.trim()
+          ? row.displayName.trim()
+          : principalId;
+      if (!displayName || displayName === principalId) return principalId || '—';
+      return (
+        <div>
+          <strong>{displayName}</strong>
+          <div className="a4-ops__muted">{principalId}</div>
+        </div>
+      );
+    },
+  },
   { key: 'principalType', label: 'Type' },
   { key: 'accountStatus', label: 'Account status' },
   {
@@ -96,7 +113,13 @@ const WorkforceDirectoryWorkspace: React.FC<{
   const [search, setSearch] = useState('');
   const [roleKey, setRoleKey] = useState('');
   const [status, setStatus] = useState('');
-  const [applied, setApplied] = useState({ search: '', roleKey: '', status: '' });
+  const [applied, setApplied] = useState({
+    search: '',
+    roleKey: '',
+    status: '',
+    page: 1,
+    limit: 20,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [detailError, setDetailError] = useState('');
@@ -110,11 +133,12 @@ const WorkforceDirectoryWorkspace: React.FC<{
           search: criteria.search,
           roleKey: criteria.roleKey,
           status: criteria.status,
-          page: 1,
-          limit: 20,
+          page: criteria.page,
+          limit: criteria.limit,
         }),
       );
     } catch (loadError) {
+      setPage(null);
       setError(describeHttpError(loadError, 'The workforce directory could not be loaded.'));
     } finally {
       setLoading(false);
@@ -137,6 +161,18 @@ const WorkforceDirectoryWorkspace: React.FC<{
     }
   };
 
+  const clearFilters = () => {
+    setSearch('');
+    setRoleKey('');
+    setStatus('');
+    setApplied((prev) => ({ ...prev, search: '', roleKey: '', status: '', page: 1 }));
+  };
+
+  const hasActiveFilters = Boolean(
+    applied.search.trim() || applied.roleKey.trim() || applied.status,
+  );
+  const hasNextPage = page ? (page.hasNextPage ?? page.page < page.totalPages) : false;
+
   return (
     <section className="a4-ops" aria-label="Workforce directory">
       <PageHeader
@@ -153,28 +189,23 @@ const WorkforceDirectoryWorkspace: React.FC<{
           : ''}
       </p>
 
-      {error ? (
-        <Alert tone="danger" title="Unable to load the workforce directory">
-          {error}
-        </Alert>
-      ) : null}
-
       <form
         className="a4-ops__filters"
         onSubmit={(event) => {
           event.preventDefault();
-          setApplied({ search, roleKey, status });
+          setApplied((prev) => ({ ...prev, search, roleKey, status, page: 1 }));
         }}
       >
         <Field
-          label="Search principal"
+          label="Search staff member"
           htmlFor="a4-workforce-search"
-          hint="Matches the workforce principal id (for example issuer:subject)."
+          hint="Matches staff name, email, username, or principal id."
         >
           <input
             id="a4-workforce-search"
             type="search"
             value={search}
+            placeholder="e.g. ada, super-admin, support"
             onChange={(event) => setSearch(event.target.value)}
           />
         </Field>
@@ -199,27 +230,103 @@ const WorkforceDirectoryWorkspace: React.FC<{
             ))}
           </select>
         </Field>
+        <Field label="Rows per page" htmlFor="a4-workforce-limit">
+          <select
+            id="a4-workforce-limit"
+            value={String(applied.limit)}
+            onChange={(event) => {
+              const nextLimit = Number(event.target.value) || 20;
+              setApplied((prev) => ({ ...prev, page: 1, limit: nextLimit }));
+            }}
+          >
+            <option value="5">5</option>
+            <option value="10">10</option>
+            <option value="20">20</option>
+            <option value="50">50</option>
+          </select>
+        </Field>
         <Button type="submit" variant="primary" disabled={loading}>
           Apply filters
         </Button>
+        {hasActiveFilters ? (
+          <Button type="button" variant="secondary" disabled={loading} onClick={clearFilters}>
+            Clear filters
+          </Button>
+        ) : null}
       </form>
 
-      {loading ? (
-        <p role="status">Loading workforce directory…</p>
-      ) : page ? (
+      {loading ? <p role="status">Loading workforce directory…</p> : null}
+
+      {!loading && error ? (
+        <Alert tone="danger" title="Unable to load the workforce directory">
+          <div data-testid="a4-workforce-read-error">
+            <p>{error}</p>
+            <Button type="button" variant="secondary" onClick={() => void load(applied)}>
+              Retry
+            </Button>
+          </div>
+        </Alert>
+      ) : null}
+
+      {!loading && !error && page && page.total === 0 && !hasActiveFilters ? (
+        <div className="a4-ops__empty" role="status" data-testid="a4-workforce-empty-directory">
+          <strong>Workforce directory is empty</strong>
+          <p className="a4-ops__muted">
+            No workforce principals, role assignments, or active sessions are currently recorded.
+          </p>
+        </div>
+      ) : null}
+
+      {!loading && !error && page && page.total === 0 && hasActiveFilters ? (
+        <div className="a4-ops__empty" role="status" data-testid="a4-workforce-no-matches">
+          <strong>No matching workforce principals</strong>
+          <p className="a4-ops__muted">
+            No workforce principals match the current search or filter criteria.
+          </p>
+          <Button type="button" variant="secondary" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        </div>
+      ) : null}
+
+      {!loading && !error && page && page.total > 0 ? (
         <>
           <StructuredRecordTable
-            rows={page?.data ?? []}
+            rows={page.data}
             columns={DIRECTORY_COLUMNS}
-            emptyMessage="No workforce principals match these filters."
+            emptyMessage="No principals appear on this page."
             onViewDetails={(row) => {
               void openDetail(row);
             }}
           />
-          <p className="a4-ops__muted">
-            {page.total} principal{page.total === 1 ? '' : 's'} · page {page.page} of{' '}
-            {page.totalPages || 1} · access mode {page.accessMode}
-          </p>
+          <div className="a4-ops__pagination">
+            <p className="a4-ops__muted" data-testid="a4-workforce-pagination-summary">
+              {page.total} principal{page.total === 1 ? '' : 's'} · page {page.page} of{' '}
+              {page.totalPages || 1} · access mode {page.accessMode}
+            </p>
+            <div className="a4-ops__pagination-actions">
+              <Button
+                type="button"
+                variant="secondary"
+                data-testid="a4-workforce-prev-page"
+                disabled={loading || page.page <= 1}
+                onClick={() =>
+                  setApplied((prev) => ({ ...prev, page: Math.max(1, prev.page - 1) }))
+                }
+              >
+                Previous page
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                data-testid="a4-workforce-next-page"
+                disabled={loading || !hasNextPage}
+                onClick={() => setApplied((prev) => ({ ...prev, page: prev.page + 1 }))}
+              >
+                Next page
+              </Button>
+            </div>
+          </div>
         </>
       ) : null}
 
@@ -232,7 +339,10 @@ const WorkforceDirectoryWorkspace: React.FC<{
       {detail ? (
         <section className="a4-ops__detail" aria-label="Workforce principal detail">
           <h3>
-            {detail.principalId} <span className="a4-ops__pill">{detail.accountStatus}</span>
+            {detail.displayName && detail.displayName !== detail.principalId
+              ? `${detail.displayName} (${detail.principalId})`
+              : detail.principalId}{' '}
+            <span className="a4-ops__pill">{detail.accountStatus}</span>
           </h3>
           {canGovern && onGovernAccess ? (
             <p>

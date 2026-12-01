@@ -750,7 +750,12 @@ const RoleWorkspace: React.FC<{
                   {verifiedIdentity ? (
                     <div style={styles.identityCard} data-testid="role-target-identity">
                       <p style={styles.identityTitle}>
-                        Verified target · {verifiedIdentity.accountStatus}
+                        Verified target
+                        {verifiedIdentity.displayName &&
+                        verifiedIdentity.displayName !== verifiedIdentity.principalId
+                          ? ` · ${verifiedIdentity.displayName}`
+                          : ''}{' '}
+                        · {verifiedIdentity.accountStatus}
                         {verifiedIdentity.readOnlyPrincipal ? ' · read-only principal' : ''}
                       </p>
                       <dl style={styles.identityGrid}>
