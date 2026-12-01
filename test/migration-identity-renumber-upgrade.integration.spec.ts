@@ -200,8 +200,8 @@ describe('Agent application submitter attribution — identity renumber upgrade 
         ...completeInventory.filter((migration) => migration.name !== NEW_NAME),
       );
 
-      // This is the latest integration database before this candidate: all migrations through
-      // 0910, with the candidate's new 0809 attribution migration absent.
+      // This is the latest integration database before this candidate: every published migration
+      // through 0920, with the candidate's new 0809 attribution migration absent.
       const baseRun = await upgrade.runMigrations({ transaction: 'all' });
       expect(baseRun).toHaveLength(179);
       const beforeColumn: Array<{ count: string }> = await upgrade.query(
