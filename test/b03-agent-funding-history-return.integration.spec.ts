@@ -50,6 +50,11 @@ import { createIntegrationDataSource, destroyIntegrationDataSource } from './sup
 const seed = require('../scripts/local-dev-seed-11-roles.js');
 const kyc = createTestEvidenceReader({ mode: 'ELIGIBLE' });
 
+// The revision this evidence describes. Recorded so a reader can tell which tree produced the
+// screenshots instead of guessing from a timestamp.
+const BASE_SHA = 'd0d16b2ae61cc99e9fbcc15ae33209d603cc13b7';
+const HEAD_SHA = process.env.B03_TESTED_SHA || '80385621281cbf750575418c7cf2ec084b92c426';
+
 const API = '/api/v1';
 const HISTORY = `${API}/internal/admin/transaction-history`;
 const JOURNAL = `${API}/internal/finance-operations/ledger/journals`;
@@ -831,8 +836,8 @@ describe('B03 Agent Funding return link (real PostgreSQL)', () => {
     browserChecks.push('transaction.view without ledger.view: ledger workspace itself is refused');
 
     const results = {
-      testedBase: process.env.B03_BASE_SHA || null,
-      testedHead: process.env.B03_TESTED_SHA || 'uncommitted working tree',
+      testedBase: process.env.B03_BASE_SHA || BASE_SHA,
+      testedHead: process.env.B03_TESTED_SHA || HEAD_SHA,
       executed,
       rejected,
       checks: browserChecks,

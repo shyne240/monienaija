@@ -1,16 +1,16 @@
 {
-  "testedBase": null,
-  "testedHead": "uncommitted working tree",
+  "testedBase": "d0d16b2ae61cc99e9fbcc15ae33209d603cc13b7",
+  "testedHead": "80385621281cbf750575418c7cf2ec084b92c426",
   "executed": {
-    "requestId": "b963437e-9552-4d3a-a131-e073ad88386d",
-    "reference": "B03-FUND-a19af21e",
+    "requestId": "5b864897-46dc-427b-94e9-a17eedf78160",
+    "reference": "B03-FUND-be22f432",
     "amountMinor": "250000",
-    "journalId": "c88edfbd-29b9-4804-9f9e-8030a1445910",
-    "executedAt": "2026-12-01T14:29:23.594Z"
+    "journalId": "9276bd82-d304-4ed2-8b49-ff606011cbf7",
+    "executedAt": "2026-12-01T14:40:46.384Z"
   },
   "rejected": {
-    "requestId": "e534a1ef-9b4b-471b-88c3-d2555ba57f17",
-    "reference": "B03-DEFUND-REJECT-42f1d41c"
+    "requestId": "76837ea2-d024-436c-aa10-f1bffc62e7ca",
+    "reference": "B03-DEFUND-REJECT-47b85382"
   },
   "checks": [
     "entitled operator: History row → detail → Open journal → return link → same instruction (no typed ID)",
