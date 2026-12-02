@@ -205,7 +205,9 @@ No SQL writes financial state. No provider transport is injected. `BANKING_ENABL
 
 Also re-run and green after the change:
 
-- `test/transaction-history-browser-matrix.integration.spec.ts` — 5-product matrix, unaffected.
+- `test/transaction-history-browser-matrix.integration.spec.ts` — its non-browser assertions were
+  unaffected, but the first version of this claim was **wrong** about the browser assertions: they
+  still expected the pre-B11 drawer and failed the first CI run that exercised them. See §10.
 - `test/b03-agent-funding-history-return.integration.spec.ts` — 7/7, unaffected.
 - `test/wallet-to-bank-lifecycle.integration.spec.ts` — 5/5, plus the new settled-return assertions.
 - `test/finance-operations.service.spec.ts` — 33/33, including two new resolver cases.
@@ -302,3 +304,44 @@ that remains §7's open item, and `BANKING_ENABLED` stays false throughout.
 The journal return link, the `institution.attribution.view` withdrawal and the `transaction.view`
 revocation are all still asserted in the same run — the wording change moved no access rule.
 
+## 10. The five-product matrix caught a stale assertion (and CI found it)
+
+The wording slice changed one product's drawer on purpose and left the other four alone. What it did
+**not** do was re-run `test/transaction-history-browser-matrix.integration.spec.ts` with
+`HISTORY_MATRIX_BROWSER=yes`. Without that flag the suite still exercises the HTTP contract, so the
+local run looked green while its browser assertions still described the screen the slice had replaced:
+
+```
+finds, opens and reopens all five products …
+locator.waitFor: Timeout 30000ms exceeded.
+  - waiting for getByRole('dialog').getByRole('heading', { name: '<commitment uuid>', exact: true })
+    at test/transaction-history-browser-matrix.integration.spec.ts:513
+```
+
+Both CI runs of `356f163f` failed on exactly that line — run `46896963123` (push event) and run
+`46896902426` (pull_request event) for the same commit; the only difference between the two logs was
+the fixture UUID. The matrix's first entry is Wallet to Bank, so the loop stopped there and no other
+product was ever reached: one stale expectation masked the rest of the matrix.
+
+**Cause: a stale expectation, not a product defect.** The drawer still shows everything the matrix
+exists to check — the exact reference, the lifecycle state, the amount, the journal — in the reading
+order §8 introduced. Only the selectors were describing the old `<h3><uuid></h3>`.
+
+**Correction (`ce6383b1`).** The matrix now asserts the Wallet to Bank drawer as an operator reads it
+(product name as heading, the reference in its own block, the lifecycle in words, the journal as an
+action) and keeps the machine values behind *Technical details* — the code, the reference and the
+service fee, which still reads "Not recorded" when no fee exists. The other four products keep the
+generic drawer and their unchanged assertions. Locally the corrected matrix passes on a freshly
+migrated disposable database, 18 screenshots, as does B11 (9/9, both amount cases and the journal
+return link) at the same commit; CI run
+[46929989160](https://github.com/shyne240/monienaija/actions/runs/46929989160) is green on all eight
+jobs.
+
+**The second red step was collateral.** `Run the credential browser acceptance` has no `if:`, so
+GitHub skipped it once the matrix failed; `Attach the credential browser evidence` then ran under
+`if: always()` with `if-no-files-found: error` and failed on a directory the skipped step never
+created. It reported the matrix failure a second time and nothing else. The upload is now gated on
+`steps.credential-browser.outcome != 'skipped'`: a skipped acceptance no longer manufactures a second
+failure, while an acceptance that runs and produces no evidence still fails, which is the check worth
+keeping. In the green run both artefacts exist (`transaction-history-browser-…`,
+`a9-banking-credential-browser-…`), because the credential acceptance ran rather than being skipped.
