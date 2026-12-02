@@ -485,6 +485,11 @@
 .cm-warning {
   color: #a06a18;
 }
+/* A step that remains after a successful activation: neither a success nor a warning. */
+.cm-neutral {
+  color: #3d5850;
+  font-size: 19px;
+}
 .cm-supporting-text {
   margin: 0;
   color: #3d5850;

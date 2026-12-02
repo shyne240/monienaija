@@ -124,6 +124,113 @@ const STATE_LABEL: Record<RegistrationReviewRequirementState, string> = {
   BLOCKED: 'Blocked',
 };
 
+/**
+ * Requirement codes that describe what is still owed AFTER staff activation.
+ *
+ * They are part of the readiness list (the customer's own activation view needs them), but they
+ * are not reasons the staff activation decision is incomplete:
+ *
+ *  - `account_active` IS that decision — once the lifecycle status is ACTIVE it is met, and while it
+ *    is DRAFT it is what staff still have to do, which the "Staff activation" answer already says.
+ *  - `wallet` is provisioned by the customer's own claim, which staff completion never performs.
+ *
+ * A review that mixed them into "outstanding" told staff an ACTIVE customer was "Not ready", or —
+ * worse — put "Account activated by MonieNaija" in the customer's own to-do list, telling the
+ * customer to do the one thing only staff can do, and the one thing that had already happened.
+ */
+const POST_ACTIVATION_CODES = new Set(['account_active', 'wallet']);
+
+/**
+ * Of those, the code that is the CUSTOMER's to do. `account_active` is deliberately not here: staff
+ * activation is not a customer action, so it must never appear under "Still owed by the customer".
+ */
+const CUSTOMER_OWED_CODES = new Set(['wallet']);
+
+export type StaffActivationState =
+  /** The lifecycle status already says ACTIVE: staff activation is complete. */
+  | 'ACTIVE'
+  /** Every pre-activation requirement is met; the next step is the governed lifecycle change. */
+  | 'READY_TO_ACTIVATE'
+  /** Something is missing; `outstanding` names what. */
+  | 'BLOCKED'
+  /** The platform could not read evidence, so readiness cannot be asserted either way. */
+  | 'UNCONFIRMED';
+
+export interface StaffActivationReadiness {
+  state: StaffActivationState;
+  /** Requirement codes that are still owed and are a reason activation is not possible yet. */
+  outstanding: Array<{ code: string; label: string; state: RegistrationReviewRequirementState }>;
+  /**
+   * What the CUSTOMER still has to do: their own claim and wallet setup. Staff activation is never
+   * on this list — it is not a customer action, and once complete it is not anyone's to-do.
+   */
+  afterActivation: Array<{
+    code: string;
+    label: string;
+    state: RegistrationReviewRequirementState;
+  }>;
+  /** True when an eligibility read said the customer may not transact even though it is ACTIVE. */
+  financialActivityBlocked: boolean;
+}
+
+/**
+ * Derives the three questions staff actually ask, without introducing a second source of truth.
+ *
+ *  1. Is staff activation complete? — the lifecycle status, nothing else.
+ *  2. Is the customer eligible for financial activity? — `financialEligibility`, the same gate the
+ *     money-movement services call.
+ *  3. What is still owed by the customer? — the claim/wallet rows that activation never performs,
+ *     put on their own list instead of being reported as an activation blocker.
+ *
+ * Activating a customer cannot invalidate the review: the pre-activation requirements remain met
+ * while `account_active` turns from outstanding to met. That is why ACTIVE is checked first — the
+ * defect being fixed was an ACTIVE customer rendered as "Ready to activate" (and as "Not ready"
+ * in the readiness card beside it) simply because the wallet had not been claimed yet.
+ */
+export function deriveStaffActivationReadiness(
+  review: RegistrationReview,
+): StaffActivationReadiness {
+  const outstanding = review.requirements
+    .filter(
+      (requirement) =>
+        requirement.state !== 'MET' &&
+        !POST_ACTIVATION_CODES.has(requirement.code) &&
+        requirement.code !== 'account_active',
+    )
+    .map((requirement) => ({
+      code: requirement.code,
+      label: requirement.label,
+      state: requirement.state,
+    }));
+  const afterActivation = review.requirements
+    .filter((requirement) => CUSTOMER_OWED_CODES.has(requirement.code))
+    .filter((requirement) => requirement.state !== 'MET')
+    .map((requirement) => ({
+      code: requirement.code,
+      label: requirement.label,
+      state: requirement.state,
+    }));
+  const financialActivityBlocked = /^(NOT_ELIGIBLE|BLOCKED)/.test(review.financialEligibility);
+  if (review.customerStatus === 'ACTIVE') {
+    return { state: 'ACTIVE', outstanding, afterActivation, financialActivityBlocked };
+  }
+  const unconfirmed = review.requirements.some(
+    (requirement) => requirement.state === 'UNAVAILABLE',
+  );
+  if (review.activatable && outstanding.length === 0)
+    return { state: 'READY_TO_ACTIVATE', outstanding, afterActivation, financialActivityBlocked };
+  if (unconfirmed)
+    return { state: 'UNCONFIRMED', outstanding, afterActivation, financialActivityBlocked };
+  return { state: 'BLOCKED', outstanding, afterActivation, financialActivityBlocked };
+}
+
+const ACTIVATION_BADGE: Record<StaffActivationState, { label: string; className: string }> = {
+  ACTIVE: { label: 'Activated', className: 'cm-status cm-status-active' },
+  READY_TO_ACTIVATE: { label: 'Ready to activate', className: 'cm-status cm-status-ready' },
+  BLOCKED: { label: 'Activation blocked', className: 'cm-status cm-status-outstanding' },
+  UNCONFIRMED: { label: 'Cannot be confirmed', className: 'cm-status cm-status-outstanding' },
+};
+
 function formatMinor(minor: string | null | undefined, currency = 'NGN'): string {
   if (minor == null || minor === '') return '—';
   if (!/^-?\d+$/.test(minor)) return String(minor);
@@ -194,6 +301,17 @@ export const CustomerRegistrationReviewPanel: React.FC<{
   const mustFix = review.requirements.filter(
     (requirement) => requirement.state === 'BLOCKED' || requirement.state === 'UNAVAILABLE',
   );
+  const activation = deriveStaffActivationReadiness(review);
+  const badge = ACTIVATION_BADGE[activation.state];
+  const eligible = !activation.financialActivityBlocked;
+  // Keep the shared readiness list as one source of truth, but never show staff the customer's own
+  // steps as if they were staff work, or vice versa.
+  const staffItems = review.requirements.filter(
+    (requirement) => !CUSTOMER_OWED_CODES.has(requirement.code),
+  );
+  const customerItems = review.requirements.filter((requirement) =>
+    CUSTOMER_OWED_CODES.has(requirement.code),
+  );
 
   return (
     <article className="cm-card cm-card-wide cm-regreview" aria-labelledby="cm-regreview-title">
@@ -202,21 +320,81 @@ export const CustomerRegistrationReviewPanel: React.FC<{
           <p className="cm-eyebrow">REGISTRATION REVIEW · READ ONLY</p>
           <h2 id="cm-regreview-title">Activation readiness</h2>
         </div>
-        <span
-          className={
-            review.activatable ? 'cm-status cm-status-active' : 'cm-status cm-status-outstanding'
-          }
-        >
-          {review.activatable ? 'Ready to activate' : 'Not ready'}
-        </span>
+        <span className={badge.className}>{badge.label}</span>
       </div>
 
-      <div className="cm-regreview__boundary" role="note">
-        <strong>This screen cannot activate an account</strong>
+      <div className="cm-regreview__answers" aria-label="Staff activation questions answered">
+        <div
+          className={`cm-regreview__answer cm-regreview__answer--${activation.state.toLowerCase()}`}
+          data-testid="b02-activation-state"
+        >
+          <p className="cm-regreview__answer-label">Staff activation</p>
+          <p className="cm-regreview__answer-value">
+            {activation.state === 'ACTIVE'
+              ? 'Complete'
+              : activation.state === 'READY_TO_ACTIVATE'
+                ? 'Not yet done'
+                : activation.state === 'BLOCKED'
+                  ? 'Not possible yet'
+                  : 'Cannot be confirmed'}
+          </p>
+          <p className="cm-regreview__answer-next">
+            {activation.state === 'ACTIVE'
+              ? `Activated. Lifecycle status is ${review.customerStatus}.`
+              : activation.state === 'READY_TO_ACTIVATE'
+                ? 'Next action: activate the customer on the governed lifecycle route.'
+                : activation.state === 'BLOCKED'
+                  ? `Next action: resolve ${activation.outstanding.length === 1 ? 'the outstanding requirement' : `${activation.outstanding.length} outstanding requirements`} below.`
+                  : 'Next action: restore the unavailable evidence reads, then re-open this review.'}
+          </p>
+        </div>
+        <div
+          className={`cm-regreview__answer cm-regreview__answer--${eligible ? 'met' : 'outstanding'}`}
+          data-testid="b02-financial-activity"
+        >
+          <p className="cm-regreview__answer-label">Eligible for financial activity</p>
+          <p className="cm-regreview__answer-value">{eligible ? 'Yes' : 'No'}</p>
+          <p className="cm-regreview__answer-next">
+            {eligible
+              ? `Financial eligibility: ${review.financialEligibility}.`
+              : `Financial eligibility: ${review.financialEligibility}. The customer may not transact until the eligibility gate passes.`}
+          </p>
+        </div>
+        <div
+          className={`cm-regreview__answer cm-regreview__answer--${activation.afterActivation.length ? 'outstanding' : 'met'}`}
+          data-testid="b02-customer-outstanding"
+        >
+          <p className="cm-regreview__answer-label">Still owed by the customer</p>
+          <p className="cm-regreview__answer-value">
+            {activation.afterActivation.length === 0
+              ? 'Nothing recorded'
+              : activation.afterActivation
+                  .map((requirement) =>
+                    requirement.code === 'wallet' ? 'Wallet setup' : requirement.label,
+                  )
+                  .join(' · ')}
+          </p>
+          <p className="cm-regreview__answer-next">
+            {activation.afterActivation.length === 0
+              ? 'No claim or wallet step is outstanding.'
+              : 'The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in.'}
+          </p>
+        </div>
+      </div>
+
+      <div className="cm-regreview__boundary" role="note" data-testid="b02-activation-boundary">
+        <strong>Activation is handled on the customer&apos;s lifecycle</strong>
         <p>
-          The decision is taken on <code>{review.activationRoute}</code>, which is audited and
-          requires the lifecycle permission. Nothing shown here is changed by viewing it.
+          This page only reports what it finds — viewing it changes nothing. To activate a customer,
+          use the Activate action on their Overview tab, which is recorded in the audit trail and
+          needs the lifecycle permission.
         </p>
+        {activation.state === 'ACTIVE' && (
+          <p>
+            This customer is already <strong>ACTIVE</strong>, so there is no activation left to take
+            here. Claim and wallet setup are the customer&apos;s own steps.
+          </p>
+        )}
       </div>
 
       <dl className="cm-regreview__summary">
@@ -226,7 +404,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
         </div>
         <div>
           <dt>Lifecycle status</dt>
-          <dd>{review.customerStatus}</dd>
+          <dd data-testid="b02-lifecycle-status">{review.customerStatus}</dd>
         </div>
         <div>
           <dt>Customer type</dt>
@@ -281,24 +459,34 @@ export const CustomerRegistrationReviewPanel: React.FC<{
         </div>
       </dl>
 
+      {/*
+        Two lists, because only one of them is the customer's to-do.
+
+        This section used to be one list headed "THE SAME LIST THE CUSTOMER SEES", which put
+        "Account activated by MonieNaija" — a staff action — into the customer's own checklist,
+        telling the customer to do the one thing only staff can do. The split below keeps the shared
+        readiness service as the single source (nothing here is a second opinion) while separating
+        what the customer must do from what staff must do.
+      */}
       <section aria-labelledby="cm-regreview-requirements-title" className="cm-regreview__section">
         <div className="cm-regreview__section-heading">
           <div>
-            <p className="cm-regreview__eyebrow">THE SAME LIST THE CUSTOMER SEES</p>
+            <p className="cm-regreview__eyebrow">SHARED READINESS CHECKLIST</p>
             <h3 id="cm-regreview-requirements-title">Requirements</h3>
           </div>
           <span>
-            {review.requirements.filter((requirement) => requirement.state === 'MET').length} of{' '}
-            {review.requirements.length} met
+            {staffItems.filter((requirement) => requirement.state === 'MET').length} of{' '}
+            {staffItems.length} met
           </span>
         </div>
         <p className="cm-regreview__description">
           Produced by the same readiness service as the customer&apos;s own activation view, so the
           two can never disagree. &quot;Cannot be determined&quot; means the platform could not read
-          the evidence — it is neither a pass nor a rejection.
+          the evidence — it is neither a pass nor a rejection. Steps the customer completes
+          themselves are listed separately below, so they are never mistaken for staff blockers.
         </p>
-        <ul className="cm-regreview__requirements">
-          {review.requirements.map((requirement) => (
+        <ul className="cm-regreview__requirements" data-testid="b02-staff-requirements">
+          {staffItems.map((requirement) => (
             <li
               key={requirement.code}
               className={`cm-regreview__requirement cm-regreview__requirement--${requirement.state.toLowerCase()}`}
@@ -313,6 +501,40 @@ export const CustomerRegistrationReviewPanel: React.FC<{
             </li>
           ))}
         </ul>
+        {customerItems.length > 0 && (
+          <>
+            <div className="cm-regreview__section-heading">
+              <div>
+                <p className="cm-regreview__eyebrow">DONE BY THE CUSTOMER, IN THEIR OWN APP</p>
+                <h3>The customer&apos;s own steps</h3>
+              </div>
+              <span>
+                {customerItems.filter((requirement) => requirement.state === 'MET').length} of{' '}
+                {customerItems.length} done
+              </span>
+            </div>
+            <p className="cm-regreview__description">
+              These are not staff tasks. Staff activation never creates the customer&apos;s wallet,
+              passcode or transaction PIN.
+            </p>
+            <ul className="cm-regreview__requirements" data-testid="b02-customer-requirements">
+              {customerItems.map((requirement) => (
+                <li
+                  key={requirement.code}
+                  className={`cm-regreview__requirement cm-regreview__requirement--${requirement.state.toLowerCase()}`}
+                >
+                  <span className="cm-regreview__requirement-label">{requirement.label}</span>
+                  <span className="cm-regreview__requirement-state">
+                    {STATE_LABEL[requirement.state]}
+                  </span>
+                  {requirement.detail ? (
+                    <small className="cm-regreview__requirement-detail">{requirement.detail}</small>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </section>
 
       {review.restrictions.active.length > 0 || review.identityConflicts > 0 ? (
@@ -376,7 +598,10 @@ export const CustomerRegistrationReviewPanel: React.FC<{
                     ? ` · Quote on ${formatMinor(product.fee.quote.amountMinor, product.currency)}: fee ${formatMinor(product.fee.quote.feeMinor, product.currency)}, VAT ${formatMinor(product.fee.quote.vatMinor, product.currency)}, total ${formatMinor(product.fee.quote.totalMinor, product.currency)}`
                     : ''}
                 </p>
-                <table className="cm-table" aria-label={`Effective limits for ${product.productCode}`}>
+                <table
+                  className="cm-table"
+                  aria-label={`Effective limits for ${product.productCode}`}
+                >
                   <thead>
                     <tr>
                       <th>Limit</th>
@@ -415,11 +640,15 @@ export const CustomerRegistrationReviewPanel: React.FC<{
       </section>
 
       <p className="cm-regreview__footer">
-        {mustFix.length > 0
-          ? `${mustFix.length} requirement(s) cannot be confirmed from authoritative records. Do not activate until they are resolved.`
-          : review.activatable
-            ? 'Every pre-activation requirement is confirmed. Proceed on the governed lifecycle route.'
-            : 'Requirements remain outstanding; the account cannot be activated yet.'}{' '}
+        {activation.state === 'ACTIVE'
+          ? 'Staff activation is complete. Wallet and claim setup remain the customer’s own steps on their activation surface.'
+          : mustFix.length > 0
+            ? `${mustFix.length} requirement(s) cannot be confirmed from authoritative records. Do not activate until they are resolved.`
+            : activation.state === 'READY_TO_ACTIVATE'
+              ? 'Every pre-activation requirement is confirmed. Proceed on the governed lifecycle route.'
+              : activation.state === 'UNCONFIRMED'
+                ? 'Readiness cannot be confirmed because an authoritative read is unavailable. Do not treat this as a refusal or as a pass.'
+                : 'Requirements remain outstanding; the account cannot be activated yet.'}{' '}
         Evaluated {review.evaluatedAt}.
       </p>
     </article>

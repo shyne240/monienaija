@@ -28,6 +28,65 @@
   border-radius: 4px;
   padding: 1px 5px;
 }
+/*
+ * The three questions staff ask, answered before the raw requirement table: whether staff
+ * activation is complete, whether the customer may transact, and what the customer still owes.
+ */
+.cm-regreview__answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+  margin: 0 0 16px;
+}
+.cm-regreview__answer {
+  min-width: 0;
+  border: 1px solid #e0eae4;
+  border-left: 4px solid #c8d6cf;
+  border-radius: 8px;
+  background: #f7faf8;
+  padding: 11px 12px;
+}
+.cm-regreview__answer--active,
+.cm-regreview__answer--met {
+  border-left-color: #17704d;
+  background: #f2faf5;
+}
+.cm-regreview__answer--ready_to_activate {
+  border-left-color: #2f6f8f;
+  background: #f2f8fb;
+}
+.cm-regreview__answer--blocked,
+.cm-regreview__answer--unconfirmed,
+.cm-regreview__answer--outstanding {
+  border-left-color: #a06a18;
+  background: #fdf9ef;
+}
+.cm-regreview__answer-label {
+  margin: 0;
+  color: #5a746b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.cm-regreview__answer-value {
+  margin: 4px 0 2px;
+  color: #17352c;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.cm-regreview__answer-next {
+  margin: 0;
+  color: #3d5850;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.cm-status-ready {
+  background: #e8f2f7;
+  color: #21586f;
+  border: 1px solid #b9d6e3;
+}
 .cm-regreview__summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
