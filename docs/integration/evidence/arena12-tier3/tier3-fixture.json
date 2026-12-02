@@ -1,0 +1,54 @@
+{
+  "generatedAt": "2026-12-01T16:27:02.616Z",
+  "database": "monienaija_t40",
+  "institutionId": "9c491e3b-d2e7-47bf-8019-1321bc35b642",
+  "addressFixtureKey": {
+    "verified": "12 Arena Close",
+    "pending": "77 Pending Street",
+    "unverified": "9 Unverified Avenue"
+  },
+  "customers": {
+    "positive": {
+      "id": "1a9ca440-09db-49c2-afeb-63fc804e4f50",
+      "reference": "a12-t3-positive",
+      "expectedTier": "LEVEL_3"
+    },
+    "missingConfig": {
+      "id": "ea82c245-fdd3-43a8-89eb-4677212ccc0b",
+      "reference": "a12-t3-missing-config"
+    },
+    "identityOnly": {
+      "id": "befc3aab-dad5-4f61-a94a-9909cfe03e24",
+      "reference": "a12-t3-identity-only"
+    },
+    "pendingAddress": {
+      "id": "8478044e-604d-4b71-ba91-b1cd607b04c3",
+      "reference": "a12-t3-pending-address"
+    },
+    "unverifiedAddress": {
+      "id": "89191bbb-9660-48aa-b7aa-bc6c1fde72f4",
+      "reference": "a12-t3-unverified-address"
+    },
+    "expiredEvidence": {
+      "id": "2c832a2d-50b9-4f0f-8669-2aef9f70f3dc",
+      "reference": "a12-t3-expired-evidence"
+    },
+    "supersededEvidence": {
+      "id": "3c8d38e8-d346-40b7-b933-f234035af7e4",
+      "reference": "a12-t3-superseded-evidence"
+    }
+  },
+  "approvedTierCaps": {
+    "LEVEL_1": "500000000",
+    "LEVEL_2": "750000000",
+    "LEVEL_3": "2000000000"
+  },
+  "commercialCapMinor": "5000000000",
+  "tierProfiles": {
+    "LEVEL_1": "A12_T3_TIER_CAP_LEVEL_1",
+    "LEVEL_2": "A12_T3_TIER_CAP_LEVEL_2",
+    "LEVEL_3": "A12_T3_TIER_CAP_LEVEL_3"
+  },
+  "classCode": "A12_T3_STANDARD",
+  "addressLifetimeApproved": false
+}

@@ -14,6 +14,7 @@ import {
 } from '../../utils/compliance-case';
 import { ServicingTargetPicker, contextualTarget } from '../../components/ServicingTargetPicker';
 import { ComplianceCaseDrawer } from '../../components/ComplianceCaseDrawer';
+import { Tier3AddressReviewPanel } from './Tier3AddressReviewPanel';
 
 interface ComplianceScreenProps {
   initialCustomerId?: string;
@@ -372,7 +373,10 @@ const ComplianceWorkspace: React.FC<
     const id = targetCustomerId.trim();
     if (!canUseOperationalKycWorkspace || !CUSTOMER_UUID.test(id)) return;
     const gen = ++dossierGeneration.current;
-    setKycDossier(null);
+    // A refresh (for example, after a Tier 3 decision) must NOT unmount the dossier. Clearing it
+    // here remounted the Tier 3 panel and destroyed the server's answer — including an explicit
+    // refusal such as SELF_APPROVAL_FORBIDDEN — before staff could read the reason they are
+    // required to act on. The dossier is replaced only once the refreshed one has been verified.
     setConsentNotice(null);
     setConsentConfirmed(false);
     setKycDossierLoading(true);
@@ -538,7 +542,14 @@ const ComplianceWorkspace: React.FC<
     }
   };
 
-  const fetchForCustomer = async (requestedCustomerId = customerId, alsoLoadDossier = false) => {
+  const fetchForCustomer = async (
+    requestedCustomerId = customerId,
+    alsoLoadDossier = false,
+    // A refresh of the customer already on screen keeps the rendered dossier mounted. Clearing it
+    // remounted the Tier 3 panel and destroyed the server's answer — including an explicit refusal
+    // such as SELF_APPROVAL_FORBIDDEN — before staff could read the reason they must act on.
+    keepDossier = false,
+  ) => {
     const id = requestedCustomerId.trim();
     if (!id) {
       setError('Enter a customer UUID');
@@ -553,7 +564,7 @@ const ComplianceWorkspace: React.FC<
     setKyc(null);
     dossierGeneration.current += 1;
     setKycDossierLoading(false);
-    setKycDossier(null);
+    if (!keepDossier) setKycDossier(null);
     setKycDossierError('');
     setCases([]);
     setSelectedCase(null);
@@ -701,7 +712,9 @@ const ComplianceWorkspace: React.FC<
     } catch (err: any) {
       if (err?.status === 404) {
         setCaseTarget(null);
-        setCreateCaseErr('Customer is no longer available in your scope. Search for an authorized customer.');
+        setCreateCaseErr(
+          'Customer is no longer available in your scope. Search for an authorized customer.',
+        );
       } else setCreateCaseErr(err?.message || 'Failed to create compliance case.');
     } finally {
       setCreatingCase(false);
@@ -1284,9 +1297,9 @@ const ComplianceWorkspace: React.FC<
                   variant="primary"
                   onClick={() => {
                     if (!caseTarget && searched && !error) {
-                    setCaseTarget(contextualTarget(customerId.trim()));
-                  }
-                  setShowCreateCase((open) => !open);
+                      setCaseTarget(contextualTarget(customerId.trim()));
+                    }
+                    setShowCreateCase((open) => !open);
                     setCreateCaseErr('');
                     setCreateCaseMsg('');
                   }}
@@ -1848,6 +1861,19 @@ const ComplianceWorkspace: React.FC<
           >
             {kycDossierError}
           </div>
+        )}
+
+        {mode === 'kyc' && kycDossier && canUseOperationalKycWorkspace && (
+          <Tier3AddressReviewPanel
+            customerId={customerId}
+            canUseWorkspace={canUseOperationalKycWorkspace}
+            hasFunction={hasFn}
+            onUpgradeSettled={() => {
+              // Re-read the assessment the runtime would enforce, so the panel never reports a
+              // tier the server has not actually written.
+              void fetchForCustomer(customerId, true, true);
+            }}
+          />
         )}
 
         {mode === 'kyc' && kycDossier && canVerifyIdentity && (
@@ -2444,7 +2470,8 @@ const ComplianceWorkspace: React.FC<
           principalId={principal?.principalId}
           onCaseUpdated={syncUpdatedCase}
           onQueueChanged={() => {
-            if (liveWorkspace || queueCasesLoaded) void loadComplianceCaseQueue({ search: appliedCaseSearch.current });
+            if (liveWorkspace || queueCasesLoaded)
+              void loadComplianceCaseQueue({ search: appliedCaseSearch.current });
           }}
           onNavigateToCustomer={onNavigateToCustomer}
           onNavigateToSupport={onNavigateToSupport}

@@ -284,7 +284,11 @@ export class PrivilegedActionApprovalService {
           resourceType: registeredAction.resourceType,
           action: registeredAction.action,
           allowedPrincipalTypes: ['OPERATOR', 'SERVICE', 'PRIVILEGED'] as const,
-          requiredRoles: registeredAction.initiatingRoles,
+          // `initiatingRoles` are ALTERNATIVES (a maker holds one of them), while
+          // `requiredRoles` is evaluated all-of, so they are recorded as `requiredAnyRole`.
+          // Recording them as `requiredRoles` made every multi-role action impossible to request:
+          // a COMPLIANCE maker was refused because it did not also hold SUPER_ADMIN.
+          requiredAnyRole: registeredAction.initiatingRoles,
           requiredFunctions: registeredAction.initiatingFunctionCodes,
           minimumAssurance: registeredAction.minimumAssurance,
         }

@@ -47,10 +47,31 @@ import { KycProviderSecretEncryptionService } from './kyc-provider-secret-encryp
 import { KycWorkforceReviewController } from './kyc-workforce-review.controller';
 import { KycWorkforceReviewService } from './kyc-workforce-review.service';
 import { KycWorkforceVerificationService } from './kyc-workforce-verification.service';
+import { KycAddressVerificationService } from './kyc-address-verification.service';
+import { KycEvidenceLifetimePolicyService } from './kyc-evidence-lifetime.service';
+import { KycTier3UpgradeService } from './kyc-tier3-upgrade.service';
+import { KycAddressVerificationController } from './kyc-address-verification.controller';
+import { deterministicAddressSourceFromEnvironment } from './address-evidence-source';
+import type { DojahAddressAssuranceSource } from './dojah-assurance-kyc.provider';
+import { PrivilegedActionApprovalService } from '../authorization/privileged-action-approval.service';
 import { InstitutionWorkforceScopeService } from '../institution/institution-workforce-scope.service';
 import type { KycProvider } from './kyc.types';
 
 const KYC_PROVIDER_RUNTIME = 'KYC_PROVIDER_RUNTIME';
+
+/**
+ * The deterministic address connector, resolved once and only when a synthetic registry is named.
+ * Production never provides one (`deterministicAddressSourceFromEnvironment` refuses
+ * NODE_ENV=production), so the address capability stays dispatch-unready there and the governed
+ * route cannot select it.
+ */
+let addressConnector: { value?: DojahAddressAssuranceSource } | null = null;
+function deterministicAddressConnector() {
+  if (addressConnector === null) {
+    addressConnector = { value: deterministicAddressSourceFromEnvironment() };
+  }
+  return addressConnector.value;
+}
 const PREMBLY_TRANSPORT = 'PREMBLY_TRANSPORT';
 
 // Resolved once at startup: undefined in production and when no synthetic registry is configured.
@@ -87,6 +108,11 @@ function providerRuntimeFromConfig(
   });
   const contractsReviewed = config.get('KYC_PROVIDER_CONTRACTS_REVIEWED', { infer: true });
   const liveCallsReleased = config.get('KYC_PROVIDER_LIVE_CALLS_ENABLED', { infer: true });
+  // A deterministic address connector answers the address capability itself, so DOJAH is
+  // dispatch-ready without a provider credential — exactly the Prembly precedent below. It is gated
+  // by the capability entry in `readiness.capabilities` so it never enables BVN/NIN or enhanced
+  // diligence, which remain behind their own contract/launch/credential gates.
+  const hasDeterministicAddress = deterministicAddressConnector() !== undefined;
   const readyValues: Record<ProviderCode, boolean> = {
     MONNIFY:
       contractsReviewed &&
@@ -98,19 +124,23 @@ function providerRuntimeFromConfig(
       typeof monnifyOptions.secretKey === 'string' &&
       monnifyOptions.secretKey.length > 0,
     DOJAH:
-      contractsReviewed &&
-      liveCallsReleased &&
-      dojahOptions.enabled === true &&
-      typeof dojahOptions.environment === 'string' &&
-      typeof dojahOptions.secretKey === 'string' &&
-      dojahOptions.secretKey.length > 0 &&
-      typeof dojahOptions.appId === 'string' &&
-      dojahOptions.appId.length > 0,
+      hasDeterministicAddress ||
+      (contractsReviewed &&
+        liveCallsReleased &&
+        dojahOptions.enabled === true &&
+        typeof dojahOptions.environment === 'string' &&
+        typeof dojahOptions.secretKey === 'string' &&
+        dojahOptions.secretKey.length > 0 &&
+        typeof dojahOptions.appId === 'string' &&
+        dojahOptions.appId.length > 0),
     PREMBLY: false,
     SYNTHETIC: config.get('NODE_ENV', { infer: true }) === 'test',
   };
   const readiness: KycProviderRuntimeReadiness = {
     ...readyValues,
+    ...(hasDeterministicAddress
+      ? { DOJAH: true, capabilities: { DOJAH: { ADDRESS_VERIFICATION: true as const } } }
+      : {}),
     isReady: (provider) =>
       provider === 'PREMBLY'
         ? // A deterministic acceptance adapter answers verification calls itself, so it is ready
@@ -154,6 +184,7 @@ function providerRuntimeFromConfig(
     KycTierReviewController,
     PremblyCredentialController,
     KycWorkforceReviewController,
+    KycAddressVerificationController,
   ],
   providers: [
     CustomerFinancialEligibilityService,
@@ -224,6 +255,35 @@ function providerRuntimeFromConfig(
       ) => new KycTierPolicyService(db, auth, protectedAuthority),
     },
     { provide: KycTierEvidenceReader, useFactory: () => new KycTierEvidenceReader() },
+    {
+      provide: KycEvidenceLifetimePolicyService,
+      inject: [DataSource],
+      useFactory: (db: DataSource) => new KycEvidenceLifetimePolicyService(db),
+    },
+    {
+      provide: KycAddressVerificationService,
+      inject: [
+        DataSource,
+        KycProviderGovernanceService,
+        KycEvidenceLifetimePolicyService,
+        KycTierEvidenceReader,
+      ],
+      useFactory: (
+        db: DataSource,
+        governance: KycProviderGovernanceService,
+        lifetimes: KycEvidenceLifetimePolicyService,
+        reader: KycTierEvidenceReader,
+      ) =>
+        // Resolved at composition time: undefined in production and when no registry is named, so
+        // the address path degrades to unavailable rather than silently deterministic.
+        new KycAddressVerificationService(
+          db,
+          governance,
+          lifetimes,
+          deterministicAddressConnector(),
+          reader,
+        ),
+    },
     {
       provide: KYC_PROVIDER_RUNTIME,
       inject: [ConfigService, PremblyCredentialGovernanceService, PREMBLY_VERIFICATION_ADAPTER],
@@ -347,6 +407,21 @@ function providerRuntimeFromConfig(
         }),
     },
     {
+      provide: KycTier3UpgradeService,
+      inject: [
+        DataSource,
+        PrivilegedActionApprovalService,
+        KycTierTransitionService,
+        KycTierEvidenceReader,
+      ],
+      useFactory: (
+        db: DataSource,
+        approvals: PrivilegedActionApprovalService,
+        transitions: KycTierTransitionService,
+        reader: KycTierEvidenceReader,
+      ) => new KycTier3UpgradeService(db, approvals, transitions, reader),
+    },
+    {
       provide: KycWorkforceReviewService,
       inject: [
         DataSource,
@@ -355,6 +430,7 @@ function providerRuntimeFromConfig(
         KycProviderGovernanceService,
         PremblyCredentialGovernanceService,
         KycTierPolicyService,
+        KycEvidenceLifetimePolicyService,
         InstitutionWorkforceScopeService,
       ],
       useFactory: (
@@ -364,6 +440,7 @@ function providerRuntimeFromConfig(
         providerGovernance: KycProviderGovernanceService,
         premblyCredentials: PremblyCredentialGovernanceService,
         policies: KycTierPolicyService,
+        evidenceLifetimes: KycEvidenceLifetimePolicyService,
         institutionScope: InstitutionWorkforceScopeService,
       ) =>
         new KycWorkforceReviewService(
@@ -373,6 +450,7 @@ function providerRuntimeFromConfig(
           providerGovernance,
           premblyCredentials,
           policies,
+          evidenceLifetimes,
           institutionScope,
         ),
     },
@@ -433,6 +511,9 @@ function providerRuntimeFromConfig(
     KycWorkforceReviewService,
     CustomerEffectiveConfigurationService,
     KycWorkforceVerificationService,
+    KycAddressVerificationService,
+    KycEvidenceLifetimePolicyService,
+    KycTier3UpgradeService,
   ],
 })
 export class KycTierModule {}

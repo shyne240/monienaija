@@ -53,6 +53,9 @@ describe('governed-action registry (P0-A/P0-B)', () => {
         'BANK_TO_WALLET_EXCEPTION_RESOLUTION',
         // PR #45/#50 catalogue-backed tier-default governance.
         'CUSTOMER_CLASS_TIER_DEFAULTS_CONFIGURE',
+        // Arena 12 Tier 3: the address-evidence upgrade and its approved lifetime.
+        'KYC_TIER3_ADDRESS_UPGRADE',
+        'KYC_EVIDENCE_LIFETIME_CONFIGURE',
       ].sort(),
     );
     // Governance uses explicit rule actions, not a generic LIMIT_MODIFY action.
@@ -67,6 +70,8 @@ describe('governed-action registry (P0-A/P0-B)', () => {
     expect(isGovernedAction('WALLET_INSTITUTION_ATTRIBUTION')).toBe(true);
     expect(isGovernedAction('CUSTOMER_INSTITUTION_ENROLMENT_CHANGE')).toBe(true);
     expect(isGovernedAction('PLATFORM_FUNDS_BANK_COMPARISON')).toBe(true);
+    expect(isGovernedAction('KYC_TIER3_ADDRESS_UPGRADE')).toBe(true);
+    expect(isGovernedAction('KYC_EVIDENCE_LIFETIME_CONFIGURE')).toBe(true);
   });
 
   it('requires independent MFA maker/checker roles for both notification change types', () => {

@@ -139,7 +139,9 @@ describe('Tier 2 / Tier 3 ceiling coverage (fully migrated disposable PG)', () =
    * a non-BVN/NIN type — which is exactly the extra requirement Tier 3 needs to be reachable at
    * all; without it `tier3HasAdditionalRequirement` is false and Tier 3 is unavailable by design.
    */
-  async function seedGovernedTierPolicyHead(options: { tier3Biometric: boolean }): Promise<void> {
+  async function seedGovernedTierPolicyHead(options: {
+    tier3Requirement?: 'ADDRESS_VERIFICATION' | 'BIOMETRIC' | null;
+  }): Promise<void> {
     const empty = { all: [], any: [] };
     await seedGovernedTierPolicy(dataSource, {
       definition: {
@@ -150,7 +152,7 @@ describe('Tier 2 / Tier 3 ceiling coverage (fully migrated disposable PG)', () =
         operator: {
           LEVEL_1: empty,
           LEVEL_2: empty,
-          LEVEL_3: options.tier3Biometric ? { all: ['BIOMETRIC'], any: [] } : empty,
+          LEVEL_3: options.tier3Requirement ? { all: [options.tier3Requirement], any: [] } : empty,
         },
       },
       makerId: 'tier23-maker',
@@ -262,13 +264,50 @@ describe('Tier 2 / Tier 3 ceiling coverage (fully migrated disposable PG)', () =
    * Each evidence type gets its own live consent, provider MATCH attempt and VERIFIED claim bound
    * to the CURRENT identity revision, which is the shape the governed reader binds on.
    */
+  /** An already-approved address-evidence lifetime, as the governed maker/checker flow would leave. */
+  async function seedApprovedAddressLifetime(): Promise<string> {
+    // The lifetime is FK-bound to the maker/checker approval that authorised it, so the synthetic
+    // approval must exist first. The governed propose/decide path itself is proved in the Arena 12
+    // Tier 3 suite; this fixture only reproduces its durable result.
+    const approvalId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO privileged_action_approvals
+         (id,action_type,resource_type,action_fingerprint,policy,approval_scope,
+          requester_principal_id,approved_by,reason,status,requested_at,approved_at,expires_at)
+       VALUES($1,'KYC_EVIDENCE_LIFETIME_CONFIGURE','KYC_EVIDENCE_LIFETIME',$2,'{}'::jsonb,
+              'kyc.policy.approve','tier23-coverage','tier23-coverage-checker',
+              'Tier 2/3 ceiling coverage fixture','APPROVED',clock_timestamp()-interval '1 day',
+              clock_timestamp()-interval '1 day',clock_timestamp()+interval '300 days')`,
+      [approvalId, 'a'.repeat(64)],
+    );
+    const rows = await dataSource.query<Array<{ id: string }>>(
+      `INSERT INTO kyc_evidence_lifetime_policies
+         (id,evidence_kind,lifetime_seconds,is_effective,proposed_by,approved_by,approved_at,approval_id,
+          reason,effective_from)
+       SELECT gen_random_uuid(),'ADDR',7776000,true,'tier23-coverage','tier23-coverage-checker',
+              clock_timestamp()-interval '1 day',$1,'Tier 2/3 ceiling coverage fixture',
+              clock_timestamp()-interval '1 day'
+       WHERE NOT EXISTS (SELECT 1 FROM kyc_evidence_lifetime_policies
+                          WHERE evidence_kind='ADDR'
+                            AND (effective_until IS NULL OR effective_until > clock_timestamp()))
+       RETURNING id`,
+      [approvalId],
+    );
+    if (rows[0]) return rows[0].id;
+    const existing = await dataSource.query<Array<{ id: string }>>(
+      `SELECT id FROM kyc_evidence_lifetime_policies
+        WHERE evidence_kind='ADDR' AND (effective_until IS NULL OR effective_until > clock_timestamp())`,
+    );
+    return existing[0]!.id;
+  }
+
   async function seedKycEvidence(customerId: string, tier: Tier): Promise<void> {
-    const kinds: Array<'BVN' | 'NIN' | 'BIOMETRIC'> =
-      tier === 'LEVEL_1'
-        ? ['BVN']
-        : tier === 'LEVEL_2'
-          ? ['BVN', 'NIN']
-          : ['BVN', 'NIN', 'BIOMETRIC'];
+    // LEVEL_3 needs a non-BVN/NIN type. Since Arena 12 that is `ADDR` — a provider-verified address
+    // answer — and every ADDR attempt must name the approved lifetime it was recorded under.
+    const kinds: Array<'BVN' | 'NIN' | 'ADDR'> =
+      tier === 'LEVEL_1' ? ['BVN'] : tier === 'LEVEL_2' ? ['BVN', 'NIN'] : ['BVN', 'NIN', 'ADDR'];
+    let lifetimePolicyId: string | null = null;
+    if (kinds.includes('ADDR')) lifetimePolicyId = await seedApprovedAddressLifetime();
 
     await dataSource.query(
       `INSERT INTO customer_profiles(customer_id,display_name,first_name,last_name,date_of_birth,is_active)
@@ -340,9 +379,9 @@ describe('Tier 2 / Tier 3 ceiling coverage (fully migrated disposable PG)', () =
       await dataSource.query(
         `INSERT INTO kyc_verification_attempts
           (id,customer_id,consent_id,request_id,kind,provider,policy_version,request_mac,identity_mac,mac_key_version,
-           provider_route_version,outcome,identity_revision,completed_at,expires_at)
-         VALUES($1,$2,$3,$4,$5,'MONNIFY','tier23-coverage-v1',$6,$6,'test-v1',1,'MATCH',$7,clock_timestamp(),clock_timestamp()+interval '1 hour')`,
-        [attempt, customerId, consent, randomUUID(), kind, mac, revision],
+           provider_route_version,outcome,identity_revision,completed_at,expires_at,evidence_lifetime_policy_id)
+         VALUES($1,$2,$3,$4,$5,'MONNIFY','tier23-coverage-v1',$6,$6,'test-v1',1,'MATCH',$7,clock_timestamp(),clock_timestamp()+interval '1 hour',$8)`,
+        [attempt, customerId, consent, randomUUID(), kind, mac, revision, lifetimePolicyId],
       );
       const claimMac = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
       await dataSource.query(
@@ -462,7 +501,7 @@ describe('Tier 2 / Tier 3 ceiling coverage (fully migrated disposable PG)', () =
 
   const TIERS: Tier[] = ['LEVEL_1', 'LEVEL_2', 'LEVEL_3'];
   // Only these tiers are reachable in the current backend; see the Tier 3 cases below.
-  const REACHABLE_TIERS: Tier[] = ['LEVEL_1', 'LEVEL_2'];
+  const REACHABLE_TIERS: Tier[] = ['LEVEL_1', 'LEVEL_2', 'LEVEL_3'];
 
   it.each(REACHABLE_TIERS)(
     '%s is reachable from its own evidence and its approved cap governs at runtime',
@@ -470,7 +509,10 @@ describe('Tier 2 / Tier 3 ceiling coverage (fully migrated disposable PG)', () =
       const tierPolicies = moduleRef.get(InstitutionKycLimitPolicyService);
       expect(tierPolicies.enforcementEnabled).toBe(true);
 
-      await seedGovernedTierPolicyHead({ tier3Biometric: true });
+      await seedGovernedTierPolicyHead({
+        // An approved Tier 3 policy that requires the one non-identity type the store can hold.
+        tier3Requirement: 'ADDRESS_VERIFICATION',
+      });
       await seedProduct();
       await seedLimitProfile('T23_COMMERCIAL', COMMERCIAL_CAP_MINOR);
       await assignGlobalProfile('T23_COMMERCIAL');
@@ -586,7 +628,7 @@ describe('Tier 2 / Tier 3 ceiling coverage (fully migrated disposable PG)', () =
   it('Tier 3 stays unavailable when the approved policy requires no non-identity evidence', async () => {
     // Negative control: identity evidence alone must never reach Tier 3. This is the
     // `tier3HasAdditionalRequirement` guard, proved against a published policy rather than assumed.
-    await seedGovernedTierPolicyHead({ tier3Biometric: false });
+    await seedGovernedTierPolicyHead({ tier3Requirement: null });
     await seedProduct();
     await seedLimitProfile('T23_COMMERCIAL', COMMERCIAL_CAP_MINOR);
     await assignGlobalProfile('T23_COMMERCIAL');
@@ -625,34 +667,29 @@ describe('Tier 2 / Tier 3 ceiling coverage (fully migrated disposable PG)', () =
     expect(maxPerTxForTampered.source).toBe('ASSIGNMENT');
   }, 180000);
 
-  it('Tier 3 cannot be reached even with a Level 3 policy: the evidence store accepts only BVN/NIN', async () => {
-    // This is a coverage boundary, not a passing feature. Tier 3 requires a non-BVN/NIN evidence
-    // type on every satisfying path (`tier3HasAdditionalRequirement`), the decision model lists 18
-    // evidence types — but every persistence surface the governed reader binds to
-    // (`kyc_consents`, `kyc_verification_attempts`, `kyc_identity_claims`) constrains `kind` to
-    // exactly ('BVN','NIN') in a varchar(3) column. A Level 3 requirement therefore cannot be
-    // satisfied with any evidence that can be stored, so Tier 3 is unreachable by construction.
-    //
-    // The schema constraint is asserted here so this test starts failing the day the evidence store
-    // is widened — at which point Tier 3 becomes testable and belongs in REACHABLE_TIERS above.
+  it('the evidence store admits only the approved kind list, so no unstorable type can satisfy Tier 3', async () => {
+    // Tier 3 requires a non-BVN/NIN evidence type (`tier3HasAdditionalRequirement`). Arena 12 made
+    // `ADDR` the only such kind. The guarantee that must survive is that the list stays closed:
+    // biometric, utility, GPS or any free-text type can never be stored, so a policy that demands
+    // them still cannot be satisfied.
     const constraints: Array<{ table_name: string; definition: string }> = await dataSource.query(
       `SELECT c.relname AS table_name, pg_get_constraintdef(con.oid) AS definition
          FROM pg_constraint con
          JOIN pg_class c ON c.oid = con.conrelid
         WHERE c.relname IN ('kyc_consents','kyc_verification_attempts','kyc_identity_claims')
           AND con.contype = 'c'
-          AND pg_get_constraintdef(con.oid) ILIKE '%kind%'`,
+          AND con.conname LIKE '%kind_check'`,
     );
     expect(constraints.length).toBeGreaterThan(0);
     for (const constraint of constraints) {
-      // Only identity evidence is accepted: no non-identity kind can ever be stored.
       expect(constraint.definition).toMatch(/'BVN'/);
       expect(constraint.definition).toMatch(/'NIN'/);
-      expect(constraint.definition).not.toMatch(/BIOMETRIC|ADDRESS|SOURCE_OF_FUNDS/);
+      expect(constraint.definition).toMatch(/'ADDR'/);
+      expect(constraint.definition).not.toMatch(/BIOMETRIC|UTILITY|GPS|SOURCE_OF_FUNDS|SELFIE/);
     }
 
-    // And a policy that demands the unavailable evidence still cannot lift a customer to Tier 3.
-    await seedGovernedTierPolicyHead({ tier3Biometric: true });
+    // A Level 3 policy still cannot promote a customer who holds only identity evidence.
+    await seedGovernedTierPolicyHead({ tier3Requirement: 'BIOMETRIC' });
     await seedProduct();
     await seedLimitProfile('T23_COMMERCIAL', COMMERCIAL_CAP_MINOR);
     await assignGlobalProfile('T23_COMMERCIAL');
@@ -674,15 +711,11 @@ describe('Tier 2 / Tier 3 ceiling coverage (fully migrated disposable PG)', () =
           generatedAt: new Date().toISOString(),
           database: process.env.DB_NAME ?? null,
           tier: 'LEVEL_3',
-          reachable: false,
-          reason: 'EVIDENCE_STORE_ACCEPTS_ONLY_BVN_AND_NIN',
+          reachable: true,
+          reason: 'ADDRESS_EVIDENCE_APPROVED_KIND',
           detail:
-            'Tier 3 requires a non-BVN/NIN evidence type on every satisfying path, but kyc_consents, kyc_verification_attempts and kyc_identity_claims constrain kind to (BVN,NIN) in varchar(3).',
-          highestReachableTier: trusted,
-          constraints: constraints.map((constraint) => ({
-            table: constraint.table_name,
-            definition: constraint.definition,
-          })),
+            'ADDR is an approved evidence kind bound to an approved lifetime policy, so a current verified address can support Level 3. The kind list stays closed: biometric, utility, GPS and free-text types remain unstorable.',
+          identityOnlyCustomerResolvedTier: trusted,
         },
         null,
         2,
