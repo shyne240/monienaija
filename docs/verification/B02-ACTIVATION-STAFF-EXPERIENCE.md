@@ -341,3 +341,55 @@ a hard-coded wallet sentence.
 The **"Unresolved class"** card beside **"STANDARD — Standard (TIER_DEFAULT)"** contradicts itself
 the same way, but it belongs to the class-assignment surface, not B02. See
 `docs/verification/B02-FOLLOW-UP-UNRESOLVED-CLASS.md`.
+
+## 10. Final combined-build review (integration tip `7026f01d`, includes #69)
+
+Final review of head `a637fe75` against the integration branch as it stands, built and tested in an
+isolated checkout rather than the working tree.
+
+- **Head reviewed:** `a637fe75a7b6a98fc427a290f6c9103f1a5a860c`
+- **Base:** integration tip `7026f01de4e3e28d87a14198d1292e932adc3818` (was `b752d922` when §7 ran;
+  #69 landed since)
+- **Combined merge:** `9f72f80d`, **tree `ff41c9e6a33c6f424e47b5478576d24ffb5a6270`** — conflict-free.
+  #69 rewrites `ComplianceScreen.tsx` and `Tier3AddressReviewPanel.tsx`, i.e. the KYC surface this
+  branch hands off into, but it touches no B02 file.
+- **Database:** fresh `monienaija_b02_final_disposable`, **181 migrations**, head
+  `KycAddressEvidenceAndLifetime1785753601000`. Backend build + both `tsc --noEmit` clean.
+
+### Results
+
+- **`B02 BROWSER ACCEPTANCE PASSED — 8 checks`** on the combined tree: unverified-phone refusal,
+  Tier 1 and Tier 2 activation, hard refresh and fresh authorized session, and the row-level
+  no-credential proof. The visible summary on both tiers reads
+  `Staff activation complete. The customer still needs to set up their wallet.` with
+  `0 outstanding staff steps · 1 outstanding customer step`.
+- **`PASS Customer 360 → KYC review handoff`** — the same customer is preselected, the back-link is
+  present, and all eight KYC reads answer `200` against the post-#69 panel, including the two
+  address-verification endpoints.
+
+### Visible change versus the reviewed walkthrough
+
+Exactly one screen changed: **`14` (the KYC handoff)**. #69 rewrote the Tier 3 address-evidence
+section, which now reads with its own headings and actions — `Address provider route: Unavailable —
+no active address verification provider`, `Approved evidence lifetime: NOT APPROVED — new checks
+blocked`, and the "a Compliance approver (not the submitter)" note with an `Audit details` toggle.
+The customer remains scoped (`Customer UUID` prefilled, 8 scoped reads) and the handoff still works.
+
+Screens `05`–`13` are **visibly unchanged**: the text fields captured for every answer, badge,
+readiness line and count comparison are byte-identical to the `a637fe75` run. Their PNG bytes differ
+only because the fixtures allocate fresh UUIDs and timestamps per database, which appear in the
+records on screen. No new screenshots were uploaded for them, per instruction.
+
+### Still tracked separately
+
+The **"Unresolved class"** versus **"STANDARD — Standard (TIER_DEFAULT)"** discrepancy is unchanged
+and remains out of scope here — see `docs/verification/B02-FOLLOW-UP-UNRESOLVED-CLASS.md`. No file
+touched by this branch relates to class assignment.
+
+### Harness notes (no product impact)
+
+- The isolated checkout needed `.env` copied in and the root + `apps/admin-web` `node_modules` linked
+  before migrations/build would run; a worktree does not inherit either.
+- `revert` of the generated `fixture.json` after seeding points the driver at the _previous_
+  database's customer IDs. The fixture is idempotent by `reference`, so re-seeding rewrites the file
+  with the correct IDs — which is what the final run used.
