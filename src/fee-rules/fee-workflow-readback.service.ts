@@ -107,6 +107,78 @@ export class FeeWorkflowReadbackService {
     );
   }
 
+  /** Read-only card projection. The server chooses the action/status; names come only from
+   * the redacted, checker-visible page. The list never returns saved-rule IDs or payloads. */
+  async appliedPage(
+    p: AuthorizationPrincipal,
+    { offset, limit, institutionId }: { offset?: number; limit?: number; institutionId?: string },
+  ) {
+    const { items, total } = await this.approvals.listApprovals({
+      principal: p,
+      status: PrivilegedActionApprovalStatus.CONSUMED,
+      actionType: 'FEE_RULE_CREATE',
+      resourceType: 'FEE_RULE',
+      offset,
+      limit,
+      institutionId,
+    });
+    const details = items.map(
+      (a) => a.policy.requestDetails as (Targets & { effectiveFrom?: string }) | undefined,
+    );
+    const names = await this.names(
+      p,
+      details.map((d) => d ?? {}),
+    );
+    const defaults = await this.appliedStartDates(
+      p,
+      items
+        .filter((_, i) => details[i]?.productCode && !details[i]?.effectiveFrom)
+        .map((a) => a.id),
+    );
+    return {
+      total,
+      items: items.map(({ id, version, reason, consumedAt }, i) => {
+        const d = details[i];
+        return {
+          id,
+          version,
+          reason,
+          consumedAt,
+          terms: d?.productCode
+            ? {
+                product: names[i]?.product ?? null,
+                customerClass: names[i]?.customerClass ?? null,
+                allCustomerClasses: d.customerClassCode == null,
+                institution: names[i]?.institution ?? null,
+                allInstitutions: d.institutionId == null,
+                effectiveFrom: d.effectiveFrom ?? defaults.get(id) ?? null,
+              }
+            : null,
+        };
+      }),
+    };
+  }
+
+  // API-created proposals may leave the start to the registry clock. Submitted/applied times
+  // aren't that clock. Only a unique creation result and a currently readable rule can supply it.
+  private async appliedStartDates(p: AuthorizationPrincipal, ids: string[]) {
+    const dates = new Map<string, Date>();
+    if (!ids.length || !p.scopes.includes('fee_rule.view')) return dates;
+    const rows = await this.db.query<{ proposal: string; start: Date }[]>(
+      `SELECT m.proposal, r.effective_from AS start FROM (
+         SELECT correlation_id AS proposal, entity_id, count(*) OVER (PARTITION BY correlation_id) AS matches
+         FROM audit_events WHERE entity_type='FEE_RULE' AND action=$1 AND correlation_id=ANY($2::text[])
+           AND new_values->>'approvalId'=correlation_id
+       ) m JOIN fee_rules r ON r.id=m.entity_id
+       WHERE m.matches=1 AND r.deleted_at IS NULL AND ($3 OR r.institution_id IS NULL OR EXISTS (
+         SELECT 1 FROM workforce_institution_assignments s WHERE s.principal_id=$4
+           AND s.institution_id=r.institution_id AND s.status='ACTIVE'))`,
+      [RESULT, ids, this.scope.hasPlatformAuthority(p), p.principalId],
+    );
+    for (const { proposal, start } of rows) dates.set(proposal, start);
+    return dates;
+  }
+
   async proposal(p: AuthorizationPrincipal, approvalId: string): Promise<FeeProposalPresentation> {
     const approval = await this.approvals.getVisibleApproval(approvalId, p);
     const details = approval?.policy.requestDetails as Targets | undefined;

@@ -72,7 +72,36 @@ async function negativeControlRole(client, from, to) {
   );
   if (q.rowCount !== 1) throw Error('Refused fixture role handoff');
 }
-module.exports = { email, connect, hiddenClass, negativeControlRole };
+// Negative control on this harness's disposable cluster only. A stock controller normally has
+// platform reach, so revoking an assignment alone would not test the scoped-reader boundary.
+async function withAssignedChecker(client, checker, institution, verify) {
+  const grant = await client.query(
+    `UPDATE authorization_role_functions f SET is_active=false FROM authorization_roles r
+     WHERE r.id=f.role_id AND r.role_key='FINANCE_CONTROLLER' AND f.function_code='institution.attribution.view'
+       AND f.is_active RETURNING f.id`,
+  );
+  if (grant.rowCount !== 1) throw Error('Expected the seeded controller platform function');
+  try {
+    const assignment = await client.query(
+      `INSERT INTO workforce_institution_assignments(principal_id,institution_id,granted_by)
+       VALUES ($1,$2,'synthetic-applied-card-check') RETURNING id`,
+      [checker, institution],
+    );
+    await verify(async () => {
+      const revoked = await client.query(
+        `UPDATE workforce_institution_assignments SET status='REVOKED', revoked_at=now(),revoked_by='fixture'
+         WHERE id=$1 AND granted_by='synthetic-applied-card-check' AND status='ACTIVE'`,
+        [assignment.rows[0].id],
+      );
+      if (revoked.rowCount !== 1) throw Error('Expected to revoke exactly the fixture assignment');
+    });
+  } finally {
+    await client.query('UPDATE authorization_role_functions SET is_active=true WHERE id=$1', [
+      grant.rows[0].id,
+    ]);
+  }
+}
+module.exports = { email, connect, hiddenClass, negativeControlRole, withAssignedChecker };
 if (require.main === module)
   seed().catch((e) => {
     console.error(e.message);

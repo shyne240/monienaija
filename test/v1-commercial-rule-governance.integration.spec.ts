@@ -291,6 +291,121 @@ describe('P0-A commercial rule maker-checker governance — real PostgreSQL + re
       });
     });
 
+    it('pages authorized applied-card labels, not result IDs, and reads default starts only from an exact application', async () => {
+      const maker = await provisionRole('FINANCE_PREPARER'),
+        checker = await provisionRole('FINANCE_CONTROLLER');
+      const api = request(app.getHttpServer());
+      const inst = randomUUID();
+      await dataSource.query(
+        `INSERT INTO financial_institutions(id,reference,code,legal_name,display_name,institution_type,created_by) VALUES ($1,'CARD-REF','CARD_CODE','Card Legal','Card Institution','PSP','test')`,
+        [inst],
+      );
+      await dataSource.query(
+        `INSERT INTO workforce_institution_assignments(principal_id,institution_id,granted_by) VALUES ($1,$2,'test')`,
+        [maker.principalId, inst],
+      );
+      const create = async (body: Record<string, unknown>) => {
+        const proposed = await api.post(FEE_PATH).set(auth(maker.token)).send(body).expect(201);
+        const id = String(proposed.body.approvalId);
+        await api
+          .post(`${APPROVE_PATH}/${id}/approve`)
+          .set(auth(checker.token))
+          .send({ expectedVersion: 1 })
+          .expect(201);
+        const rule = await api
+          .post(`${FEE_PATH}/changes/${id}/execute-create`)
+          .set(auth(checker.token))
+          .send(body)
+          .expect(201);
+        return { id, rule: rule.body as { id: string; effectiveFrom: string } };
+      };
+      const { effectiveFrom, ...defaultStart } = feeCreateBody('Same reason');
+      const global = await create(defaultStart);
+      const scoped = await create({
+        ...defaultStart,
+        effectiveFrom,
+        customerClassCode: target.code,
+        institutionId: inst,
+      });
+      const path = `${FEE_PATH}/changes/applied`;
+      const page = () => api.get(path).set(auth(checker.token));
+      await api.get(path).expect(401);
+      await api.get(path).set(auth(maker.token)).expect(200, { total: 0, items: [] });
+      await page().query({ limit: 0 }).expect(400);
+      const result = await page().expect(200).expect('Cache-Control', 'private, no-store');
+      expect(result.body).toMatchObject({
+        total: 2,
+        items: [
+          {
+            id: scoped.id,
+            terms: {
+              product: 'Wallet Transfer',
+              customerClass: target.name,
+              allCustomerClasses: false,
+              institution: 'Card Institution',
+              allInstitutions: false,
+              effectiveFrom,
+            },
+          },
+          {
+            id: global.id,
+            terms: {
+              product: 'Wallet Transfer',
+              customerClass: null,
+              allCustomerClasses: true,
+              institution: null,
+              allInstitutions: true,
+              effectiveFrom: global.rule.effectiveFrom,
+            },
+          },
+        ],
+      });
+      for (const hidden of [
+        scoped.rule.id,
+        global.rule.id,
+        inst,
+        'WALLET_TRANSFER',
+        target.code,
+        'requestDetails',
+        'actionFingerprint',
+      ])
+        expect(JSON.stringify(result.body)).not.toContain(hidden);
+      const store = dataSource.getRepository(PrivilegedActionApproval);
+      const legacy = await store.save({
+        ...(await store.findOneByOrFail({ id: global.id })),
+        id: randomUUID(),
+      });
+      const legacyPage = await page().expect(200);
+      expect(
+        (legacyPage.body.items as { id: string; terms: { effectiveFrom: string | null } }[]).find(
+          (r) => r.id === legacy.id,
+        )?.terms.effectiveFrom,
+      ).toBeNull();
+
+      // A reader with checker authority but without the platform override must not learn the
+      // scoped fee from totals, technical filters, or the previously visible approval bookmark.
+      await dataSource.query(
+        `UPDATE authorization_role_functions f SET is_active=false FROM authorization_roles r WHERE f.role_id=r.id AND r.role_key='FINANCE_CONTROLLER' AND f.function_code='institution.attribution.view'`,
+      );
+      try {
+        const first = await page().query({ limit: 1, offset: 0 }).expect(200);
+        expect(first.body.total).toBe(2);
+        expect(first.body.items).toHaveLength(1);
+        expect(first.body.items[0].id).not.toBe(scoped.id);
+        await page().query({ institutionId: inst }).expect(200, { total: 0, items: [] });
+        await api.get(`${APPROVE_PATH}/${scoped.id}`).set(auth(checker.token)).expect(404);
+        await api
+          .get(`${FEE_PATH}/changes/${scoped.id}/presentation`)
+          .set(auth(checker.token))
+          .expect(404);
+        await api.get(`${FEE_PATH}/${scoped.rule.id}`).set(auth(checker.token)).expect(404);
+      } finally {
+        await dataSource.query(
+          `UPDATE authorization_role_functions f SET is_active=true FROM authorization_roles r WHERE f.role_id=r.id AND r.role_key='FINANCE_CONTROLLER' AND f.function_code='institution.attribution.view'`,
+        );
+      }
+    });
+
     it('rechecks institution reach on lookup and submission and applies only a scope-checked proposal', async () => {
       const maker = await provisionRole('FINANCE_PREPARER'),
         checker = await provisionRole('FINANCE_CONTROLLER');

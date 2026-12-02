@@ -5,6 +5,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 
 import { redactRecord } from '../common/sensitive-data-redaction';
+import { InstitutionWorkforceScopeService } from '../institution/institution-workforce-scope.service';
 import { AuditService } from '../operations/audit.service';
 import { SecurityEventHistory } from '../customer-authentication/security-event-history.entity';
 import { SecurityEventType } from '../customer-authentication/customer-authentication.enums';
@@ -173,6 +174,23 @@ export class PrivilegedActionApprovalService {
           )
         )`,
         { registeredActions, principalRoles },
+      );
+    }
+
+    // A consumed fee's proposal card and its bookmark must lose visibility together. Apply
+    // institution reach before pagination/count, including on the generic single-approval read.
+    if (!principal.scopes.includes(InstitutionWorkforceScopeService.PLATFORM_FUNCTION)) {
+      qb.andWhere(
+        `(approval.actionType <> 'FEE_RULE_CREATE' OR approval.status <> 'CONSUMED' OR (
+          jsonb_typeof(approval.policy -> 'requestDetails') = 'object' AND (
+            approval.policy -> 'requestDetails' ->> 'institutionId' IS NULL OR EXISTS (
+              SELECT 1 FROM workforce_institution_assignments s
+              WHERE s.principal_id = :feeReader AND s.status = 'ACTIVE'
+                AND s.institution_id::text = lower(approval.policy -> 'requestDetails' ->> 'institutionId')
+            )
+          )
+        ))`,
+        { feeReader: principal.principalId },
       );
     }
 

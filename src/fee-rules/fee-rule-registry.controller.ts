@@ -15,6 +15,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 
+import { ListPrivilegedApprovalsDto } from '../authorization/dto/list-privileged-approvals.dto';
 import { AuthorizationService } from '../authorization/authorization.service';
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
 import {
@@ -132,6 +133,13 @@ export class FeeRuleRegistryController {
     @Query('q') q?: string,
   ) {
     return this.targets.list(req.authorizationPrincipal, institutionId, q);
+  }
+
+  @Get('fee-rules/changes/applied')
+  @Header('Cache-Control', 'private, no-store')
+  appliedProposals(@Req() req: AuthenticatedRequest, @Query() query: ListPrivilegedApprovalsDto) {
+    this.requireWorkforce(req);
+    return this.readback.appliedPage(req.authorizationPrincipal!, query);
   }
 
   @Get('fee-rules/changes/:approvalId/presentation')
