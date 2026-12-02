@@ -69,3 +69,23 @@
   flex-wrap: wrap;
   margin-top: 16px;
 }
+
+.fee-technical {
+  margin: 12px 0 4px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.fee-technical summary {
+  cursor: pointer;
+  color: #365a48;
+}
+.fee-technical[open] summary {
+  margin-bottom: 8px;
+}
+.fee-history-nav {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}

@@ -119,6 +119,33 @@ export class FeeProposalTargetsService {
     }
   }
 
+  /** A saved-rule read refusal must not be bypassable by submitting a PATCH for that same ID. */
+  async guardSavedTarget(
+    p: AuthorizationPrincipal | undefined,
+    id: string | null,
+    manager: EntityManager,
+    requester?: string,
+  ) {
+    if (!id || !UUID.test(id)) throw new BadRequestException('Invalid fee rule reference');
+    const [row] = await manager.query<{ institution_id: string | null }[]>(
+      `SELECT institution_id FROM fee_rules WHERE id=$1 AND deleted_at IS NULL`,
+      [id],
+    );
+    if (!row) throw new NotFoundException('Fee rule not found');
+    if (!row.institution_id) return;
+    try {
+      await this.scope.assertCanAccessInstitution(p, row.institution_id, manager);
+      if (requester) {
+        const maker = await this.workforce.currentScopeSubject(requester);
+        if (!maker) throw new NotFoundException('Fee rule not found');
+        await this.scope.assertCanAccessInstitution(maker, row.institution_id, manager);
+      }
+    } catch (err) {
+      if (err instanceof NotFoundException) throw new NotFoundException('Fee rule not found');
+      throw err;
+    }
+  }
+
   async recheck(
     executor: AuthorizationPrincipal | undefined,
     body: Target,

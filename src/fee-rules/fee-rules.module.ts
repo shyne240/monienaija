@@ -5,6 +5,7 @@ import { AuthorizationModule } from '../authorization/authorization.module';
 import { InstitutionModule } from '../institution/institution.module';
 import { OperationsModule } from '../operations/operations.module';
 
+import { FeeWorkflowReadbackService } from './fee-workflow-readback.service';
 import { FeeProposalTargetsService } from './fee-proposal-targets.service';
 import { FeeRuleCalculatorService } from './fee-rule-calculator.service';
 import { FeeRuleDefinition } from './fee-rule.entity';
@@ -32,6 +33,7 @@ import { FeeRuleResolverService } from './fee-rule-resolver.service';
   ],
   controllers: [FeeRuleRegistryController, FeeRuleResolverController],
   providers: [
+    FeeWorkflowReadbackService,
     FeeProposalTargetsService,
     FeeRuleRegistryService,
     FeeRuleResolverService,

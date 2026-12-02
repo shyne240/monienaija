@@ -15,9 +15,8 @@ export function FeeReferenceBoundary({ children }: { children: React.ReactNode }
     window.addEventListener('hashchange', changed);
     return () => window.removeEventListener('hashchange', changed);
   }, []);
-  const [ref, query] = hash.split('?');
+  const [ref] = hash.split('?');
   const match = /^#fee\/(proposal|rule)\/([^/]+)$/.exec(ref);
-  const proposal = new URLSearchParams(query).get('proposal');
   if (!match || !RULE_ID.test(match[2])) return <>{children}</>;
   const rule = match[1] === 'rule';
   const allowed =
@@ -36,9 +35,7 @@ export function FeeReferenceBoundary({ children }: { children: React.ReactNode }
     <main className="fee-ref-page">
       <p className="commercial-kicker">PRODUCTS &amp; PRICING · REFERENCE</p>
       <h1>{match[1] === 'rule' ? 'Saved fee rule' : 'Fee proposal'}</h1>
-      <p className="fee-reference">
-        Reference: <code>{match[2]}</code>
-      </p>
+
       {allowed ? (
         match[1] === 'rule' ? (
           <ReadRule key={contextKey} id={match[2]} />
@@ -57,11 +54,6 @@ export function FeeReferenceBoundary({ children }: { children: React.ReactNode }
           {match[1] === 'rule'
             ? 'Fee rule read access is required.'
             : 'This reference is for an authorized independent checker. The maker receipt does not give checker access.'}
-        </p>
-      )}
-      {allowed && match[1] === 'rule' && proposal && RULE_ID.test(proposal) && (
-        <p>
-          <a href={feeRef('proposal', proposal)}>Open proposal reference</a>
         </p>
       )}
       <a href="#">Return to the console</a>
@@ -92,8 +84,20 @@ function ReadRule({ id }: { id: string }) {
   if (!data) return <p role={error ? 'alert' : 'status'}>{error || 'Reading saved record…'}</p>;
   return (
     <section aria-label="Authoritative fee reference">
+      {data.createdByProposal === true && <p className="commercial-kicker">Create fee rule</p>}
       <h2>Rule version {String(data.version)}</h2>
       <FeeTerms terms={data} />
+      {typeof data.creationProposalId === 'string' && RULE_ID.test(data.creationProposalId) ? (
+        <p>
+          <a href={feeRef('proposal', data.creationProposalId)}>Open proposal reference</a>
+        </p>
+      ) : data.createdByProposal === true ? (
+        <p>Only an authorized checker can open the original proposal.</p>
+      ) : null}
+      <details className="fee-technical">
+        <summary>Rule reference</summary>
+        <code>{id}</code>
+      </details>
     </section>
   );
 }

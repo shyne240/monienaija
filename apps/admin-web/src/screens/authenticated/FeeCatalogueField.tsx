@@ -39,7 +39,7 @@ async function choices(field: FeeLookup, active: () => boolean): Promise<Option[
       const name = field === 'institutionId' ? r.displayName || r.legalName : r.name;
       if (typeof value !== 'string' || !value || typeof name !== 'string' || !name)
         throw new Error('Incomplete catalogue entry.');
-      return { value, label: `${name} · ${r.reference || r.code || value}` };
+      return { value, label: name };
     });
 }
 
@@ -48,11 +48,13 @@ export function FeeCatalogueField({
   value,
   disabled,
   onChange,
+  onSelectName,
 }: {
   field: FeeLookup;
   value: string;
   disabled: boolean;
   onChange: (v: string) => void;
+  onSelectName?: (name: string | null) => void;
 }) {
   const principal = useAuthStore((s) => s.principal);
   const [label, grant] = specs[field];
@@ -102,7 +104,10 @@ export function FeeCatalogueField({
           value={value}
           required={field === 'productCode'}
           disabled={disabled || !entitled || options === null}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            onSelectName?.(options?.find((o) => o.value === e.target.value)?.label ?? null);
+            onChange(e.target.value);
+          }}
         >
           <option value="">
             {field === 'productCode' ? 'Choose a product' : 'Any (untargeted)'}
@@ -122,8 +127,8 @@ export function FeeCatalogueField({
       {!entitled ? (
         <small>
           {knownCode
-            ? `Name lookup needs ${grant}. Use a known business code.`
-            : `No ${label.toLowerCase()} lookup grant. No target selected.`}
+            ? 'Product names are not available to your account. Use a known product code.'
+            : `Your account cannot look up ${label.toLowerCase()} names. No target selected.`}
         </small>
       ) : error ? (
         <small role="alert">

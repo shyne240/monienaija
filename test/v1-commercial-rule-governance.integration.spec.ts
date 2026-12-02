@@ -345,6 +345,28 @@ describe('P0-A commercial rule maker-checker governance — real PostgreSQL + re
         customerClassCode: target.code,
         version: 1,
       });
+      // The application, not the client, linked this exact returned rule to the consumed proposal.
+      const ruleId = String(applied.body.id);
+      const rulePath = `${FEE_PATH}/${ruleId}`;
+      const presentation = `${FEE_PATH}/changes/${id}/presentation`;
+      expect((await api.get(presentation).set(auth(checker.token)).expect(200)).body).toMatchObject(
+        {
+          approvalId: id,
+          result: 'AVAILABLE',
+          ruleId,
+          names: { product: 'Wallet Transfer', customerClass: 'Example class', institution: 'A' },
+        },
+      );
+      await api.get(presentation).set(auth(maker.token)).expect(404);
+      const linked: unknown = (await api.get(rulePath).set(auth(maker.token)).expect(200)).body;
+      expect(linked).toMatchObject({
+        names: { institution: 'A' },
+        createdByProposal: true,
+        creationProposalId: null,
+      });
+      expect(
+        (await api.get(rulePath).set(auth(checker.token)).expect(200)).body.creationProposalId,
+      ).toBe(id);
       // Opaque approval requests remain a generic governance contract, not reviewed fee targets.
       const opaque = await api
         .post(`${APPROVE_PATH}/request`)
@@ -375,6 +397,20 @@ describe('P0-A commercial rule maker-checker governance — real PostgreSQL + re
         [maker.principalId, a],
       );
       // The checker STILL has platform reach, but cannot spend a now out-of-scope maker's proposal.
+      await api
+        .patch(rulePath)
+        .set(auth(maker.token))
+        .send({ reason: 'Now out of scope', version: 1, isActive: false })
+        .expect(404);
+      await api.get(rulePath).set(auth(maker.token)).expect(404);
+      expect(
+        (await api.get(FEE_PATH).set(auth(maker.token)).expect(200)).body.data,
+      ).not.toContainEqual(expect.objectContaining({ id: ruleId }));
+      await api
+        .get(`${FEE_PATH}/resolve`)
+        .query({ productCode: body.productCode, institutionId: a })
+        .set(auth(maker.token))
+        .expect(404);
       await apply(scopedId).expect(404);
       for (const approvalId of [opaqueId, scopedId])
         expect(
@@ -392,6 +428,51 @@ describe('P0-A commercial rule maker-checker governance — real PostgreSQL + re
       await options(a).expect(404);
       await propose(a).expect(404);
     });
+  });
+
+  it('atomically records the returned fee ID; no receipt on rollback and no guessed link for legacy approvals', async () => {
+    const maker = await provisionRole('FINANCE_PREPARER'),
+      checker = await provisionRole('FINANCE_CONTROLLER');
+    const api = request(app.getHttpServer());
+    const body = feeCreateBody('Mandatory exact application result');
+    const proposal = await api.post(FEE_PATH).set(auth(maker.token)).send(body).expect(201);
+    const id = String(proposal.body.approvalId);
+    await api
+      .post(`${APPROVE_PATH}/${id}/approve`)
+      .set(auth(checker.token))
+      .send({ expectedVersion: 1 })
+      .expect(201);
+    const execute = () =>
+      api.post(`${FEE_PATH}/changes/${id}/execute-create`).set(auth(checker.token)).send(body);
+    const result = () => api.get(`${FEE_PATH}/changes/${id}/presentation`).set(auth(checker.token));
+    expect((await result()).body.result).toBe('NOT_APPLIED');
+    // Simulate a storage failure of this specific result record in our disposable database only.
+    await dataSource.query(
+      `ALTER TABLE audit_events ADD CONSTRAINT test_fee_result_failure CHECK (action <> 'CREATE_PROPOSAL_APPLIED') NOT VALID`,
+    );
+    try {
+      await execute().expect(500);
+      expect((await result()).body.result).toBe('NOT_APPLIED');
+      expect(
+        await dataSource.query('SELECT status FROM privileged_action_approvals WHERE id=$1', [id]),
+      ).toEqual([{ status: 'APPROVED' }]);
+      expect(await dataSource.query('SELECT id FROM fee_rules')).toEqual([]);
+    } finally {
+      await dataSource.query('ALTER TABLE audit_events DROP CONSTRAINT test_fee_result_failure');
+    }
+    const saved = await execute().expect(201);
+    expect((await result()).body.ruleId).toBe(saved.body.id);
+    await execute().expect(409);
+    // Historical CONSUMED approval with identical terms but no explicit application event.
+    const store = dataSource.getRepository(PrivilegedActionApproval);
+    const source = await store.findOneByOrFail({ id });
+    const legacy = await store.save({ ...source, id: randomUUID() });
+    const older = await api
+      .get(`${FEE_PATH}/changes/${legacy.id}/presentation`)
+      .set(auth(checker.token))
+      .expect(200);
+    expect(older.body.result).toBe('NOT_RECORDED');
+    expect(older.body.ruleId).toBeUndefined();
   });
 
   // ---------------------------------------------------------------- P0-A core lifecycle

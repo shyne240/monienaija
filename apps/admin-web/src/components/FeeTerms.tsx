@@ -6,18 +6,29 @@ import './fee-workflow.css';
 export const feeRef = (kind: 'proposal' | 'rule', id: string) =>
   `#fee/${kind}/${encodeURIComponent(id)}`;
 export const feeState = (status: string) =>
-  ({ REQUESTED: 'Awaiting review', APPROVED: 'Approved — not applied', CONSUMED: 'Applied' })[
-    status
-  ] ?? status;
+  ({
+    REQUESTED: 'Awaiting review',
+    APPROVED: 'Approved — not applied',
+    CONSUMED: 'Applied',
+    REJECTED: 'Rejected',
+    EXPIRED: 'Expired',
+    CANCELLED: 'Cancelled',
+  })[status] ?? status;
 export const isFeeAction = (action: string) =>
   action === 'FEE_RULE_CREATE' || action === 'FEE_RULE_MODIFY';
+export type FeeNames = Partial<
+  Record<'product' | 'customerClass' | 'agentClass' | 'institution', string | null>
+>;
+export const feeActionLabel = (action: string) =>
+  action === 'FEE_RULE_CREATE' ? 'Create fee rule' : 'Change fee rule';
 export function FeeClocks({ instant }: { instant: string }) {
   try {
     return (
       <span className="fee-clocks">
         {(['Africa/Lagos', 'UTC'] as const).map((zone) => (
           <time key={zone} dateTime={instant}>
-            {instantToFeeWallTime(instant, zone).replace('T', ' ')} {zone === 'UTC' ? 'UTC' : 'WAT'}
+            {instantToFeeWallTime(instant, zone).replace('T', ' ')}{' '}
+            {zone === 'UTC' ? 'UTC' : 'WAT (Lagos)'}
           </time>
         ))}
       </span>
@@ -29,9 +40,11 @@ export function FeeClocks({ instant }: { instant: string }) {
 export function FeeTerms({
   terms,
   partial = false,
+  names,
 }: {
   terms: Record<string, unknown>;
   partial?: boolean;
+  names?: FeeNames;
 }) {
   const unset = partial ? 'Unchanged' : 'Not set';
   const text = (key: string, fallback = unset) =>
@@ -63,16 +76,30 @@ export function FeeTerms({
     ) : (
       empty
     );
+  const labels = names ?? (terms.names as FeeNames | undefined);
+  const target = (key: string, label: keyof FeeNames, wildcard: string) => {
+    if (!terms[key]) return partial ? 'Unchanged' : wildcard;
+    const name = labels?.[label];
+    return typeof name === 'string' && name.trim()
+      ? name
+      : 'Name unavailable with your current access';
+  };
+  const identifiers = [
+    ['Product code', 'productCode'],
+    ['Customer class code', 'customerClassCode'],
+    ['Agent class ID', 'agentClassId'],
+    ['Institution ID', 'institutionId'],
+  ].filter(([, key]) => terms[key]);
   const rows: [string, React.ReactNode][] = [
-    ['Product', text('productCode')],
+    ['Product', target('productCode', 'product', 'Not supplied')],
     ['Currency', text('currency')],
     ['Flat fee', amount('flatFeeMinor')],
     ['Fee rate', rate('percentageBps')],
     ['VAT', rate('vatBps')],
     ['Priority', text('priority')],
-    ['Customer class', text('customerClassCode', partial ? unset : 'Any')],
-    ['Agent class', text('agentClassId', partial ? unset : 'Any')],
-    ['Institution', text('institutionId', partial ? unset : 'Any')],
+    ['Customer class', target('customerClassCode', 'customerClass', 'All customer classes')],
+    ['Agent class', target('agentClassId', 'agentClass', 'All agent classes')],
+    ['Institution', target('institutionId', 'institution', 'All institutions')],
     ['Minimum fee', amount('minimumFeeMinor')],
     ['Maximum fee', amount('maximumFeeMinor')],
     ['Active', typeof terms.isActive === 'boolean' ? (terms.isActive ? 'Yes' : 'No') : unset],
@@ -97,6 +124,21 @@ export function FeeTerms({
           <dd>{clock('effectiveTo', 'Open-ended')}</dd>
         </div>
       </dl>
+      {identifiers.length > 0 && (
+        <details className="fee-technical">
+          <summary>Technical details</summary>
+          <dl>
+            {identifiers.map(([label, key]) => (
+              <div key={key}>
+                <dt>{label}</dt>
+                <dd>
+                  <code>{String(terms[key])}</code>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
     </section>
   );
 }

@@ -516,10 +516,16 @@ const RegistrySection: React.FC<{
                     size="sm"
                     disabled={!action?.entitled}
                     title={action?.unavailableReason ?? undefined}
-                    aria-label={`Propose a new ${contract.resource.toLowerCase()}`}
+                    aria-label={
+                      authoringDomain === 'fees'
+                        ? 'Create fee rule'
+                        : `Propose a new ${contract.resource.toLowerCase()}`
+                    }
                     onClick={() => setAuthoring({ mode: 'create', record: null })}
                   >
-                    New {contract.resource.toLowerCase()}
+                    {authoringDomain === 'fees'
+                      ? 'Create fee rule'
+                      : `New ${contract.resource.toLowerCase()}`}
                   </Button>
                 </>
               );

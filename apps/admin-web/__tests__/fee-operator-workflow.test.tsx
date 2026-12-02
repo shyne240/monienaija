@@ -109,7 +109,7 @@ test('a fee maker without customer.view uses only the contextual name/reference 
       onChange={change}
     />,
   );
-  await screen.findByRole('option', { name: 'Class seven · CLASS-7' });
+  await screen.findByRole('option', { name: 'Class seven' });
   fireEvent.change(screen.getByRole('combobox'), { target: { value: 'TEST_CLASS' } });
   expect(change).toHaveBeenCalledWith('TEST_CLASS');
   expect(ApiClient.get).toHaveBeenCalledWith(
@@ -127,9 +127,9 @@ test('a change of institution cannot keep earlier choices or offer a fallback co
     .mockRejectedValue(new Error('Not found'));
   const props = { value: '', disabled: false, needsChoice: false, onChange: jest.fn() };
   const v = render(<FeeClassTargetField institutionId="inst-a" {...props} />);
-  await screen.findByRole('option', { name: 'First · R-1' });
+  await screen.findByRole('option', { name: 'First' });
   v.rerender(<FeeClassTargetField institutionId="inst-b" {...props} />);
-  expect(screen.queryByText('First · R-1')).toBeNull();
+  expect(screen.queryByText('First')).toBeNull();
   await screen.findByRole('alert');
   expect((screen.getByRole('combobox') as HTMLSelectElement).disabled).toBe(true);
   expect(screen.queryByRole('textbox')).toBeNull();
@@ -172,23 +172,78 @@ test('a saved rule bookmark does not display a row under the wrong identity', as
 test('a 2xx declined decision on the referenced fee cannot become approved or applied', async () => {
   principal(['privileged:approve', 'fee_rule.create'], ['FINANCE_CONTROLLER']);
   window.history.replaceState(null, '', `/#fee/proposal/${ruleId}`);
-  (ApiClient.get as jest.Mock).mockResolvedValue({
-    id: ruleId,
-    version: 1,
-    status: 'REQUESTED',
-    actionType: 'FEE_RULE_CREATE',
-    resourceType: 'FEE_RULE',
-    requesterPrincipalId: 'maker',
-    policy: { requestDetails: row },
-  });
+  (ApiClient.get as jest.Mock).mockImplementation(async (url: string) =>
+    url.endsWith('/presentation')
+      ? {
+          approvalId: ruleId,
+          version: 1,
+          names: { product: 'Wallet Transfer' },
+          result: 'NOT_APPLIED',
+        }
+      : {
+          id: ruleId,
+          version: 1,
+          status: 'REQUESTED',
+          actionType: 'FEE_RULE_CREATE',
+          resourceType: 'FEE_RULE',
+          requesterPrincipalId: 'maker',
+          policy: { requestDetails: row },
+        },
+  );
   (ApiClient.post as jest.Mock).mockResolvedValue({
     approved: false,
     reason: 'SELF_APPROVAL_FORBIDDEN',
     approval: { id: ruleId, status: 'REQUESTED' },
   });
   render(<FeeReferenceBoundary>Console</FeeReferenceBoundary>);
+  await screen.findByText('Wallet Transfer');
   fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
   expect((await screen.findByRole('alert')).textContent).toContain('Decision not confirmed');
   expect(screen.queryByText(/Approved — not applied/)).toBeNull();
   expect(screen.queryByRole('button', { name: 'Apply approved fee' })).toBeNull();
+});
+
+test.each(['NOT_RECORDED', 'RESTRICTED'])(
+  'a consumed proposal with result %s never invents a saved-rule link',
+  async (result) => {
+    principal(['privileged:approve', 'fee_rule.create', 'fee_rule.view'], ['FINANCE_CONTROLLER']);
+    window.history.replaceState(null, '', `/#fee/proposal/${ruleId}`);
+    (ApiClient.get as jest.Mock).mockImplementation(async (url: string) =>
+      url.endsWith('/presentation')
+        ? { approvalId: ruleId, version: 3, names: { product: null }, result }
+        : {
+            id: ruleId,
+            actionType: 'FEE_RULE_CREATE',
+            resourceType: 'FEE_RULE',
+            status: 'CONSUMED',
+            version: 3,
+            policy: { requestDetails: row },
+          },
+    );
+    render(<FeeReferenceBoundary>Console</FeeReferenceBoundary>);
+    expect(
+      await screen.findByText(
+        result === 'RESTRICTED'
+          ? 'Your account cannot open the saved fee rule.'
+          : 'No verified saved-rule link is available for this proposal.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Name unavailable with your current access')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Open saved fee rule' })).toBeNull();
+    expect(screen.getByText('WALLET_TRANSFER').closest('details')?.open).toBe(false);
+  },
+);
+
+test('a saved-rule backlink comes from the authorized server result, never a supplied query string', async () => {
+  principal(['fee_rule.view']);
+  window.history.replaceState(null, '', `/#fee/rule/${ruleId}?proposal=${ruleId}`);
+  (ApiClient.get as jest.Mock).mockResolvedValue({
+    ...row,
+    createdByProposal: true,
+    creationProposalId: null,
+    names: { product: 'Wallet Transfer' },
+  });
+  render(<FeeReferenceBoundary>Console</FeeReferenceBoundary>);
+  expect(await screen.findByText('Wallet Transfer')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Open proposal reference' })).toBeNull();
 });

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { feeRef, feeActionLabel } from './FeeTerms';
 import { Arena4OperationsApi, describeHttpError } from '../services/arena4-operations-api';
 import {
   ApprovalRecord,
@@ -214,6 +215,22 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
             const expanded = expandedId === record.id;
             const authority = describeRequiredAuthority(record);
             const selected = selectedId === record.id;
+            // Fee creation already has a scoped terms, decision and application-result reader.
+            // Both Approvals lists should open that same review, not a raw payload or another executor.
+            if (record.actionType === 'FEE_RULE_CREATE')
+              return (
+                <li key={record.id} style={styles.card} data-testid={`approval-row-${record.id}`}>
+                  <div style={styles.cardHeader}>
+                    <strong>{feeActionLabel(record.actionType)}</strong>
+                    <span>{evaluation.label}</span>
+                  </div>
+                  <p>{record.reason}</p>
+                  <p style={styles.muted}>Submitted {formatInstant(record.requestedAt)}</p>
+                  <a href={feeRef('proposal', record.id)} target="_blank" rel="noreferrer">
+                    Review fee proposal{record.status === 'CONSUMED' ? ' and find saved rule' : ''}
+                  </a>
+                </li>
+              );
             return (
               <li
                 key={record.id}

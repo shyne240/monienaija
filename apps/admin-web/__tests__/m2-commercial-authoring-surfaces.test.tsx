@@ -244,7 +244,7 @@ describe('governed authoring drawer', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /review fee proposal/i }));
     expect(screen.getByText('2026-03-01 00:00 UTC')).toBeTruthy();
-    expect(screen.getByText('2026-03-01 01:00 WAT')).toBeTruthy();
+    expect(screen.getByText('2026-03-01 01:00 WAT (Lagos)')).toBeTruthy();
     expect(ApiClient.post).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /submit for approval/i }));
 
@@ -260,7 +260,7 @@ describe('governed authoring drawer', () => {
 
     expect(await screen.findByText(/Proposal recorded/i)).toBeTruthy();
     expect(screen.getByText('a11ca11c-0000-4000-8000-000000000001')).toBeTruthy();
-    expect(screen.getByText(/Waiting for an independent FINANCE_CONTROLLER/)).toBeTruthy();
+    expect(screen.getByText(/Waiting for an independent Finance Controller/)).toBeTruthy();
     expect(onRequested).toHaveBeenCalledWith(
       expect.objectContaining({
         approvalId: 'a11ca11c-0000-4000-8000-000000000001',

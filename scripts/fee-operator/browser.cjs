@@ -10,7 +10,8 @@ const origin = `http://127.0.0.1:${Number(process.env.B9_PREVIEW_PORT)}`;
 const output = path.resolve(process.env.FEE_EVIDENCE_DIR || 'data/validation/fee-operator');
 const start = '2026-12-15T11:00:00.000Z',
   end = '2027-01-01T11:00:04.007Z';
-const reason = 'Synthetic NGN 50 Wallet Transfer fee for Standard';
+const reason = 'Test fee for December transfers';
+const scopedReason = 'Test fee for the assigned institution';
 const report = {
   kind: 'Synthetic Chromium / real workforce API / disposable PostgreSQL',
   clock: { maker: 'Africa/Lagos', checker: 'UTC' },
@@ -36,6 +37,84 @@ function clocks(text) {
   assert.match(text, /₦50\.00/);
   assert.match(text, /0\.00%/);
 }
+// Assert visible formatted facts, not a match in the proposal reason or a hidden code.
+async function businessTerms(region, institution = 'All institutions') {
+  await region
+    .getByText(/Create fee rule/)
+    .first()
+    .waitFor();
+  const facts = region.locator('dl.fee-facts');
+  for (const [label, value] of [
+    ['Product', 'Wallet Transfer'],
+    ['Customer class', 'Standard'],
+    ['Institution', institution],
+    ['Flat fee', '₦50.00'],
+    ['VAT', '0.00%'],
+    ['Priority', '0'],
+  ]) {
+    const fact = facts
+      .locator('div')
+      .filter({ has: region.page().getByText(label, { exact: true }) })
+      .locator('dd');
+    await fact.filter({ hasText: value }).waitFor();
+    assert.equal(await fact.innerText(), value);
+  }
+  assert.equal(await region.locator('details[open]').count(), 0);
+  clocks(await region.innerText());
+}
+// Start with a new signed-out browser profile at the normal home page. No pasted IDs, receipt
+// URLs, cached rule or local storage from the maker/checker. Choose proposals by their visible reason.
+async function recoverFromMenu(browser, reasonText, institution, expectedId, expectedRule, prefix) {
+  const staff = await login(
+    browser,
+    'UTC',
+    emailFor('FINANCE_CONTROLLER'),
+    passwordFor('FINANCE_CONTROLLER'),
+  );
+  await nav(staff.p, 'approvalsInbox');
+  if (prefix === '07-recovered') await shot(staff.p.locator('#one-desktop-navigation'), '07-menu');
+  const inbox = staff.p.getByRole('region', { name: 'Commercial and Governance Approval Inbox' });
+  await btn(inbox, 'Applied fee rules').click();
+  const item = inbox
+    .locator('[data-approval-id]')
+    .filter({ has: staff.p.getByText(reasonText, { exact: true }) });
+  await item.getByText('Create fee rule', { exact: true }).waitFor();
+  await item.getByText(/Applied · proposal v3/).waitFor();
+  assert.equal(await item.getAttribute('data-approval-id'), expectedId);
+  if (prefix) await shot(inbox, prefix + '-history');
+  const [opened] = await Promise.all([
+    staff.ctx.waitForEvent('page'),
+    item.getByRole('link', { name: 'Open fee proposal' }).click(),
+  ]);
+  const detail = opened.locator('[data-approval-id]');
+  await businessTerms(detail, institution);
+  if (prefix) await shot(detail, prefix + '-proposal');
+  const [readback] = await Promise.all([
+    opened.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname.endsWith('/fee-rules/' + expectedRule) &&
+        r.request().method() === 'GET',
+    ),
+    detail.getByRole('link', { name: 'Open saved fee rule' }).click(),
+  ]);
+  assert.equal(readback.status(), 200);
+  const row = await readback.json();
+  assert.equal(row.id, expectedRule);
+  assert.equal(row.creationProposalId, expectedId);
+  assert.equal(row.version, 1);
+  const saved = opened.getByRole('region', { name: 'Authoritative fee reference' });
+  await businessTerms(saved, institution);
+  await saved.getByText('Create fee rule', { exact: true }).waitFor();
+  if (prefix) await shot(opened.locator('main.fee-ref-page'), prefix + '-rule');
+  await staff.ctx.close();
+  return {
+    from: 'Administration → Approvals → Applied fee rules',
+    freshSignIn: true,
+    openedProposal: expectedId,
+    savedRule: row.id,
+    version: row.version,
+  };
+}
 async function login(browser, zone, account, password, url = origin) {
   const ctx = await browser.newContext({
     timezoneId: zone,
@@ -48,7 +127,7 @@ async function login(browser, zone, account, password, url = origin) {
   );
   const p = await ctx.newPage();
   p.setDefaultTimeout(12000);
-  await p.goto(url);
+  await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await p.fill('#admin-login-email', account);
   await p.fill('#admin-login-password', password);
   const [resp] = await Promise.all([
@@ -65,8 +144,8 @@ async function submitFee(page, captureReview = false) {
   const review = page.getByRole('region', { name: 'Maker review' });
   await review.waitFor();
   if (captureReview) {
-    clocks(await review.innerText());
-    await shot(page, '01-maker-review');
+    await businessTerms(review);
+    await shot(review, '01-maker-review');
   }
   await btn(review, 'Submit for approval').click();
   const receipt = page.getByRole('region', { name: 'Maker receipt' });
@@ -172,7 +251,7 @@ async function main() {
     await nav(maker.p, 'feeRules');
     const [picker] = await Promise.all([
       maker.p.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/' + pickerPath)),
-      btn(maker.p, 'Propose a new fee rule').click(),
+      btn(maker.p, 'Create fee rule').click(),
     ]);
     assert.equal(picker.status(), 200);
     const opts = await picker.json();
@@ -181,7 +260,7 @@ async function main() {
     for (const c of opts.items)
       assert.deepEqual(Object.keys(c).sort(), ['code', 'name', 'reference']);
     const form = maker.p.getByRole('form', { name: 'Fee rule create form' });
-    await field(form, 'productCode').selectOption({ label: 'Wallet Transfer · WALLET_TRANSFER' });
+    await field(form, 'productCode').selectOption({ label: 'Wallet Transfer' });
     const hidden = await read(maker.p, pickerPath + '?q=' + hiddenClass);
     assert.deepEqual(hidden, { status: 200, data: { items: [], hasMore: false } });
     const search = form.getByRole('searchbox', { name: 'Filter class choices' });
@@ -190,7 +269,7 @@ async function main() {
     await shot(maker.p, '00-no-matching-class');
     await search.fill('Standard');
     await field(form, 'customerClassCode').selectOption({
-      label: 'Standard · CUSTOMER-CLASS-STANDARD',
+      label: 'Standard',
     });
     await field(form, 'customerClassCode').scrollIntoViewIfNeeded();
     assert.deepEqual(directoryCalls, [], 'The fee drawer must not call the general directory');
@@ -278,7 +357,7 @@ async function main() {
     await field(form, 'customerClassCode').scrollIntoViewIfNeeded();
     await shot(maker.p, '00-stock-selection');
     const { receipt, href } = await submitFee(maker.p, true);
-    clocks(await receipt.innerText());
+    await businessTerms(receipt);
     await shot(receipt, '01-maker-detail');
     await shot(maker.p, '01-maker');
     const id = new URL(href).hash.split('/').pop();
@@ -307,13 +386,13 @@ async function main() {
     await nav(checker.p, 'approvalsInbox');
     const listed = checker.p.locator(`[data-approval-id="${id}"]`);
     await listed.waitFor();
-    const link = listed.getByRole('link', { name: id, exact: true });
+    const link = listed.getByRole('link', { name: 'Open fee proposal', exact: true });
     assert.equal(await link.evaluate((el) => el.href), href);
-    const [cp] = await Promise.all([checker.ctx.waitForEvent('page'), link.click()]);
+    let [cp] = await Promise.all([checker.ctx.waitForEvent('page'), link.click()]);
     const card = cp.locator(`[data-approval-id="${id}"]`);
     await card.waitFor();
     assert.match(await card.innerText(), /Awaiting review/);
-    clocks(await card.innerText());
+    await businessTerms(card);
     await shot(card, '02-checker-detail');
     await shot(cp, '02-checker');
     await btn(card, 'Approve').click();
@@ -329,9 +408,14 @@ async function main() {
     });
     await shot(card, '03-approved-not-applied');
     const saved = cp.getByRole('region', { name: 'Applied fee receipt' });
-    await btn(card, 'Apply approved fee').click();
+    const [writeResponse] = await Promise.all([
+      cp.waitForResponse((r) => r.url().endsWith('/' + id + '/execute-create')),
+      btn(card, 'Apply approved fee').click(),
+    ]);
+    const returned = await writeResponse.json();
+    assert.equal(writeResponse.status(), 201);
     await saved.waitFor();
-    clocks(await saved.innerText());
+    await businessTerms(saved);
     await shot(saved, '04-applied');
     const savedLink = await saved
       .getByRole('link', { name: 'Open saved fee rule' })
@@ -366,6 +450,19 @@ async function main() {
     assert.equal(report.checks.applied.matchingRules, 1);
     assert.ok(savedLink.includes(rule.id));
     report.rule = rule;
+    assert.equal(returned.id, rule.id);
+    await btn(saved, 'Dismiss receipt').click();
+    await saved.waitFor({ state: 'detached' });
+    await checker.ctx.close();
+    report.checks.lostReceipt = await recoverFromMenu(
+      browser,
+      reason,
+      'All institutions',
+      id,
+      returned.id,
+      '07-recovered',
+    );
+
     const fresh = await login(
       browser,
       'UTC',
@@ -384,14 +481,11 @@ async function main() {
     assert.notEqual(fresh.who.sessionId, maker.who.sessionId);
     const reopened = fresh.p.getByRole('region', { name: 'Authoritative fee reference' });
     await reopened.waitFor();
-    clocks(await reopened.innerText());
+    await businessTerms(reopened);
     assert.match(await reopened.innerText(), /Rule version 1/);
-    assert.equal(
-      await fresh.p
-        .getByRole('link', { name: 'Open proposal reference' })
-        .evaluate((el) => el.href),
-      href,
-    );
+    // A fee reader gets the rule, not a fabricated or checker-only approval backlink.
+    assert.equal(await fresh.p.getByRole('link', { name: 'Open proposal reference' }).count(), 0);
+    await fresh.p.getByText('Only an authorized checker can open the original proposal.').waitFor();
     await shot(fresh.p, '05-reopened-rule');
     report.checks.reopenedFromReturnedLink = true;
     await fresh.p.getByRole('link', { name: 'Return to the console' }).click();
@@ -449,9 +543,94 @@ async function main() {
     assert.ok(inScope.data.items.some((c) => c.code === 'STANDARD'));
     report.checks.targetPicker.assignedControlLookup = inScope.status;
     await nav(control.p, 'feeRules');
+    // A second proposal has identical economics and dates, but a real institution target.
+    // Only the separately assigned fixture preparer is used here; the stock account stays unassigned.
+    await btn(control.p, 'Create fee rule').click();
+    const scoped = control.p.getByRole('form', { name: 'Fee rule create form' });
+    await field(scoped, 'productCode').selectOption({ label: 'Wallet Transfer' });
+    await field(scoped, 'institutionId').selectOption({ label: 'Demo MMO' });
+    await field(scoped, 'customerClassCode').selectOption({ label: 'Standard' });
+    for (const [key, value] of Object.entries({
+      flatFeeMinor: '50.00',
+      vatBps: '0',
+      priority: '0',
+      effectiveFrom: '2026-12-15T12:00',
+      effectiveTo: '2027-01-01T12:00:04.007',
+      reason: scopedReason,
+    }))
+      await field(scoped, key).fill(value);
+    await btn(scoped, 'Review fee proposal').click();
+    const review = control.p.getByRole('region', { name: 'Maker review' });
+    await businessTerms(review, 'Demo MMO');
+    await shot(review, '08-institution-review');
+    await btn(review, 'Submit for approval').click();
+    const made = control.p.getByRole('region', { name: 'Maker receipt' });
+    await businessTerms(made, 'Demo MMO');
+    const scopedId = new URL(await made.getByRole('link').evaluate((el) => el.href)).hash
+      .split('/')
+      .pop();
+    await btn(control.p.getByRole('dialog'), 'Close').click();
+    const second = await login(
+      browser,
+      'UTC',
+      emailFor('FINANCE_CONTROLLER'),
+      passwordFor('FINANCE_CONTROLLER'),
+    );
+    assert.notEqual(second.who.principalId, control.who.principalId);
+    await nav(second.p, 'approvalsInbox');
+    const candidateCard = second.p
+      .locator('[data-approval-id]')
+      .filter({ has: second.p.getByText(scopedReason, { exact: true }) });
+    const [scopedPage] = await Promise.all([
+      second.ctx.waitForEvent('page'),
+      candidateCard.getByRole('link', { name: 'Open fee proposal' }).click(),
+    ]);
+    const scopedCard = scopedPage.locator('[data-approval-id]');
+    await businessTerms(scopedCard, 'Demo MMO');
+    await shot(scopedCard, '08-institution-checker');
+    await btn(scopedCard, 'Approve').click();
+    await btn(scopedCard, 'Apply approved fee').waitFor();
+    assert.equal((await state(scopedId)).status, 'APPROVED');
+    assert.equal(await feeCount(), 1);
+    const [scopedWrite] = await Promise.all([
+      scopedPage.waitForResponse((r) => r.url().endsWith('/' + scopedId + '/execute-create')),
+      btn(scopedCard, 'Apply approved fee').click(),
+    ]);
+    const appliedScoped = await scopedWrite.json();
+    assert.equal(scopedWrite.status(), 201);
+    assert.notEqual(appliedScoped.id, rule.id);
+    assert.equal(appliedScoped.institutionId, inst);
+    const receipt2 = scopedPage.getByRole('region', { name: 'Applied fee receipt' });
+    await businessTerms(receipt2, 'Demo MMO');
+    await shot(receipt2, '08-institution-applied');
+    const scopedUrl = await receipt2
+      .getByRole('link', { name: 'Open saved fee rule' })
+      .evaluate((el) => el.href);
+    await btn(receipt2, 'Dismiss receipt').click();
+    await receipt2.waitFor({ state: 'detached' });
+    await second.ctx.close();
+    report.checks.institutionRecovery = await recoverFromMenu(
+      browser,
+      scopedReason,
+      'Demo MMO',
+      scopedId,
+      appliedScoped.id,
+      '09-institution',
+    );
+    report.checks.notLatestRow = await recoverFromMenu(
+      browser,
+      reason,
+      'All institutions',
+      id,
+      rule.id,
+    );
+    assert.equal(await feeCount(), 2);
+    const assigned = await read(control.p, 'fee-rules/' + appliedScoped.id);
+    assert.equal(assigned.status, 200);
+    assert.equal(assigned.data.names.institution, 'Demo MMO');
     // Simulate an assignment revoked AFTER a genuine selection and maker review, before POST.
     // Only the disposable *control* user's tagged institution assignment changes, never the stock maker's.
-    await btn(control.p, 'Propose a new fee rule').click();
+    await btn(control.p, 'Create fee rule').click();
     const scopedForm = control.p.getByRole('form', { name: 'Fee rule create form' });
     await field(scopedForm, 'productCode').selectOption('WALLET_TRANSFER');
     await field(scopedForm, 'customerClassCode').selectOption('STANDARD');
@@ -473,6 +652,35 @@ async function main() {
       [control.who.principalId, inst],
     );
     assert.equal(revocation.rowCount, 1);
+    const refusedRead = await read(control.p, 'fee-rules/' + appliedScoped.id);
+    assert.equal(refusedRead.status, 404);
+    assert.ok(!JSON.stringify(refusedRead.data).includes('Demo MMO'));
+    const refusedList = await read(control.p, 'fee-rules');
+    assert.equal(refusedList.status, 200);
+    assert.ok(!refusedList.data.data.some((r) => r.id === appliedScoped.id));
+    const deniedViewer = await login(
+      browser,
+      'UTC',
+      email,
+      passwordFor('FINANCE_PREPARER'),
+      scopedUrl,
+    );
+    await deniedViewer.p
+      .getByRole('alert')
+      .filter({ hasText: /could not be loaded/ })
+      .waitFor();
+    assert.equal(
+      await deniedViewer.p.getByRole('region', { name: 'Authoritative fee reference' }).count(),
+      0,
+    );
+    await shot(deniedViewer.p.locator('main.fee-ref-page'), '10-revoked-reopen');
+    await deniedViewer.ctx.close();
+    report.checks.revokedRuleRead = {
+      before: assigned.status,
+      after: refusedRead.status,
+      listed: false,
+      freshLoginRefused: true,
+    };
     const countAtReview = await issued();
     const [refusal] = await Promise.all([
       control.p.waitForResponse(
@@ -503,7 +711,7 @@ async function main() {
       .waitFor();
     await field(scopedForm, 'institutionId').selectOption('');
     await field(scopedForm, 'customerClassCode').selectOption({
-      label: 'Standard · CUSTOMER-CLASS-STANDARD',
+      label: 'Standard',
     });
     assert.equal(await issued(), countAtReview);
     await btn(control.p.getByRole('dialog'), 'Close').click();
@@ -547,7 +755,14 @@ async function main() {
     } finally {
       await negativeControlRole(db, 'FINANCE_CONTROLLER', 'FINANCE_PREPARER');
     }
-    await cp.goto(changed.href);
+    const modifyChecker = await login(
+      browser,
+      'UTC',
+      emailFor('FINANCE_CONTROLLER'),
+      passwordFor('FINANCE_CONTROLLER'),
+      changed.href,
+    );
+    cp = modifyChecker.p;
     const modify = cp.locator(`[data-approval-id="${changeId}"]`);
     await btn(modify, 'Approve').click();
     await btn(modify, 'Apply approved fee').click();
@@ -582,7 +797,7 @@ async function main() {
     report.checks.commission = { ...savedCommission, inputBps: '25', inputPriority: '0' };
     fs.writeFileSync(path.join(output, 'walkthrough.json'), JSON.stringify(report, null, 2) + '\n');
     console.log(
-      'Passed: stock name selection, class and institution refusals, independent approval/apply/fresh reopen, boundaries and edit regressions. Evidence: ' +
+      'Passed: named fee terms, independent review/apply, fresh Approvals recovery of two distinct rules, scope revocation, boundaries and edit regressions. Evidence: ' +
         output,
     );
   } finally {

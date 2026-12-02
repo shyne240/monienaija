@@ -19,12 +19,16 @@ export function FeeClassTargetField({
   disabled,
   needsChoice,
   onChange,
+  onSelectName,
+  selectedName,
 }: {
   institutionId: string;
   value: string;
   disabled: boolean;
   needsChoice: boolean;
   onChange: (code: string) => void;
+  onSelectName?: (name: string | null) => void;
+  selectedName?: string | null;
 }) {
   const principal = useAuthStore((s) => s.principal);
   const allowed =
@@ -80,7 +84,10 @@ export function FeeClassTargetField({
         aria-describedby="fee-class-hint"
         value={value || (needsChoice ? '!choose' : '')}
         disabled={disabled || !data}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          onSelectName?.(data?.items.find((o) => o.code === e.target.value)?.name ?? null);
+          onChange(e.target.value);
+        }}
       >
         {needsChoice && (
           <option value="!choose" disabled>
@@ -89,11 +96,11 @@ export function FeeClassTargetField({
         )}
         <option value="">Any (untargeted)</option>
         {value && data && !data.items.some((o) => o.code === value) && (
-          <option value={value}>Selected: {value}</option>
+          <option value={value}>{selectedName || 'Previously selected class'}</option>
         )}
         {data?.items.map((o) => (
           <option key={o.code} value={o.code}>
-            {o.name} · {o.reference}
+            {o.name}
           </option>
         ))}
       </select>

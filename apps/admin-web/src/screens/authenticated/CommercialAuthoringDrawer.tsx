@@ -19,7 +19,7 @@ import {
   type AuthoringFieldSpec,
 } from './commercial-authoring-contract';
 
-import { FeeTerms, feeRef } from '../../components/FeeTerms';
+import { FeeTerms, feeRef, type FeeNames } from '../../components/FeeTerms';
 import { FeeClassTargetField } from './FeeClassTargetField';
 import { FeeCatalogueField, isFeeLookup } from './FeeCatalogueField';
 import { feeDraft, feeField, reviewFee } from './fee-operator-form';
@@ -102,6 +102,8 @@ export const CommercialAuthoringDrawer: React.FC<{
   const [values, setValues] = useState<Record<string, unknown>>(prefill.data);
   const [zone, setZone] = useState<FeeTimeZone>(prefill.initialZone);
   const [review, setReview] = useState<Record<string, unknown> | null>(null);
+  // Display labels come from the authorized selection, never from a guessed code and never in the signed-off payload.
+  const [draftNames, setDraftNames] = useState<FeeNames>((record?.names as FeeNames) ?? {});
   const [targetRefused, setTargetRefused] = useState(false);
   const [needsClassChoice, setNeedsClassChoice] = useState(false);
   const [unitNotice, setUnitNotice] = useState('');
@@ -259,8 +261,9 @@ export const CommercialAuthoringDrawer: React.FC<{
             {blocked ? 'READ-ONLY RESOURCE' : 'GOVERNED AUTHORING'}
           </p>
           <h2>
-            {mode === 'create' ? 'Propose a new' : 'Propose a change to this'}{' '}
-            {contract.resource.toLowerCase()}
+            {domain === 'fees' && mode === 'create'
+              ? 'Create fee rule'
+              : `${mode === 'create' ? 'Propose a new' : 'Propose a change to this'} ${contract.resource.toLowerCase()}`}
           </h2>
         </div>
         <Button size="sm" onClick={onClose} disabled={busy}>
@@ -278,7 +281,7 @@ export const CommercialAuthoringDrawer: React.FC<{
                 does not change any configuration.
               </li>
               <li>
-                A <b>different</b> FINANCE_CONTROLLER approves it in the approvals screen. The maker
+                A <b>different</b> Finance Controller approves it in the approvals screen. The maker
                 cannot approve their own request, and the decision requires MFA.
               </li>
               <li>
@@ -308,13 +311,14 @@ export const CommercialAuthoringDrawer: React.FC<{
             <p className="commercial-kicker">
               {receipt ? 'MAKER RECEIPT' : 'MAKER REVIEW · NOT SUBMITTED'}
             </p>
-            <h3>{receipt ? 'Awaiting review' : 'Review your fee proposal'}</h3>
+            <h3>{mode === 'create' ? 'Create fee rule' : 'Change fee rule'}</h3>
+            <strong>{receipt ? 'Awaiting review' : 'Review your proposal'}</strong>
             <p>
               {receipt
-                ? 'Proposal recorded. Waiting for an independent FINANCE_CONTROLLER. The live rule has not changed.'
+                ? 'Proposal recorded. Waiting for an independent Finance Controller. The live rule has not changed.'
                 : 'Check these terms before sending them to an independent reviewer. Nothing has been applied.'}
             </p>
-            <FeeTerms terms={{ ...record, ...review }} />
+            <FeeTerms terms={{ ...record, ...review }} names={draftNames} />
             <p>
               <strong>Reason:</strong> {String(review.reason)}
             </p>
@@ -327,13 +331,15 @@ export const CommercialAuthoringDrawer: React.FC<{
               </p>
             )}
             {receipt?.approvalId ? (
-              <p className="fee-reference">
-                Proposal{' '}
+              <div className="fee-reference">
                 <a href={feeRef('proposal', receipt.approvalId)} target="_blank" rel="noreferrer">
-                  {receipt.approvalId}
-                </a>{' '}
-                · checker reference
-              </p>
+                  Open proposal for checker
+                </a>
+                <details>
+                  <summary>Proposal reference</summary>
+                  <code>{receipt.approvalId}</code>
+                </details>
+              </div>
             ) : (
               <div className="fee-steps">
                 <Button
@@ -444,6 +450,10 @@ export const CommercialAuthoringDrawer: React.FC<{
                     value={String(values.customerClassCode ?? '')}
                     disabled={disabled}
                     needsChoice={needsClassChoice}
+                    selectedName={draftNames.customerClass}
+                    onSelectName={(name) =>
+                      setDraftNames((prev) => ({ ...prev, customerClass: name }))
+                    }
                     onChange={(code) => {
                       setNeedsClassChoice(false);
                       setValues((prev) => ({ ...prev, customerClassCode: code }));
@@ -455,6 +465,17 @@ export const CommercialAuthoringDrawer: React.FC<{
                   <FeeCatalogueField
                     key={field.key}
                     field={field.key}
+                    onSelectName={(name) =>
+                      setDraftNames((prev) => ({
+                        ...prev,
+                        [field.key === 'productCode'
+                          ? 'product'
+                          : field.key === 'agentClassId'
+                            ? 'agentClass'
+                            : 'institution']: name,
+                        ...(field.key === 'institutionId' ? { customerClass: null } : {}),
+                      }))
+                    }
                     disabled={disabled}
                     value={String(values[field.key] ?? '')}
                     onChange={(v) => {

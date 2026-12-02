@@ -465,15 +465,20 @@ describeIfBrowser('PR27 Admin Web governed fee + limit walkthrough (real browser
   async function pendingApprovalIds(page: Page, actionType: string): Promise<string[]> {
     const inbox = page.locator('section[aria-label="Commercial and Governance Approval Inbox"]');
     await page.locator('select[aria-label="Filter by status"]').selectOption('REQUESTED');
-    await page.locator('input[aria-label="Filter by action"]').fill(actionType);
+    const filter = page.getByLabel('Filter by action');
+    if (!(await filter.isVisible()))
+      await inbox.getByText('Technical filters', { exact: true }).click();
+    await filter.fill(actionType);
     await inbox.getByRole('button', { name: /^Refresh/ }).click();
-    await inbox.getByText(actionType, { exact: false }).first().waitFor({ timeout: 30_000 });
+    const title = actionType === 'FEE_RULE_CREATE' ? 'Create fee rule' : actionType;
+    const cards = inbox
+      .locator('[data-approval-id]')
+      .filter({ has: page.locator('strong').filter({ hasText: title }) });
+    await cards.first().waitFor({ timeout: 30000 });
+    const ids = await cards.evaluateAll((els) =>
+      els.map((el) => el.getAttribute('data-approval-id')!),
+    );
     const text = await inbox.innerText();
-    const ids = [
-      ...text.matchAll(
-        /Approval ID\s+([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi,
-      ),
-    ].map((match) => match[1]!);
     if (ids.length === 0) {
       throw new Error(`no pending ${actionType} approval id in the inbox: ${text.slice(0, 400)}`);
     }
@@ -491,10 +496,8 @@ describeIfBrowser('PR27 Admin Web governed fee + limit walkthrough (real browser
       .locator('select[aria-label="Filter by status"]')
       .selectOption(action === 'approve' ? 'REQUESTED' : 'APPROVED');
     await inbox.getByRole('button', { name: /^Refresh/ }).click();
-    const code = inbox.getByText(approvalId, { exact: true }).first();
-    await code.waitFor({ timeout: 30_000 });
-    // The card is the nearest ancestor div that owns a decision button.
-    const card = code.locator('xpath=ancestor::div[.//button][1]');
+    const card = inbox.locator(`[data-approval-id="${approvalId}"]`);
+    await card.waitFor({ timeout: 30000 });
     if (action === 'approve') {
       await card.getByRole('button', { name: 'Approve', exact: true }).click();
     } else {
@@ -655,7 +658,7 @@ describeIfBrowser('PR27 Admin Web governed fee + limit walkthrough (real browser
       count: feeRulesBefore[0]!.count,
     });
 
-    await maker.page.getByRole('button', { name: 'Propose a new fee rule' }).click();
+    await maker.page.getByRole('button', { name: 'Create fee rule' }).click();
     const vatForm = await fillFeeForm(maker.page, {
       reason: 'PR27 browser walkthrough — wallet transfer fee with VAT band',
       withVat: true,
@@ -688,7 +691,7 @@ describeIfBrowser('PR27 Admin Web governed fee + limit walkthrough (real browser
     await decideInInbox(checker.page, feeApprovalId!, 'approve');
     const approvedNotice = await waitForNotice(
       checker.page,
-      new RegExp(`Approved — not applied. Proposal ${feeApprovalId}`),
+      /Approved — not applied. Choose Apply approved fee/,
       'fee-approve',
     );
     check('the independent checker approved the fee proposal', approvedNotice, {
@@ -706,11 +709,7 @@ describeIfBrowser('PR27 Admin Web governed fee + limit walkthrough (real browser
     // VAT-bearing fee); the authored fee now carries VAT *and* a min/max collar so the regression
     // cannot come back unnoticed.
     await decideInInbox(checker.page, feeApprovalId!, 'execute');
-    const executedNotice = await waitForNotice(
-      checker.page,
-      new RegExp(`Approved change ${feeApprovalId} executed and consumed`),
-      'fee-execute',
-    );
+    const executedNotice = await waitForNotice(checker.page, /Fee rule saved/, 'fee-execute');
     await shot(checker.page, '06-fee-approved-change-executed-from-inbox');
     const appliedFee = await dataSource.query<
       Array<{
