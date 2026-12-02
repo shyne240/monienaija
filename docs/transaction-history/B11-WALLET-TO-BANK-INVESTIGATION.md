@@ -1,0 +1,226 @@
+# B11 — Wallet → Bank investigation workflow
+
+Arena 3 / B11. Tested tree: **`0f7cce698faa285cdf6890194e9e5ea15f31e6a5`** (branch
+`arena/5-main-web-integration` at the time this slice started). Base recorded before any edit;
+the fix and evidence below sit on top of it.
+
+The Admin Web operator audit
+([ADMIN-WEB-AUDIT-AND-PROPOSED-V1-SCOPE.md](../../V1/ADMIN-WEB-AUDIT-AND-PROPOSED-V1-SCOPE.md))
+recorded that the Wallet → Bank filter opened but **staff never opened a positive Wallet → Bank
+detail**. This slice runs that journey end to end and reports what it found: the read side works, and
+the return link from the journal did not.
+
+---
+
+## 1. What was wrong
+
+An operator investigating a Wallet → Bank opens the transaction, reads the amount and status, then
+follows the journal link to check the posting. From that journal there was **no way back**.
+
+`FinanceOperationsService.sourceFor()` — the resolver behind the journal's "Source transaction" row —
+covered `transfers`, `deposits`, `withdrawals`, `customer_funding_requests`, `agent_funding_requests`,
+`cash_to_cash_transfers` and the bank-inbound tables. It had **no `financial_commitments` branch**.
+
+`withdrawals.journal_id` looks like it should cover the gap, and it does not: it is written only when
+settlement completes. A Wallet → Bank that is still `RESERVED` — which is every Wallet → Bank a
+deployed process can produce today, see §4 — resolves no source at all. The ledger correctly showed:
+
+```
+Source transaction: No source transaction linked
+```
+
+and offered nothing to click. The operator's only route back was the browser's Back button, which
+loses the investigation context.
+
+`transaction-history-link.ts` had a matching gap: `WALLET_TO_BANK` was absent from
+`UnifiedTransactionHistoryType` and from `resolveTransactionHistoryLink()`. Even with a source row
+resolved, the adapter would have refused to build the link.
+
+## 2. What changed
+
+Three files, all additive:
+
+| File | Change |
+| --- | --- |
+| `src/finance-operations/finance-operations.types.ts` | `WALLET_TO_BANK` added to `JournalSourceType`. |
+| `src/finance-operations/finance-operations.service.ts` | New `walletToBankSource()`; `sourceFor()` consults it; `WALLET_TO_BANK` added to the `navigable` allow-list. |
+| `apps/admin-web/src/screens/authenticated/transaction-history-link.ts` | `WALLET_TO_BANK` added to the type union and to `resolveTransactionHistoryLink()`. |
+
+The resolver links **both** commitment journals, resolution side first:
+
+```sql
+SELECT fc.id::text AS id,
+       COALESCE(bo.operation_reference, fc.id::text) AS reference,
+       fc.state::text AS status,
+       COALESCE(fc.resolved_at, fc.created_at) AS created_at
+  FROM financial_commitments fc
+  LEFT JOIN LATERAL (
+    SELECT b.operation_reference FROM banking_outbound_operations b
+     WHERE b.external_operation_id = fc.external_operation_id
+     ORDER BY b.created_at, b.id LIMIT 1
+  ) bo ON true
+ WHERE fc.resolution_journal_id = $1 OR fc.reservation_journal_id = $1
+ ORDER BY (fc.resolution_journal_id = $1) DESC
+ LIMIT 1
+```
+
+Three deliberate properties:
+
+1. **Both journals, resolution first.** A pending transfer is reachable from its reservation journal;
+   a settled one is attributed by the journal settlement actually wrote. Checking only the
+   reservation side would leave a settled transfer attributed to a superseded posting.
+2. **The published reference.** `COALESCE(operation_reference, commitment id)` is the same expression
+   `HISTORY_SQL` uses, so the journal's source row and the History row name one transaction with one
+   identifier. The operator is not asked to reconcile two IDs.
+3. **`withdrawals.journal_id` is not the link.** It is null while an investigation is most likely, and
+   a withdrawal row cannot say whether money moved.
+
+`navigable: true` is set only because the adapter now maps the type — the flag is a promise that the
+console can open the record, not an inference from the reference prefix.
+
+No shared component, route, migration, grant or scope was changed. The `WALLET_TO_BANK` row
+projection in `HISTORY_SQL` is untouched.
+
+## 3. The journey, as staff run it
+
+Everything here is a click, a keystroke or a read of rendered text in real Chromium against
+disposable migrated PostgreSQL. Fixture setup is §5, separately.
+
+| Step | What staff do | Rendered result |
+| --- | --- | --- |
+| 1 | Sign in as `FINANCE_AUDITOR`, **Money → Transfers** | Transaction History workspace |
+| 2 | Type `Wallet to Bank`, paste the business reference, **Apply filters** | One row: `Wallet to Bank`, `RESERVED`, `₦2,500.00` |
+| 3 | **View details** | Drawer: reference as heading, `Wallet to Bank`, `RESERVED`, `₦2,500.00`, `Completed · Lagos: Not recorded`, `Provider state: Not recorded` |
+| 4 | **Open journal** | Ledger & reversals: "Linked from **WALLET TO BANK** \<reference\> (RESERVED)" and **Open unified transaction detail** |
+| 5 | **Open unified transaction detail** | Back on the same transaction — same hash, same reference, same status |
+| 6 | Reload | Same record, status and amount from the saved URL |
+| 7 | Second independent browser, own login | Same record, status, amount; the journal is reachable there too |
+
+The drawer also states, unprompted, that *"A recorded lifecycle state is not proof of external
+settlement."* For a `RESERVED` transfer that is the correct reading and the reason the status is
+shown in the operator's own vocabulary rather than as a technical outcome code.
+
+Screenshots: [`evidence/b11-wallet-to-bank/`](evidence/b11-wallet-to-bank/).
+
+| File | Shows |
+| --- | --- |
+| `01-found-by-business-reference.png` | One filtered row, type and status readable |
+| `02-detail-amount-status-and-journal.png` | Detail drawer: amount, status, provider state, journal reference and **Open journal** |
+| `04-journal-links-back-to-transaction.png` | **The fix**: source row + return link (identical to `08`, because the second session reaches the same journal — the point of the check) |
+| `05-returned-to-same-transaction.png` | Same hash and reference after the return |
+| `06-verified-after-reload.png` | Reload restores the record |
+| `07-second-entitled-session.png` | Second browser: same record |
+| `08-second-session-journal.png` | Second browser: journal reachable |
+| `09-attribution-withdrawn-not-found.png` | Scope withdrawn: reference not found |
+| `10-attribution-withdrawn-detail-denied.png` | Scope withdrawn: saved URL refused |
+| `11-revoked-menu-has-no-transfers.png` | `transaction.view` withdrawn: no destination |
+| `12-revoked-detail-not-rendered.png` | `transaction.view` withdrawn: saved URL renders nothing |
+
+## 4. The posted case, stated honestly
+
+**A Wallet → Bank cannot reach `SETTLED` in a deployed process, and no fixture here claims it in the
+browser.** Two independent facts, both read from the tree:
+
+1. `financial_commitments.state` is set to `SETTLED` only inside `ExternalSettlementService`, which
+   settles only through the `EXTERNAL_OPERATION_STATUS_VERIFIER` token. The sole binding of that token
+   is `UnavailableExternalOperationStatusVerifier` (`src/partner/partner.module.ts`), which always
+   answers `UNAVAILABLE`. `BankingExternalOperationStatusVerifier` exists but is never bound to the
+   token anywhere in `src/`.
+2. `BankingCommitmentBridgeService` writes a `banking_outbound_operations` row only when the registry
+   holds the authorised provider. With `BANKING_ENABLED=false` the registry is empty, so a locally
+   executed commitment has no dispatch intent, no operation reference, and History reports
+   `fc.id::text` as the reference.
+
+The workflow requirement is "a pending **or unposted** case", and that is the case proved in the
+browser. The settled read path is proved where its harness already exists:
+`test/wallet-to-bank-lifecycle.integration.spec.ts` constructs `ExternalSettlementService` with a
+deterministic verifier and drives the real settlement code. This slice extends it to assert that a
+**settled** transfer resolves back from **both** its reservation and its resolution journal, with
+`status: 'SETTLED'` and the banking operation reference.
+
+A posted browser journey is therefore **remaining B11 work**; it needs the verifier wiring decided
+first. Writing `SETTLED` by SQL was considered and rejected: it would invent a state no code path
+produces, and the drawer would then describe a settlement that never happened.
+
+## 5. Fixture setup — separate from what staff do
+
+Created before any browser opens, all through real services:
+
+- two governed institutions (the operator's and a second for the boundary cases);
+- a real ACTIVE agent with an operating wallet, funded through a real ledger journal, an
+  `EXTERNAL_BANK_TRANSFER` / `OUTGOING` / `DAILY_AMOUNT` limit profile, a verified `ACTIVE` bank
+  beneficiary, and an agent authentication session;
+- the Wallet → Bank itself through `FinancialCommitmentService.initiateForAgent` — a real
+  reservation, ledger posting, fee binding, destination binding and dispatch-intent attempt;
+- the 11 seeded workforce accounts, unchanged. `FINANCE_AUDITOR` is the entitled operator: it is the
+  only seeded role holding `transaction.view` + `ledger.view` + `institution.attribution.view`.
+
+Resulting state, asserted rather than assumed:
+
+| Fact | Value | Why it matters |
+| --- | --- | --- |
+| `financial_commitments.state` | `RESERVED` | Authorised, unposted |
+| `withdrawals.status` | `PENDING` | Not completed |
+| `withdrawals.journal_id` | `NULL` | Written only at settlement |
+| `financial_commitments.resolution_journal_id` | `NULL` | Settlement never ran |
+| `banking_outbound_operations` rows | `0` | Registry empty; no dispatch intent |
+| `commission_decision_snapshots` | `0` | PR #27 accrues at settlement only |
+
+No SQL writes financial state. No provider transport is injected. `BANKING_ENABLED=false` throughout.
+
+### Scope facts the fixture had to face
+
+- **Wallet → Bank rows are platform-scoped.** Every customer and agent wallet in this tree is
+  unattributed (`institution_id IS NULL`), and an attributed wallet cannot even be funded by the
+  fixture: the platform settlement-asset account carries no institution and the ledger correctly
+  refuses a journal that mixes an attributed account with an unattributed one
+  (`Ledger account … is not attributed to the journal's institution`). The five-product matrix records
+  the same thing.
+- **The gate is `institution.attribution.view`, not `ledger.view`.** History widens to every row for a
+  principal holding `institution.attribution.view`, and otherwise shows only rows inside the caller's
+  active institution assignments. Because Wallet → Bank rows have no institution, they are visible
+  only to platform-wide finance roles. `OPERATIONS` holds `transaction.view` and receives the same 404
+  a nonexistent record gets.
+- **The foreign-access case is proved on that flag**, not on a second institution's Wallet → Bank,
+  because no such row can be produced here. A `FINANCE_AUDITOR` reads the transfer; the same account
+  with `institution.attribution.view` withdrawn cannot list it by reference or open it by ID or saved
+  URL, and the 404 body is byte-identical to a nonexistent record's.
+- **Revocation** is proved with `transaction.view` withdrawn: the Transfers destination disappears
+  from the menu and the saved URL renders no record and no reference.
+
+## 6. What is proven
+
+`test/b11-wallet-to-bank-investigation.integration.spec.ts`, 8/8:
+
+| Check | Result |
+| --- | --- |
+| Real pending Wallet → Bank, no fabricated posted state | pass |
+| Reference, amount and lifecycle readable without decoding an ID | pass |
+| Reservation journal resolves back to the same commitment | pass |
+| Adapter maps `WALLET_TO_BANK` to the published hash (and refuses a non-UUID id) | pass |
+| Pending transfer never presented as settled or provider-confirmed | pass |
+| `institution.attribution.view` withdrawn: unreachable | pass |
+| Real Chromium journey from the Transaction History menu, 12 screenshots | pass |
+| Evidence written separately from fixture setup | pass |
+
+Also re-run and green after the change:
+
+- `test/transaction-history-browser-matrix.integration.spec.ts` — 5-product matrix, unaffected.
+- `test/b03-agent-funding-history-return.integration.spec.ts` — 7/7, unaffected.
+- `test/wallet-to-bank-lifecycle.integration.spec.ts` — 5/5, plus the new settled-return assertions.
+- `test/finance-operations.service.spec.ts` — 33/33, including two new resolver cases.
+- `apps/admin-web/__tests__/finance-transaction-history-link.test.ts` — 17/17, including two new
+  adapter cases.
+- `apps/admin-web/__tests__/{transaction-history-workspace,ledger-operations}.test.tsx` — green.
+- `tsc --noEmit` clean on both the root and `apps/admin-web`.
+
+## 7. Remaining B11 coverage
+
+1. **Posted Wallet → Bank in the browser** — blocked on the status-verifier wiring (§4).
+2. **Provider-confirmed outcome** — `providerState` / `providerReference` are null for every Wallet →
+   Bank this tree can produce; the drawer's "Not recorded" is correct, not decorative.
+3. **Other transaction types and the export path** — this slice covers Wallet → Bank only. Exports are
+   out of B11 scope by the task definition, and the other eight TYPEs keep their own coverage.
+4. **Attributed Wallet → Bank** — needs a settlement-asset account that carries an institution, or a
+   different funding rail for the fixture. Until then every Wallet → Bank row is platform-scoped, which
+   is a coverage limit of the product data, not of this workflow.

@@ -121,6 +121,29 @@ describe('Finance → Transaction History detail-link contract', () => {
     }
   });
 
+  it('links a Wallet to Bank commitment by financial_commitments.id (B11)', () => {
+    const commitmentId = 'c1a2b3c4-3333-4444-8555-666677778888';
+    const resolved = resolveTransactionHistoryLink(
+      { type: 'WALLET_TO_BANK', id: commitmentId },
+      journal(),
+    );
+    expect(resolved).toEqual({
+      available: true,
+      target: { type: 'WALLET_TO_BANK', id: commitmentId },
+    });
+    expect(transactionHistoryLink('WALLET_TO_BANK', commitmentId)).toBe(
+      `#transaction-history/WALLET_TO_BANK/${commitmentId}`,
+    );
+  });
+
+  it('refuses a Wallet to Bank link whose id is not the commitment UUID', () => {
+    for (const id of ['not-a-uuid', '1936E1A3385B45BFB18FDCEABBD5F8', 'W2B-0001']) {
+      const resolved = resolveTransactionHistoryLink({ type: 'WALLET_TO_BANK', id }, journal());
+      expect(resolved.available).toBe(false);
+      if (!resolved.available) expect(resolved.reason).toMatch(/Wallet to Bank commitment/i);
+    }
+  });
+
   it('reports unavailable for products without a history mapping', () => {
     for (const type of ['CUSTOMER_FUNDING', 'INBOUND_FUNDING', 'CASH_OUT_EXECUTION']) {
       const resolved = resolveTransactionHistoryLink({ type, id: 'x' }, journal());

@@ -1735,6 +1735,53 @@ export class FinanceOperationsService {
     };
   }
 
+  /**
+   * Arena 3 / B11 — the wallet→bank source of a commitment journal.
+   *
+   * A wallet→bank commitment posts **two** journals and both must lead back to the same business
+   * transaction: the reservation journal at authorisation (`RESERVED`) and the resolution journal at
+   * settlement. Linking only the resolution journal would leave the operator stranded whenever the
+   * transfer is still pending — which is exactly when an investigation is most likely. Read the
+   * resolution side first so a settled transfer is attributed by the journal settlement wrote, then
+   * fall back to the reservation side.
+   *
+   * `withdrawals.journal_id` is *not* used as the link, even though settlement fills it: a pending
+   * transfer leaves it null, and the withdrawal row cannot say whether the money moved.
+   */
+  private async walletToBankSource(journalId: string): Promise<JournalSourceLink | null> {
+    const rows = await this.dataSource.query<
+      Array<{ id: string; reference: string | null; status: string; created_at: Date | string }>
+    >(
+      `SELECT fc.id::text AS id,
+              COALESCE(bo.operation_reference, fc.id::text) AS reference,
+              fc.state::text AS status,
+              COALESCE(fc.resolved_at, fc.created_at) AS created_at
+         FROM financial_commitments fc
+         LEFT JOIN LATERAL (
+           SELECT b.operation_reference
+             FROM banking_outbound_operations b
+            WHERE b.external_operation_id = fc.external_operation_id
+            ORDER BY b.created_at, b.id
+            LIMIT 1
+         ) bo ON true
+        WHERE fc.resolution_journal_id = $1 OR fc.reservation_journal_id = $1
+        ORDER BY (fc.resolution_journal_id = $1) DESC
+        LIMIT 1`,
+      [journalId],
+    );
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      type: 'WALLET_TO_BANK',
+      id: row.id,
+      reference: row.reference,
+      status: row.status,
+      linkedBy: 'JOURNAL_ID',
+      // The Finance → History adapter maps WALLET_TO_BANK, so this journal can offer a return link.
+      navigable: true,
+    };
+  }
+
   private async sourceFor(journalId: string): Promise<JournalSourceLink | null> {
     // Persisted inbound identity wins; the generic source rows below do not know about float receipts.
     const inbound =
@@ -1742,6 +1789,10 @@ export class FinanceOperationsService {
       (await this.legacyInboundSource(journalId)) ??
       (await this.directCreditSource(journalId));
     if (inbound) return inbound;
+    // A commitment journal is not matched by any generic row while the transfer is pending, and its
+    // resolution journal is never a `withdrawals.journal_id` until settlement has already run.
+    const walletToBank = await this.walletToBankSource(journalId);
+    if (walletToBank) return walletToBank;
     const rows = await this.dataSource.query<SourceRow[]>(
       `SELECT * FROM (
           SELECT 'TRANSFER'::text AS source_type, t.id::text AS id, t.reference, t.status,
@@ -1792,6 +1843,9 @@ export class FinanceOperationsService {
         'BANK_TO_WALLET',
         'AGENT_FUNDING',
         'AGENT_DEFUNDING',
+        // Arena 3 / B11 — Wallet to Bank now has an adapter case, so its journal declares itself
+        // navigable instead of promising a link the adapter would refuse.
+        'WALLET_TO_BANK',
       ].includes(row.source_type),
     };
   }
