@@ -330,6 +330,59 @@ describe('FinanceOperationsService journal detail & transaction link', () => {
     await expect(service.getJournal(preparerA, JOURNAL_B)).rejects.toThrow('Journal not found');
   });
 
+  /**
+   * Arena 3 / B11 — a wallet→bank reservation journal must resolve back to its commitment.
+   *
+   * Before this branch existed the pending transfer resolved no source at all, because the generic
+   * source rows only know `withdrawals.journal_id` (written at settlement) and there was no
+   * `financial_commitments` branch. The operator could open the journal and never get back.
+   */
+  it('resolves a pending Wallet to Bank reservation journal to its commitment', async () => {
+    const commitmentId = 'c1a2b3c4-3333-4444-8555-666677778888';
+    const reference = 'OP0123456789ABCDEF';
+    let sourceSql = '';
+    const { service } = fixture({
+      scopes: { institutions: [INSTITUTION_A] },
+      handler: (sql) => {
+        if (sql.includes('FROM financial_commitments fc')) {
+          sourceSql = sql;
+          return [
+            {
+              id: commitmentId,
+              reference,
+              status: 'RESERVED',
+              created_at: '2026-12-01T09:00:00.000Z',
+            },
+          ];
+        }
+        if (sql.includes('i.code AS institution_code')) return [journalRow()];
+        return [];
+      },
+    });
+    const journal = await service.getJournal(preparerA, JOURNAL_ID);
+    expect(journal.source).toMatchObject({
+      type: 'WALLET_TO_BANK',
+      id: commitmentId,
+      reference,
+      status: 'RESERVED',
+      linkedBy: 'JOURNAL_ID',
+      navigable: true,
+    });
+    // Both commitment journals resolve, resolution side first, so a settled transfer is attributed
+    // by the journal settlement wrote rather than by the reservation it replaced.
+    expect(sourceSql).toContain('fc.resolution_journal_id = $1 OR fc.reservation_journal_id = $1');
+    expect(sourceSql).toContain('ORDER BY (fc.resolution_journal_id = $1) DESC');
+  });
+
+  it('reports no source for a commitment journal the resolver cannot read', async () => {
+    const { service } = fixture({
+      scopes: { institutions: [INSTITUTION_A] },
+      handler: (sql) => (sql.includes('i.code AS institution_code') ? [journalRow()] : []),
+    });
+    const journal = await service.getJournal(preparerA, JOURNAL_ID);
+    expect(journal.source).toBeNull();
+  });
+
   it('returns accounts and postings for an in-scope journal', async () => {
     const { service } = fixture({
       scopes: { institutions: [INSTITUTION_A] },
