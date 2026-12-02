@@ -178,6 +178,7 @@ jobs:
       # rather than about leftover state. The suite's API must bind the port the Admin Web proxies to,
       # so the ordering lives in a script rather than in YAML.
       - name: Run the credential browser acceptance
+        id: credential-browser
         env:
           A9_CHROMIUM_PATH: ${{ env.HISTORY_MATRIX_CHROMIUM_PATH }}
           A9_BROWSER_OUT: data/validation/a9-banking-credential-browser
@@ -186,8 +187,12 @@ jobs:
           # secret here. BANKING_ENABLED is likewise set by the runner, and nothing sets
           # BANK_TO_WALLET_PRODUCTION_ENABLED.
         run: node scripts/run-a9-browser-acceptance.js
+      # Only meaningful once the acceptance above actually ran. GitHub skips it when an earlier step
+      # failed, and an unconditional upload then fails a second time on the missing directory, which
+      # buries the real failure under a misleading one. Gate on "did it run", not on "did the job get
+      # this far": a run that produced no evidence must still fail here.
       - name: Attach the credential browser evidence
-        if: always()
+        if: always() && steps.credential-browser.outcome != 'skipped'
         uses: actions/upload-artifact@v4
         with:
           name: a9-banking-credential-browser-${{ github.sha }}

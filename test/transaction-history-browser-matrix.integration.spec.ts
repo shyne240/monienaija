@@ -7,7 +7,7 @@ import { randomUUID, randomBytes, pbkdf2Sync, createHash } from 'node:crypto';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { Browser, Page } from 'playwright';
+import type { Browser, Locator, Page } from 'playwright';
 import * as request from 'supertest';
 import { formatFinancialAmount } from '../apps/admin-web/src/utils/financial-display';
 import { AppModule } from '../src/app.module';
@@ -466,6 +466,59 @@ describe('Transaction History five-product real-workforce browser matrix', () =>
         await page.screenshot({ path: resolve(out, name + '.png'), fullPage: true });
         screenshots.push(name + '.png');
       };
+      /**
+       * The Wallet to Bank drawer's contract, asserted the way an operator reads it.
+       *
+       * The layout is the B11 one (product name as heading, reference in its own block, lifecycle in
+       * words, machine values behind "Technical details"). The properties this matrix exists to hold
+       * are unchanged and all checked here: the exact reference is readable without expanding
+       * anything, the lifecycle state is stated, the amount is shown, the reservation journal is
+       * reachable, and the stored code plus reference are still present in the drawer.
+       */
+      const assertWalletToBankDrawer = async (
+        dialog: Locator,
+        entry: { label: string; status: string; reference: string },
+        feeMinor: string | null,
+      ) => {
+        await dialog.getByRole('heading', { name: entry.label, exact: true }).waitFor();
+        // The reference is never hidden: it moved to its own block, still verbatim.
+        await dialog
+          .getByTestId('wallet-to-bank-reference')
+          .getByText(entry.reference, { exact: true })
+          .waitFor();
+        await dialog
+          .getByTestId('wallet-to-bank-status')
+          .getByText('Reserved', { exact: true })
+          .waitFor();
+        await dialog.getByTestId('wallet-to-bank-amount').waitFor();
+        // The reservation journal is offered as an action labelled in words, not as a bare id.
+        await dialog
+          .getByTestId('wallet-to-bank-journal')
+          .first()
+          .getByRole('button', { name: 'Open journal' })
+          .waitFor();
+        const technical = dialog.getByTestId('wallet-to-bank-technical');
+        await technical.locator('summary').click();
+        await technical.getByText(entry.status, { exact: true }).waitFor();
+        await technical.getByText(entry.reference, { exact: true }).first().waitFor();
+        // An absent fee is "Not recorded", never a zero.
+        await technical.getByText('Service fee (minor units)', { exact: true }).waitFor();
+        if (feeMinor == null)
+          await technical
+            .locator('div')
+            .filter({ has: dialog.page().getByText('Service fee (minor units)', { exact: true }) })
+            .first()
+            .getByText('Not recorded', { exact: true })
+            .waitFor();
+        else
+          await technical
+            .locator('div')
+            .filter({ has: dialog.page().getByText('Service fee (minor units)', { exact: true }) })
+            .first()
+            .getByText(feeMinor, { exact: true })
+            .waitFor();
+        await technical.locator('summary').click();
+      };
       for (const [index, entry] of matrix.entries()) {
         const page = entry.role === 'OPERATIONS' ? opsPage : auditPage;
         await page.goto(origin);
@@ -510,44 +563,58 @@ describe('Transaction History five-product real-workforce browser matrix', () =>
         );
         await row.getByRole('link', { name: 'View details' }).click();
         const dialog = page.getByRole('dialog');
-        await dialog.getByRole('heading', { name: entry.reference, exact: true }).waitFor();
-        await dialog.getByText(entry.label, { exact: true }).waitFor();
-        await dialog.getByText(entry.status, { exact: true }).waitFor();
-        if (entry.type === 'CUSTOMER_FUNDING')
-          await dialog
-            .getByText('Ledger information requires ledger.view.', { exact: true })
-            .waitFor();
-        if (details[index]!.feeMinor == null)
-          await dialog
-            .locator('div')
-            .filter({ has: page.locator('dt', { hasText: /^Fee$/ }) })
-            .last()
-            .getByText('Not recorded', { exact: true })
-            .waitFor();
-        if (details[index]!.feeMinor != null) {
-          await dialog
-            .locator('dl > div')
-            .filter({ has: page.locator('dt', { hasText: /^Fee$/ }) })
-            .getByText(formatFinancialAmount(details[index]!.feeMinor, 'NGN'), {
-              exact: true,
-            })
-            .waitFor();
+        if (entry.type === 'WALLET_TO_BANK') {
+          // Arena 3 / B11 gave this one product its own reading order: the product name is the
+          // heading, the exact reference keeps its own block, the lifecycle reads in words, and the
+          // stored code, the ids and the journal id sit behind "Technical details". Asserting the
+          // pre-B11 `<h3><uuid></h3>` here would test a layout that no longer exists — the contract
+          // this matrix must hold is that the reference and the state are still readable, whatever
+          // the layout. Every other product keeps the generic drawer and its assertions below.
+          await assertWalletToBankDrawer(dialog, entry, details[index]!.feeMinor);
+        } else {
+          await dialog.getByRole('heading', { name: entry.reference, exact: true }).waitFor();
+          await dialog.getByText(entry.label, { exact: true }).waitFor();
+          await dialog.getByText(entry.status, { exact: true }).waitFor();
+          if (entry.type === 'CUSTOMER_FUNDING')
+            await dialog
+              .getByText('Ledger information requires ledger.view.', { exact: true })
+              .waitFor();
+          if (details[index]!.feeMinor == null)
+            await dialog
+              .locator('div')
+              .filter({ has: page.locator('dt', { hasText: /^Fee$/ }) })
+              .last()
+              .getByText('Not recorded', { exact: true })
+              .waitFor();
+          if (details[index]!.feeMinor != null) {
+            await dialog
+              .locator('dl > div')
+              .filter({ has: page.locator('dt', { hasText: /^Fee$/ }) })
+              .getByText(formatFinancialAmount(details[index]!.feeMinor, 'NGN'), {
+                exact: true,
+              })
+              .waitFor();
+          }
+          for (const journal of details[index]!.journals || []) {
+            if (journal) await dialog.getByText(journal, { exact: true }).waitFor();
+          }
+          if (entry.type === 'BANK_TO_WALLET')
+            await dialog.getByText('No journal recorded.', { exact: true }).waitFor();
         }
-        for (const journal of details[index]!.journals || []) {
-          if (journal) await dialog.getByText(journal, { exact: true }).waitFor();
-        }
-        if (entry.type === 'BANK_TO_WALLET')
-          await dialog.getByText('No journal recorded.', { exact: true }).waitFor();
         await shot(page, `${index}-${entry.type}-${entry.status}-detail`);
         const savedUrl = page.url();
         expect(savedUrl).toBe(origin + '/' + hash);
         await page.goto('about:blank');
         await page.goto(savedUrl);
-        await page
-          .getByRole('dialog')
-          .getByRole('heading', { name: entry.reference, exact: true })
-          .waitFor();
-        await page.getByRole('dialog').getByText(entry.status, { exact: true }).waitFor();
+        if (entry.type === 'WALLET_TO_BANK') {
+          await assertWalletToBankDrawer(page.getByRole('dialog'), entry, details[index]!.feeMinor);
+        } else {
+          await page
+            .getByRole('dialog')
+            .getByRole('heading', { name: entry.reference, exact: true })
+            .waitFor();
+          await page.getByRole('dialog').getByText(entry.status, { exact: true }).waitFor();
+        }
         browserChecks.push(
           `${entry.role}: ${entry.label}/${entry.status} type+status+reference filters, one row, detail and saved URL reopened`,
         );
