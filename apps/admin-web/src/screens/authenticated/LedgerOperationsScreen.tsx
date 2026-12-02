@@ -15,6 +15,7 @@ import {
   type ReversalEligibility,
 } from '../../services/finance-operations-api';
 import { resolveTransactionHistoryLink, transactionHistoryLink } from './transaction-history-link';
+import { walletToBankStatusCopy } from './wallet-to-bank-presentation';
 
 interface LedgerAccount {
   id: string;
@@ -279,6 +280,13 @@ const LedgerWorkspace: React.FC<{
   const transactionHistoryResolution = journalDetail
     ? resolveTransactionHistoryLink(journalDetail.source, journalDetail)
     : null;
+  /*
+   * Arena 3 / B11 usability slice. A Wallet to Bank journal names its source transaction in operator
+   * language and offers a direct way back ("Back to Wallet-to-Bank transfer"). Every other source
+   * type keeps the existing wording and link label, so no other journey changes.
+   */
+  const walletToBankSource =
+    journalDetail?.source?.type === 'WALLET_TO_BANK' ? journalDetail.source : null;
 
   const fetchAccounts = async () => {
     if (!canViewLedger) {
@@ -1101,9 +1109,19 @@ const LedgerWorkspace: React.FC<{
               {journalDetail?.source && (
                 <div style={styles.sourceLinkRow} data-testid="ledger-journal-source">
                   <span>
-                    Linked from {journalDetail.source.type.replace(/_/g, ' ')}{' '}
-                    <code>{journalDetail.source.reference || journalDetail.source.id}</code> (
-                    {journalDetail.source.status})
+                    {walletToBankSource ? (
+                      <>
+                        Linked from a <strong>Wallet to Bank</strong> transfer{' '}
+                        <code>{walletToBankSource.reference || walletToBankSource.id}</code> (
+                        {walletToBankStatusCopy(walletToBankSource.status).label})
+                      </>
+                    ) : (
+                      <>
+                        Linked from {journalDetail.source.type.replace(/_/g, ' ')}{' '}
+                        <code>{journalDetail.source.reference || journalDetail.source.id}</code> (
+                        {journalDetail.source.status})
+                      </>
+                    )}
                   </span>
                   {transactionHistoryResolution?.available && canViewTransactionHistory ? (
                     <a
@@ -1113,9 +1131,15 @@ const LedgerWorkspace: React.FC<{
                       )}
                       data-testid="open-unified-transaction-detail"
                       className="mn-ledger__detail-button"
-                      title={`Open ${transactionHistoryResolution.target.type} in Transaction History`}
+                      title={
+                        walletToBankSource
+                          ? 'Return to this Wallet-to-Bank transfer in Transaction History'
+                          : `Open ${transactionHistoryResolution.target.type} in Transaction History`
+                      }
                     >
-                      Open unified transaction detail
+                      {walletToBankSource
+                        ? 'Back to Wallet-to-Bank transfer'
+                        : 'Open unified transaction detail'}
                     </a>
                   ) : (
                     <span
@@ -1135,6 +1159,24 @@ const LedgerWorkspace: React.FC<{
                           ? `. ${transactionHistoryResolution.reason}`
                           : '. The journal is still loading; try again in a moment.'}
                     </span>
+                  )}
+                  {/*
+                    Arena 3 / B11: the machine values behind the sentence above stay available, but
+                    behind "Technical details", so the row reads as an operator instruction rather
+                    than a database record.
+                  */}
+                  {walletToBankSource && (
+                    <details
+                      className="mn-ledger__technical"
+                      data-testid="wallet-to-bank-source-technical"
+                    >
+                      <summary>Technical details</summary>
+                      <span>
+                        Source type <code>WALLET_TO_BANK</code> · lifecycle state{' '}
+                        <code>{walletToBankSource.status}</code> · source id{' '}
+                        <code>{walletToBankSource.id}</code>
+                      </span>
+                    </details>
                   )}
                 </div>
               )}

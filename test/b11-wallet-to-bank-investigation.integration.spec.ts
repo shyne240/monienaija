@@ -835,16 +835,41 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
     );
     await row.getByRole('link', { name: 'View details' }).click();
     let dialog = operator.getByRole('dialog');
-    await dialog.getByRole('heading', { name: pending.reference, exact: true }).waitFor();
-    await dialog.getByText('Wallet to Bank', { exact: true }).waitFor();
-    await dialog.getByText('RESERVED', { exact: true }).waitFor();
+    // The drawer leads with the transfer type, the amount and a plain-language status.
+    await dialog.getByRole('heading', { name: 'Wallet to Bank', exact: true }).waitFor();
+    await dialog.getByText('Total debited', { exact: true }).waitFor();
     await dialog.getByText('₦2,500.00', { exact: true }).waitFor();
+    const statusLine = dialog.getByTestId('wallet-to-bank-status');
+    await statusLine.getByText('Reserved', { exact: true }).waitFor();
+    await statusLine
+      .getByText('Funds are reserved and the bank transfer is awaiting confirmation.', {
+        exact: true,
+      })
+      .waitFor();
+    // This transfer never got a human-readable reference, so the exact one stays visible for
+    // support and for the "Exact reference" search — it is not buried with the machine values.
+    await dialog
+      .getByTestId('wallet-to-bank-reference')
+      .getByText(pending.reference, { exact: true })
+      .waitFor();
+    await dialog
+      .getByText('No human-readable reference was issued for this transfer', { exact: false })
+      .waitFor();
+    // Machine codes are optional details now: present, but collapsed and out of the reading order.
+    const technical = dialog.getByTestId('wallet-to-bank-technical');
+    await technical.getByText('Technical details', { exact: true }).waitFor();
+    expect(await technical.getByText('RESERVED', { exact: true }).isVisible()).toBe(false);
+    await technical.locator('summary').click();
+    await technical.getByText('RESERVED', { exact: true }).waitFor();
+    await technical.getByText(pending.commitmentId, { exact: true }).first().waitFor();
+    await technical.locator('summary').click();
     browserChecks.push(
-      'FINANCE_AUDITOR: detail opened with business reference, "Wallet to Bank", RESERVED and ₦2,500.00',
+      'FINANCE_AUDITOR: detail opens on "Wallet to Bank", "Total debited" ₦2,500.00 and the plain-language status "Reserved — funds are reserved and the bank transfer is awaiting confirmation."; the exact reference stays visible for support while the RESERVED code sits behind "Technical details"',
     );
 
     // ========================================================= 3. follow the journal link
-    const journalRow = dialog.locator('p').filter({ hasText: pending.reservationJournalId });
+    const journalRow = dialog.getByTestId('wallet-to-bank-journal').first();
+    await journalRow.getByText('Reservation journal', { exact: true }).waitFor();
     await journalRow.getByRole('button', { name: 'Open journal' }).waitFor();
     // One capture after the journal affordance is present, so the image is the drawer as the
     // operator sees it at the moment they choose to follow the link.
@@ -856,22 +881,31 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
     // just open — named by the same business reference History publishes.
     const sourceRow = operator.getByTestId('ledger-journal-source');
     await sourceRow.waitFor();
-    await sourceRow.getByText(pending.reference, { exact: true }).waitFor();
+    // Operator language, not the stored enum: "Wallet to Bank", and the status in words.
+    await sourceRow.getByText('Wallet to Bank', { exact: true }).waitFor();
+    await sourceRow.getByText('(Reserved)', { exact: false }).waitFor();
+    // First match is the visible reference; the same value also sits inside Technical details.
+    await sourceRow.getByText(pending.reference, { exact: true }).first().waitFor();
     const backLink = operator.getByTestId('open-unified-transaction-detail');
     await backLink.waitFor();
+    // The link says where it goes.
+    await operator
+      .getByRole('link', { name: 'Back to Wallet-to-Bank transfer', exact: true })
+      .waitFor();
     expect(await backLink.getAttribute('href')).toBe(
       `#transaction-history/WALLET_TO_BANK/${pending.commitmentId}`,
     );
     await shot(operator, '04-journal-links-back-to-transaction');
     browserChecks.push(
-      'FINANCE_AUDITOR: "Open journal" from the detail lands on the reservation journal, whose source row names the same Wallet to Bank reference and offers "Open unified transaction detail"',
+      'FINANCE_AUDITOR: "Open journal" from the detail lands on the reservation journal, whose source row says it is linked from a Wallet to Bank transfer (Reserved) and offers a link labelled "Back to Wallet-to-Bank transfer"',
     );
 
     // The authorized link returns the operator to the same transaction without retyping anything.
     await backLink.click();
     dialog = operator.getByRole('dialog');
-    await dialog.getByRole('heading', { name: pending.reference, exact: true }).waitFor();
-    await dialog.getByText('RESERVED', { exact: true }).waitFor();
+    await dialog.getByRole('heading', { name: 'Wallet to Bank', exact: true }).waitFor();
+    await dialog.getByText('Total debited', { exact: true }).waitFor();
+    await dialog.getByText('₦2,500.00', { exact: true }).waitFor();
     expect(operator.url()).toBe(
       `${origin}/#transaction-history/WALLET_TO_BANK/${pending.commitmentId}`,
     );
@@ -883,9 +917,19 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
     // ========================================================= 4. verify after reload
     await operator.reload();
     dialog = operator.getByRole('dialog');
-    await dialog.getByRole('heading', { name: pending.reference, exact: true }).waitFor();
-    await dialog.getByText('RESERVED', { exact: true }).waitFor();
+    await dialog.getByRole('heading', { name: 'Wallet to Bank', exact: true }).waitFor();
+    await dialog.getByText('Total debited', { exact: true }).waitFor();
     await dialog.getByText('₦2,500.00', { exact: true }).waitFor();
+    await dialog
+      .getByTestId('wallet-to-bank-status')
+      .getByText('Funds are reserved and the bank transfer is awaiting confirmation.', {
+        exact: true,
+      })
+      .waitFor();
+    await dialog
+      .getByTestId('wallet-to-bank-reference')
+      .getByText(pending.reference, { exact: true })
+      .waitFor();
     await shot(operator, '06-verified-after-reload');
     browserChecks.push(
       'FINANCE_AUDITOR: reload of the saved URL restores the same record, status and amount',
@@ -895,14 +939,14 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
     const second = await staff('FINANCE_AUDITOR');
     await second.goto(`${origin}/#transaction-history/WALLET_TO_BANK/${pending.commitmentId}`);
     const secondDialog = second.getByRole('dialog');
-    await secondDialog.getByRole('heading', { name: pending.reference, exact: true }).waitFor();
-    await secondDialog.getByText('RESERVED', { exact: true }).waitFor();
+    await secondDialog.getByRole('heading', { name: 'Wallet to Bank', exact: true }).waitFor();
+    await secondDialog.getByText('Total debited', { exact: true }).waitFor();
     await secondDialog.getByText('₦2,500.00', { exact: true }).waitFor();
     await shot(second, '07-second-entitled-session');
     // …and it can reach the journal too: the second session is not a screenshot of the first.
     await secondDialog
-      .locator('p')
-      .filter({ hasText: pending.reservationJournalId })
+      .getByTestId('wallet-to-bank-journal')
+      .first()
       .getByRole('button', { name: 'Open journal' })
       .click();
     await second.getByText('Journal Entry Details', { exact: true }).waitFor();
@@ -989,6 +1033,7 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
       'apps/admin-web/src/screens/authenticated/TransactionHistoryScreen.tsx',
       'apps/admin-web/src/screens/authenticated/LedgerOperationsScreen.tsx',
       'apps/admin-web/src/screens/authenticated/transaction-history-link.ts',
+      'apps/admin-web/src/screens/authenticated/wallet-to-bank-presentation.ts',
       'test/b11-wallet-to-bank-investigation.integration.spec.ts',
     ])
       sourceSha256[file] = createHash('sha256').update(readFileSync(file)).digest('hex');

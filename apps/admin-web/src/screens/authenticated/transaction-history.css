@@ -225,3 +225,70 @@
     animation-duration: 2.4s;
   }
 }
+
+/*
+ * Wallet to Bank detail panel (Arena 3 / B11 usability slice).
+ * The three things an operator needs first — transfer type, total debited, plain-language status —
+ * are the three largest things on the panel; identifiers sit behind "Technical details".
+ */
+.th-w2b {
+  border: 1px solid #dce8e1;
+  border-radius: 12px;
+  padding: 18px;
+  background: #f7fbf9;
+}
+.th-w2b-type {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+.th-w2b-total {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 6px 0 12px;
+}
+.th-w2b-total-label {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #63766b;
+}
+.th-w2b-total strong {
+  font-size: 26px;
+  color: #173b2d;
+}
+.th-w2b-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+.th-w2b-when {
+  margin: 0;
+}
+.th-w2b-reference {
+  margin-top: 18px;
+}
+.th-w2b-reference code {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.th-w2b-journal {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.th-technical {
+  margin: 18px 0;
+  padding: 10px 0;
+  border-top: 1px solid #e2ece6;
+  border-bottom: 1px solid #e2ece6;
+}
+.th-technical summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: #3d5a4c;
+}

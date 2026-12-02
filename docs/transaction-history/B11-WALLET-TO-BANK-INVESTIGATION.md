@@ -224,3 +224,34 @@ Also re-run and green after the change:
 4. **Attributed Wallet → Bank** — needs a settlement-asset account that carries an institution, or a
    different funding rail for the fixture. Until then every Wallet → Bank row is platform-scoped, which
    is a coverage limit of the product data, not of this workflow.
+
+## 8. Operator wording — follow-up usability slice
+
+The return link worked, but the screenshots showed the investigation still read like a database
+record: the journal offered "Open unified transaction detail", the drawer led with a bare UUID and
+the lifecycle code `RESERVED`, the amount was one definition in a long list, and raw investigation
+keys (`principalType`, `totalDebitMinor`, `walletId`) sat in the same visual weight as the amount.
+
+Scope is deliberately narrow: **Wallet to Bank only.** No other History type, route, scope, grant
+or journal behaviour changed, and the `ledger.view` gate on "Open journal" is exactly as it was.
+
+| Screen | Before | After |
+| --- | --- | --- |
+| Journal source row | `Linked from WALLET TO BANK <uuid> (RESERVED)` and a link called "Open unified transaction detail" | "Linked from a **Wallet to Bank** transfer `<reference>` (Reserved)" and a link called **"Back to Wallet-to-Bank transfer"**; the stored enum, code and source id move into *Technical details* |
+| Detail lead | `<h3><uuid></h3>` then a grid starting with "Business transaction ID" | **Wallet to Bank** heading, then **Total debited ₦2,500.00**, then the status badge "Reserved" with "Funds are reserved and the bank transfer is awaiting confirmation." |
+| Amount | one `Amount` cell among many | "Total debited" — `investigation.totalDebitMinor` (the fee binding's `customer_debit_minor`) when the server publishes one, otherwise principal + recorded fee, otherwise the principal. Omitted entirely if no integer can be stated truthfully |
+| Reference | the UUID doubled as the drawer heading | its own **Reference** block, with an explicit note when no human-readable reference was issued: the exact value stays on screen for support and for the "Exact reference" search |
+| Machine values | interspersed in the main grid | behind a collapsed **Technical details** disclosure: business transaction ID, lifecycle state code, minor-unit amounts, institution, principal/party/wallet ids, provider reference and state |
+
+Two properties are preserved on purpose:
+
+1. **The reference is never hidden.** When `banking_outbound_operations.operation_reference` exists the
+   operator sees it; when it does not, the commitment UUID is shown verbatim with a sentence saying
+   it is the exact reference support and search use. A pretty label is never invented for an id.
+2. **A state is not an outcome.** "Reserved" says the funds are reserved and the transfer is awaiting
+   confirmation. It does not say money moved, and the drawer keeps the standing line that a recorded
+   lifecycle state is not proof of external settlement.
+
+`wallet-to-bank-presentation.ts` holds the copy, the total-debit precedence and the technical-row
+labelling; `__tests__/wallet-to-bank-presentation.test.ts` pins all three. Unknown lifecycle codes
+degrade to a neutral sentence rather than asserting an outcome.

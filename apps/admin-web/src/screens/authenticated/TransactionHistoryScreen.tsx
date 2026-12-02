@@ -4,6 +4,12 @@ import { WorkspaceDrawer } from '../../design-system/WorkspaceDrawer';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import { formatFinancialAmount } from '../../utils/financial-display';
+import {
+  hasHumanReadableReference,
+  totalDebitedMinor,
+  walletToBankStatusCopy,
+  walletToBankTechnicalRows,
+} from './wallet-to-bank-presentation';
 import './transaction-history.css';
 
 const types = {
@@ -485,6 +491,18 @@ function History({
               <p role="alert">{detailError}</p>
             ) : !detail ? (
               <p role="status">Loading transaction details…</p>
+            ) : detail.type === 'WALLET_TO_BANK' ? (
+              /*
+                Arena 3 / B11 usability slice. Wallet to Bank leads with the transfer type, the total
+                debited and a plain-language status; raw ids and lifecycle codes move behind
+                "Technical details". The journal affordance and its ledger.view gate are unchanged,
+                and every other History type keeps the rendering below.
+              */
+              <WalletToBankDetail
+                detail={detail}
+                canViewLedger={canViewLedger}
+                onOpenJournal={onOpenJournal}
+              />
             ) : (
               <>
                 <h3>{detail.reference}</h3>
@@ -547,5 +565,100 @@ function History({
         </WorkspaceDrawer>
       )}
     </div>
+  );
+}
+
+/**
+ * Wallet to Bank detail panel (Arena 3 / B11 usability slice).
+ *
+ * Reading order is the operator's question order: what kind of transfer is this, how much left the
+ * wallet, and what does the recorded state actually mean. Identifiers, timestamps and provider
+ * plumbing stay one click away in "Technical details" instead of competing with that answer.
+ */
+function WalletToBankDetail({
+  detail,
+  canViewLedger,
+  onOpenJournal,
+}: {
+  detail: Row;
+  canViewLedger: boolean;
+  onOpenJournal?: (journalId: string) => void;
+}) {
+  const status = walletToBankStatusCopy(detail.status);
+  const total = totalDebitedMinor(detail);
+  const humanReadable = hasHumanReadableReference(detail.reference);
+  const journals = (detail.journals ?? []).filter((id): id is string => !!id);
+  const technical = walletToBankTechnicalRows(detail);
+  return (
+    <>
+      <section className="th-w2b" data-testid="wallet-to-bank-summary">
+        <h3 className="th-w2b-type" data-testid="wallet-to-bank-type">
+          {types.WALLET_TO_BANK}
+        </h3>
+        {total != null && (
+          <p className="th-w2b-total">
+            <span className="th-w2b-total-label">Total debited</span>
+            <strong data-testid="wallet-to-bank-total">
+              {formatFinancialAmount(total, detail.currency)}
+            </strong>
+          </p>
+        )}
+        <p className="th-w2b-status" data-testid="wallet-to-bank-status">
+          <span className={`th-status th-status--${detail.status.toLowerCase()}`}>{status.label}</span>{' '}
+          <span>{status.explanation}</span>
+        </p>
+        <p className="th-muted th-w2b-when">
+          Created {date(detail.createdAt)} · Completed{' '}
+          {detail.completedAt ? date(detail.completedAt) : 'Not recorded'}
+        </p>
+      </section>
+      <section className="th-w2b-reference" data-testid="wallet-to-bank-reference">
+        <h4>Reference</h4>
+        <p>
+          <code>{detail.reference}</code>
+        </p>
+        {!humanReadable && (
+          <p className="th-muted" data-testid="wallet-to-bank-reference-note">
+            No human-readable reference was issued for this transfer, so the exact system reference is
+            shown. Give this value to support, or paste it into “Exact reference” to find this record
+            again.
+          </p>
+        )}
+      </section>
+      <details className="th-technical" data-testid="wallet-to-bank-technical">
+        <summary>Technical details</summary>
+        <dl>
+          {technical.map((row) => (
+            <div key={row.label}>
+              <dt>{row.label}</dt>
+              <dd>{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+      <h4>Ledger</h4>
+      {canViewLedger && detail.journals ? (
+        journals.length ? (
+          journals.map((id, index) => (
+            <p className="th-w2b-journal" key={id} data-testid="wallet-to-bank-journal">
+              <span>{index === 0 ? 'Reservation journal' : 'Settlement journal'}</span>{' '}
+              {onOpenJournal && (
+                <button type="button" onClick={() => onOpenJournal(id)}>
+                  Open journal
+                </button>
+              )}
+            </p>
+          ))
+        ) : (
+          <p>No journal recorded.</p>
+        )
+      ) : (
+        <p>Ledger information requires ledger.view.</p>
+      )}
+      <p className="th-muted">
+        A recorded lifecycle state is not proof of external settlement. Reserving funds does not mean
+        the bank transfer completed. Transfer codes and security credentials are never displayed.
+      </p>
+    </>
   );
 }
