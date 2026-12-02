@@ -230,6 +230,251 @@ describe('P0-A commercial rule maker-checker governance — real PostgreSQL + re
     effectiveFrom: '2026-01-01T00:00:00.000Z',
   });
 
+  describe('fee proposal class choices', () => {
+    const path = `${FEE_PATH}/target-options/customer-classes`;
+    const target = { name: 'Example class', reference: 'FEE-CHOICE-1', code: 'FEE_CHOICE' };
+    beforeEach(async () => {
+      await dataSource.query(`INSERT INTO customer_classes(name,reference,code,enabled,status,configuration_status,deleted_at,created_by) VALUES
+        ('Example class','FEE-CHOICE-1','FEE_CHOICE',TRUE,'ACTIVE','CONFIGURED',NULL,'test'),
+        ('Disabled','FEE-CHOICE-2','FEE_DISABLED',FALSE,'ACTIVE','CONFIGURED',NULL,'test'),
+        ('Unconfigured','FEE-CHOICE-3','FEE_UNCONFIGURED',TRUE,'ACTIVE','NOT_CONFIGURED',NULL,'test'),
+        ('Deleted','FEE-CHOICE-4','FEE_DELETED',TRUE,'ACTIVE','CONFIGURED',now(),'test'),
+        ('Deprecated','FEE-CHOICE-5','FEE_DEPRECATED',TRUE,'DEPRECATED','CONFIGURED',NULL,'test')`);
+    });
+
+    it('exposes only usable references to an actual fee maker, never a full class directory', async () => {
+      const maker = await provisionRole('FINANCE_PREPARER');
+      const api = request(app.getHttpServer());
+      const get = (q: string) => api.get(path).query({ q }).set(auth(maker.token));
+      await api.get('/api/v1/internal/customer-classes').set(auth(maker.token)).expect(403);
+      await api.get(path).expect(401);
+      for (const role of ['FINANCE_CONTROLLER', 'FINANCE_AUDITOR']) {
+        const other = await provisionRole(role);
+        await api.get(path).set(auth(other.token)).expect(403);
+      }
+      const r = await get('fee-choice');
+      expect(r.status).toBe(200);
+      expect(r.headers['cache-control']).toBe('private, no-store');
+      expect(r.body).toEqual({ items: [target], hasMore: false });
+      await get('%').expect(200, { items: [], hasMore: false });
+      await get('x'.repeat(161)).expect(400);
+      for (const code of [
+        'FEE_DISABLED',
+        'FEE_UNCONFIGURED',
+        'FEE_DELETED',
+        'FEE_DEPRECATED',
+        'NO_SUCH_CLASS',
+      ]) {
+        await get(code).expect(200, { items: [], hasMore: false });
+        const denied = await api
+          .post(FEE_PATH)
+          .set(auth(maker.token))
+          .send({ ...feeCreateBody('unavailable target'), customerClassCode: code });
+        expect(denied.status).toBe(404);
+        expect(denied.body.message).toBe('Fee class target not available');
+      }
+      expect(
+        await dataSource
+          .getRepository(PrivilegedActionApproval)
+          .countBy({ actionType: 'FEE_RULE_CREATE' }),
+      ).toBe(0);
+      // Searches are bounded even if the global catalogue grows. Exact code remains searchable.
+      await dataSource.query(
+        `INSERT INTO customer_classes(name,reference,code,enabled,status,configuration_status,created_by) SELECT 'Many '||n,'MANY-REF-'||n,'MANY_'||n,true,'ACTIVE','CONFIGURED','test' FROM generate_series(1,31) n`,
+      );
+      const page = await get('Many');
+      expect(page.body.items).toHaveLength(30);
+      expect(page.body.hasMore).toBe(true);
+      expect((await get('MANY_31')).body).toEqual({
+        items: [{ name: 'Many 31', reference: 'MANY-REF-31', code: 'MANY_31' }],
+        hasMore: false,
+      });
+    });
+
+    it('rechecks institution reach on lookup and submission and applies only a scope-checked proposal', async () => {
+      const maker = await provisionRole('FINANCE_PREPARER'),
+        checker = await provisionRole('FINANCE_CONTROLLER');
+      const api = request(app.getHttpServer());
+      const a = randomUUID(),
+        b = randomUUID();
+      await dataSource.query(
+        `INSERT INTO financial_institutions(id,reference,code,legal_name,institution_type,created_by) VALUES ($1,'REF-A','TEST_A','A','PSP','test'),($2,'REF-B','TEST_B','B','PSP','test')`,
+        [a, b],
+      );
+      await dataSource.query(
+        `INSERT INTO workforce_institution_assignments(principal_id,institution_id,granted_by) VALUES ($1,$2,'test')`,
+        [maker.principalId, a],
+      );
+      const options = (institutionId: string) =>
+        api.get(path).query({ institutionId, q: target.code }).set(auth(maker.token));
+      const body = {
+        ...feeCreateBody('Scoped choice'),
+        customerClassCode: target.code,
+        institutionId: a,
+      };
+      const propose = (institutionId: string) =>
+        api
+          .post(FEE_PATH)
+          .set(auth(maker.token))
+          .send({ ...body, institutionId });
+      await options(a).expect(200, { items: [target], hasMore: false });
+      const denied = await options(b),
+        missing = await options(randomUUID());
+      expect(denied.status).toBe(404);
+      expect(denied.body).toEqual(missing.body);
+      await propose(b).expect(404);
+      expect(
+        await dataSource
+          .getRepository(PrivilegedActionApproval)
+          .countBy({ actionType: 'FEE_RULE_CREATE' }),
+      ).toBe(0);
+      const created = await propose(a).expect(201);
+      const id = String(created.body.approvalId);
+      await api
+        .post(`${APPROVE_PATH}/${id}/approve`)
+        .set(auth(checker.token))
+        .send({ expectedVersion: 1 })
+        .expect(201);
+      const applied = await api
+        .post(`${FEE_PATH}/changes/${id}/execute-create`)
+        .set(auth(checker.token))
+        .send(body)
+        .expect(201);
+      expect(applied.body).toMatchObject({
+        institutionId: a,
+        customerClassCode: target.code,
+        version: 1,
+      });
+      // The application, not the client, linked this exact returned rule to the consumed proposal.
+      const ruleId = String(applied.body.id);
+      const rulePath = `${FEE_PATH}/${ruleId}`;
+      const presentation = `${FEE_PATH}/changes/${id}/presentation`;
+      expect((await api.get(presentation).set(auth(checker.token)).expect(200)).body).toMatchObject(
+        {
+          approvalId: id,
+          result: 'AVAILABLE',
+          ruleId,
+          names: { product: 'Wallet Transfer', customerClass: 'Example class', institution: 'A' },
+        },
+      );
+      await api.get(presentation).set(auth(maker.token)).expect(404);
+      const linked: unknown = (await api.get(rulePath).set(auth(maker.token)).expect(200)).body;
+      expect(linked).toMatchObject({
+        names: { institution: 'A' },
+        createdByProposal: true,
+        creationProposalId: null,
+      });
+      expect(
+        (await api.get(rulePath).set(auth(checker.token)).expect(200)).body.creationProposalId,
+      ).toBe(id);
+      // Opaque approval requests remain a generic governance contract, not reviewed fee targets.
+      const opaque = await api
+        .post(`${APPROVE_PATH}/request`)
+        .set(auth(maker.token))
+        .send({
+          action: 'FEE_RULE_CREATE',
+          resource: { type: 'FEE_RULE' },
+          actionFingerprint: String(created.body.actionFingerprint),
+          reason: body.reason,
+        })
+        .expect(201);
+      const opaqueId = String(opaque.body.approval.id);
+      const approve = (id: string) =>
+        api
+          .post(`${APPROVE_PATH}/${id}/approve`)
+          .set(auth(checker.token))
+          .send({ expectedVersion: 1 })
+          .expect(201);
+      const apply = (id: string) =>
+        api.post(`${FEE_PATH}/changes/${id}/execute-create`).set(auth(checker.token)).send(body);
+      await approve(opaqueId);
+      await apply(opaqueId).expect(403);
+      const scoped = await propose(a).expect(201);
+      const scopedId = String(scoped.body.approvalId);
+      await approve(scopedId);
+      await dataSource.query(
+        `UPDATE workforce_institution_assignments SET status='REVOKED',revoked_at=now() WHERE principal_id=$1 AND institution_id=$2`,
+        [maker.principalId, a],
+      );
+      // The checker STILL has platform reach, but cannot spend a now out-of-scope maker's proposal.
+      await api
+        .patch(rulePath)
+        .set(auth(maker.token))
+        .send({ reason: 'Now out of scope', version: 1, isActive: false })
+        .expect(404);
+      await api.get(rulePath).set(auth(maker.token)).expect(404);
+      expect(
+        (await api.get(FEE_PATH).set(auth(maker.token)).expect(200)).body.data,
+      ).not.toContainEqual(expect.objectContaining({ id: ruleId }));
+      await api
+        .get(`${FEE_PATH}/resolve`)
+        .query({ productCode: body.productCode, institutionId: a })
+        .set(auth(maker.token))
+        .expect(404);
+      await apply(scopedId).expect(404);
+      for (const approvalId of [opaqueId, scopedId])
+        expect(
+          (
+            await dataSource
+              .getRepository(PrivilegedActionApproval)
+              .findOneByOrFail({ id: approvalId })
+          ).status,
+        ).toBe('APPROVED');
+      expect(
+        await dataSource.query(`SELECT count(*)::int AS n FROM fee_rules WHERE institution_id=$1`, [
+          a,
+        ]),
+      ).toEqual([{ n: 1 }]);
+      await options(a).expect(404);
+      await propose(a).expect(404);
+    });
+  });
+
+  it('atomically records the returned fee ID; no receipt on rollback and no guessed link for legacy approvals', async () => {
+    const maker = await provisionRole('FINANCE_PREPARER'),
+      checker = await provisionRole('FINANCE_CONTROLLER');
+    const api = request(app.getHttpServer());
+    const body = feeCreateBody('Mandatory exact application result');
+    const proposal = await api.post(FEE_PATH).set(auth(maker.token)).send(body).expect(201);
+    const id = String(proposal.body.approvalId);
+    await api
+      .post(`${APPROVE_PATH}/${id}/approve`)
+      .set(auth(checker.token))
+      .send({ expectedVersion: 1 })
+      .expect(201);
+    const execute = () =>
+      api.post(`${FEE_PATH}/changes/${id}/execute-create`).set(auth(checker.token)).send(body);
+    const result = () => api.get(`${FEE_PATH}/changes/${id}/presentation`).set(auth(checker.token));
+    expect((await result()).body.result).toBe('NOT_APPLIED');
+    // Simulate a storage failure of this specific result record in our disposable database only.
+    await dataSource.query(
+      `ALTER TABLE audit_events ADD CONSTRAINT test_fee_result_failure CHECK (action <> 'CREATE_PROPOSAL_APPLIED') NOT VALID`,
+    );
+    try {
+      await execute().expect(500);
+      expect((await result()).body.result).toBe('NOT_APPLIED');
+      expect(
+        await dataSource.query('SELECT status FROM privileged_action_approvals WHERE id=$1', [id]),
+      ).toEqual([{ status: 'APPROVED' }]);
+      expect(await dataSource.query('SELECT id FROM fee_rules')).toEqual([]);
+    } finally {
+      await dataSource.query('ALTER TABLE audit_events DROP CONSTRAINT test_fee_result_failure');
+    }
+    const saved = await execute().expect(201);
+    expect((await result()).body.ruleId).toBe(saved.body.id);
+    await execute().expect(409);
+    // Historical CONSUMED approval with identical terms but no explicit application event.
+    const store = dataSource.getRepository(PrivilegedActionApproval);
+    const source = await store.findOneByOrFail({ id });
+    const legacy = await store.save({ ...source, id: randomUUID() });
+    const older = await api
+      .get(`${FEE_PATH}/changes/${legacy.id}/presentation`)
+      .set(auth(checker.token))
+      .expect(200);
+    expect(older.body.result).toBe('NOT_RECORDED');
+    expect(older.body.ruleId).toBeUndefined();
+  });
+
   // ---------------------------------------------------------------- P0-A core lifecycle
 
   it('lets a FINANCE_PREPARER initiate a fee_rule.create request but never write the rule directly', async () => {

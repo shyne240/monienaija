@@ -1,3 +1,4 @@
+import type { EntityManager } from 'typeorm';
 import type {
   AuthorizationDecision,
   AuthorizationDenialReason,
@@ -15,6 +16,8 @@ export interface RequestPrivilegedActionCommand {
   resource: AuthorizationResource;
   actionFingerprint: string;
   reason: string;
+  /** Internal callback, never sourced from HTTP or persisted. Its locks last through the approval insert. */
+  validateTargets?: (manager: EntityManager) => Promise<void>;
   /** Redacted immutable business details shown to an independent checker. */
   requestDetails?: Record<string, unknown>;
   /**

@@ -1,6 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../services/api-client';
 import { Button } from '../design-system/primitives';
+
+import { FeeProposalPresentation } from './FeeProposalPresentation';
+import { FeeTerms, feeState, feeRef, isFeeAction, feeActionLabel, type FeeNames } from './FeeTerms';
+import { RULE_ID } from '../screens/authenticated/commercial-registry-contract';
 
 export interface PrivilegedApprovalItem {
   id: string;
@@ -29,6 +33,8 @@ interface CommercialApprovalInboxProps {
   canApprove: boolean;
   canWrite: boolean;
   scopes?: string[];
+  /** An authenticated fee bookmark uses this same card/authority, not a second write flow. */
+  focusFeeId?: string;
 }
 
 interface ExecutionTarget {
@@ -134,7 +140,14 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
   canApprove,
   canWrite,
   scopes = [],
+  focusFeeId,
 }) => {
+  const loadVersion = useRef(0);
+  const [applied, setApplied] = useState<{
+    id: string;
+    action: string;
+    rule: Record<string, unknown>;
+  } | null>(null);
   const [items, setItems] = useState<PrivilegedApprovalItem[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -144,15 +157,30 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
   const [actionFilter, setActionFilter] = useState<string>('');
   const [resourceFilter, setResourceFilter] = useState<string>('');
   const [institutionFilter, setInstitutionFilter] = useState<string>('');
+  const [offset, setOffset] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [commentById, setCommentById] = useState<Record<string, string>>({});
 
   const loadInbox = useCallback(async () => {
+    const seq = ++loadVersion.current;
     if (!canApprove) return;
     setLoading(true);
     setError(null);
     try {
+      if (focusFeeId) {
+        const item = await ApiClient.get<PrivilegedApprovalItem>(
+          `/internal/a2/workforce/approvals/${encodeURIComponent(focusFeeId)}`,
+        );
+        if (item?.id !== focusFeeId || !isFeeAction(item.actionType))
+          throw new Error('This fee proposal is not available in this session.');
+        if (seq === loadVersion.current) {
+          setItems([item]);
+          setTotal(1);
+        }
+        return;
+      }
       const params = new URLSearchParams();
+      if (offset) params.set('offset', String(offset));
       if (statusFilter) params.set('status', statusFilter);
       if (actionFilter.trim()) params.set('actionType', actionFilter.trim());
       if (resourceFilter.trim()) params.set('resourceType', resourceFilter.trim());
@@ -161,17 +189,33 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
       const res = await ApiClient.get<{ items?: PrivilegedApprovalItem[]; total?: number }>(
         `/internal/a2/workforce/approvals${qs ? `?${qs}` : ''}`,
       );
+      if (seq !== loadVersion.current) return;
       setItems(Array.isArray(res?.items) ? res.items : []);
       setTotal(typeof res?.total === 'number' ? res.total : 0);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load commercial approvals');
+      if (seq === loadVersion.current) {
+        setItems([]);
+        setTotal(0);
+        setError(err instanceof Error ? err.message : 'Failed to load commercial approvals');
+      }
     } finally {
-      setLoading(false);
+      if (seq === loadVersion.current) setLoading(false);
     }
-  }, [canApprove, statusFilter, actionFilter, resourceFilter, institutionFilter]);
+  }, [
+    canApprove,
+    statusFilter,
+    actionFilter,
+    resourceFilter,
+    institutionFilter,
+    focusFeeId,
+    offset,
+  ]);
 
   useEffect(() => {
     void loadInbox();
+    return () => {
+      loadVersion.current++;
+    };
   }, [loadInbox]);
 
   const handleDecision = async (item: PrivilegedApprovalItem, decision: 'approve' | 'reject') => {
@@ -180,14 +224,38 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
     setError(null);
     setNotice(null);
     try {
-      await ApiClient.post(`/internal/a2/workforce/approvals/${item.id}/${decision}`, {
+      const result = await ApiClient.post<{
+        approved?: boolean;
+        reason?: string;
+        approval?: PrivilegedApprovalItem;
+      }>(`/internal/a2/workforce/approvals/${item.id}/${decision}`, {
         comment: commentById[item.id]?.trim() || undefined,
         expectedVersion: item.version,
       });
+      if (isFeeAction(item.actionType)) {
+        if (
+          result?.approved !== (decision === 'approve') ||
+          result.reason !== (decision === 'approve' ? 'APPROVED' : 'REJECTED') ||
+          result.approval?.id !== item.id ||
+          result.approval.status !== (decision === 'approve' ? 'APPROVED' : 'REJECTED')
+        )
+          throw new Error(
+            `Decision not confirmed: ${result?.reason ?? 'refresh this proposal before retrying'}`,
+          );
+        if (decision === 'approve') {
+          setNotice('Approved — not applied. Choose Apply approved fee to save the rule.');
+          setOffset(0);
+          setStatusFilter('APPROVED');
+          if (statusFilter === 'APPROVED') await loadInbox();
+          return;
+        }
+      }
       setNotice(
-        decision === 'approve'
-          ? `Approval ${item.id} recorded as APPROVED.`
-          : `Approval ${item.id} recorded as REJECTED.`,
+        isFeeAction(item.actionType)
+          ? 'Fee proposal rejected.'
+          : decision === 'approve'
+            ? `Approval ${item.id} recorded as APPROVED.`
+            : `Approval ${item.id} recorded as REJECTED.`,
       );
       await loadInbox();
     } catch (err) {
@@ -205,8 +273,29 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
     setError(null);
     setNotice(null);
     try {
-      await ApiClient.post(target.path, target.body);
-      setNotice(`Approved change ${item.id} executed and consumed.`);
+      const result = await ApiClient.post<Record<string, unknown>>(target.path, target.body);
+      if (isFeeAction(item.actionType)) {
+        if (
+          !result ||
+          typeof result.id !== 'string' ||
+          !RULE_ID.test(result.id) ||
+          typeof result.version !== 'number' ||
+          !Number.isSafeInteger(result.version) ||
+          result.version < 1 ||
+          (item.resourceId && result.id !== item.resourceId)
+        )
+          throw new Error(
+            'Apply response did not identify the saved rule. Refresh the inbox before retrying.',
+          );
+        setApplied({ id: item.id, action: item.actionType, rule: result });
+      }
+      setNotice(
+        isFeeAction(item.actionType)
+          ? item.actionType === 'FEE_RULE_CREATE'
+            ? 'Fee rule saved. You can also find this proposal under Applied fee rules.'
+            : 'Fee rule change applied.'
+          : `Approved change ${item.id} executed and consumed.`,
+      );
       await loadInbox();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to execute approved proposal');
@@ -262,48 +351,93 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
         </Button>
       </div>
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-          gap: '10px',
-          marginBottom: '16px',
-        }}
-      >
-        <select
-          aria-label="Filter by status"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+      {!focusFeeId && (
+        <div className="fee-history-nav">
+          <Button
+            size="sm"
+            onClick={() => {
+              setItems([]);
+              setOffset(0);
+              setActionFilter('FEE_RULE_CREATE');
+              setStatusFilter('CONSUMED');
+              setResourceFilter('');
+              setInstitutionFilter('');
+              setNotice(null);
+              setApplied(null);
+              if (
+                actionFilter === 'FEE_RULE_CREATE' &&
+                statusFilter === 'CONSUMED' &&
+                !resourceFilter &&
+                !institutionFilter &&
+                offset === 0
+              )
+                void loadInbox();
+            }}
+          >
+            Applied fee rules
+          </Button>
+          <small>Find the saved rule, even after you close its receipt.</small>
+        </div>
+      )}
+      {!focusFeeId && (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+            gap: '10px',
+            marginBottom: '16px',
+          }}
         >
-          <option value="REQUESTED">REQUESTED</option>
-          <option value="APPROVED">APPROVED</option>
-          <option value="REJECTED">REJECTED</option>
-          <option value="CONSUMED">CONSUMED</option>
-          <option value="EXPIRED">EXPIRED</option>
-          <option value="">ALL STATUSES</option>
-        </select>
-        <input
-          type="text"
-          aria-label="Filter by action"
-          placeholder="Action (e.g. FEE_RULE_CREATE)"
-          value={actionFilter}
-          onChange={(e) => setActionFilter(e.target.value)}
-        />
-        <input
-          type="text"
-          aria-label="Filter by resource"
-          placeholder="Resource (e.g. FEE_RULE)"
-          value={resourceFilter}
-          onChange={(e) => setResourceFilter(e.target.value)}
-        />
-        <input
-          type="text"
-          aria-label="Filter by institution"
-          placeholder="Institution ID"
-          value={institutionFilter}
-          onChange={(e) => setInstitutionFilter(e.target.value)}
-        />
-      </div>
+          <select
+            aria-label="Filter by status"
+            value={statusFilter}
+            onChange={(e) => {
+              setOffset(0);
+              setStatusFilter(e.target.value);
+            }}
+          >
+            <option value="REQUESTED">Awaiting review</option>
+            <option value="APPROVED">Approved — not yet applied</option>
+            <option value="REJECTED">Rejected proposals</option>
+            <option value="CONSUMED">Applied / completed</option>
+            <option value="EXPIRED">Expired proposals</option>
+            <option value="">All statuses</option>
+          </select>
+          <details className="fee-technical">
+            <summary>Technical filters</summary>
+            <input
+              type="text"
+              aria-label="Filter by action"
+              placeholder="Action (e.g. FEE_RULE_CREATE)"
+              value={actionFilter}
+              onChange={(e) => {
+                setOffset(0);
+                setActionFilter(e.target.value);
+              }}
+            />
+            <input
+              type="text"
+              aria-label="Filter by resource"
+              placeholder="Resource (e.g. FEE_RULE)"
+              value={resourceFilter}
+              onChange={(e) => {
+                setOffset(0);
+                setResourceFilter(e.target.value);
+              }}
+            />
+            <input
+              type="text"
+              aria-label="Filter by institution"
+              placeholder="Institution ID"
+              value={institutionFilter}
+              onChange={(e) => {
+                setOffset(0);
+                setInstitutionFilter(e.target.value);
+              }}
+            />
+          </details>
+        </div>
+      )}
 
       {error && (
         <div role="alert" style={{ color: '#991B1B', marginBottom: '12px', fontSize: '13px' }}>
@@ -314,6 +448,26 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
         <div style={{ color: '#065F46', marginBottom: '12px', fontSize: '13px' }}>{notice}</div>
       )}
 
+      {applied && (
+        <section className="fee-readback" aria-label="Applied fee receipt">
+          <p className="commercial-kicker">APPLICATION RECEIPT</p>
+          <h3>
+            {feeActionLabel(applied.action)} · Applied · rule v{String(applied.rule.version)}
+          </h3>
+          <FeeTerms terms={applied.rule} />
+          <div className="fee-steps">
+            <a href={feeRef('rule', String(applied.rule.id))} target="_blank" rel="noreferrer">
+              Open saved fee rule
+            </a>
+            <a href={feeRef('proposal', applied.id)} target="_blank" rel="noreferrer">
+              Open proposal
+            </a>
+            <Button size="sm" onClick={() => setApplied(null)}>
+              Dismiss receipt
+            </Button>
+          </div>
+        </section>
+      )}
       {items.length === 0 ? (
         <p style={{ fontSize: '14px', opacity: 0.75 }}>
           {loading
@@ -337,9 +491,16 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                 scopes.includes('privileged:execute')) &&
               (item.approvedBy === currentPrincipalId || scopes.includes('privileged:execute'));
             const requestDetails = item.policy?.requestDetails;
-            return (
+            const create = item.actionType === 'FEE_RULE_CREATE';
+            // Applied-history rows lead to a fresh, authorized detail read; do not prefetch a list of result IDs.
+            const historySummary = create && item.status === 'CONSUMED' && !focusFeeId;
+            const renderCard = (
+              info?: { names: FeeNames; result: string; ruleId?: string },
+              message?: string,
+            ) => (
               <div
                 key={item.id}
+                data-approval-id={item.id}
                 style={{
                   border: '1px solid var(--mn-border-subtle, #dde7e2)',
                   borderRadius: '8px',
@@ -358,56 +519,125 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                   }}
                 >
                   <strong>
-                    {item.actionType} · {item.resourceType}
-                    {item.resourceId ? ` (${item.resourceId})` : ''}
+                    {isFeeAction(item.actionType)
+                      ? feeActionLabel(item.actionType)
+                      : `${item.actionType} · ${item.resourceType}${item.resourceId ? ` (${item.resourceId})` : ''}`}
                   </strong>
                   <span style={{ fontSize: '12px', fontWeight: 600 }}>
-                    {statusStateLabel(item.status, item.consumedAt)} · v{item.version}
+                    {isFeeAction(item.actionType)
+                      ? feeState(item.status)
+                      : statusStateLabel(item.status, item.consumedAt)}{' '}
+                    · {isFeeAction(item.actionType) ? 'proposal v' : 'v'}
+                    {item.version}
                   </span>
                 </div>
                 {item.reason && <div style={{ fontSize: '13px', opacity: 0.9 }}>{item.reason}</div>}
-                {requestDetails && Object.keys(requestDetails).length > 0 && (
-                  <div
-                    style={{
-                      fontSize: '12px',
-                      background: 'var(--mn-surface-muted, #f6f9f7)',
-                      padding: '8px 10px',
-                      borderRadius: '6px',
-                    }}
-                  >
-                    <strong>Proposed parameters:</strong>{' '}
-                    {Object.entries(requestDetails)
-                      .filter(([k, v]) => k !== 'reason' && v !== null && v !== undefined)
-                      .map(
-                        ([k, v]) =>
-                          `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`,
-                      )
-                      .join(' · ')}
-                  </div>
+                {message && <p role="status">{message}</p>}
+                {isFeeAction(item.actionType) && requestDetails && (!create || info) && (
+                  <FeeTerms
+                    terms={requestDetails}
+                    names={info?.names}
+                    partial={item.actionType === 'FEE_RULE_MODIFY'}
+                  />
                 )}
-                <div style={{ fontSize: '12px', opacity: 0.72 }}>
-                  Approval ID <code>{item.id}</code> · Requested by{' '}
-                  <code>{item.requesterPrincipalId}</code> · Created{' '}
-                  {new Date(item.requestedAt).toLocaleString()} · Expires{' '}
-                  {new Date(item.expiresAt).toLocaleString()}
-                </div>
-                {(item.approvedBy || item.approvedAt || item.rejectedAt || item.consumedAt) && (
-                  <div style={{ fontSize: '12px', opacity: 0.78 }}>
-                    {item.approvedBy && (
-                      <>
-                        Decided by <code>{item.approvedBy}</code>{' '}
-                      </>
+                {isFeeAction(item.actionType) && !requestDetails && (
+                  <p>Fee terms are unavailable for review in this session.</p>
+                )}
+                {item.actionType === 'FEE_RULE_MODIFY' &&
+                  item.resourceId &&
+                  scopes.includes('fee_rule.view') && (
+                    <a href={feeRef('rule', item.resourceId)} target="_blank" rel="noreferrer">
+                      Open current fee rule
+                    </a>
+                  )}
+                {!isFeeAction(item.actionType) &&
+                  requestDetails &&
+                  Object.keys(requestDetails).length > 0 && (
+                    <div
+                      style={{
+                        fontSize: '12px',
+                        background: 'var(--mn-surface-muted, #f6f9f7)',
+                        padding: '8px 10px',
+                        borderRadius: '6px',
+                      }}
+                    >
+                      <strong>Proposed parameters:</strong>{' '}
+                      {Object.entries(requestDetails)
+                        .filter(([k, v]) => k !== 'reason' && v !== null && v !== undefined)
+                        .map(
+                          ([k, v]) =>
+                            `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`,
+                        )
+                        .join(' · ')}
+                    </div>
+                  )}
+                {isFeeAction(item.actionType) ? (
+                  <>
+                    {!focusFeeId && (
+                      <a href={feeRef('proposal', item.id)} target="_blank" rel="noreferrer">
+                        Open fee proposal
+                      </a>
                     )}
-                    {item.approvedAt && (
-                      <>· Approved {new Date(item.approvedAt).toLocaleString()} </>
+                    {create &&
+                      focusFeeId &&
+                      item.status === 'CONSUMED' &&
+                      info &&
+                      (info.result === 'AVAILABLE' && info.ruleId ? (
+                        <p>
+                          <a href={feeRef('rule', info.ruleId)}>Open saved fee rule</a>
+                        </p>
+                      ) : (
+                        <p>
+                          {info.result === 'RESTRICTED'
+                            ? 'Your account cannot open the saved fee rule.'
+                            : 'No verified saved-rule link is available for this proposal.'}
+                        </p>
+                      ))}
+                    <small>
+                      Submitted {new Date(item.requestedAt).toLocaleString()}
+                      {item.consumedAt &&
+                        ` · Applied ${new Date(item.consumedAt).toLocaleString()}`}
+                    </small>
+                    <details className="fee-technical">
+                      <summary>Approval references</summary>
+                      <p>
+                        Approval ID <code>{item.id}</code> · <code>{item.actionType}</code>
+                        {item.resourceId && (
+                          <>
+                            {' '}
+                            · Rule ID <code>{item.resourceId}</code>
+                          </>
+                        )}
+                      </p>
+                    </details>
+                  </>
+                ) : (
+                  <>
+                    <div style={{ fontSize: '12px', opacity: 0.72 }}>
+                      Approval ID <code>{item.id}</code> · Requested by{' '}
+                      <code>{item.requesterPrincipalId}</code> · Created{' '}
+                      {new Date(item.requestedAt).toLocaleString()} · Expires{' '}
+                      {new Date(item.expiresAt).toLocaleString()}
+                    </div>
+                    {(item.approvedBy || item.approvedAt || item.rejectedAt || item.consumedAt) && (
+                      <div style={{ fontSize: '12px', opacity: 0.78 }}>
+                        {item.approvedBy && (
+                          <>
+                            Decided by <code>{item.approvedBy}</code>{' '}
+                          </>
+                        )}
+                        {item.approvedAt && (
+                          <>· Approved {new Date(item.approvedAt).toLocaleString()} </>
+                        )}
+                        {item.rejectedAt && (
+                          <>· Rejected {new Date(item.rejectedAt).toLocaleString()} </>
+                        )}
+                        {item.consumedAt && (
+                          <>· Executed {new Date(item.consumedAt).toLocaleString()}</>
+                        )}
+                      </div>
                     )}
-                    {item.rejectedAt && (
-                      <>· Rejected {new Date(item.rejectedAt).toLocaleString()} </>
-                    )}
-                    {item.consumedAt && (
-                      <>· Executed {new Date(item.consumedAt).toLocaleString()}</>
-                    )}
-                  </div>
+                  </>
                 )}
                 {isPending && (
                   <div
@@ -430,7 +660,11 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                     />
                     <Button
                       type="button"
-                      disabled={disabled}
+                      disabled={
+                        disabled ||
+                        (isFeeAction(item.actionType) && !requestDetails) ||
+                        (create && !info)
+                      }
                       onClick={() => void handleDecision(item, 'approve')}
                     >
                       Approve
@@ -461,10 +695,14 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                   >
                     <Button
                       type="button"
-                      disabled={!canExecuteItem || busyId === item.id}
+                      disabled={!canExecuteItem || busyId === item.id || (create && !info)}
                       onClick={() => void handleExecute(item)}
                     >
-                      {busyId === item.id ? 'Executing…' : 'Execute approved change'}
+                      {busyId === item.id
+                        ? 'Applying…'
+                        : isFeeAction(item.actionType)
+                          ? 'Apply approved fee'
+                          : 'Execute approved change'}
                     </Button>
                     {!canExecuteItem && (
                       <span style={{ fontSize: '12px', opacity: 0.78 }}>
@@ -477,8 +715,31 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                 )}
               </div>
             );
+            return create && requestDetails && !historySummary ? (
+              <FeeProposalPresentation key={item.id} item={item}>
+                {renderCard}
+              </FeeProposalPresentation>
+            ) : (
+              renderCard()
+            );
           })}
         </div>
+      )}
+      {!focusFeeId && (offset > 0 || total > 50) && (
+        <nav className="fee-history-nav" aria-label="Approval pages">
+          <Button
+            disabled={loading || offset === 0}
+            onClick={() => setOffset(Math.max(0, offset - 50))}
+          >
+            Previous proposals
+          </Button>
+          <span>
+            {offset + 1}–{Math.min(offset + 50, total)} of {total}
+          </span>
+          <Button disabled={loading || offset + 50 >= total} onClick={() => setOffset(offset + 50)}>
+            Next proposals
+          </Button>
+        </nav>
       )}
     </section>
   );

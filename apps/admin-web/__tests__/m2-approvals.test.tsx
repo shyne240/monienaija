@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { ApprovalsScreen } from '../src/screens/authenticated/ApprovalsScreen';
 import { ApiClient } from '../src/services/api-client';
 import { useAuthStore } from '../src/store/auth-store';
@@ -289,47 +289,60 @@ test('an unconfirmed funding decision blocks generic checker decisions in the sa
 
 test('CommercialApprovalInbox displays proposed parameters and executes an APPROVED commercial change', async () => {
   principal('checker', ['privileged:approve', 'fee_rule.create']);
-  (ApiClient.get as jest.Mock).mockResolvedValue({
-    items: [
-      {
-        id: 'approval-fee-1',
-        actionType: 'FEE_RULE_CREATE',
-        resourceType: 'FEE_RULE',
-        resourceId: null,
-        requesterPrincipalId: 'maker',
-        approvedBy: 'checker',
-        reason: 'Standard wallet transfer fee',
-        approvalScope: 'privileged:approve',
-        policy: {
-          requestDetails: {
-            productCode: 'WALLET_TRANSFER',
-            currency: 'NGN',
-            flatFeeMinor: '100',
-            effectiveFrom: '2026-01-01T00:00:00.000Z',
-            reason: 'Standard wallet transfer fee',
-          },
+  (ApiClient.get as jest.Mock).mockImplementation(async (url: string) =>
+    url.endsWith('/presentation')
+      ? {
+          approvalId: 'approval-fee-1',
+          version: 2,
+          names: { product: 'Wallet Transfer' },
+          result: 'NOT_APPLIED',
+        }
+      : {
+          items: [
+            {
+              id: 'approval-fee-1',
+              actionType: 'FEE_RULE_CREATE',
+              resourceType: 'FEE_RULE',
+              resourceId: null,
+              requesterPrincipalId: 'maker',
+              approvedBy: 'checker',
+              reason: 'Standard wallet transfer fee',
+              approvalScope: 'privileged:approve',
+              policy: {
+                requestDetails: {
+                  productCode: 'WALLET_TRANSFER',
+                  currency: 'NGN',
+                  flatFeeMinor: '100',
+                  effectiveFrom: '2026-01-01T00:00:00.000Z',
+                  reason: 'Standard wallet transfer fee',
+                },
+              },
+              status: 'APPROVED',
+              requestedAt: '2026-01-01T00:00:00.000Z',
+              expiresAt: '2026-01-02T00:00:00.000Z',
+              approvedAt: '2026-01-01T01:00:00.000Z',
+              rejectedAt: null,
+              consumedAt: null,
+              version: 2,
+            },
+          ],
+          total: 1,
         },
-        status: 'APPROVED',
-        requestedAt: '2026-01-01T00:00:00.000Z',
-        expiresAt: '2026-01-02T00:00:00.000Z',
-        approvedAt: '2026-01-01T01:00:00.000Z',
-        rejectedAt: null,
-        consumedAt: null,
-        version: 2,
-      },
-    ],
-    total: 1,
+  );
+  (ApiClient.post as jest.Mock).mockResolvedValue({
+    id: 'a11ca11c-0000-4000-8000-000000000001',
+    version: 1,
+    productCode: 'WALLET_TRANSFER',
+    currency: 'NGN',
+    effectiveFrom: '2026-01-01T00:00:00.000Z',
   });
-  (ApiClient.post as jest.Mock).mockResolvedValue({ id: 'rule-1' });
 
   render(<ApprovalsScreen />);
-  expect(await screen.findByText(/APPROVED \(Awaiting execution\)/)).toBeTruthy();
-  expect(screen.getByText(/productCode: WALLET_TRANSFER/)).toBeTruthy();
+  expect(await screen.findByText(/Approved — not applied/)).toBeTruthy();
+  expect(await screen.findByText('₦1.00')).toBeTruthy();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Execute approved change' }));
-  expect(
-    await screen.findByText(/Approved change approval-fee-1 executed and consumed/),
-  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Apply approved fee' }));
+  expect(await screen.findByText(/Fee rule saved/)).toBeTruthy();
   expect(ApiClient.post).toHaveBeenCalledWith(
     '/internal/fee-rules/changes/approval-fee-1/execute-create',
     {
@@ -455,13 +468,14 @@ test('stale, rejected, approved-not-applied and applied requests each say what h
   mockApprovalReads([stale, rejected, approved, applied], stale);
   render(<ApprovalsScreen />);
   fireEvent.click(await screen.findByRole('button', { name: /All visible/ }));
-  expect(screen.getByText('Stale — expired')).toBeTruthy();
-  expect(screen.getByText('Rejected')).toBeTruthy();
-  expect(screen.getByText('Approved — not yet applied')).toBeTruthy();
-  expect(screen.getByText('Approved — applied')).toBeTruthy();
-  expect(screen.getByText(/already in effect/)).toBeTruthy();
-  expect(screen.getByText(/not applied yet/)).toBeTruthy();
-  expect(screen.getByText(/Yes — applied/)).toBeTruthy();
+  const inbox = within(screen.getByTestId('approval-evaluation-inbox'));
+  expect(inbox.getByText('Stale — expired')).toBeTruthy();
+  expect(inbox.getByText('Rejected')).toBeTruthy();
+  expect(inbox.getByText('Approved — not yet applied')).toBeTruthy();
+  expect(inbox.getByText('Approved — applied')).toBeTruthy();
+  expect(inbox.getByText(/already in effect/)).toBeTruthy();
+  expect(inbox.getByText(/not applied yet/)).toBeTruthy();
+  expect(inbox.getByText(/Yes — applied/)).toBeTruthy();
   const nonDecidable = screen.getAllByRole('button', { name: 'No decision possible' });
   expect(nonDecidable.length).toBeGreaterThan(0);
   for (const button of nonDecidable) expect((button as HTMLButtonElement).disabled).toBe(true);

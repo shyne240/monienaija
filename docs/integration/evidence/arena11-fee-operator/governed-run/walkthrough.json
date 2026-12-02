@@ -1,0 +1,147 @@
+{
+  "kind": "Synthetic Chromium / real workforce API / disposable PostgreSQL",
+  "clock": {
+    "maker": "Africa/Lagos",
+    "checker": "UTC"
+  },
+  "checks": {
+    "targetPicker": {
+      "makerRoles": [
+        "FINANCE_PREPARER"
+      ],
+      "customerView": false,
+      "fullDirectoryHttp": 403,
+      "drawerDirectoryRequests": 0,
+      "fields": [
+        "code",
+        "name",
+        "reference"
+      ],
+      "hiddenCodeDiscovery": {
+        "items": [],
+        "hasMore": false
+      },
+      "hiddenCodeSubmission": 404,
+      "unknownSameResponse": true,
+      "foreignContextDiscovery": 404,
+      "foreignContextSubmission": 404,
+      "unscopedStockAssignments": 0,
+      "approvalsCreatedByRefusals": 0,
+      "checkerCannotUseMakerLookup": 403,
+      "assignedControlLookup": 200,
+      "revokedAfterReview": {
+        "submission": 404,
+        "optionsAfterRevocation": 404,
+        "approvalsCreated": 0
+      }
+    },
+    "awaitingReview": {
+      "approval": {
+        "status": "REQUESTED",
+        "version": 1
+      },
+      "matchingRules": 0
+    },
+    "makerRoleDenied": 403,
+    "approvedNotApplied": {
+      "approval": {
+        "status": "APPROVED",
+        "version": 2
+      },
+      "matchingRules": 0
+    },
+    "applied": {
+      "approval": {
+        "status": "CONSUMED",
+        "version": 3
+      },
+      "matchingRules": 1
+    },
+    "separatePrincipals": {
+      "maker": "stock FINANCE_PREPARER",
+      "checker": "seeded FINANCE_CONTROLLER",
+      "reopen": "stock FINANCE_AUDITOR"
+    },
+    "reopenedFromReturnedLink": true,
+    "boundaries": [
+      {
+        "at": "2026-12-15T10:59:59.999Z",
+        "status": "NOT_CONFIGURED"
+      },
+      {
+        "at": "2026-12-15T11:00:00.000Z",
+        "status": "RESOLVED",
+        "rule": "15181ed6-5f0a-4a1d-8129-a5b837f3851a",
+        "version": 1
+      },
+      {
+        "at": "2027-01-01T11:00:04.006Z",
+        "status": "RESOLVED",
+        "rule": "15181ed6-5f0a-4a1d-8129-a5b837f3851a",
+        "version": 1
+      },
+      {
+        "at": "2027-01-01T11:00:04.007Z",
+        "status": "NOT_CONFIGURED"
+      }
+    ],
+    "samePersonCheckerRefusal": {
+      "status": 201,
+      "reason": "SELF_APPROVAL_FORBIDDEN",
+      "approved": false
+    },
+    "savedFee": {
+      "before": {
+        "id": "44a5282d-4357-4a02-ad12-26ea226e41fd",
+        "percentage_bps": 50,
+        "priority": 0,
+        "version": 1,
+        "instant": "2026-12-02 10:08:51.22583+00"
+      },
+      "after": {
+        "percentage_bps": 50,
+        "priority": 0,
+        "version": 2,
+        "is_active": false,
+        "instant": "2026-12-02 10:08:51.22583+00"
+      }
+    },
+    "commission": {
+      "id": "26ad327d-2222-44bf-b090-2a54b0d38547",
+      "version": 1,
+      "percentage_bps": 25,
+      "priority": 0,
+      "inputBps": "25",
+      "inputPriority": "0"
+    }
+  },
+  "revision": {
+    "commit": "f722764b947e6e6848a0d19afc7cc4d633576ab8",
+    "clean": true
+  },
+  "chromium": "153.0.8010.0",
+  "postgres": "18.4",
+  "assets": {
+    "index-CXE_ZoaP.css": "a49d846ef8dc9c9aa7ac563b5e9f779d8443d50b35b5d7937645446b89607b91",
+    "index-DMT1c5n9.js": "8825c0221478450cefe0bd15376d518fd3268947f8e8813f4f86abd2efd56a86"
+  },
+  "choices": {
+    "product": "Wallet Transfer · WALLET_TRANSFER",
+    "customerClass": "Standard · CUSTOMER-CLASS-STANDARD"
+  },
+  "proposalId": "8b220e13-d3c9-4237-b710-cdb7902446a0",
+  "rule": {
+    "id": "15181ed6-5f0a-4a1d-8129-a5b837f3851a",
+    "version": 1,
+    "product_code": "WALLET_TRANSFER",
+    "customer_class_code": "STANDARD",
+    "flat_fee_minor": "5000",
+    "percentage_bps": null,
+    "vat_bps": 0,
+    "minimum_fee_minor": null,
+    "maximum_fee_minor": null,
+    "priority": 0,
+    "effective_from": "2026-12-15T11:00:00.000Z",
+    "effective_to": "2027-01-01T11:00:04.007Z"
+  }
+}

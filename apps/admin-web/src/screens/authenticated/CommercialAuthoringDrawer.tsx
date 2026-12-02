@@ -19,8 +19,20 @@ import {
   type AuthoringFieldSpec,
 } from './commercial-authoring-contract';
 
+import { FeeTerms, feeRef, type FeeNames } from '../../components/FeeTerms';
+import { FeeClassTargetField } from './FeeClassTargetField';
+import { FeeCatalogueField, isFeeLookup } from './FeeCatalogueField';
+import { feeDraft, feeField, reviewFee } from './fee-operator-form';
+import {
+  feeWallTimeToInstant,
+  instantToFeeWallTime,
+  type FeeTimeZone,
+} from '../../utils/fee-operator-time';
+import { RULE_ID } from './commercial-registry-contract';
+import { integerInput } from '../../utils/fee-operator-values';
+
 /** Shape the backend returns from a maker phase. */
-interface ChangeRequestReceipt {
+export interface ChangeRequestReceipt {
   approvalId?: string;
   id?: string;
   status: string;
@@ -63,9 +75,38 @@ export const CommercialAuthoringDrawer: React.FC<{
 }> = ({ domain, mode, record, onClose, onRequested, onOpenApprovals }) => {
   const contract = AUTHORING_CONTRACTS[domain];
   const principal = useAuthStore((state) => state.principal);
-  const [values, setValues] = useState<Record<string, unknown>>(() =>
-    seedValues(domain, mode, record),
-  );
+  const [prefill] = useState(() => {
+    try {
+      const data = seedValues(domain, mode, record);
+      for (const f of AUTHORING_FIELDS[domain])
+        if (f.type === 'date-time' && data[f.key] != null)
+          instantToFeeWallTime(String(data[f.key]), 'UTC');
+      let initialZone: FeeTimeZone = domain === 'fees' ? 'Africa/Lagos' : 'UTC';
+      // At the extreme end of a four-digit year the Lagos projection can require a fifth digit.
+      try {
+        for (const f of AUTHORING_FIELDS[domain])
+          if (f.type === 'date-time' && data[f.key])
+            instantToFeeWallTime(String(data[f.key]), initialZone);
+      } catch {
+        initialZone = 'UTC';
+      }
+      return { data, problem: '', initialZone };
+    } catch (err) {
+      return {
+        data: {},
+        problem: `Cannot safely edit the stored terms: ${messageOf(err)}`,
+        initialZone: 'UTC' as const,
+      };
+    }
+  });
+  const [values, setValues] = useState<Record<string, unknown>>(prefill.data);
+  const [zone, setZone] = useState<FeeTimeZone>(prefill.initialZone);
+  const [review, setReview] = useState<Record<string, unknown> | null>(null);
+  // Display labels come from the authorized selection, never from a guessed code and never in the signed-off payload.
+  const [draftNames, setDraftNames] = useState<FeeNames>((record?.names as FeeNames) ?? {});
+  const [targetRefused, setTargetRefused] = useState(false);
+  const [needsClassChoice, setNeedsClassChoice] = useState(false);
+  const [unitNotice, setUnitNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [validation, setValidation] = useState('');
@@ -74,7 +115,16 @@ export const CommercialAuthoringDrawer: React.FC<{
   const [historyError, setHistoryError] = useState('');
   const requestId = useRef(0);
 
-  const fields = AUTHORING_FIELDS[domain];
+  const specs = AUTHORING_FIELDS[domain];
+  // Choose the institution before loading its class choices; leave the wire contract untouched.
+  const contextKeys = ['productCode', 'institutionId', 'customerClassCode'];
+  const fields =
+    domain === 'fees' && mode === 'create'
+      ? [
+          ...contextKeys.flatMap((key) => specs.filter((f) => f.key === key)),
+          ...specs.filter((f) => !contextKeys.includes(f.key)),
+        ]
+      : specs;
   const immutable = IMMUTABLE_ON_MODIFY[domain];
   const actions = authoringActions({
     domain,
@@ -82,7 +132,7 @@ export const CommercialAuthoringDrawer: React.FC<{
     scopes: principal?.scopes ?? [],
     readOnlyPrincipal: principal?.readOnlyPrincipal === true,
   });
-  const blocked = contract.capability !== 'GOVERNED_AUTHORING';
+  const blocked = contract.capability !== 'GOVERNED_AUTHORING' || !!prefill.problem;
   const recordId =
     typeof record?.id === 'string'
       ? record.id
@@ -130,23 +180,57 @@ export const CommercialAuthoringDrawer: React.FC<{
         throw new Error(
           'This rule has no readable version, so a governed change cannot be bound to it.',
         );
+      if (domain === 'fees' && !review) {
+        if (needsClassChoice)
+          throw new Error('Choose a customer class or Any for the new institution.');
+        setReview(reviewFee(values, record));
+        return;
+      }
+      const checked = { ...values };
+      if (!review)
+        for (const f of fields)
+          if (f.type === 'number' && typeof checked[f.key] === 'string')
+            checked[f.key] = integerInput(checked[f.key] as string);
       const payload =
-        mode === 'create'
-          ? buildAuthoringPayload(domain, values)
-          : buildModifyPayload(domain, values, version as number);
+        review ??
+        (mode === 'create'
+          ? buildAuthoringPayload(domain, checked)
+          : buildModifyPayload(domain, checked, version as number));
       const path = authoringPath(domain, mode, record, values);
       const result =
         mode === 'create'
           ? await ApiClient.post<ChangeRequestReceipt>(path, payload)
           : await ApiClient.patch<ChangeRequestReceipt>(path, payload);
       const approvalId = result?.approvalId ?? result?.id;
-      if (!approvalId || result.status !== 'REQUESTED')
+      if (
+        !approvalId ||
+        result.status !== 'REQUESTED' ||
+        (domain === 'fees' &&
+          (!RULE_ID.test(approvalId) ||
+            result.actionType !== contract.actions[mode] ||
+            result.resourceId !== (mode === 'modify' ? recordId : null)))
+      )
         throw new Error('The API did not return a governed change request.');
       const normalized = { ...result, approvalId };
       setReceipt(normalized);
       onRequested(normalized);
       await loadHistory();
     } catch (err) {
+      if (
+        domain === 'fees' &&
+        mode === 'create' &&
+        review &&
+        err &&
+        typeof err === 'object' &&
+        'status' in err &&
+        err.status === 404
+      ) {
+        setTargetRefused(true);
+        setError(
+          'This fee target is unavailable in your current scope. No proposal was recorded. Go back to editing and choose a target again.',
+        );
+        return;
+      }
       const text = messageOf(err);
       // Format problems the operator can fix are separated from backend refusals.
       if (/must be|is required|reason of|requires a value/i.test(text)) setValidation(text);
@@ -165,46 +249,54 @@ export const CommercialAuthoringDrawer: React.FC<{
   const requestAction = actions.find((action) => action.phase === 'request');
 
   return (
-    <WorkspaceDrawer label={`${contract.resource} authoring`} onDismiss={onClose}>
+    <WorkspaceDrawer
+      label={`${contract.resource} authoring`}
+      onDismiss={() => {
+        if (!busy) onClose();
+      }}
+    >
       <header className="commercial-detail__header">
         <div>
           <p className="commercial-kicker">
             {blocked ? 'READ-ONLY RESOURCE' : 'GOVERNED AUTHORING'}
           </p>
           <h2>
-            {mode === 'create' ? 'Propose a new' : 'Propose a change to this'}{' '}
-            {contract.resource.toLowerCase()}
+            {domain === 'fees' && mode === 'create'
+              ? 'Create fee rule'
+              : `${mode === 'create' ? 'Propose a new' : 'Propose a change to this'} ${contract.resource.toLowerCase()}`}
           </h2>
         </div>
-        <Button size="sm" onClick={onClose}>
+        <Button size="sm" onClick={onClose} disabled={busy}>
           Close
         </Button>
       </header>
 
       <div className="commercial-detail__body commercial-authoring">
-        <div className="commercial-authoring__boundary" role="note">
-          <strong>Nothing is written until two people agree</strong>
-          <ol>
-            <li>
-              You submit a <b>proposal</b>. It is fingerprinted with the exact fields below and does
-              not change any configuration.
-            </li>
-            <li>
-              A <b>different</b> FINANCE_CONTROLLER approves it in the approvals screen. The maker
-              cannot approve their own request, and the decision requires MFA.
-            </li>
-            <li>
-              An authorized executor applies the approved request. Any change to the payload, a
-              replay, or a stale version is refused by the API.
-            </li>
-          </ol>
-          <p>{contract.note}</p>
-        </div>
+        {(!review || domain !== 'fees') && (
+          <div className="commercial-authoring__boundary" role="note">
+            <strong>Nothing is written until two people agree</strong>
+            <ol>
+              <li>
+                You submit a <b>proposal</b>. It is fingerprinted with the exact fields below and
+                does not change any configuration.
+              </li>
+              <li>
+                A <b>different</b> Finance Controller approves it in the approvals screen. The maker
+                cannot approve their own request, and the decision requires MFA.
+              </li>
+              <li>
+                An authorized executor applies the approved request. Any change to the payload, a
+                replay, or a stale version is refused by the API.
+              </li>
+            </ol>
+            <p>{contract.note}</p>
+          </div>
+        )}
 
         {blocked && (
           <div className="commercial-state commercial-state--error" role="alert">
             <strong>Authoring is unavailable here.</strong>
-            <p>{contract.reason}</p>
+            <p>{prefill.problem || contract.reason}</p>
           </div>
         )}
 
@@ -214,7 +306,68 @@ export const CommercialAuthoringDrawer: React.FC<{
           </div>
         )}
 
-        {receipt ? (
+        {review && domain === 'fees' ? (
+          <section className="fee-readback" aria-label={receipt ? 'Maker receipt' : 'Maker review'}>
+            <p className="commercial-kicker">
+              {receipt ? 'MAKER RECEIPT' : 'MAKER REVIEW · NOT SUBMITTED'}
+            </p>
+            <h3>{mode === 'create' ? 'Create fee rule' : 'Change fee rule'}</h3>
+            <strong>{receipt ? 'Awaiting review' : 'Review your proposal'}</strong>
+            <p>
+              {receipt
+                ? 'Proposal recorded. Waiting for an independent Finance Controller. The live rule has not changed.'
+                : 'Check these terms before sending them to an independent reviewer. Nothing has been applied.'}
+            </p>
+            <FeeTerms terms={{ ...record, ...review }} names={draftNames} />
+            <p>
+              <strong>Reason:</strong> {String(review.reason)}
+            </p>
+            {record && (
+              <p>
+                Changes to v{String(record.version)}:{' '}
+                {Object.keys(review)
+                  .filter((k) => k !== 'version' && k !== 'reason')
+                  .join(', ') || 'no term changes'}
+              </p>
+            )}
+            {receipt?.approvalId ? (
+              <div className="fee-reference">
+                <a href={feeRef('proposal', receipt.approvalId)} target="_blank" rel="noreferrer">
+                  Open proposal for checker
+                </a>
+                <details>
+                  <summary>Proposal reference</summary>
+                  <code>{receipt.approvalId}</code>
+                </details>
+              </div>
+            ) : (
+              <div className="fee-steps">
+                <Button
+                  onClick={() => void submit()}
+                  disabled={busy || targetRefused || requestAction?.entitled === false}
+                >
+                  {busy ? 'Submitting…' : 'Submit for approval'}
+                </Button>
+                <Button
+                  onClick={() => {
+                    if (targetRefused) {
+                      setNeedsClassChoice(true);
+                      setValues((prev) => ({ ...prev, customerClassCode: '' }));
+                      setTargetRefused(false);
+                    }
+                    setReview(null);
+                    setError('');
+                    setValidation('');
+                  }}
+                  disabled={busy}
+                >
+                  Back to editing
+                </Button>
+              </div>
+            )}
+            {(error || validation) && <p role="alert">{error || validation}</p>}
+          </section>
+        ) : receipt ? (
           <section className="commercial-authoring__receipt" aria-live="polite">
             <h3>Proposal recorded</h3>
             <p>
@@ -257,13 +410,98 @@ export const CommercialAuthoringDrawer: React.FC<{
               void submit();
             }}
           >
-            {fields.map((field) => {
+            {domain === 'fees' && (
+              <div className="commercial-authoring__field">
+                <label htmlFor="fee-zone">Entry timezone</label>
+                <select
+                  id="fee-zone"
+                  value={zone}
+                  onChange={(e) => {
+                    const next = e.target.value as FeeTimeZone;
+                    try {
+                      for (const key of ['effectiveFrom', 'effectiveTo'])
+                        if (values[key]) instantToFeeWallTime(String(values[key]), next);
+                      setZone(next);
+                      setValidation('');
+                    } catch (err) {
+                      setValidation(messageOf(err));
+                    }
+                  }}
+                >
+                  <option value="Africa/Lagos">Lagos (WAT)</option>
+                  <option value="UTC">UTC</option>
+                </select>
+                <small>Switching clocks does not move the scheduled instant.</small>
+              </div>
+            )}
+            {unitNotice && <p role="status">{unitNotice}</p>}
+            {fields.map((spec) => {
+              const field = domain === 'fees' ? feeField(spec, values) : spec;
               const disabled =
-                blocked || requestAction?.entitled === false || busy || (mode === 'modify' && immutable.includes(field.key));
+                blocked ||
+                requestAction?.entitled === false ||
+                busy ||
+                (mode === 'modify' && immutable.includes(field.key));
+              if (domain === 'fees' && mode === 'create' && field.key === 'customerClassCode')
+                return (
+                  <FeeClassTargetField
+                    key={'class:' + String(values.institutionId ?? '')}
+                    institutionId={String(values.institutionId ?? '')}
+                    value={String(values.customerClassCode ?? '')}
+                    disabled={disabled}
+                    needsChoice={needsClassChoice}
+                    selectedName={draftNames.customerClass}
+                    onSelectName={(name) =>
+                      setDraftNames((prev) => ({ ...prev, customerClass: name }))
+                    }
+                    onChange={(code) => {
+                      setNeedsClassChoice(false);
+                      setValues((prev) => ({ ...prev, customerClassCode: code }));
+                    }}
+                  />
+                );
+              if (domain === 'fees' && mode === 'create' && isFeeLookup(field.key))
+                return (
+                  <FeeCatalogueField
+                    key={field.key}
+                    field={field.key}
+                    onSelectName={(name) =>
+                      setDraftNames((prev) => ({
+                        ...prev,
+                        [field.key === 'productCode'
+                          ? 'product'
+                          : field.key === 'agentClassId'
+                            ? 'agentClass'
+                            : 'institution']: name,
+                        ...(field.key === 'institutionId' ? { customerClass: null } : {}),
+                      }))
+                    }
+                    disabled={disabled}
+                    value={String(values[field.key] ?? '')}
+                    onChange={(v) => {
+                      if (
+                        field.key === 'institutionId' &&
+                        v !== values.institutionId &&
+                        (values.customerClassCode || needsClassChoice)
+                      ) {
+                        setNeedsClassChoice(true);
+                        setValues((prev) => ({ ...prev, institutionId: v, customerClassCode: '' }));
+                      } else setValues((prev) => ({ ...prev, [field.key]: v }));
+                    }}
+                  />
+                );
               return (
                 <AuthoringField
                   key={field.key}
-                  field={field}
+                  zone={zone}
+                  field={
+                    field.type === 'date-time' && domain === 'fees'
+                      ? {
+                          ...field,
+                          label: field.label.replace('UTC', zone === 'UTC' ? 'UTC' : 'WAT · Lagos'),
+                        }
+                      : field
+                  }
                   value={values[field.key]}
                   disabled={disabled}
                   suffix={
@@ -271,13 +509,25 @@ export const CommercialAuthoringDrawer: React.FC<{
                       ? 'Immutable after creation — create a new rule instead.'
                       : undefined
                   }
-                  onChange={(value) =>
+                  onChange={(value) => {
+                    const next =
+                      field.uppercase && typeof value === 'string' ? value.toUpperCase() : value;
+                    const unitChange =
+                      domain === 'fees' &&
+                      field.key === 'currency' &&
+                      (values.currency === 'NGN') !== (next === 'NGN');
+                    if (unitChange)
+                      setUnitNotice(
+                        'Currency unit changed. Re-enter any flat, minimum and maximum amounts.',
+                      );
                     setValues((prev) => ({
                       ...prev,
-                      [field.key]:
-                        field.uppercase && typeof value === 'string' ? value.toUpperCase() : value,
-                    }))
-                  }
+                      ...(unitChange
+                        ? { flatFeeMinor: '', minimumFeeMinor: '', maximumFeeMinor: '' }
+                        : {}),
+                      [field.key]: next,
+                    }));
+                  }}
                 />
               );
             })}
@@ -297,7 +547,11 @@ export const CommercialAuthoringDrawer: React.FC<{
                 size="sm"
                 disabled={blocked || busy || requestAction?.entitled === false}
               >
-                {busy ? 'Submitting…' : 'Submit for approval'}
+                {busy
+                  ? 'Submitting…'
+                  : domain === 'fees'
+                    ? 'Review fee proposal'
+                    : 'Submit for approval'}
               </Button>
               <Button size="sm" onClick={onClose} disabled={busy}>
                 Cancel
@@ -356,11 +610,12 @@ export const CommercialAuthoringDrawer: React.FC<{
 
 const AuthoringField: React.FC<{
   field: AuthoringFieldSpec;
+  zone: FeeTimeZone;
   value: unknown;
   disabled: boolean;
   suffix?: string;
   onChange: (value: unknown) => void;
-}> = ({ field, value, disabled, suffix, onChange }) => {
+}> = ({ field, zone, value, disabled, suffix, onChange }) => {
   const id = `authoring-${field.key}`;
   const hint = [field.hint, suffix].filter(Boolean).join(' ');
   const common = {
@@ -416,8 +671,20 @@ const AuthoringField: React.FC<{
           }
           inputMode={field.type === 'number' ? 'numeric' : undefined}
           pattern={field.pattern}
-          value={toInputValue(field, value)}
-          onChange={(event) => onChange(event.target.value)}
+          step={field.type === 'date-time' ? '0.001' : undefined}
+          value={toInputValue(field, value, zone)}
+          onChange={(event) => {
+            const el = event.currentTarget;
+            try {
+              el.setCustomValidity('');
+              onChange(
+                field.type === 'date-time' ? feeWallTimeToInstant(el.value, zone) : el.value,
+              );
+            } catch (err) {
+              el.setCustomValidity(messageOf(err));
+              el.reportValidity();
+            }
+          }}
         />
       )}
       {hint && (
@@ -429,16 +696,11 @@ const AuthoringField: React.FC<{
   );
 };
 
-function toInputValue(field: AuthoringFieldSpec, value: unknown): string {
-  if (typeof value !== 'string') return '';
-  if (field.type !== 'date-time') return value;
-  // datetime-local wants `YYYY-MM-DDTHH:mm`; the payload builder converts back to an ISO instant.
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}T${pad(
-    date.getUTCHours(),
-  )}:${pad(date.getUTCMinutes())}`;
+function toInputValue(field: AuthoringFieldSpec, value: unknown, zone: FeeTimeZone): string {
+  if (field.type === 'date-time')
+    return instantToFeeWallTime(typeof value === 'string' ? value : null, zone);
+  if (field.type === 'number' && typeof value === 'number') return integerInput(value);
+  return typeof value === 'string' ? value : '';
 }
 
 function seedValues(
@@ -446,6 +708,7 @@ function seedValues(
   mode: 'create' | 'modify',
   record?: Record<string, unknown> | null,
 ): Record<string, unknown> {
+  if (domain === 'fees') return feeDraft(mode === 'modify' ? record : null);
   if (mode === 'create' || !record) return { isActive: true };
   const values: Record<string, unknown> = {};
   for (const field of AUTHORING_FIELDS[domain]) {

@@ -6,7 +6,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, QueryFailedError, Repository } from 'typeorm';
+import { DataSource, EntityManager, Raw, QueryFailedError, Repository } from 'typeorm';
 
 import { AuditService } from '../operations/audit.service';
 import { isUsableCustomerClass } from '../customer-class/customer-class-assignment.service';
@@ -258,11 +258,28 @@ export class FeeRuleRegistryService {
     return this.toSafe(saved);
   }
 
-  async getRule(id: string): Promise<FeeRuleSafeProjection> {
+  async getRule(id: string, assignmentPrincipalId?: string): Promise<FeeRuleSafeProjection> {
     const ruleId = this.normalizeId(id);
-    const rule = await this.repo.findOne({ where: { id: ruleId } as never });
+    const rule = await this.repo.findOne({
+      where: this.scopedWhere({ id: ruleId }, assignmentPrincipalId),
+    });
     if (!rule) throw new NotFoundException(`Fee rule ${ruleId} not found`);
     return this.toSafe(rule);
+  }
+
+  // Apply access in the row/count queries themselves. A revoked assignment cannot be used
+  // between an earlier membership lookup and the saved-rule read; unassigned sees only wildcards.
+  private scopedWhere(where: Record<string, unknown>, assignmentPrincipalId?: string) {
+    if (assignmentPrincipalId === undefined) return where;
+    return {
+      ...where,
+      institutionId: Raw(
+        (col) => `(${col} IS NULL OR EXISTS
+      (SELECT 1 FROM workforce_institution_assignments s WHERE ${col} = s.institution_id
+       AND s.principal_id=:reader AND s.status='ACTIVE'))`,
+        { reader: assignmentPrincipalId },
+      ),
+    };
   }
 
   async listRules(params: {
@@ -271,6 +288,7 @@ export class FeeRuleRegistryService {
     isActive?: boolean;
     page?: number;
     limit?: number;
+    assignmentPrincipalId?: string;
   }): Promise<{
     data: FeeRuleSafeProjection[];
     total: number;
@@ -287,7 +305,7 @@ export class FeeRuleRegistryService {
     if (params.currency) where['currency'] = this.normalizeCurrency(params.currency);
     if (params.isActive !== undefined) where['isActive'] = params.isActive;
     const [rows, total] = await this.repo.findAndCount({
-      where: where as never,
+      where: this.scopedWhere(where, params.assignmentPrincipalId),
       order: { productCode: 'ASC', effectiveFrom: 'ASC', id: 'ASC' } as never,
       skip,
       take: limit,

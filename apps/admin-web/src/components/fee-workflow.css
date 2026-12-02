@@ -1,0 +1,91 @@
+.fee-terms {
+  margin: 12px 0;
+  padding: 16px;
+  border: 1px solid #d5e3da;
+  border-radius: 8px;
+  background: #f6faf7;
+  color: #203a2b;
+  font-size: 14px;
+}
+.fee-terms dl {
+  display: grid;
+  gap: 12px 16px;
+  margin: 0;
+}
+.fee-terms .fee-facts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
+}
+.fee-terms .fee-window {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  margin-top: 15px;
+  padding-top: 12px;
+  border-top: 1px solid #d5e3da;
+}
+.fee-terms dt {
+  font-size: 12px;
+  color: #52665b;
+}
+.fee-terms dd {
+  margin: 3px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.fee-clocks {
+  display: grid;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.fee-readback {
+  margin: 12px 0;
+  padding: 16px;
+  border: 1px solid #bfd5c7;
+  border-radius: 8px;
+  background: white;
+}
+.fee-readback h3 {
+  margin: 0 0 8px;
+}
+.fee-readback a,
+.fee-ref-page a {
+  color: #075d41;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+.fee-ref-page {
+  max-width: 740px;
+  margin: 36px auto;
+  padding: 24px;
+  color: #183527;
+  background: white;
+  border: 1px solid #d5e3da;
+  border-radius: 12px;
+}
+.fee-reference {
+  overflow-wrap: anywhere;
+}
+.fee-steps {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.fee-technical {
+  margin: 12px 0 4px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.fee-technical summary {
+  cursor: pointer;
+  color: #365a48;
+}
+.fee-technical[open] summary {
+  margin-bottom: 8px;
+}
+.fee-history-nav {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}

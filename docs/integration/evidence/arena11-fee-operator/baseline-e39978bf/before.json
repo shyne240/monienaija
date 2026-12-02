@@ -1,0 +1,13 @@
+{
+  "head": "e39978bfa32371ad84e8f38ad7d12a8ba9575fbc",
+  "base": "0f7cce698faa285cdf6890194e9e5ea15f31e6a5",
+  "browser": "153.0.8010.0",
+  "roles": [
+    "FINANCE_PREPARER"
+  ],
+  "feeCreate": true,
+  "customerView": false,
+  "classDirectoryHttp": 403,
+  "field": "Customer class code\nName lookup needs customer.view. Use a known business code.",
+  "proposalSubmitted": false
+}

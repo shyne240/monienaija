@@ -3,6 +3,7 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  Header,
   Query,
   Req,
   UnauthorizedException,
@@ -10,6 +11,7 @@ import {
 
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
 
+import { InstitutionWorkforceScopeService } from '../institution/institution-workforce-scope.service';
 import { FeeRuleResolverService } from './fee-rule-resolver.service';
 
 interface AuthenticatedRequest {
@@ -34,9 +36,13 @@ interface AuthenticatedRequest {
  */
 @Controller('internal')
 export class FeeRuleResolverController {
-  constructor(private readonly resolver: FeeRuleResolverService) {}
+  constructor(
+    private readonly resolver: FeeRuleResolverService,
+    private readonly scope: InstitutionWorkforceScopeService,
+  ) {}
 
   @Get('fee-rules/resolve')
+  @Header('Cache-Control', 'private, no-store')
   async resolve(
     @Req() req: AuthenticatedRequest,
     @Query('productCode') productCode?: string,
@@ -54,6 +60,8 @@ export class FeeRuleResolverController {
     if (at !== undefined && at !== '' && Number.isNaN(new Date(at).getTime())) {
       throw new BadRequestException('at must be a valid ISO timestamp');
     }
+    if (institutionId)
+      await this.scope.assertCanAccessInstitution(req.authorizationPrincipal, institutionId);
     const resolution = await this.resolver.resolve({
       productCode,
       currency: currency === undefined || currency === '' ? undefined : currency,

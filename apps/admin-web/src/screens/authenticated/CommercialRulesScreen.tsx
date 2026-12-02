@@ -27,6 +27,8 @@ import {
 } from './commercial-authoring-contract';
 import { CommercialAuthoringDrawer } from './CommercialAuthoringDrawer';
 import { CommercialPreviewPanel } from './CommercialPreviewPanel';
+import { FeeClocks, FeeTerms, feeRef } from '../../components/FeeTerms';
+import { feeWallTimeToInstant } from '../../utils/fee-operator-time';
 import './operational-surfaces.css';
 import './commercial-catalogue.css';
 import './commercial-authoring.css';
@@ -377,6 +379,7 @@ const RegistrySection: React.FC<{
     mode: 'create' | 'modify';
     record: DataRecord | null;
   } | null>(null);
+  const [lastFeeProposal, setLastFeeProposal] = useState<string | null>(null);
   const [profileEditor, setProfileEditor] = useState<{
     mode: 'create' | 'modify';
     record: DataRecord | null;
@@ -513,10 +516,16 @@ const RegistrySection: React.FC<{
                     size="sm"
                     disabled={!action?.entitled}
                     title={action?.unavailableReason ?? undefined}
-                    aria-label={`Propose a new ${contract.resource.toLowerCase()}`}
+                    aria-label={
+                      authoringDomain === 'fees'
+                        ? 'Create fee rule'
+                        : `Propose a new ${contract.resource.toLowerCase()}`
+                    }
                     onClick={() => setAuthoring({ mode: 'create', record: null })}
                   >
-                    New {contract.resource.toLowerCase()}
+                    {authoringDomain === 'fees'
+                      ? 'Create fee rule'
+                      : `New ${contract.resource.toLowerCase()}`}
                   </Button>
                 </>
               );
@@ -540,6 +549,14 @@ const RegistrySection: React.FC<{
           </Button>
         </div>
       </div>
+      {lastFeeProposal && (
+        <p>
+          Last submitted fee proposal:{' '}
+          <a href={feeRef('proposal', lastFeeProposal)} target="_blank" rel="noreferrer">
+            Open checker reference
+          </a>
+        </p>
+      )}
       <form
         className="commercial-filters"
         aria-label={`${title} catalogue filters`}
@@ -738,7 +755,23 @@ const RegistrySection: React.FC<{
               Registry values for this record. Where shown, targeting scope and effective window
               summarize the returned fields.
             </p>
-            <StructuredKeyValueList data={selected} />
+            {authoringDomain === 'fees' ? (
+              <>
+                <p>
+                  <a href={feeRef('rule', String(selected.id))} target="_blank" rel="noreferrer">
+                    Open saved fee rule
+                  </a>{' '}
+                  · v{String(selected.version)}
+                </p>
+                <FeeTerms terms={selected} />
+                <details>
+                  <summary>Stored rule fields</summary>
+                  <StructuredKeyValueList data={selected} />
+                </details>
+              </>
+            ) : (
+              <StructuredKeyValueList data={selected} />
+            )}
           </div>
           {authoringDomain && (
             <footer className="commercial-detail__footer">
@@ -776,7 +809,11 @@ const RegistrySection: React.FC<{
           mode={authoring.mode}
           record={authoring.record}
           onClose={() => setAuthoring(null)}
-          onRequested={() => {
+          onRequested={(receipt) => {
+            if (authoringDomain === 'fees') {
+              setLastFeeProposal(receipt.approvalId ?? null);
+              return;
+            }
             setAuthoring(null);
             void load();
           }}
@@ -988,11 +1025,12 @@ const FeeResolutionPreview: React.FC = () => {
     if (customerClassCode.trim()) query.set('customerClassCode', customerClassCode.trim());
     if (agentClassId.trim()) query.set('agentClassId', agentClassId.trim());
     if (institutionId.trim()) query.set('institutionId', institutionId.trim());
-    if (at) query.set('at', new Date(at).toISOString());
+
     setBusy(true);
     setError('');
     setResult(null);
     try {
+      if (at) query.set('at', feeWallTimeToInstant(at, 'Africa/Lagos')!);
       const value = await ApiClient.get(`/internal/fee-rules/resolve?${query.toString()}`);
       if (
         !value ||
@@ -1007,6 +1045,10 @@ const FeeResolutionPreview: React.FC = () => {
       setBusy(false);
     }
   };
+  const matched =
+    result?.status === 'RESOLVED' && result.rule && typeof result.rule === 'object'
+      ? (result.rule as Record<string, unknown>)
+      : null;
   return (
     <form
       className="commercial-fee-preview"
@@ -1048,8 +1090,13 @@ const FeeResolutionPreview: React.FC = () => {
           />
         </label>
         <label>
-          Evaluate at
-          <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
+          Evaluate at (Lagos · WAT)
+          <input
+            step="0.001"
+            type="datetime-local"
+            value={at}
+            onChange={(e) => setAt(e.target.value)}
+          />
         </label>
       </div>
       <Button size="sm" type="submit" disabled={busy || !productCode.trim()}>
@@ -1063,7 +1110,23 @@ const FeeResolutionPreview: React.FC = () => {
       {result && (
         <div role="status" className="commercial-fee-preview__result">
           <strong>{String(result.status)}</strong>
-          <StructuredKeyValueList data={result as DataRecord} />
+          {typeof result.evaluatedAt === 'string' && (
+            <p>
+              Evaluated at <FeeClocks instant={result.evaluatedAt} />
+            </p>
+          )}
+          {matched &&
+            typeof matched.ruleId === 'string' &&
+            RULE_ID.test(matched.ruleId) &&
+            Number.isSafeInteger(matched.ruleVersion) && (
+              <a href={feeRef('rule', matched.ruleId)} target="_blank" rel="noreferrer">
+                Open matched rule · v{String(matched.ruleVersion)}
+              </a>
+            )}
+          <details>
+            <summary>Resolver details</summary>
+            <StructuredKeyValueList data={result as DataRecord} />
+          </details>
         </div>
       )}
     </form>

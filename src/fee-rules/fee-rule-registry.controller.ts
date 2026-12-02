@@ -6,6 +6,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Header,
   Param,
   Patch,
   Post,
@@ -21,6 +22,8 @@ import {
   GovernedChangeRequestView,
 } from '../authorization/commercial-rule-governance.service';
 
+import { FeeWorkflowReadbackService } from './fee-workflow-readback.service';
+import { FeeProposalTargetsService } from './fee-proposal-targets.service';
 import { FeeRuleRegistryService } from './fee-rule-registry.service';
 
 interface AuthenticatedRequest {
@@ -80,9 +83,12 @@ export class FeeRuleRegistryController {
     private readonly service: FeeRuleRegistryService,
     private readonly governance: CommercialRuleGovernanceService,
     private readonly auth: AuthorizationService,
+    private readonly targets: FeeProposalTargetsService,
+    private readonly readback: FeeWorkflowReadbackService,
   ) {}
 
   @Get('fee-rules')
+  @Header('Cache-Control', 'private, no-store')
   async list(
     @Req() req: AuthenticatedRequest,
     @Query('productCode') productCode?: string,
@@ -105,20 +111,42 @@ export class FeeRuleRegistryController {
       else if (isActive === 'false') isActiveBool = false;
       else throw new BadRequestException('isActive must be true or false');
     }
-    return this.service.listRules({
+    const principal = req.authorizationPrincipal!;
+    const pageResult = await this.service.listRules({
+      assignmentPrincipalId: this.readback.assignmentPrincipalId(principal),
       productCode: this.clean(productCode),
       currency: this.clean(currency),
       isActive: isActiveBool,
       page: p,
       limit: l,
     });
+    const names = await this.readback.names(principal, pageResult.data);
+    return { ...pageResult, data: pageResult.data.map((row, i) => ({ ...row, names: names[i] })) };
+  }
+
+  @Get('fee-rules/target-options/customer-classes')
+  @Header('Cache-Control', 'private, no-store')
+  classOptions(
+    @Req() req: AuthenticatedRequest,
+    @Query('institutionId') institutionId?: string,
+    @Query('q') q?: string,
+  ) {
+    return this.targets.list(req.authorizationPrincipal, institutionId, q);
+  }
+
+  @Get('fee-rules/changes/:approvalId/presentation')
+  @Header('Cache-Control', 'private, no-store')
+  async proposalPresentation(@Req() req: AuthenticatedRequest, @Param('approvalId') id: string) {
+    this.requireWorkforce(req);
+    return this.readback.proposal(req.authorizationPrincipal!, id);
   }
 
   @Get('fee-rules/:id')
+  @Header('Cache-Control', 'private, no-store')
   async getOne(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     if (this.isWorkforce(req)) await this.requireFunction(req, 'fee_rule.view');
     else this.requireWorkforce(req);
-    return this.service.getRule(id);
+    return this.readback.rule(req.authorizationPrincipal!, id);
   }
 
   /**
@@ -138,6 +166,7 @@ export class FeeRuleRegistryController {
     return this.governance.requestChange({
       principal: req.authorizationPrincipal!,
       action: 'FEE_RULE_CREATE',
+      validateTargets: (manager) => this.targets.admit(req.authorizationPrincipal, body, manager),
       payload: this.buildCreatePayload(body),
       reason: this.requireReason(body),
       expiresInSeconds: this.parseExpiry(expiresInSeconds),
@@ -159,8 +188,15 @@ export class FeeRuleRegistryController {
       action: 'FEE_RULE_CREATE',
       approvalId,
       payload: this.buildCreatePayload(body),
-      write: (_resourceId, manager) =>
-        this.service.createRule(this.buildCreateCommand(body), this.actorOf(req), manager),
+      recheckTargets: (approval, manager) =>
+        this.targets.recheck(req.authorizationPrincipal, body, approval, manager),
+      write: async (_resourceId, manager) => {
+        const actor = this.actorOf(req);
+        const rule = await this.service.createRule(this.buildCreateCommand(body), actor, manager);
+        await this.readback.recordCreation(manager, actor, approvalId, rule);
+        const [names] = await this.readback.names(req.authorizationPrincipal!, [rule], manager);
+        return { ...rule, names };
+      },
     });
   }
 
@@ -180,6 +216,8 @@ export class FeeRuleRegistryController {
     return this.governance.requestChange({
       principal: req.authorizationPrincipal!,
       action: 'FEE_RULE_MODIFY',
+      validateTargets: (manager) =>
+        this.targets.guardSavedTarget(req.authorizationPrincipal, id, manager),
       resourceId: id,
       payload: this.buildUpdatePayload(body),
       reason: this.requireReason(body),
@@ -202,13 +240,23 @@ export class FeeRuleRegistryController {
       action: 'FEE_RULE_MODIFY',
       approvalId,
       payload: this.buildUpdatePayload(body),
-      write: (resourceId, manager) =>
-        this.service.updateRule(
+      recheckTargets: (approval, manager) =>
+        this.targets.guardSavedTarget(
+          req.authorizationPrincipal,
+          approval.resourceId,
+          manager,
+          approval.requesterPrincipalId,
+        ),
+      write: async (resourceId, manager) => {
+        const row = await this.service.updateRule(
           resourceId!,
           this.buildUpdateCommand(body),
           this.actorOf(req),
           manager,
-        ),
+        );
+        const [names] = await this.readback.names(req.authorizationPrincipal!, [row], manager);
+        return { ...row, names };
+      },
     });
   }
 
