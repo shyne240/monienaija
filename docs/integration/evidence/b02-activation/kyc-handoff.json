@@ -24,10 +24,10 @@
     "GET 200 /api/v1/internal/kyc/review-workspace/queue?status=ACTIONABLE&level=ALL&page=1&limit=15",
     "GET 200 /api/v1/internal/kyc/review-workspace/customers/af9619c3-a494-4564-8404-c0ddb848637f",
     "GET 200 /api/v1/internal/kyc/review-workspace/customers/af9619c3-a494-4564-8404-c0ddb848637f/tier3-upgrades",
-    "GET 200 /api/v1/internal/kyc/review-workspace/customers/af9619c3-a494-4564-8404-c0ddb848637f/address-verification/evidence",
-    "GET 200 /api/v1/internal/kyc/review-workspace/address-verification/capabilities"
+    "GET 200 /api/v1/internal/kyc/review-workspace/address-verification/capabilities",
+    "GET 200 /api/v1/internal/kyc/review-workspace/customers/af9619c3-a494-4564-8404-c0ddb848637f/address-verification/evidence"
   ],
   "kycReadFailures": [],
   "consoleErrors": [],
-  "finishedAt": "2026-12-02T10:20:39.747Z"
+  "finishedAt": "2026-12-02T12:25:43.617Z"
 }

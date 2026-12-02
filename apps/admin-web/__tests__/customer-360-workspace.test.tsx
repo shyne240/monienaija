@@ -170,7 +170,7 @@ describe('Batch 1 Customer 360° workspace', () => {
     );
 
     expect(await view.findByRole('heading', { name: 'Synthetic Customer 360' })).toBeTruthy();
-    expect(await view.findByText('Onboarding complete')).toBeTruthy();
+    expect(await view.findByText('Staff activation complete')).toBeTruthy();
     expect((await view.findAllByText('ELIGIBLE')).length).toBe(2);
     expect((await view.findAllByText('₦3,500.50')).length).toBe(2);
     expect(await view.findByText('+234*****4321')).toBeTruthy();
@@ -496,7 +496,7 @@ describe('Batch 1 Customer 360° workspace', () => {
     const view = render(
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
-    await view.findByText('Onboarding complete');
+    await view.findByText('Staff activation complete');
     const overview = view.getByRole('tab', { name: 'Overview' });
     overview.focus();
     fireEvent.keyDown(overview, { key: 'ArrowRight' });
@@ -511,7 +511,7 @@ describe('Batch 1 Customer 360° workspace', () => {
     const view = render(
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
-    await view.findByText('Onboarding complete');
+    await view.findByText('Staff activation complete');
     const trigger = view.getByRole('button', { name: 'Suspend' });
     trigger.focus();
     fireEvent.click(trigger);

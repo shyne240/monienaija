@@ -56,13 +56,18 @@ const baseReview: RegistrationReview = {
 };
 
 describe('CustomerRegistrationReviewPanel', () => {
-  it('never offers an activation control and points at the governed route instead', () => {
+  it('never offers an activation control and gives plain-language guidance instead of an endpoint', () => {
     render(<CustomerRegistrationReviewPanel review={baseReview} />);
 
     // Read-only by construction: no button anywhere in the panel.
     expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.getByText('This screen cannot activate an account')).toBeTruthy();
-    expect(screen.getByText('PATCH /api/v1/customers/:id')).toBeTruthy();
+    expect(screen.getByText(/Activation is handled on the customer/)).toBeTruthy();
+    // Operators were shown a raw API route; the guidance must name the action, not the endpoint.
+    expect(screen.queryByText('PATCH /api/v1/customers/:id')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/PATCH \/api/);
+    expect(screen.getByTestId('b02-activation-boundary').textContent).toMatch(
+      /Activate action on their Overview tab/i,
+    );
   });
 
   it('renders the requirement list with its four states distinguished', () => {
@@ -171,7 +176,11 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     customerStatus: 'ACTIVE',
     requirements: [
       { code: 'phone_verified', label: 'Phone verified', state: 'MET' },
-      { code: 'identity_evidence', label: 'Identity verified by an approved provider', state: 'MET' },
+      {
+        code: 'identity_evidence',
+        label: 'Identity verified by an approved provider',
+        state: 'MET',
+      },
       { code: 'kyc_assessment', label: 'KYC assessment approved', state: 'MET' },
       { code: 'account_active', label: 'Account activated by MonieNaija', state: 'MET' },
       { code: 'wallet', label: 'Wallet provisioned', state: 'OUTSTANDING' },
@@ -182,9 +191,9 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
 
   it('treats the lifecycle status, not activatable, as the activation decision', () => {
     expect(deriveStaffActivationReadiness(activated).state).toBe('ACTIVE');
-    expect(
-      deriveStaffActivationReadiness({ ...baseReview, customerStatus: 'DRAFT' }).state,
-    ).toBe('READY_TO_ACTIVATE');
+    expect(deriveStaffActivationReadiness({ ...baseReview, customerStatus: 'DRAFT' }).state).toBe(
+      'READY_TO_ACTIVATE',
+    );
   });
 
   it('reports staff activation as complete and never says "Ready to activate" once ACTIVE', () => {
@@ -194,7 +203,9 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
       'Activated',
     );
     expect(screen.queryByText('Ready to activate')).toBeNull();
-    expect(screen.getByTestId('b02-activation-state').textContent).toMatch(/Staff activationComplete/i);
+    expect(screen.getByTestId('b02-activation-state').textContent).toMatch(
+      /Staff activationComplete/i,
+    );
     expect(screen.getByTestId('b02-lifecycle-status').textContent).toBe('ACTIVE');
   });
 
@@ -203,7 +214,7 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
 
     const answers = screen.getByTestId('b02-customer-outstanding');
     expect(answers.textContent).toMatch(/Wallet setup/);
-    expect(answers.textContent).toMatch(/claim journey, not by staff activation/i);
+    expect(answers.textContent).toMatch(/own app/i);
     // The wallet step is outstanding, yet nothing is listed as a reason activation cannot happen.
     expect(deriveStaffActivationReadiness(activated).outstanding).toHaveLength(0);
     expect(screen.getByTestId('b02-activation-state').textContent).not.toMatch(
@@ -222,6 +233,36 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     expect(eligibility.textContent).toMatch(/may not transact/i);
     // Activation is still complete: the two questions have different answers.
     expect(screen.getByTestId('b02-activation-state').textContent).toMatch(/Complete/);
+  });
+
+  it("keeps staff activation out of the customer's own to-do list", () => {
+    // The draft is the case that used to leak: `account_active` is OUTSTANDING, and it appeared
+    // under a heading claiming to be "the same list the customer sees", telling the customer to
+    // do the one thing only staff can do.
+    render(<CustomerRegistrationReviewPanel review={baseReview} />);
+
+    const customerList = screen.getByTestId('b02-customer-requirements');
+    expect(customerList.textContent).toMatch(/Wallet provisioned/);
+    expect(customerList.textContent).not.toMatch(/Account activated by MonieNaija/);
+
+    const staffList = screen.getByTestId('b02-staff-requirements');
+    expect(staffList.textContent).toMatch(/Account activated by MonieNaija/);
+    expect(staffList.textContent).not.toMatch(/Wallet provisioned/);
+
+    // And the customer's answer strip repeats that separation.
+    expect(screen.getByTestId('b02-customer-outstanding').textContent).not.toMatch(
+      /Account activated by MonieNaija/,
+    );
+  });
+
+  it('does not list the customer step as a staff blocker when activation is complete', () => {
+    render(<CustomerRegistrationReviewPanel review={activated} />);
+    expect(screen.getByTestId('b02-staff-requirements').textContent).not.toMatch(
+      /Wallet provisioned/,
+    );
+    expect(deriveStaffActivationReadiness(activated).afterActivation.map((i) => i.code)).toEqual([
+      'wallet',
+    ]);
   });
 
   it('keeps a genuinely blocked draft blocked and names what must be resolved', () => {

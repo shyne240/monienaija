@@ -266,6 +266,10 @@ async function reviewAnswers() {
     outstanding: await panelText('[data-testid="b02-customer-outstanding"]'),
     lifecycle: await panelText('[data-testid="b02-lifecycle-status"]'),
     readiness: await panelText('[data-testid="b02-readiness-headline"]'),
+    readinessDetail: await panelText('[data-testid="b02-readiness-detail"]'),
+    boundary: await panelText('[data-testid="b02-activation-boundary"]'),
+    staffRequirements: await panelText('[data-testid="b02-staff-requirements"]'),
+    customerRequirements: await panelText('[data-testid="b02-customer-requirements"]'),
     chips: await panelText('.cm-profile-chips'),
     activateActionPresent: await page
       .getByRole('button', { name: 'Activate', exact: true })
@@ -512,9 +516,35 @@ async function main() {
       !/Ready to activate|Not ready/.test(immediate.badge || ''),
       `${label} must not contradict itself with "${immediate.badge}"`,
     );
+    // B02 wording: the readiness card answers the STAFF ACTIVATION question in staff-activation
+    // words. "Onboarding complete" sat above "Still owed by the customer: Wallet setup", so one
+    // panel claimed everything was finished while another listed something outstanding.
     assert(
-      /onboarding steps remaining|Onboarding complete/.test(immediate.readiness || ''),
-      `${label} readiness card must not say "Not ready" for an ACTIVE customer, got "${immediate.readiness}"`,
+      /^Staff activation complete$/.test(immediate.readiness || ''),
+      `${label} readiness card must read "Staff activation complete" for an ACTIVE customer, got "${immediate.readiness}"`,
+    );
+    assert(
+      !/Onboarding complete/.test(immediate.readiness || ''),
+      `${label} readiness card must not claim "Onboarding complete" while the customer still owes wallet setup`,
+    );
+    // The customer's own claim step must never be presented as a staff task, and the staff step must
+    // never be presented as the customer's.
+    assert(
+      !/Account activated by MonieNaija/.test(immediate.customerRequirements || ''),
+      `${label} must not put the staff activation step in the customer's own to-do list`,
+    );
+    assert(
+      /Wallet provisioned/.test(immediate.customerRequirements || ''),
+      `${label} must list the customer's wallet step in the customer's own list, got "${immediate.customerRequirements}"`,
+    );
+    assert(
+      !/Wallet provisioned/.test(immediate.staffRequirements || ''),
+      `${label} must not list the customer's wallet step as a staff requirement`,
+    );
+    // Operators were shown a raw API route; the panel must give plain-language guidance instead.
+    assert(
+      immediate.boundary && !/PATCH\s*\/api/i.test(immediate.boundary),
+      `${label} activation guidance must not print the API endpoint, got "${immediate.boundary}"`,
     );
     const immediateShot = await shot(`${label.toLowerCase().replace(' ', '-')}-immediate-after`);
 
@@ -575,6 +605,9 @@ async function main() {
       'outstanding',
       'lifecycle',
       'readiness',
+      'readinessDetail',
+      'staffRequirements',
+      'customerRequirements',
       'chips',
       'activateActionPresent',
     ];
@@ -616,7 +649,7 @@ async function main() {
 
     record(
       `${label} staff activation completes and every view agrees`,
-      `${subject.reference}: DRAFT "${before.badge}" → PATCH /api/v1/customers/${subject.id} → 200 ACTIVE. Immediate screen: chips ACTIVE, review "Activated", staff activation "Complete", financial activity "Yes", still owed by the customer "Wallet setup", no Activate action, readiness card "${immediate.readiness}". Hard refresh and a fresh authorized session showed the same, and GET registration-review reported customerStatus=ACTIVE. The staff wallet read returned 0 wallets.`,
+      `${subject.reference}: DRAFT "${before.badge}" → PATCH /api/v1/customers/${subject.id} → 200 ACTIVE. Immediate screen: chips ACTIVE, review "Activated", staff activation "Complete", financial activity "Yes", still owed by the customer "Wallet setup", no Activate action, readiness card "${immediate.readiness}", the customer's own list "${immediate.customerRequirements}". Hard refresh and a fresh authorized session showed the same, and GET registration-review reported customerStatus=ACTIVE. The staff wallet read returned 0 wallets.`,
       {
         reference: subject.reference,
         tier: subject.tier,

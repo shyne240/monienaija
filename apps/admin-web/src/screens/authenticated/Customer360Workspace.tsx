@@ -992,20 +992,32 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                     ACTIVE chip read as a contradiction to staff. Lifecycle state is the authority on
                     activation, so the card names it rather than implying activation failed.
                   */}
+                  {/*
+                    This card used to read "Onboarding complete" whenever the onboarding WORKFLOW
+                    was READY, which on an ACTIVE customer sat directly above "Still owed by the
+                    customer: Wallet setup" — one panel saying everything was finished, another
+                    listing something outstanding. It now answers the staff-activation question in
+                    staff-activation words, and hands the customer's own steps to the review panel
+                    that already separates them.
+                  */}
                   <p
-                    className={`cm-large-value ${readiness.status === 'READY' ? 'cm-positive' : customer.status === 'ACTIVE' ? 'cm-neutral' : 'cm-warning'}`}
+                    className={`cm-large-value ${customer.status === 'ACTIVE' ? 'cm-positive' : 'cm-warning'}`}
                     data-testid="b02-readiness-headline"
                   >
-                    {readiness.status === 'READY'
-                      ? 'Onboarding complete'
-                      : customer.status === 'ACTIVE'
-                        ? 'Activated — onboarding steps remaining'
+                    {customer.status === 'ACTIVE'
+                      ? 'Staff activation complete'
+                      : readiness.status === 'READY'
+                        ? 'Ready for staff activation'
                         : 'Not activated yet'}
                   </p>
-                  <p className="cm-supporting-text">
+                  <p className="cm-supporting-text" data-testid="b02-readiness-detail">
                     {customer.status === 'ACTIVE'
-                      ? 'The customer is ACTIVE. The items below are onboarding workflow steps, not barriers to the activation that already happened.'
-                      : 'These onboarding workflow steps must be completed before the customer is activated.'}
+                      ? readiness.status === 'READY'
+                        ? 'The customer is ACTIVE and the onboarding workflow is complete.'
+                        : 'The customer is ACTIVE. The onboarding steps listed below are still open, but they are not barriers to the activation that already happened.'
+                      : readiness.status === 'READY'
+                        ? 'Every onboarding step is met. Activation itself is taken on the Overview tab.'
+                        : 'These onboarding workflow steps must be completed before the customer is activated.'}
                   </p>
                   <p className="cm-supporting-text">
                     Onboarding state: {readiness.onboardingStatus ?? 'Not started'}
@@ -1013,6 +1025,9 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   <p className="cm-muted">
                     {readiness.missing.length} outstanding onboarding step
                     {readiness.missing.length === 1 ? '' : 's'}
+                    {customer.status === 'ACTIVE'
+                      ? ' — none of them block the activation already recorded'
+                      : ''}
                   </p>
                 </>
               ) : (

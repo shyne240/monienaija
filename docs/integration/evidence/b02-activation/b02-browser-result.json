@@ -39,9 +39,13 @@
           "badge": "Activation blocked",
           "activation": "STAFF ACTIVATION Not possible yet Next action: resolve 2 outstanding requirements below.",
           "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY No Financial eligibility: NOT_ELIGIBLE. The customer may not transact until the eligibility gate passes.",
-          "outstanding": "STILL OWED BY THE CUSTOMER Account activated by MonieNaija · Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in.",
           "lifecycle": "DRAFT",
           "readiness": "Not activated yet",
+          "readinessDetail": "These onboarding workflow steps must be completed before the customer is activated.",
+          "boundary": "Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission.",
+          "staffRequirements": "Phone verified Outstanding A single verified primary phone number is required Identity verified by an approved provider Met Verified: BVN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Outstanding Customer is not eligible for financial access Effective fees and limits configured for enabled products Met Account activated by MonieNaija Outstanding Account status is DRAFT",
+          "customerRequirements": "Wallet provisioned Outstanding",
           "chips": "Draft BUSINESS LEVEL_1 · APPROVED b02-unverified-phone",
           "activateActionPresent": true,
           "notices": null
@@ -50,7 +54,7 @@
     },
     {
       "check": "Tier 1 staff activation completes and every view agrees",
-      "evidence": "b02-tier1-eligible: DRAFT \"Ready to activate\" → PATCH /api/v1/customers/af9619c3-a494-4564-8404-c0ddb848637f → 200 ACTIVE. Immediate screen: chips ACTIVE, review \"Activated\", staff activation \"Complete\", financial activity \"Yes\", still owed by the customer \"Wallet setup\", no Activate action, readiness card \"Onboarding complete\". Hard refresh and a fresh authorized session showed the same, and GET registration-review reported customerStatus=ACTIVE. The staff wallet read returned 0 wallets.",
+      "evidence": "b02-tier1-eligible: DRAFT \"Ready to activate\" → PATCH /api/v1/customers/af9619c3-a494-4564-8404-c0ddb848637f → 200 ACTIVE. Immediate screen: chips ACTIVE, review \"Activated\", staff activation \"Complete\", financial activity \"Yes\", still owed by the customer \"Wallet setup\", no Activate action, readiness card \"Staff activation complete\", the customer's own list \"Wallet provisioned Outstanding\". Hard refresh and a fresh authorized session showed the same, and GET registration-review reported customerStatus=ACTIVE. The staff wallet read returned 0 wallets.",
       "data": {
         "reference": "b02-tier1-eligible",
         "tier": "LEVEL_1",
@@ -58,9 +62,13 @@
           "badge": "Ready to activate",
           "activation": "STAFF ACTIVATION Not yet done Next action: activate the customer on the governed lifecycle route.",
           "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
-          "outstanding": "STILL OWED BY THE CUSTOMER Account activated by MonieNaija · Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in.",
           "lifecycle": "DRAFT",
           "readiness": "Not activated yet",
+          "readinessDetail": "These onboarding workflow steps must be completed before the customer is activated.",
+          "boundary": "Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission.",
+          "staffRequirements": "Phone verified Met Identity verified by an approved provider Met Verified: BVN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Met Effective fees and limits configured for enabled products Met Account activated by MonieNaija Outstanding Account status is DRAFT",
+          "customerRequirements": "Wallet provisioned Outstanding",
           "chips": "Draft BUSINESS LEVEL_1 · APPROVED b02-tier1-eligible",
           "activateActionPresent": true,
           "notices": null
@@ -69,9 +77,13 @@
           "badge": "Activated",
           "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
           "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
-          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in.",
           "lifecycle": "ACTIVE",
-          "readiness": "Onboarding complete",
+          "readiness": "Staff activation complete",
+          "readinessDetail": "The customer is ACTIVE and the onboarding workflow is complete.",
+          "boundary": "Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps.",
+          "staffRequirements": "Phone verified Met Identity verified by an approved provider Met Verified: BVN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Met Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met",
+          "customerRequirements": "Wallet provisioned Outstanding",
           "chips": "Active BUSINESS LEVEL_1 · APPROVED b02-tier1-eligible",
           "activateActionPresent": false,
           "notices": "B02 Synthetic Tier One Traders is now ACTIVE. Staff activation is complete. Their wallet and claim setup stay with the customer, and this step created neither."
@@ -80,9 +92,13 @@
           "badge": "Activated",
           "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
           "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
-          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in.",
           "lifecycle": "ACTIVE",
-          "readiness": "Onboarding complete",
+          "readiness": "Staff activation complete",
+          "readinessDetail": "The customer is ACTIVE and the onboarding workflow is complete.",
+          "boundary": "Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps.",
+          "staffRequirements": "Phone verified Met Identity verified by an approved provider Met Verified: BVN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Met Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met",
+          "customerRequirements": "Wallet provisioned Outstanding",
           "chips": "Active BUSINESS LEVEL_1 · APPROVED b02-tier1-eligible",
           "activateActionPresent": false,
           "notices": null
@@ -91,9 +107,13 @@
           "badge": "Activated",
           "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
           "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
-          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in.",
           "lifecycle": "ACTIVE",
-          "readiness": "Onboarding complete",
+          "readiness": "Staff activation complete",
+          "readinessDetail": "The customer is ACTIVE and the onboarding workflow is complete.",
+          "boundary": "Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps.",
+          "staffRequirements": "Phone verified Met Identity verified by an approved provider Met Verified: BVN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Met Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met",
+          "customerRequirements": "Wallet provisioned Outstanding",
           "chips": "Active BUSINESS LEVEL_1 · APPROVED b02-tier1-eligible",
           "activateActionPresent": false,
           "notices": null
@@ -116,7 +136,7 @@
     },
     {
       "check": "Tier 2 staff activation completes and every view agrees",
-      "evidence": "b02-tier2-eligible: DRAFT \"Ready to activate\" → PATCH /api/v1/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369 → 200 ACTIVE. Immediate screen: chips ACTIVE, review \"Activated\", staff activation \"Complete\", financial activity \"Yes\", still owed by the customer \"Wallet setup\", no Activate action, readiness card \"Onboarding complete\". Hard refresh and a fresh authorized session showed the same, and GET registration-review reported customerStatus=ACTIVE. The staff wallet read returned 0 wallets.",
+      "evidence": "b02-tier2-eligible: DRAFT \"Ready to activate\" → PATCH /api/v1/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369 → 200 ACTIVE. Immediate screen: chips ACTIVE, review \"Activated\", staff activation \"Complete\", financial activity \"Yes\", still owed by the customer \"Wallet setup\", no Activate action, readiness card \"Staff activation complete\", the customer's own list \"Wallet provisioned Outstanding\". Hard refresh and a fresh authorized session showed the same, and GET registration-review reported customerStatus=ACTIVE. The staff wallet read returned 0 wallets.",
       "data": {
         "reference": "b02-tier2-eligible",
         "tier": "LEVEL_2",
@@ -124,9 +144,13 @@
           "badge": "Ready to activate",
           "activation": "STAFF ACTIVATION Not yet done Next action: activate the customer on the governed lifecycle route.",
           "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
-          "outstanding": "STILL OWED BY THE CUSTOMER Account activated by MonieNaija · Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in.",
           "lifecycle": "DRAFT",
           "readiness": "Not activated yet",
+          "readinessDetail": "These onboarding workflow steps must be completed before the customer is activated.",
+          "boundary": "Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission.",
+          "staffRequirements": "Phone verified Met Identity verified by an approved provider Met Verified: BVN, NIN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Met Effective fees and limits configured for enabled products Met Account activated by MonieNaija Outstanding Account status is DRAFT",
+          "customerRequirements": "Wallet provisioned Outstanding",
           "chips": "Draft BUSINESS LEVEL_2 · APPROVED b02-tier2-eligible",
           "activateActionPresent": true,
           "notices": null
@@ -135,9 +159,13 @@
           "badge": "Activated",
           "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
           "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
-          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in.",
           "lifecycle": "ACTIVE",
-          "readiness": "Onboarding complete",
+          "readiness": "Staff activation complete",
+          "readinessDetail": "The customer is ACTIVE and the onboarding workflow is complete.",
+          "boundary": "Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps.",
+          "staffRequirements": "Phone verified Met Identity verified by an approved provider Met Verified: BVN, NIN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Met Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met",
+          "customerRequirements": "Wallet provisioned Outstanding",
           "chips": "Active BUSINESS LEVEL_2 · APPROVED b02-tier2-eligible",
           "activateActionPresent": false,
           "notices": "B02 Synthetic Tier Two Logistics is now ACTIVE. Staff activation is complete. Their wallet and claim setup stay with the customer, and this step created neither."
@@ -146,9 +174,13 @@
           "badge": "Activated",
           "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
           "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
-          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in.",
           "lifecycle": "ACTIVE",
-          "readiness": "Onboarding complete",
+          "readiness": "Staff activation complete",
+          "readinessDetail": "The customer is ACTIVE and the onboarding workflow is complete.",
+          "boundary": "Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps.",
+          "staffRequirements": "Phone verified Met Identity verified by an approved provider Met Verified: BVN, NIN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Met Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met",
+          "customerRequirements": "Wallet provisioned Outstanding",
           "chips": "Active BUSINESS LEVEL_2 · APPROVED b02-tier2-eligible",
           "activateActionPresent": false,
           "notices": null
@@ -157,9 +189,13 @@
           "badge": "Activated",
           "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
           "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
-          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in.",
           "lifecycle": "ACTIVE",
-          "readiness": "Onboarding complete",
+          "readiness": "Staff activation complete",
+          "readinessDetail": "The customer is ACTIVE and the onboarding workflow is complete.",
+          "boundary": "Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps.",
+          "staffRequirements": "Phone verified Met Identity verified by an approved provider Met Verified: BVN, NIN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Met Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met",
+          "customerRequirements": "Wallet provisioned Outstanding",
           "chips": "Active BUSINESS LEVEL_2 · APPROVED b02-tier2-eligible",
           "activateActionPresent": false,
           "notices": null
@@ -192,7 +228,7 @@
     },
     {
       "check": "No wallet, PIN, customer session or claim credential exists after staff activation (read from the rows)",
-      "evidence": "Queried the disposable database directly after the run: for both activated customers wallets=0, customer_transaction_pins=0, customer-api sessions=0, customer-api credentials=0; each ended with exactly one active TIER_DEFAULT class assignment and exactly one STATUS_UPDATED audit row. The refused draft has no STATUS_UPDATED audit and no class assignment at all, and is still DRAFT. The single credential and single customer-onboarding session each fixture-built customer carries are the labelled pre-claim placeholders (password hash marker \"b02fixture\"/\"tier1fixture\"), which authenticate nobody and belong to no customer-api session.",
+      "evidence": "Queried the disposable database directly, before and after the run: for both activated customers wallets=0, customer_transaction_pins=0, customer-api sessions=0, customer-api credentials=0; each gained exactly one active TIER_DEFAULT class assignment and exactly one STATUS_UPDATED audit row (counted as a delta, since the re-runnable fixture keeps earlier audit history), and each is ACTIVE in the customers row. The refused draft has no STATUS_UPDATED audit and no class assignment at all, and is still DRAFT. The single credential and single customer-onboarding session each fixture-built customer carries are the labelled pre-claim placeholders (password hash marker \"b02fixture\"/\"tier1fixture\"), which authenticate nobody and belong to no customer-api session.",
       "data": {
         "baselineState": {
           "48cf3e9f-cd33-489c-8296-27d595316092": {
@@ -213,7 +249,7 @@
             "customerApiCredentials": 0,
             "fixturePlaceholderCredentials": 1,
             "activeClassAssignments": 0,
-            "statusUpdatedAudits": 2
+            "statusUpdatedAudits": 3
           },
           "2557534b-71c4-4b8b-ad69-2d0c3fdfe369": {
             "status": "DRAFT",
@@ -223,7 +259,7 @@
             "customerApiCredentials": 0,
             "fixturePlaceholderCredentials": 1,
             "activeClassAssignments": 0,
-            "statusUpdatedAudits": 2
+            "statusUpdatedAudits": 3
           }
         },
         "credentialState": {
@@ -245,7 +281,7 @@
             "customerApiCredentials": 0,
             "fixturePlaceholderCredentials": 1,
             "activeClassAssignments": 1,
-            "statusUpdatedAudits": 3
+            "statusUpdatedAudits": 4
           },
           "2557534b-71c4-4b8b-ad69-2d0c3fdfe369": {
             "status": "ACTIVE",
@@ -255,7 +291,7 @@
             "customerApiCredentials": 0,
             "fixturePlaceholderCredentials": 1,
             "activeClassAssignments": 1,
-            "statusUpdatedAudits": 3
+            "statusUpdatedAudits": 4
           }
         },
         "fixtureWalletState": {
@@ -283,6 +319,9 @@
           "outstanding",
           "lifecycle",
           "readiness",
+          "readinessDetail",
+          "staffRequirements",
+          "customerRequirements",
           "chips",
           "activateActionPresent"
         ],
@@ -290,9 +329,13 @@
           "badge": "Activated",
           "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
           "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
-          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in.",
           "lifecycle": "ACTIVE",
-          "readiness": "Onboarding complete",
+          "readiness": "Staff activation complete",
+          "readinessDetail": "The customer is ACTIVE and the onboarding workflow is complete.",
+          "boundary": "Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps.",
+          "staffRequirements": "Phone verified Met Identity verified by an approved provider Met Verified: BVN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Met Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met",
+          "customerRequirements": "Wallet provisioned Outstanding",
           "chips": "Active BUSINESS LEVEL_1 · APPROVED b02-tier1-eligible",
           "activateActionPresent": false,
           "notices": "B02 Synthetic Tier One Traders is now ACTIVE. Staff activation is complete. Their wallet and claim setup stay with the customer, and this step created neither."
@@ -301,9 +344,13 @@
           "badge": "Activated",
           "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
           "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
-          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in.",
           "lifecycle": "ACTIVE",
-          "readiness": "Onboarding complete",
+          "readiness": "Staff activation complete",
+          "readinessDetail": "The customer is ACTIVE and the onboarding workflow is complete.",
+          "boundary": "Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps.",
+          "staffRequirements": "Phone verified Met Identity verified by an approved provider Met Verified: BVN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Met Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met",
+          "customerRequirements": "Wallet provisioned Outstanding",
           "chips": "Active BUSINESS LEVEL_1 · APPROVED b02-tier1-eligible",
           "activateActionPresent": false,
           "notices": null
@@ -312,9 +359,13 @@
           "badge": "Activated",
           "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
           "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
-          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in.",
           "lifecycle": "ACTIVE",
-          "readiness": "Onboarding complete",
+          "readiness": "Staff activation complete",
+          "readinessDetail": "The customer is ACTIVE and the onboarding workflow is complete.",
+          "boundary": "Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps.",
+          "staffRequirements": "Phone verified Met Identity verified by an approved provider Met Verified: BVN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Met Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met",
+          "customerRequirements": "Wallet provisioned Outstanding",
           "chips": "Active BUSINESS LEVEL_1 · APPROVED b02-tier1-eligible",
           "activateActionPresent": false,
           "notices": null
@@ -336,6 +387,9 @@
           "outstanding",
           "lifecycle",
           "readiness",
+          "readinessDetail",
+          "staffRequirements",
+          "customerRequirements",
           "chips",
           "activateActionPresent"
         ],
@@ -343,9 +397,13 @@
           "badge": "Activated",
           "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
           "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
-          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in.",
           "lifecycle": "ACTIVE",
-          "readiness": "Onboarding complete",
+          "readiness": "Staff activation complete",
+          "readinessDetail": "The customer is ACTIVE and the onboarding workflow is complete.",
+          "boundary": "Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps.",
+          "staffRequirements": "Phone verified Met Identity verified by an approved provider Met Verified: BVN, NIN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Met Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met",
+          "customerRequirements": "Wallet provisioned Outstanding",
           "chips": "Active BUSINESS LEVEL_2 · APPROVED b02-tier2-eligible",
           "activateActionPresent": false,
           "notices": "B02 Synthetic Tier Two Logistics is now ACTIVE. Staff activation is complete. Their wallet and claim setup stay with the customer, and this step created neither."
@@ -354,9 +412,13 @@
           "badge": "Activated",
           "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
           "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
-          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in.",
           "lifecycle": "ACTIVE",
-          "readiness": "Onboarding complete",
+          "readiness": "Staff activation complete",
+          "readinessDetail": "The customer is ACTIVE and the onboarding workflow is complete.",
+          "boundary": "Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps.",
+          "staffRequirements": "Phone verified Met Identity verified by an approved provider Met Verified: BVN, NIN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Met Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met",
+          "customerRequirements": "Wallet provisioned Outstanding",
           "chips": "Active BUSINESS LEVEL_2 · APPROVED b02-tier2-eligible",
           "activateActionPresent": false,
           "notices": null
@@ -365,9 +427,13 @@
           "badge": "Activated",
           "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
           "financial": "ELIGIBLE FOR FINANCIAL ACTIVITY Yes Financial eligibility: ELIGIBLE.",
-          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup These are completed by the customer’s own claim journey, not by staff activation.",
+          "outstanding": "STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in.",
           "lifecycle": "ACTIVE",
-          "readiness": "Onboarding complete",
+          "readiness": "Staff activation complete",
+          "readinessDetail": "The customer is ACTIVE and the onboarding workflow is complete.",
+          "boundary": "Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps.",
+          "staffRequirements": "Phone verified Met Identity verified by an approved provider Met Verified: BVN, NIN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Met Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met",
+          "customerRequirements": "Wallet provisioned Outstanding",
           "chips": "Active BUSINESS LEVEL_2 · APPROVED b02-tier2-eligible",
           "activateActionPresent": false,
           "notices": null
@@ -400,7 +466,7 @@
       "customerApiCredentials": 0,
       "fixturePlaceholderCredentials": 1,
       "activeClassAssignments": 0,
-      "statusUpdatedAudits": 2
+      "statusUpdatedAudits": 3
     },
     "2557534b-71c4-4b8b-ad69-2d0c3fdfe369": {
       "status": "DRAFT",
@@ -410,7 +476,7 @@
       "customerApiCredentials": 0,
       "fixturePlaceholderCredentials": 1,
       "activeClassAssignments": 0,
-      "statusUpdatedAudits": 2
+      "statusUpdatedAudits": 3
     }
   },
   "credentialState": {
@@ -432,7 +498,7 @@
       "customerApiCredentials": 0,
       "fixturePlaceholderCredentials": 1,
       "activeClassAssignments": 1,
-      "statusUpdatedAudits": 3
+      "statusUpdatedAudits": 4
     },
     "2557534b-71c4-4b8b-ad69-2d0c3fdfe369": {
       "status": "ACTIVE",
@@ -442,7 +508,7 @@
       "customerApiCredentials": 0,
       "fixturePlaceholderCredentials": 1,
       "activeClassAssignments": 1,
-      "statusUpdatedAudits": 3
+      "statusUpdatedAudits": 4
     }
   },
   "consoleErrors": [],
@@ -470,12 +536,17 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
     },
     {
       "method": "GET",
       "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
     },
     {
       "method": "GET",
@@ -490,27 +561,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
     },
     {
       "method": "GET",
@@ -520,7 +571,22 @@
     {
       "method": "GET",
       "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+    },
+    {
+      "method": "GET",
+      "status": 200,
       "url": "/api/v1/internal/metrics"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
     },
     {
       "method": "GET",
@@ -545,11 +611,6 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/phone-verification"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/class"
     },
     {
@@ -560,7 +621,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/customers/af9619c3-a494-4564-8404-c0ddb848637f/eligibility"
+      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/phone-verification"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/af9619c3-a494-4564-8404-c0ddb848637f/onboarding-readiness"
     },
     {
       "method": "GET",
@@ -570,12 +636,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/wallets"
+      "url": "/api/v1/customers/af9619c3-a494-4564-8404-c0ddb848637f/eligibility"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/customers/af9619c3-a494-4564-8404-c0ddb848637f/onboarding-readiness"
+      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/wallets"
     },
     {
       "method": "GET",
@@ -600,7 +666,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/class/history"
+      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/class"
     },
     {
       "method": "GET",
@@ -610,7 +676,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/class"
+      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/transactions?page=1&limit=5"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/class/history"
     },
     {
       "method": "GET",
@@ -620,17 +691,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/transactions?page=1&limit=5"
+      "url": "/api/v1/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/onboarding-readiness"
     },
     {
       "method": "GET",
       "status": 200,
       "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/wallets"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/onboarding-readiness"
     },
     {
       "method": "GET",
@@ -660,12 +726,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/48cf3e9f-cd33-489c-8296-27d595316092/phone-verification"
+      "url": "/api/v1/internal/customers/48cf3e9f-cd33-489c-8296-27d595316092/class/history"
     },
     {
       "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/customers/48cf3e9f-cd33-489c-8296-27d595316092/class/history"
+      "status": 404,
+      "url": "/api/v1/customers/48cf3e9f-cd33-489c-8296-27d595316092/eligibility"
     },
     {
       "method": "GET",
@@ -675,7 +741,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/48cf3e9f-cd33-489c-8296-27d595316092/wallets"
+      "url": "/api/v1/internal/customers/48cf3e9f-cd33-489c-8296-27d595316092/phone-verification"
     },
     {
       "method": "GET",
@@ -684,8 +750,8 @@
     },
     {
       "method": "GET",
-      "status": 404,
-      "url": "/api/v1/customers/48cf3e9f-cd33-489c-8296-27d595316092/eligibility"
+      "status": 200,
+      "url": "/api/v1/internal/customers/48cf3e9f-cd33-489c-8296-27d595316092/wallets"
     },
     {
       "method": "GET",
@@ -709,13 +775,13 @@
     },
     {
       "method": "GET",
-      "status": 404,
-      "url": "/api/v1/customers/48cf3e9f-cd33-489c-8296-27d595316092/eligibility"
+      "status": 200,
+      "url": "/api/v1/internal/customers/48cf3e9f-cd33-489c-8296-27d595316092/wallets"
     },
     {
       "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/customers/48cf3e9f-cd33-489c-8296-27d595316092/wallets"
+      "status": 404,
+      "url": "/api/v1/customers/48cf3e9f-cd33-489c-8296-27d595316092/eligibility"
     },
     {
       "method": "GET",
@@ -740,27 +806,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/48cf3e9f-cd33-489c-8296-27d595316092/class/history"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/internal/customers/48cf3e9f-cd33-489c-8296-27d595316092/class"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/48cf3e9f-cd33-489c-8296-27d595316092/transactions?page=1&limit=5"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/customers/48cf3e9f-cd33-489c-8296-27d595316092/onboarding-readiness"
-    },
-    {
-      "method": "GET",
-      "status": 404,
-      "url": "/api/v1/customers/48cf3e9f-cd33-489c-8296-27d595316092/eligibility"
+      "url": "/api/v1/internal/customers/48cf3e9f-cd33-489c-8296-27d595316092/class/history"
     },
     {
       "method": "GET",
@@ -770,7 +821,22 @@
     {
       "method": "GET",
       "status": 200,
+      "url": "/api/v1/customers/48cf3e9f-cd33-489c-8296-27d595316092/onboarding-readiness"
+    },
+    {
+      "method": "GET",
+      "status": 200,
       "url": "/api/v1/internal/customers/48cf3e9f-cd33-489c-8296-27d595316092/wallets"
+    },
+    {
+      "method": "GET",
+      "status": 404,
+      "url": "/api/v1/customers/48cf3e9f-cd33-489c-8296-27d595316092/eligibility"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/48cf3e9f-cd33-489c-8296-27d595316092/transactions?page=1&limit=5"
     },
     {
       "method": "GET",
@@ -795,7 +861,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/class"
+      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/phone-verification"
     },
     {
       "method": "GET",
@@ -805,17 +871,17 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/phone-verification"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/transactions?page=1&limit=5"
+      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/class"
     },
     {
       "method": "GET",
       "status": 200,
       "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/wallets"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/transactions?page=1&limit=5"
     },
     {
       "method": "GET",
@@ -845,7 +911,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/phone-verification"
+      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/transactions?page=1&limit=5"
     },
     {
       "method": "GET",
@@ -855,7 +921,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/transactions?page=1&limit=5"
+      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/phone-verification"
     },
     {
       "method": "GET",
@@ -885,17 +951,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
     },
     {
       "method": "GET",
@@ -905,12 +961,17 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
     },
     {
       "method": "GET",
@@ -920,12 +981,17 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
     },
     {
       "method": "GET",
       "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
     },
     {
       "method": "GET",
@@ -940,12 +1006,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
     },
     {
       "method": "GET",
@@ -965,22 +1031,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/class"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/phone-verification"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/transactions?page=1&limit=5"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/customers/af9619c3-a494-4564-8404-c0ddb848637f/onboarding-readiness"
+      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/class"
     },
     {
       "method": "GET",
@@ -990,12 +1046,22 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/wallets"
+      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/transactions?page=1&limit=5"
     },
     {
       "method": "GET",
       "status": 200,
       "url": "/api/v1/customers/af9619c3-a494-4564-8404-c0ddb848637f/eligibility"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/customers/af9619c3-a494-4564-8404-c0ddb848637f/onboarding-readiness"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/wallets"
     },
     {
       "method": "GET",
@@ -1035,7 +1101,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
     },
     {
       "method": "GET",
@@ -1045,7 +1111,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
     },
     {
       "method": "GET",
@@ -1055,12 +1121,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
     },
     {
       "method": "GET",
@@ -1070,12 +1136,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      "url": "/api/v1/internal/metrics"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/metrics"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
     },
     {
       "method": "POST",
@@ -1115,12 +1181,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
     },
     {
       "method": "GET",
@@ -1135,7 +1201,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
     },
     {
       "method": "GET",
@@ -1145,17 +1211,17 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/internal/metrics"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
     },
     {
       "method": "GET",
@@ -1180,12 +1246,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/phone-verification"
+      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/class/history"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/class/history"
+      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/phone-verification"
     },
     {
       "method": "GET",
@@ -1200,12 +1266,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/wallets"
+      "url": "/api/v1/customers/af9619c3-a494-4564-8404-c0ddb848637f/onboarding-readiness"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/customers/af9619c3-a494-4564-8404-c0ddb848637f/onboarding-readiness"
+      "url": "/api/v1/internal/customers/af9619c3-a494-4564-8404-c0ddb848637f/wallets"
     },
     {
       "method": "GET",
@@ -1230,7 +1296,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/class/history"
+      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/phone-verification"
     },
     {
       "method": "GET",
@@ -1240,17 +1306,17 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/transactions?page=1&limit=5"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/phone-verification"
+      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/class/history"
     },
     {
       "method": "GET",
       "status": 200,
       "url": "/api/v1/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/onboarding-readiness"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/transactions?page=1&limit=5"
     },
     {
       "method": "GET",
@@ -1275,12 +1341,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/transactions?page=1&limit=5"
+      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/wallets"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/wallets"
+      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/phone-verification"
     },
     {
       "method": "GET",
@@ -1290,7 +1356,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/phone-verification"
+      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/transactions?page=1&limit=5"
     },
     {
       "method": "GET",
@@ -1320,12 +1386,17 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
     },
     {
       "method": "GET",
@@ -1335,17 +1406,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
     },
     {
       "method": "GET",
@@ -1355,7 +1416,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
     },
     {
       "method": "GET",
@@ -1365,22 +1431,22 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
     },
     {
       "method": "GET",
       "status": 200,
       "url": "/api/v1/internal/metrics"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
     },
     {
       "method": "GET",
@@ -1400,17 +1466,17 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/class/history"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/class"
     },
     {
       "method": "GET",
       "status": 200,
       "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/phone-verification"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/class/history"
     },
     {
       "method": "GET",
@@ -1425,12 +1491,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/onboarding-readiness"
+      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/wallets"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/wallets"
+      "url": "/api/v1/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/onboarding-readiness"
     },
     {
       "method": "GET",
@@ -1445,12 +1511,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers?page=1&limit=1"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+      "url": "/api/v1/internal/customers?page=1&limit=1"
     },
     {
       "method": "GET",
@@ -1460,22 +1526,12 @@
     {
       "method": "GET",
       "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
     },
     {
       "method": "GET",
@@ -1485,7 +1541,22 @@
     {
       "method": "GET",
       "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+    },
+    {
+      "method": "GET",
+      "status": 200,
       "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
     },
     {
       "method": "GET",
@@ -1495,22 +1566,17 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/metrics"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      "url": "/api/v1/internal/metrics"
     },
     {
       "method": "POST",
@@ -1530,6 +1596,11 @@
     {
       "method": "GET",
       "status": 200,
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+    },
+    {
+      "method": "GET",
+      "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
     },
     {
@@ -1540,17 +1611,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
-    },
-    {
-      "method": "GET",
-      "status": 200,
       "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
-    },
-    {
-      "method": "GET",
-      "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
     },
     {
       "method": "GET",
@@ -1560,12 +1621,17 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+      "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
     },
     {
       "method": "GET",
@@ -1580,12 +1646,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/metrics"
+      "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+      "url": "/api/v1/internal/metrics"
     },
     {
       "method": "GET",
@@ -1625,7 +1691,7 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/eligibility"
+      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/transactions?page=1&limit=5"
     },
     {
       "method": "GET",
@@ -1635,12 +1701,12 @@
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/transactions?page=1&limit=5"
+      "url": "/api/v1/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/onboarding-readiness"
     },
     {
       "method": "GET",
       "status": 200,
-      "url": "/api/v1/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/onboarding-readiness"
+      "url": "/api/v1/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/eligibility"
     },
     {
       "method": "GET",
@@ -1648,5 +1714,5 @@
       "url": "/api/v1/internal/customers/2557534b-71c4-4b8b-ad69-2d0c3fdfe369/registration-review"
     }
   ],
-  "finishedAt": "2026-12-02T10:20:29.233Z"
+  "finishedAt": "2026-12-02T12:25:22.622Z"
 }
