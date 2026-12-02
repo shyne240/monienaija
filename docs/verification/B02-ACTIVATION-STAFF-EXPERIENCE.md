@@ -393,3 +393,47 @@ touched by this branch relates to class assignment.
 - `revert` of the generated `fixture.json` after seeding points the driver at the _previous_
   database's customer IDs. The fixture is idempotent by `reference`, so re-seeding rewrites the file
   with the correct IDs — which is what the final run used.
+
+## 11. Integration advanced again during the exact-head CI review
+
+While the exact-head CI run for `f3e175f5` was being dispatched, `arena/5-main-web-integration` moved
+from `7026f01d` to **`a753867b`** (#67, "Fees: review, independently apply, and reopen the exact
+rule"). Because the browser evidence in §10 was taken against `7026f01d`, the affected checks were
+re-run against the new tip rather than assumed to still pass.
+
+- **Branch head (unchanged):** `f3e175f59e53de994fb11b0c30bd2b98a7cc67ae`
+- **Delta from the browser-tested commit `a637fe75`:** the verification document only — 52 added
+  lines, 0 removed, no source, test, fixture or script file. Nothing the browser exercises changed.
+- **New integration tip:** `a753867b325cf220ecbbb15ad9a3de2df14c0f87`
+- **New combined merge:** `c77dd0ea`, **tree `2d799d863d0ccb8b3a9972355dd39ba4d9130675`** — conflict-free.
+  #67 enters 54 files; **none** of them is a B02 screen, script or evidence file.
+
+### Why this needed a re-run rather than an argument
+
+#67's `App.tsx` change wraps the **entire authenticated tree** in a `FeeReferenceBoundary`:
+
+```tsx
+return isAuthenticated ? (
+  <FeeReferenceBoundary>
+    <Layout />
+  </FeeReferenceBoundary>
+) : (
+  <LoginScreen />
+);
+```
+
+Every B02 screen now renders inside it. The boundary only intercepts `#fee/proposal/…` and
+`#fee/rule/…` hashes and otherwise returns its children unchanged, so overlap in file paths was never
+the question — the question was whether the wrapper perturbs B02's screens and its handoff.
+
+### Result on `a753867b`
+
+- Fresh `monienaija_b02_a753_disposable`, **181 migrations**, head
+  `KycAddressEvidenceAndLifetime1785753601000`; backend build and both `tsc --noEmit` clean.
+- **`B02 BROWSER ACCEPTANCE PASSED — 8 checks`** — refusal, Tier 1, Tier 2, hard refresh, fresh
+  authorized session, row-level no-credential proof.
+- **`PASS Customer 360 → KYC review handoff`** — same customer preselected, back-link present, 8 KYC
+  reads `200`.
+- **No visible change:** every captured text field (badge, activation answer, financial answer,
+  outstanding, lifecycle, readiness headline/detail/counts, customer requirements, boundary note,
+  Activate presence) is **identical** to the `7026f01d` run in §10. No new screenshots were uploaded.
