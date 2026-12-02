@@ -51,9 +51,12 @@ export class KycTierEvidenceReader {
     if (!identityRevision || !/^[1-9][0-9]{0,18}$/.test(identityRevision)) return null;
 
     const rows = await manager.query<EvidenceRow[]>(
+      // The store's short kind code is mapped to the tier-evidence vocabulary explicitly: `ADDR` is
+      // provider-verified residential address evidence, which the tier policy names as
+      // ADDRESS_VERIFICATION. It is never silently treated as a documentary document upload.
       `WITH ranked AS (
         SELECT a.id,a.customer_id,a.identity_revision::text AS identity_revision,
-          a.kind AS type,
+          CASE a.kind WHEN 'ADDR' THEN 'ADDRESS_VERIFICATION' ELSE a.kind END AS type,
           CASE
             WHEN a.outcome='MATCH' AND ic.status='VERIFIED' THEN 'VERIFIED'
             ELSE 'REVIEW'

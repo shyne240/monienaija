@@ -538,6 +538,7 @@ export const Layout: React.FC = () => {
 
   const performNav = (view: View, context?: NavContext) => {
     if (!canAccessAdminView(view, principal.scopes, principal.roles, context)) return;
+    if (view !== 'roleGovernance') setRoleTargetPrincipalId('');
     setCustomerGuard(false);
     setCustomerBusy(false);
     setAgentGuard(false);
@@ -862,9 +863,7 @@ export const Layout: React.FC = () => {
         return (
           <KycProviderManagementScreen
             onGuardChange={reportKycProviderGuard}
-            onNavigateToKycReviews={
-              isVisible('kycQueue') ? () => handleNav('kycQueue') : undefined
-            }
+            onNavigateToKycReviews={isVisible('kycQueue') ? () => handleNav('kycQueue') : undefined}
             onNavigateToTierPolicies={
               isVisible('kycTierPolicies') ? () => handleNav('kycTierPolicies') : undefined
             }
@@ -874,9 +873,7 @@ export const Layout: React.FC = () => {
         return (
           <KycTierPolicyManagementScreen
             onGuardChange={reportKycTierPolicyGuard}
-            onNavigateToKycReviews={
-              isVisible('kycQueue') ? () => handleNav('kycQueue') : undefined
-            }
+            onNavigateToKycReviews={isVisible('kycQueue') ? () => handleNav('kycQueue') : undefined}
             onNavigateToProviders={
               isVisible('kycProviders') ? () => handleNav('kycProviders') : undefined
             }
@@ -942,6 +939,10 @@ export const Layout: React.FC = () => {
           <RoleAssignmentScreen
             onRoleGuardChange={reportRoleGuard}
             initialTargetPrincipalId={roleTargetPrincipalId || undefined}
+            onOpenDirectory={
+              isVisible('workforceDirectory') ? () => handleNav('workforceDirectory') : undefined
+            }
+            onClearHandoff={() => setRoleTargetPrincipalId('')}
           />
         );
       case 'approvalsInbox':

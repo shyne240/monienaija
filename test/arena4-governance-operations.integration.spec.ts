@@ -254,7 +254,9 @@ describe('Arena 4 governance and operations (real PostgreSQL + real HTTP)', () =
     await dataSource.query(
       `INSERT INTO workforce_institution_assignments
         (principal_id, institution_id, status, granted_by)
-       VALUES ($1,$2,'ACTIVE','test-suite')`,
+       VALUES
+        ($1,$2,'ACTIVE','test-suite'),
+        ('workforce-operator-administrator',$2,'ACTIVE','test-suite')`,
       [workforcePrincipalId, institutionId],
     );
   }
@@ -429,7 +431,12 @@ describe('Arena 4 governance and operations (real PostgreSQL + real HTTP)', () =
         `/api/v1/internal/workforce/directory?institutionId=${institutionId}`,
         token('OPERATOR', 'ADMINISTRATOR'),
       ).expect(200);
-      expect(byInstitution.body.data).toHaveLength(1);
+      expect(byInstitution.body.data).toHaveLength(2);
+      expect(
+        byInstitution.body.data.some(
+          (row: { principalId: string }) => row.principalId === workforcePrincipalId,
+        ),
+      ).toBe(true);
 
       const byStatus = await get(
         '/api/v1/internal/workforce/directory?status=NO_CURRENT_GRANT',

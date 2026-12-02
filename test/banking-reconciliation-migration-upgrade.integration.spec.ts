@@ -9,7 +9,7 @@
  *   1785753600900  BankToWalletMonnifyJourney          (PR #40 Banking adapter migration)
  *   1785753600901  BankToWalletReturnRefunds           (governed Bank→Wallet return refunds)
  *   1785753600910  SettlementReportReconciliation      (PR #51, Arena 10)
- *   1785753600920  BankingCredentialProfiles           (Arena 9, governed Monnify credentials)
+ *   1785753601000  KycAddressEvidenceAndLifetime       (Arena 12, Tier 3 address evidence)
  *
  * They were authored on separate branches, and the first three were published *below* an already
  * published head (0813). The resolution therefore has to prove — not assert — that:
@@ -45,18 +45,22 @@ const RETURN_REFUNDS = 'BankToWalletReturnRefunds1785753600901';
 const RECONCILIATION = 'SettlementReportReconciliation1785753600910';
 const CREDENTIAL_PROFILES = 'BankingCredentialProfiles1785753600920';
 const INTEGRATION_HEAD = 'CreatePlatformFundsBankComparisons1785753600813';
-const COMBINED_HEAD = '1785753600920';
+const COMBINED_HEAD = '1785753601000';
+// Two later identities were appended without renumbering anything: Arena 9's governed Monnify
+// credential profiles (0920) and Arena 12's trusted address evidence (1000). The chain now ends
+// two identities after the reconciliation identity, in plain timestamp order.
+const ADDRESS_EVIDENCE = 'KycAddressEvidenceAndLifetime1785753601000';
 const BANKING_AND_RECONCILIATION = [
   BANKING,
   RETURN_REFUNDS,
   RECONCILIATION,
   CREDENTIAL_PROFILES,
 ] as const;
-const APPENDED = [...TIER_DEFAULTS, ...BANKING_AND_RECONCILIATION] as const;
+const APPENDED = [...TIER_DEFAULTS, ...BANKING_AND_RECONCILIATION, ADDRESS_EVIDENCE] as const;
 
 const INTEGRATION_SCHEMA_SIZE = 176;
 const LEGACY_INTEGRATION_SCHEMA_SIZE = 173;
-const COMBINED_SCHEMA_SIZE = 180;
+const COMBINED_SCHEMA_SIZE = 181;
 
 interface MigrationFile {
   timestamp: number;
@@ -108,10 +112,11 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
     const integrationHead = byName.get(INTEGRATION_HEAD)!;
     for (const name of TIER_DEFAULTS) expect(byName.get(name)!).toBeLessThan(integrationHead);
     expect(integrationHead).toBeLessThan(1785753600900);
-    expect(onDisk.at(-4)!.name).toBe(BANKING);
-    expect(onDisk.at(-3)!.name).toBe(RETURN_REFUNDS);
-    expect(onDisk.at(-2)!.name).toBe(RECONCILIATION);
-    expect(onDisk.at(-1)!.name).toBe(CREDENTIAL_PROFILES);
+    expect(onDisk.at(-5)!.name).toBe(BANKING);
+    expect(onDisk.at(-4)!.name).toBe(RETURN_REFUNDS);
+    expect(onDisk.at(-3)!.name).toBe(RECONCILIATION);
+    expect(onDisk.at(-2)!.name).toBe(CREDENTIAL_PROFILES);
+    expect(onDisk.at(-1)!.name).toBe(ADDRESS_EVIDENCE);
 
     // Ordered, unique identities across the whole chain.
     expect(onDisk.map((migration) => migration.timestamp)).toEqual(
@@ -121,7 +126,7 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
     expect(new Set(onDisk.map((migration) => migration.name)).size).toBe(onDisk.length);
   });
 
-  it('fresh install applies all 180 identities once, in order, ending at 0920; replay applies nothing', async () => {
+  it('fresh install applies all 181 identities once, in order, ending at 1000; replay applies nothing', async () => {
     const onDisk = filesystemMigrations();
     expect(onDisk).toHaveLength(COMBINED_SCHEMA_SIZE);
     const ds = await createEmptyIntegrationDataSource('bankreconfresh');
@@ -132,7 +137,7 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
       const applied = await appliedLedger(ds);
       expect(applied).toEqual(onDisk);
       expect(applied.at(-1)!.timestamp).toBe(Number(COMBINED_HEAD));
-      expect(applied.at(-1)!.name).toBe(CREDENTIAL_PROFILES);
+      expect(applied.at(-1)!.name).toBe(ADDRESS_EVIDENCE);
 
       // Idempotent replay: nothing pending, nothing re-applied.
       await expect(ds.showMigrations()).resolves.toBe(false);
@@ -143,12 +148,12 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
     }
   }, 300_000);
 
-  it('upgrades the current integration schema by applying exactly 0900, 0901 and 0910', async () => {
+  it('upgrades the current integration schema by applying exactly 0900, 0901, 0910, 0920 and 1000', async () => {
     const ds = await createEmptyIntegrationDataSource('bankreconup');
     try {
       await ds.initialize();
       const full = [...ds.migrations];
-      withoutMigrations(ds, BANKING_AND_RECONCILIATION);
+      withoutMigrations(ds, [...BANKING_AND_RECONCILIATION, ADDRESS_EVIDENCE]);
       await ds.runMigrations({ transaction: 'all' });
       const before = await appliedLedger(ds);
       expect(before).toHaveLength(INTEGRATION_SCHEMA_SIZE);
@@ -160,7 +165,10 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
       // Hand the same database the combined application, exactly as a deployment would.
       ds.migrations.splice(0, ds.migrations.length, ...full);
       const upgraded = await ds.runMigrations({ transaction: 'all' });
-      expect(upgraded.map((migration) => migration.name)).toEqual([...BANKING_AND_RECONCILIATION]);
+      expect(upgraded.map((migration) => migration.name)).toEqual([
+        ...BANKING_AND_RECONCILIATION,
+        ADDRESS_EVIDENCE,
+      ]);
 
       const after = await appliedLedger(ds);
       expect(after).toHaveLength(COMBINED_SCHEMA_SIZE);
@@ -195,7 +203,8 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
     try {
       await ds.initialize();
       const full = [...ds.migrations];
-      withoutMigrations(ds, APPENDED);
+      // The legacy base predates the new head too, so every appended identity must be withheld.
+      withoutMigrations(ds, [...APPENDED, ADDRESS_EVIDENCE]);
       await ds.runMigrations({ transaction: 'all' });
       const before = await appliedLedger(ds);
       expect(before).toHaveLength(LEGACY_INTEGRATION_SCHEMA_SIZE);
@@ -213,7 +222,7 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
       for (const migration of before) {
         expect(after.filter((row) => row.name === migration.name)).toEqual([migration]);
       }
-      expect(after.at(-1)!.name).toBe(CREDENTIAL_PROFILES);
+      expect(after.at(-1)!.name).toBe(ADDRESS_EVIDENCE);
       await expect(ds.showMigrations()).resolves.toBe(false);
       await expect(ds.runMigrations({ transaction: 'all' })).resolves.toEqual([]);
     } finally {

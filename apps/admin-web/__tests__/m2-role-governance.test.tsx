@@ -410,3 +410,47 @@ test('without workforce.role.view the form says the identity is unverified and s
   expect(screen.getByRole('dialog', { name: 'Confirm role assignment' })).toBeTruthy();
   expect(screen.getByRole('dialog').textContent).toContain('Not verified in this form');
 });
+
+test('clears stale handoff target and explains next steps when target scope is revoked (404)', async () => {
+  principal('admin-one', [
+    'workforce.role.assign_operational',
+    'workforce.role.revoke_operational',
+    'workforce.role.view',
+  ]);
+  const onOpenDirectory = jest.fn();
+  const onClearHandoff = jest.fn();
+
+  (ApiClient.get as jest.Mock).mockResolvedValueOnce({
+    ...targetDetail(null),
+    displayName: 'ada.okafor@monienaija.local',
+  });
+
+  render(
+    <RoleAssignmentScreen
+      initialTargetPrincipalId="synthetic-target"
+      onOpenDirectory={onOpenDirectory}
+      onClearHandoff={onClearHandoff}
+    />,
+  );
+  const identityCard = await screen.findByTestId('role-target-identity');
+  expect(identityCard.textContent).toContain('ada.okafor@monienaija.local');
+
+  // Scope is revoked in a separate session before the operator submits.
+  (ApiClient.get as jest.Mock).mockRejectedValueOnce({ status: 404, message: 'Not Found' });
+  fillWindow();
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Commit Role Assignment' }));
+  });
+
+  const problem = await screen.findByTestId('role-target-identity-problem');
+  expect(problem.textContent).toContain('no longer visible in your directory scope');
+  expect(screen.queryByTestId('role-target-identity')).toBeNull();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(
+    (screen.getByLabelText('Target Principal ID (e.g. issuer:subject)') as HTMLInputElement).value,
+  ).toBe('');
+  expect(onClearHandoff).toHaveBeenCalled();
+  fireEvent.click(screen.getByTestId('role-back-to-directory'));
+  expect(onOpenDirectory).toHaveBeenCalled();
+  expect(ApiClient.post).not.toHaveBeenCalled();
+});

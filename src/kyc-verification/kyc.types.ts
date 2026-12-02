@@ -1,4 +1,14 @@
-export type IdentityKind = 'BVN' | 'NIN';
+/** The identity-number kinds. Unchanged: an address is never an identity number. */
+export const IDENTITY_KINDS = ['BVN', 'NIN'] as const;
+export type IdentityKind = (typeof IDENTITY_KINDS)[number];
+/**
+ * The kinds the governed evidence store can hold. `ADDR` is a *verified address answer*, recorded
+ * through the same consent -> attempt -> claim -> identity-revision binding an identity number gets,
+ * because that binding is what makes it evidence rather than a stored file. It is deliberately not
+ * an `IdentityKind`: nothing may treat an address as proof of an identity number.
+ */
+export const EVIDENCE_KINDS = ['BVN', 'NIN', 'ADDR'] as const;
+export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
 /** Governed extension points for provider-backed assurance beyond identity-number checks. */
 export const KYC_ASSURANCE_CAPABILITIES = [
   'ADDRESS_VERIFICATION',

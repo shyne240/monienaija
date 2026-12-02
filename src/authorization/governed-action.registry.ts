@@ -64,6 +64,10 @@ export interface GovernedActionDefinition {
 
 const FINANCE_PREPARER = 'FINANCE_PREPARER';
 const FINANCE_CONTROLLER = 'FINANCE_CONTROLLER';
+// The two roles that already hold `kyc.approve` in the authorization catalogue. Naming them here
+// does not hard-code who decides: the function code is checked independently, and a role whose
+// catalogue grant is removed stops being able to approve without touching this registry.
+const KYC_APPROVER_ROLES = ['SUPER_ADMIN', 'COMPLIANCE'] as const;
 const AGENT_NETWORK_MANAGER = 'AGENT_NETWORK_MANAGER';
 
 const crossFunctionalRule = (action: string, functionCode: string): GovernedActionDefinition => ({
@@ -384,6 +388,50 @@ export const CUSTOMER_CLASS_TIER_DEFAULTS_ACTION: GovernedActionDefinition = {
   approvalScope: 'customer.manage_classes',
 };
 
+/**
+ * Tier 3 trusted-address upgrade.
+ *
+ * The submitter must hold `kyc.approve` to propose (there is no separate "propose an upgrade"
+ * function in the catalogue, and inventing one would create a grant nobody can be assigned), and
+ * the checker must hold it too. Separation is enforced by
+ * `PrivilegedActionApprovalService` (self-approval forbidden, MFA required) plus the database's own
+ * `kyc_tier3_address_upgrade_requests` submitter/approver predicate. Among the 11 seeded roles,
+ * SUPER_ADMIN and COMPLIANCE hold `kyc.approve`, so the pair is satisfiable without inventing a
+ * role, and the roles themselves stay configurable through the catalogue.
+ */
+export const TIER3_ADDRESS_UPGRADE_ACTION: GovernedActionDefinition = {
+  action: 'KYC_TIER3_ADDRESS_UPGRADE',
+  resourceType: 'CUSTOMER_KYC_TIER3_UPGRADE',
+  initiatingFunctionCodes: ['kyc.approve'],
+  approvingFunctionCodes: ['kyc.approve'],
+  initiatingRoles: [...KYC_APPROVER_ROLES],
+  approvingRoles: [...KYC_APPROVER_ROLES],
+  minimumApprovals: 1,
+  selfApprovalProhibited: true,
+  mfaRequired: true,
+  minimumAssurance: 'MFA',
+  approvalScope: 'kyc.approve',
+};
+
+/**
+ * Approved evidence lifetime. A lifetime is a compliance decision (how long a verified address keeps
+ * supporting a Tier 3 approval), so it is configured by a maker/checker pair that both hold
+ * `kyc.policy.approve` — the same function the tier policy itself uses — and never defaulted.
+ */
+export const KYC_EVIDENCE_LIFETIME_ACTION: GovernedActionDefinition = {
+  action: 'KYC_EVIDENCE_LIFETIME_CONFIGURE',
+  resourceType: 'KYC_EVIDENCE_LIFETIME',
+  initiatingFunctionCodes: ['kyc.policy.approve'],
+  approvingFunctionCodes: ['kyc.policy.approve'],
+  initiatingRoles: [...KYC_APPROVER_ROLES],
+  approvingRoles: [...KYC_APPROVER_ROLES],
+  minimumApprovals: 1,
+  selfApprovalProhibited: true,
+  mfaRequired: true,
+  minimumAssurance: 'MFA',
+  approvalScope: 'kyc.policy.approve',
+};
+
 export const GOVERNED_ACTIONS: Readonly<Record<string, GovernedActionDefinition>> = {
   ...COMMERCIAL_RULE_ACTIONS,
   ...LIMIT_RULE_ACTIONS,
@@ -400,6 +448,8 @@ export const GOVERNED_ACTIONS: Readonly<Record<string, GovernedActionDefinition>
     CUSTOMER_INSTITUTION_ENROLMENT_CHANGE_ACTION,
   [BANK_TO_WALLET_EXCEPTION_ACTION.action]: BANK_TO_WALLET_EXCEPTION_ACTION,
   [CUSTOMER_CLASS_TIER_DEFAULTS_ACTION.action]: CUSTOMER_CLASS_TIER_DEFAULTS_ACTION,
+  [TIER3_ADDRESS_UPGRADE_ACTION.action]: TIER3_ADDRESS_UPGRADE_ACTION,
+  [KYC_EVIDENCE_LIFETIME_ACTION.action]: KYC_EVIDENCE_LIFETIME_ACTION,
 };
 
 export function governedAction(action: string): GovernedActionDefinition | undefined {
