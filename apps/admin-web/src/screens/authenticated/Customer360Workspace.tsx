@@ -8,7 +8,10 @@ import { useAuthStore } from '../../store/auth-store';
 import { CustomerPersonalInformationPanel } from './CustomerPersonalInformationPanel';
 import { CustomerProofOfAddressPanel } from './CustomerProofOfAddressPanel';
 import { CustomerTier3ReadinessPanel } from './CustomerTier3ReadinessPanel';
-import { CustomerRegistrationReviewPanel } from './CustomerRegistrationReviewPanel';
+import {
+  CustomerRegistrationReviewPanel,
+  deriveStaffActivationReadiness,
+} from './CustomerRegistrationReviewPanel';
 import type { RegistrationReview } from './CustomerRegistrationReviewPanel';
 import { CustomerClassAssignmentPanel } from '../../components/CustomerClassAssignmentPanel';
 import { maskWalletIdentifier } from './customer-masking';
@@ -501,6 +504,27 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
   const walletCountLabel = walletItems.length === 1 ? '1 wallet' : `${walletItems.length} wallets`;
   const awaitingOverview = overviewLoading || !visibleOverview;
   const registrationReview = visibleOverview?.registrationReview ?? null;
+  /*
+   * The customer's own outstanding steps, taken from the SAME readiness result the review panel
+   * renders — not a second opinion and not a second request. The readiness card used to read only
+   * the onboarding workflow, so it could report "complete" with zero outstanding steps while the
+   * customer still owed wallet setup. Deriving it here keeps the two surfaces agreeing by
+   * construction: if the review says the customer owes a wallet, this summary says so too.
+   */
+  const customerSteps = useMemo(
+    () =>
+      registrationReview ? deriveStaffActivationReadiness(registrationReview).afterActivation : [],
+    [registrationReview],
+  );
+  /** `"set up their wallet"` — reads after "The customer still needs to …". */
+  const customerStepSummary = useMemo(() => {
+    const phrases = customerSteps.map((step) =>
+      step.code === 'wallet' ? 'set up their wallet' : `complete ${step.label.toLowerCase()}`,
+    );
+    if (phrases.length === 0) return '';
+    if (phrases.length === 1) return phrases[0];
+    return `${phrases.slice(0, -1).join(', ')} and ${phrases[phrases.length - 1]}`;
+  }, [customerSteps]);
   const tabs = ['overview', 'personal', 'proof'] as const;
   const tabIds = ['customer-overview-tab', 'customer-personal-tab', 'customer-proof-address-tab'];
   const requestTab = (tab: 'overview' | 'personal' | 'proof') => {
@@ -993,12 +1017,16 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                     activation, so the card names it rather than implying activation failed.
                   */}
                   {/*
-                    This card used to read "Onboarding complete" whenever the onboarding WORKFLOW
-                    was READY, which on an ACTIVE customer sat directly above "Still owed by the
-                    customer: Wallet setup" — one panel saying everything was finished, another
-                    listing something outstanding. It now answers the staff-activation question in
-                    staff-activation words, and hands the customer's own steps to the review panel
-                    that already separates them.
+                    One summary, both outcomes.
+
+                    `readiness` here is the onboarding WORKFLOW (`/onboarding-readiness`); the
+                    customer's own claim steps live in the registration review. Reading only the
+                    workflow made the card say "the onboarding workflow is complete" with zero
+                    outstanding steps on a customer who still owed wallet setup — two truths from
+                    two places, presented as if one contradicted the other. So the summary combines
+                    the lifecycle decision with the customer's step derived from the SAME readiness
+                    result the review panel uses (deriveStaffActivationReadiness), and every count
+                    below says whose steps it is counting.
                   */}
                   <p
                     className={`cm-large-value ${customer.status === 'ACTIVE' ? 'cm-positive' : 'cm-warning'}`}
@@ -1012,22 +1040,25 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   </p>
                   <p className="cm-supporting-text" data-testid="b02-readiness-detail">
                     {customer.status === 'ACTIVE'
-                      ? readiness.status === 'READY'
-                        ? 'The customer is ACTIVE and the onboarding workflow is complete.'
-                        : 'The customer is ACTIVE. The onboarding steps listed below are still open, but they are not barriers to the activation that already happened.'
+                      ? customerStepSummary
+                        ? `Staff activation complete. The customer still needs to ${customerStepSummary}.`
+                        : 'Staff activation complete. The customer has no outstanding step recorded.'
                       : readiness.status === 'READY'
-                        ? 'Every onboarding step is met. Activation itself is taken on the Overview tab.'
-                        : 'These onboarding workflow steps must be completed before the customer is activated.'}
+                        ? 'Every staff requirement is met. Activation itself is taken on the Overview tab.'
+                        : 'The staff requirements below must be met before the customer can be activated.'}
                   </p>
-                  <p className="cm-supporting-text">
-                    Onboarding state: {readiness.onboardingStatus ?? 'Not started'}
+                  <p className="cm-supporting-text" data-testid="b02-readiness-counts">
+                    Onboarding workflow ({readiness.onboardingStatus ?? 'Not started'}):{' '}
+                    {readiness.missing.length} outstanding staff step
+                    {readiness.missing.length === 1 ? '' : 's'}
+                    {' · '}
+                    {customerSteps.length} outstanding customer step
+                    {customerSteps.length === 1 ? '' : 's'}
                   </p>
                   <p className="cm-muted">
-                    {readiness.missing.length} outstanding onboarding step
-                    {readiness.missing.length === 1 ? '' : 's'}
                     {customer.status === 'ACTIVE'
-                      ? ' — none of them block the activation already recorded'
-                      : ''}
+                      ? 'Neither count blocks the activation already recorded.'
+                      : 'Both must be clear before the customer can be activated.'}
                   </p>
                 </>
               ) : (

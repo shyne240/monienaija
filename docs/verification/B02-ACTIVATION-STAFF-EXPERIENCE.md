@@ -292,3 +292,52 @@ Real Chromium against the disposable stack, rebuilt bundle:
 
 Screenshots `01`–`14` regenerated on this build. Google Drive copies replaced with the corrected set
 (the superseded files were moved to trash so the shared folder holds only current material).
+
+## 9. The activation summary states both outcomes
+
+Reviewing screenshot `07` at `f2151442` found the heading was right but the text underneath still
+contradicted the review beside it:
+
+> **Staff activation complete**
+> The customer is ACTIVE and **the onboarding workflow is complete**.
+> Onboarding state: COMPLETED · **0 outstanding onboarding steps**
+
+…while the review panel on the same screen read **"Still owed by the customer: Wallet setup"**.
+
+The card was reading only `/onboarding-readiness` — the _onboarding workflow_ projection — which is
+genuinely complete and genuinely has zero missing steps. The customer's claim step lives in the
+registration review. Two truths from two endpoints, presented as if one refuted the other, and the
+step count never said whose steps it was counting.
+
+### Fix
+
+The summary now combines the lifecycle decision with the customer's remaining step, derived from the
+**same** `deriveStaffActivationReadiness(review).afterActivation` the review panel renders — no second
+request, no second source of truth, so the two surfaces agree by construction:
+
+> **Staff activation complete**
+> Staff activation complete. The customer still needs to set up their wallet.
+> Onboarding workflow (COMPLETED): 0 outstanding **staff** steps · 1 outstanding **customer** step
+
+Every remaining count names whose steps it counts, and the old unattributed "outstanding onboarding
+step" wording is gone. The customer phrase is built from the readiness result (`wallet` →
+"set up their wallet"), so a different outstanding customer step would read as itself rather than as
+a hard-coded wallet sentence.
+
+### Re-verification
+
+- Real Chromium, rebuilt bundle, disposable stack: **`B02 BROWSER ACCEPTANCE PASSED — 8 checks`**,
+  with new assertions that the summary is exactly
+  `Staff activation complete. The customer still needs to set up their wallet.`, that it never claims
+  the onboarding workflow is complete, and that both counts are attributed. Asserted on the
+  **immediate view after activation**, after a **hard refresh**, and in a **fresh authorized
+  session** — `readinessCounts` was added to the cross-view comparison.
+- `test/b02-readiness-detail` / `b02-readiness-counts` are the stable hooks.
+- Admin Web: **1188 passed / 7 skipped**; `tsc --noEmit` clean.
+- Lifecycle and eligibility behaviour unchanged.
+
+### Not fixed here — recorded separately
+
+The **"Unresolved class"** card beside **"STANDARD — Standard (TIER_DEFAULT)"** contradicts itself
+the same way, but it belongs to the class-assignment surface, not B02. See
+`docs/verification/B02-FOLLOW-UP-UNRESOLVED-CLASS.md`.

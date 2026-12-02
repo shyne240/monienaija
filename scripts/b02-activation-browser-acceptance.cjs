@@ -267,6 +267,7 @@ async function reviewAnswers() {
     lifecycle: await panelText('[data-testid="b02-lifecycle-status"]'),
     readiness: await panelText('[data-testid="b02-readiness-headline"]'),
     readinessDetail: await panelText('[data-testid="b02-readiness-detail"]'),
+    readinessCounts: await panelText('[data-testid="b02-readiness-counts"]'),
     boundary: await panelText('[data-testid="b02-activation-boundary"]'),
     staffRequirements: await panelText('[data-testid="b02-staff-requirements"]'),
     customerRequirements: await panelText('[data-testid="b02-customer-requirements"]'),
@@ -527,6 +528,31 @@ async function main() {
       !/Onboarding complete/.test(immediate.readiness || ''),
       `${label} readiness card must not claim "Onboarding complete" while the customer still owes wallet setup`,
     );
+    // The summary must state BOTH outcomes. Reading only the onboarding workflow made it say the
+    // workflow was complete with zero outstanding steps while wallet setup was still outstanding.
+    assert(
+      /Staff activation complete\. The customer still needs to set up their wallet\./.test(
+        immediate.readinessDetail || '',
+      ),
+      `${label} summary must name the staff outcome and the customer's remaining step, got "${immediate.readinessDetail}"`,
+    );
+    assert(
+      !/onboarding workflow is complete/i.test(immediate.readinessDetail || ''),
+      `${label} summary must not claim the workflow is complete while the customer still owes a wallet, got "${immediate.readinessDetail}"`,
+    );
+    // Every remaining count must say whose steps it counts.
+    assert(
+      /outstanding staff step/.test(immediate.readinessCounts || ''),
+      `${label} step counts must name the staff count explicitly, got "${immediate.readinessCounts}"`,
+    );
+    assert(
+      /outstanding customer step/.test(immediate.readinessCounts || ''),
+      `${label} step counts must name the customer count explicitly, got "${immediate.readinessCounts}"`,
+    );
+    assert(
+      !/outstanding onboarding step/.test(immediate.readinessCounts || ''),
+      `${label} step counts must not use the old unattributed wording, got "${immediate.readinessCounts}"`,
+    );
     // The customer's own claim step must never be presented as a staff task, and the staff step must
     // never be presented as the customer's.
     assert(
@@ -606,6 +632,7 @@ async function main() {
       'lifecycle',
       'readiness',
       'readinessDetail',
+      'readinessCounts',
       'staffRequirements',
       'customerRequirements',
       'chips',
@@ -649,7 +676,7 @@ async function main() {
 
     record(
       `${label} staff activation completes and every view agrees`,
-      `${subject.reference}: DRAFT "${before.badge}" → PATCH /api/v1/customers/${subject.id} → 200 ACTIVE. Immediate screen: chips ACTIVE, review "Activated", staff activation "Complete", financial activity "Yes", still owed by the customer "Wallet setup", no Activate action, readiness card "${immediate.readiness}", the customer's own list "${immediate.customerRequirements}". Hard refresh and a fresh authorized session showed the same, and GET registration-review reported customerStatus=ACTIVE. The staff wallet read returned 0 wallets.`,
+      `${subject.reference}: DRAFT "${before.badge}" → PATCH /api/v1/customers/${subject.id} → 200 ACTIVE. Immediate screen: chips ACTIVE, review "Activated", staff activation "Complete", financial activity "Yes", still owed by the customer "Wallet setup", no Activate action, readiness card "${immediate.readiness}", the customer's own list "${immediate.customerRequirements}", summary "${immediate.readinessDetail}". Hard refresh and a fresh authorized session showed the same, and GET registration-review reported customerStatus=ACTIVE. The staff wallet read returned 0 wallets.`,
       {
         reference: subject.reference,
         tier: subject.tier,

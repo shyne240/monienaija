@@ -781,7 +781,13 @@ describe('B02 — activation refusals and post-activation refresh', () => {
     customerStatus: 'DRAFT',
     isSynthetic: false,
     defaults: {
-      customerClass: { configured: true, classCode: 'STANDARD', className: 'Standard', source: 'TIER_DEFAULT', effectiveFrom: null },
+      customerClass: {
+        configured: true,
+        classCode: 'STANDARD',
+        className: 'Standard',
+        source: 'TIER_DEFAULT',
+        effectiveFrom: null,
+      },
       kyc: { level: 'LEVEL_1', status: 'APPROVED', assessment: null },
     },
     onboardingWorkflow: { status: null, eligibility: null, completed: false },
@@ -801,6 +807,50 @@ describe('B02 — activation refusals and post-activation refresh', () => {
     evaluatedAt: '2026-12-01T00:00:00.000Z',
   };
 
+  /**
+   * The activated fixture: lifecycle ACTIVE, onboarding workflow READY with nothing missing, and the
+   * customer's wallet still unclaimed — the exact combination that made the old card contradict
+   * itself ("onboarding workflow is complete", zero outstanding steps, wallet setup outstanding).
+   */
+  const activatedCustomer: DirectoryCustomer = { ...customer, status: 'ACTIVE' };
+  const activatedReview = {
+    ...activationReview,
+    customerStatus: 'ACTIVE',
+    requirements: [
+      { code: 'phone_verified', label: 'Phone verified', state: 'MET' },
+      { code: 'account_active', label: 'Account activated by MonieNaija', state: 'MET' },
+      { code: 'wallet', label: 'Wallet provisioned', state: 'OUTSTANDING' },
+    ],
+    outstanding: ['wallet'],
+    activatable: true,
+  };
+
+  function mockActivatedCustomerReads() {
+    (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+      if (path.endsWith('/phone-verification')) {
+        return Promise.resolve({
+          customerId: activatedCustomer.id,
+          customerStatus: 'ACTIVE',
+          phones: [
+            {
+              isPrimary: true,
+              maskedValue: '+234*****4321',
+              verifiedAt: '2026-11-01T00:00:00.000Z',
+            },
+          ],
+          activationGate: { verifiedPrimaryPhone: true },
+        });
+      }
+      // READY with no missing steps: the workflow alone would claim everything is finished.
+      if (path.endsWith('/onboarding-readiness'))
+        return Promise.resolve({ status: 'READY', onboardingStatus: 'COMPLETED', missing: [] });
+      if (path.endsWith('/registration-review')) return Promise.resolve(activatedReview);
+      if (path.endsWith('/eligibility'))
+        return Promise.resolve({ status: 'ELIGIBLE', statusChangedAt: '2026-11-01T00:00:00.000Z' });
+      return Promise.resolve({ items: [], data: [], total: 0 });
+    });
+  }
+
   function mockDraftReads(overrides: { phoneVerified?: boolean } = {}) {
     (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
       if (path.endsWith('/phone-verification')) {
@@ -808,13 +858,23 @@ describe('B02 — activation refusals and post-activation refresh', () => {
           customerId: draft.id,
           customerStatus: draft.status,
           phones: overrides.phoneVerified
-            ? [{ isPrimary: true, maskedValue: '+234*****4321', verifiedAt: '2026-11-01T00:00:00.000Z' }]
+            ? [
+                {
+                  isPrimary: true,
+                  maskedValue: '+234*****4321',
+                  verifiedAt: '2026-11-01T00:00:00.000Z',
+                },
+              ]
             : [{ isPrimary: true, maskedValue: '+234*****4321', verifiedAt: null }],
           activationGate: { verifiedPrimaryPhone: Boolean(overrides.phoneVerified) },
         });
       }
       if (path.endsWith('/onboarding-readiness'))
-        return Promise.resolve({ status: 'NOT_READY', onboardingStatus: null, missing: ['customer_active'] });
+        return Promise.resolve({
+          status: 'NOT_READY',
+          onboardingStatus: null,
+          missing: ['customer_active'],
+        });
       if (path.endsWith('/registration-review')) return Promise.resolve(activationReview);
       if (path.endsWith('/eligibility'))
         return Promise.resolve({ status: 'ELIGIBLE', statusChangedAt: '2026-11-01T00:00:00.000Z' });
@@ -872,6 +932,34 @@ describe('B02 — activation refusals and post-activation refresh', () => {
     const alert = await view.findByRole('alert');
     expect(alert.textContent).toMatch(/lifecycle rule/i);
     expect(alert.textContent).not.toMatch(/verified primary phone/i);
+  });
+
+  test('the activation summary states the staff outcome and the customer outcome together', async () => {
+    // The readiness card read only the onboarding workflow, so on an activated customer it said
+    // "the onboarding workflow is complete" with zero outstanding steps while the review beside it
+    // reported wallet setup outstanding. Both facts belong in one summary, in that order.
+    mockActivatedCustomerReads();
+    const view = render(
+      <Customer360Workspace
+        customer={activatedCustomer}
+        onBack={jest.fn()}
+        onCustomerUpdated={jest.fn()}
+      />,
+    );
+
+    expect(await view.findByText('Staff activation complete')).toBeTruthy();
+    const detail = await view.findByTestId('b02-readiness-detail');
+    expect(detail.textContent).toBe(
+      'Staff activation complete. The customer still needs to set up their wallet.',
+    );
+    // The sentence must come from the readiness result, not a hard-coded string per customer.
+    expect(detail.textContent).not.toMatch(/onboarding workflow is complete/);
+
+    // Every remaining count says whose steps it is counting.
+    const card = detail.closest('article') as HTMLElement;
+    expect(card.textContent).toMatch(/outstanding staff step/);
+    expect(card.textContent).toMatch(/outstanding customer step/);
+    expect(card.textContent).not.toMatch(/outstanding onboarding step/);
   });
 
   test('activation refreshes the dependent panels and removes the activate action', async () => {
