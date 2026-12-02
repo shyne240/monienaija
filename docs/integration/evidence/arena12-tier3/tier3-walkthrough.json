@@ -1,54 +1,54 @@
 {
-  "generatedAt": "2026-12-01T16:39:34.357Z",
+  "generatedAt": "2026-12-02T13:35:30.532Z",
   "database": "monienaija_t40",
   "origin": "http://127.0.0.1:4611",
   "browser": "jsdom (real bundle, real HTTP; no pixel screenshots in this sandbox)",
   "syntheticLifetime": {
     "lifetimeSeconds": 7776000,
-    "policyId": "40831330-fe6a-4c46-8c3e-323340c66eaa",
-    "approvalId": "056d2c9a-eb9d-47ee-8a6a-8ffa473db907",
-    "proposedBy": "b901eefc-c26a-4f45-af4a-2d8f9397be2e",
-    "approvedBy": "2b8d63c0-b48d-4bd0-bf04-1c28ae1989b0",
+    "policyId": "7e6ba9ca-a7de-4c91-869b-ecace9ba7fe9",
+    "approvalId": "35f2ee4b-e2a0-4a57-9014-0b30579d4eab",
+    "proposedBy": "93b61679-e42e-431d-a8bb-5fa706b4a938",
+    "approvedBy": "adb1cb4c-4274-4a5c-8efe-763ae8fcb6af",
     "note": "SYNTHETIC test period; the real validity period is an owner decision"
   },
   "steps": [
     {
       "check": "Staff are told the exact missing configuration and who must act",
       "ok": true,
-      "evidence": "Panel said: \"Next step: a Compliance approver must approve an address-evidence validity period. Until that decision exists, no address evidence can be recorded and Tier 3 cannot be entered. It is a second-person decision: the approver must not be the person who proposed the period, and no default period is applied. Technical reference for the audit trail: KYC_EVIDENCE_LIFETIME_CONFIGURE with kyc.policy.approve.\""
+      "evidence": "Panel said: \"Address verification is blocked — no approved validity period.A Compliance approver (not the submitter) must approve how long address evidence stays valid. Until that decision exists, no new address check can run, no default period is applied, and Tier 3 cannot be entered.Audit detailsKYC_EVIDENCE_LIFETIME_CONFIGURE (requires kyc.policy.approve)\""
     },
     {
       "check": "Tier 3 cannot proceed without an approved lifetime",
       "ok": true,
-      "evidence": "The \"Submit address verification\" control is disabled, and no default period is offered."
+      "evidence": "Both \"Submit address verification\" and \"Request Tier 3 upgrade\" are disabled, and no default period is offered."
     },
     {
       "check": "An approved lifetime is created by a maker/checker pair",
       "ok": true,
-      "evidence": "Synthetic test period 7776000s (90 days) approved by 2b8d63c0-b48d-4bd0-bf04-1c28ae1989b0, not the submitter b901eefc-c26a-4f45-af4a-2d8f9397be2e. Clearly synthetic: no owner decision has been made.",
+      "evidence": "Synthetic test period 7776000s (90 days) approved by adb1cb4c-4274-4a5c-8efe-763ae8fcb6af, not the submitter 93b61679-e42e-431d-a8bb-5fa706b4a938. Clearly synthetic: no owner decision has been made.",
       "data": {
         "lifetimeSeconds": 7776000,
-        "policyId": "40831330-fe6a-4c46-8c3e-323340c66eaa",
-        "approvalId": "056d2c9a-eb9d-47ee-8a6a-8ffa473db907",
-        "proposedBy": "b901eefc-c26a-4f45-af4a-2d8f9397be2e",
-        "approvedBy": "2b8d63c0-b48d-4bd0-bf04-1c28ae1989b0",
+        "policyId": "7e6ba9ca-a7de-4c91-869b-ecace9ba7fe9",
+        "approvalId": "35f2ee4b-e2a0-4a57-9014-0b30579d4eab",
+        "proposedBy": "93b61679-e42e-431d-a8bb-5fa706b4a938",
+        "approvedBy": "adb1cb4c-4274-4a5c-8efe-763ae8fcb6af",
         "note": "SYNTHETIC test period; the real validity period is an owner decision"
       }
     },
     {
       "check": "Authorised operator submits current verified address evidence",
       "ok": true,
-      "evidence": "Panel reported: \"Provider answer recorded: VERIFIED, valid until 2027-03-01 16:38.\""
+      "evidence": "Panel reported: \"Address evidence: verified (2026-12-02 13:35).Valid until 2027-03-02 13:35. Next step: request the Tier 3 upgrade below; a second reviewer who is not the submitter must approve it.\""
     },
     {
       "check": "The submitter cannot approve their own Tier 3 upgrade",
       "ok": true,
-      "evidence": "The panel showed \"Not approved: SELF_APPROVAL_FORBIDDEN.\"; the request is still REQUESTED and the customer is still LEVEL_2."
+      "evidence": "UI showed \"Submitted by you — a different Compliance reviewer must approve this upgrade.\"; API returned reason=SELF_APPROVAL_FORBIDDEN; request stayed REQUESTED and customer stayed LEVEL_2."
     },
     {
       "check": "An independent checker approves the Tier 3 upgrade",
       "ok": true,
-      "evidence": "The panel reports the customer is now LEVEL_3."
+      "evidence": "The panel reports the customer is now Tier 3 and replaces the request form with \"Tier 3 already approved\"."
     },
     {
       "check": "Runtime tier, default class and effective limits agree with the approval",
@@ -90,7 +90,7 @@
     {
       "check": "Expired address evidence cannot promote",
       "ok": true,
-      "evidence": "Evidence expired at Tue Dec 01 2026 15:39:14 GMT+0000 (Coordinated Universal Time); the request was refused and the customer stayed LEVEL_2."
+      "evidence": "Evidence expired at Wed Dec 02 2026 12:35:19 GMT+0000 (Coordinated Universal Time); the request was refused and the customer stayed LEVEL_2."
     },
     {
       "check": "Superseded address evidence cannot promote",

@@ -1868,6 +1868,9 @@ const ComplianceWorkspace: React.FC<
             customerId={customerId}
             canUseWorkspace={canUseOperationalKycWorkspace}
             hasFunction={hasFn}
+            currentPrincipalId={principal?.principalId ?? null}
+            customerKycLevel={kycDossier?.customer?.kycLevel ?? kyc?.level ?? null}
+            customerKycStatus={kycDossier?.customer?.kycStatus ?? kyc?.status ?? null}
             onUpgradeSettled={() => {
               // Re-read the assessment the runtime would enforce, so the panel never reports a
               // tier the server has not actually written.

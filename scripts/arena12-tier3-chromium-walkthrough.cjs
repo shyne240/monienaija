@@ -110,17 +110,31 @@ async function resetFixture() {
         WHERE status = 'REQUESTED'
         RETURNING id`,
     );
+    const demotedIds = [
+      fixture.customers.positive.id,
+      fixture.customers.missingConfig.id,
+      fixture.customers.expiredEvidence.id,
+      fixture.customers.supersededEvidence.id,
+    ];
     const demoted = await ds.query(
       `UPDATE customers SET kyc_level = 'LEVEL_2', kyc_status = 'APPROVED'
         WHERE id = ANY($1::uuid[]) RETURNING id`,
-      [
-        [
-          fixture.customers.positive.id,
-          fixture.customers.missingConfig.id,
-          fixture.customers.expiredEvidence.id,
-          fixture.customers.supersededEvidence.id,
-        ],
-      ],
+      [demotedIds],
+    );
+    await ds.query(
+      `UPDATE customer_kyc_assessments SET is_current = false, updated_at = clock_timestamp()
+        WHERE customer_id = ANY($1::uuid[])`,
+      [demotedIds],
+    );
+    await ds.query(
+      `UPDATE customer_kyc_assessments SET is_current = true, updated_at = clock_timestamp()
+        WHERE id IN (
+          SELECT DISTINCT ON (customer_id) id
+            FROM customer_kyc_assessments
+           WHERE customer_id = ANY($1::uuid[]) AND kyc_level = 'LEVEL_2'
+           ORDER BY customer_id, created_at DESC
+        )`,
+      [demotedIds],
     );
     // The positive customer must start with NO address evidence, so that "nothing recorded yet" is
     // proved rather than inherited from an earlier run. Deleting is legitimate here because the
@@ -129,7 +143,14 @@ async function resetFixture() {
     // Only the positive customer is cleared: the expired-evidence and superseded-evidence customers
     // are *supposed* to start with a seeded verified attempt, and deleting it would silently turn
     // those cases into "no evidence at all".
-    const customerIds = [fixture.customers.positive.id];
+    const customerIds = [
+      fixture.customers.positive.id,
+      fixture.customers.missingConfig.id,
+      fixture.customers.pendingAddress.id,
+      fixture.customers.unverifiedAddress.id,
+      fixture.customers.expiredEvidence.id,
+      fixture.customers.supersededEvidence.id,
+    ];
     const evidenceCleared = await ds.query(
       `WITH doomed AS (
          SELECT id FROM kyc_verification_attempts
@@ -509,6 +530,70 @@ async function supersedeAddressEvidence(customerId) {
   });
 }
 
+/** Enables or disables the governed ADDRESS_VERIFICATION provider route via real maker/checker governance. */
+async function setAddressRoute(enabled) {
+  const ds = makeDataSource();
+  await ds.initialize();
+  try {
+    const { KycProviderGovernanceService } = require(
+      path.join(ROOT, 'dist/kyc-verification/kyc-provider-governance.service'),
+    );
+    const { ProtectedAuthorityService } = require(
+      path.join(ROOT, 'dist/authorization/protected-authority.service'),
+    );
+    const authority = new ProtectedAuthorityService(ds, ds);
+    const permissive = { authorize: async () => ({ allowed: true }) };
+    const governance = new KycProviderGovernanceService(ds, permissive, authority, {
+      MONNIFY: false,
+      DOJAH: false,
+      PREMBLY: false,
+      SYNTHETIC: false,
+    });
+    const maker = {
+      type: 'OPERATOR',
+      principalId: 'a12-t3-route-toggle-maker',
+      sessionId: randomUUID(),
+      roles: ['SUPER_ADMIN'],
+      scopes: ['kyc.provider.propose'],
+      customerAccess: 'NONE',
+      assuranceLevel: 'MFA',
+    };
+    const checker = {
+      type: 'OPERATOR',
+      principalId: 'a12-t3-route-toggle-checker',
+      sessionId: randomUUID(),
+      roles: ['COMPLIANCE'],
+      scopes: ['kyc.provider.approve'],
+      customerAccess: 'NONE',
+      assuranceLevel: 'MFA',
+    };
+    const view = await governance.view(maker);
+    const proposal = await governance.propose(maker, {
+      requestId: randomUUID(),
+      expectedVersion: view.version,
+      reason: 'ROUTING_CHANGE',
+      configuration: {
+        providers: {
+          DOJAH: enabled
+            ? { enabled: true, capabilities: ['ADDRESS_VERIFICATION'] }
+            : { enabled: false, capabilities: [] },
+          MONNIFY: { enabled: false, capabilities: [] },
+          SYNTHETIC: { enabled: false, capabilities: [] },
+        },
+        routes: {
+          BVN: { primary: null, fallback: null },
+          NIN: { primary: null, fallback: null },
+          ADDRESS_VERIFICATION: { primary: enabled ? 'DOJAH' : null, fallback: null },
+          ENHANCED_DUE_DILIGENCE: { primary: null, fallback: null },
+        },
+      },
+    });
+    await governance.decide(checker, proposal.id, true);
+  } finally {
+    await ds.destroy();
+  }
+}
+
 /* ---------------------------------------------------------------------- browser ---------- */
 
 async function launch() {
@@ -608,7 +693,45 @@ async function openKycWorkspaceViaUi(page) {
     .first()
     .click();
   await page.waitForSelector('[data-testid="tier3-address-review"]', { timeout: 60_000 });
-  await page.waitForTimeout(1200);
+  await waitPanelSettled(page);
+}
+
+/** Opens the normal KYC menu (Risk & compliance -> KYC reviews) and loads a customer. */
+async function openKycFromNormalMenu(page, customerId) {
+  await showNav(page, 'nav-kycQueue');
+  await page.locator('[data-testid="nav-kycQueue"]').click();
+  await page.waitForSelector('#compliance-customer-id', { timeout: 30_000 });
+  await page.locator('#compliance-customer-id').fill(customerId);
+  await page.getByRole('button', { name: /^Search$/i }).click();
+  await page.waitForSelector(
+    `[data-testid="tier3-address-review"][data-customer-id="${customerId}"]`,
+    { timeout: 60_000 },
+  );
+  await waitPanelSettled(page);
+}
+
+async function waitPanelSettled(page) {
+  await page
+    .waitForFunction(
+      () => {
+        const node = document.querySelector('[data-testid="tier3-address-evidence-state"]');
+        const status = node?.getAttribute('data-evidence-status');
+        return Boolean(status && status !== 'LOADING');
+      },
+      { timeout: 30_000 },
+    )
+    .catch(() => undefined);
+  await page.waitForTimeout(300);
+}
+
+async function captureShot(page, filename) {
+  const dir = process.env.A12_SCREENSHOT_DIR;
+  if (!dir) return;
+  fs.mkdirSync(dir, { recursive: true });
+  const panel = page.locator('[data-testid="tier3-address-review"]');
+  await panel.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(250);
+  await panel.screenshot({ path: path.join(dir, filename) });
 }
 
 async function panelText(page) {
@@ -621,6 +744,13 @@ async function testIdText(page, id) {
 }
 async function hasTestId(page, id) {
   return (await page.locator(`[data-testid="${id}"]`).count()) > 0;
+}
+async function evidenceStatus(page) {
+  return (
+    (await page
+      .locator('[data-testid="tier3-address-evidence-state"]')
+      .getAttribute('data-evidence-status')) || ''
+  );
 }
 
 async function httpJson(method, route, body, token) {
@@ -655,7 +785,9 @@ async function main() {
   const evidence = {};
 
   try {
-    /* -- 1. Find the customer by business reference. ------------------------------------- */
+    await setAddressRoute(true);
+
+    /* -- 1. Find the customer by business reference and by name. ------------------------ */
     const staff = await signIn(browser, COMPLIANCE);
     const found = await findCustomerByReference(staff.page, positive.reference);
     assert(
@@ -663,7 +795,6 @@ async function main() {
       'Staff find the customer by business reference',
       `the directory row did not carry the reference: ${found.rowText}`,
     );
-    // The row must be human-legible: a name, the reference, and no raw UUID the person has to copy.
     assert(
       /Arena 12 Tier 3/.test(found.rowText),
       'The matched row is identifiable by name',
@@ -680,8 +811,6 @@ async function main() {
       { reference: positive.reference },
     );
 
-    // The same customer must also be findable by the name staff actually know them by, because a
-    // reference is not always what a person has to hand.
     const byName = await findCustomerByName(staff.page, 'Arena 12 Tier 3');
     assert(
       byName.rowText.includes(positive.reference) || /Arena 12 Tier 3/.test(byName.rowText),
@@ -698,7 +827,7 @@ async function main() {
       `Typed the display name into the same Customer Directory search; one row matched: "${byName.rowText}".`,
     );
 
-    /* -- 2. No approved lifetime: what is missing, and who acts next. -------------------- */
+    /* -- 2. No approved lifetime: one clear blocker, codes tucked in audit details. ----- */
     await openKycWorkspaceViaUi(staff.page);
     const lifetimeRow = await testIdText(staff.page, 'tier3-address-lifetime');
     assert(
@@ -706,41 +835,53 @@ async function main() {
       'Tier 3 is blocked before a lifetime is approved',
       `expected "NOT APPROVED" in the lifetime row, saw "${lifetimeRow}"`,
     );
-    const blocker = await testIdText(staff.page, 'tier3-address-lifetime-blocker');
-    assert(blocker, 'A blocking notice is shown', 'no blocker was rendered');
     assert(
-      /Next step/i.test(blocker) && /Compliance approver/i.test(blocker),
-      'The blocker names who must act next',
-      `the notice did not say who acts next: ${blocker}`,
-    );
-    assert(
-      /must not be the person who proposed/i.test(blocker),
-      'The blocker states that a second person is required',
-      `the notice did not state the second-person rule: ${blocker}`,
-    );
-    const verifyDisabled = await staff.page
-      .locator('[data-testid="tier3-address-verify"]')
-      .isDisabled();
-    assert(
-      verifyDisabled,
-      'Verification cannot be submitted without an approved lifetime',
-      'the submit control was enabled with no approved lifetime',
+      !(await hasTestId(staff.page, 'tier3-address-lifetime-blocker')),
+      'Only one blocker card is rendered (no duplicate warning)',
+      'a duplicate tier3-address-lifetime-blocker node was rendered',
     );
     const stateBefore = await testIdText(staff.page, 'tier3-address-evidence-state');
     assert(
       /no approved validity period/i.test(stateBefore),
-      'The evidence summary explains that nothing can be recorded yet',
+      'The blocker states what is missing',
       `the evidence summary read: ${stateBefore}`,
     );
-    // Nothing in the sentence a reviewer must act on may be a raw action code.
+    assert(
+      /Compliance approver/i.test(stateBefore) && /not the submitter/i.test(stateBefore),
+      'The blocker names who must act next and the second-person rule',
+      `the blocker did not name the next actor: ${stateBefore}`,
+    );
     assert(
       !/KYC_EVIDENCE_LIFETIME_CONFIGURE|kyc\.policy\.approve/.test(stateBefore),
-      'The blocking sentence carries no raw action code',
-      `technical identifiers leaked into staff-facing text: ${stateBefore}`,
+      'The visible blocker sentence carries no raw machine code',
+      `technical identifiers leaked into visible staff copy: ${stateBefore}`,
     );
+    const auditDisclosure = staff.page.locator('[data-testid="tier3-address-audit-details"]');
+    assert(
+      (await auditDisclosure.count()) === 1 &&
+        ((await auditDisclosure.textContent()) || '').includes('KYC_EVIDENCE_LIFETIME_CONFIGURE'),
+      'Machine codes sit inside optional collapsed audit details',
+      'expected collapsed audit details containing KYC_EVIDENCE_LIFETIME_CONFIGURE',
+    );
+    assert(
+      await staff.page.locator('[data-testid="tier3-address-verify"]').isDisabled(),
+      'Verification cannot be submitted without an approved lifetime',
+      'the submit control was enabled with no approved lifetime',
+    );
+    assert(
+      await staff.page.locator('[data-testid="tier3-address-request"]').isDisabled(),
+      'Upgrade request stays disabled until current verified evidence is on file',
+      'the upgrade request button was enabled while missing lifetime/evidence',
+    );
+    assert(
+      !(await hasTestId(staff.page, 'tier3-address-comment')),
+      'No dangling checker comment is shown without an actionable pending request',
+      'a checker comment input was rendered when no upgrade request existed',
+    );
+    await captureShot(staff.page, '01-missing-policy.png');
     record(
-      'Staff are told what is missing and who must act, without technical identifiers',
-      `Panel said: "${stateBefore}" | Blocker: "${blocker}"`,
+      'Staff see one clear blocker with machine codes tucked in optional audit details',
+      `Summary: "${stateBefore}" | Verify & Request controls disabled | No dangling checker comment.`,
     );
 
     /* -- 3. Approve a clearly labelled SYNTHETIC lifetime (maker/checker). --------------- */
@@ -756,56 +897,41 @@ async function main() {
       lifetime,
     );
 
-    /* -- 4. A fresh session sees the approved period and can record evidence. ----------- */
+    /* -- 4. Fresh session sees approved period & records verified evidence (one card). --- */
     const operator = await signIn(browser, COMPLIANCE);
-    await findCustomerByReference(operator.page, positive.reference);
-    await openKycWorkspaceViaUi(operator.page);
+    await openKycFromNormalMenu(operator.page, positive.id);
     const approvedRow = await testIdText(operator.page, 'tier3-address-lifetime');
     assert(
       /90 days/.test(approvedRow),
-      'Staff see the approved period',
+      'Staff see the approved period from the normal KYC menu',
       `expected "90 days" in the lifetime row, saw "${approvedRow}"`,
     );
-    assert(
-      !(await hasTestId(operator.page, 'tier3-address-lifetime-blocker')),
-      'The blocker is withdrawn once a lifetime exists',
-      'the blocker is still shown after approval',
-    );
-    // The panel refreshes its summary after load; wait for the settled text before grading it.
-    await operator.page
-      .waitForFunction(
-        () => {
-          const node = document.querySelector('[data-testid="tier3-address-evidence-state"]');
-          return !!node && (node.textContent || '').trim().length > 0;
-        },
-        { timeout: 30_000 },
-      )
-      .catch(() => undefined);
     const stateNoEvidence = await testIdText(operator.page, 'tier3-address-evidence-state');
     assert(
-      /none recorded/i.test(stateNoEvidence),
-      'Staff are told no address evidence exists yet',
+      /none recorded/i.test(stateNoEvidence) &&
+        /reviewer should submit an address verification/i.test(stateNoEvidence),
+      'Staff are told no address evidence exists yet and what to do',
       `the evidence summary read: ${stateNoEvidence}`,
     );
     assert(
-      /reviewer should submit an address verification/i.test(stateNoEvidence),
-      'The summary says what to do about it',
-      `the summary gave no next step: ${stateNoEvidence}`,
+      await operator.page.locator('[data-testid="tier3-address-request"]').isDisabled(),
+      'Upgrade request remains disabled before verified evidence is recorded',
+      'upgrade request button was enabled with no address evidence on file',
     );
 
     await operator.page.locator('[data-testid="tier3-address-verify"]').click();
     await operator.page.waitForFunction(
       () =>
-        /Provider answer recorded/i.test(
-          document.querySelector('[data-testid="tier3-address-review"]')?.textContent || '',
-        ),
+        document
+          .querySelector('[data-testid="tier3-address-evidence-state"]')
+          ?.getAttribute('data-evidence-status') === 'VERIFIED',
       { timeout: 45_000 },
     );
-    const recorded = await testIdText(operator.page, 'tier3-address-message');
+    await waitPanelSettled(operator.page);
     assert(
-      /VERIFIED/i.test(recorded) && /valid until/i.test(recorded),
-      'Recorded evidence shows a VERIFIED answer with its expiry',
-      `panel said: ${recorded}`,
+      !(await hasTestId(operator.page, 'tier3-address-message')),
+      'Only one confirmation card is shown for verified evidence (no duplicate banner)',
+      `found duplicate message banner: ${await testIdText(operator.page, 'tier3-address-message')}`,
     );
     const stored = await readStoredAddressEvidence(positive.id);
     assert(
@@ -825,78 +951,130 @@ async function main() {
     );
     const stateVerified = await testIdText(operator.page, 'tier3-address-evidence-state');
     assert(
-      /verified/i.test(stateVerified) && /Valid until/i.test(stateVerified),
-      'Staff see the evidence described as verified, with its validity',
+      /verified/i.test(stateVerified) &&
+        /Valid until/i.test(stateVerified) &&
+        /second reviewer/i.test(stateVerified),
+      'Verified confirmation shows recorded status, expiry, and next step',
       `the evidence summary read: ${stateVerified}`,
     );
     assert(
-      /second reviewer/i.test(stateVerified),
-      'Staff are told a second person must approve',
-      `the summary did not name the next actor: ${stateVerified}`,
+      !(await operator.page.locator('[data-testid="tier3-address-request"]').isDisabled()),
+      'Upgrade request becomes enabled once current verified evidence is recorded',
+      'upgrade request button stayed disabled despite verified evidence',
     );
+    assert(
+      !(await hasTestId(operator.page, 'tier3-address-comment')),
+      'No checker comment box is rendered before a pending request exists',
+      'checker comment input rendered with 0 requests',
+    );
+    await captureShot(operator.page, '02-verified-evidence.png');
     record(
-      'Authorised staff record current verified address evidence',
-      `Panel: "${recorded}" | Summary: "${stateVerified}"`,
+      'Authorised staff record current verified address evidence (single confirmation card)',
+      `Summary: "${stateVerified}"`,
     );
 
-    /* -- 5. The submitter cannot approve their own request. ----------------------------- */
+    /* -- 5. Submitter sees self-approval guidance; explicit API call still enforces 403/refusal. */
     await operator.page.locator('[data-testid="tier3-address-request"]').click();
     await operator.page.waitForFunction(
       () =>
-        /independent checker/i.test(
+        /different Compliance reviewer must approve/i.test(
           document.querySelector('[data-testid="tier3-address-review"]')?.textContent || '',
         ),
       { timeout: 45_000 },
     );
+    await waitPanelSettled(operator.page);
     const pendingRequestId = await findLatestRequestId(positive.id);
-    await operator.page.locator(`[data-testid="tier3-approve-${pendingRequestId}"]`).click();
-    await operator.page.waitForFunction(
-      () =>
-        /SELF_APPROVAL|self-approval/i.test(
-          document.querySelector('[data-testid="tier3-address-message"]')?.textContent || '',
-        ),
-      { timeout: 45_000 },
+    const selfNote = await testIdText(
+      operator.page,
+      `tier3-self-approval-note-${pendingRequestId}`,
     );
-    const selfText = await testIdText(operator.page, 'tier3-address-message');
     assert(
-      /SELF_APPROVAL_FORBIDDEN/i.test(selfText),
-      'Self-approval is refused with an explicit reason',
-      `panel said: ${selfText}`,
+      /Submitted by you/i.test(selfNote) &&
+        /different Compliance reviewer must approve/i.test(selfNote),
+      'Submitter sees clear self-approval guidance instead of an approve button',
+      `expected self-approval explanation, saw "${selfNote}"`,
+    );
+    assert(
+      !(await hasTestId(operator.page, `tier3-approve-${pendingRequestId}`)),
+      'Submitter is not offered a clickable self-approval control in the UI',
+      'self-approve button was rendered to the requester',
+    );
+    assert(
+      !(await hasTestId(operator.page, 'tier3-address-comment')),
+      'Submitter does not see a checker comment box on their own request',
+      'checker comment box was shown to the requester',
+    );
+    const submitterTableText = await testIdText(operator.page, 'tier3-address-requests');
+    assert(
+      /You \(signed-in reviewer\)/.test(submitterTableText) &&
+        /Pending independent approval/.test(submitterTableText) &&
+        !/local-admin-credential|https:\/\//.test(submitterTableText),
+      'Request table uses plain reviewer/status copy without raw actor URNs',
+      `table text read: ${submitterTableText}`,
+    );
+    await captureShot(operator.page, '03-pending-submitter.png');
+
+    // Explicit API test: self-approval MUST remain refused on the server even when hidden in UI.
+    const apiSelfApproval = await httpJson(
+      'post',
+      `/internal/kyc/review-workspace/tier3-upgrades/${encodeURIComponent(pendingRequestId)}/approve`,
+      { comment: 'Explicit API self-approval probe' },
+      operator.token,
+    );
+    assert(
+      apiSelfApproval.status === 200 &&
+        apiSelfApproval.body?.approved === false &&
+        apiSelfApproval.body?.reason === 'SELF_APPROVAL_FORBIDDEN',
+      'Explicit API self-approval attempt is refused by the server',
+      `unexpected API response: ${apiSelfApproval.status} ${JSON.stringify(apiSelfApproval.body)}`,
     );
     const stillRequested = await readUpgradeRequest(pendingRequestId);
     assert(
       stillRequested.status === 'REQUESTED',
-      'The refused self-approval left the request open',
+      'The refused API self-approval left the request open',
       `request status became ${stillRequested.status}`,
     );
     const stillLevel2 = await readCustomerTier(positive.id);
     assert(
       stillLevel2.kyc_level === 'LEVEL_2',
-      'The customer was not promoted by a refused self-approval',
+      'The customer was not promoted by the refused self-approval',
       `customer reached ${stillLevel2.kyc_level}`,
     );
     record(
-      'Self-approval is refused and changes nothing',
-      `Panel said: "${selfText}" — request stayed ${stillRequested.status}, customer stayed ${stillLevel2.kyc_level}.`,
+      'Self-approval guidance is shown in UI and server API still refuses self-approval',
+      `UI: "${selfNote}" | API: ${apiSelfApproval.status} reason=${apiSelfApproval.body.reason} — request stayed ${stillRequested.status}, customer stayed ${stillLevel2.kyc_level}.`,
     );
 
-    /* -- 6. An independent approver promotes the customer. ------------------------------ */
+    /* -- 6. Independent approver sees blank checker comment beside Approve & settles Tier 3. */
     const approver = await signIn(browser, SUPER_ADMIN);
     await findCustomerByReference(approver.page, positive.reference);
     await openKycWorkspaceViaUi(approver.page);
+    const checkerComment = approver.page.locator('[data-testid="tier3-address-comment"]');
+    assert(
+      (await checkerComment.count()) === 1 && (await checkerComment.inputValue()) === '',
+      'Independent reviewer sees a blank checker comment beside the actionable pending request',
+      `comment input count=${await checkerComment.count()}, value="${await checkerComment.inputValue().catch(() => '')}"`,
+    );
+    await captureShot(approver.page, '04-pending-checker.png');
+    await checkerComment.fill('Independently verified against the current residential address');
     await approver.page.locator(`[data-testid="tier3-approve-${pendingRequestId}"]`).click();
     await approver.page.waitForFunction(
-      () =>
-        /Approved|now LEVEL_3/i.test(
-          document.querySelector('[data-testid="tier3-address-message"]')?.textContent || '',
-        ),
+      () => Boolean(document.querySelector('[data-testid="tier3-address-already-approved"]')),
       { timeout: 45_000 },
     );
+    await waitPanelSettled(approver.page);
     const approvalText = await testIdText(approver.page, 'tier3-address-message');
     assert(
-      /LEVEL_3/.test(approvalText),
-      'The independent approval reports the new tier',
+      /Tier 3 upgrade approved\. The customer is now Tier 3/i.test(approvalText),
+      'Independent approval reports plain-language Tier 3 confirmation',
       `panel said: ${approvalText}`,
+    );
+    const alreadyApprovedText = await testIdText(approver.page, 'tier3-address-already-approved');
+    assert(
+      /Tier 3 already approved/i.test(alreadyApprovedText) &&
+        !(await hasTestId(approver.page, 'tier3-address-request')),
+      'After approval, "Tier 3 already approved" replaces the request form',
+      `saw "${alreadyApprovedText}", requestFormStillPresent=${await hasTestId(approver.page, 'tier3-address-request')}`,
     );
     const promoted = await readCustomerTier(positive.id);
     assert(
@@ -917,14 +1095,11 @@ async function main() {
       `runtime reported ${access.maxAmountPerTxMinor} from ${access.maxAmountPerTxSource}`,
     );
     record(
-      'A second, independent approver promotes the customer to Level 3',
-      `Panel: "${approvalText}" | Runtime: tier=${access.tier}, MAX_AMOUNT_PER_TX=${access.maxAmountPerTxMinor} source=${access.maxAmountPerTxSource} (the 5,000,000,000 commercial cap correctly did not govern).`,
+      'An independent approver sees blank checker comment, approves, and replaces form with "Tier 3 already approved"',
+      `Panel: "${approvalText}" | Runtime: tier=${access.tier}, MAX_AMOUNT_PER_TX=${access.maxAmountPerTxMinor} source=${access.maxAmountPerTxSource}.`,
     );
 
-    /* -- 7. The saved result survives REOPENING IN A SECOND AUTHORIZED SESSION. --------- */
-    // Not a reload of the approver's own tab: that tab already holds the state in memory. The
-    // approver signs out of the browser entirely, and a DIFFERENT authorised principal signs in
-    // from scratch — which is what a colleague picking the case up tomorrow actually does.
+    /* -- 7. Reopening in a fresh session via the normal KYC menu keeps all settled state. */
     await approver.context.close();
     const reviewer = await signIn(browser, COMPLIANCE);
     assert(
@@ -932,24 +1107,35 @@ async function main() {
       'The reopen uses a second, different authorised session',
       `the reopening session was the same principal (${reviewer.email})`,
     );
-    await findCustomerByReference(reviewer.page, positive.reference);
-    await openKycWorkspaceViaUi(reviewer.page);
+    await openKycFromNormalMenu(reviewer.page, positive.id);
     const reopenedTier = await testIdText(reviewer.page, 'tier3-address-evidence-state');
     const reopenedRequests = await testIdText(reviewer.page, 'tier3-address-requests');
     const reopenedLifetime = await testIdText(reviewer.page, 'tier3-address-lifetime');
+    const reopenedApproved = await testIdText(reviewer.page, 'tier3-address-already-approved');
     assert(
       /90 days/.test(reopenedLifetime),
-      'The approved lifetime is still shown after reopening',
+      'The approved lifetime is still shown after reopening in a fresh session',
       `lifetime row read: ${reopenedLifetime}`,
     );
     assert(
-      /verified/i.test(reopenedTier) && /Valid until/i.test(reopenedTier),
-      'The stored verified evidence is still shown after reopening',
+      /verified/i.test(reopenedTier) &&
+        /Valid until/i.test(reopenedTier) &&
+        /Tier 3 is already approved/i.test(reopenedTier),
+      'Verified evidence banner reflects already-approved Tier 3 status after reopening',
       `evidence summary read: ${reopenedTier}`,
     );
     assert(
-      /APPROVED/.test(reopenedRequests),
-      'The approved upgrade request is still shown after reopening',
+      /Tier 3 already approved/i.test(reopenedApproved) &&
+        !(await hasTestId(reviewer.page, 'tier3-address-request')) &&
+        !(await hasTestId(reviewer.page, 'tier3-address-comment')),
+      'Reopened session shows "Tier 3 already approved" without request form or checker comment',
+      `alreadyApproved="${reopenedApproved}"`,
+    );
+    assert(
+      /Approved/.test(reopenedRequests) &&
+        /Independently approved for Tier 3/.test(reopenedRequests) &&
+        !/local-admin-credential|https:\/\//.test(reopenedRequests),
+      'Reopened request history renders plain-language decision without raw URNs',
       `request table read: ${reopenedRequests}`,
     );
     const afterReopen = await readCustomerTier(positive.id);
@@ -958,27 +1144,25 @@ async function main() {
       'The promotion is still durable after reopening',
       `customer is ${afterReopen.kyc_level}`,
     );
-    // A full page load must not have to be told the answer: the panel reads it from the server.
-    const reopenedState = await testIdText(reviewer.page, 'tier3-address-evidence-state');
-    assert(
-      !/none recorded/i.test(reopenedState),
-      'Reopening does not fall back to "no evidence"',
-      `the reopened panel claimed no evidence: ${reopenedState}`,
-    );
+    await captureShot(reviewer.page, '05-approved-reopened.png');
     record(
-      'The saved result is correct after reopening the case in a second authorized session',
-      `The approver's browser was closed; ${reviewer.email} signed in fresh and found the customer by business reference. Lifetime "${reopenedLifetime}", evidence "${reopenedTier}", request "${reopenedRequests}", customer ${afterReopen.kyc_level}.`,
+      'Fresh session reopened from the normal KYC menu shows durable Tier 3 state',
+      `${reviewer.email} signed in fresh and opened via Risk & compliance -> KYC reviews. Lifetime "${reopenedLifetime}", form replaced by "Tier 3 already approved", customer ${afterReopen.kyc_level}.`,
     );
 
-    /* -- 8. Identity-only evidence cannot reach Level 3. -------------------------------- */
+    /* -- 8. Identity-only evidence cannot reach Level 3 (UI disabled + explicit 409 API). */
     const identityOnly = fixture.customers.identityOnly;
-    await findCustomerByReference(reviewer.page, identityOnly.reference);
-    await openKycWorkspaceViaUi(reviewer.page);
+    await openKycFromNormalMenu(reviewer.page, identityOnly.id);
     const identityState = await testIdText(reviewer.page, 'tier3-address-evidence-state');
     assert(
       /none recorded/i.test(identityState),
       'A customer with no address evidence is told so',
       `the summary read: ${identityState}`,
+    );
+    assert(
+      await reviewer.page.locator('[data-testid="tier3-address-request"]').isDisabled(),
+      'Upgrade request is disabled in UI when no address evidence exists',
+      'upgrade request button was enabled for identity-only customer',
     );
     const identityRequest = await httpJson(
       'post',
@@ -988,58 +1172,48 @@ async function main() {
     );
     assert(
       identityRequest.status === 409,
-      'An identity-only customer cannot be proposed for Level 3',
+      'An identity-only customer cannot be proposed via API (409)',
       `expected 409, got ${identityRequest.status}: ${JSON.stringify(identityRequest.body)}`,
     );
     record(
-      'Identity-only evidence cannot reach Level 3',
+      'Identity-only evidence cannot reach Level 3 (UI disabled + API 409)',
       `Panel: "${identityState}" | API refused with 409: "${identityRequest.body.message}"`,
     );
 
-    /* -- 9. Pending and unverified answers are recorded but unusable. ------------------- */
-    for (const [key, label, expectedOutcome] of [
-      ['pendingAddress', 'a PENDING provider answer', 'REVIEW'],
-      ['unverifiedAddress', 'an UNKNOWN provider answer', 'UNKNOWN'],
+    /* -- 9. Pending and unverified answers are recorded but unusable (UI disabled + API 409). */
+    for (const [key, label, expectedOutcome, expectedStatusCode] of [
+      ['pendingAddress', 'a PENDING provider answer', 'REVIEW', 'PENDING'],
+      ['unverifiedAddress', 'an UNKNOWN provider answer', 'UNKNOWN', 'UNUSABLE'],
     ]) {
       const customer = fixture.customers[key];
       const worker = await signIn(browser, COMPLIANCE);
-      await findCustomerByReference(worker.page, customer.reference);
-      await openKycWorkspaceViaUi(worker.page);
+      await openKycFromNormalMenu(worker.page, customer.id);
       await worker.page.locator('[data-testid="tier3-address-verify"]').click();
       await worker.page.waitForFunction(
-        () =>
-          /Provider answer recorded/i.test(
-            document.querySelector('[data-testid="tier3-address-review"]')?.textContent || '',
-          ),
+        (code) =>
+          document
+            .querySelector('[data-testid="tier3-address-evidence-state"]')
+            ?.getAttribute('data-evidence-status') === code,
+        expectedStatusCode,
         { timeout: 45_000 },
       );
-      // The panel refreshes its evidence after the action; wait for the summary to stop saying
-      // "none recorded" instead of reading it before the refresh lands.
-      await worker.page
-        .waitForFunction(
-          () => {
-            const node = document.querySelector('[data-testid="tier3-address-evidence-state"]');
-            return !!node && !/none recorded/i.test(node.textContent || '');
-          },
-          { timeout: 30_000 },
-        )
-        .catch(() => undefined);
+      await waitPanelSettled(worker.page);
       const state = await testIdText(worker.page, 'tier3-address-evidence-state');
       assert(
         !/^Address evidence: verified/.test(state),
         `Staff are not told ${label} is a verified address`,
         `the summary read: ${state}`,
       );
+      assert(
+        await worker.page.locator('[data-testid="tier3-address-request"]').isDisabled(),
+        `Upgrade request stays disabled in UI for ${label}`,
+        `upgrade request button was enabled for ${label}`,
+      );
       const storedRow = await readStoredAddressEvidence(customer.id);
       assert(
-        storedRow.outcome === expectedOutcome,
-        `The ${label} is stored as ${expectedOutcome}`,
-        `stored outcome was ${storedRow.outcome}`,
-      );
-      assert(
-        storedRow.expiresAt === null,
-        `The ${label} carries no expiry, so it can never be relied on`,
-        `expires_at was ${storedRow.expiresAt}`,
+        storedRow.outcome === expectedOutcome && storedRow.expiresAt === null,
+        `The ${label} is stored as ${expectedOutcome} with no expiry`,
+        `stored outcome=${storedRow.outcome}, expiresAt=${storedRow.expiresAt}`,
       );
       const refused = await httpJson(
         'post',
@@ -1049,47 +1223,47 @@ async function main() {
       );
       assert(
         refused.status === 409,
-        `Level 3 is refused on ${label}`,
+        `Level 3 API call is refused (409) on ${label}`,
         `expected 409, got ${refused.status}`,
       );
+      if (key === 'unverifiedAddress') {
+        await captureShot(worker.page, '06-invalid-evidence-unknown.png');
+      }
       record(
-        `${label[0].toUpperCase()}${label.slice(1)} is recorded but cannot promote`,
-        `Summary: "${state}" | stored ${storedRow.outcome} with no expiry | upgrade refused 409: "${refused.body.message}"`,
+        `${label[0].toUpperCase()}${label.slice(1)} disables UI request and refuses API 409`,
+        `Summary: "${state}" | stored ${storedRow.outcome} with no expiry | API refused 409: "${refused.body.message}"`,
       );
       await worker.context.close();
     }
 
-    /* -- 10. Expired evidence: staff are told it expired, and it cannot promote. -------- */
+    /* -- 10. Expired evidence: UI disabled + API 409 refusal. -------------------------- */
     const expired = fixture.customers.expiredEvidence;
-    // A genuine verified answer is recorded through the panel first, then aged out — starting from
-    // "no evidence" would test a different case (which the identity-only customer already covers).
     const expiredSeeder = await signIn(browser, COMPLIANCE);
-    await findCustomerByReference(expiredSeeder.page, expired.reference);
-    await openKycWorkspaceViaUi(expiredSeeder.page);
+    await openKycFromNormalMenu(expiredSeeder.page, expired.id);
     await expiredSeeder.page.locator('[data-testid="tier3-address-verify"]').click();
     await expiredSeeder.page.waitForFunction(
       () =>
-        /Provider answer recorded/i.test(
-          document.querySelector('[data-testid="tier3-address-review"]')?.textContent || '',
-        ),
+        document
+          .querySelector('[data-testid="tier3-address-evidence-state"]')
+          ?.getAttribute('data-evidence-status') === 'VERIFIED',
       { timeout: 45_000 },
     );
     await expiredSeeder.context.close();
     await expireAddressEvidence(expired.id);
     const expiredStaff = await signIn(browser, COMPLIANCE);
-    await findCustomerByReference(expiredStaff.page, expired.reference);
-    await openKycWorkspaceViaUi(expiredStaff.page);
+    await openKycFromNormalMenu(expiredStaff.page, expired.id);
     const expiredState = await testIdText(expiredStaff.page, 'tier3-address-evidence-state');
     assert(
-      /expired on/i.test(expiredState),
-      'Staff are told the address evidence expired, with the date',
+      /expired on/i.test(expiredState) && /collect current address evidence/i.test(expiredState),
+      'Staff are told the address evidence expired and what to do',
       `the summary read: ${expiredState}`,
     );
     assert(
-      /collect current address evidence/i.test(expiredState),
-      'Staff are told what to do about the expired evidence',
-      `the summary gave no next step: ${expiredState}`,
+      await expiredStaff.page.locator('[data-testid="tier3-address-request"]').isDisabled(),
+      'Upgrade request is disabled in UI when evidence expired',
+      'upgrade request button was enabled on expired evidence',
     );
+    await captureShot(expiredStaff.page, '07-expired-evidence.png');
     const expiredRefusal = await httpJson(
       'post',
       `/internal/kyc/review-workspace/customers/${expired.id}/tier3-upgrades`,
@@ -1098,7 +1272,7 @@ async function main() {
     );
     assert(
       expiredRefusal.status === 409,
-      'Expired evidence cannot promote a customer',
+      'Expired evidence cannot promote a customer via API (409)',
       `expected 409, got ${expiredRefusal.status}`,
     );
     const expiredTier = await readCustomerTier(expired.id);
@@ -1108,33 +1282,36 @@ async function main() {
       `customer reached ${expiredTier.kyc_level}`,
     );
     record(
-      'Expired address evidence is reported and cannot promote',
+      'Expired address evidence disables UI request and is refused 409 by API',
       `Summary: "${expiredState}" | refused 409: "${expiredRefusal.body.message}" | customer stayed ${expiredTier.kyc_level}.`,
     );
 
-    /* -- 11. Superseded evidence: the newest answer governs. --------------------------- */
+    /* -- 11. Superseded evidence: newest answer governs; UI disabled + API 409. --------- */
     const superseded = fixture.customers.supersededEvidence;
     const supersededSeeder = await signIn(browser, COMPLIANCE);
-    await findCustomerByReference(supersededSeeder.page, superseded.reference);
-    await openKycWorkspaceViaUi(supersededSeeder.page);
+    await openKycFromNormalMenu(supersededSeeder.page, superseded.id);
     await supersededSeeder.page.locator('[data-testid="tier3-address-verify"]').click();
     await supersededSeeder.page.waitForFunction(
       () =>
-        /Provider answer recorded/i.test(
-          document.querySelector('[data-testid="tier3-address-review"]')?.textContent || '',
-        ),
+        document
+          .querySelector('[data-testid="tier3-address-evidence-state"]')
+          ?.getAttribute('data-evidence-status') === 'VERIFIED',
       { timeout: 45_000 },
     );
     await supersededSeeder.context.close();
     await supersedeAddressEvidence(superseded.id);
     const supersededStaff = await signIn(browser, COMPLIANCE);
-    await findCustomerByReference(supersededStaff.page, superseded.reference);
-    await openKycWorkspaceViaUi(supersededStaff.page);
+    await openKycFromNormalMenu(supersededStaff.page, superseded.id);
     const supersededState = await testIdText(supersededStaff.page, 'tier3-address-evidence-state');
     assert(
       /awaiting the provider/i.test(supersededState),
       'The newest answer, not the older verified one, is what staff see',
       `the summary read: ${supersededState}`,
+    );
+    assert(
+      await supersededStaff.page.locator('[data-testid="tier3-address-request"]').isDisabled(),
+      'Upgrade request is disabled in UI when superseded by unusable answer',
+      'upgrade request button was enabled on superseded evidence',
     );
     const supersededRefusal = await httpJson(
       'post',
@@ -1144,64 +1321,77 @@ async function main() {
     );
     assert(
       supersededRefusal.status === 409,
-      'Superseded evidence cannot promote a customer',
+      'Superseded evidence cannot promote a customer via API (409)',
       `expected 409, got ${supersededRefusal.status}`,
     );
     record(
-      'Superseded evidence cannot promote, and staff see the governing answer',
+      'Superseded evidence disables UI request and refuses API 409',
       `Summary: "${supersededState}" | refused 409: "${supersededRefusal.body.message}"`,
     );
 
-    /* -- 12. Complete evidence is still not enough without a complete configuration. ----- */
-    // This is a different refusal from every case above, and the order matters: the customer starts
-    // as an ordinary, complete Level 2 customer who collects provider-verified address evidence
-    // through the same panel staff use. Only then do we put them into a class with no fee rule.
-    // The point is that the address gate passing does not imply the commercial gate passes.
+    /* -- 12. Distinction: provider route disabled vs. verified evidence already on file, */
+    /*         plus commercial configuration gap enforcement. ------------------------------ */
     const missingConfig = fixture.customers.missingConfig;
     await restoreGapCustomer(missingConfig.id);
     const gapStaff = await signIn(browser, COMPLIANCE);
-    await findCustomerByReference(gapStaff.page, missingConfig.reference);
-    await openKycWorkspaceViaUi(gapStaff.page);
-    const gapBefore = await testIdText(gapStaff.page, 'tier3-address-evidence-state');
-    assert(
-      gapBefore.length > 0,
-      'The commercial-gap customer renders an evidence summary',
-      'no summary was shown',
-    );
+    await openKycFromNormalMenu(gapStaff.page, missingConfig.id);
     await gapStaff.page.locator('[data-testid="tier3-address-verify"]').click();
     await gapStaff.page.waitForFunction(
       () =>
-        /Provider answer recorded/i.test(
-          document.querySelector('[data-testid="tier3-address-review"]')?.textContent || '',
-        ),
+        document
+          .querySelector('[data-testid="tier3-address-evidence-state"]')
+          ?.getAttribute('data-evidence-status') === 'VERIFIED',
       { timeout: 45_000 },
     );
-    const gapRecorded = await testIdText(gapStaff.page, 'tier3-address-message');
-    assert(
-      /VERIFIED/i.test(gapRecorded) && /valid until/i.test(gapRecorded),
-      'Current address evidence is recorded for the gap customer',
-      `the recorded answer was: ${gapRecorded}`,
-    );
-    // Now the commercial gap: the customer is moved into a class with no fee rule for the product,
-    // so the NEXT tier transition raises CONFIGURATION_REVIEW.
-    await breakCommercialConfiguration(missingConfig.id);
-    const gapRefusal = await httpJson(
-      'post',
-      `/internal/kyc/review-workspace/customers/${missingConfig.id}/tier3-upgrades`,
-      { note: 'Commercial configuration gap must be reported, not papered over' },
-      gapStaff.token,
-    );
-    assert(
-      gapRefusal.status === 201,
-      'Address evidence alone lets the upgrade be requested',
-      `the request itself was refused (${gapRefusal.status}): ${JSON.stringify(gapRefusal.body)}`,
-    );
-    // A second, different principal: the maker/checker rule applies here too, so the requester
-    // cannot wave their own request through just because the configuration gap is the real issue.
+    await waitPanelSettled(gapStaff.page);
+    const gapRecorded = await testIdText(gapStaff.page, 'tier3-address-evidence-state');
+
+    // Temporarily disable the provider route: new provider checks must be blocked, while the
+    // already-recorded verified evidence on file STILL enables the Tier 3 upgrade request!
+    await setAddressRoute(false);
+    try {
+      await openKycFromNormalMenu(gapStaff.page, missingConfig.id);
+      assert(
+        (await evidenceStatus(gapStaff.page)) === 'VERIFIED',
+        'Verified evidence already on file remains visible when new provider route is disabled',
+        `status was ${await evidenceStatus(gapStaff.page)}`,
+      );
+      const noRouteVerifiedText = await testIdText(gapStaff.page, 'tier3-address-evidence-state');
+      assert(
+        /New provider checks are currently unavailable/i.test(noRouteVerifiedText) &&
+          /verified evidence already on file remains current/i.test(noRouteVerifiedText),
+        'Panel explains both unavailable new checks and valid stored evidence',
+        `summary read: ${noRouteVerifiedText}`,
+      );
+      assert(
+        await gapStaff.page.locator('[data-testid="tier3-address-verify"]').isDisabled(),
+        'Submit address verification is disabled when provider route is disabled',
+        'submit address verification stayed enabled with no route',
+      );
+      assert(
+        !(await gapStaff.page.locator('[data-testid="tier3-address-request"]').isDisabled()),
+        'Request Tier 3 upgrade stays enabled because current verified evidence is already on file',
+        'request Tier 3 upgrade was wrongly blocked when only new provider checks were unavailable',
+      );
+      await captureShot(gapStaff.page, '08-no-route-with-verified-evidence.png');
+
+      await breakCommercialConfiguration(missingConfig.id);
+      await gapStaff.page.locator('[data-testid="tier3-address-request"]').click();
+      await gapStaff.page.waitForFunction(
+        () =>
+          /different Compliance reviewer must approve/i.test(
+            document.querySelector('[data-testid="tier3-address-review"]')?.textContent || '',
+          ),
+        { timeout: 45_000 },
+      );
+    } finally {
+      await setAddressRoute(true);
+    }
+    const gapRequestId = await findLatestRequestId(missingConfig.id);
     const gapApprover = await signIn(browser, SUPER_ADMIN);
     const gapApproval = await httpJson(
       'post',
-      `/internal/kyc/review-workspace/tier3-upgrades/${gapRefusal.body.requestId}/approve`,
+      `/internal/kyc/review-workspace/tier3-upgrades/${gapRequestId}/approve`,
       { comment: 'Independent check of a customer whose commercial configuration is incomplete' },
       gapApprover.token,
     );
@@ -1218,9 +1408,8 @@ async function main() {
       `runtime eligibility said: ${JSON.stringify(gapLive)}`,
     );
     record(
-      'Complete evidence cannot promote past an incomplete commercial configuration',
-      `Panel said "${gapBefore}" | provider answer "${gapRecorded}" | upgrade requested and approved, ` +
-        `customer ${gapAfter.kyc_level}, but financial access is still refused: "${gapLive.refusal}"`,
+      'Route-unavailable vs. stored-evidence distinction + commercial configuration gap hold',
+      `Stored verified "${gapRecorded}", then route disabled: verify disabled while UI request succeeded; after independent approval customer ${gapAfter.kyc_level}, yet financial access refused: "${gapLive.refusal}"`,
     );
 
     evidence.browser = {

@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-01T18:50:25.929Z",
+  "generatedAt": "2026-12-02T13:33:43.061Z",
   "branch": null,
   "database": "monienaija_t40",
   "origin": "http://127.0.0.1:4611",
   "browser": {
     "engine": "Chromium",
-    "version": "158.0.8127.0",
+    "version": "153.0.8010.0",
     "label": "real Chromium (Playwright) — not jsdom",
-    "launchedFrom": "/tmp/chromium-sparticuz"
+    "launchedFrom": "/tmp/chromium"
   },
   "fixture": {
     "reference": "a12-t3-positive",
@@ -19,7 +19,7 @@
   "steps": [
     {
       "check": "A staff member finds the customer by business reference",
-      "detail": "Typed \"a12-t3-positive\" into the Customer Directory search; one row matched: \"A Arena 12 Tier 3 a12-t3-positive INDIVIDUAL ACTIVE LEVEL_2 APPROVED ******4273 Verified 1 Dec 2026 Open Customer 360°\".",
+      "detail": "Typed \"a12-t3-positive\" into the Customer Directory search; one row matched: \"A Arena 12 Tier 3 a12-t3-positive INDIVIDUAL ACTIVE LEVEL_2 APPROVED ******1663 Verified 2 Dec 2026 Open Customer 360°\".",
       "status": "PASS",
       "data": {
         "reference": "a12-t3-positive"
@@ -27,74 +27,74 @@
     },
     {
       "check": "Staff find the customer by name as well as by business reference",
-      "detail": "Typed the display name into the same Customer Directory search; one row matched: \"A Arena 12 Tier 3 a12-t3-positive INDIVIDUAL ACTIVE LEVEL_2 APPROVED ******4273 Verified 1 Dec 2026 Open Customer 360°\".",
+      "detail": "Typed the display name into the same Customer Directory search; one row matched: \"A Arena 12 Tier 3 a12-t3-positive INDIVIDUAL ACTIVE LEVEL_2 APPROVED ******1663 Verified 2 Dec 2026 Open Customer 360°\".",
       "status": "PASS"
     },
     {
-      "check": "Staff are told what is missing and who must act, without technical identifiers",
-      "detail": "Panel said: \"Address evidence: cannot be recorded yet — no approved validity period. A Compliance approver (not the submitter) must approve how long address evidence stays valid. Nothing else can happen until then.\" | Blocker: \"Next step: a Compliance approver must approve an address-evidence validity period. Until that decision exists, no address evidence can be recorded and Tier 3 cannot be entered. It is a second-person decision: the approver must not be the person who proposed the period, and no default period is applied. Technical reference for the audit trail: KYC_EVIDENCE_LIFETIME_CONFIGURE with kyc.policy.approve.\"",
+      "check": "Staff see one clear blocker with machine codes tucked in optional audit details",
+      "detail": "Summary: \"Address verification is blocked — no approved validity period. A Compliance approver (not the submitter) must approve how long address evidence stays valid. Until that decision exists, no new address check can run, no default period is applied, and Tier 3 cannot be entered. Audit details\" | Verify & Request controls disabled | No dangling checker comment.",
       "status": "PASS"
     },
     {
       "check": "A SYNTHETIC test lifetime is approved by a maker/checker pair",
-      "detail": "Test period 7776000s (90 days) approved by 3df5680a-ab7c-4d4f-b232-4d6e90fa04d5, not the proposer c87bf1f5-a99f-453c-b014-370a0f4533c7. Clearly synthetic — the real validity period remains an owner decision.",
+      "detail": "Test period 7776000s (90 days) approved by e7bff6a3-5c76-4b1d-acc9-b85317bc8eb1, not the proposer 7452c5bf-141e-4c21-a789-d5ba81e2bf5d. Clearly synthetic — the real validity period remains an owner decision.",
       "status": "PASS",
       "data": {
         "lifetimeSeconds": 7776000,
-        "policyId": "e4c5f843-9d0c-4ca2-acbd-8dad37c4d406",
-        "approvalId": "838a1c1c-708d-46cd-8719-5bd92e6d3cf0",
-        "proposedBy": "c87bf1f5-a99f-453c-b014-370a0f4533c7",
-        "approvedBy": "3df5680a-ab7c-4d4f-b232-4d6e90fa04d5"
+        "policyId": "a8a32277-a583-4705-bfd7-2f41d140bf4d",
+        "approvalId": "27787793-f354-498c-acce-e53094ea4e5c",
+        "proposedBy": "7452c5bf-141e-4c21-a789-d5ba81e2bf5d",
+        "approvedBy": "e7bff6a3-5c76-4b1d-acc9-b85317bc8eb1"
       }
     },
     {
-      "check": "Authorised staff record current verified address evidence",
-      "detail": "Panel: \"Provider answer recorded: VERIFIED, valid until 2027-03-01 18:49.\" | Summary: \"Address evidence: verified (2026-12-01 18:49). Valid until 2027-03-01 18:49. A second reviewer who is not the submitter must approve the Tier 3 upgrade.\"",
+      "check": "Authorised staff record current verified address evidence (single confirmation card)",
+      "detail": "Summary: \"Address evidence: verified (2026-12-02 13:33). Valid until 2027-03-02 13:33. Next step: request the Tier 3 upgrade below; a second reviewer who is not the submitter must approve it.\"",
       "status": "PASS"
     },
     {
-      "check": "Self-approval is refused and changes nothing",
-      "detail": "Panel said: \"Not approved: SELF_APPROVAL_FORBIDDEN.\" — request stayed REQUESTED, customer stayed LEVEL_2.",
+      "check": "Self-approval guidance is shown in UI and server API still refuses self-approval",
+      "detail": "UI: \"Submitted by you — a different Compliance reviewer must approve this upgrade.\" | API: 200 reason=SELF_APPROVAL_FORBIDDEN — request stayed REQUESTED, customer stayed LEVEL_2.",
       "status": "PASS"
     },
     {
-      "check": "A second, independent approver promotes the customer to Level 3",
-      "detail": "Panel: \"Approved. The customer is now LEVEL_3.\" | Runtime: tier=LEVEL_3, MAX_AMOUNT_PER_TX=2000000000 source=TIER_POLICY (the 5,000,000,000 commercial cap correctly did not govern).",
+      "check": "An independent approver sees blank checker comment, approves, and replaces form with \"Tier 3 already approved\"",
+      "detail": "Panel: \"Tier 3 upgrade approved. The customer is now Tier 3.\" | Runtime: tier=LEVEL_3, MAX_AMOUNT_PER_TX=2000000000 source=TIER_POLICY.",
       "status": "PASS"
     },
     {
-      "check": "The saved result is correct after reopening the case in a second authorized session",
-      "detail": "The approver's browser was closed; compliance@monienaija.local signed in fresh and found the customer by business reference. Lifetime \"Approved evidence lifetime 90 days\", evidence \"Address evidence: verified (2026-12-01 18:49). Valid until 2027-03-01 18:49. A second reviewer who is not the submitter must approve the Tier 3 upgrade.\", request \"2026-12-01 18:49 https://idp.example.com:local-admin-credential:99f6b2206f352b41848e28c6297a9ede APPROVED https://idp.example.com:local-admin-credential:b4729569b2fe18d5b01aa8c1a5035123 APPROVED —\", customer LEVEL_3.",
+      "check": "Fresh session reopened from the normal KYC menu shows durable Tier 3 state",
+      "detail": "compliance@monienaija.local signed in fresh and opened via Risk & compliance -> KYC reviews. Lifetime \"Approved evidence lifetime 90 days\", form replaced by \"Tier 3 already approved\", customer LEVEL_3.",
       "status": "PASS"
     },
     {
-      "check": "Identity-only evidence cannot reach Level 3",
+      "check": "Identity-only evidence cannot reach Level 3 (UI disabled + API 409)",
       "detail": "Panel: \"Address evidence: none recorded for this customer. A reviewer should submit an address verification, then request the Tier 3 upgrade.\" | API refused with 409: \"No current verified address evidence supports a Tier 3 upgrade for this customer\"",
       "status": "PASS"
     },
     {
-      "check": "A PENDING provider answer is recorded but cannot promote",
-      "detail": "Summary: \"Address evidence: awaiting the provider's answer (2026-12-01 18:47). The provider has not confirmed the address yet. A reviewer should re-check before requesting the upgrade.\" | stored REVIEW with no expiry | upgrade refused 409: \"No current verified address evidence supports a Tier 3 upgrade for this customer\"",
+      "check": "A PENDING provider answer disables UI request and refuses API 409",
+      "detail": "Summary: \"Address evidence: awaiting the provider's answer (2026-12-02 13:33). The provider has not confirmed the address yet. A reviewer must collect confirmed evidence before requesting the upgrade.\" | stored REVIEW with no expiry | API refused 409: \"No current verified address evidence supports a Tier 3 upgrade for this customer\"",
       "status": "PASS"
     },
     {
-      "check": "An UNKNOWN provider answer is recorded but cannot promote",
-      "detail": "Summary: \"Address evidence: awaiting the provider's answer (2026-12-01 18:50). The provider has not confirmed the address yet. A reviewer should re-check before requesting the upgrade.\" | stored UNKNOWN with no expiry | upgrade refused 409: \"No current verified address evidence supports a Tier 3 upgrade for this customer\"",
+      "check": "An UNKNOWN provider answer disables UI request and refuses API 409",
+      "detail": "Summary: \"Address evidence: the provider could not confirm the address (2026-12-02 13:33). A reviewer must collect verified address evidence, or ask the customer to correct their address, before requesting the upgrade.\" | stored UNKNOWN with no expiry | API refused 409: \"No current verified address evidence supports a Tier 3 upgrade for this customer\"",
       "status": "PASS"
     },
     {
-      "check": "Expired address evidence is reported and cannot promote",
-      "detail": "Summary: \"Address evidence: expired on 2026-11-29 18:50. A reviewer must collect current address evidence before the Tier 3 upgrade can be approved.\" | refused 409: \"No current verified address evidence supports a Tier 3 upgrade for this customer\" | customer stayed LEVEL_2.",
+      "check": "Expired address evidence disables UI request and is refused 409 by API",
+      "detail": "Summary: \"Address evidence: expired on 2026-11-30 13:33. A reviewer must collect current address evidence before the Tier 3 upgrade can be requested or approved.\" | refused 409: \"No current verified address evidence supports a Tier 3 upgrade for this customer\" | customer stayed LEVEL_2.",
       "status": "PASS"
     },
     {
-      "check": "Superseded evidence cannot promote, and staff see the governing answer",
-      "detail": "Summary: \"Address evidence: awaiting the provider's answer (2026-12-01 18:50). The provider has not confirmed the address yet. A reviewer should re-check before requesting the upgrade.\" | refused 409: \"No current verified address evidence supports a Tier 3 upgrade for this customer\"",
+      "check": "Superseded evidence disables UI request and refuses API 409",
+      "detail": "Summary: \"Address evidence: awaiting the provider's answer (2026-12-02 13:33). The provider has not confirmed the address yet. A reviewer must collect confirmed evidence before requesting the upgrade.\" | refused 409: \"No current verified address evidence supports a Tier 3 upgrade for this customer\"",
       "status": "PASS"
     },
     {
-      "check": "Complete evidence cannot promote past an incomplete commercial configuration",
-      "detail": "Panel said \"Address evidence: none recorded for this customer. A reviewer should submit an address verification, then request the Tier 3 upgrade.\" | provider answer \"Provider answer recorded: VERIFIED, valid until 2027-03-01 18:50.\" | upgrade requested and approved, customer LEVEL_3, but financial access is still refused: \"Customer commercial configuration requires review before financial access\"",
+      "check": "Route-unavailable vs. stored-evidence distinction + commercial configuration gap hold",
+      "detail": "Stored verified \"Address evidence: verified (2026-12-02 13:33). Valid until 2027-03-02 13:33. Next step: request the Tier 3 upgrade below; a second reviewer who is not the submitter must approve it.\", then route disabled: verify disabled while UI request succeeded; after independent approval customer LEVEL_3, yet financial access refused: \"Customer commercial configuration requires review before financial access\"",
       "status": "PASS"
     }
   ]
