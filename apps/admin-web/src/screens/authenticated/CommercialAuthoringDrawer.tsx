@@ -20,6 +20,7 @@ import {
 } from './commercial-authoring-contract';
 
 import { FeeTerms, feeRef } from '../../components/FeeTerms';
+import { FeeClassTargetField } from './FeeClassTargetField';
 import { FeeCatalogueField, isFeeLookup } from './FeeCatalogueField';
 import { feeDraft, feeField, reviewFee } from './fee-operator-form';
 import {
@@ -101,6 +102,8 @@ export const CommercialAuthoringDrawer: React.FC<{
   const [values, setValues] = useState<Record<string, unknown>>(prefill.data);
   const [zone, setZone] = useState<FeeTimeZone>(prefill.initialZone);
   const [review, setReview] = useState<Record<string, unknown> | null>(null);
+  const [targetRefused, setTargetRefused] = useState(false);
+  const [needsClassChoice, setNeedsClassChoice] = useState(false);
   const [unitNotice, setUnitNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -110,7 +113,16 @@ export const CommercialAuthoringDrawer: React.FC<{
   const [historyError, setHistoryError] = useState('');
   const requestId = useRef(0);
 
-  const fields = AUTHORING_FIELDS[domain];
+  const specs = AUTHORING_FIELDS[domain];
+  // Choose the institution before loading its class choices; leave the wire contract untouched.
+  const contextKeys = ['productCode', 'institutionId', 'customerClassCode'];
+  const fields =
+    domain === 'fees' && mode === 'create'
+      ? [
+          ...contextKeys.flatMap((key) => specs.filter((f) => f.key === key)),
+          ...specs.filter((f) => !contextKeys.includes(f.key)),
+        ]
+      : specs;
   const immutable = IMMUTABLE_ON_MODIFY[domain];
   const actions = authoringActions({
     domain,
@@ -167,6 +179,8 @@ export const CommercialAuthoringDrawer: React.FC<{
           'This rule has no readable version, so a governed change cannot be bound to it.',
         );
       if (domain === 'fees' && !review) {
+        if (needsClassChoice)
+          throw new Error('Choose a customer class or Any for the new institution.');
         setReview(reviewFee(values, record));
         return;
       }
@@ -200,6 +214,21 @@ export const CommercialAuthoringDrawer: React.FC<{
       onRequested(normalized);
       await loadHistory();
     } catch (err) {
+      if (
+        domain === 'fees' &&
+        mode === 'create' &&
+        review &&
+        err &&
+        typeof err === 'object' &&
+        'status' in err &&
+        err.status === 404
+      ) {
+        setTargetRefused(true);
+        setError(
+          'This fee target is unavailable in your current scope. No proposal was recorded. Go back to editing and choose a target again.',
+        );
+        return;
+      }
       const text = messageOf(err);
       // Format problems the operator can fix are separated from backend refusals.
       if (/must be|is required|reason of|requires a value/i.test(text)) setValidation(text);
@@ -309,12 +338,17 @@ export const CommercialAuthoringDrawer: React.FC<{
               <div className="fee-steps">
                 <Button
                   onClick={() => void submit()}
-                  disabled={busy || requestAction?.entitled === false}
+                  disabled={busy || targetRefused || requestAction?.entitled === false}
                 >
                   {busy ? 'Submitting…' : 'Submit for approval'}
                 </Button>
                 <Button
                   onClick={() => {
+                    if (targetRefused) {
+                      setNeedsClassChoice(true);
+                      setValues((prev) => ({ ...prev, customerClassCode: '' }));
+                      setTargetRefused(false);
+                    }
                     setReview(null);
                     setError('');
                     setValidation('');
@@ -402,6 +436,20 @@ export const CommercialAuthoringDrawer: React.FC<{
                 requestAction?.entitled === false ||
                 busy ||
                 (mode === 'modify' && immutable.includes(field.key));
+              if (domain === 'fees' && mode === 'create' && field.key === 'customerClassCode')
+                return (
+                  <FeeClassTargetField
+                    key={'class:' + String(values.institutionId ?? '')}
+                    institutionId={String(values.institutionId ?? '')}
+                    value={String(values.customerClassCode ?? '')}
+                    disabled={disabled}
+                    needsChoice={needsClassChoice}
+                    onChange={(code) => {
+                      setNeedsClassChoice(false);
+                      setValues((prev) => ({ ...prev, customerClassCode: code }));
+                    }}
+                  />
+                );
               if (domain === 'fees' && mode === 'create' && isFeeLookup(field.key))
                 return (
                   <FeeCatalogueField
@@ -409,7 +457,16 @@ export const CommercialAuthoringDrawer: React.FC<{
                     field={field.key}
                     disabled={disabled}
                     value={String(values[field.key] ?? '')}
-                    onChange={(v) => setValues((prev) => ({ ...prev, [field.key]: v }))}
+                    onChange={(v) => {
+                      if (
+                        field.key === 'institutionId' &&
+                        v !== values.institutionId &&
+                        (values.customerClassCode || needsClassChoice)
+                      ) {
+                        setNeedsClassChoice(true);
+                        setValues((prev) => ({ ...prev, institutionId: v, customerClassCode: '' }));
+                      } else setValues((prev) => ({ ...prev, [field.key]: v }));
+                    }}
                   />
                 );
               return (

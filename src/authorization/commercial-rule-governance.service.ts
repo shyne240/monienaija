@@ -40,6 +40,8 @@ import type { PrivilegedActionApprovalView } from './privileged-action-approval.
  * the approved decisions).
  */
 export interface CommercialChangeRequestCommand {
+  /** Optional domain admission check, after maker authorization and before the approval INSERT. */
+  validateTargets?: (manager: EntityManager) => Promise<void>;
   principal: AuthorizationPrincipal;
   /** Governed action key from the registry, e.g. `FEE_RULE_CREATE`. */
   action: string;
@@ -66,6 +68,11 @@ export interface CommercialChangeExecuteCommand<T> {
    * approved payload.
    */
   write: (resourceId: string | null, manager: EntityManager) => Promise<T>;
+  /** Domain-only recheck of a target using the authenticated *requester*, not the executor. */
+  recheckTargets?: (
+    approval: PrivilegedActionApprovalView,
+    manager: EntityManager,
+  ) => Promise<void>;
   correlationId?: string;
   now?: Date;
 }
@@ -273,6 +280,7 @@ export class CommercialRuleGovernanceService {
       resource: { type: definition.resourceType, ...(resourceId ? { id: resourceId } : {}) },
       actionFingerprint,
       reason: command.reason,
+      validateTargets: command.validateTargets,
       requestDetails: sanitizeCommercialRequestDetails(definition.action, command.payload),
       requestDetailsIdentityKeys: COMMERCIAL_REQUEST_DETAIL_IDENTITY_KEYS[definition.action],
       approvalScope: definition.approvalScope,
@@ -336,6 +344,7 @@ export class CommercialRuleGovernanceService {
         // Execute the write in the same transaction. If it throws (invalid input, conflict,
         // persistence failure), the transaction rolls back — including the CONSUMED transition —
         // so the still-APPROVED approval stays usable for the identical approved payload.
+        await command.recheckTargets?.(consumed.approval ?? approval, manager);
         return await command.write(resourceId, manager);
       });
     } catch (error) {

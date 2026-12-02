@@ -328,6 +328,7 @@ export class PrivilegedActionApprovalService {
       }
     }
 
+    await command.validateTargets?.(manager);
     const now = command.now ?? new Date();
     const expiresAt = new Date(now.getTime() + this.normalizeTtl(command.expiresInSeconds) * 1000);
     const repository = manager.getRepository(PrivilegedActionApproval);

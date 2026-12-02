@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { feeDraft, reviewFee } from '../src/screens/authenticated/fee-operator-form';
+import { FeeClassTargetField } from '../src/screens/authenticated/FeeClassTargetField';
 import { FeeCatalogueField } from '../src/screens/authenticated/FeeCatalogueField';
 import { FeeReferenceBoundary } from '../src/components/FeeReferenceView';
 import { useAuthStore } from '../src/store/auth-store';
@@ -94,44 +95,62 @@ test('review does not reinterpret minor units in a foreign currency, fabricate a
   ).toThrow(/Minimum/);
   expect(() => reviewFee({ ...create, vatBps: '0' })).toThrow(/flat fee or fee rate/);
 });
-test('class name choices come only from eligible catalogue rows; display reference is not the wire code', async () => {
-  principal(['customer.view']);
-  const live = {
-    code: 'TEST_CLASS',
-    reference: 'CLASS-7',
-    name: 'Class seven',
-    enabled: true,
-    status: 'ACTIVE',
-    configurationStatus: 'CONFIGURED',
-  };
-  (ApiClient.get as jest.Mock).mockResolvedValue([
-    live,
-    { ...live, enabled: false, name: 'Disabled' },
-    { ...live, deletedAt: '2026-01-01', name: 'Deleted' },
-    { ...live, configurationStatus: 'NOT_CONFIGURED', name: 'Unconfigured' },
-  ]);
+test('a fee maker without customer.view uses only the contextual name/reference projection', async () => {
+  principal(['fee_rule.create']);
+  const choice = { name: 'Class seven', reference: 'CLASS-7', code: 'TEST_CLASS' };
+  (ApiClient.get as jest.Mock).mockResolvedValue({ items: [choice], hasMore: false });
   const change = jest.fn();
   render(
-    <FeeCatalogueField field="customerClassCode" value="" disabled={false} onChange={change} />,
+    <FeeClassTargetField
+      institutionId="inst-a"
+      value=""
+      disabled={false}
+      needsChoice={false}
+      onChange={change}
+    />,
   );
   await screen.findByRole('option', { name: 'Class seven · CLASS-7' });
-  expect(screen.getAllByRole('option')).toHaveLength(2);
   fireEvent.change(screen.getByRole('combobox'), { target: { value: 'TEST_CLASS' } });
   expect(change).toHaveBeenCalledWith('TEST_CLASS');
-  expect(ApiClient.get).toHaveBeenCalledWith('/internal/customer-classes');
+  expect(ApiClient.get).toHaveBeenCalledWith(
+    '/internal/fee-rules/target-options/customer-classes?institutionId=inst-a',
+  );
+  expect(ApiClient.get).not.toHaveBeenCalledWith('/internal/customer-classes');
 });
-test('without the lookup grants there is a business-code fallback and no directory request', () => {
+test('a change of institution cannot keep earlier choices or offer a fallback code on refusal', async () => {
   principal(['fee_rule.create']);
+  (ApiClient.get as jest.Mock)
+    .mockResolvedValueOnce({
+      items: [{ name: 'First', reference: 'R-1', code: 'FIRST' }],
+      hasMore: false,
+    })
+    .mockRejectedValue(new Error('Not found'));
+  const props = { value: '', disabled: false, needsChoice: false, onChange: jest.fn() };
+  const v = render(<FeeClassTargetField institutionId="inst-a" {...props} />);
+  await screen.findByRole('option', { name: 'First · R-1' });
+  v.rerender(<FeeClassTargetField institutionId="inst-b" {...props} />);
+  expect(screen.queryByText('First · R-1')).toBeNull();
+  await screen.findByRole('alert');
+  expect((screen.getByRole('combobox') as HTMLSelectElement).disabled).toBe(true);
+  expect(screen.queryByRole('textbox')).toBeNull();
+});
+test('customer.view alone is not fee maker authority and an ungranted institution directory is not queried', () => {
+  principal(['customer.view']);
   render(
     <>
-      <FeeCatalogueField field="customerClassCode" value="" disabled={false} onChange={jest.fn()} />
+      <FeeClassTargetField
+        institutionId=""
+        value=""
+        needsChoice={false}
+        disabled={false}
+        onChange={jest.fn()}
+      />
       <FeeCatalogueField field="institutionId" value="" disabled={false} onChange={jest.fn()} />
     </>,
   );
-  expect(screen.getByRole('textbox', { name: 'Customer class code' })).toBeTruthy();
-  expect(
-    (screen.getByRole('combobox', { name: 'Institution' }) as HTMLSelectElement).disabled,
-  ).toBe(true);
+  for (const select of screen.getAllByRole('combobox'))
+    expect((select as HTMLSelectElement).disabled).toBe(true);
+  expect(screen.queryByRole('textbox')).toBeNull();
   expect(ApiClient.get).not.toHaveBeenCalled();
 });
 test('a maker bookmark is not a new checker permission', () => {

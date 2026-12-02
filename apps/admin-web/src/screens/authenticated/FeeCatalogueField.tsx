@@ -4,7 +4,6 @@ import { useAuthStore } from '../../store/auth-store';
 
 const specs = {
   productCode: ['Product', 'product.view', '/internal/products'],
-  customerClassCode: ['Customer class', 'customer.view', '/internal/customer-classes'],
   agentClassId: ['Agent class', 'agent.view', '/internal/agents/classes'],
   institutionId: ['Institution', 'institution.view', '/internal/institutions'],
 } as const;
@@ -34,16 +33,9 @@ async function choices(field: FeeLookup, active: () => boolean): Promise<Option[
   } else rows = await ApiClient.get<Row[]>(path);
   if (!Array.isArray(rows)) throw new Error('Invalid catalogue response.');
   return rows
-    .filter((r) =>
-      field === 'customerClassCode'
-        ? r.enabled === true &&
-          r.status === 'ACTIVE' &&
-          r.configurationStatus === 'CONFIGURED' &&
-          r.deletedAt == null
-        : field !== 'agentClassId' || r.isActive === true,
-    )
+    .filter((r) => field !== 'agentClassId' || r.isActive === true)
     .map((r) => {
-      const value = field === 'productCode' || field === 'customerClassCode' ? r.code : r.id;
+      const value = field === 'productCode' ? r.code : r.id;
       const name = field === 'institutionId' ? r.displayName || r.legalName : r.name;
       if (typeof value !== 'string' || !value || typeof name !== 'string' || !name)
         throw new Error('Incomplete catalogue entry.');
@@ -85,7 +77,7 @@ export function FeeCatalogueField({
     };
   }, [field, entitled, principal?.sessionId, attempt, label]);
   const id = `authoring-${field}`;
-  const knownCode = !entitled && (field === 'customerClassCode' || field === 'productCode');
+  const knownCode = !entitled && field === 'productCode';
   return (
     <div className="commercial-authoring__field">
       <label htmlFor={id}>
@@ -115,6 +107,11 @@ export function FeeCatalogueField({
           <option value="">
             {field === 'productCode' ? 'Choose a product' : 'Any (untargeted)'}
           </option>
+          {value && options && !options.some((o) => o.value === value) && (
+            <option disabled value={value}>
+              Previous {label.toLowerCase()} unavailable — choose again
+            </option>
+          )}
           {options?.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}

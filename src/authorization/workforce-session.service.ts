@@ -55,6 +55,18 @@ export class A2WorkforceSessionService {
       .getCount();
   }
 
+  /** For rechecking an approval requester's current reach. This cannot issue a session or impersonate that person. */
+  async currentScopeSubject(
+    principalId: string,
+  ): Promise<Pick<AuthorizationPrincipal, 'principalId' | 'scopes'> | undefined> {
+    try {
+      return { principalId, scopes: (await this.resolve(principalId, new Date())).scopes };
+    } catch (error) {
+      if (error instanceof UnauthorizedException) return undefined;
+      throw error;
+    }
+  }
+
   async establish(
     e: A2WorkforceAssertionEvidenceV1,
     now = new Date(),

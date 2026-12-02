@@ -6,6 +6,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Header,
   Param,
   Patch,
   Post,
@@ -21,6 +22,7 @@ import {
   GovernedChangeRequestView,
 } from '../authorization/commercial-rule-governance.service';
 
+import { FeeProposalTargetsService } from './fee-proposal-targets.service';
 import { FeeRuleRegistryService } from './fee-rule-registry.service';
 
 interface AuthenticatedRequest {
@@ -80,6 +82,7 @@ export class FeeRuleRegistryController {
     private readonly service: FeeRuleRegistryService,
     private readonly governance: CommercialRuleGovernanceService,
     private readonly auth: AuthorizationService,
+    private readonly targets: FeeProposalTargetsService,
   ) {}
 
   @Get('fee-rules')
@@ -114,6 +117,16 @@ export class FeeRuleRegistryController {
     });
   }
 
+  @Get('fee-rules/target-options/customer-classes')
+  @Header('Cache-Control', 'private, no-store')
+  classOptions(
+    @Req() req: AuthenticatedRequest,
+    @Query('institutionId') institutionId?: string,
+    @Query('q') q?: string,
+  ) {
+    return this.targets.list(req.authorizationPrincipal, institutionId, q);
+  }
+
   @Get('fee-rules/:id')
   async getOne(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     if (this.isWorkforce(req)) await this.requireFunction(req, 'fee_rule.view');
@@ -138,6 +151,7 @@ export class FeeRuleRegistryController {
     return this.governance.requestChange({
       principal: req.authorizationPrincipal!,
       action: 'FEE_RULE_CREATE',
+      validateTargets: (manager) => this.targets.admit(req.authorizationPrincipal, body, manager),
       payload: this.buildCreatePayload(body),
       reason: this.requireReason(body),
       expiresInSeconds: this.parseExpiry(expiresInSeconds),
@@ -159,6 +173,8 @@ export class FeeRuleRegistryController {
       action: 'FEE_RULE_CREATE',
       approvalId,
       payload: this.buildCreatePayload(body),
+      recheckTargets: (approval, manager) =>
+        this.targets.recheck(req.authorizationPrincipal, body, approval, manager),
       write: (_resourceId, manager) =>
         this.service.createRule(this.buildCreateCommand(body), this.actorOf(req), manager),
     });

@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
 
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
 import { AuditService } from '../operations/audit.service';
@@ -164,20 +164,20 @@ export class InstitutionWorkforceScopeService {
    * institutions exist.
    */
   async assertCanAccessInstitution(
-    principal: AuthorizationPrincipal | undefined,
+    principal: Pick<AuthorizationPrincipal, 'principalId' | 'scopes'> | undefined,
     institutionId: string,
+    manager?: EntityManager,
   ): Promise<void> {
     if (!principal) throw new ForbiddenException('Authentication required');
     if (principal.scopes.includes(InstitutionWorkforceScopeService.PLATFORM_FUNCTION)) return;
     const normalized = this.uuid(institutionId, 'institutionId');
-    const rows: Array<{ active: boolean }> = await this.dataSource.query(
-      `SELECT EXISTS (
-         SELECT 1 FROM workforce_institution_assignments
-          WHERE principal_id=$1 AND institution_id=$2 AND status='ACTIVE'
-       ) AS active`,
+    // A caller making a governed write can hold the assignment against concurrent revocation until commit.
+    const rows = await (manager ?? this.dataSource).query<unknown[]>(
+      `SELECT 1 FROM workforce_institution_assignments
+        WHERE principal_id=$1 AND institution_id=$2 AND status='ACTIVE' LIMIT 1 ${manager ? 'FOR SHARE' : ''}`,
       [principal.principalId, normalized],
     );
-    if (!rows[0]?.active) {
+    if (!rows.length) {
       throw new NotFoundException('Institution not found');
     }
   }
