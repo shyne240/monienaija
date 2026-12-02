@@ -6,7 +6,11 @@
 - **Base:** `644433a1baafb9b93968bef61ed846499637009c` — the exact tip of `arena/5-main-web-integration`
   (`git ls-remote origin refs/heads/arena/5-main-web-integration` returned that SHA before any edit)
 - **Evidence:** `docs/integration/evidence/b02-activation/` (`b02-browser-result.json`, `api-calls.json`,
-  `fixture.json`, `shots/01`–`13`)
+  `fixture.json`, `kyc-handoff.json`, `shots/01`–`14`)
+- **Re-verified on the integration tree:** merge commit `215ba0d94747e42cd32b935c66afd232ca5aa909`
+  (tree `bc5c241f973ef98d3b3fdc99f1baded39de9cbfe`) — this branch merged onto integration tip
+  `b752d9223ff389fd68349d0ca3b6de5e71ddf5c3`, which carries Arena 4's #62 (workforce directory) and
+  Arena 12's #64 (Tier 3 address evidence & lifetime). See §7.
 
 ## 1. The defects, as reproduced
 
@@ -134,7 +138,7 @@ flagged `is_synthetic` because the activation gate refuses synthetic customers o
 is carried by the name, the reference and the reserved phone range instead, and the run is confined
 to a database whose name matches the disposable pattern.
 
-### Browser results — 7 checks, all passing
+### Browser results — 8 checks, all passing
 
 1. **Real workforce session** — signed in through the normal login form.
 2. **Found from the Customers menu by BUSINESS NAME** — `B02 Synthetic Tier One Traders` typed into
@@ -157,6 +161,17 @@ to a database whose name matches the disposable pattern.
 7. **Staff activation alone created no wallet and no customer credential** — before the run:
    wallets `0`, transaction PINs `0`, customer sign-ins `0`, claim-issued credentials `0`; after both
    activations the staff wallet read returns `0` wallets for each customer.
+8. **The same claim read from the rows, not from the staff API** — the driver queries the disposable
+   database directly before and after the run. Both activated customers end with `0` wallet rows,
+   `0` transaction PINs, `0` `customer-api` sessions and `0` `customer-api` credentials, `ACTIVE` in
+   the `customers` row, and each gained exactly **one** active `TIER_DEFAULT` class assignment and
+   exactly **one** `STATUS_UPDATED` audit row. The refused draft gained no audit row, no class
+   assignment, and is still `DRAFT`.
+
+The audit and assignment counts are measured as a **delta against a pre-run baseline**, because the
+fixture is deliberately re-runnable: `rewind()` returns a previously activated customer to `DRAFT`
+and deactivates its assignment but keeps its audit trail — that history is the point of an audit
+trail, so absolute counts drift by one per re-run while the behaviour under test does not.
 
 The driver also asserts the review panel is read at least twice per customer (proving the dependent
 panels were re-read, not left stale), that no page error occurred, and it fails rather than skips if
@@ -192,3 +207,57 @@ Touched files (all administrative-web surfaces and B02-owned tooling):
 
 No file from Arena 12's draft #64 or Arena 4's draft #62 was modified (their file lists are disjoint
 from the above), and no backend, migration, lifecycle, tier, claim or authorization code changed.
+
+## 7. Re-verification on the integration tree
+
+Everything in §4 was re-run from scratch on a **merge of this branch onto the current integration
+tip**, because two other streams landed in the same screens while this PR was open. The point of
+this section is that the proof is not only true of a base commit that has since moved.
+
+- Integration tip re-read immediately before merging: `b752d9223ff389fd68349d0ca3b6de5e71ddf5c3`
+  (first-parent log: `0f7cce69` + "Merge pull request #64"). **The integration branch moved while
+  this pass was running** (#64 landed mid-pass), so the tip was re-fetched and re-checked rather
+  than assumed.
+- Merge commit on this branch: `215ba0d94747e42cd32b935c66afd232ca5aa909`, tree
+  `bc5c241f973ef98d3b3fdc99f1baded39de9cbfe`, parents `65db703b` (this branch) + `b752d922`.
+  Conflict-free: `git diff --name-only` between the two parents touches **no** B02 file.
+
+### The two cross-stream risks, and what was actually checked
+
+Both of PR #64's changes that could plausibly have broken B02 are in the KYC review workspace, which
+Customer 360 links into, and in `ApiError`, which the activation refusal path formats.
+
+1. **`ApiError`/error formatting** — the refusal copy in §4 check 4 is produced by B02's own panel
+   from the `400` message. It is re-asserted verbatim on the combined tree (check 4), so a change in
+   how #64 surfaces errors would have failed the run. It did not.
+2. **The Customer 360 → KYC handoff** — `onNavigate('kycQueue', customer.id)` →
+   `ComplianceScreen mode="kyc" initialCustomerId`. A separate probe
+   (`scripts/b02-kyc-handoff-probe.cjs`, evidence `kyc-handoff.json`, screenshot `14`) walks it in
+   the real browser on the combined build: from Customer 360 on an **activated** Tier 1 record, the
+   "Open KYC review" link still renders, the operational KYC workspace renders with the customer
+   preselected, the back-to-customer affordance is present, and all eight KYC reads
+   (`kyc-queue-summary`, `tier-reviews`, `/customers/:id/kyc`, `review-workspace/queue`,
+   `review-workspace/customers/:id`, `.../tier3-upgrades`, `.../address-verification/evidence`,
+   `.../address-verification/capabilities`) answer `200` with no page error — including the two
+   address-evidence endpoints #64 added. Customer 360 on that record reads the true activation state
+   against the post-#64 surface: **Staff activation `Complete` / `Activated. Lifecycle status is
+   ACTIVE.`**, lifecycle row `ACTIVE`, and a KYC summary card of `LEVEL_1 · APPROVED`.
+
+### Results on the combined tree
+
+- Fresh disposable database `monienaija_b02_disposable`, **181 migrations** executed, head
+  `KycAddressEvidenceAndLifetime1785753601000` (i.e. the #64 migration set applied).
+- Backend `npm run build` and `npx tsc --noEmit`: clean. Admin Web production bundle rebuilt.
+- `B02 BROWSER ACCEPTANCE PASSED — 8 checks` (`b02-browser-result.json`).
+- `PASS Customer 360 → KYC review handoff` (`kyc-handoff.json`).
+- Screenshots `01`–`13` regenerated on the combined tree, plus `14-kyc-handoff-from-customer-360.png`.
+
+### One issue found and fixed in the harness (not in the product)
+
+The newly added row-level check initially failed on re-run: `Tier 1 must record exactly one
+STATUS_UPDATED audit for this activation, got 2`. This was **not** a double write — the activation
+wrote one row, and the second was the previous run's, preserved by `rewind()`. The assertion was
+measuring an absolute total on a re-runnable fixture. The driver now reads the rows before it clicks
+anything and asserts **deltas**, and additionally asserts `DRAFT` on all three records before the run,
+so a fixture that failed to rewind fails loudly instead of silently skewing the counts. No product or
+fixture behaviour was changed to make the check pass.

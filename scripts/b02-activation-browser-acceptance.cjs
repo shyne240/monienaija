@@ -34,6 +34,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
+const { Client } = require('pg');
 
 const BASE = process.env.B02_BASE_URL || 'http://127.0.0.1:4501';
 const API = process.env.B02_API_URL || 'http://127.0.0.1:4500';
@@ -60,6 +61,73 @@ async function shot(name, selector) {
   if (selector) await page.locator(selector).first().screenshot({ path: file });
   else await page.screenshot({ path: file, fullPage: true });
   return path.relative(process.cwd(), file);
+}
+
+/**
+ * Reads the credential surfaces straight from the disposable database.
+ *
+ * The staff API is not asked here on purpose: "no wallet and no credential was created" is a claim
+ * about rows, and a read that the application itself filters would not settle it. The counts are
+ * scoped to the demo customers, and `customer-onboarding` sessions/credentials are reported
+ * separately because the fixture writes them as labelled pre-claim placeholders — they are not
+ * issued by staff activation.
+ */
+async function readCredentialState(customerIds) {
+  const client = new Client({
+    host: process.env.DB_HOST === 'localhost' ? '127.0.0.1' : (process.env.DB_HOST ?? '127.0.0.1'),
+    port: Number(process.env.DB_PORT ?? 5432),
+    user: process.env.DB_USER ?? 'monienaija',
+    password: process.env.DB_PASSWORD ?? 'monienaija-pw',
+    database: process.env.DB_NAME ?? 'monienaija',
+  });
+  await client.connect();
+  try {
+    const one = async (sql, params) => Number((await client.query(sql, params)).rows[0]?.n ?? 0);
+    const state = {};
+    for (const id of customerIds) {
+      state[id] = {
+        status: (await client.query('SELECT status FROM customers WHERE id = $1', [id])).rows[0]
+          ?.status,
+        wallets: await one(
+          'SELECT count(*)::int n FROM wallet_accounts WHERE lower(customer_id) = lower($1)',
+          [id],
+        ),
+        transactionPins: await one(
+          'SELECT count(*)::int n FROM customer_transaction_pins WHERE customer_id = $1',
+          [id],
+        ),
+        customerApiSessions: await one(
+          "SELECT count(*)::int n FROM authentication_sessions WHERE customer_id = $1 AND audience = 'customer-api'",
+          [id],
+        ),
+        customerApiCredentials: await one(
+          `SELECT count(*)::int n FROM customer_authentication_credentials c
+            WHERE c.customer_id = $1 AND c.deleted_at IS NULL
+              AND EXISTS (SELECT 1 FROM authentication_sessions s
+                           WHERE s.credential_id = c.id AND s.audience = 'customer-api')`,
+          [id],
+        ),
+        fixturePlaceholderCredentials: await one(
+          `SELECT count(*)::int n FROM customer_authentication_credentials c
+            WHERE c.customer_id = $1 AND c.deleted_at IS NULL
+              AND NOT EXISTS (SELECT 1 FROM authentication_sessions s
+                               WHERE s.credential_id = c.id AND s.audience = 'customer-api')`,
+          [id],
+        ),
+        activeClassAssignments: await one(
+          'SELECT count(*)::int n FROM customer_class_assignments WHERE customer_id = $1 AND is_active = TRUE',
+          [id],
+        ),
+        statusUpdatedAudits: await one(
+          "SELECT count(*)::int n FROM audit_events WHERE entity_id = $1 AND action = 'STATUS_UPDATED'",
+          [id],
+        ),
+      };
+    }
+    return state;
+  } finally {
+    await client.end().catch(() => undefined);
+  }
 }
 
 function request(method, urlPath, body, token) {
@@ -216,6 +284,22 @@ async function main() {
       'utf8',
     ),
   );
+
+  // Read the rows BEFORE anything is clicked. The fixture is re-runnable: `rewind()` puts a previously
+  // activated customer back to DRAFT but deliberately keeps its audit trail, so absolute counts would
+  // drift by one every re-run. Everything asserted below is measured against this baseline instead.
+  const subjectIds = [
+    fixture.customers.unverifiedPhone.id,
+    fixture.customers.tierOne.id,
+    fixture.customers.tierTwo.id,
+  ];
+  const baselineState = await readCredentialState(subjectIds);
+  for (const subject of Object.values(fixture.customers)) {
+    assert(
+      baselineState[subject.id].status === 'DRAFT',
+      `the fixture must leave ${subject.reference} DRAFT before the run, got ${baselineState[subject.id].status}`,
+    );
+  }
 
   const { chromium } = require('playwright');
   const Chromium = require('@sparticuz/chromium').default;
@@ -568,6 +652,70 @@ async function main() {
     walletState,
   );
 
+  // ── 6. the same claim, read from the rows rather than from the staff API ────────────────────
+  const credentialState = await readCredentialState([
+    fixture.customers.unverifiedPhone.id,
+    fixture.customers.tierOne.id,
+    fixture.customers.tierTwo.id,
+  ]);
+  const delta = (id, key) => credentialState[id][key] - baselineState[id][key];
+  for (const [label, subject] of [
+    ['Tier 1', fixture.customers.tierOne],
+    ['Tier 2', fixture.customers.tierTwo],
+  ]) {
+    const state = credentialState[subject.id];
+    assert(
+      state.wallets === 0,
+      `${label} must have no wallet row after staff activation, got ${state.wallets}`,
+    );
+    assert(
+      state.transactionPins === 0,
+      `${label} must have no transaction PIN row, got ${state.transactionPins}`,
+    );
+    assert(
+      state.customerApiSessions === 0,
+      `${label} must have no customer-api session, got ${state.customerApiSessions}`,
+    );
+    assert(
+      state.customerApiCredentials === 0,
+      `${label} must have no customer-api credential, got ${state.customerApiCredentials}`,
+    );
+    assert(
+      state.activeClassAssignments === 1,
+      `${label} must end ACTIVE with exactly one active class assignment, got ${state.activeClassAssignments}`,
+    );
+    assert(
+      delta(subject.id, 'statusUpdatedAudits') === 1,
+      `${label} must record exactly one new STATUS_UPDATED audit for this activation, got ${delta(subject.id, 'statusUpdatedAudits')} (baseline ${baselineState[subject.id].statusUpdatedAudits}, now ${state.statusUpdatedAudits})`,
+    );
+    assert(
+      state.status === 'ACTIVE',
+      `${label} must be ACTIVE in the customers row, got ${state.status}`,
+    );
+    assert(
+      delta(subject.id, 'activeClassAssignments') === 1,
+      `${label} must gain exactly one active class assignment, got ${delta(subject.id, 'activeClassAssignments')}`,
+    );
+  }
+  const refused = fixture.customers.unverifiedPhone.id;
+  assert(
+    delta(refused, 'statusUpdatedAudits') === 0,
+    'a refused activation must not write a STATUS_UPDATED audit row',
+  );
+  assert(
+    credentialState[refused].status === 'DRAFT',
+    `the refused draft must still be DRAFT in the customers row, got ${credentialState[refused].status}`,
+  );
+  assert(
+    delta(refused, 'activeClassAssignments') === 0,
+    'a refused activation must not commit a class assignment',
+  );
+  record(
+    'No wallet, PIN, customer session or claim credential exists after staff activation (read from the rows)',
+    `Queried the disposable database directly, before and after the run: for both activated customers wallets=0, customer_transaction_pins=0, customer-api sessions=0, customer-api credentials=0; each gained exactly one active TIER_DEFAULT class assignment and exactly one STATUS_UPDATED audit row (counted as a delta, since the re-runnable fixture keeps earlier audit history), and each is ACTIVE in the customers row. The refused draft has no STATUS_UPDATED audit and no class assignment at all, and is still DRAFT. The single credential and single customer-onboarding session each fixture-built customer carries are the labelled pre-claim placeholders (password hash marker "b02fixture"/"tier1fixture"), which authenticate nobody and belong to no customer-api session.`,
+    { baselineState, credentialState, fixtureWalletState: fixture.walletStateBefore },
+  );
+
   const summary = {
     task: 'B02 — Customer 360 staff activation state',
     kind: 'ADMIN WEB · REAL CHROMIUM · REAL AppModule · DISPOSABLE POSTGRESQL',
@@ -576,6 +724,8 @@ async function main() {
     checks: STEPS.length,
     steps: STEPS,
     results,
+    baselineState,
+    credentialState,
     consoleErrors,
     apiCalls,
     finishedAt: new Date().toISOString(),

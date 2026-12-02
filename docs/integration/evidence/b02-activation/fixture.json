@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-01T20:32:21.296Z",
+  "generatedAt": "2026-12-02T10:10:03.611Z",
   "actor": "b02-activation-fixture",
-  "database": "monienaija_t1",
+  "database": "monienaija_b02_disposable",
   "basis": "docs/integration/evidence/tier1-admin-web/fixture.json",
   "customers": {
     "unverifiedPhone": {
-      "id": "39afdcca-048f-4f8a-913b-61a30b614143",
+      "id": "48cf3e9f-cd33-489c-8296-27d595316092",
       "reference": "b02-unverified-phone",
       "businessName": "B02 Synthetic Unverified Phone Stores",
       "phone": "+2348099100001",
@@ -14,7 +14,7 @@
       "status": "DRAFT"
     },
     "tierOne": {
-      "id": "28b217a2-21bf-4831-8cee-609b55fdf981",
+      "id": "af9619c3-a494-4564-8404-c0ddb848637f",
       "reference": "b02-tier1-eligible",
       "businessName": "B02 Synthetic Tier One Traders",
       "phone": "+2348099100002",
@@ -23,7 +23,7 @@
       "status": "DRAFT"
     },
     "tierTwo": {
-      "id": "d2df1e49-d983-4e7f-bf30-a6c243099c50",
+      "id": "2557534b-71c4-4b8b-ad69-2d0c3fdfe369",
       "reference": "b02-tier2-eligible",
       "businessName": "B02 Synthetic Tier Two Logistics",
       "phone": "+2348099100003",

@@ -1,0 +1,33 @@
+{
+  "task": "B02 — Customer 360 → KYC handoff on the combined build",
+  "baseUrl": "http://127.0.0.1:4501",
+  "customer": "b02-tier1-eligible",
+  "c360": {
+    "heading": "B02 Synthetic Tier One Traders",
+    "staffActivation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
+    "lifecycleRow": "ACTIVE",
+    "kycSummaryCard": "KYC Verification summary LEVEL_1 Current KYC state: APPROVED Open KYC review → Compliance cases → Support tickets →"
+  },
+  "handoff": {
+    "linkVisible": true,
+    "workspace": {
+      "panelVisible": true,
+      "kpisVisible": true,
+      "bodyText": "Skip to main content ▦ ♙ ◈ ⇄ ◫ ▤ ◇ ⚙ MonieNaija One Workforce console ‹ Overview Customers & agents Institutions Transactions Finance Products & pricing Risk & compliance KYC reviews KYC providers KYC tier policies Compliance cases Administration ⌕ 8 SUPER ADMIN ⌄ COMPLIANCE AND RISK KYC assessment lookup & review Inspect the operational KYC review queue, evaluate customer tier evidence & blockers, and submit governed KYC decisions. KYC Provider Governance → KYC Tier Policy Governance → Compliance Cases → OPERATIONAL WORKSPACE Operational KYC customer queue Institution-scoped customer KYC queue with tier progression, verification status, manual holds, and proof-of-address state. Refresh operational queue Actionable 0 Pending 0 Rejected 0 Not Started 0 Approved 0 Manual / Auto Holds 0 Queue slice Actionable (Pending / Rejected / Holds) Pending reviews Rejected reviews Not started Approved customers All customers Tier All tiers Tier 0 (None) Tier 1 Tier 2 Tier 3 Search customer Apply filter No customers match the selected operational KYC queue filter. AUTOMATED TIER REVIEW KYC review queue This queue contains customer IDs and machine reason codes only. Provider evidence and identity "
+    },
+    "backToCustomerVisible": true
+  },
+  "kycCalls": [
+    "GET 200 /api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary",
+    "GET 200 /api/v1/internal/kyc/tier-reviews",
+    "GET 200 /api/v1/customers/af9619c3-a494-4564-8404-c0ddb848637f/kyc",
+    "GET 200 /api/v1/internal/kyc/review-workspace/queue?status=ACTIONABLE&level=ALL&page=1&limit=15",
+    "GET 200 /api/v1/internal/kyc/review-workspace/customers/af9619c3-a494-4564-8404-c0ddb848637f",
+    "GET 200 /api/v1/internal/kyc/review-workspace/customers/af9619c3-a494-4564-8404-c0ddb848637f/tier3-upgrades",
+    "GET 200 /api/v1/internal/kyc/review-workspace/customers/af9619c3-a494-4564-8404-c0ddb848637f/address-verification/evidence",
+    "GET 200 /api/v1/internal/kyc/review-workspace/address-verification/capabilities"
+  ],
+  "kycReadFailures": [],
+  "consoleErrors": [],
+  "finishedAt": "2026-12-02T10:20:39.747Z"
+}
