@@ -241,7 +241,7 @@ Customer 360 links into, and in `ApiError`, which the activation refusal path fo
    `.../address-verification/capabilities`) answer `200` with no page error — including the two
    address-evidence endpoints #64 added. Customer 360 on that record reads the true activation state
    against the post-#64 surface: **Staff activation `Complete` / `Activated. Lifecycle status is
-   ACTIVE.`**, lifecycle row `ACTIVE`, and a KYC summary card of `LEVEL_1 · APPROVED`.
+ACTIVE.`**, lifecycle row `ACTIVE`, and a KYC summary card of `LEVEL_1 · APPROVED`.
 
 ### Results on the combined tree
 
@@ -261,3 +261,34 @@ measuring an absolute total on a re-runnable fixture. The driver now reads the r
 anything and asserts **deltas**, and additionally asserts `DRAFT` on all three records before the run,
 so a fixture that failed to rewind fails loudly instead of silently skewing the counts. No product or
 fixture behaviour was changed to make the check pass.
+
+## 8. Operator wording, corrected after review of screenshots 05 and 07
+
+The screenshots from §7 showed the three answers were still _inconsistent in vocabulary_, even
+though each panel was individually true. Three defects, all presentation, all in the two B02 screens:
+
+| #   | Defect                                                                                                                                                                                                                                  | Fix                                                                                                                                                                                                                                                                                     |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 6   | The readiness card read **"Onboarding complete"** on an ACTIVE customer, directly above the review's **"Still owed by the customer: Wallet setup"**. One panel said everything was finished while another listed something outstanding. | Reads **"Staff activation complete"**, and names the open onboarding steps without implying the activation did not happen.                                                                                                                                                              |
+| 7   | The requirements list was headed **"THE SAME LIST THE CUSTOMER SEES"** and included **"Account activated by MonieNaija"** — telling the customer to perform the one action only staff can perform, and the one already done             | Split into staff requirements and **"The customer's own steps"** (`data-testid="b02-customer-requirements"`). `account_active` is excluded from the customer's to-do list by `CUSTOMER_OWED_CODES`; the shared readiness service is still the single source and the order is unchanged. |
+| 8   | The boundary note printed the raw route — _"The decision is taken on `PATCH /api/v1/customers/:id`"_ — to operators                                                                                                                     | Plain-language guidance: activation is taken via the **Activate** action on the Overview tab, is recorded in the audit trail and needs the lifecycle permission. No endpoint is rendered.                                                                                               |
+
+No lifecycle, eligibility, claim, tier or authorization behaviour changed; no endpoint, payload,
+migration or fixture changed. `customer.status` is still the only activation authority.
+
+### Re-verification
+
+Real Chromium against the disposable stack, rebuilt bundle:
+
+- **`B02 BROWSER ACCEPTANCE PASSED — 8 checks`**, with four new assertions per activated customer:
+  the readiness card is exactly `Staff activation complete` and never `Onboarding complete`; the
+  staff activation step never appears in the customer's own list; the wallet step never appears in
+  the staff list; and the guidance contains no `PATCH /api` string. All checked on the immediate
+  view, after a hard refresh and in a fresh authorized session, and `readinessDetail`,
+  `staffRequirements` and `customerRequirements` were added to the cross-view comparison.
+- Draft refusal unchanged: same `400`, same copy, still `DRAFT`, Activate still offered.
+- **KYC handoff probe: PASS** — 8 KYC reads, 0 failures.
+- Admin Web: **1187 passed / 7 skipped**; `tsc --noEmit` clean; Prettier clean.
+
+Screenshots `01`–`14` regenerated on this build. Google Drive copies replaced with the corrected set
+(the superseded files were moved to trash so the shared folder holds only current material).
