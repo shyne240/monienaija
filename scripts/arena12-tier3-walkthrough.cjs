@@ -135,10 +135,20 @@ async function openKycWorkspace(session, customerId) {
   await driver.sleep(250);
   driver.click(window, driver.findByLabel(window, /Load KYC evidence dossier/i, ['button']));
   await driver.waitFor(
-    () => window.document.querySelector('[data-testid="tier3-address-review"]'),
+    () => {
+      const panel = window.document.querySelector('[data-testid="tier3-address-review"]');
+      const state = window.document.querySelector('[data-testid="tier3-address-evidence-state"]');
+      const status = state?.getAttribute('data-evidence-status');
+      return (
+        Boolean(panel) &&
+        panel.getAttribute('data-customer-id') === customerId &&
+        Boolean(status) &&
+        status !== 'LOADING'
+      );
+    },
     { label: 'Tier 3 address review panel', timeoutMs: 25000 },
   );
-  await driver.sleep(800);
+  await driver.sleep(300);
 }
 
 function panelText(session) {
@@ -245,18 +255,54 @@ async function resetSyntheticAdrLifetimes() {
     );
     // Every customer this script can promote is returned to the pre-upgrade state, including the
     // commercial-gap customer: leaving it at LEVEL_3 made the second run's request fail up front.
+    const demotedIds = [
+      fixture.customers.positive.id,
+      fixture.customers.missingConfig.id,
+      fixture.customers.expiredEvidence.id,
+      fixture.customers.supersededEvidence.id,
+    ];
     const demoted = await ds.query(
       `UPDATE customers SET kyc_level = 'LEVEL_2', kyc_status = 'APPROVED'
         WHERE id = ANY($1::uuid[])
         RETURNING id`,
-      [
-        [
-          fixture.customers.positive.id,
-          fixture.customers.missingConfig.id,
-          fixture.customers.expiredEvidence.id,
-          fixture.customers.supersededEvidence.id,
-        ],
-      ],
+      [demotedIds],
+    );
+    await ds.query(
+      `UPDATE customer_kyc_assessments SET is_current = false, updated_at = clock_timestamp()
+        WHERE customer_id = ANY($1::uuid[])`,
+      [demotedIds],
+    );
+    await ds.query(
+      `UPDATE customer_kyc_assessments SET is_current = true, updated_at = clock_timestamp()
+        WHERE id IN (
+          SELECT DISTINCT ON (customer_id) id
+            FROM customer_kyc_assessments
+           WHERE customer_id = ANY($1::uuid[]) AND kyc_level = 'LEVEL_2'
+           ORDER BY customer_id, created_at DESC
+        )`,
+      [demotedIds],
+    );
+    const resetAddrIds = [
+      fixture.customers.positive.id,
+      fixture.customers.missingConfig.id,
+      fixture.customers.pendingAddress.id,
+      fixture.customers.unverifiedAddress.id,
+      fixture.customers.expiredEvidence.id,
+      fixture.customers.supersededEvidence.id,
+    ];
+    await ds.query(
+      `WITH doomed AS (
+         SELECT id FROM kyc_verification_attempts
+          WHERE customer_id = ANY($1::uuid[]) AND kind='ADDR'
+       ), requests AS (
+         DELETE FROM kyc_tier3_address_upgrade_requests WHERE evidence_attempt_id IN (SELECT id FROM doomed)
+       ), cases AS (
+         DELETE FROM kyc_reconciliation_cases WHERE attempt_id IN (SELECT id FROM doomed)
+       ), claims AS (
+         DELETE FROM kyc_identity_claims WHERE attempt_id IN (SELECT id FROM doomed)
+       )
+       DELETE FROM kyc_verification_attempts WHERE id IN (SELECT id FROM doomed)`,
+      [resetAddrIds],
     );
     return {
       lifetimesClosed: closed.length,
@@ -295,17 +341,22 @@ async function main() {
     'Tier 3 blocked: no approved address-evidence lifetime',
     `expected "NOT APPROVED" in the lifetime row, saw "${lifetimeRow.textContent}"`,
   );
-  const blocker = byTestId(compliance, 'tier3-address-lifetime-blocker');
+  assert(
+    !byTestId(compliance, 'tier3-address-lifetime-blocker'),
+    'single blocker rendered without duplicate notice',
+    'duplicate tier3-address-lifetime-blocker was rendered',
+  );
+  const blocker = byTestId(compliance, 'tier3-address-evidence-state');
   assert(blocker, 'missing-configuration notice rendered', 'no actionable blocker was shown');
   const blockerText = blocker.textContent || '';
   for (const needle of [
     'KYC_EVIDENCE_LIFETIME_CONFIGURE',
     'kyc.policy.approve',
-    'must not be the person who proposed',
+    'not the submitter',
   ]) {
     assert(
       blockerText.includes(needle),
-      `blocker names "${needle}"`,
+      `blocker names "${needle}" (with codes tucked in audit details)`,
       `the blocker does not tell staff about "${needle}": ${blockerText}`,
     );
   }
@@ -321,9 +372,15 @@ async function main() {
     'Tier 3 verification is refused while the lifetime is unapproved',
     'the submit control was enabled with no approved lifetime',
   );
+  const requestBefore = byTestId(compliance, 'tier3-address-request');
+  assert(
+    requestBefore && requestBefore.disabled === true,
+    'Tier 3 upgrade request stays disabled while the lifetime is unapproved',
+    'the request control was enabled with no approved lifetime',
+  );
   record(
     'Tier 3 cannot proceed without an approved lifetime',
-    'The "Submit address verification" control is disabled, and no default period is offered.',
+    'Both "Submit address verification" and "Request Tier 3 upgrade" are disabled, and no default period is offered.',
   );
 
   /* ---- Step 2: approve a SYNTHETIC lifetime through the governed maker/checker action ---- */
@@ -355,15 +412,27 @@ async function main() {
     'control disabled',
   );
   driver.click(operator.window, operatorVerify);
-  await driver.waitFor(() => /Provider answer recorded/i.test(panelText(operator)), {
-    label: 'address verification result',
-    timeoutMs: 30000,
-  });
-  const resultText = panelText(operator).replace(/\s+/g, ' ');
+  await driver.waitFor(
+    () =>
+      byTestId(operator, 'tier3-address-evidence-state')?.getAttribute('data-evidence-status') ===
+      'VERIFIED',
+    {
+      label: 'address verification result',
+      timeoutMs: 30000,
+    },
+  );
   assert(
-    /VERIFIED/i.test(resultText),
+    !byTestId(operator, 'tier3-address-message'),
+    'Only one confirmation card is shown (no duplicate message banner)',
+    'a duplicate message banner was shown after verify',
+  );
+  const resultText = (
+    byTestId(operator, 'tier3-address-evidence-state')?.textContent || ''
+  ).replace(/\s+/g, ' ');
+  assert(
+    /verified/i.test(resultText),
     'Deterministic Dojah answer recorded as verified',
-    `expected a verified provider answer in the panel, saw: ${resultText.slice(0, 400)}`,
+    `expected a verified confirmation in the panel, saw: ${resultText.slice(0, 400)}`,
   );
   assert(
     /valid until/i.test(resultText),
@@ -390,36 +459,44 @@ async function main() {
   );
   record(
     'Authorised operator submits current verified address evidence',
-    `Panel reported: "${(panelText(operator).match(/Provider answer recorded[^.]*\.?/) || [''])[0]}"`,
+    `Panel reported: "${resultText}"`,
   );
 
-  /* ---- Step 4: the SAME person cannot approve their own request (self-approval refused) ---- */
+  /* ---- Step 4: the SAME person sees self-approval guidance and API refuses self-approval ---- */
   const requestButton = byTestId(operator, 'tier3-address-request');
   assert(requestButton && !requestButton.disabled, 'Upgrade request control available', 'disabled');
   driver.click(operator.window, requestButton);
-  await driver.waitFor(() => /needs an independent checker/i.test(panelText(operator)), {
-    label: 'upgrade requested',
-    timeoutMs: 30000,
-  });
-  const pendingRequestId = await findLatestRequestId(positive);
-  // The table re-renders after the request reload, so the control is looked up immediately
-  // before the click rather than held across an await.
-  const selfApprove = () => byTestId(operator, `tier3-approve-${pendingRequestId}`);
-  assert(
-    selfApprove(),
-    'Self-approval control is reachable',
-    'no approve control on the pending request',
+  await driver.waitFor(
+    () => /different Compliance reviewer must approve/i.test(panelText(operator)),
+    {
+      label: 'upgrade requested',
+      timeoutMs: 30000,
+    },
   );
-  driver.click(operator.window, selfApprove());
-  await driver.waitFor(() => /SELF_APPROVAL|self-approval/i.test(messageText(operator)), {
-    label: 'self-approval refusal',
-    timeoutMs: 30000,
-  });
-  const selfText = messageText(operator).replace(/\s+/g, ' ');
+  const pendingRequestId = await findLatestRequestId(positive);
+  const selfNote = byTestId(operator, `tier3-self-approval-note-${pendingRequestId}`);
   assert(
-    /SELF_APPROVAL_FORBIDDEN|self-approval/i.test(selfText),
-    'Self-approval is refused by the server',
-    `expected a self-approval refusal in the panel, saw: ${selfText.slice(0, 500)}`,
+    selfNote && /Submitted by you/i.test(selfNote.textContent || ''),
+    'Self-approval guidance is shown in the UI',
+    'missing self-approval guidance on pending request',
+  );
+  assert(
+    !byTestId(operator, `tier3-approve-${pendingRequestId}`),
+    'No clickable self-approval control is offered to the submitter',
+    'self-approve button was rendered',
+  );
+  const apiSelf = await httpJson(
+    'POST',
+    `/internal/kyc/review-workspace/tier3-upgrades/${encodeURIComponent(pendingRequestId)}/approve`,
+    { comment: 'Explicit API self-approval test' },
+    operator.token,
+  );
+  assert(
+    apiSelf.status === 200 &&
+      apiSelf.body?.approved === false &&
+      apiSelf.body?.reason === 'SELF_APPROVAL_FORBIDDEN',
+    'Self-approval is refused by the server API',
+    `unexpected response: ${apiSelf.status} ${JSON.stringify(apiSelf.body)}`,
   );
   // Refused, not merely unrendered: the governed request is still open and the tier unchanged.
   const afterSelfApproval = await readUpgradeRequest(pendingRequestId);
@@ -436,7 +513,7 @@ async function main() {
   );
   record(
     'The submitter cannot approve their own Tier 3 upgrade',
-    `The panel showed "${selfText.trim()}"; the request is still REQUESTED and the customer is still ${tierAfterSelf}.`,
+    `UI showed "${selfNote.textContent}"; API returned reason=${apiSelf.body.reason}; request stayed REQUESTED and customer stayed ${tierAfterSelf}.`,
   );
 
   /* ---- Step 5: an independent checker approves; tier and ceiling follow ---- */
@@ -449,13 +526,13 @@ async function main() {
     'the pending upgrade is not offered to the second principal',
   );
   driver.click(checker.window, approveButton);
-  await driver.waitFor(() => /Approved\. The customer is now LEVEL_3/i.test(panelText(checker)), {
+  await driver.waitFor(() => Boolean(byTestId(checker, 'tier3-address-already-approved')), {
     label: 'independent approval',
     timeoutMs: 30000,
   });
   record(
     'An independent checker approves the Tier 3 upgrade',
-    'The panel reports the customer is now LEVEL_3.',
+    'The panel reports the customer is now Tier 3 and replaces the request form with "Tier 3 already approved".',
   );
 
   const runtime = await verifyRuntime(positive);
@@ -506,7 +583,7 @@ async function main() {
   const expired = fixture.customers.expiredEvidence.id;
   await submitVerifiedAddress(compliance, expired);
   await expireAddressEvidence(expired);
-  await refreshPanel(expired);
+  const refreshedExpired = await refreshPanel(expired);
   const expiredStored = await readStoredAddressEvidence(expired);
   assert(
     expiredStored.outcome === 'MATCH' &&
@@ -515,7 +592,7 @@ async function main() {
     'expired case: the evidence really is past its expiry',
     `outcome ${expiredStored.outcome}, expiry ${expiredStored.expiresAt}`,
   );
-  await proveRefusal('expired address evidence', expired, compliance);
+  await proveRefusal('expired address evidence', expired, refreshedExpired);
   record(
     'Expired address evidence cannot promote',
     `Evidence expired at ${expiredStored.expiresAt}; the request was refused and the customer stayed LEVEL_2.`,
@@ -525,14 +602,14 @@ async function main() {
   const superseded = fixture.customers.supersededEvidence.id;
   await submitVerifiedAddress(compliance, superseded);
   await supersedeAddressEvidence(superseded);
-  await refreshPanel(superseded);
+  const refreshedSuperseded = await refreshPanel(superseded);
   const supersededStored = await readStoredAddressEvidence(superseded);
   assert(
     supersededStored.outcome === 'REVIEW',
     'superseded case: the newest answer is the unusable one',
     `the newest attempt recorded ${supersededStored.outcome}`,
   );
-  await proveRefusal('superseded address evidence', superseded, compliance);
+  await proveRefusal('superseded address evidence', superseded, refreshedSuperseded);
   record(
     'Superseded address evidence cannot promote',
     'A later REVIEW answer is the most recent evidence, so the earlier MATCH no longer supports Tier 3.',
@@ -789,10 +866,15 @@ async function submitVerifiedAddress(session, customerId) {
     'control disabled',
   );
   driver.click(session.window, verify);
-  await driver.waitFor(() => /Provider answer recorded/i.test(panelText(session)), {
-    label: `provider answer for ${customerId}`,
-    timeoutMs: 30000,
-  });
+  await driver.waitFor(
+    () =>
+      byTestId(session, 'tier3-address-evidence-state')?.getAttribute('data-evidence-status') ===
+      'VERIFIED',
+    {
+      label: `provider answer for ${customerId}`,
+      timeoutMs: 30000,
+    },
+  );
   const stored = await readStoredAddressEvidence(customerId);
   assert(
     stored.outcome === 'MATCH' && Boolean(stored.expiresAt),
@@ -949,21 +1031,33 @@ async function runtimeAccess(customerId) {
   }
 }
 
-/** Proves a customer with unusable evidence cannot request, and is not promoted by, an upgrade. */
+/** Proves a customer with unusable evidence disables UI request and is refused 409 by API. */
 async function proveRefusal(label, customerId, session) {
   await openKycWorkspace(session, customerId);
   const request = byTestId(session, 'tier3-address-request');
-  if (request && !request.disabled) {
-    driver.click(session.window, request);
-    await driver.sleep(2500);
-  }
+  assert(
+    request && request.disabled === true,
+    `${label}: upgrade request disabled in UI`,
+    'request button stayed enabled',
+  );
   const text = panelText(session).replace(/\s+/g, ' ');
   assert(
-    /No current verified address evidence|not satisfied|Evidence requirements|cannot|Only an approved/i.test(
+    /No current verified address evidence|expired|awaiting|could not confirm|did not verify|collect current/i.test(
       text,
     ),
-    `${label}: promotion refused`,
-    `expected a refusal in the panel, saw: ${text.slice(0, 500)}`,
+    `${label}: promotion refused in UI summary`,
+    `expected an evidence refusal in the panel, saw: ${text.slice(0, 500)}`,
+  );
+  const refused = await httpJson(
+    'POST',
+    `/internal/kyc/review-workspace/customers/${customerId}/tier3-upgrades`,
+    { note: `Explicit API refusal check: ${label}` },
+    session.token,
+  );
+  assert(
+    refused.status === 409,
+    `${label}: API refuses with 409`,
+    `expected 409, got ${refused.status}: ${JSON.stringify(refused.body)}`,
   );
   const ds = makeDataSource();
   await ds.initialize();
@@ -979,7 +1073,7 @@ async function proveRefusal(label, customerId, session) {
   }
 }
 
-/** Proves one negative path end to end: the panel refuses and no upgrade is recorded. */
+/** Proves one negative path end to end: UI disables request and API refuses 409. */
 async function proveNegative(label, customerId, session, options = {}) {
   const { window } = session;
   driver.setValue(window, window.document.querySelector('#compliance-customer-id'), customerId);
@@ -1002,10 +1096,18 @@ async function proveNegative(label, customerId, session, options = {}) {
     const verify = byTestId(session, 'tier3-address-verify');
     if (verify && !verify.disabled) {
       driver.click(window, verify);
-      await driver.waitFor(() => /Provider answer recorded/i.test(panelText(session)), {
-        label: `${label}: provider answer`,
-        timeoutMs: 30000,
-      });
+      await driver.waitFor(
+        () => {
+          const st = byTestId(session, 'tier3-address-evidence-state')?.getAttribute(
+            'data-evidence-status',
+          );
+          return st === 'PENDING' || st === 'UNUSABLE';
+        },
+        {
+          label: `${label}: provider answer`,
+          timeoutMs: 30000,
+        },
+      );
       // The stored outcome is the authority for "this evidence cannot support Tier 3": a REVIEW or
       // UNKNOWN answer is structurally unusable because it carries no expiry at all.
       const stored = await readStoredAddressEvidence(customerId);
@@ -1027,15 +1129,29 @@ async function proveNegative(label, customerId, session, options = {}) {
   }
 
   const request = byTestId(session, 'tier3-address-request');
-  if (request && !request.disabled) {
-    driver.click(window, request);
-    await driver.sleep(2500);
-  }
+  assert(
+    request && request.disabled === true,
+    `${label}: upgrade request disabled in UI`,
+    'request button stayed enabled',
+  );
   const text = panelText(session).replace(/\s+/g, ' ');
   assert(
-    /No current verified address evidence|not satisfied|Evidence requirements|cannot/i.test(text),
-    `${label}: promotion refused`,
+    /No current verified address evidence|none recorded|awaiting|could not confirm|did not verify|collect current/i.test(
+      text,
+    ),
+    `${label}: promotion refused in UI summary`,
     `expected an evidence refusal in the panel, saw: ${text.slice(0, 500)}`,
+  );
+  const refused = await httpJson(
+    'POST',
+    `/internal/kyc/review-workspace/customers/${customerId}/tier3-upgrades`,
+    { note: `Explicit API refusal check: ${label}` },
+    session.token,
+  );
+  assert(
+    refused.status === 409,
+    `${label}: API refuses with 409`,
+    `expected 409, got ${refused.status}: ${JSON.stringify(refused.body)}`,
   );
 
   const ds = makeDataSource();
