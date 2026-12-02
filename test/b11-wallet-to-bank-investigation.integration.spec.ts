@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-require-imports */
 /**
  * Arena 3 / B11 — the Wallet → Bank investigation workflow, and the defect it uncovers.
  *
@@ -200,10 +200,9 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
       `UPDATE agent_applications SET status='APPROVED', reviewed_at=NOW(), approved_at=NOW() WHERE id=$1`,
       [application.id],
     );
-    const agent = await app.get(AgentLifecycleService).activateFromApplication(
-      application.id,
-      'b11-fixture',
-    );
+    const agent = await app
+      .get(AgentLifecycleService)
+      .activateFromApplication(application.id, 'b11-fixture');
     expect(agent.status).toBe(AgentStatus.ACTIVE);
 
     await app.get(AgentAuthenticationService).setTransactionPin(agent.id, {
@@ -302,9 +301,8 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
 
   /** A real Wallet → Bank through `FinancialCommitmentService.initiateForAgent`. */
   async function executeWalletToBank(institutionIdValue: string, amountMinor: string) {
-    const { agent, beneficiaryId, agentSessionId } = await createAgentWithWallet(
-      institutionIdValue,
-    );
+    const { agent, beneficiaryId, agentSessionId } =
+      await createAgentWithWallet(institutionIdValue);
     const result = await app.get(FinancialCommitmentService).initiateForAgent({
       agentId: agent.id,
       agentSessionId,
@@ -359,10 +357,9 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
       [commitment!.external_operation_id],
     );
     const commission = await db
-      .query<Array<{ count: string }>>(
-        `SELECT count(*)::text AS count FROM commission_decision_snapshots WHERE decision_key=$1`,
-        [`wallet-to-bank:${commitmentId}`],
-      )
+      .query<
+        Array<{ count: string }>
+      >(`SELECT count(*)::text AS count FROM commission_decision_snapshots WHERE decision_key=$1`, [`wallet-to-bank:${commitmentId}`])
       .catch(() => [{ count: '0' }]);
     return {
       ...commitment!,
@@ -404,7 +401,11 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
       .overrideProvider(WITHDRAWAL_EXECUTION_AUTHORITY)
       .useValue({
         authorize: () =>
-          Promise.resolve({ outcome: 'AUTHORIZED', providerKey: 'MONNIFY', environment: 'sandbox' }),
+          Promise.resolve({
+            outcome: 'AUTHORIZED',
+            providerKey: 'MONNIFY',
+            environment: 'sandbox',
+          }),
       })
       .compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
@@ -446,8 +447,7 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
     const foreignExecuted = await executeWalletToBank(foreignInstitutionId, '125000');
     foreign = {
       commitmentId: foreignExecuted.result.commitment.id,
-      reference:
-        foreignExecuted.result.operationReference ?? foreignExecuted.result.commitment.id,
+      reference: foreignExecuted.result.operationReference ?? foreignExecuted.result.commitment.id,
       reason:
         'Wallet to Bank rows carry the reservation journal institution, which is null for every customer and agent wallet in this tree; the foreign case is therefore asserted at the History scope predicate rather than produced from an attributed wallet.',
     };
@@ -582,9 +582,9 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
       .get(`${FINANCE_JOURNAL}/${pending.reservationJournalId}`)
       .set(auth(sessions.FINANCE_AUDITOR))
       .expect(200);
-    expect(
-      `#transaction-history/${reverse.body.source.type}/${reverse.body.source.id}`,
-    ).toBe(`#transaction-history/WALLET_TO_BANK/${pending.commitmentId}`);
+    expect(`#transaction-history/${reverse.body.source.type}/${reverse.body.source.id}`).toBe(
+      `#transaction-history/WALLET_TO_BANK/${pending.commitmentId}`,
+    );
 
     evidence.returnLink = {
       journal: pending.reservationJournalId,
@@ -606,9 +606,9 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
       available: true,
       target: { type: 'WALLET_TO_BANK', id: pending.commitmentId },
     });
-    expect(
-      transactionHistoryLink('WALLET_TO_BANK', pending.commitmentId),
-    ).toBe(`#transaction-history/WALLET_TO_BANK/${pending.commitmentId}`);
+    expect(transactionHistoryLink('WALLET_TO_BANK', pending.commitmentId)).toBe(
+      `#transaction-history/WALLET_TO_BANK/${pending.commitmentId}`,
+    );
 
     // A non-UUID id is refused rather than turned into a hash that cannot resolve.
     expect(
@@ -661,10 +661,7 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
     const url = `${HISTORY}/WALLET_TO_BANK/${pending.commitmentId}`;
 
     // Baseline: visible to the attribution-wide auditor.
-    await request(app.getHttpServer())
-      .get(url)
-      .set(auth(sessions.FINANCE_AUDITOR))
-      .expect(200);
+    await request(app.getHttpServer()).get(url).set(auth(sessions.FINANCE_AUDITOR)).expect(200);
 
     const grant = await db.query<Array<Record<string, unknown>>>(
       `SELECT f.* FROM authorization_role_functions f
@@ -935,9 +932,7 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
     await filterToReference(narrowed, pending.reference);
     await narrowed.getByText('No matching transactions', { exact: true }).waitFor();
     await shot(narrowed, '09-attribution-withdrawn-not-found');
-    await narrowed.goto(
-      `${origin}/#transaction-history/WALLET_TO_BANK/${pending.commitmentId}`,
-    );
+    await narrowed.goto(`${origin}/#transaction-history/WALLET_TO_BANK/${pending.commitmentId}`);
     await narrowed.getByRole('dialog').getByRole('alert').waitFor();
     await shot(narrowed, '10-attribution-withdrawn-detail-denied');
     browserChecks.push(
@@ -971,9 +966,7 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
     // the operator is left on the workspace it can still read. Nothing about the transfer leaks.
     await revoked.getByTestId('main-content').waitFor();
     expect(await revoked.getByRole('dialog').count()).toBe(0);
-    expect(
-      await revoked.getByText(pending.reference, { exact: true }).count(),
-    ).toBe(0);
+    expect(await revoked.getByText(pending.reference, { exact: true }).count()).toBe(0);
     expect(await revoked.getByText('Wallet to Bank', { exact: true }).count()).toBe(0);
     await shot(revoked, '12-revoked-detail-not-rendered');
     browserChecks.push(
@@ -985,7 +978,7 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
     browser = undefined;
   }, 300_000);
 
-  it('records the evidence separately from fixture setup', async () => {
+  it('records the evidence separately from fixture setup', () => {
     const directory = out();
     mkdirSync(directory, { recursive: true });
     const sourceSha256: Record<string, string> = {};
@@ -1016,7 +1009,8 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
           },
           browser: process.env.B11_BROWSER === 'yes',
           realWorkforceSignIn: process.env.B11_BROWSER === 'yes',
-          liveProviderExecution: 'disabled — BANKING_ENABLED=false and no provider transport injected',
+          liveProviderExecution:
+            'disabled — BANKING_ENABLED=false and no provider transport injected',
           fixtureSetup: {
             note: 'Runs before any browser opens; reported separately from operator actions.',
             agent: agentId,

@@ -789,10 +789,10 @@ describe('Wallet → Bank lifecycle (real PostgreSQL, deterministic Monnify tran
       agentAccess: 'NONE',
       aggregatorAccess: 'NONE',
       assuranceLevel: 'MFA',
-    } as AuthorizationPrincipal;
+    };
     const settlementJournal = await finance.getJournal(
       platformAuditor,
-      first.settlement!.journalId!,
+      first.settlement.journalId!,
     );
     expect(settlementJournal.source).toMatchObject({
       type: 'WALLET_TO_BANK',
