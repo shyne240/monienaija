@@ -292,3 +292,8 @@
   font-weight: 600;
   color: #3d5a4c;
 }
+/* The line under the headline says what the headline is made of, or why it is only a principal. */
+.th-w2b-breakdown {
+  margin: 0 0 10px;
+  font-size: 13px;
+}

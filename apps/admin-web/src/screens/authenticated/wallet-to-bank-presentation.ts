@@ -69,28 +69,86 @@ const DIGITS = /^-?\d+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * What the operator actually paid for this transfer, in minor units, or `null` when no amount can be
- * stated truthfully.
+ * A fee that is absent, and a fee that is explicitly zero, are different facts.
  *
- * Precedence:
- * 1. `investigation.totalDebitMinor` — the fee binding's `customer_debit_minor`, i.e. the figure the
- *    customer was debited, including fee and tax when a fee was bound.
- * 2. `amount + fee` — the principal plus the fee the row carries.
- * 3. `amount` — the principal alone (a pending transfer with no fee bound yet).
- *
- * Anything that is not an integer string is refused rather than guessed; the drawer then simply
- * omits "Total debited".
+ * `feeMinor === null` means the row carries no fee — the debit is not established from it. `'0'`
+ * means a priced binding recorded that no service fee applied. Collapsing the two is how a missing
+ * charge silently becomes "free", so they stay separate all the way to the screen.
  */
-export function totalDebitedMinor(row: {
+export type WalletToBankFee = { state: 'MISSING' } | { state: 'RECORDED'; minor: string };
+
+export interface WalletToBankAmount {
+  /** What the headline figure is: a substantiated debit, or only the transfer principal. */
+  kind: 'TOTAL_DEBITED' | 'TRANSFER_AMOUNT';
+  /** Headline label, exactly as the drawer prints it. */
+  label: 'Total debited' | 'Transfer amount';
+  /** Headline figure in minor units, or `null` when no integer can be stated truthfully. */
+  minor: string | null;
+  /** The principal (beneficiary amount) the row publishes, when it is an integer. */
+  transferAmountMinor: string | null;
+  /** `debit - transferAmount`: the fees and tax the debit includes, when both are integers. */
+  chargesMinor: string | null;
+  fee: WalletToBankFee;
+  /** One plain-language line for the drawer, or `null` when the headline speaks for itself. */
+  note: string | null;
+}
+
+function integerOrNull(value: unknown): string | null {
+  return typeof value === 'string' && DIGITS.test(value) ? value : null;
+}
+
+/**
+ * What the drawer may claim about money, and what it must not.
+ *
+ * "Total debited" is used **only** when the records substantiate the debit:
+ * `investigation.totalDebitMinor`, which History projects from the fee binding's
+ * `customer_debit_minor` — the amount the customer actually paid, tax and service fee included.
+ *
+ * With no binding there is no authoritative debit, and the principal is **not** a debit: it is the
+ * transfer amount. This function therefore never adds a principal to a fee and calls the sum a
+ * total; a missing fee is reported as missing rather than treated as zero, and an explicit `'0'`
+ * is reported as a recorded zero.
+ */
+export function walletToBankAmount(row: {
   amountMinor: string;
   feeMinor?: string | null;
+  vatMinor?: string | null;
   investigation?: Record<string, string | null> | null;
-}): string | null {
-  const reported = row.investigation?.totalDebitMinor;
-  if (typeof reported === 'string' && DIGITS.test(reported)) return reported;
-  if (typeof row.amountMinor !== 'string' || !DIGITS.test(row.amountMinor)) return null;
-  const fee = typeof row.feeMinor === 'string' && DIGITS.test(row.feeMinor) ? BigInt(row.feeMinor) : 0n;
-  return (BigInt(row.amountMinor) + fee).toString();
+}): WalletToBankAmount {
+  const principal = integerOrNull(row.amountMinor);
+  const feeMinor = integerOrNull(row.feeMinor);
+  const fee: WalletToBankFee =
+    feeMinor === null ? { state: 'MISSING' } : { state: 'RECORDED', minor: feeMinor };
+  const debit = integerOrNull(row.investigation?.totalDebitMinor);
+
+  if (debit !== null) {
+    const charges =
+      principal !== null && BigInt(debit) >= BigInt(principal)
+        ? (BigInt(debit) - BigInt(principal)).toString()
+        : null;
+    return {
+      kind: 'TOTAL_DEBITED',
+      label: 'Total debited',
+      minor: debit,
+      transferAmountMinor: principal,
+      chargesMinor: charges,
+      fee,
+      note: null,
+    };
+  }
+
+  return {
+    kind: 'TRANSFER_AMOUNT',
+    label: 'Transfer amount',
+    minor: principal,
+    transferAmountMinor: principal,
+    chargesMinor: null,
+    fee,
+    note:
+      fee.state === 'MISSING'
+        ? 'No fee, tax or debit is recorded for this transfer, so the amount the customer was debited is not established. This is the transfer amount only.'
+        : 'A fee is recorded for this transfer, but no authoritative debit is, so the amount the customer was debited is not established. This is the transfer amount only.',
+  };
 }
 
 /**
@@ -132,9 +190,13 @@ export function walletToBankTechnicalRows(row: {
     { label: 'Lifecycle state code', value: row.status },
   ];
   if (row.reference) rows.push({ label: 'Reference as published', value: row.reference });
-  if (row.amountMinor != null) rows.push({ label: 'Amount (minor units)', value: row.amountMinor });
-  rows.push({ label: 'Fee (minor units)', value: row.feeMinor ?? 'Not recorded' });
-  if (row.vatMinor != null) rows.push({ label: 'VAT (minor units)', value: row.vatMinor });
+  if (row.amountMinor != null) {
+    rows.push({ label: 'Transfer amount (minor units)', value: row.amountMinor });
+  }
+  // An absent fee and a zero fee read differently on purpose: `0` is a recorded price, `Not
+  // recorded` is the absence of one.
+  rows.push({ label: 'Service fee (minor units)', value: row.feeMinor ?? 'Not recorded' });
+  rows.push({ label: 'Tax (minor units)', value: row.vatMinor ?? 'Not recorded' });
   rows.push({ label: 'Institution', value: row.institutionId || 'Unattributed (platform-wide)' });
   for (const [key, value] of Object.entries(row.investigation ?? {})) {
     if (value == null || value === '') continue;

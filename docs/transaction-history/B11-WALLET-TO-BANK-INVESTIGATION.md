@@ -238,8 +238,8 @@ or journal behaviour changed, and the `ledger.view` gate on "Open journal" is ex
 | Screen | Before | After |
 | --- | --- | --- |
 | Journal source row | `Linked from WALLET TO BANK <uuid> (RESERVED)` and a link called "Open unified transaction detail" | "Linked from a **Wallet to Bank** transfer `<reference>` (Reserved)" and a link called **"Back to Wallet-to-Bank transfer"**; the stored enum, code and source id move into *Technical details* |
-| Detail lead | `<h3><uuid></h3>` then a grid starting with "Business transaction ID" | **Wallet to Bank** heading, then **Total debited ₦2,500.00**, then the status badge "Reserved" with "Funds are reserved and the bank transfer is awaiting confirmation." |
-| Amount | one `Amount` cell among many | "Total debited" — `investigation.totalDebitMinor` (the fee binding's `customer_debit_minor`) when the server publishes one, otherwise principal + recorded fee, otherwise the principal. Omitted entirely if no integer can be stated truthfully |
+| Detail lead | `<h3><uuid></h3>` then a grid starting with "Business transaction ID" | **Wallet to Bank** heading, then the amount block (see §9), then the status badge "Reserved" with "Funds are reserved and the bank transfer is awaiting confirmation." |
+| Amount | one `Amount` cell among many | "Transfer amount" when only the principal is known, "Total debited" when the fee binding substantiates the debit, omitted entirely if no integer can be stated truthfully. **The first version of this slice got the unbound case wrong — see §9.** |
 | Reference | the UUID doubled as the drawer heading | its own **Reference** block, with an explicit note when no human-readable reference was issued: the exact value stays on screen for support and for the "Exact reference" search |
 | Machine values | interspersed in the main grid | behind a collapsed **Technical details** disclosure: business transaction ID, lifecycle state code, minor-unit amounts, institution, principal/party/wallet ids, provider reference and state |
 
@@ -255,3 +255,50 @@ Two properties are preserved on purpose:
 `wallet-to-bank-presentation.ts` holds the copy, the total-debit precedence and the technical-row
 labelling; `__tests__/wallet-to-bank-presentation.test.ts` pins all three. Unknown lifecycle codes
 degrade to a neutral sentence rather than asserting an outcome.
+
+## 9. Amount labelling — correction (Arena 3 follow-up)
+
+§8 shipped with a defect that this section removes. The drawer printed **Total debited ₦2,500.00** for
+a transfer whose only recorded fact was that ₦2,500.00 had been *reserved*. `totalDebitedMinor` fell
+back to the principal, and its middle step — principal + recorded fee — invented a debit that no
+recorded figure backed. Both told staff the customer had paid something the database never said.
+
+**The rule now.** The headline is a debit only when the records substantiate one:
+
+| Records | Headline | What sits under it |
+| --- | --- | --- |
+| `investigation.totalDebitMinor` published (the fee binding's `customer_debit_minor`) | **Total debited** | `Transfer amount ₦2,500.00 · ₦53.75 fees and tax` |
+| No fee binding (`feeMinor` null, `totalDebitMinor` null) | **Transfer amount** | "No fee, tax or debit is recorded for this transfer, so the amount the customer was debited is not established. This is the transfer amount only." |
+| A fee recorded, but no authoritative debit | **Transfer amount** | "A fee is recorded for this transfer, but no authoritative debit is, so the amount the customer was debited is not established. This is the transfer amount only." |
+
+Three properties are load-bearing:
+
+1. **A principal is not a debit.** Nothing adds a principal to a fee and calls the sum a total.
+2. **Absent is not zero.** `feeMinor === null` renders "Not recorded"; `'0'` renders "0" as a recorded
+   price. `walletToBankAmount` returns `{ state: 'MISSING' }` or `{ state: 'RECORDED', minor }`, so the
+   distinction survives the trip from SQL to the screen instead of collapsing at the first `?? '0'`.
+3. **A zero fee does not create a debit.** With `feeMinor: '0'` and no published customer debit, the
+   headline is still **Transfer amount**.
+
+**Evidence — both cases, real PostgreSQL and real Chromium.**
+`test/b11-wallet-to-bank-investigation.integration.spec.ts` reads two Wallet → Bank transfers of
+₦2,500.00 through the real History SQL and feeds the resulting rows to the same `walletToBankAmount`
+the screen uses, then repeats it as clicks:
+
+| Case | Records | Drawer |
+| --- | --- | --- |
+| No recorded debit (the state a deployed process produces) | `feeMinor` null, `totalDebitMinor` null | "Transfer amount ₦2,500.00" + the not-established note; the technical rows read "Service fee — Not recorded" and "Tax — Not recorded", and there is no customer-debit row at all |
+| Authoritative debit with charges | binding: 250000 + 5000 + 375 = 255375 | "Total debited ₦2,553.75" with "Transfer amount ₦2,500.00 · ₦53.75 fees and tax"; technical rows show 5000, 375 and 255375 |
+
+The priced binding is **fixture setup, not an operator action and not a production pricing run**: no
+approved fee rule exists in this tree, so the row is inserted directly under
+`banking_operation_fee_bindings`'s own CHECK constraints (arithmetic, snapshot shape, immutability,
+`TEST_POLICY` provenance) and every value the browser asserts is read back through History's real
+projection rather than asserted from the insert.
+
+Both transfers stay **Reserved**. Nothing here claims a settled or provider-confirmed Wallet → Bank;
+that remains §7's open item, and `BANKING_ENABLED` stays false throughout.
+
+The journal return link, the `institution.attribution.view` withdrawal and the `transaction.view`
+revocation are all still asserted in the same run — the wording change moved no access rule.
+

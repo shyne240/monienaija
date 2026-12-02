@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-require-imports */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-require-imports */
 /**
  * Arena 3 / B11 — the Wallet → Bank investigation workflow, and the defect it uncovers.
  *
@@ -92,6 +92,7 @@ import {
   resolveTransactionHistoryLink,
   transactionHistoryLink,
 } from '../apps/admin-web/src/screens/authenticated/transaction-history-link';
+import { walletToBankAmount } from '../apps/admin-web/src/screens/authenticated/wallet-to-bank-presentation';
 import { GovernedFinancialFixture } from './support/governed-financial-fixture';
 import {
   createIntegrationDataSourceFromScratch,
@@ -151,6 +152,19 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
     withdrawalJournalId: string | null;
     dispatchIntentRows: number;
     commissionRows: number;
+  };
+
+  /**
+   * The same journey, but with a priced fee binding behind it: the case where "Total debited" is a
+   * fact the records substantiate rather than the principal wearing a debit's label.
+   */
+  let charged: {
+    commitmentId: string;
+    reference: string;
+    amountMinor: string;
+    serviceFeeMinor: string;
+    taxMinor: string;
+    customerDebitMinor: string;
   };
 
   /** The same shape in a different institution, for the foreign-institution boundary. */
@@ -441,6 +455,47 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
       commissionRows: record.commissionRows,
     };
 
+    // ---- fixture: the same transfer with an authoritative, priced debit ------------------------
+    // The application writes a fee binding only when an approved rule resolves
+    // (`BankingFeeBindingService`). No such rule exists in this tree, so the binding is written here,
+    // under the table's own constraints — beneficiary + service fee + tax = customer debit, immutable
+    // afterwards — and every value the browser asserts is then read back through History's real SQL.
+    // This is fixture setup, not an operator action, and it is reported as such.
+    const chargedExecuted = await executeWalletToBank(operatorInstitutionId, '250000');
+    const chargedRecord = await readCommitment(chargedExecuted.result.commitment.id);
+    const serviceFeeMinor = '5000';
+    const taxMinor = '375'; // 7.5% of the service fee
+    const customerDebitMinor = (
+      BigInt(chargedRecord.amount_minor) +
+      BigInt(serviceFeeMinor) +
+      BigInt(taxMinor)
+    ).toString();
+    await db.query(
+      `INSERT INTO banking_operation_fee_bindings
+         (external_operation_id, institution_id, wallet_id, currency, beneficiary_amount_minor,
+          customer_debit_minor, service_fee_minor, tax_minor, settlement_amount_minor,
+          rule_snapshot, pricing_source)
+       VALUES ($1,$2,$3,'NGN',$4,$5,$6,$7,$4,$8::jsonb,'TEST_POLICY')`,
+      [
+        chargedRecord.external_operation_id,
+        operatorInstitutionId,
+        chargedRecord.wallet_account_id,
+        chargedRecord.amount_minor,
+        customerDebitMinor,
+        serviceFeeMinor,
+        taxMinor,
+        JSON.stringify({ flatFeeMinor: 5000, percentageBps: 0, vatBps: 750 }),
+      ],
+    );
+    charged = {
+      commitmentId: chargedExecuted.result.commitment.id,
+      reference: chargedExecuted.result.operationReference ?? chargedExecuted.result.commitment.id,
+      amountMinor: chargedRecord.amount_minor,
+      serviceFeeMinor,
+      taxMinor,
+      customerDebitMinor,
+    };
+
     // ---- fixture: the foreign-institution case -------------------------------------------------
     // A Wallet → Bank that belongs to a different institution's agent. It is deliberately never
     // exposed to the operator session.
@@ -540,6 +595,89 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
       operationsRoleWithoutAttributionView: 404,
       attributionGate:
         'History exposes every row to a principal holding institution.attribution.view, and only institution-attributed rows otherwise. Because Wallet to Bank rows have institution_id NULL, they are visible only to platform-wide finance roles.',
+    };
+  }, 60_000);
+
+  /**
+   * The amount rule, proved against real History rows rather than a hand-written object.
+   *
+   * Two Wallet → Bank transfers of exactly ₦2,500.00 are read here. One has no fee binding at all,
+   * because nothing in this tree prices one; the other has a priced binding whose customer debit is
+   * ₦2,553.75. The same pure function the screen uses is fed each projected row, so the labels the
+   * browser then shows are fixed by SQL output, not by the test author's intent.
+   *
+   * The defect this replaces: the drawer printed the reserved principal as "Total debited", which
+   * told staff the customer had paid ₦2,500.00 when the only recorded fact was that ₦2,500.00 had
+   * been reserved and no debit existed.
+   */
+  it('labels the amount by what the fee records substantiate, and keeps absent fees distinct from zero', async () => {
+    const read = async (id: string) =>
+      (
+        await request(app.getHttpServer())
+          .get(`${HISTORY}/WALLET_TO_BANK/${id}`)
+          .set(auth(sessions.FINANCE_AUDITOR))
+          .expect(200)
+      ).body;
+
+    const without = await read(pending.commitmentId);
+    const withFees = await read(charged.commitmentId);
+
+    // What History publishes, straight from the rows.
+    expect(without.feeMinor ?? null).toBeNull();
+    expect(without.investigation.totalDebitMinor ?? null).toBeNull();
+    expect(withFees.amountMinor).toBe(charged.amountMinor);
+    expect(withFees.feeMinor).toBe(charged.serviceFeeMinor);
+    expect(withFees.vatMinor).toBe(charged.taxMinor);
+    expect(withFees.investigation.totalDebitMinor).toBe(charged.customerDebitMinor);
+
+    const noDebit = walletToBankAmount(without);
+    const substantiated = walletToBankAmount(withFees);
+
+    // No recorded debit: the principal is a transfer amount, and the drawer says so out loud.
+    expect(noDebit.kind).toBe('TRANSFER_AMOUNT');
+    expect(noDebit.label).toBe('Transfer amount');
+    expect(noDebit.minor).toBe(charged.amountMinor);
+    expect(noDebit.fee).toEqual({ state: 'MISSING' });
+    expect(noDebit.note).toContain('not established');
+
+    // A recorded debit including charges: now, and only now, "Total debited" is true.
+    expect(substantiated.kind).toBe('TOTAL_DEBITED');
+    expect(substantiated.label).toBe('Total debited');
+    expect(substantiated.minor).toBe('255375');
+    expect(substantiated.chargesMinor).toBe('5375');
+    expect(substantiated.fee).toEqual({ state: 'RECORDED', minor: '5000' });
+
+    // An explicit zero fee is a price, not an absence, and it still does not create a debit.
+    const zeroFee = walletToBankAmount({
+      ...withFees,
+      feeMinor: '0',
+      vatMinor: '0',
+      investigation: { ...withFees.investigation, totalDebitMinor: null },
+    });
+    expect(zeroFee.fee).toEqual({ state: 'RECORDED', minor: '0' });
+    expect(zeroFee.kind).toBe('TRANSFER_AMOUNT');
+    expect(zeroFee.note).toContain('A fee is recorded');
+
+    evidence.amountSubstantiation = {
+      reservedWithoutFeeBinding: {
+        commitment: pending.commitmentId,
+        feeMinor: without.feeMinor ?? null,
+        totalDebitMinor: without.investigation.totalDebitMinor ?? null,
+        label: noDebit.label,
+        shownMinor: noDebit.minor,
+        note: noDebit.note,
+      },
+      reservedWithPricedBinding: {
+        commitment: charged.commitmentId,
+        beneficiaryAmountMinor: charged.amountMinor,
+        serviceFeeMinor: charged.serviceFeeMinor,
+        taxMinor: charged.taxMinor,
+        customerDebitMinor: charged.customerDebitMinor,
+        label: substantiated.label,
+        shownMinor: substantiated.minor,
+        chargesMinor: substantiated.chargesMinor,
+      },
+      rule: 'The headline is "Total debited" only when History publishes the binding\'s customer_debit_minor. Otherwise it is "Transfer amount", with a line stating that the debit is not established. An absent fee renders as "Not recorded"; a recorded zero renders as "0"; neither is treated as a debit.',
     };
   }, 60_000);
 
@@ -837,8 +975,26 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
     let dialog = operator.getByRole('dialog');
     // The drawer leads with the transfer type, the amount and a plain-language status.
     await dialog.getByRole('heading', { name: 'Wallet to Bank', exact: true }).waitFor();
-    await dialog.getByText('Total debited', { exact: true }).waitFor();
-    await dialog.getByText('₦2,500.00', { exact: true }).waitFor();
+    // No fee binding exists for this transfer — nothing in this tree prices one — so the drawer must
+    // not call the reserved principal a debit. The headline is the transfer amount, and a line under
+    // it states that the amount debited is not established.
+    await dialog
+      .getByTestId('wallet-to-bank-amount-label')
+      .getByText('Transfer amount', { exact: true })
+      .waitFor();
+    await dialog
+      .getByTestId('wallet-to-bank-amount')
+      .getByText('₦2,500.00', { exact: true })
+      .waitFor();
+    expect(await dialog.getByText('Total debited', { exact: true }).count()).toBe(0);
+    await dialog
+      .getByTestId('wallet-to-bank-amount-note')
+      .getByText('No fee, tax or debit is recorded for this transfer', { exact: false })
+      .waitFor();
+    await dialog
+      .getByTestId('wallet-to-bank-amount-note')
+      .getByText('This is the transfer amount only.', { exact: false })
+      .waitFor();
     const statusLine = dialog.getByTestId('wallet-to-bank-status');
     await statusLine.getByText('Reserved', { exact: true }).waitFor();
     await statusLine
@@ -862,12 +1018,93 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
     await technical.locator('summary').click();
     await technical.getByText('RESERVED', { exact: true }).waitFor();
     await technical.getByText(pending.commitmentId, { exact: true }).first().waitFor();
+    /**
+     * The value of a technical row, found by its label. `dt`/`dd` pairs sit in one `div`, so the
+     * label locates the pair and the `dd` gives the value.
+     */
+    const technicalValue = async (label: string) =>
+      (
+        await technical
+          .locator('div')
+          .filter({ has: operator.getByText(label, { exact: true }) })
+          .first()
+          .locator('dd')
+          .innerText()
+      ).trim();
+    // An absent fee is "Not recorded", never "0": the drawer does not quietly price this transfer.
+    expect(await technicalValue('Service fee (minor units)')).toBe('Not recorded');
+    expect(await technicalValue('Tax (minor units)')).toBe('Not recorded');
+    expect(await technical.getByText('Customer debit (minor units)', { exact: true }).count()).toBe(
+      0,
+    );
     await technical.locator('summary').click();
     browserChecks.push(
-      'FINANCE_AUDITOR: detail opens on "Wallet to Bank", "Total debited" ₦2,500.00 and the plain-language status "Reserved — funds are reserved and the bank transfer is awaiting confirmation."; the exact reference stays visible for support while the RESERVED code sits behind "Technical details"',
+      'FINANCE_AUDITOR: detail opens on "Wallet to Bank" with the headline "Transfer amount" ₦2,500.00 and the line "No fee, tax or debit is recorded for this transfer, so the amount the customer was debited is not established. This is the transfer amount only." — the reserved principal is never labelled "Total debited"; the plain-language status reads "Reserved — funds are reserved and the bank transfer is awaiting confirmation."; the exact reference stays visible for support while the RESERVED code sits behind "Technical details", where the service fee and tax read "Not recorded" and no customer debit row exists',
     );
 
-    // ========================================================= 3. follow the journal link
+    // ========================================================= 3. the same journey, priced debit
+    // The other half of the rule. Here a priced fee binding exists, so History publishes the customer
+    // debit and the drawer may — and does — call it "Total debited", with the transfer amount and the
+    // charges it is made of spelled out underneath.
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await dialog.waitFor({ state: 'hidden' });
+    await filterToReference(operator, charged.reference);
+    const chargedRow = rowFor(operator, charged.reference);
+    expect(await chargedRow.count()).toBe(1);
+    await chargedRow.getByText('Wallet to Bank', { exact: true }).waitFor();
+    await chargedRow.getByRole('link', { name: 'View details' }).click();
+    dialog = operator.getByRole('dialog');
+    await dialog.getByRole('heading', { name: 'Wallet to Bank', exact: true }).waitFor();
+    await dialog
+      .getByTestId('wallet-to-bank-amount-label')
+      .getByText('Total debited', { exact: true })
+      .waitFor();
+    await dialog
+      .getByTestId('wallet-to-bank-amount')
+      .getByText('₦2,553.75', { exact: true })
+      .waitFor();
+    // The headline is made of facts, not a bare number: principal plus the charges that bring the
+    // debit to ₦2,553.75.
+    await dialog
+      .getByTestId('wallet-to-bank-breakdown')
+      .getByText('Transfer amount ₦2,500.00 · ₦53.75 fees and tax', { exact: true })
+      .waitFor();
+    await dialog
+      .getByTestId('wallet-to-bank-status')
+      .getByText('Reserved', { exact: true })
+      .waitFor();
+    const chargedTechnical = dialog.getByTestId('wallet-to-bank-technical');
+    await chargedTechnical.getByText('Technical details', { exact: true }).waitFor();
+    await shot(operator, '03-detail-total-debited-with-charges');
+    await chargedTechnical.locator('summary').click();
+    const chargedValue = async (label: string) =>
+      (
+        await chargedTechnical
+          .locator('div')
+          .filter({ has: operator.getByText(label, { exact: true }) })
+          .first()
+          .locator('dd')
+          .innerText()
+      ).trim();
+    expect(await chargedValue('Transfer amount (minor units)')).toBe('250000');
+    expect(await chargedValue('Service fee (minor units)')).toBe('5000');
+    expect(await chargedValue('Tax (minor units)')).toBe('375');
+    expect(await chargedValue('Customer debit (minor units)')).toBe('255375');
+    await chargedTechnical.locator('summary').click();
+    browserChecks.push(
+      'FINANCE_AUDITOR: on a second Wallet to Bank whose fee binding records customer debit 255375, the drawer says "Total debited" ₦2,553.75 with "Transfer amount ₦2,500.00 · ₦53.75 fees and tax" beneath it, and the technical rows show service fee 5000, tax 375 and customer debit 255375 — the same transfer is still Reserved, not settled',
+    );
+
+    // Back to the transfer this journey started with, so the journal step below follows the same
+    // record the operator found from the menu.
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await dialog.waitFor({ state: 'hidden' });
+    await filterToReference(operator, pending.reference);
+    await rowFor(operator, pending.reference).getByRole('link', { name: 'View details' }).click();
+    dialog = operator.getByRole('dialog');
+    await dialog.getByRole('heading', { name: 'Wallet to Bank', exact: true }).waitFor();
+
+    // ========================================================= 4. follow the journal link
     const journalRow = dialog.getByTestId('wallet-to-bank-journal').first();
     await journalRow.getByText('Reservation journal', { exact: true }).waitFor();
     await journalRow.getByRole('button', { name: 'Open journal' }).waitFor();
@@ -904,7 +1141,7 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
     await backLink.click();
     dialog = operator.getByRole('dialog');
     await dialog.getByRole('heading', { name: 'Wallet to Bank', exact: true }).waitFor();
-    await dialog.getByText('Total debited', { exact: true }).waitFor();
+    await dialog.getByText('Transfer amount', { exact: true }).waitFor();
     await dialog.getByText('₦2,500.00', { exact: true }).waitFor();
     expect(operator.url()).toBe(
       `${origin}/#transaction-history/WALLET_TO_BANK/${pending.commitmentId}`,
@@ -914,11 +1151,11 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
       'FINANCE_AUDITOR: the journal link returned to the same WALLET_TO_BANK record (same UUID and reference)',
     );
 
-    // ========================================================= 4. verify after reload
+    // ========================================================= 5. verify after reload
     await operator.reload();
     dialog = operator.getByRole('dialog');
     await dialog.getByRole('heading', { name: 'Wallet to Bank', exact: true }).waitFor();
-    await dialog.getByText('Total debited', { exact: true }).waitFor();
+    await dialog.getByText('Transfer amount', { exact: true }).waitFor();
     await dialog.getByText('₦2,500.00', { exact: true }).waitFor();
     await dialog
       .getByTestId('wallet-to-bank-status')
@@ -935,12 +1172,12 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
       'FINANCE_AUDITOR: reload of the saved URL restores the same record, status and amount',
     );
 
-    // ========================================================= 5. a second entitled session
+    // ========================================================= 6. a second entitled session
     const second = await staff('FINANCE_AUDITOR');
     await second.goto(`${origin}/#transaction-history/WALLET_TO_BANK/${pending.commitmentId}`);
     const secondDialog = second.getByRole('dialog');
     await secondDialog.getByRole('heading', { name: 'Wallet to Bank', exact: true }).waitFor();
-    await secondDialog.getByText('Total debited', { exact: true }).waitFor();
+    await secondDialog.getByText('Transfer amount', { exact: true }).waitFor();
     await secondDialog.getByText('₦2,500.00', { exact: true }).waitFor();
     await shot(second, '07-second-entitled-session');
     // …and it can reach the journal too: the second session is not a screenshot of the first.
@@ -955,7 +1192,7 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
       'FINANCE_AUDITOR in an independent browser (own login, own session): same record, status, amount and journal',
     );
 
-    // ========================================================= 6. attribution withdrawn
+    // ========================================================= 7. attribution withdrawn
     // Same account, one function withdrawn, fresh sign-in: the record becomes unreachable in the
     // browser exactly as it does over HTTP.
     const attributionGrant = await db.query<Array<Record<string, unknown>>>(
@@ -984,7 +1221,7 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
     );
     await restoreRoleFunctions(attributionGrant);
 
-    // ========================================================= 7. revoked transaction.view
+    // ========================================================= 8. revoked transaction.view
     // The lever that removes the capability outright. Removing transaction.view from
     // FINANCE_AUDITOR and signing in again must remove the destination and the saved URL — with the
     // same plain-language feedback a missing record gets.
@@ -1069,6 +1306,7 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
           },
           pendingState: evidence.pendingState,
           operatorRead: evidence.operatorRead,
+          amountSubstantiation: evidence.amountSubstantiation,
           returnLink: evidence.returnLink,
           defect: {
             summary:
@@ -1082,6 +1320,7 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
           sourceSha256,
           remainingCoverage: [
             'Wallet to Bank return link restored in this slice: financial_commitments branch in FinanceOperationsService.sourceFor() plus a WALLET_TO_BANK case in transaction-history-link.ts.',
+            'Amount labelling: "Total debited" is now used only where a fee binding publishes customer_debit_minor. A transfer with no binding is shown as "Transfer amount" with an explicit note that the debit is not established. The priced binding in this suite is fixture data written directly to banking_operation_fee_bindings under its own constraints, because no approved fee rule exists in this tree — it is not the output of a production pricing run.',
             'Posted / SETTLED Wallet to Bank in the browser: the state is unreachable from a deployed process (the exported status verifier is only bound to the Unavailable implementation). Covered here only over HTTP, through the lifecycle harness.',
             'Provider-confirmed outcome (provider reference / provider state) for Wallet to Bank.',
             'Wallet to Bank across the remaining transaction types and the operator export path. Exports are out of this slice.',

@@ -6,7 +6,7 @@ import { useAuthStore } from '../../store/auth-store';
 import { formatFinancialAmount } from '../../utils/financial-display';
 import {
   hasHumanReadableReference,
-  totalDebitedMinor,
+  walletToBankAmount,
   walletToBankStatusCopy,
   walletToBankTechnicalRows,
 } from './wallet-to-bank-presentation';
@@ -585,7 +585,9 @@ function WalletToBankDetail({
   onOpenJournal?: (journalId: string) => void;
 }) {
   const status = walletToBankStatusCopy(detail.status);
-  const total = totalDebitedMinor(detail);
+  // The headline is a debit only when the records substantiate one; otherwise it is the transfer
+  // amount, said plainly. See walletToBankAmount() for the rule.
+  const amount = walletToBankAmount(detail);
   const humanReadable = hasHumanReadableReference(detail.reference);
   const journals = (detail.journals ?? []).filter((id): id is string => !!id);
   const technical = walletToBankTechnicalRows(detail);
@@ -595,16 +597,33 @@ function WalletToBankDetail({
         <h3 className="th-w2b-type" data-testid="wallet-to-bank-type">
           {types.WALLET_TO_BANK}
         </h3>
-        {total != null && (
+        {amount.minor != null && (
           <p className="th-w2b-total">
-            <span className="th-w2b-total-label">Total debited</span>
-            <strong data-testid="wallet-to-bank-total">
-              {formatFinancialAmount(total, detail.currency)}
+            <span className="th-w2b-total-label" data-testid="wallet-to-bank-amount-label">
+              {amount.label}
+            </span>
+            <strong data-testid="wallet-to-bank-amount">
+              {formatFinancialAmount(amount.minor, detail.currency)}
             </strong>
           </p>
         )}
+        {amount.kind === 'TOTAL_DEBITED' && amount.transferAmountMinor != null && (
+          <p className="th-muted th-w2b-breakdown" data-testid="wallet-to-bank-breakdown">
+            Transfer amount {formatFinancialAmount(amount.transferAmountMinor, detail.currency)}
+            {amount.chargesMinor != null &&
+              !/^0+$/.test(amount.chargesMinor) &&
+              ` · ${formatFinancialAmount(amount.chargesMinor, detail.currency)} fees and tax`}
+          </p>
+        )}
+        {amount.kind === 'TRANSFER_AMOUNT' && amount.note && (
+          <p className="th-muted th-w2b-breakdown" data-testid="wallet-to-bank-amount-note">
+            {amount.note}
+          </p>
+        )}
         <p className="th-w2b-status" data-testid="wallet-to-bank-status">
-          <span className={`th-status th-status--${detail.status.toLowerCase()}`}>{status.label}</span>{' '}
+          <span className={`th-status th-status--${detail.status.toLowerCase()}`}>
+            {status.label}
+          </span>{' '}
           <span>{status.explanation}</span>
         </p>
         <p className="th-muted th-w2b-when">
@@ -619,9 +638,9 @@ function WalletToBankDetail({
         </p>
         {!humanReadable && (
           <p className="th-muted" data-testid="wallet-to-bank-reference-note">
-            No human-readable reference was issued for this transfer, so the exact system reference is
-            shown. Give this value to support, or paste it into “Exact reference” to find this record
-            again.
+            No human-readable reference was issued for this transfer, so the exact system reference
+            is shown. Give this value to support, or paste it into “Exact reference” to find this
+            record again.
           </p>
         )}
       </section>
@@ -656,8 +675,9 @@ function WalletToBankDetail({
         <p>Ledger information requires ledger.view.</p>
       )}
       <p className="th-muted">
-        A recorded lifecycle state is not proof of external settlement. Reserving funds does not mean
-        the bank transfer completed. Transfer codes and security credentials are never displayed.
+        A recorded lifecycle state is not proof of external settlement. Reserving funds does not
+        mean the bank transfer completed. Transfer codes and security credentials are never
+        displayed.
       </p>
     </>
   );
