@@ -193,6 +193,22 @@ async function main() {
           `${key}: card must say staff have made no explicit assignment`,
         );
       }
+      // Staff must be able to tell whether this record needs them to do anything.
+      if (code) {
+        assert(
+          /no action needed/i.test(entry.first.cardText),
+          `${key}: card must tell staff no action is needed, saw "${entry.first.cardText}"`,
+        );
+        assert(
+          !/action needed:/i.test(entry.first.cardText),
+          `${key}: card must not ask for action while a class is in force`,
+        );
+      } else {
+        assert(
+          /action needed/i.test(entry.first.cardText),
+          `${key}: card must ask for action when no class is in force`,
+        );
+      }
       // Reopening must not change the answer.
       assert(
         entry.reopened.cardHeadline === entry.first.cardHeadline,

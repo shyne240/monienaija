@@ -1,8 +1,8 @@
 # Arena 1 — Customer class labels: replay notes
 
 Task: make the Customer 360 "Class of service" card and the registration review agree about
-the same customer's class, and say where the class comes from. Code stays in GitHub; this Drive
-folder holds sanitized screenshots and these notes only.
+the same customer's class, say where the class comes from, and tell staff whether any action
+is needed. Code stays in GitHub; this Drive folder holds sanitized screenshots and these notes only.
 
 ## Reproducing the reported contradiction (before the fix)
 
@@ -20,6 +20,8 @@ Before: the card said `Unresolved class` while the review said
   `Currently: Standard (STANDARD) — tier default`.
 - A second line states **who** put it in force, e.g. "Applied automatically from the approved
   tier default. Staff have made no explicit assignment for this customer."
+- A third line answers whether the operator must do anything: `No action needed: ...` when a
+  class is in force, `Action needed: assign a class ...` only when nothing resolves.
 - `Unresolved class — no class is in force for this customer` appears **only** when nothing
   resolves (no assignment and no applicable approved tier default).
 - The target-class selector placeholder reads `No class selected for reassignment`, so the
@@ -67,12 +69,12 @@ Staff switched PREMIUM -> BUSINESS on the card itself.
 - Each record was opened, read, closed, and **opened again** to confirm the two sections
   still agreed.
 - Page errors observed: 0.
-- Recorded at 2026-12-03T10:50:47.068Z.
+- Recorded at 2026-12-03T17:15:18.874Z.
 
 ## Sanitization
 
 - No password, token, session id or email appears in any screenshot or in these notes.
-- Customer records are synthetic (`cls-*`). Phone numbers are shown masked by the product
+- Customer records are synthetic (`cls-*`). Phone numbers are shown masked by the product.
 - KYC and wallet data are synthetic fixture prerequisites, not real people or money.
 
 ## Where the code and full write-up live

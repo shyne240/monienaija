@@ -121,6 +121,9 @@ test('a tier-default class is named as the effective class, not reported as unre
   expect(screen.queryByText(/Unresolved class/)).toBeNull();
   // Both facts: it comes from the tier default, and nobody assigned it explicitly.
   expect(screen.getByText(/Staff have made no explicit assignment/)).toBeTruthy();
+  // The operator must be able to tell that nothing is expected of them here.
+  expect(screen.getByText(/^No action needed:/)).toBeTruthy();
+  expect(screen.queryByText(/^Action needed:/)).toBeNull();
   expect(screen.getByRole('option', { name: 'No class selected for reassignment' })).toBeTruthy();
 });
 
@@ -145,6 +148,7 @@ test('an explicit staff assignment is attributed to staff, not to the tier defau
   expect(await screen.findByText('Currently: Premium (PREMIUM) — staff switch')).toBeTruthy();
   expect(screen.getByText('Assigned to this customer by staff.')).toBeTruthy();
   expect(screen.queryByText(/no explicit assignment/)).toBeNull();
+  expect(screen.getByText(/^No action needed:/)).toBeTruthy();
 });
 
 test('"Unresolved class" is kept for the customer with no class in force at all', async () => {
@@ -156,6 +160,9 @@ test('"Unresolved class" is kept for the customer with no class in force at all'
     await screen.findByText('Unresolved class — no class is in force for this customer'),
   ).toBeTruthy();
   expect(screen.queryByText(/Staff have made no explicit assignment/)).toBeNull();
+  // This is the one state where the operator is being asked to act.
+  expect(screen.getByText(/^Action needed: assign a class/)).toBeTruthy();
+  expect(screen.queryByText(/^No action needed:/)).toBeNull();
 });
 
 test('a successful switch tells the workspace to reload the panels that resolve the class', async () => {

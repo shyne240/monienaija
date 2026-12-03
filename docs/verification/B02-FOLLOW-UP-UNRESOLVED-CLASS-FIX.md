@@ -58,7 +58,13 @@ a **separate read** (`resolveEffectiveInManager`), and `resolveOuter` is unchang
    - `Unresolved class` is kept **only** for the genuine case, worded
      `Unresolved class — no class is in force for this customer`;
    - the control's placeholder is now `No class selected for reassignment`, so the selector speaks
-     about the control rather than about the customer.
+     about the control rather than about the customer;
+   - a final sentence answers the operator's real question — **whether any action is needed**:
+     "No action needed: the tier default applies automatically, and it is what activation will
+     commit. Reassign the class only if this customer needs a different one." when the class comes
+     from the tier default; "No action needed: this class was chosen deliberately and is in force."
+     for an explicit assignment; and "Action needed: assign a class before this customer can
+     transact under a configured class." only for the genuinely unresolved state.
 4. **Refresh coupling.** Verification found a live second route to the same contradiction: a staff
    switch made on the card updated the card while the registration review kept the previous class
    until the page was left and re-entered. The panel now reports an accepted change upwards
@@ -92,22 +98,24 @@ Before (base source, `pre-fix-repro.json`):
 
 After (`result.json`, each record reopened and re-read):
 
-| Subject | Card | Review |
-| --- | --- | --- |
-| tier default | `Currently: Standard (STANDARD) — tier default` | `STANDARD — Standard (TIER_DEFAULT) · Eligible for verified tier` |
-| explicit | `Currently: Premium (PREMIUM) — staff switch` | `PREMIUM — Premium (SWITCH) · Not eligible for verified tier` |
-| none | `Unresolved class — no class is in force for this customer` | `No class assigned` |
+| Subject | Card | Review | Action guidance on the card |
+| --- | --- | --- | --- |
+| tier default | `Currently: Standard (STANDARD) — tier default` | `STANDARD — Standard (TIER_DEFAULT) · Eligible for verified tier` | `No action needed` — tier default applies automatically |
+| explicit | `Currently: Premium (PREMIUM) — staff switch` | `PREMIUM — Premium (SWITCH) · Not eligible for verified tier` | `No action needed` — chosen deliberately |
+| none | `Unresolved class — no class is in force for this customer` | `No class assigned` | `Action needed: assign a class` |
 
 Reopen agreement: every subject returned byte-identical text on the second visit. Zero page errors.
+The browser check also asserts the action guidance, so a card that names a class yet implies action
+is needed (or vice versa) fails the run.
 An in-place switch from `PREMIUM` to `BUSINESS` moved **both** sections together
 (`... — staff switch` ↔ `BUSINESS — Business (SWITCH)`), which is the regression that step 4 fixes.
 
 ### Test runs
 
-- Admin Web unit suite: **120 suites passed, 1 skipped; 1271 tests passed, 7 skipped** — includes
-  5 new tests in `apps/admin-web/__tests__/customer-class-assignment.test.tsx` (tier default named
-  and attributed, explicit assignment attributed to staff, unresolved kept for the genuine case,
-  switch triggers reload, refusal does not).
+- Admin Web unit suite: **121 suites passed, 1 skipped; 1273 tests passed, 7 skipped** — includes
+  8 tests in `apps/admin-web/__tests__/customer-class-assignment.test.tsx` (tier default named and
+  attributed, explicit assignment attributed to staff, unresolved kept for the genuine case, the
+  action guidance per state, switch triggers reload, refusal does not).
 - Backend unit suite: **326 suites, 3811 tests passed**.
 - PostgreSQL integration: `customer-class-http` **3/3** (new test asserts the `/class` answer and
   the review's `defaults.customerClass` agree for the same customer, and that `null` is returned

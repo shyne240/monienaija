@@ -52,6 +52,21 @@ function fromTierDefault(effective: Effective): boolean {
 }
 
 /**
+ * The operator's actual question after reading the headline: does this record need me to do
+ * anything? Answered as its own sentence, because "Standard (tier default)" alone does not tell a
+ * new operator whether the absence of a staff assignment is a gap or intended behaviour.
+ */
+function actionNote(effective: Effective | null): string {
+  if (!effective) {
+    return 'Action needed: assign a class before this customer can transact under a configured class.';
+  }
+  if (fromTierDefault(effective)) {
+    return 'No action needed: the tier default applies automatically, and it is what activation will commit. Reassign the class only if this customer needs a different one.';
+  }
+  return 'No action needed: this class was chosen deliberately and is in force.';
+}
+
+/**
  * One sentence stating who put this class in force. It never claims a staff decision the server
  * did not report, and it never describes the customer's class as missing when it is not.
  */
@@ -181,6 +196,7 @@ export const CustomerClassAssignmentPanel: React.FC<{
               : 'Unresolved class — no class is in force for this customer'}
           </p>
           {effective && <p className="cm-muted">{provenanceNote(effective)}</p>}
+          <p className="cm-muted">{actionNote(effective)}</p>
           {canManage && (
             <form onSubmit={submit}>
               <label>

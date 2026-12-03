@@ -2,7 +2,7 @@
   "task": "Customer class labels — fixture for Customer 360 card vs registration review",
   "database": "monienaija_class_disposable",
   "api": "http://127.0.0.1:4800",
-  "preparedAt": "2026-12-03T10:50:12.804Z",
+  "preparedAt": "2026-12-03T17:14:46.093Z",
   "customers": {
     "tierDefault": {
       "id": "3f5aa397-1d2c-49c8-b62e-e73afa470773",
@@ -56,16 +56,16 @@
       "liveAssignment": {
         "source": "SWITCH",
         "code": "PREMIUM",
-        "version": 10
+        "version": 12
       },
       "panelClass": {
         "classCode": "PREMIUM",
-        "assignmentId": "7bf572de-a26f-4ecf-a3a9-0efa6f88cbde",
+        "assignmentId": "241e1a7a-0711-4fb4-8471-e4ec63fcea23",
         "classId": "4539e537-5da6-4983-a3ba-442a7a5648fb",
         "className": "Premium",
-        "effectiveFrom": "2026-12-03T10:50:12.848Z",
+        "effectiveFrom": "2026-12-03T17:14:46.134Z",
         "effectiveTo": null,
-        "version": 10,
+        "version": 12,
         "classVersion": 1,
         "source": "SWITCH",
         "resolution": "ASSIGNMENT",
@@ -76,7 +76,7 @@
         "classCode": "PREMIUM",
         "className": "Premium",
         "source": "SWITCH",
-        "effectiveFrom": "2026-12-03T10:50:12.848Z"
+        "effectiveFrom": "2026-12-03T17:14:46.134Z"
       },
       "expected": {
         "classCode": "PREMIUM",
