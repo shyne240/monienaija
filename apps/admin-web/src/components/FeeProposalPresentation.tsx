@@ -1,20 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { ApiClient } from '../services/api-client';
 import { RULE_ID } from '../screens/authenticated/commercial-registry-contract';
+import type { CommissionNames } from '../screens/authenticated/commission-operator-form';
 import type { FeeNames } from './FeeTerms';
 
 interface Presentation {
   approvalId: string;
   version: number;
-  names: FeeNames;
+  names: FeeNames & CommissionNames;
   result: 'AVAILABLE' | 'NOT_APPLIED' | 'NOT_RECORDED' | 'RESTRICTED';
   ruleId?: string;
 }
-/** A fee-domain decoration of the visible checker record; never used as the execute payload. */
+/** A read-only domain decoration of the visible checker record; never used as the execute payload. */
 export function FeeProposalPresentation({
   item,
+  kind = 'fee',
   children,
 }: {
+  kind?: 'fee' | 'commission';
   item: { id: string; version: number; status: string };
   children: (data?: Presentation, message?: string) => React.ReactElement;
 }) {
@@ -22,7 +25,7 @@ export function FeeProposalPresentation({
   useEffect(() => {
     let current = true;
     ApiClient.get<Presentation>(
-      `/internal/fee-rules/changes/${encodeURIComponent(item.id)}/presentation`,
+      `/internal/${kind}-rules/changes/${encodeURIComponent(item.id)}/presentation`,
     )
       .then((data) => {
         if (
@@ -43,14 +46,14 @@ export function FeeProposalPresentation({
     return () => {
       current = false;
     };
-  }, [item]);
+  }, [item, kind]);
   const match = state?.item === item ? state : undefined;
   return children(
     match?.data,
     match?.failed
-      ? 'These fee details are unavailable with your current access, or the proposal changed. Refresh to check again.'
+      ? `These ${kind} details are unavailable with your current access, or the proposal changed. Refresh to check again.`
       : !match
-        ? 'Reading fee details…'
+        ? `Reading ${kind} details…`
         : undefined,
   );
 }

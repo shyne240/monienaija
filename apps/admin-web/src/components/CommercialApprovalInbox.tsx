@@ -5,6 +5,12 @@ import { Button } from '../design-system/primitives';
 import { AppliedFeeCard, type AppliedFeeItem } from './AppliedFeeCard';
 import { FeeProposalPresentation } from './FeeProposalPresentation';
 import { FeeTerms, feeState, feeRef, isFeeAction, feeActionLabel, type FeeNames } from './FeeTerms';
+import {
+  commissionRef,
+  isCommissionAction,
+  type CommissionNames,
+} from '../screens/authenticated/commission-operator-form';
+import { CommissionTerms, CommissionBoundary } from './CommissionTerms';
 import { RULE_ID } from '../screens/authenticated/commercial-registry-contract';
 
 export interface PrivilegedApprovalItem {
@@ -36,6 +42,7 @@ interface CommercialApprovalInboxProps {
   scopes?: string[];
   /** An authenticated fee bookmark uses this same card/authority, not a second write flow. */
   focusFeeId?: string;
+  focusCommissionId?: string;
 }
 
 interface ExecutionTarget {
@@ -142,7 +149,9 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
   canWrite,
   scopes = [],
   focusFeeId,
+  focusCommissionId,
 }) => {
+  const focusId = focusFeeId ?? focusCommissionId;
   const loadVersion = useRef(0);
   const [applied, setApplied] = useState<{
     id: string;
@@ -164,7 +173,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
 
   const [appliedPage, setAppliedPage] = useState<AppliedFeeItem[]>([]);
   const feeHistory =
-    !focusFeeId &&
+    !focusId &&
     actionFilter.trim() === 'FEE_RULE_CREATE' &&
     statusFilter === 'CONSUMED' &&
     (!resourceFilter.trim() || resourceFilter.trim() === 'FEE_RULE');
@@ -193,12 +202,17 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
         setTotal(page.total);
         return;
       }
-      if (focusFeeId) {
+      if (focusId) {
         const item = await ApiClient.get<PrivilegedApprovalItem>(
-          `/internal/a2/workforce/approvals/${encodeURIComponent(focusFeeId)}`,
+          `/internal/a2/workforce/approvals/${encodeURIComponent(focusId)}`,
         );
-        if (item?.id !== focusFeeId || !isFeeAction(item.actionType))
-          throw new Error('This fee proposal is not available in this session.');
+        if (
+          item?.id !== focusId ||
+          !(focusCommissionId ? isCommissionAction(item.actionType) : isFeeAction(item.actionType))
+        )
+          throw new Error(
+            `This ${focusCommissionId ? 'commission' : 'fee'} proposal is not available in this session.`,
+          );
         if (seq === loadVersion.current) {
           setItems([item]);
           setTotal(1);
@@ -234,7 +248,8 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
     actionFilter,
     resourceFilter,
     institutionFilter,
-    focusFeeId,
+    focusId,
+    focusCommissionId,
     offset,
   ]);
 
@@ -259,7 +274,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
         comment: commentById[item.id]?.trim() || undefined,
         expectedVersion: item.version,
       });
-      if (isFeeAction(item.actionType)) {
+      if (isFeeAction(item.actionType) || isCommissionAction(item.actionType)) {
         if (
           result?.approved !== (decision === 'approve') ||
           result.reason !== (decision === 'approve' ? 'APPROVED' : 'REJECTED') ||
@@ -270,7 +285,9 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
             `Decision not confirmed: ${result?.reason ?? 'refresh this proposal before retrying'}`,
           );
         if (decision === 'approve') {
-          setNotice('Approved — not applied. Choose Apply approved fee to save the rule.');
+          setNotice(
+            `Approved — not applied. Choose Apply approved ${isCommissionAction(item.actionType) ? 'commission' : 'fee'} to save the rule.`,
+          );
           setOffset(0);
           setStatusFilter('APPROVED');
           if (statusFilter === 'APPROVED') await loadInbox();
@@ -301,7 +318,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
     setNotice(null);
     try {
       const result = await ApiClient.post<Record<string, unknown>>(target.path, target.body);
-      if (isFeeAction(item.actionType)) {
+      if (isFeeAction(item.actionType) || isCommissionAction(item.actionType)) {
         if (
           !result ||
           typeof result.id !== 'string' ||
@@ -321,7 +338,9 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
           ? item.actionType === 'FEE_RULE_CREATE'
             ? 'Fee rule saved. You can also find this proposal under Applied fee rules.'
             : 'Fee rule change applied.'
-          : `Approved change ${item.id} executed and consumed.`,
+          : isCommissionAction(item.actionType)
+            ? 'Commission rule saved. No payment was initiated.'
+            : `Approved change ${item.id} executed and consumed.`,
       );
       await loadInbox();
     } catch (err) {
@@ -378,7 +397,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
         </Button>
       </div>
 
-      {!focusFeeId && (
+      {!focusId && (
         <div className="fee-history-nav">
           <Button
             size="sm"
@@ -411,7 +430,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
           </small>
         </div>
       )}
-      {!focusFeeId && (
+      {!focusId && (
         <div
           style={{
             display: 'grid',
@@ -480,7 +499,30 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
         <div style={{ color: '#065F46', marginBottom: '12px', fontSize: '13px' }}>{notice}</div>
       )}
 
-      {applied && (
+      {applied && isCommissionAction(applied.action) && (
+        <section className="fee-readback" aria-label="Applied commission receipt">
+          <p className="commercial-kicker">APPLICATION RECEIPT</p>
+          <h3>Configured commission · rule v{String(applied.rule.version)}</h3>
+          <CommissionTerms terms={applied.rule} />
+          <CommissionBoundary />
+          <div className="fee-steps">
+            <a
+              href={commissionRef('rule', String(applied.rule.id))}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open saved commission rule
+            </a>
+            <a href={commissionRef('proposal', applied.id)} target="_blank" rel="noreferrer">
+              Open proposal
+            </a>
+            <Button size="sm" onClick={() => setApplied(null)}>
+              Dismiss receipt
+            </Button>
+          </div>
+        </section>
+      )}
+      {applied && isFeeAction(applied.action) && (
         <section className="fee-readback" aria-label="Applied fee receipt">
           <p className="commercial-kicker">APPLICATION RECEIPT</p>
           <h3>
@@ -530,10 +572,12 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
               (item.approvedBy === currentPrincipalId || scopes.includes('privileged:execute'));
             const requestDetails = item.policy?.requestDetails;
             const create = item.actionType === 'FEE_RULE_CREATE';
+            const commission = isCommissionAction(item.actionType);
+            const commissionCreate = item.actionType === 'COMMISSION_RULE_CREATE';
             // Applied-history rows lead to a fresh, authorized detail read; do not prefetch a list of result IDs.
-            const historySummary = create && item.status === 'CONSUMED' && !focusFeeId;
+            const historySummary = create && item.status === 'CONSUMED' && !focusId;
             const renderCard = (
-              info?: { names: FeeNames; result: string; ruleId?: string },
+              info?: { names: FeeNames & CommissionNames; result: string; ruleId?: string },
               message?: string,
             ) => (
               <div
@@ -559,13 +603,17 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                   <strong>
                     {isFeeAction(item.actionType)
                       ? feeActionLabel(item.actionType)
-                      : `${item.actionType} · ${item.resourceType}${item.resourceId ? ` (${item.resourceId})` : ''}`}
+                      : commission
+                        ? commissionCreate
+                          ? 'Create commission rule'
+                          : 'Change commission rule'
+                        : `${item.actionType} · ${item.resourceType}${item.resourceId ? ` (${item.resourceId})` : ''}`}
                   </strong>
                   <span style={{ fontSize: '12px', fontWeight: 600 }}>
-                    {isFeeAction(item.actionType)
+                    {isFeeAction(item.actionType) || commission
                       ? feeState(item.status)
                       : statusStateLabel(item.status, item.consumedAt)}{' '}
-                    · {isFeeAction(item.actionType) ? 'proposal v' : 'v'}
+                    · {isFeeAction(item.actionType) || commission ? 'proposal v' : 'v'}
                     {item.version}
                   </span>
                 </div>
@@ -588,7 +636,18 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                       Open current fee rule
                     </a>
                   )}
-                {!isFeeAction(item.actionType) &&
+                {commission && requestDetails && (!commissionCreate || info) && (
+                  <CommissionTerms
+                    terms={requestDetails}
+                    names={info?.names}
+                    partial={!commissionCreate}
+                  />
+                )}
+                {commission && !requestDetails && (
+                  <p>Commission terms are unavailable for review in this session.</p>
+                )}
+                {!commission &&
+                  !isFeeAction(item.actionType) &&
                   requestDetails &&
                   Object.keys(requestDetails).length > 0 && (
                     <div
@@ -609,9 +668,36 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                         .join(' · ')}
                     </div>
                   )}
-                {isFeeAction(item.actionType) ? (
+                {commission ? (
                   <>
-                    {!focusFeeId && (
+                    {!focusId && (
+                      <a href={commissionRef('proposal', item.id)} target="_blank" rel="noreferrer">
+                        Open commission proposal
+                      </a>
+                    )}
+                    {commissionCreate &&
+                      item.status === 'CONSUMED' &&
+                      info &&
+                      (info.result === 'AVAILABLE' && info.ruleId ? (
+                        <a href={commissionRef('rule', info.ruleId)}>Open saved commission rule</a>
+                      ) : (
+                        <p>No verified saved-rule link available with your current access.</p>
+                      ))}
+                    {!commissionCreate &&
+                      item.resourceId &&
+                      scopes.includes('commission_rule.view') && (
+                        <a href={commissionRef('rule', item.resourceId)}>
+                          Open current commission rule
+                        </a>
+                      )}
+                    <details className="fee-technical">
+                      <summary>Approval reference</summary>
+                      <code>{item.id}</code>
+                    </details>
+                  </>
+                ) : isFeeAction(item.actionType) ? (
+                  <>
+                    {!focusId && (
                       <a href={feeRef('proposal', item.id)} target="_blank" rel="noreferrer">
                         Open fee proposal
                       </a>
@@ -700,8 +786,8 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                       type="button"
                       disabled={
                         disabled ||
-                        (isFeeAction(item.actionType) && !requestDetails) ||
-                        (create && !info)
+                        ((isFeeAction(item.actionType) || commission) && !requestDetails) ||
+                        ((create || commissionCreate) && !info)
                       }
                       onClick={() => void handleDecision(item, 'approve')}
                     >
@@ -733,14 +819,20 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                   >
                     <Button
                       type="button"
-                      disabled={!canExecuteItem || busyId === item.id || (create && !info)}
+                      disabled={
+                        !canExecuteItem ||
+                        busyId === item.id ||
+                        ((create || commissionCreate) && !info)
+                      }
                       onClick={() => void handleExecute(item)}
                     >
                       {busyId === item.id
                         ? 'Applying…'
                         : isFeeAction(item.actionType)
                           ? 'Apply approved fee'
-                          : 'Execute approved change'}
+                          : commission
+                            ? 'Apply approved commission'
+                            : 'Execute approved change'}
                     </Button>
                     {!canExecuteItem && (
                       <span style={{ fontSize: '12px', opacity: 0.78 }}>
@@ -753,8 +845,12 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                 )}
               </div>
             );
-            return create && requestDetails && !historySummary ? (
-              <FeeProposalPresentation key={item.id} item={item}>
+            return (commissionCreate || create) && requestDetails && !historySummary ? (
+              <FeeProposalPresentation
+                key={item.id}
+                item={item}
+                kind={commission ? 'commission' : 'fee'}
+              >
                 {renderCard}
               </FeeProposalPresentation>
             ) : (
@@ -763,7 +859,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
           })}
         </div>
       )}
-      {!focusFeeId && (offset > 0 || total > 50) && (
+      {!focusId && (offset > 0 || total > 50) && (
         <nav className="fee-history-nav" aria-label="Approval pages">
           <Button
             disabled={loading || offset === 0}

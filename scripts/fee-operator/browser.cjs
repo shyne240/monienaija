@@ -887,14 +887,14 @@ async function main() {
       .click();
     await btn(control.p.getByRole('dialog').last(), 'Propose a governed change').click();
     const commission = control.p.getByRole('form', { name: 'Commission rule modify form' });
-    assert.equal(await field(commission, 'percentageBps').inputValue(), '25');
+    assert.equal(await field(commission, 'percentageBps').inputValue(), '0.25');
     assert.equal(await field(commission, 'priority').inputValue(), '0');
     const [savedCommission] = await rows(
       "select id,version,percentage_bps,priority from commission_rules where product_code='WALLET_TO_CASH' and created_by='demo-seed'",
     );
     assert.equal(savedCommission.percentage_bps, 25);
     assert.equal(savedCommission.priority, 0);
-    report.checks.commission = { ...savedCommission, inputBps: '25', inputPriority: '0' };
+    report.checks.commission = { ...savedCommission, inputPercent: '0.25', inputPriority: '0' };
     fs.writeFileSync(path.join(output, 'walkthrough.json'), JSON.stringify(report, null, 2) + '\n');
     console.log(
       'Passed: named fee terms, independent review/apply, fresh Approvals recovery of two distinct rules, scope revocation, boundaries and edit regressions. Evidence: ' +

@@ -27,6 +27,18 @@ import {
 } from './commercial-authoring-contract';
 import { CommercialAuthoringDrawer } from './CommercialAuthoringDrawer';
 import { CommercialPreviewPanel } from './CommercialPreviewPanel';
+import {
+  CommissionTerms,
+  CommissionBoundary,
+  commissionRate,
+  commissionAmount,
+} from '../../components/CommissionTerms';
+import {
+  commissionLabel,
+  targetText,
+  commissionRef,
+  type CommissionNames,
+} from './commission-operator-form';
 import { FeeClocks, FeeTerms, feeRef } from '../../components/FeeTerms';
 import { feeWallTimeToInstant } from '../../utils/fee-operator-time';
 import './operational-surfaces.css';
@@ -102,13 +114,13 @@ const COLUMNS: Record<CommercialTab, StructuredColumn[]> = {
     { key: 'version', label: 'Version' },
   ],
   commissions: [
-    { key: 'id', label: 'Rule ID' },
-    { key: 'productCode', label: 'Product' },
-    { key: 'recipientType', label: 'Recipient' },
+    { key: 'productName', label: 'Product' },
+    { key: 'recipientType', label: 'Recipient', render: commissionLabel },
     { key: 'targetingScope', label: 'Targeting scope' },
     { key: 'currency', label: 'Currency' },
-    { key: 'calculationModel', label: 'Model' },
-    { key: 'calculationBasis', label: 'Basis' },
+    { key: 'calculationModel', label: 'Model', render: commissionLabel },
+    { key: 'commissionTerms', label: 'Rate / amount' },
+    { key: 'calculationBasis', label: 'Basis', render: commissionLabel },
     { key: 'isActive', label: 'Active' },
     PRIORITY_COLUMN,
     ...WINDOW_COLUMNS,
@@ -455,6 +467,19 @@ const RegistrySection: React.FC<{
           ...row,
           ...(hasWindow && { windowStatus: windowState(row, loadedAt) }),
           ...(scope && { targetingScope: targetingScope(row, scope) }),
+          ...(scope === 'commission' && {
+            productName: (row.names as CommissionNames)?.product ?? row.productCode,
+            targetingScope: targetText(row),
+            commissionTerms:
+              [
+                row.flatCommissionMinor != null
+                  ? commissionAmount(row.flatCommissionMinor, row.currency)
+                  : null,
+                row.percentageBps != null ? commissionRate(row.percentageBps) : null,
+              ]
+                .filter(Boolean)
+                .join(' + ') || 'See details',
+          }),
         } as DataRecord;
       })
       .filter((row) => !windowFilter || row.windowStatus === windowFilter)
@@ -755,7 +780,24 @@ const RegistrySection: React.FC<{
               Registry values for this record. Where shown, targeting scope and effective window
               summarize the returned fields.
             </p>
-            {authoringDomain === 'fees' ? (
+            {authoringDomain === 'commissions' ? (
+              <>
+                <h3>Configured commission · v{String(selected.version)}</h3>
+                <CommissionTerms terms={selected} />
+                <CommissionBoundary />
+                <a
+                  href={commissionRef('rule', String(selected.id))}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open saved commission rule
+                </a>
+                <details>
+                  <summary>Stored rule fields</summary>
+                  <StructuredKeyValueList data={selected} />
+                </details>
+              </>
+            ) : authoringDomain === 'fees' ? (
               <>
                 <p>
                   <a href={feeRef('rule', String(selected.id))} target="_blank" rel="noreferrer">
@@ -810,6 +852,7 @@ const RegistrySection: React.FC<{
           record={authoring.record}
           onClose={() => setAuthoring(null)}
           onRequested={(receipt) => {
+            if (authoringDomain === 'commissions') return; // Keep the maker's verified receipt open.
             if (authoringDomain === 'fees') {
               setLastFeeProposal(receipt.approvalId ?? null);
               return;

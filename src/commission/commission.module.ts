@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthorizationModule } from '../authorization/authorization.module';
 import { OperationsModule } from '../operations/operations.module';
 
+import { CommissionOperatorService } from './commission-operator.service';
 import { CommissionRuleRegistryController } from './commission-rule-registry.controller';
 import { CommissionRuleRegistryService } from './commission-rule-registry.service';
 import { CommissionRuleResolverController } from './commission-rule-resolver.controller';
@@ -37,6 +38,7 @@ import { CommissionRuleDefinition } from './commission-rule.entity';
   ],
   controllers: [CommissionRuleRegistryController, CommissionRuleResolverController],
   providers: [
+    CommissionOperatorService,
     CommissionCalculator,
     CommissionRuleRegistryService,
     CommissionRuleResolverService,

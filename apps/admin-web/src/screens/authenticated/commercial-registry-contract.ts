@@ -220,6 +220,15 @@ export function registryRows(rows: DataRecord[], endpoint: string): DataRecord[]
         );
       });
     }
+    if (endpoint === '/internal/commission-rules' && row.names && typeof row.names === 'object') {
+      const names = row.names as DataRecord;
+      projected.names = Object.fromEntries(
+        ['product', 'agent', 'agentClass', 'aggregator'].map((k) => [
+          k,
+          typeof names[k] === 'string' ? names[k] : null,
+        ]),
+      );
+    }
     result.push(projected);
   }
   return result;

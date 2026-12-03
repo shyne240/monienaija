@@ -6,15 +6,17 @@ if [[ ${FEE_PREVIEW_CONFIRM:-} != synthetic-only || -e .env || $(id -u) == 0 ]];
   echo 'Use a disposable, .env-free checkout as non-root with FEE_PREVIEW_CONFIRM=synthetic-only.' >&2
   exit 1
 fi
-[[ $# == 0 || ( $# == 1 && $1 == --verify ) ]] || { echo 'Usage: preview.sh [--verify]' >&2; exit 2; }
+[[ $# == 0 || ( $# == 1 && ( $1 == --verify || $1 == --verify-commission ) ) ]] || { echo 'Usage: preview.sh [--verify|--verify-commission]' >&2; exit 2; }
 # No inherited app configuration, provider credentials or database URLs. Keep only local tools,
 # optional system Chromium libraries, and the public parameters for this disposable run.
 if [[ ${FEE_CLEAN_SHELL:-} != yes ]]; then
+  default_output=data/validation/fee-operator
+  if [[ ${1:-} == --verify-commission ]]; then default_output=data/validation/commission-operator; fi
   exec env -i HOME="$HOME" PATH="$PATH" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" \
     FEE_CLEAN_SHELL=yes FEE_PREVIEW_CONFIRM=synthetic-only \
     FEE_PG_PORT="${FEE_PG_PORT:-55486}" FEE_API_PORT="${FEE_API_PORT:-4752}" \
     FEE_WEB_PORT="${FEE_WEB_PORT:-4753}" FEE_CHROMIUM_PATH="${FEE_CHROMIUM_PATH:-}" \
-    FEE_EVIDENCE_DIR="${FEE_EVIDENCE_DIR:-data/validation/fee-operator}" \
+    FEE_EVIDENCE_DIR="${FEE_EVIDENCE_DIR:-$default_output}" \
     bash scripts/fee-operator/preview.sh "$@"
 fi
 umask 077
@@ -81,6 +83,8 @@ grep -q B9_SERVER_READY "$scratch/server.log" || { echo 'Preview did not become 
 echo "Synthetic fee console: http://127.0.0.1:$B9_PREVIEW_PORT (Ctrl-C discards this cluster)"
 if [[ ${1:-} == --verify ]]; then
   DB_USER=$MIGRATOR_DB_USER DB_PASSWORD=$MIGRATOR_DB_PASSWORD run scripts/fee-operator/browser.cjs
+elif [[ ${1:-} == --verify-commission ]]; then
+  DB_USER=$MIGRATOR_DB_USER DB_PASSWORD=$MIGRATOR_DB_PASSWORD run scripts/commission-operator/browser.cjs
 else
   wait "$api_pid"
 fi
