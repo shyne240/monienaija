@@ -5,13 +5,19 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { chromium } = require('playwright');
 const { emailFor, passwordFor } = require('../local-dev-seed-11-roles.js');
-const { connect, email, hiddenClass, negativeControlRole } = require('./fixture.cjs');
+const {
+  connect,
+  email,
+  hiddenClass,
+  negativeControlRole,
+  withAssignedChecker,
+} = require('./fixture.cjs');
 const origin = `http://127.0.0.1:${Number(process.env.B9_PREVIEW_PORT)}`;
 const output = path.resolve(process.env.FEE_EVIDENCE_DIR || 'data/validation/fee-operator');
 const start = '2026-12-15T11:00:00.000Z',
   end = '2027-01-01T11:00:04.007Z';
 const reason = 'Test fee for December transfers';
-const scopedReason = 'Test fee for the assigned institution';
+// Both cards deliberately have the same economics, dates AND reason. Only the target differs.
 const report = {
   kind: 'Synthetic Chromium / real workforce API / disposable PostgreSQL',
   clock: { maker: 'Africa/Lagos', checker: 'UTC' },
@@ -62,22 +68,36 @@ async function businessTerms(region, institution = 'All institutions') {
   assert.equal(await region.locator('details[open]').count(), 0);
   clocks(await region.innerText());
 }
+function appliedCard(inbox, institution) {
+  let card = inbox.getByRole('article', { name: 'Applied fee proposal' });
+  for (const term of [
+    'Wallet Transfer',
+    'Standard',
+    institution,
+    '2026-12-15 12:00 WAT (Lagos)',
+    '2026-12-15 11:00 UTC',
+  ])
+    card = card.filter({ has: inbox.page().getByText(term, { exact: true }) });
+  return card;
+}
+async function appliedInbox(page) {
+  await nav(page, 'approvalsInbox');
+  const inbox = page.getByRole('region', { name: 'Commercial and Governance Approval Inbox' });
+  await btn(inbox, 'Applied fee rules').click();
+  return inbox;
+}
 // Start with a new signed-out browser profile at the normal home page. No pasted IDs, receipt
-// URLs, cached rule or local storage from the maker/checker. Choose proposals by their visible reason.
-async function recoverFromMenu(browser, reasonText, institution, expectedId, expectedRule, prefix) {
+// URLs, cached rule or local storage from the maker/checker. Choose by visible business terms, not reason, row order, timestamps or UUID.
+async function recoverFromMenu(browser, institution, expectedId, expectedRule, prefix) {
   const staff = await login(
     browser,
     'UTC',
     emailFor('FINANCE_CONTROLLER'),
     passwordFor('FINANCE_CONTROLLER'),
   );
-  await nav(staff.p, 'approvalsInbox');
+  const inbox = await appliedInbox(staff.p);
   if (prefix === '07-recovered') await shot(staff.p.locator('#one-desktop-navigation'), '07-menu');
-  const inbox = staff.p.getByRole('region', { name: 'Commercial and Governance Approval Inbox' });
-  await btn(inbox, 'Applied fee rules').click();
-  const item = inbox
-    .locator('[data-approval-id]')
-    .filter({ has: staff.p.getByText(reasonText, { exact: true }) });
+  const item = appliedCard(inbox, institution);
   await item.getByText('Create fee rule', { exact: true }).waitFor();
   await item.getByText(/Applied · proposal v3/).waitFor();
   assert.equal(await item.getAttribute('data-approval-id'), expectedId);
@@ -110,6 +130,7 @@ async function recoverFromMenu(browser, reasonText, institution, expectedId, exp
   return {
     from: 'Administration → Approvals → Applied fee rules',
     freshSignIn: true,
+    selectedBy: ['Wallet Transfer', 'Standard', institution, '2026-12-15 12:00 WAT (Lagos)'],
     openedProposal: expectedId,
     savedRule: row.id,
     version: row.version,
@@ -456,7 +477,6 @@ async function main() {
     await checker.ctx.close();
     report.checks.lostReceipt = await recoverFromMenu(
       browser,
-      reason,
       'All institutions',
       id,
       returned.id,
@@ -556,7 +576,7 @@ async function main() {
       priority: '0',
       effectiveFrom: '2026-12-15T12:00',
       effectiveTo: '2027-01-01T12:00:04.007',
-      reason: scopedReason,
+      reason,
     }))
       await field(scoped, key).fill(value);
     await btn(scoped, 'Review fee proposal').click();
@@ -580,7 +600,7 @@ async function main() {
     await nav(second.p, 'approvalsInbox');
     const candidateCard = second.p
       .locator('[data-approval-id]')
-      .filter({ has: second.p.getByText(scopedReason, { exact: true }) });
+      .filter({ has: second.p.getByText(reason, { exact: true }) });
     const [scopedPage] = await Promise.all([
       second.ctx.waitForEvent('page'),
       candidateCard.getByRole('link', { name: 'Open fee proposal' }).click(),
@@ -611,20 +631,100 @@ async function main() {
     await second.ctx.close();
     report.checks.institutionRecovery = await recoverFromMenu(
       browser,
-      scopedReason,
       'Demo MMO',
       scopedId,
       appliedScoped.id,
       '09-institution',
     );
-    report.checks.notLatestRow = await recoverFromMenu(
-      browser,
-      reason,
-      'All institutions',
-      id,
-      rule.id,
-    );
+    report.checks.notLatestRow = await recoverFromMenu(browser, 'All institutions', id, rule.id);
     assert.equal(await feeCount(), 2);
+    // Hold checker identity and functions constant across revocation: the only change between
+    // the allowed and denied reads is its ACTIVE Demo MMO assignment in the disposable DB.
+    await withAssignedChecker(db, second.who.principalId, inst, async (revoke) => {
+      const signIn = () =>
+        login(browser, 'UTC', emailFor('FINANCE_CONTROLLER'), passwordFor('FINANCE_CONTROLLER'));
+      const staff = await signIn();
+      assert.deepEqual(staff.who.roles, ['FINANCE_CONTROLLER']);
+      assert.equal(staff.who.principalId, second.who.principalId);
+      assert.ok(!staff.who.scopes.includes('institution.attribution.view'));
+      const inbox = await appliedInbox(staff.p);
+      const named = appliedCard(inbox, 'Demo MMO');
+      await named.waitFor();
+      await appliedCard(inbox, 'All institutions').waitFor();
+      const link = await named
+        .getByRole('link', { name: 'Open fee proposal' })
+        .evaluate((el) => el.href);
+      assert.equal(new URL(link).hash, '#fee/proposal/' + scopedId);
+      const history = 'fee-rules/changes/applied';
+      const proposal = 'a2/workforce/approvals/' + scopedId;
+      const presentation = 'fee-rules/changes/' + scopedId + '/presentation';
+      const rulePath = 'fee-rules/' + appliedScoped.id;
+      const before = await read(staff.p, history);
+      assert.equal(before.status, 200);
+      assert.equal(before.data.total, 2);
+      assert.ok(!JSON.stringify(before.data).includes(appliedScoped.id));
+      assert.equal((await read(staff.p, presentation)).data.ruleId, appliedScoped.id);
+      assert.equal((await read(staff.p, rulePath)).status, 200);
+      await revoke();
+      const [refresh] = await Promise.all([
+        staff.p.waitForResponse((r) => r.url().endsWith('/' + history)),
+        btn(inbox, 'Refresh').click(),
+      ]);
+      assert.equal(refresh.status(), 200);
+      const after = await refresh.json();
+      assert.deepEqual(
+        after.items.map((c) => c.id),
+        [id],
+      );
+      assert.equal(after.total, 1);
+      for (const value of [inst, scopedId, appliedScoped.id, 'Demo MMO'])
+        assert.ok(!JSON.stringify(after).includes(value));
+      await appliedCard(inbox, 'All institutions').waitFor();
+      assert.equal(await inbox.getByRole('article').count(), 1);
+      assert.equal(
+        await inbox.getByRole('link', { name: 'Open fee proposal' }).getAttribute('href'),
+        '#fee/proposal/' + id,
+      );
+      await shot(inbox, '11-revoked-history');
+      for (const path of [proposal, presentation, rulePath]) {
+        const denied = await read(staff.p, path);
+        assert.equal(denied.status, 404);
+        for (const text of ['Wallet Transfer', 'Demo MMO', 'Standard', start])
+          assert.ok(!JSON.stringify(denied.data).includes(text));
+      }
+      await staff.ctx.close();
+      const freshStaff = await signIn();
+      const afterInbox = await appliedInbox(freshStaff.p);
+      await appliedCard(afterInbox, 'All institutions').waitFor();
+      assert.equal(await afterInbox.getByRole('article').count(), 1);
+      await freshStaff.p.goto(link);
+      const refused = freshStaff.p.locator('main.fee-ref-page');
+      await refused.getByRole('alert').waitFor();
+      assert.doesNotMatch(
+        await refused.innerText(),
+        /Wallet Transfer|Demo MMO|Standard|2026-12-15/,
+      );
+      assert.equal(await refused.getByRole('link', { name: 'Open saved fee rule' }).count(), 0);
+      await shot(refused, '11-revoked-proposal');
+      await freshStaff.p.goto(scopedUrl);
+      await refused.getByText('Saved fee rule', { exact: true }).waitFor();
+      await refused.getByRole('alert').waitFor();
+      assert.equal(
+        await refused.getByRole('region', { name: 'Authoritative fee reference' }).count(),
+        0,
+      );
+      await shot(refused, '11-revoked-rule');
+      await freshStaff.ctx.close();
+      report.checks.appliedCardRevocation = {
+        cardsBefore: 2,
+        cardsAfter: after.total,
+        remainingProposal: id,
+        scopedProposal: 404,
+        presentation: 404,
+        savedRule: 404,
+        freshLoginRefused: true,
+      };
+    });
     const assigned = await read(control.p, 'fee-rules/' + appliedScoped.id);
     assert.equal(assigned.status, 200);
     assert.equal(assigned.data.names.institution, 'Demo MMO');

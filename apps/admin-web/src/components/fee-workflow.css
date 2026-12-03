@@ -89,3 +89,62 @@
   flex-wrap: wrap;
   margin: 12px 0;
 }
+
+.fee-applied-list {
+  display: grid;
+  gap: 12px;
+}
+.fee-applied-card {
+  padding: 14px 16px;
+  border: 1px solid var(--mn-border-subtle, #dde7e2);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.fee-applied-card header,
+.fee-applied-card footer {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.fee-applied-card header span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mn-action-primary, #0b624a);
+}
+.fee-applied-card dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+  gap: 12px;
+  padding: 12px 0;
+  margin: 6px 0 0;
+  border-bottom: 1px solid var(--mn-border-subtle, #dde7e2);
+}
+.fee-applied-card dt,
+.fee-applied-card small {
+  font-size: 12px;
+  color: var(--mn-text-secondary, #52655f);
+}
+.fee-applied-card dd {
+  margin: 4px 0 0;
+  font-weight: 600;
+}
+.fee-applied-card p {
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+.fee-applied-card footer {
+  margin-top: 10px;
+}
+.fee-applied-card .fee-clocks {
+  font-size: 14px;
+}
+.fee-applied-card .fee-clocks time + time {
+  font-weight: 400;
+  color: var(--mn-text-secondary, #52655f);
+}
+.fee-applied-card footer a {
+  color: var(--mn-action-primary, #0b624a);
+  font-weight: 600;
+}

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../services/api-client';
 import { Button } from '../design-system/primitives';
 
+import { AppliedFeeCard, type AppliedFeeItem } from './AppliedFeeCard';
 import { FeeProposalPresentation } from './FeeProposalPresentation';
 import { FeeTerms, feeState, feeRef, isFeeAction, feeActionLabel, type FeeNames } from './FeeTerms';
 import { RULE_ID } from '../screens/authenticated/commercial-registry-contract';
@@ -161,12 +162,37 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
   const [busyId, setBusyId] = useState<string | null>(null);
   const [commentById, setCommentById] = useState<Record<string, string>>({});
 
+  const [appliedPage, setAppliedPage] = useState<AppliedFeeItem[]>([]);
+  const feeHistory =
+    !focusFeeId &&
+    actionFilter.trim() === 'FEE_RULE_CREATE' &&
+    statusFilter === 'CONSUMED' &&
+    (!resourceFilter.trim() || resourceFilter.trim() === 'FEE_RULE');
+
   const loadInbox = useCallback(async () => {
     const seq = ++loadVersion.current;
     if (!canApprove) return;
     setLoading(true);
     setError(null);
+    setAppliedPage([]);
     try {
+      if (feeHistory) {
+        setItems([]);
+        setTotal(0);
+        const params = new URLSearchParams();
+        if (offset) params.set('offset', String(offset));
+        if (institutionFilter.trim()) params.set('institutionId', institutionFilter.trim());
+        const qs = params.toString();
+        const page = await ApiClient.get<{ items: AppliedFeeItem[]; total: number }>(
+          `/internal/fee-rules/changes/applied${qs ? `?${qs}` : ''}`,
+        );
+        if (seq !== loadVersion.current) return;
+        if (!Array.isArray(page?.items) || !Number.isSafeInteger(page.total))
+          throw new Error('Applied fee rules could not be loaded. Refresh to try again.');
+        setAppliedPage(page.items);
+        setTotal(page.total);
+        return;
+      }
       if (focusFeeId) {
         const item = await ApiClient.get<PrivilegedApprovalItem>(
           `/internal/a2/workforce/approvals/${encodeURIComponent(focusFeeId)}`,
@@ -203,6 +229,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
     }
   }, [
     canApprove,
+    feeHistory,
     statusFilter,
     actionFilter,
     resourceFilter,
@@ -355,6 +382,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
         <div className="fee-history-nav">
           <Button
             size="sm"
+            aria-pressed={feeHistory}
             onClick={() => {
               setItems([]);
               setOffset(0);
@@ -376,7 +404,11 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
           >
             Applied fee rules
           </Button>
-          <small>Find the saved rule, even after you close its receipt.</small>
+          <small>
+            {feeHistory
+              ? 'Choose a proposal by its terms to find the saved rule.'
+              : 'Find the saved rule, even after you close its receipt.'}
+          </small>
         </div>
       )}
       {!focusFeeId && (
@@ -468,7 +500,13 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
           </div>
         </section>
       )}
-      {items.length === 0 ? (
+      {feeHistory && error ? null : feeHistory && appliedPage.length > 0 ? (
+        <div className="fee-applied-list" aria-label="Applied fee rules" role="region">
+          {appliedPage.map((item) => (
+            <AppliedFeeCard key={item.id} item={item} />
+          ))}
+        </div>
+      ) : feeHistory || items.length === 0 ? (
         <p style={{ fontSize: '14px', opacity: 0.75 }}>
           {loading
             ? 'Loading proposals…'
