@@ -1,0 +1,174 @@
+{
+  "task": "Customer class labels \u2014 Customer 360 card vs registration review",
+  "mode": "VERIFY",
+  "baseUrl": "http://127.0.0.1:4801",
+  "runner": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.0 Safari/537.36",
+  "results": {
+    "tierDefault": {
+      "subject": {
+        "reference": "cls-tier-default",
+        "customerId": "3f5aa397-1d2c-49c8-b62e-e73afa470773",
+        "state": "tier default only \u2014 no assignment row",
+        "liveAssignment": null,
+        "panelClass": {
+          "classCode": "STANDARD",
+          "assignmentId": "",
+          "classId": "4ebcfdae-b040-4067-9746-a1988d780d06",
+          "className": "Standard",
+          "effectiveFrom": "1970-01-01T00:00:00.000Z",
+          "effectiveTo": null,
+          "version": 0,
+          "classVersion": 1,
+          "source": "TIER_DEFAULT",
+          "resolution": "TIER_DEFAULT",
+          "explicitStaffAssignment": false
+        },
+        "reviewClass": {
+          "configured": true,
+          "classCode": "STANDARD",
+          "className": "Standard",
+          "source": "TIER_DEFAULT",
+          "effectiveFrom": "1970-01-01T00:00:00.000Z"
+        },
+        "expected": {
+          "classCode": "STANDARD",
+          "source": "TIER_DEFAULT",
+          "explicitStaffAssignment": false
+        }
+      },
+      "first": {
+        "cardHeadline": "Currently: Standard (STANDARD) \u2014 tier default",
+        "reviewClass": "STANDARD \u2014 Standard (TIER_DEFAULT) \u00b7 Eligible for verified tier"
+      },
+      "reopened": {
+        "cardHeadline": "Currently: Standard (STANDARD) \u2014 tier default",
+        "reviewClass": "STANDARD \u2014 Standard (TIER_DEFAULT) \u00b7 Eligible for verified tier"
+      },
+      "shot": "9\ufffd\ufffd\ufffd\ufffd\ufffd\u0011\ufffd\f\ufffd\ufffd\nr\u0019EQJ\u001b\ufffd\u0014.\ufffdq\ufffd\u0012\ufffd\u000b\u0000\u0000\u0000\ufffd\u001a\ufffd\ufffd\ufffd~\ufffd\uc869\ufffd\ufffd\u0012\ufffd\f\ufffd\ufffdJ\ufffd\ufffd\u05f6\ufffd\ufffd\ufffd\ufffd\f\u0000\u0000\u0000\u0000T;e\ufffdb\ufffd\ufffd\ufffdT\ufffd\u001f\ufffd\te\ufffd*\ufffd\ufffd\ufffd\ufffd\ufffd\ufffdu\ufffd\ufffd\ufffd\ufffdCR\u0003\u0000\u0000\u0000\ufffdz\u0494}\ufffd\u0019WG\ufffd\ufffdDF!\ufffd\u0001\ufffd\nK\u07d7\ufffd\ufffd\ufffdq\ufffd\ufffdC\ufffd\ufffd\u0011K\u0000\u0000\u0000\u0000\ufffd\ufffd\ufffdj\ufffd\\\ufffd@\ufffd\u0000\ufffd\fP\ufffd\ufffdr\ufffd\ufffd\ufffd\ufffd\ufffd\u0000\u0000\u0000\u0000\u0000\u001c\\\ufffd<\u0182P\u0006\ufffdb\ufffdv\ufffdQ* \ufffd\u0001\u0000\u0000\u0000\u0000\ufffdua\ufffd\u0018\u0015\ufffd\fP%\u0011\ufffd\u0000\u0000\u0000\u0000@\ufffdpG\u001c\ufffd\"\ufffd\u0001\ufffd\ufffds\u044cB:\u0003\u0000\u0000\u0000\u0000e\ufffd\ufffd\u07b6\ufffdm\be\ufffd*\ufffd\uc1c8\ufffd\u0003\ufffd\ufffd3\u0000\u0000\u0000\u0000P\u001c\ufffd\ufffd\ufffdqD(\u0003T+j\ufffd\u0019\ufffd\ufffd\ufffd\ufffdd4\u0000\u0000\u0000\u0000j\ufffd\ufffd\u0010\ufffd\u0003oxB(\u0003TO\ufffd>nlR\ufffd\"\ufffd\fa\r\u0000\u0000\u0000\ufffd\ufffd\u0126\ufffdSUn8K(\u0003\ufffd E>\ufffd<\ufffd\ufffd\u001e\u0000\u0000\u0000\u0000\ufffdDZ\u0005\u0000\u0000\u0000\u0000\u0000\u0000\u0017\u001c\ufffd\f\u0000\u0000\u0000\u0000\u0000\ufffd\u001b\u0010\ufffd\u0000\u0000\u0000\u0000\u0000\u0000\ufffd\u0001\ufffd\f\u0000\u0000\u0000\u0000\u0000\ufffd\u001b\u0010\ufffd\u0000\u0000\u0000\u0000\u0000\u0000\ufffd\u0001\ufffd\f\u0000\u0000\u0000\u0000\u0000\ufffd\u001b\u0010\ufffd\u0000\u0000\u0000\u0000\u0000\u0000\ufffd\u0001\ufffd\f\u0000\u0000\u0000\u0000\u0000\ufffd\u001b\u0010\ufffd\u0000\u0000\u0000\u0000\u0000\u0000\ufffd\u0001\ufffd\f\u0000\u0000\u0000\u0000\u0000\ufffd\u001b\u0010\ufffd\u0000\u0000\u0000\u0000\u0000\u0000\ufffd\u0001\ufffd\f\u0000\u0000\u0000\u0000\u0000\ufffd\u001b\ufffd\u001f\u0000\u0000\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\u0000\u0000\u0000\u0006IDAT\u0003\u0000v\ufffd<q_\ufffdE3\u0000\u0000\u0000\u0000IEND\ufffdB`\ufffd"
+    },
+    "explicit": {
+      "subject": {
+        "reference": "cls-explicit",
+        "customerId": "419e5ca3-a754-4114-822a-0851dd64b4ce",
+        "state": "explicit staff switch",
+        "liveAssignment": {
+          "source": "SWITCH",
+          "code": "PREMIUM",
+          "version": 10
+        },
+        "panelClass": {
+          "classCode": "PREMIUM",
+          "assignmentId": "7bf572de-a26f-4ecf-a3a9-0efa6f88cbde",
+          "classId": "4539e537-5da6-4983-a3ba-442a7a5648fb",
+          "className": "Premium",
+          "effectiveFrom": "2026-12-03T10:50:12.848Z",
+          "effectiveTo": null,
+          "version": 10,
+          "classVersion": 1,
+          "source": "SWITCH",
+          "resolution": "ASSIGNMENT",
+          "explicitStaffAssignment": true
+        },
+        "reviewClass": {
+          "configured": true,
+          "classCode": "PREMIUM",
+          "className": "Premium",
+          "source": "SWITCH",
+          "effectiveFrom": "2026-12-03T10:50:12.848Z"
+        },
+        "expected": {
+          "classCode": "PREMIUM",
+          "source": "SWITCH",
+          "explicitStaffAssignment": true
+        }
+      },
+      "first": {
+        "cardHeadline": "Currently: Premium (PREMIUM) \u2014 staff switch",
+        "reviewClass": "PREMIUM \u2014 Premium (SWITCH) \u00b7 Not eligible for verified tier"
+      },
+      "reopened": {
+        "cardHeadline": "Currently: Premium (PREMIUM) \u2014 staff switch",
+        "reviewClass": "PREMIUM \u2014 Premium (SWITCH) \u00b7 Not eligible for verified tier"
+      },
+      "shot": "\ufffd\ufffd\ufffdw\b\ufffdi\u0000\u0000\u0000\u0000\\}\ufffd\ufffd|X\u000eg4V\ufffdV<\ufffd\ufffd\ufffdi2\n\ufffd\fP}\ufffd\ufffd\ufffd\ufffd\ufffd\\FQ+\ufffd\ufffde%\ufffd1\u0664\\\u027dKL\ufffd\u0001\u0000\u0000\u0000P]\ufffd3^\ufffd\ufffdTl\ufffdM\u001aK\ufffdh\ufffd\ufffd\u0013mF(\u0003T#\ufffd\u0007_\ufffd\ufffd\ufffd\ufffd\ufffd\ufffde\u0014K\u000b\ufffd(&_\u0010\u015b.\ufffdQ\ufffdr\u0018\ufffd\u0016\u0000\u0000\u0000\u00005\ufffd\ufffd\ufffd1eL\ufffd\ufffd\ufffdDFSi\u0003)B\u0019\ufffd\ufffd\ufffd~\u0013\ufffdRN.c\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffdd\ufffda\u0625\ufffd\u0000\u0000\u0000\u0000@5VN\ufffd\u0630F\ufffde$2J\ufffd%2\n\ufffd\fP\ufffdX\ufffd]\ufffdm`r\ufffd\ufffd%\ufffdZ2k`\ufffd\ufffd2\ufffd\u031b\u0001\u0000\u0000\u0000\ufffd4\ufffd4\u0454\ufffd\u0606D\ufffdrGM\ufffd2@\ufffdck.\ufffd(V\ufffd\u0158\ufffd\u0017i}\ufffd`\u0000\u0000\u0000\u0000\ufffd\ufffd\ufffdXS\ufffd\ufffd6W9\ufffdQ\be\ufffd\ufffdIS\u07adD\u0017W\ufffd\ufffd\ufffd\ufffdX^SF\ufffd0\ufffd\u0006\u0000\u0000\u0000\u0000j\u001cM\ufffd\ufffd`\ufffd\ufffd\u0726\ufffd\ufffd*\ufffdb\ufffdP\u0006\ufffd\ufffd\ufffd^\ufffd\ufffd\ufffd\ufffd\ufffd)3\ufffd\r\ufffd.y$\ufffdEz\ufffd\ufffd\u0000\u0000\u0000\u0000\ufffd\u04d4[Q\ufffd\ufffdj#\u001b&\ufffd\u00147\ufffd\ufffd\ufffd\r\be\ufffd\ufffd\ufffd\ufffd\\F\ufffd\u0018\ufffd(e\ufffd(e|\ufffd\u8b76\ufffd&'\u0000\u0000\u0000\u0000\ufffd\ufffd\ufffdX\ufffd?z\ufffdbkMU\ufffd\ufffd\be\ufffdj\ufffd(\ufffdQ\u0014\ufffd\ufffdh\ufffd\ufffdX\ufffd\u06d4\ufffd^\u0000\u0000\u0000\u0000\ufffd\u0002\ufffd-\ufffdka\u000fM\ufffd\u000e\ufffd\be\ufffd\ufffd\ufffdu\u007fM[\ufffd.;\ufffd\u0001\u0000\u0000\u0000\ufffd\u001a\ufffd\ufffdYLqkMU\ufffd\u00056\ufffd\f\ufffd\u0000l\ufffde\ufffd\ufffd%}\ufffd\u001d\ufffd\u001a\u0000\u0000\u0000\u00005\ufffd\ufffd\ufffd\ufffdX;R\ufffd'2\n\ufffd\f\ufffd(\fs_\ufffd_b\ufffd\ud9fa\udd6a\ufffd\u0731\u0004\u0000\u0000\u0000\ufffd\u01a9\ufffdq\ufffdU\td\ufffd\u0010\ufffd\u0000\ufffd\ufffd\ufffd%f\ufffd?\ufffd\u0002\u0000\u0000\u0000\u0000(\ufffd\ufffd1\u0006\ufffd2\ufffd\ufffd)\ufffd2\ufffdTB4\u0003\u0000\u0000\u0000\u0000(vu\ufffd\u0018\u0015\ufffd\f\ufffd\ufffd\ufffdf\u0000\u0000\u0000\u0000\ufffdr\ufffd#\ufffdQ\u0011\ufffd\u0000\u000e\ufffdb4\ufffd\ufffd\ufffd\u0000\u0000\u0000\u0000@Eh\ufffd\ufffd\ufffd\ufffd\u001bB\u0019\ufffd\ufffd\u0015\u007f\ufffd\u0018\ufffdP\ufffd;\u0003\u0000\u0000\u0000\u0000e\ufffd\u07fc\ufffd\ufffd\be\ufffd\u001aE\ufffd;\ufffd\ufffd>\ufffd\u0006\u0000\u0000\u0000@mV\u0012\ufffdT\ufffd\u0007\ufffd\u0010\ufffd\u00005\ufffd\u016f\u001b\ufffd\u0014\ufffd\ufffdx\ufffd\ufffd\u0006\u0000\u0000\u0000@Mb2\ufffdq\ufffd\u0007\ufffd\u0012\ufffd\u0000\ufffd\ufffd%_L\ufffdh\ufffd\u001e\u0000\u0000\u0000\u0000\ufffdFZ\u0005\u0000\u0000\u0000\u0000\u0000\u0000W\u001d\ufffd\f\u0000\u0000\u0000\u0000\u0000\ufffd\u001d\u0010\ufffd\u0000\u0000\u0000\u0000\u0000\u0000\ufffd\u0001\ufffd\f\u0000\u0000\u0000\u0000\u0000\ufffd\u001d\u0010\ufffd\u0000\u0000\u0000\u0000\u0000\u0000\ufffd\u0001\ufffd\f\u0000\u0000\u0000\u0000\u0000\ufffd\u001d\u0010\ufffd\u0000\u0000\u0000\u0000\u0000\u0000\ufffd\u0001\ufffd\f\u0000\u0000\u0000\u0000\u0000\ufffd\u001d\u0010\ufffd\u0000\u0000\u0000\u0000\u0000\u0000\ufffd\u0001\ufffd\f\u0000\u0000\u0000\u0000\u0000\ufffd\u001d\u0010\ufffd\u0000\u0000\u0000\u0000\u0000\u0000\ufffd\u0001\ufffd\f\u0000\u0000\u0000\u0000\u0000\ufffd\u001d\ufffd\u001f\u0000\u0000\ufffd\ufffdF45\u0003\u0000\u0000\u0000\u0006IDAT\u0003\u0000\ufffd\ufffdH\u001bX\u0015g\u0000\u0000\u0000\u0000IEND\ufffdB`\ufffd"
+    },
+    "none": {
+      "subject": {
+        "reference": "cls-none",
+        "customerId": "65f116d8-2879-40fe-bf9e-0e2e440d8d63",
+        "state": "nothing resolves",
+        "liveAssignment": null,
+        "panelClass": null,
+        "reviewClass": {
+          "configured": false,
+          "classCode": null,
+          "className": null,
+          "source": null,
+          "effectiveFrom": null
+        },
+        "expected": {
+          "classCode": null,
+          "source": null,
+          "explicitStaffAssignment": false
+        }
+      },
+      "first": {
+        "cardHeadline": "Unresolved class \u2014 no class is in force for this customer",
+        "reviewClass": "No class assigned"
+      },
+      "reopened": {
+        "cardHeadline": "Unresolved class \u2014 no class is in force for this customer",
+        "reviewClass": "No class assigned"
+      },
+      "shot": "\ufffd\u001e\ufffd\fP\ufffd\ufffd}g\u0014\ufffd[^\ufffd\ufffd\u0000\u0000\u0000\u0000\ufffd\ufffd\ufffd\ufffd0\u001ex\ufffd\u0013B\u0019\ufffdf:\ufffdqc\ufffd\u0002\ufffd\ufffdg\bk\u0000\u0000\u0000\u0000\ufffd$Vm\ufffd\ufffdr\ufffdYB\u0019\ufffd\u0002R\ufffd\u0243\ufffd\ufffd\u0001\u0000\u0000\u0000\ufffd\ufffdH\ufffd\u0000\u0000\u0000\u0000\u0000\u0000\ufffd#\ufffd\u0001\u0000\u0000\u0000\u0000\u0000p\u0003B\u0019\u0000\u0000\u0000\u0000\u0000\u00007 \ufffd\u0001\u0000\u0000\u0000\u0000\u0000p\u0003B\u0019\u0000\u0000\u0000\u0000\u0000\u00007 \ufffd\u0001\u0000\u0000\u0000\u0000\u0000p\u0003B\u0019\u0000\u0000\u0000\u0000\u0000\u00007 \ufffd\u0001\u0000\u0000\u0000\u0000\u0000p\u0003B\u0019\u0000\u0000\u0000\u0000\u0000\u00007 \ufffd\u0001\u0000\u0000\u0000\u0000\u0000p\u0003B\u0019\u0000\u0000\u0000\u0000\u0000\u00007 \ufffd\u0001\u0000\u0000\u0000\u0000\u0000p\ufffd\ufffd\u0003\u0000\u0000\ufffd\ufffd\ufffd\ufffdT\ufffd\u0000\u0000\u0000\u0006IDAT\u0003\u0000\ufffd6\ufffd\u0016\ufffd\ufffdS\u000e\u0000\u0000\u0000\u0000IEND\ufffdB`\ufffd"
+    },
+    "switch": {
+      "subject": {
+        "reference": "cls-explicit",
+        "customerId": "419e5ca3-a754-4114-822a-0851dd64b4ce",
+        "state": "explicit staff switch",
+        "liveAssignment": {
+          "source": "SWITCH",
+          "code": "PREMIUM",
+          "version": 10
+        },
+        "panelClass": {
+          "classCode": "PREMIUM",
+          "assignmentId": "7bf572de-a26f-4ecf-a3a9-0efa6f88cbde",
+          "classId": "4539e537-5da6-4983-a3ba-442a7a5648fb",
+          "className": "Premium",
+          "effectiveFrom": "2026-12-03T10:50:12.848Z",
+          "effectiveTo": null,
+          "version": 10,
+          "classVersion": 1,
+          "source": "SWITCH",
+          "resolution": "ASSIGNMENT",
+          "explicitStaffAssignment": true
+        },
+        "reviewClass": {
+          "configured": true,
+          "classCode": "PREMIUM",
+          "className": "Premium",
+          "source": "SWITCH",
+          "effectiveFrom": "2026-12-03T10:50:12.848Z"
+        },
+        "expected": {
+          "classCode": "PREMIUM",
+          "source": "SWITCH",
+          "explicitStaffAssignment": true
+        }
+      },
+      "before": {
+        "cardHeadline": "Currently: Premium (PREMIUM) \u2014 staff switch",
+        "reviewClass": "PREMIUM \u2014 Premium (SWITCH) \u00b7 Not eligible for verified tier"
+      },
+      "after": {
+        "cardHeadline": "Currently: Business (BUSINESS) \u2014 staff switch",
+        "reviewClass": "BUSINESS \u2014 Business (SWITCH) \u00b7 Not eligible for verified tier"
+      },
+      "shot": "explicit-after-switch.png"
+    }
+  },
+  "consoleErrors": [],
+  "finishedAt": "2026-12-03T10:50:47.068Z"
+}

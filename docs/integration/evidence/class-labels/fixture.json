@@ -1,0 +1,107 @@
+{
+  "task": "Customer class labels — fixture for Customer 360 card vs registration review",
+  "database": "monienaija_class_disposable",
+  "api": "http://127.0.0.1:4800",
+  "preparedAt": "2026-12-03T10:50:12.804Z",
+  "customers": {
+    "tierDefault": {
+      "id": "3f5aa397-1d2c-49c8-b62e-e73afa470773",
+      "reference": "cls-tier-default"
+    },
+    "explicit": {
+      "id": "419e5ca3-a754-4114-822a-0851dd64b4ce",
+      "reference": "cls-explicit"
+    },
+    "none": {
+      "id": "65f116d8-2879-40fe-bf9e-0e2e440d8d63",
+      "reference": "cls-none"
+    }
+  },
+  "subjects": {
+    "tierDefault": {
+      "reference": "cls-tier-default",
+      "customerId": "3f5aa397-1d2c-49c8-b62e-e73afa470773",
+      "state": "tier default only — no assignment row",
+      "liveAssignment": null,
+      "panelClass": {
+        "classCode": "STANDARD",
+        "assignmentId": "",
+        "classId": "4ebcfdae-b040-4067-9746-a1988d780d06",
+        "className": "Standard",
+        "effectiveFrom": "1970-01-01T00:00:00.000Z",
+        "effectiveTo": null,
+        "version": 0,
+        "classVersion": 1,
+        "source": "TIER_DEFAULT",
+        "resolution": "TIER_DEFAULT",
+        "explicitStaffAssignment": false
+      },
+      "reviewClass": {
+        "configured": true,
+        "classCode": "STANDARD",
+        "className": "Standard",
+        "source": "TIER_DEFAULT",
+        "effectiveFrom": "1970-01-01T00:00:00.000Z"
+      },
+      "expected": {
+        "classCode": "STANDARD",
+        "source": "TIER_DEFAULT",
+        "explicitStaffAssignment": false
+      }
+    },
+    "explicit": {
+      "reference": "cls-explicit",
+      "customerId": "419e5ca3-a754-4114-822a-0851dd64b4ce",
+      "state": "explicit staff switch",
+      "liveAssignment": {
+        "source": "SWITCH",
+        "code": "PREMIUM",
+        "version": 10
+      },
+      "panelClass": {
+        "classCode": "PREMIUM",
+        "assignmentId": "7bf572de-a26f-4ecf-a3a9-0efa6f88cbde",
+        "classId": "4539e537-5da6-4983-a3ba-442a7a5648fb",
+        "className": "Premium",
+        "effectiveFrom": "2026-12-03T10:50:12.848Z",
+        "effectiveTo": null,
+        "version": 10,
+        "classVersion": 1,
+        "source": "SWITCH",
+        "resolution": "ASSIGNMENT",
+        "explicitStaffAssignment": true
+      },
+      "reviewClass": {
+        "configured": true,
+        "classCode": "PREMIUM",
+        "className": "Premium",
+        "source": "SWITCH",
+        "effectiveFrom": "2026-12-03T10:50:12.848Z"
+      },
+      "expected": {
+        "classCode": "PREMIUM",
+        "source": "SWITCH",
+        "explicitStaffAssignment": true
+      }
+    },
+    "none": {
+      "reference": "cls-none",
+      "customerId": "65f116d8-2879-40fe-bf9e-0e2e440d8d63",
+      "state": "nothing resolves",
+      "liveAssignment": null,
+      "panelClass": null,
+      "reviewClass": {
+        "configured": false,
+        "classCode": null,
+        "className": null,
+        "source": null,
+        "effectiveFrom": null
+      },
+      "expected": {
+        "classCode": null,
+        "source": null,
+        "explicitStaffAssignment": false
+      }
+    }
+  }
+}
