@@ -38,6 +38,7 @@ import {
   CustomerBeneficiaryType,
 } from '../src/customer-beneficiary/customer-beneficiary.enums';
 import { CustomerTransactionPinService } from '../src/customer/customer-transaction-pin.service';
+import { FinanceOperationsService } from '../src/finance-operations/finance-operations.service';
 import { FinancialCommitmentRepository } from '../src/financial-commitment/financial-commitment.repository';
 import { FinancialCommitmentService } from '../src/financial-commitment/financial-commitment.service';
 import { WITHDRAWAL_EXECUTION_AUTHORITY } from '../src/financial-commitment/withdrawal-execution-authority';
@@ -773,6 +774,44 @@ describe('Wallet → Bank lifecycle (real PostgreSQL, deterministic Monnify tran
       [commitment.external_operation_id],
     );
     expect(state[0]).toMatchObject({ state: 'SETTLED', withdrawal_status: 'COMPLETED' });
+
+    // Arena 3 / B11 — the settled transfer is still reachable from BOTH journals it posted. The
+    // resolution journal is what settlement wrote, so it must attribute the same commitment the
+    // reservation journal does; otherwise an operator who followed the settlement posting would be
+    // told the source no longer exists.
+    const finance = app.get(FinanceOperationsService);
+    const platformAuditor: AuthorizationPrincipal = {
+      type: 'OPERATOR',
+      principalId: 'b11-wallet-to-bank-lifecycle-auditor',
+      roles: ['FINANCE_AUDITOR'],
+      scopes: ['ledger.view', 'transaction.view', 'institution.attribution.view'],
+      customerAccess: 'NONE',
+      agentAccess: 'NONE',
+      aggregatorAccess: 'NONE',
+      assuranceLevel: 'MFA',
+    };
+    const settlementJournal = await finance.getJournal(
+      platformAuditor,
+      first.settlement.journalId!,
+    );
+    expect(settlementJournal.source).toMatchObject({
+      type: 'WALLET_TO_BANK',
+      id: commitment.id,
+      status: 'SETTLED',
+      navigable: true,
+      linkedBy: 'JOURNAL_ID',
+    });
+    const reservationJournal = await finance.getJournal(
+      platformAuditor,
+      commitment.reservation_journal_id,
+    );
+    expect(reservationJournal.source).toMatchObject({
+      type: 'WALLET_TO_BANK',
+      id: commitment.id,
+      navigable: true,
+    });
+    // The reference is the banking operation reference, which is what History publishes.
+    expect(settlementJournal.source!.reference).toBe(record.operation_reference);
   });
 
   it('provider-reported FAILED releases the reservation without posting a settlement', async () => {

@@ -7,11 +7,14 @@
  * - The link is `#transaction-history/<TYPE>/<UUID>`.
  * - The UUID is the **business transaction key**, never a ledger line, event or arbitrary journal.
  * - Supported types are `WALLET_TRANSFER`, `CASH_IN`, `CASH_OUT`, `CASH_TO_CASH`,
- *   `BANK_TO_WALLET`, `AGENT_FUNDING` and `AGENT_DEFUNDING`.
+ *   `BANK_TO_WALLET`, `AGENT_FUNDING`, `AGENT_DEFUNDING` and `WALLET_TO_BANK`.
  * - Cash-in/cash-out use the **original posted canonical-service journal ID**; a reversal journal
  *   ID is never a substitute.
  * - Agent Funding/Defunding return by the **governed funding request UUID** the journal was posted
  *   for (Arena 3 / B03), never by the journal ID, the approval ID or the agent ID.
+ * - Wallet to Bank returns by the **`financial_commitments.id`** business key (Arena 3 / B11). Both
+ *   the reservation journal and the resolution journal link the same commitment, so a pending
+ *   transfer and a settled one lead back to the identical History record.
  * - A product with no supported history mapping reports that the link is unavailable instead of
  *   guessing a type from a reference prefix.
  *
@@ -28,7 +31,8 @@ export type UnifiedTransactionHistoryType =
   | 'CASH_TO_CASH'
   | 'BANK_TO_WALLET'
   | 'AGENT_FUNDING'
-  | 'AGENT_DEFUNDING';
+  | 'AGENT_DEFUNDING'
+  | 'WALLET_TO_BANK';
 
 export interface UnifiedTransactionTarget {
   type: UnifiedTransactionHistoryType;
@@ -88,6 +92,19 @@ export function resolveTransactionHistoryLink(
         };
       }
       return { available: true, target: { type: 'BANK_TO_WALLET', id: source.id } };
+    }
+    case 'WALLET_TO_BANK': {
+      // Arena 3 / B11. The server emits this only when the journal really is the commitment's
+      // reservation or resolution journal, and the id is the commitment UUID by construction.
+      // Refuse anything else rather than emit a hash that cannot resolve to the same record.
+      if (!UUID.test(source.id)) {
+        return {
+          available: false,
+          reason:
+            'No persisted Wallet to Bank commitment was resolved for this journal, so there is no transaction to return to.',
+        };
+      }
+      return { available: true, target: { type: 'WALLET_TO_BANK', id: source.id } };
     }
     case 'AGENT_FUNDING':
     case 'AGENT_DEFUNDING': {

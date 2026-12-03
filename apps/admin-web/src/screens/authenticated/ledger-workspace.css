@@ -24,3 +24,7 @@
 .mn-ledger__drawer-body dl { display:grid; grid-template-columns:minmax(110px,1fr) minmax(0,2fr); gap:12px; padding:16px; border:1px solid #dfe9e1; border-radius:8px; line-height:1.5; }
 .mn-ledger__drawer-body dt { font-weight:600; } .mn-ledger__drawer-body dd { margin:0; color:#132b25; }
 @media(max-width:600px){.mn-ledger__drawer-header,.mn-ledger__drawer-body{padding:20px}}
+/* Arena 3 / B11: Wallet to Bank machine values stay available, behind "Technical details". */
+.mn-ledger__technical { margin-top:8px; font-size:12px; color:#52655f; }
+.mn-ledger__technical summary { cursor:pointer; font-weight:700; color:#006444; }
+.mn-ledger__technical code { overflow-wrap:anywhere; }
