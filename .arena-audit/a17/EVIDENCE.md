@@ -1,6 +1,6 @@
 # Arena 12 — transaction evidence safeguard: verification evidence
 
-Commit under test: `8901f005b4ae032c426a0bd71af31f3e0afbb816`
+Commit under test: `5dc93ce8bd0be4ff3bdbf1645859e55b8c977fc4`
 Base: `arena/5-main-web-integration` @ `765f2a4`
 
 ## Suites
@@ -35,10 +35,9 @@ authorization tests were re-run:
 A SUPPORT session successfully drove the destructive route (201). Restoring the change returns
 the same tests to green, so the suite fails without the fix and passes with it.
 
-## Known unrelated failures on this branch
+## Known unrelated failure on this branch
 
-* `test/environment-inventory.spec.ts` — `CUSTOMER_OUTBOUND_LIMITS_REQUIRED` is missing from
-  `docs/integration/ENVIRONMENT-CONFIGURATION-INVENTORY.md`. Reproduces with this change stashed;
-  introduced by the previous Arena 12 commit (`3a957dd`), not by this one.
+* `test/environment-inventory.spec.ts` — was failing on `CUSTOMER_OUTBOUND_LIMITS_REQUIRED`
+  (introduced by `3a957dd`). Fixed in `5dc93ce`; the suite is now 7/7.
 * `test/consolidated-matrix.spec.ts` — the recorded matrix run names commit `dd1b631` as an
   ancestor, and that object is not in this shallow checkout. Environmental.
