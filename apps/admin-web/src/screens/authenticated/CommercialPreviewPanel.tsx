@@ -8,6 +8,7 @@ import { previewQuery, type PreviewCall } from './commercial-authoring-contract'
 import {
   assertAdvisoryPreview,
   type EffectiveConfigurationPreview,
+  type PreviewLimitDecision,
   type PreviewSectionStatus,
 } from './commercial-preview-contract';
 import './commercial-authoring.css';
@@ -340,6 +341,7 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({ 
                 <p className="commercial-preview__boundary-note">
                   Missing limit configuration is not an unlimited allowance. Only explicitly resolved rules govern the operation.
                 </p>
+                <LimitDecision decision={result.limits.decision} />
                 <dl className="commercial-preview__kv">
                   <div>
                     <dt>Assignment profile</dt>
@@ -526,6 +528,91 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({ 
         </>
       )}
     </section>
+  );
+};
+
+/**
+ * Arena 12 — "would a payment of THIS size go through?"
+ *
+ * The backend answers with `limit-catalog/outbound-limit-decision.ts`, the module admission itself
+ * uses, so the thresholds shown here are the thresholds that will be enforced. Missing
+ * configuration is rendered as a refusal that WOULD happen, never as an allowance, and an
+ * unevaluated question is never rendered as a pass.
+ */
+const LimitDecision: React.FC<{ decision: PreviewLimitDecision }> = ({ decision }) => {
+  const tone =
+    decision.outcome === 'WITHIN_LIMIT'
+      ? 'success'
+      : decision.outcome === 'WOULD_REFUSE' ||
+          decision.outcome === 'MISSING_PROFILE' ||
+          decision.outcome === 'MISSING_RULE'
+        ? 'danger'
+        : 'neutral';
+  const heading: Record<PreviewLimitDecision['outcome'], string> = {
+    WITHIN_LIMIT: 'Would be admitted',
+    WOULD_REFUSE: 'Would be refused',
+    MISSING_PROFILE: 'Refused: no limit profile',
+    MISSING_RULE: 'Refused: no applicable limit rule',
+    NOT_EVALUATED: 'Not evaluated',
+  };
+  return (
+    <div className="commercial-preview__decision" role="status">
+      <header>
+        <h4>Admission decision for this amount</h4>
+        <StatusBadge tone={tone} shape="hollow">
+          {heading[decision.outcome]}
+        </StatusBadge>
+      </header>
+      {decision.outcome === 'WOULD_REFUSE' && (
+        <dl className="commercial-preview__kv">
+          <div>
+            <dt>Engine code</dt>
+            <dd>{decision.code}</dd>
+          </div>
+          <div>
+            <dt>Dimension</dt>
+            <dd>{decision.dimension}</dd>
+          </div>
+          <div>
+            <dt>Limit</dt>
+            <dd>
+              {decision.limitMinor !== null
+                ? `${decision.limitMinor} minor`
+                : decision.limitCount !== null
+                  ? `${decision.limitCount} count`
+                  : '—'}
+            </dd>
+          </div>
+          <div>
+            <dt>Observed</dt>
+            <dd>
+              {decision.observedMinor !== null
+                ? `${decision.observedMinor} minor (used + reserved + this payment)`
+                : decision.observedCount !== null
+                  ? `${decision.observedCount} count`
+                  : '—'}
+            </dd>
+          </div>
+        </dl>
+      )}
+      {decision.outcome === 'WITHIN_LIMIT' && (
+        <dl className="commercial-preview__kv">
+          <div>
+            <dt>Dimensions checked</dt>
+            <dd>{decision.evaluatedDimensions.join(', ') || 'None'}</dd>
+          </div>
+        </dl>
+      )}
+      {decision.outcome !== 'WITHIN_LIMIT' && decision.outcome !== 'WOULD_REFUSE' && decision.code && (
+        <dl className="commercial-preview__kv">
+          <div>
+            <dt>Engine code</dt>
+            <dd>{decision.code}</dd>
+          </div>
+        </dl>
+      )}
+      <p>{decision.note}</p>
+    </div>
   );
 };
 

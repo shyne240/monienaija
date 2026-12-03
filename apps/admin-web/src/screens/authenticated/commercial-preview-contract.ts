@@ -116,6 +116,37 @@ export interface PreviewLimitRule {
   source: 'ASSIGNMENT' | 'TIER_POLICY' | 'ASSIGNMENT_AND_TIER_POLICY';
 }
 
+/**
+ * Arena 12 — the admission decision the preview reaches for a supplied amount.
+ *
+ * The backend reaches it with `src/limit-catalog/outbound-limit-decision.ts`, the SAME module
+ * admission uses, so this panel can never show a threshold the engine would not apply. `code` is
+ * the engine's own failure code; for `MISSING_PROFILE` / `MISSING_RULE` it is
+ * `LIMIT_PROFILE_MISSING` in both cases and the `outcome` is what tells the two apart.
+ */
+export type PreviewLimitDecision =
+  | {
+      outcome: 'WITHIN_LIMIT';
+      note: string;
+      evaluatedDimensions: string[];
+    }
+  | {
+      outcome: 'WOULD_REFUSE';
+      /** Engine failure code the refusal would carry (e.g. LIMIT_MAX_AMOUNT_EXCEEDED). */
+      code: string;
+      dimension: string;
+      limitMinor: string | null;
+      limitCount: number | null;
+      observedMinor: string | null;
+      observedCount: number | null;
+      note: string;
+    }
+  | {
+      outcome: 'MISSING_PROFILE' | 'MISSING_RULE' | 'NOT_EVALUATED';
+      code: string | null;
+      note: string;
+    };
+
 export interface PreviewLimitSection {
   status: PreviewSectionStatus;
   note: string | null;
@@ -129,6 +160,12 @@ export interface PreviewLimitSection {
   evaluatedDimensions: string[];
   /** True when the caller's institution implies tier enforcement but the backend reports it off. */
   tierEnforcementInactive: boolean;
+  /**
+   * Arena 12 — would THIS amount be admitted? Always present on a visible limits section
+   * (`RESTRICTED` sections carry no body at all). A missing amount yields `NOT_EVALUATED`, never an
+   * implied pass.
+   */
+  decision: PreviewLimitDecision;
 }
 
 export interface PreviewFeeSection {
