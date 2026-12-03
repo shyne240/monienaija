@@ -239,10 +239,12 @@ describe('customer class HTTP authorization (PostgreSQL)', () => {
       .get(`/api/v1/internal/customers/${created.id}/registration-review`)
       .set('Authorization', auth('viewer'));
     expect(review.status).toBe(200);
+    const tieredBody = tiered.body as { classCode: string; source: string };
     expect(review.body.defaults.customerClass).toMatchObject({
       configured: true,
-      classCode: tiered.body.classCode,
-      source: tiered.body.source,
+      // The review and the card must name the same class and the same provenance.
+      classCode: tieredBody.classCode,
+      source: tieredBody.source,
     });
 
     // 3. Neither step resolves: null, which is the genuine unresolved state.
