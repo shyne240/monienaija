@@ -3673,10 +3673,7 @@ describe('A16 Agent Cash→Cash CLAIM (real PostgreSQL)', () => {
       // Both owners are provisioned and funded before the race, so the only concurrent work is
       // the two initiations themselves. The first attempt of EACH initiation is forced onto
       // `123456` for the same canonical sender, reproducing the real locator collision.
-      const prepared = [
-        await prepareInitiation('1000'),
-        await prepareInitiation('1000'),
-      ];
+      const prepared = [await prepareInitiation('1000'), await prepareInitiation('1000')];
       const transfers = await Promise.all([
         prepared[0]!.execute('08035550101'),
         prepared[1]!.execute('+2348035550101'),
