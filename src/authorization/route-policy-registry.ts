@@ -2430,6 +2430,45 @@ export class RoutePolicyRegistry {
       };
     }
 
+    // ARENA 12 — retention maintenance. Registered explicitly, and *only* here, because this is
+    // the one route in the application that can delete audit evidence: it runs
+    // `SET LOCAL app.audit_retention_delete = 'on'` and then DELETEs from `audit_events`, which the
+    // immutability trigger refuses everywhere else. Falling through to the generic branch below
+    // would authenticate the caller without constraining the capability, so the guard must declare
+    // the function gate itself. `MaturityController` re-checks the same function and audits the
+    // decision; this branch makes the denial happen before the handler runs.
+    //
+    // HEAD is intentionally not mapped: `resolve()` normalises HEAD to GET, so
+    // `HEAD /internal/maintenance/execute` resolves to no policy at all and falls to the generic
+    // branch, where Fastify cannot serve it (there is no GET handler on that path) — a pure
+    // restriction, not a widening.
+    if (
+      (lookedUpMethod === 'GET' && path === '/api/v1/internal/maintenance/preview') ||
+      (lookedUpMethod === 'POST' && path === '/api/v1/internal/maintenance/execute')
+    ) {
+      return {
+        public: false,
+        authenticationMode: 'WORKFORCE_SESSION',
+        auditDeniedWorkforceFunction: true,
+        resourceType:
+          lookedUpMethod === 'GET'
+            ? 'internal-maintenance-preview'
+            : 'internal-maintenance-execute',
+        policy: {
+          resourceType:
+            lookedUpMethod === 'GET'
+              ? 'internal-maintenance-preview'
+              : 'internal-maintenance-execute',
+          action: `${method}:${path}`,
+          allowedPrincipalTypes: ['OPERATOR', 'SERVICE', 'PRIVILEGED'],
+          requiredFunctions: ['reconciliation.settlement_report.review'],
+          customerAccess: 'NONE',
+          agentAccess: 'NONE',
+          aggregatorAccess: 'NONE',
+        },
+      };
+    }
+
     if (path.startsWith('/api/v1/internal/')) {
       return {
         public: false,

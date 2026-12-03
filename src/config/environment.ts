@@ -55,8 +55,25 @@ export const environmentSchema = z
       .min(3_600)
       .max(31_536_000)
       .default(2_592_000),
-    AUDIT_RETENTION_SECONDS: z.coerce.number().int().min(3_600).max(31_536_000).default(31_536_000),
-    OUTBOX_RETENTION_SECONDS: z.coerce.number().int().min(3_600).max(31_536_000).default(2_592_000),
+    // ARENA 12 — the two evidence datasets are floored at seven years, not merely defaulted there.
+    // The CBN Framework and Guidelines on Mobile Money Services in Nigeria (July 2021) require
+    // transaction records for seven years (§8.2(h), §11(e)) and the §17(d) receipt/summary log to be
+    // archived for seven years and kept until any complaint is resolved. `min(220_752_000)` refuses a
+    // shorter value at startup; `RetentionService` re-applies the same floor to any value that
+    // arrives without going through this schema. `METRICS_RETENTION_SECONDS` and
+    // `IDEMPOTENCY_RETENTION_SECONDS` are operational, not evidence, and keep their short windows.
+    AUDIT_RETENTION_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(220_752_000)
+      .max(315_360_000)
+      .default(220_752_000),
+    OUTBOX_RETENTION_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(220_752_000)
+      .max(315_360_000)
+      .default(220_752_000),
     BUILD_TIMESTAMP: z.string().trim().min(1).max(64).default('unknown'),
     SHUTDOWN_DRAIN_TIMEOUT_SECONDS: z.coerce.number().int().min(1).max(300).default(30),
     CASH_TO_CASH_EXPIRY_WORKER_ENABLED: booleanFromEnvironment.default(false),
