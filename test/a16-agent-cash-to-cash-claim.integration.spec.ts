@@ -457,37 +457,59 @@ describe('A16 Agent Cash→Cash CLAIM (real PostgreSQL)', () => {
     await fixture.fundLedgerAccount(agentWalletLedgerId, amount, { institutionId });
   }
 
-  async function initiateTransfer(
-    amount = '4000',
-    phoneOverride?: string,
-    reference?: string,
-    senderPhone?: string,
-  ) {
+  /**
+   * Provisions and funds one initiation owner WITHOUT calling the cash-to-cash service.
+   *
+   * Funding posts its own ledger journal on the funding agent's operating wallet. Running it
+   * inside the same `Promise.all` as initiation made the fixture - not the locator allocator -
+   * the contended writer: under commit pressure the losing initiation exhausted its serializable
+   * retry budget on `INSERT ledger_journals` before it ever asked for a locator. Concurrency
+   * scenarios therefore prepare (and fund) every owner first and race only `execute`.
+   */
+  async function prepareInitiation(amount = '4000', phoneOverride?: string) {
     const { agent, wallet } = await createActiveAgentWithServicesAndPin(
       [AgentService.CASH_TO_CASH],
       '1234',
     );
     await fundAgent(wallet.ledgerAccountId, '10000');
     const phone = phoneOverride ?? `80${Math.floor(10000000 + Math.random() * 89999999)}`;
-    const res = await cashToCashService.execute({
-      agentId: agent.id,
-      agentPrincipal: agentPrincipal(agent.id) as any,
-      agentPin: '1234',
-      beneficiaryPhone: phone,
-      amountMinor: amount,
-      currency: 'NGN',
-      idempotencyKey: `init-${randomUUID()}`,
-      reference,
-      senderPhone,
-    });
     return {
-      transferNumber: res.transferNumber,
-      senderPhone: res.senderPhone,
       agent,
       wallet,
       phone,
+      amount,
+      execute: (senderPhone?: string, reference?: string) =>
+        cashToCashService.execute({
+          agentId: agent.id,
+          agentPrincipal: agentPrincipal(agent.id) as any,
+          agentPin: '1234',
+          beneficiaryPhone: phone,
+          amountMinor: amount,
+          currency: 'NGN',
+          idempotencyKey: `init-${randomUUID()}`,
+          reference,
+          senderPhone,
+        }),
+    };
+  }
+
+  async function initiateTransfer(
+    amount = '4000',
+    phoneOverride?: string,
+    reference?: string,
+    senderPhone?: string,
+  ) {
+    const prepared = await prepareInitiation(amount, phoneOverride);
+    const res = await prepared.execute(senderPhone, reference);
+    return {
+      transferNumber: res.transferNumber,
+      senderPhone: res.senderPhone,
+      agent: prepared.agent,
+      wallet: prepared.wallet,
+      phone: prepared.phone,
       transferId: res.transferId,
       transferCode: res.transferCode!,
+      journalId: res.journalId,
       amount,
     };
   }
@@ -3648,16 +3670,51 @@ describe('A16 Agent Cash→Cash CLAIM (real PostgreSQL)', () => {
         return generated <= 2 ? '123456' : String(200000 + generated);
       });
     try {
+      // Both owners are provisioned and funded before the race, so the only concurrent work is
+      // the two initiations themselves. The first attempt of EACH initiation is forced onto
+      // `123456` for the same canonical sender, reproducing the real locator collision.
+      const prepared = [
+        await prepareInitiation('1000'),
+        await prepareInitiation('1000'),
+      ];
       const transfers = await Promise.all([
-        initiateTransfer('1000', undefined, undefined, '08035550101'),
-        initiateTransfer('1000', undefined, undefined, '+2348035550101'),
+        prepared[0]!.execute('08035550101'),
+        prepared[1]!.execute('+2348035550101'),
       ]);
+      expect(new Set(prepared.map((p) => p.agent.id)).size).toBe(2);
       expect(new Set(transfers.map((t) => t.transferNumber)).size).toBe(2);
-      expect(
+      expect(transfers.map((t) => t.transferNumber)).not.toContain(undefined);
+
+      const locators: Array<{ transfer_id: string; transfer_number: string }> =
         await dataSource.query(
-          `SELECT transfer_id FROM cash_to_cash_locators WHERE sender_phone='8035550101'`,
+          `SELECT transfer_id, transfer_number FROM cash_to_cash_locators
+            WHERE sender_phone='8035550101' ORDER BY transfer_number`,
+        );
+      expect(locators).toHaveLength(2);
+      // Each committed locator pair belongs to its own transfer and echoes the committed number.
+      expect(locators.map((row) => row.transfer_id).sort()).toEqual(
+        transfers.map((t) => t.transferId).sort(),
+      );
+      expect(locators.map((row) => row.transfer_number).sort()).toEqual(
+        transfers.map((t) => t.transferNumber).sort(),
+      );
+
+      // Both initiations committed a distinct ledger journal linked to their transfer.
+      const journals: Array<{ id: string }> = await dataSource.query(
+        `SELECT id FROM ledger_journals WHERE id=ANY($1::uuid[])`,
+        [transfers.map((t) => t.journalId)],
+      );
+      expect(journals.map((row) => row.id).sort()).toEqual(
+        transfers.map((t) => t.journalId).sort(),
+      );
+
+      // Locator history is immutable: an issued pair can never be rewritten.
+      await expect(
+        dataSource.query(
+          `UPDATE cash_to_cash_locators SET transfer_number='999999' WHERE transfer_id=$1`,
+          [transfers[0]!.transferId],
         ),
-      ).toHaveLength(2);
+      ).rejects.toThrow(/immutable/i);
     } finally {
       generator.mockRestore();
     }
