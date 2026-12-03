@@ -2,7 +2,8 @@
 
 Task: make the Customer 360 "Class of service" card and the registration review agree about
 the same customer's class, say where the class comes from, and tell staff whether any action
-is needed. Code stays in GitHub; this Drive folder holds sanitized screenshots and these notes only.
+is needed **on the class** — the review's old "eligible for verified tier" wording was a
+tier-default statement, not a restriction, so it now says so. Code stays in GitHub; this Drive folder holds sanitized screenshots and these notes only.
 
 ## Reproducing the reported contradiction (before the fix)
 
@@ -20,8 +21,9 @@ Before: the card said `Unresolved class` while the review said
   `Currently: Standard (STANDARD) — tier default`.
 - A second line states **who** put it in force, e.g. "Applied automatically from the approved
   tier default. Staff have made no explicit assignment for this customer."
-- A third line answers whether the operator must do anything: `No action needed: ...` when a
-  class is in force, `Action needed: assign a class ...` only when nothing resolves.
+- A third line answers whether the operator must do anything **about the class**:
+  `No action needed for class assignment: ...` when a class is in force,
+  `Action needed for class assignment: assign a class ...` only when nothing resolves.
 - `Unresolved class — no class is in force for this customer` appears **only** when nothing
   resolves (no assignment and no applicable approved tier default).
 - The target-class selector placeholder reads `No class selected for reassignment`, so the
@@ -29,20 +31,43 @@ Before: the card said `Unresolved class` while the review said
 - After an accepted switch, both the card and the review refresh together; a refused switch
   changes neither.
 
+## What "eligible for verified tier" actually meant
+
+The review used to append `· Not eligible for verified tier` to the customer's class. That read as
+a verdict on the customer, so it was traced before being reworded.
+
+- The flag answers exactly one question: **is this class the `APPROVED` tier default for the
+  customer's verified tier?** (`customer-effective-configuration.service.ts`, one query on
+  `customer_tier_default_classes`).
+- It is `null` — silent, not "no" — when the tier is outside `LEVEL_1..LEVEL_3` or the tier has no
+  mapping row at all.
+- **Nothing else reads it.** A repo-wide search finds only the projection that computes it and the
+  review panel that prints it. Financial eligibility, activation readiness, permissions, class
+  resolution, limit SEGMENT targeting and transaction admission never consult it.
+- Customer classes are independent of KYC tier by design, and a non-default class is fully usable:
+  any `enabled`/`ACTIVE`/`CONFIGURED` class flows into `segmentCodes` for limit targeting.
+- The mapping table *is* read for enforcement, but for a different purpose: to choose the tier
+  default and commit it at activation. That is unaffected.
+
+So the flag is a **tier-default statement, not a restriction on the class**, and it is now worded
+that way: `· The approved tier default for this tier` / `· Not the approved tier default for this
+tier`. Neither state asks staff to act, which is why the card's "no action needed" is explicitly
+scoped to class assignment and never to the record as a whole.
+
 ## The three verified records
 
 ### tierDefault — `cls-tier-default` (tier default only (no assignment row))
 
 - Card: `Currently: Standard (STANDARD) — tier default`
-- Registration review: `STANDARD — Standard (TIER_DEFAULT) · Eligible for verified tier`
-- Reopened the record: card `Currently: Standard (STANDARD) — tier default`, review `STANDARD — Standard (TIER_DEFAULT) · Eligible for verified tier`
+- Registration review: `STANDARD — Standard (TIER_DEFAULT) · The approved tier default for this tier`
+- Reopened the record: card `Currently: Standard (STANDARD) — tier default`, review `STANDARD — Standard (TIER_DEFAULT) · The approved tier default for this tier`
 - Screenshot: `tierDefault-before.png`
 
 ### explicit — `cls-explicit` (explicit staff assignment)
 
 - Card: `Currently: Premium (PREMIUM) — staff switch`
-- Registration review: `PREMIUM — Premium (SWITCH) · Not eligible for verified tier`
-- Reopened the record: card `Currently: Premium (PREMIUM) — staff switch`, review `PREMIUM — Premium (SWITCH) · Not eligible for verified tier`
+- Registration review: `PREMIUM — Premium (SWITCH) · Not the approved tier default for this tier`
+- Reopened the record: card `Currently: Premium (PREMIUM) — staff switch`, review `PREMIUM — Premium (SWITCH) · Not the approved tier default for this tier`
 - Screenshot: `explicit-before.png`
 
 ### none — `cls-none` (no class resolved at all)
@@ -56,8 +81,8 @@ Before: the card said `Unresolved class` while the review said
 
 Staff switched PREMIUM -> BUSINESS on the card itself.
 
-- Before: card `Currently: Premium (PREMIUM) — staff switch` / review `PREMIUM — Premium (SWITCH) · Not eligible for verified tier`
-- After: card `Currently: Business (BUSINESS) — staff switch` / review `BUSINESS — Business (SWITCH) · Not eligible for verified tier`
+- Before: card `Currently: Premium (PREMIUM) — staff switch` / review `PREMIUM — Premium (SWITCH) · Not the approved tier default for this tier`
+- After: card `Currently: Business (BUSINESS) — staff switch` / review `BUSINESS — Business (SWITCH) · Not the approved tier default for this tier`
 - Both sections moved together; screenshot: `explicit-after-switch.png`
 
 ## How this was produced

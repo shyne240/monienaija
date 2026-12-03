@@ -193,20 +193,33 @@ async function main() {
           `${key}: card must say staff have made no explicit assignment`,
         );
       }
-      // Staff must be able to tell whether this record needs them to do anything.
+      // Staff must be able to tell whether this record needs them to do anything — and the note
+      // must scope that to class assignment, because it says nothing about eligibility.
       if (code) {
         assert(
-          /no action needed/i.test(entry.first.cardText),
-          `${key}: card must tell staff no action is needed, saw "${entry.first.cardText}"`,
+          /no action needed for class assignment/i.test(entry.first.cardText),
+          `${key}: card must scope "no action needed" to class assignment, saw "${entry.first.cardText}"`,
         );
         assert(
-          !/action needed:/i.test(entry.first.cardText),
+          !/action needed/i.test(entry.first.cardText),
           `${key}: card must not ask for action while a class is in force`,
         );
       } else {
         assert(
-          /action needed/i.test(entry.first.cardText),
-          `${key}: card must ask for action when no class is in force`,
+          /action needed for class assignment/i.test(entry.first.cardText),
+          `${key}: card must ask for action on class assignment when no class is in force`,
+        );
+      }
+      // The review's tier-default flag is a statement about the tier default, never an
+      // eligibility bar: this record must never be described as ineligible for its class.
+      assert(
+        !/not eligible/i.test(String(entry.first.reviewClass)),
+        `${key}: review must not describe the class as an eligibility failure, saw "${entry.first.reviewClass}"`,
+      );
+      if (entry.subject.expectedSource === 'TIER_DEFAULT') {
+        assert(
+          /approved tier default for this tier/i.test(String(entry.first.reviewClass)),
+          `${key}: review must say the class is the approved tier default for this tier, saw "${entry.first.reviewClass}"`,
         );
       }
       // Reopening must not change the answer.

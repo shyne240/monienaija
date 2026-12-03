@@ -59,18 +59,42 @@ a **separate read** (`resolveEffectiveInManager`), and `resolveOuter` is unchang
      `Unresolved class — no class is in force for this customer`;
    - the control's placeholder is now `No class selected for reassignment`, so the selector speaks
      about the control rather than about the customer;
-   - a final sentence answers the operator's real question — **whether any action is needed**:
-     "No action needed: the tier default applies automatically, and it is what activation will
-     commit. Reassign the class only if this customer needs a different one." when the class comes
-     from the tier default; "No action needed: this class was chosen deliberately and is in force."
-     for an explicit assignment; and "Action needed: assign a class before this customer can
-     transact under a configured class." only for the genuinely unresolved state.
+   - a final sentence answers the operator's real question — **whether any action is needed on
+     class assignment**:
+     "No action needed for class assignment: the tier default applies automatically, and it is what
+     activation will commit. Reassign the class only if this customer needs a different one." when
+     the class comes from the tier default; "No action needed for class assignment: this class was
+     chosen deliberately and is in force." for an explicit assignment; and "Action needed for class
+     assignment: assign a class before this customer can transact under a configured class." only
+     for the genuinely unresolved state. Every variant names its scope, because a bare
+     "No action needed" reads as "nothing is left to do for this customer" when it only ever meant
+     "this customer's class is settled".
 4. **Refresh coupling.** Verification found a live second route to the same contradiction: a staff
    switch made on the card updated the card while the registration review kept the previous class
    until the page was left and re-entered. The panel now reports an accepted change upwards
    (`onClassChanged`), and `Customer360Workspace` reloads the panels that resolve the class — the
    same mechanism already used for lifecycle and verification changes. A refused switch deliberately
    does **not** claim a change.
+
+5. **The tier-default flag now says what it means.** The review used to append
+   `· Eligible for verified tier` / `· Not eligible for verified tier` to the customer's class,
+   which reads as a verdict on the customer. It is not one. `prioritise`/`resolve` in
+   `CustomerEffectiveConfigurationService` computes `eligibleForVerifiedTier` from a single
+   question: *is this class the `APPROVED` row of `customer_tier_default_classes` for the
+   customer's verified tier?* It is `null` when the tier is outside `LEVEL_1..LEVEL_3` or when the
+   tier has no mapping row at all, and it is computed only for display. A repo-wide search finds
+   **no other reader** — nothing in financial eligibility, activation readiness, permissions,
+   `resolveClassCode`, limit SEGMENT targeting or transaction admission consumes it, and
+   `customer_tier_default_classes` is read for enforcement only to *choose* a tier default and to
+   commit it at activation. Customer classes are documented as independent of KYC tier
+   (`1785753600805-CreateCustomerClasses`), and a class the flag marks as non-default is still a
+   fully usable class: `resolveClassCode` passes any `enabled`/`ACTIVE`/`CONFIGURED` class
+   straight into `segmentCodes` for limit targeting. So the flag is a **tier-default statement, not
+   a restriction**, and it is now worded as one:
+   `· The approved tier default for this tier` / `· Not the approved tier default for this tier`,
+   with `null` staying silent rather than guessing. Because it is a tier-default statement it is
+   also **not** an action item — the customer's class needs no attention in either case, which is
+   exactly why step 3 scopes its "no action needed" to class assignment rather than to the record.
 
 Deliberately unchanged: class resolution precedence, assignment/permission enforcement
 (`customer.manage_classes`, read-only principal refusal, `expectedVersion` locking), the audit
@@ -100,9 +124,9 @@ After (`result.json`, each record reopened and re-read):
 
 | Subject | Card | Review | Action guidance on the card |
 | --- | --- | --- | --- |
-| tier default | `Currently: Standard (STANDARD) — tier default` | `STANDARD — Standard (TIER_DEFAULT) · Eligible for verified tier` | `No action needed` — tier default applies automatically |
-| explicit | `Currently: Premium (PREMIUM) — staff switch` | `PREMIUM — Premium (SWITCH) · Not eligible for verified tier` | `No action needed` — chosen deliberately |
-| none | `Unresolved class — no class is in force for this customer` | `No class assigned` | `Action needed: assign a class` |
+| tier default | `Currently: Standard (STANDARD) — tier default` | `STANDARD — Standard (TIER_DEFAULT) · The approved tier default for this tier` | `No action needed for class assignment` — tier default applies automatically |
+| explicit | `Currently: Premium (PREMIUM) — staff switch` | `PREMIUM — Premium (SWITCH) · Not the approved tier default for this tier` | `No action needed for class assignment` — chosen deliberately |
+| none | `Unresolved class — no class is in force for this customer` | `No class assigned` | `Action needed for class assignment: assign a class` |
 
 Reopen agreement: every subject returned byte-identical text on the second visit. Zero page errors.
 The browser check also asserts the action guidance, so a card that names a class yet implies action
@@ -112,10 +136,14 @@ An in-place switch from `PREMIUM` to `BUSINESS` moved **both** sections together
 
 ### Test runs
 
-- Admin Web unit suite: **121 suites passed, 1 skipped; 1273 tests passed, 7 skipped** — includes
+- Admin Web unit suite: **121 suites passed, 1 skipped; 1274 tests passed, 7 skipped** — includes
   8 tests in `apps/admin-web/__tests__/customer-class-assignment.test.tsx` (tier default named and
   attributed, explicit assignment attributed to staff, unresolved kept for the genuine case, the
-  action guidance per state, switch triggers reload, refusal does not).
+  action guidance per state and **scoped to class assignment**, switch triggers reload, refusal
+  does not) and a new review-panel test pinning the tier-default wording: a non-default class must
+  read `Not the approved tier default for this tier`, the old `Not eligible for verified tier`
+  string must be gone, the panel must never say `ineligible` / `must be reassigned`, and `null`
+  stays silent.
 - Backend unit suite: **326 suites, 3811 tests passed**.
 - PostgreSQL integration: `customer-class-http` **3/3** (new test asserts the `/class` answer and
   the review's `defaults.customerClass` agree for the same customer, and that `null` is returned

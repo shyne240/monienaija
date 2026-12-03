@@ -56,14 +56,20 @@ function fromTierDefault(effective: Effective): boolean {
  * anything? Answered as its own sentence, because "Standard (tier default)" alone does not tell a
  * new operator whether the absence of a staff assignment is a gap or intended behaviour.
  */
+/**
+ * Whether staff need to act **on class assignment** — never a statement about the customer's
+ * eligibility, activation or financial limits. Each branch names that scope, because a bare
+ * "No action needed" reads as "nothing is left to do for this customer" when it only ever meant
+ * "this customer's class is settled".
+ */
 function actionNote(effective: Effective | null): string {
   if (!effective) {
-    return 'Action needed: assign a class before this customer can transact under a configured class.';
+    return 'Action needed for class assignment: assign a class before this customer can transact under a configured class.';
   }
   if (fromTierDefault(effective)) {
-    return 'No action needed: the tier default applies automatically, and it is what activation will commit. Reassign the class only if this customer needs a different one.';
+    return 'No action needed for class assignment: the tier default applies automatically, and it is what activation will commit. Reassign the class only if this customer needs a different one.';
   }
-  return 'No action needed: this class was chosen deliberately and is in force.';
+  return 'No action needed for class assignment: this class was chosen deliberately and is in force.';
 }
 
 /**
