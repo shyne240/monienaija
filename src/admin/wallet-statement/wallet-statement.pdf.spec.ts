@@ -1,4 +1,4 @@
-import { renderWalletStatement, STYLE } from './wallet-statement.pdf';
+import { REFERENCE_TYPE, renderWalletStatement, STYLE, wrapText } from './wallet-statement.pdf';
 import type { WalletStatementDocument, WalletStatementRow } from './wallet-statement.types';
 
 /**
@@ -133,6 +133,35 @@ describe('Wallet statement PDF structure', () => {
     );
     expect(pageCount).toBe(1);
     expect(pdf.length).toBeGreaterThan(1_000);
+  });
+
+  test('a reference longer than its column wraps instead of losing characters', () => {
+    // A fixed metric keeps this a layout test rather than a font test: 5pt per character.
+    const measure = (text: string) => text.length * 5;
+    const reference = 'B13-PREFIX-SHARED-ALPHA-2026-0001';
+    const lines = wrapText(measure, reference, 90);
+    expect(lines.length).toBeGreaterThan(1);
+    // The printed lines rejoin to exactly the stored reference — nothing dropped, nothing dotted out.
+    expect(lines.join('')).toBe(reference);
+    expect(lines.join('')).not.toContain('…');
+    for (const line of lines) expect(measure(line)).toBeLessThanOrEqual(90);
+    // The split prefers a separator, so the tail that distinguishes one reference from another stays
+    // whole on the last line.
+    expect(lines[lines.length - 1]).toBe('ALPHA-2026-0001');
+  });
+
+  test('two references that differ only in their tail stay distinguishable after wrapping', () => {
+    const measure = (text: string) => text.length * 5;
+    const first = wrapText(measure, 'B13-PREFIX-SHARED-ALPHA-2026-0001', 90);
+    const second = wrapText(measure, 'B13-PREFIX-SHARED-ALPHA-2026-0002', 90);
+    expect(first.join('')).not.toBe(second.join(''));
+    expect(first[first.length - 1]).not.toBe(second[second.length - 1]);
+  });
+
+  test('a reference that fits is one line at body size, and the minimum size is honoured', () => {
+    expect(REFERENCE_TYPE.minSize).toBeGreaterThanOrEqual(6);
+    const measure = (text: string) => text.length * 5;
+    expect(wrapText(measure, 'REF-0001', 90)).toEqual(['REF-0001']);
   });
 
   test('an empty period is a complete document, not an error', async () => {
