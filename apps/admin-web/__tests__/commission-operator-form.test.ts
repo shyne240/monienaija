@@ -38,9 +38,9 @@ test('fixed NGN, foreign minor units and flat plus percentage do not go through 
   const fixed = { ...input, calculationModel: 'FIXED', flatCommissionMinor: '90071992547409.91' };
   expect(reviewCommission(fixed)).toMatchObject({ flatCommissionMinor: '9007199254740991' });
   expect(reviewCommission(fixed)).not.toHaveProperty('percentageBps');
-  expect(
-    commissionDraft({ ...fixed, flatCommissionMinor: '9007199254740991' }).flatCommissionMinor,
-  ).toBe(fixed.flatCommissionMinor);
+  expect(commissionDraft(reviewCommission(fixed)).flatCommissionMinor).toBe(
+    fixed.flatCommissionMinor,
+  );
   expect(
     reviewCommission({ ...fixed, currency: 'USD', flatCommissionMinor: '250' }).flatCommissionMinor,
   ).toBe('250');
