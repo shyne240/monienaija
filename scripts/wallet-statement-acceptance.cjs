@@ -1570,12 +1570,18 @@ async function renderPages(pdfPath, prefix) {
     assert.ok(ownerPhone, 'the fixture lost its verified primary phone');
     assert.equal(ownerPhone.value, WALLET_PHONE);
 
-    const statementPdfText = async (url, token) => {
+    /**
+     * Downloads a statement and returns its text with all whitespace removed.
+     *
+     * `saveAs` keeps the file in the evidence folder: the two contact-change states are documents a
+     * reviewer should be able to open, not just assertions buried in a JSON file.
+     */
+    const statementPdfText = async (url, token, saveAs) => {
       const response = await api().get(url).set('Authorization', `Bearer ${token}`).expect(200);
-      const file = path.join(OUT, `statement-${randomUUID().slice(0, 8)}.pdf`);
+      const file = path.join(OUT, saveAs ?? `statement-${randomUUID().slice(0, 8)}.pdf`);
       fs.writeFileSync(file, response.body);
       const parsedFile = await parsePdf(file);
-      fs.unlinkSync(file);
+      if (!saveAs) fs.unlinkSync(file);
       return parsedFile.pages
         .map((page) => page.text)
         .join(' ')
@@ -1604,6 +1610,7 @@ async function renderPages(pdfPath, prefix) {
     const unprovenText = await statementPdfText(
       `${statementBase}/statement.pdf?${period}`,
       ops.accessToken,
+      'statement-after-unproven-change.pdf',
     );
     assert.ok(unprovenText.includes('Walletnumberunavailable.'));
     assert.ok(!unprovenText.includes(WALLET_PHONE), 'the stale number is still printed');
@@ -1659,6 +1666,7 @@ async function renderPages(pdfPath, prefix) {
     const afterChangeText = await statementPdfText(
       `${statementBase}/statement.pdf?${period}`,
       ops.accessToken,
+      'statement-after-verified-change.pdf',
     );
     assert.ok(
       afterChangeText.includes(`Walletnumber${VERIFIED_CHANGE_PHONE}`),

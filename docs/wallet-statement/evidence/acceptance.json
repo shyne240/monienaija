@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-04T17:58:35.344Z",
+  "date": "2026-12-04T18:00:11.090Z",
   "commit": "9592ba2fc025d913f9b6a16f9a6f0372f5d416c6",
   "scope": "Fully migrated disposable PostgreSQL, real AppModule, real workforce email/password sign-in, real Chromium download. Synthetic customers and postings; not a production record.",
   "browser": true,
@@ -140,7 +140,7 @@
       "result": "PASS",
       "detail": {
         "pages": 4,
-        "bytes": 404752
+        "bytes": 404726
       }
     },
     {
@@ -247,7 +247,7 @@
       "name": "real browser: sign-in, Customer 360 → wallet → statement, multi-page PDF downloaded and reopened",
       "result": "PASS",
       "detail": {
-        "suggestedFilename": "monienaija-wallet-statement-7903-2026-10-01_2026-10-31.pdf",
+        "suggestedFilename": "monienaija-wallet-statement-B428-2026-10-01_2026-10-31.pdf",
         "pages": 4,
         "foreignRequestStatus": 404
       }
