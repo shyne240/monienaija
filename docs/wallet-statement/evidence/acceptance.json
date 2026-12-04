@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-04T10:47:40.922Z",
-  "commit": "780950eb9f40e9b30db8ed8953b0f0561c53dcfe",
+  "date": "2026-12-04T15:00:19.626Z",
+  "commit": "f9957e9ff6623eeb2ae50489eac8f90bbd1cb923",
   "scope": "Fully migrated disposable PostgreSQL, real AppModule, real workforce email/password sign-in, real Chromium download. Synthetic customers and postings; not a production record.",
   "browser": true,
   "statement": {
@@ -80,6 +80,36 @@
       }
     },
     {
+      "name": "the preview and the PDF print the same full verified number for the same wallet",
+      "result": "PASS",
+      "detail": {
+        "number": "+2348031234567",
+        "printedPerPage": [
+          2,
+          1,
+          1,
+          1
+        ],
+        "excluded": [
+          "+2348022220002",
+          "+2348099990001",
+          "+2348077770003"
+        ],
+        "maskedWalletId": "absent from every page"
+      }
+    },
+    {
+      "name": "a wallet with no verified number says \"Wallet number unavailable.\" in both surfaces",
+      "result": "PASS",
+      "detail": {
+        "customer": "Bilkisu Sani",
+        "walletNumber": null,
+        "label": "Wallet number unavailable.",
+        "unverifiedNumberPrinted": false,
+        "pages": 1
+      }
+    },
+    {
       "name": "the PDF prints the recorded type for every row, and \"Type not recorded.\" where none exists",
       "result": "PASS",
       "detail": {
@@ -110,7 +140,7 @@
       "result": "PASS",
       "detail": {
         "pages": 4,
-        "bytes": 404309
+        "bytes": 404917
       }
     },
     {
@@ -141,7 +171,7 @@
             "page": 1,
             "lastRow": "STMT-IN-005",
             "descriptionLines": 2,
-            "lastBaselineFromTop": 731
+            "lastBaselineFromTop": 741
           },
           {
             "page": 2,
@@ -180,7 +210,7 @@
       "name": "every attempt is audited: operator, wallet, period, outcome — refusals included",
       "result": "PASS",
       "detail": {
-        "auditRows": 3
+        "auditRows": 4
       }
     },
     {
@@ -205,10 +235,19 @@
       }
     },
     {
+      "name": "real browser: the preview shows the account holder and the wallet number",
+      "result": "PASS",
+      "detail": {
+        "accountHolder": "Chinedu Adeyemi Okafor",
+        "walletNumber": "+2348031234567",
+        "maskedWalletId": "absent from the preview"
+      }
+    },
+    {
       "name": "real browser: sign-in, Customer 360 → wallet → statement, multi-page PDF downloaded and reopened",
       "result": "PASS",
       "detail": {
-        "suggestedFilename": "monienaija-wallet-statement-F356-2026-10-01_2026-10-31.pdf",
+        "suggestedFilename": "monienaija-wallet-statement-9C5E-2026-10-01_2026-10-31.pdf",
         "pages": 4,
         "foreignRequestStatus": 404
       }
