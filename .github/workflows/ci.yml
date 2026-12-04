@@ -241,7 +241,7 @@ jobs:
 
   # A second PostgreSQL gate, for the suites the first one structurally cannot run.
   #
-  # `jest.integration.config.js` matches `*.integration.spec.ts`. The eleven `*.isolated-pg.test.ts` suites do
+  # `jest.integration.config.js` matches `*.integration.spec.ts`. The `*.isolated-pg.test.ts` suites do
   # not match that pattern by design: they own a disposable socket-only cluster of their own and assert on its
   # provenance. They were run by `npm run test:pg:isolated-kyc`, and nothing invoked that script — so migration
   # chains, governance singletons, KYC registration flows and governed ledger reversal were guarded by tests

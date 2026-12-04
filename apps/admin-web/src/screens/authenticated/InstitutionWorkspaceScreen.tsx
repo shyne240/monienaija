@@ -1142,6 +1142,35 @@ type InstitutionKycPolicyProposal = {
   decided_at?: string | null;
 };
 
+type EligibleLimitRule = {
+  limitProfileCode: string;
+  product: string;
+  direction: string | null;
+  currency: string;
+  dimension: string;
+  limitValueMinor: string | null;
+  limitValueCount: number | null;
+  isUnlimited: boolean;
+  isActive: boolean;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+};
+
+type EligibleLimitProfile = {
+  code: string;
+  name: string;
+  rules: EligibleLimitRule[];
+};
+
+type LimitCatalogPage = {
+  data: unknown[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+};
+
 type InstitutionKycPolicyView = {
   institutionId: string;
   currentVersion: number;
@@ -1150,7 +1179,190 @@ type InstitutionKycPolicyView = {
   proposals: InstitutionKycPolicyProposal[];
 };
 
+type ProposedNigeriaMobileMoneyDefaultsResponse = {
+  institutionId: string;
+  deploymentState: 'NOT_DEPLOYED' | 'NOT_SEEDED_IN_THIS_ENVIRONMENT' | 'SEEDED_PROPOSED';
+  template: null | {
+    template_code: string;
+    version: number;
+    status: 'PROPOSED';
+    jurisdiction: string;
+    currency: string;
+    definition: {
+      templateCode: string;
+      version: number;
+      status: 'PROPOSED';
+      jurisdiction: string;
+      currency: string;
+      source: {
+        circular: { reference: string; title: string; url: string };
+        reaffirmingGuidelines: { title: string; section: string; url: string };
+        listingUrl: string;
+      };
+      scope: { productLicensingConfirmed: boolean; statement: string };
+      tiers: Array<{
+        tier: InstitutionKycTier;
+        label: string;
+        dailyCumulativeOutflowMinor: string;
+        cumulativeBalanceMinor: string | null;
+        balanceUnlimited: boolean;
+      }>;
+      customerWalletDebitRoutes: Array<{
+        product: string;
+        movement: string;
+        codeEvidence: string[];
+        testEvidence: string[];
+        proposedTreatment: string;
+        decisionRequired: string;
+        aliases?: string[];
+      }>;
+      customerWalletCreditRoutes: Array<{
+        product: string;
+        movement: string;
+        codeEvidence: string[];
+        policyTreatment: string;
+      }>;
+      openDecisions: string[];
+      safety: { recordKind: string };
+    };
+    created_by: string;
+    created_at: string;
+  };
+};
+
 const TIER_ORDER: InstitutionKycTier[] = ['LEVEL_1', 'LEVEL_2', 'LEVEL_3'];
+const PROFILE_PAGE_SIZE = 100;
+
+function validCatalogPage(value: unknown): value is LimitCatalogPage {
+  if (!value || typeof value !== 'object') return false;
+  const page = value as Partial<LimitCatalogPage>;
+  return (
+    Array.isArray(page.data) &&
+    page.page === 1 &&
+    page.limit === PROFILE_PAGE_SIZE &&
+    Number.isSafeInteger(page.total) &&
+    Number(page.total) >= 0 &&
+    Number.isSafeInteger(page.totalPages) &&
+    page.totalPages === Math.ceil(Number(page.total) / PROFILE_PAGE_SIZE) &&
+    page.hasNextPage === page.page < page.totalPages &&
+    page.data.length <= PROFILE_PAGE_SIZE &&
+    page.data.length <= Number(page.total)
+  );
+}
+
+function safeDate(value: unknown): number | null {
+  if (typeof value !== 'string') return null;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function formatProfileRuleValue(rule: EligibleLimitRule): string {
+  if (rule.isUnlimited) return 'Unlimited';
+  if (rule.limitValueMinor !== null) {
+    if (!/^\d+$/.test(rule.limitValueMinor)) return 'Unverified amount';
+    const minor = BigInt(rule.limitValueMinor);
+    const whole = (minor / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    const fraction = (minor % 100n).toString().padStart(2, '0');
+    return `${rule.currency === 'NGN' ? '₦' : `${rule.currency} `}${whole}.${fraction}`;
+  }
+  return rule.limitValueCount === null
+    ? 'Unverified value'
+    : `${rule.limitValueCount} transactions`;
+}
+
+function profileRuleLabel(rule: EligibleLimitRule): string {
+  return `${rule.direction ?? 'ANY'} ${rule.dimension}: ${formatProfileRuleValue(rule)} · active ${rule.effectiveFrom}${rule.effectiveTo ? ` until ${rule.effectiveTo}` : ' with no scheduled end'}`;
+}
+
+async function loadEligibleLimitProfiles(
+  product: string,
+  currency: string,
+  effectiveFrom: string,
+): Promise<EligibleLimitProfile[]> {
+  const normalizedProduct = product.trim().toUpperCase();
+  const normalizedCurrency = currency.trim().toUpperCase();
+  const effectiveAt = safeDate(effectiveFrom);
+  if (!normalizedProduct || !/^[A-Z]{3}$/.test(normalizedCurrency) || effectiveAt === null)
+    return [];
+
+  const [profileResponse, ruleResponse] = await Promise.all([
+    ApiClient.get(
+      `/internal/limit-profiles?page=1&limit=${PROFILE_PAGE_SIZE}&status=ACTIVE&enabled=true&configurationStatus=CONFIGURED`,
+    ),
+    ApiClient.get(
+      `/internal/limit-rules?page=1&limit=${PROFILE_PAGE_SIZE}&product=${encodeURIComponent(normalizedProduct)}&currency=${encodeURIComponent(normalizedCurrency)}&isActive=true`,
+    ),
+  ]);
+  if (!validCatalogPage(profileResponse) || !validCatalogPage(ruleResponse))
+    throw new Error('The configured limit-profile catalogue returned an invalid page.');
+  if (profileResponse.hasNextPage || ruleResponse.hasNextPage)
+    throw new Error(
+      'The matching limit-profile catalogue exceeds 100 rows; contact an administrator.',
+    );
+
+  const profiles = profileResponse.data.map((row): Omit<EligibleLimitProfile, 'rules'> => {
+    if (
+      !row ||
+      typeof row !== 'object' ||
+      typeof (row as { code?: unknown }).code !== 'string' ||
+      !/^[A-Z0-9_]{3,80}$/.test((row as { code: string }).code) ||
+      typeof (row as { name?: unknown }).name !== 'string' ||
+      !(row as { name: string }).name.trim() ||
+      (row as { status?: unknown }).status !== 'ACTIVE' ||
+      (row as { enabled?: unknown }).enabled !== true ||
+      (row as { configurationStatus?: unknown }).configurationStatus !== 'CONFIGURED'
+    )
+      throw new Error('The configured limit-profile catalogue contains an invalid profile.');
+    return { code: (row as { code: string }).code, name: (row as { name: string }).name.trim() };
+  });
+  const profilesByCode = new Map(profiles.map((profile) => [profile.code, profile]));
+  const rulesByCode = new Map<string, EligibleLimitRule[]>();
+  for (const row of ruleResponse.data) {
+    if (!row || typeof row !== 'object')
+      throw new Error('The configured limit-rule catalogue contains an invalid rule.');
+    const rule = row as Partial<EligibleLimitRule>;
+    const ruleStart = safeDate(rule.effectiveFrom);
+    const ruleEnd = rule.effectiveTo === null ? null : safeDate(rule.effectiveTo);
+    if (
+      typeof rule.limitProfileCode !== 'string' ||
+      !profilesByCode.has(rule.limitProfileCode) ||
+      rule.product !== normalizedProduct ||
+      rule.currency !== normalizedCurrency ||
+      typeof rule.dimension !== 'string' ||
+      (rule.direction !== null && typeof rule.direction !== 'string') ||
+      typeof rule.isUnlimited !== 'boolean' ||
+      (rule.limitValueMinor !== null &&
+        (typeof rule.limitValueMinor !== 'string' || !/^\d+$/.test(rule.limitValueMinor))) ||
+      (rule.limitValueCount !== null &&
+        (!Number.isSafeInteger(rule.limitValueCount) || Number(rule.limitValueCount) < 0)) ||
+      ruleStart === null ||
+      (rule.effectiveTo !== null && ruleEnd === null)
+    )
+      throw new Error('The configured limit-rule catalogue contains an invalid rule.');
+    if (
+      rule.isActive !== true ||
+      ruleStart > effectiveAt ||
+      (ruleEnd !== null && ruleEnd <= effectiveAt)
+    )
+      continue;
+    const existing = rulesByCode.get(rule.limitProfileCode) ?? [];
+    existing.push(rule as EligibleLimitRule);
+    rulesByCode.set(rule.limitProfileCode, existing);
+  }
+  return profiles.flatMap((profile) => {
+    const rules = rulesByCode.get(profile.code);
+    return rules?.length ? [{ ...profile, rules }] : [];
+  });
+}
+
+function formatNairaMinorUnits(value: string | null, unlimited: boolean): string {
+  if (unlimited) return 'Unlimited';
+  if (value === null || !/^\d+$/.test(value)) return '—';
+  const minor = BigInt(value);
+  const whole = (minor / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const fraction = (minor % 100n).toString().padStart(2, '0');
+  return `₦${whole}.${fraction}`;
+}
 
 function newPolicyRequestId(): string {
   const randomUUID = globalThis.crypto?.randomUUID;
@@ -1192,6 +1404,15 @@ const InstitutionKycLimitPolicyTab: React.FC<{
     'Institutional KYC tier-limit policy proposals could not be loaded.',
   );
 
+  const proposedDefaultsState = useConsoleData<ProposedNigeriaMobileMoneyDefaultsResponse | null>(
+    () =>
+      canView
+        ? ApiClient.get(`${basePath}/proposed-nigeria-mobile-money-defaults`)
+        : Promise.resolve(null),
+    [basePath, canView],
+    'Proposed Nigeria mobile-money reference defaults could not be loaded.',
+  );
+
   const [product, setProduct] = useState('WALLET_TRANSFER');
   const [currency, setCurrency] = useState('NGN');
   const [level1Profile, setLevel1Profile] = useState('');
@@ -1203,6 +1424,11 @@ const InstitutionKycLimitPolicyTab: React.FC<{
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const limitProfilesState = useConsoleData(
+    () => loadEligibleLimitProfiles(product, currency, effectiveFrom),
+    [product, currency, effectiveFrom],
+    'Eligible limit profiles could not be loaded.',
+  );
 
   const policyData = policyState.data;
   const policyHead =
@@ -1220,6 +1446,26 @@ const InstitutionKycLimitPolicyTab: React.FC<{
       .sort((left, right) => right.version - left.version)[0] ?? null;
   const policyForEditing = policyHead ?? effectivePolicy;
   const currentVersion = policyData?.currentVersion ?? 0;
+  const pendingProposalExists = (proposalsState.data ?? []).some(
+    (proposal) => proposal.state === 'REQUESTED' && Date.parse(proposal.expires_at) > now,
+  );
+  const institutionApprovedForRuntime =
+    institution.status === 'APPROVED' && institution.operationalAuthority === true;
+  const institutionPolicyRuntimeStatus = !policyData
+    ? 'POLICY STATE UNAVAILABLE'
+    : currentVersion === 0
+      ? pendingProposalExists
+        ? 'PROPOSED — AWAITING CHECKER; NOT ACTIVE'
+        : 'NO APPROVED INSTITUTION POLICY'
+      : !effectivePolicy
+        ? 'APPROVED — NO EFFECTIVE VERSION; NOT ACTIVE'
+        : !effectivePolicy.definition.enabled
+          ? 'APPROVED — EFFECTIVE VERSION DISABLED; NOT ACTIVE'
+          : !policyData.enforcementActivationEnabled
+            ? 'APPROVED — RUNTIME ACTIVATION OFF; NOT ACTIVE'
+            : !institutionApprovedForRuntime
+              ? 'APPROVED — INSTITUTION HAS NO OPERATIONAL AUTHORITY; NOT ACTIVE'
+              : 'ACTIVE FOR ITS APPROVED PRODUCT / TIER MAPPINGS';
   const currentMappings = policyForEditing?.definition.mappings ?? [];
 
   const existingProfileFor = (tier: InstitutionKycTier) =>
@@ -1233,6 +1479,18 @@ const InstitutionKycLimitPolicyTab: React.FC<{
     )?.profileCode ?? '';
   const selectedProfileFor = (tier: InstitutionKycTier, edited: string) =>
     (edited || existingProfileFor(tier)).trim().toUpperCase();
+  const selectedProfileByTier: Record<InstitutionKycTier, string> = {
+    LEVEL_1: selectedProfileFor('LEVEL_1', level1Profile),
+    LEVEL_2: selectedProfileFor('LEVEL_2', level2Profile),
+    LEVEL_3: selectedProfileFor('LEVEL_3', level3Profile),
+  };
+  const eligibleProfiles = limitProfilesState.data ?? [];
+  const eligibleProfileCodes = new Set(eligibleProfiles.map((profile) => profile.code));
+  const allSelectedProfilesEligible = TIER_ORDER.every((tier) =>
+    eligibleProfileCodes.has(selectedProfileByTier[tier]),
+  );
+  const profileForTier = (tier: InstitutionKycTier) =>
+    eligibleProfiles.find((profile) => profile.code === selectedProfileByTier[tier]);
   const policyCanBeProposed =
     canPropose &&
     canView &&
@@ -1243,18 +1501,21 @@ const InstitutionKycLimitPolicyTab: React.FC<{
 
   const submitProposal = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!policyCanBeProposed || busy) return;
+    if (
+      !policyCanBeProposed ||
+      busy ||
+      limitProfilesState.loading ||
+      Boolean(limitProfilesState.error) ||
+      !allSelectedProfilesEligible
+    )
+      return;
     setBusy(true);
     setErr(null);
     setMessage(null);
     try {
       const selectedProduct = product.trim().toUpperCase();
       const selectedCurrency = currency.trim().toUpperCase();
-      const selectedProfiles: Record<InstitutionKycTier, string> = {
-        LEVEL_1: selectedProfileFor('LEVEL_1', level1Profile),
-        LEVEL_2: selectedProfileFor('LEVEL_2', level2Profile),
-        LEVEL_3: selectedProfileFor('LEVEL_3', level3Profile),
-      };
+      const selectedProfiles = selectedProfileByTier;
       const selectedKey = `${selectedProduct}|${selectedCurrency}|<NULL>`;
       const mappings = [
         ...currentMappings.filter(
@@ -1317,6 +1578,28 @@ const InstitutionKycLimitPolicyTab: React.FC<{
     }
   };
 
+  const renderProfileOptions = () =>
+    eligibleProfiles.map((profile) => (
+      <option key={profile.code} value={profile.code}>
+        {profile.code} — {profile.name}
+      </option>
+    ));
+  const renderSelectedProfileRules = (tier: InstitutionKycTier) => {
+    const profile = profileForTier(tier);
+    if (!profile) return null;
+    return (
+      <ul aria-label={`${tier} selected profile rules`}>
+        {profile.rules.map((rule) => (
+          <li
+            key={`${rule.product}|${rule.direction ?? 'ANY'}|${rule.dimension}|${rule.effectiveFrom}`}
+          >
+            {profileRuleLabel(rule)}
+          </li>
+        ))}
+      </ul>
+    );
+  };
+
   return (
     <div className="mn-inst__stack">
       <section className="mn-inst__card" aria-label="Institutional KYC tier-limit policy">
@@ -1326,6 +1609,12 @@ const InstitutionKycLimitPolicyTab: React.FC<{
           <code>LEVEL_3</code>) to institution-specific limit profiles. When active, these rules are
           checked alongside rules from the existing resolved limit profile; this mapping does not
           itself enable runtime enforcement.
+        </p>
+        <p data-testid="institution-kyc-limit-lifecycle">
+          <strong>Institution policy lifecycle:</strong> {institutionPolicyRuntimeStatus}.
+          {pendingProposalExists && currentVersion > 0
+            ? ' A new proposal is pending separately from the latest approved version.'
+            : ''}
         </p>
         {err && (
           <Alert tone="danger" title="Policy operation failed">
@@ -1395,8 +1684,172 @@ const InstitutionKycLimitPolicyTab: React.FC<{
         )}
       </section>
 
+      <section className="mn-inst__card" aria-label="Proposed Nigeria mobile-money defaults">
+        <h3 className="mn-inst__card-title">Proposed Nigeria mobile-money defaults</h3>
+        <p className="mn-inst__hint">
+          This is a read-only, unassignable reference template—not an institution proposal, an
+          approved policy, or an active runtime mapping. Approval and activation remain separate.
+        </p>
+        {proposedDefaultsState.loading && <p role="status">Loading proposed reference defaults…</p>}
+        {proposedDefaultsState.error && (
+          <Alert tone="danger" title="Proposed defaults unavailable">
+            {proposedDefaultsState.error}
+          </Alert>
+        )}
+        {proposedDefaultsState.data &&
+          !proposedDefaultsState.loading &&
+          !proposedDefaultsState.error &&
+          !proposedDefaultsState.data.template && (
+            <p data-testid="proposed-mobile-money-template-status" className="mn-inst__hint">
+              Template state: {proposedDefaultsState.data.deploymentState}. No proposed monetary
+              values are seeded in this environment.
+            </p>
+          )}
+        {proposedDefaultsState.data?.template && !proposedDefaultsState.loading && (
+          <>
+            <p data-testid="proposed-mobile-money-template-status">
+              <strong>
+                Template state: PROPOSED · v{proposedDefaultsState.data.template.version}.
+              </strong>{' '}
+              It is seeded in this deployment, has no maker/checker approval, creates no limit
+              assignment, and cannot govern a transaction.
+            </p>
+            <p className="mn-inst__hint">
+              {proposedDefaultsState.data.template.definition.scope.statement} The figures are
+              historical source-backed references, not confirmation that today’s licensed product
+              must use them.
+            </p>
+            <table className="mn-inst__table" aria-label="Proposed mobile-money tier amounts">
+              <thead>
+                <tr>
+                  <th scope="col">Tier</th>
+                  <th scope="col">Daily cumulative outflow</th>
+                  <th scope="col">Cumulative wallet balance</th>
+                  <th scope="col">Template status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {proposedDefaultsState.data.template.definition.tiers.map((tier) => (
+                  <tr key={tier.tier}>
+                    <td>{tier.label}</td>
+                    <td>{formatNairaMinorUnits(tier.dailyCumulativeOutflowMinor, false)}</td>
+                    <td>
+                      {formatNairaMinorUnits(tier.cumulativeBalanceMinor, tier.balanceUnlimited)}
+                    </td>
+                    <td>PROPOSED · NOT ACTIVE</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p>
+              <strong>Daily-outflow route candidates — policy decision required:</strong> the
+              current catalogue reserves limits by product. These separate route candidates do not
+              aggregate into one wallet-wide daily counter.
+            </p>
+            <ul aria-label="Proposed outflow route candidates">
+              {proposedDefaultsState.data.template.definition.customerWalletDebitRoutes.map(
+                (route) => (
+                  <li key={route.product}>
+                    <strong>{route.product}</strong>
+                    {route.aliases?.length ? ` (legacy aliases: ${route.aliases.join(', ')})` : ''}
+                    {' — '}
+                    {route.movement} {route.proposedTreatment} {route.decisionRequired}{' '}
+                    <span className="mn-inst__hint">
+                      Code: {route.codeEvidence.join(', ')}. Tests: {route.testEvidence.join(', ')}.
+                    </span>
+                  </li>
+                ),
+              )}
+            </ul>
+            <details>
+              <summary>Balance-ceiling candidates, source links, and open decisions</summary>
+              <ul aria-label="Proposed balance-ceiling route candidates">
+                {proposedDefaultsState.data.template.definition.customerWalletCreditRoutes.map(
+                  (route) => (
+                    <li key={route.product}>
+                      <strong>{route.product}</strong> — {route.movement} {route.policyTreatment}{' '}
+                      <span className="mn-inst__hint">Code: {route.codeEvidence.join(', ')}.</span>
+                    </li>
+                  ),
+                )}
+              </ul>
+              <p>
+                <a
+                  href={proposedDefaultsState.data.template.definition.source.circular.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  CBN {proposedDefaultsState.data.template.definition.source.circular.reference}{' '}
+                  circular
+                </a>
+                {' · '}
+                <a
+                  href={
+                    proposedDefaultsState.data.template.definition.source.reaffirmingGuidelines.url
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  CBN July 2021 mobile-money guidelines, section 16
+                </a>
+                {' · '}
+                <a
+                  href={proposedDefaultsState.data.template.definition.source.listingUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  CBN circulars index
+                </a>
+              </p>
+              <ul aria-label="Open mobile-money policy decisions">
+                {proposedDefaultsState.data.template.definition.openDecisions.map((decision) => (
+                  <li key={decision}>{decision}</li>
+                ))}
+              </ul>
+            </details>
+          </>
+        )}
+      </section>
+
+      {proposedDefaultsState.data?.template && !proposedDefaultsState.loading ? (
+        <Alert tone="warning" title="Reference values cannot be submitted directly">
+          This policy form maps existing profiles; it does not convert reference amounts into
+          profiles. The populated selectors show only active, configured profiles with active rules
+          for the selected product, currency, and effective date. Review each profile's rule values
+          before submitting; the proposal binds to the profile digest. The reference template itself
+          creates no profiles, assignments, or policy, and staff cannot create a profile from this
+          form.
+        </Alert>
+      ) : null}
+
       <section className="mn-inst__card" aria-label="Propose KYC tier-limit policy">
         <h3 className="mn-inst__card-title">Propose tier-limit mapping</h3>
+        {limitProfilesState.loading && (
+          <p role="status">Loading active configured limit profiles…</p>
+        )}
+        {limitProfilesState.error && (
+          <Alert tone="danger" title="Limit profiles unavailable">
+            {limitProfilesState.error}
+          </Alert>
+        )}
+        {!limitProfilesState.loading &&
+          !limitProfilesState.error &&
+          eligibleProfiles.length === 0 && (
+            <p role="status">
+              No active configured profiles have effective rules for {product.trim().toUpperCase()}/
+              {currency.trim().toUpperCase()} at {effectiveFrom}. The proposal remains blocked until
+              deployment setup supplies eligible profiles.
+            </p>
+          )}
+        {!limitProfilesState.loading &&
+          !limitProfilesState.error &&
+          eligibleProfiles.length > 0 && (
+            <p data-testid="eligible-tier-limit-profiles">
+              {eligibleProfiles.length} active configured profiles with matching effective rules are
+              available from the deployment catalogue. Select existing profiles; no profile codes
+              are manually entered here.
+            </p>
+          )}
         <form onSubmit={submitProposal} className="mn-inst__form">
           <Field label="Product code" htmlFor="kyc-limit-product">
             <input
@@ -1429,34 +1882,61 @@ const InstitutionKycLimitPolicyTab: React.FC<{
             />
           </Field>
           <Field label="LEVEL_1 limit profile" htmlFor="kyc-limit-l1">
-            <input
+            <select
               id="kyc-limit-l1"
               aria-label="LEVEL_1 limit profile code"
-              value={level1Profile || existingProfileFor('LEVEL_1')}
+              value={selectedProfileByTier.LEVEL_1}
               onChange={(e) => setLevel1Profile(e.target.value)}
-              disabled={!policyCanBeProposed || busy}
+              disabled={
+                !policyCanBeProposed ||
+                busy ||
+                limitProfilesState.loading ||
+                eligibleProfiles.length === 0
+              }
               required
-            />
+            >
+              <option value="">Select an active configured profile</option>
+              {renderProfileOptions()}
+            </select>
+            {renderSelectedProfileRules('LEVEL_1')}
           </Field>
           <Field label="LEVEL_2 limit profile" htmlFor="kyc-limit-l2">
-            <input
+            <select
               id="kyc-limit-l2"
               aria-label="LEVEL_2 limit profile code"
-              value={level2Profile || existingProfileFor('LEVEL_2')}
+              value={selectedProfileByTier.LEVEL_2}
               onChange={(e) => setLevel2Profile(e.target.value)}
-              disabled={!policyCanBeProposed || busy}
+              disabled={
+                !policyCanBeProposed ||
+                busy ||
+                limitProfilesState.loading ||
+                eligibleProfiles.length === 0
+              }
               required
-            />
+            >
+              <option value="">Select an active configured profile</option>
+              {renderProfileOptions()}
+            </select>
+            {renderSelectedProfileRules('LEVEL_2')}
           </Field>
           <Field label="LEVEL_3 limit profile" htmlFor="kyc-limit-l3">
-            <input
+            <select
               id="kyc-limit-l3"
               aria-label="LEVEL_3 limit profile code"
-              value={level3Profile || existingProfileFor('LEVEL_3')}
+              value={selectedProfileByTier.LEVEL_3}
               onChange={(e) => setLevel3Profile(e.target.value)}
-              disabled={!policyCanBeProposed || busy}
+              disabled={
+                !policyCanBeProposed ||
+                busy ||
+                limitProfilesState.loading ||
+                eligibleProfiles.length === 0
+              }
               required
-            />
+            >
+              <option value="">Select an active configured profile</option>
+              {renderProfileOptions()}
+            </select>
+            {renderSelectedProfileRules('LEVEL_3')}
           </Field>
           <Field label="Effective from (canonical ISO-8601)" htmlFor="kyc-limit-effective">
             <input
@@ -1493,10 +1973,10 @@ const InstitutionKycLimitPolicyTab: React.FC<{
             disabled={
               !policyCanBeProposed ||
               busy ||
+              limitProfilesState.loading ||
+              Boolean(limitProfilesState.error) ||
               !reason.trim() ||
-              !selectedProfileFor('LEVEL_1', level1Profile) ||
-              !selectedProfileFor('LEVEL_2', level2Profile) ||
-              !selectedProfileFor('LEVEL_3', level3Profile)
+              !allSelectedProfilesEligible
             }
           >
             {busy ? 'Submitting…' : 'Propose tier-limit policy'}
@@ -1527,12 +2007,51 @@ const InstitutionKycLimitPolicyTab: React.FC<{
                 const isLive =
                   p.state === 'REQUESTED' && Number.isFinite(expiresAt) && expiresAt > Date.now();
                 return (
-                  <li key={p.id}>
+                  <li key={p.id} data-testid={`kyc-policy-proposal-${p.id}`}>
                     <strong>
                       Proposed v{p.expected_version + 1} · {p.state}
                     </strong>{' '}
                     — {p.reason} (prepared by <code>{p.maker_id}</code>; checker:{' '}
                     <code>{p.checker_id ?? 'not decided'}</code>; expires {p.expires_at}).{' '}
+                    <p>
+                      Policy {p.definition.enabled ? 'enabled' : 'disabled'} · effective from{' '}
+                      {p.definition.effectiveFrom} · effective until{' '}
+                      {p.definition.effectiveUntil ?? 'no scheduled end'}.
+                      {p.decided_at ? ` Decision recorded ${p.decided_at}.` : ''}
+                    </p>
+                    <ul aria-label={`Proposal ${p.id} tier mappings`}>
+                      {p.definition.mappings.map((mapping) => {
+                        const profile = eligibleProfiles.find(
+                          (candidate) => candidate.code === mapping.profileCode,
+                        );
+                        return (
+                          <li
+                            key={`${mapping.product}|${mapping.currency}|${mapping.serviceClass ?? '<NULL>'}|${mapping.tier}`}
+                          >
+                            {mapping.product} · {mapping.currency} · {mapping.tier}:{' '}
+                            {mapping.disposition === 'PROFILE' ? (
+                              <>
+                                <code>{mapping.profileCode}</code>
+                                {profile ? ` — ${profile.name}` : ''}
+                                {profile && (
+                                  <ul>
+                                    {profile.rules.map((rule) => (
+                                      <li
+                                        key={`${rule.product}|${rule.direction ?? 'ANY'}|${rule.dimension}|${rule.effectiveFrom}`}
+                                      >
+                                        {profileRuleLabel(rule)}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </>
+                            ) : (
+                              'explicitly not applicable'
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
                     {p.state === 'REQUESTED' && !isLive && (
                       <span>
                         Decision unavailable: proposal is expired or has an invalid expiry.

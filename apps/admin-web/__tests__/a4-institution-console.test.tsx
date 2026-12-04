@@ -621,7 +621,179 @@ describe('ARENA 4 institutional console — workspace', () => {
       profileCode: `TIER_${index + 1}_STANDARD`,
       profileDigest: `digest-${index + 1}`,
     }));
+    const mobileMoneyDefaultsPath =
+      `/internal/institutions/${INSTITUTION_ID}/kyc-tier-limit-policy/` +
+      'proposed-nigeria-mobile-money-defaults';
+    const matchingRuleStart = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const configuredProfiles = [1, 2, 3].map((tier) => ({
+      code: `TIER_${tier}_STANDARD`,
+      name: `Tier ${tier} standard`,
+      status: 'ACTIVE',
+      enabled: true,
+      configurationStatus: 'CONFIGURED',
+    }));
+    const matchingRules = [
+      {
+        profileCode: 'TIER_1_STANDARD',
+        dailyLimit: '5000000',
+        balanceLimit: '30000000',
+        balanceUnlimited: false,
+      },
+      {
+        profileCode: 'TIER_2_STANDARD',
+        dailyLimit: '20000000',
+        balanceLimit: '50000000',
+        balanceUnlimited: false,
+      },
+      {
+        profileCode: 'TIER_3_STANDARD',
+        dailyLimit: '500000000',
+        balanceLimit: null,
+        balanceUnlimited: true,
+      },
+    ].flatMap(({ profileCode, dailyLimit, balanceLimit, balanceUnlimited }) => [
+      {
+        limitProfileCode: profileCode,
+        product: 'WALLET_TRANSFER',
+        direction: 'OUTGOING',
+        currency: 'NGN',
+        dimension: 'DAILY_AMOUNT',
+        limitValueMinor: dailyLimit,
+        limitValueCount: null,
+        isUnlimited: false,
+        effectiveFrom: matchingRuleStart,
+        effectiveTo: null,
+        isActive: true,
+      },
+      {
+        limitProfileCode: profileCode,
+        product: 'WALLET_TRANSFER',
+        direction: 'INCOMING',
+        currency: 'NGN',
+        dimension: 'WALLET_BALANCE_MAX',
+        limitValueMinor: balanceLimit,
+        limitValueCount: null,
+        isUnlimited: balanceUnlimited,
+        effectiveFrom: matchingRuleStart,
+        effectiveTo: null,
+        isActive: true,
+      },
+    ]);
     mockRoutes({
+      '/internal/limit-profiles?page=1&limit=100&status=ACTIVE&enabled=true&configurationStatus=CONFIGURED':
+        {
+          data: configuredProfiles,
+          page: 1,
+          limit: 100,
+          total: configuredProfiles.length,
+          totalPages: 1,
+          hasNextPage: false,
+        },
+      '/internal/limit-rules?page=1&limit=100&product=WALLET_TRANSFER&currency=NGN&isActive=true': {
+        data: matchingRules,
+        page: 1,
+        limit: 100,
+        total: matchingRules.length,
+        totalPages: 1,
+        hasNextPage: false,
+      },
+      [mobileMoneyDefaultsPath]: {
+        institutionId: INSTITUTION_ID,
+        deploymentState: 'SEEDED_PROPOSED',
+        template: {
+          template_code: 'NG_MMO_CBN_2021_TIER_LIMITS_V1_PROPOSED',
+          version: 1,
+          status: 'PROPOSED',
+          jurisdiction: 'NG',
+          currency: 'NGN',
+          created_by: 'nigeria-mmo-proposed-reference-v1',
+          created_at: '2026-12-04T00:00:00.000Z',
+          definition: {
+            templateCode: 'NG_MMO_CBN_2021_TIER_LIMITS_V1_PROPOSED',
+            version: 1,
+            status: 'PROPOSED',
+            jurisdiction: 'NG',
+            currency: 'NGN',
+            source: {
+              circular: {
+                reference: 'BPS/DIR/GEN/CIR/04/007',
+                title: 'CBN 2017 mobile-money circular',
+                url: 'https://www.cbn.gov.ng/Out/2017/BPSD/Review%20of%20Daily%20MM%20Wallet%20Transaction%20&%20BVN%20Requirement%20for%20Mobile%20Money%20Wallet%20Holders.pdf',
+              },
+              reaffirmingGuidelines: {
+                title: 'Framework and Guidelines on Mobile Money Services in Nigeria',
+                section: 'Guidelines section 16.0',
+                url: 'https://www.cbn.gov.ng/Out/2021/CCD/Framework%20and%20Guidelines%20on%20Mobile%20Money%20Services%20in%20Nigeria%20-%20July%202021.pdf',
+              },
+              listingUrl: 'https://www.cbn.gov.ng/Documents/BODcirculars.asp',
+            },
+            scope: {
+              productLicensingConfirmed: false,
+              statement: 'Reference values only; sponsor applicability is unconfirmed.',
+            },
+            tiers: [
+              {
+                tier: 'LEVEL_1',
+                label: 'Tier 1',
+                dailyCumulativeOutflowMinor: '5000000',
+                cumulativeBalanceMinor: '30000000',
+                balanceUnlimited: false,
+              },
+              {
+                tier: 'LEVEL_2',
+                label: 'Tier 2',
+                dailyCumulativeOutflowMinor: '20000000',
+                cumulativeBalanceMinor: '50000000',
+                balanceUnlimited: false,
+              },
+              {
+                tier: 'LEVEL_3',
+                label: 'Tier 3',
+                dailyCumulativeOutflowMinor: '500000000',
+                cumulativeBalanceMinor: null,
+                balanceUnlimited: true,
+              },
+            ],
+            customerWalletDebitRoutes: [
+              {
+                product: 'WALLET_TRANSFER',
+                movement: 'Source customer wallet debit.',
+                codeEvidence: ['src/transfer/transfer.service.ts'],
+                testEvidence: ['test/v1-limit-04-limit-runtime.integration.spec.ts'],
+                proposedTreatment: 'Daily outflow candidate.',
+                decisionRequired: 'Confirm aggregation scope.',
+              },
+              {
+                product: 'WALLET_TO_BANK',
+                movement: 'Customer wallet debit.',
+                codeEvidence: ['src/financial-commitment/financial-commitment.service.ts'],
+                testEvidence: ['test/v1-bank-direction-preview-runtime-parity.integration.spec.ts'],
+                proposedTreatment: 'Daily outflow candidate.',
+                decisionRequired: 'Confirm aggregation scope.',
+                aliases: ['WITHDRAWAL', 'EXTERNAL_BANK_TRANSFER'],
+              },
+              {
+                product: 'WALLET_TO_CASH',
+                movement: 'Customer wallet debit.',
+                codeEvidence: ['src/agent/agent-cash-out.service.ts'],
+                testEvidence: ['test/v1-limit-05-flow-matrix.integration.spec.ts'],
+                proposedTreatment: 'Daily outflow candidate.',
+                decisionRequired: 'Confirm aggregation scope.',
+              },
+            ],
+            customerWalletCreditRoutes: [
+              {
+                product: 'CASH_TO_WALLET',
+                movement: 'Customer wallet credit.',
+                codeEvidence: ['src/agent/agent-cash-in.service.ts'],
+                policyTreatment: 'Balance-ceiling candidate.',
+              },
+            ],
+            openDecisions: ['Confirm a shared wallet-wide daily outflow counter.'],
+            safety: { recordKind: 'Unassignable reference template.' },
+          },
+        },
+      },
       [`/internal/institutions/${INSTITUTION_ID}/kyc-tier-limit-policy/proposals`]: [
         {
           id: proposalId,
@@ -704,6 +876,39 @@ describe('ARENA 4 institutional console — workspace', () => {
     expect(screen.getByText(/Runtime enforcement:/).parentElement?.textContent).toMatch(
       /Inactive by deployment configuration/,
     );
+    expect(screen.getByTestId('institution-kyc-limit-lifecycle').textContent).toMatch(
+      /APPROVED — RUNTIME ACTIVATION OFF; NOT ACTIVE/,
+    );
+    expect(
+      (await screen.findByTestId('proposed-mobile-money-template-status')).textContent,
+    ).toMatch(/PROPOSED · v1.*no maker\/checker approval.*cannot govern a transaction/i);
+    expect(
+      await screen.findByText(
+        /This policy form maps existing profiles; it does not convert reference amounts/i,
+      ),
+    ).toBeTruthy();
+    expect((await screen.findByTestId('eligible-tier-limit-profiles')).textContent).toContain(
+      '3 active configured profiles',
+    );
+    expect(screen.getByLabelText('LEVEL_1 limit profile code').tagName).toBe('SELECT');
+    expect((screen.getByLabelText('LEVEL_1 limit profile code') as HTMLSelectElement).value).toBe(
+      'TIER_1_STANDARD',
+    );
+    expect(screen.getAllByText(/OUTGOING DAILY_AMOUNT: ₦50,000.00/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/INCOMING WALLET_BALANCE_MAX: ₦300,000.00/).length).toBeGreaterThan(
+      0,
+    );
+    expect(await screen.findByText('₦50,000.00')).toBeTruthy();
+    expect(await screen.findByText('₦300,000.00')).toBeTruthy();
+    expect(screen.getByText(/Daily-outflow route candidates/).parentElement?.textContent).toMatch(
+      /do not aggregate into one wallet-wide daily counter/i,
+    );
+    expect(
+      screen.getByRole('list', { name: 'Proposed outflow route candidates' }).textContent,
+    ).toMatch(/WALLET_TO_BANK.*WITHDRAWAL, EXTERNAL_BANK_TRANSFER/);
+    expect(document.querySelectorAll('details a')[0]?.getAttribute('href')).toBe(
+      'https://www.cbn.gov.ng/Out/2017/BPSD/Review%20of%20Daily%20MM%20Wallet%20Transaction%20&%20BVN%20Requirement%20for%20Mobile%20Money%20Wallet%20Holders.pdf',
+    );
     expect(screen.queryByRole('button', { name: 'Approve proposal' })).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Tier policy reason'), {
@@ -736,6 +941,9 @@ describe('ARENA 4 institutional console — workspace', () => {
         }),
       ),
     );
+
+    await screen.findByText(/Policy proposal submitted\./);
+    await waitFor(() => expect(screen.queryByText('Loading policy proposals…')).toBeNull());
 
     act(() =>
       setPrincipal({

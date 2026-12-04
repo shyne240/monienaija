@@ -199,6 +199,50 @@ export class InstitutionKycLimitPolicyService {
     );
   }
 
+  /** Read-only reference defaults. This never creates an institution policy or runtime mapping. */
+  async proposedNigeriaMobileMoneyDefaults(
+    principal: AuthorizationPrincipal | undefined,
+    institutionIdRaw: string,
+  ) {
+    const institutionId = this.uuid(institutionIdRaw);
+    await this.authorize(principal, institutionId, 'view');
+    const tableRows = await this.db.query<Array<{ table_name: string | null }>>(
+      `SELECT to_regclass('public.nigeria_mobile_money_policy_templates')::text AS table_name`,
+    );
+    if (!tableRows[0]?.table_name) {
+      return { institutionId, deploymentState: 'NOT_DEPLOYED' as const, template: null };
+    }
+    const rows = await this.db.query<
+      Array<{
+        template_code: string;
+        version: number;
+        status: string;
+        jurisdiction: string;
+        currency: string;
+        definition: unknown;
+        created_by: string;
+        created_at: Date;
+      }>
+    >(
+      `SELECT template_code,version,status,jurisdiction,currency,definition,created_by,created_at
+         FROM nigeria_mobile_money_policy_templates
+        WHERE template_code='NG_MMO_CBN_2021_TIER_LIMITS_V1_PROPOSED'`,
+    );
+    const row = rows[0];
+    if (!row) {
+      return {
+        institutionId,
+        deploymentState: 'NOT_SEEDED_IN_THIS_ENVIRONMENT' as const,
+        template: null,
+      };
+    }
+    return {
+      institutionId,
+      deploymentState: 'SEEDED_PROPOSED' as const,
+      template: row,
+    };
+  }
+
   async propose(
     principal: AuthorizationPrincipal | undefined,
     command: {
