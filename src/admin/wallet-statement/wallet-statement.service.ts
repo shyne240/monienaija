@@ -9,6 +9,11 @@ import { DataSource } from 'typeorm';
 import { LedgerService } from '../../ledger/ledger.service';
 import { LedgerNormalBalance } from '../../ledger/ledger.enums';
 import { formatMoney, minorUnitsToDecimal, statementNarration } from './wallet-statement.format';
+import {
+  recordedTransactionTypes,
+  transactionTypeLabel,
+} from './wallet-statement-transaction-type';
+import { selectVerifiedWalletPhone } from './wallet-statement-wallet-number';
 import type {
   StatementPeriod,
   WalletStatementBalances,
@@ -36,6 +41,7 @@ export interface WalletLedgerContext {
 }
 
 interface LineRow {
+  journal_id: string;
   posted_at: Date;
   reference: string | null;
   description: string | null;
@@ -112,6 +118,69 @@ export class WalletStatementService {
     };
   }
 
+  /**
+   * The verified phone number of the wallet's own owner, or `null`.
+   *
+   * ## Where the number lives, and what identifies the wallet
+   *
+   * A wallet row carries **no** phone number: `wallet_accounts` holds an owner (`customer_id`, as
+   * text), a currency, a status and a ledger account, and `WalletService.createWallet` writes exactly
+   * those columns. (`customer_wallets` also exists in the schema but nothing in the product writes
+   * to it, so it is not a source — joining it returns no rows for any wallet the platform creates.)
+   * The only phone associated with a wallet is therefore the one on its owning customer, and the
+   * association is `wallet_accounts.customer_id = customers.id::text`. That is the same association
+   * `RecipientResolutionService` walks in the other direction when it turns a phone number into a
+   * customer, and then into that customer's wallet.
+   *
+   * ## Which number, when the owner has several
+   *
+   * This adopts the platform's existing "which verified number do we use for this customer" rule
+   * verbatim as implemented by `NotificationChannelResolverService` for a customer SMS destination:
+   * verified, not deleted, primary first, then most recently verified, then oldest row. The
+   * identity gate (`CustomerFinancialEligibilityService`) is stricter — exactly one verified primary
+   * phone — and that gate runs on every customer wallet creation, so for any wallet that exists the
+   * two rules select the same number. Matching the delivery rule means a statement still says
+   * something true for a wallet whose owner's primary verification was later invalidated in place.
+   *
+   * Nothing here is snapshotted, cached or stored on the wallet: every preview and every PDF re-reads
+   * the contact rows in the same request, so a verified contact change shows up on the next document
+   * and an invalidated one falls back to "unavailable" rather than to a stale number.
+   */
+  async loadVerifiedWalletNumber(walletId: string): Promise<string | null> {
+    const rows: Array<{
+      value: string | null;
+      normalized_value: string | null;
+      is_primary: boolean;
+      verified_at: Date | null;
+      created_at: Date | null;
+    }> = await this.dataSource.query(
+      `SELECT cm.value::text AS value,
+              cm.normalized_value::text AS normalized_value,
+              cm.is_primary,
+              cm.verified_at,
+              cm.created_at
+         FROM wallet_accounts w
+         JOIN customers c ON c.id::text = w.customer_id
+         JOIN customer_contact_methods cm
+           ON cm.customer_id = c.id
+          AND cm.type = 'PHONE'
+          AND cm.verified_at IS NOT NULL
+          AND cm.deleted_at IS NULL
+        WHERE w.id = $1
+        ORDER BY cm.is_primary DESC, cm.verified_at DESC, cm.created_at ASC`,
+      [walletId],
+    );
+    return selectVerifiedWalletPhone(
+      rows.map((row) => ({
+        value: row.value,
+        normalizedValue: row.normalized_value,
+        isPrimary: row.is_primary,
+        verifiedAt: row.verified_at,
+        createdAt: row.created_at,
+      })),
+    );
+  }
+
   /** Reads posted activity for the period, with the balances the ledger can support. */
   async read(
     context: WalletLedgerContext,
@@ -145,7 +214,8 @@ export class WalletStatementService {
     }
 
     const lines: LineRow[] = await this.dataSource.query(
-      `SELECT j.posted_at, j.reference::text AS reference, j.description::text AS description,
+      `SELECT j.id::text AS journal_id, j.posted_at,
+              j.reference::text AS reference, j.description::text AS description,
               j.reversal_of_journal_id::text AS reversal_of_journal_id,
               l.direction::text AS direction, l.amount_minor::text AS amount_minor
          FROM ledger_lines l
@@ -173,6 +243,16 @@ export class WalletStatementService {
     }
 
     /*
+     * Transaction type: read from the records that produced each posting, once per distinct
+     * journal. A journal nothing names stays absent from the map and prints "Type not recorded." —
+     * the statement never infers a type from the narration, the reference or the direction.
+     */
+    const recordedTypes = await recordedTransactionTypes(
+      this.dataSource,
+      lines.map((line) => line.journal_id),
+    );
+
+    /*
      * One pass, one accumulator. The running column, the closing balance and the period totals are
      * all derived from the same walk over the same signed amounts, so they cannot disagree with
      * each other or with the rows the reader can see.
@@ -195,6 +275,15 @@ export class WalletStatementService {
         if (effect >= 0n) credits = (credits ?? 0n) + effect;
         else debits = (debits ?? 0n) + effect;
       }
+      /*
+       * A reversal is recorded on the journal itself, and it outranks whatever product the original
+       * posting belonged to: the customer is looking at an entry that undid another entry, and
+       * printing the original product here would misdescribe it.
+       */
+      const transactionType =
+        line.reversal_of_journal_id !== null
+          ? 'REVERSAL'
+          : (recordedTypes.get(line.journal_id) ?? null);
       rows.push({
         postedAt: line.posted_at.toISOString(),
         reference: line.reference,
@@ -202,6 +291,8 @@ export class WalletStatementService {
           description: line.description,
           reversalOfJournalId: line.reversal_of_journal_id,
         }),
+        transactionType,
+        transactionTypeLabel: transactionTypeLabel(transactionType),
         amountMinor: line.amount_minor,
         direction: line.direction === 'DEBIT' ? 'DEBIT' : 'CREDIT',
         signedMinor,
