@@ -6,22 +6,25 @@
  *   1785753600810  CustomerTierDefaultClassMappings   (PR #50, appended after 0813 was published)
  *   1785753600811  LimitRuleUnlimited                  (PR #50, same append)
  *   1785753600812  CustomerRestrictionConfigurationReview (PR #50, same append)
+ *   1785753600814  SeedNigeriaMobileMoneyTierLimitDefaultsV1 (proposed reference only)
  *   1785753600900  BankToWalletMonnifyJourney          (PR #40 Banking adapter migration)
  *   1785753600901  BankToWalletReturnRefunds           (governed Bank→Wallet return refunds)
  *   1785753600910  SettlementReportReconciliation      (PR #51, Arena 10)
  *   1785753601000  KycAddressEvidenceAndLifetime       (Arena 12, Tier 3 address evidence)
  *
  * They were authored on separate branches, and the first three were published *below* an already
- * published head (0813). The resolution therefore has to prove — not assert — that:
+ * published head (0813). The proposed reference migration extends that inventory at 0814 without
+ * assignments or runtime enforcement. The resolution therefore has to prove — not assert — that:
  *
  *  - every published identity keeps its exact timestamp and class name (nothing is renumbered);
  *  - a **fresh install** applies the whole chain once, in timestamp order, and a replay is a no-op;
- *  - an **upgrade from the current integration schema** (176 identities, 0813 head) applies exactly
- *    the three Banking/reconciliation identities;
+ *  - an **upgrade from the current integration schema** (177 identities, 0814 head) applies exactly
+ *    the four Banking/reconciliation identities and trusted-address migration;
  *  - an **upgrade from the pre-#50 integration schema** (173 identities, 0813 head) applies the
- *    three tier-default identities and then the three Banking/reconciliation identities, in
- *    timestamp order, without touching anything already recorded. Both fixture counts include the
- *    Agent submitter-attribution identity at 0809; neither fixture removes or renumbers it.
+ *    three tier-default identities, the proposed-reference migration, and then the Banking/
+ *    reconciliation identities, in timestamp order, without touching anything already recorded.
+ *    Both fixture counts include the Agent submitter-attribution identity at 0809; neither fixture
+ *    removes or renumbers it.
  *
  * No live provider, credential or money movement is involved: this suite only opens disposable
  * PostgreSQL databases and runs the real migration classes.
@@ -40,11 +43,13 @@ const TIER_DEFAULTS = [
   'LimitRuleUnlimited1785753600811',
   'CustomerRestrictionConfigurationReview1785753600812',
 ] as const;
+const NIGERIA_MMO_REFERENCE = 'SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814';
 const BANKING = 'BankToWalletMonnifyJourney1785753600900';
 const RETURN_REFUNDS = 'BankToWalletReturnRefunds1785753600901';
 const RECONCILIATION = 'SettlementReportReconciliation1785753600910';
 const CREDENTIAL_PROFILES = 'BankingCredentialProfiles1785753600920';
-const INTEGRATION_HEAD = 'CreatePlatformFundsBankComparisons1785753600813';
+const INTEGRATION_HEAD = 'SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814';
+const LEGACY_INTEGRATION_HEAD = 'CreatePlatformFundsBankComparisons1785753600813';
 const COMBINED_HEAD = '1785753601000';
 // Two later identities were appended without renumbering anything: Arena 9's governed Monnify
 // credential profiles (0920) and Arena 12's trusted address evidence (1000). The chain now ends
@@ -56,11 +61,16 @@ const BANKING_AND_RECONCILIATION = [
   RECONCILIATION,
   CREDENTIAL_PROFILES,
 ] as const;
-const APPENDED = [...TIER_DEFAULTS, ...BANKING_AND_RECONCILIATION, ADDRESS_EVIDENCE] as const;
+const APPENDED = [
+  ...TIER_DEFAULTS,
+  NIGERIA_MMO_REFERENCE,
+  ...BANKING_AND_RECONCILIATION,
+  ADDRESS_EVIDENCE,
+] as const;
 
-const INTEGRATION_SCHEMA_SIZE = 176;
+const INTEGRATION_SCHEMA_SIZE = 177;
 const LEGACY_INTEGRATION_SCHEMA_SIZE = 173;
-const COMBINED_SCHEMA_SIZE = 181;
+const COMBINED_SCHEMA_SIZE = 182;
 
 interface MigrationFile {
   timestamp: number;
@@ -102,13 +112,14 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
     expect(byName.get(TIER_DEFAULTS[0])).toBe(1785753600810);
     expect(byName.get(TIER_DEFAULTS[1])).toBe(1785753600811);
     expect(byName.get(TIER_DEFAULTS[2])).toBe(1785753600812);
+    expect(byName.get(NIGERIA_MMO_REFERENCE)).toBe(1785753600814);
     expect(byName.get(BANKING)).toBe(1785753600900);
     expect(byName.get(RETURN_REFUNDS)).toBe(1785753600901);
     expect(byName.get(RECONCILIATION)).toBe(1785753600910);
     expect(byName.get(CREDENTIAL_PROFILES)).toBe(1785753600920);
 
-    // Nothing was renumbered: the tier-default identities sit below the published integration head,
-    // and the four Banking/reconciliation/credential identities are the last four in the chain.
+    // Nothing was renumbered: the tier-default identities remain below the proposed-reference
+    // migration, and the Banking/reconciliation/credential identities remain at the tail.
     const integrationHead = byName.get(INTEGRATION_HEAD)!;
     for (const name of TIER_DEFAULTS) expect(byName.get(name)!).toBeLessThan(integrationHead);
     expect(integrationHead).toBeLessThan(1785753600900);
@@ -126,7 +137,7 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
     expect(new Set(onDisk.map((migration) => migration.name)).size).toBe(onDisk.length);
   });
 
-  it('fresh install applies all 181 identities once, in order, ending at 1000; replay applies nothing', async () => {
+  it('fresh install applies all 182 identities once, in order, ending at 1000; replay applies nothing', async () => {
     const onDisk = filesystemMigrations();
     expect(onDisk).toHaveLength(COMBINED_SCHEMA_SIZE);
     const ds = await createEmptyIntegrationDataSource('bankreconfresh');
@@ -198,27 +209,28 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
     }
   }, 300_000);
 
-  it('upgrades the pre-#50 integration schema by applying the tier defaults and then Banking in timestamp order', async () => {
+  it('upgrades the pre-#50 integration schema by applying tier defaults, the proposed reference, and Banking in timestamp order', async () => {
     const ds = await createEmptyIntegrationDataSource('bankreconlegacy');
     try {
       await ds.initialize();
       const full = [...ds.migrations];
       // The legacy base predates the new head too, so every appended identity must be withheld.
-      withoutMigrations(ds, [...APPENDED, ADDRESS_EVIDENCE]);
+      withoutMigrations(ds, APPENDED);
       await ds.runMigrations({ transaction: 'all' });
       const before = await appliedLedger(ds);
       expect(before).toHaveLength(LEGACY_INTEGRATION_SCHEMA_SIZE);
-      expect(before.at(-1)!.name).toBe(INTEGRATION_HEAD);
+      expect(before.at(-1)!.name).toBe(LEGACY_INTEGRATION_HEAD);
 
       ds.migrations.splice(0, ds.migrations.length, ...full);
       const upgraded = await ds.runMigrations({ transaction: 'all' });
-      // Timestamp order, not authoring order: 0810-0812 were published below the existing head.
+      // Timestamp order, not authoring order: 0810-0812 were published below the existing 0813
+      // head; the proposed reference follows 0813 at 0814 before the Banking identities.
       expect(upgraded.map((migration) => migration.name)).toEqual([...APPENDED]);
 
       const after = await appliedLedger(ds);
       expect(after).toHaveLength(COMBINED_SCHEMA_SIZE);
-      // The ledger is ordered by timestamp, so the newly applied 0810-0812 rows land *before* the
-      // already-published 0813 head. Every earlier identity must still be present exactly once.
+      // The ledger is ordered by timestamp, so the newly applied 0810-0812 rows land before the
+      // existing 0813 head; 0814 follows it. Every earlier identity remains present exactly once.
       for (const migration of before) {
         expect(after.filter((row) => row.name === migration.name)).toEqual([migration]);
       }
