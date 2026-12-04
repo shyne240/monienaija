@@ -137,3 +137,58 @@ Admin Web, Agent Mobile, Customer Mobile.
 ### Local note on whole-suite runs
 
 
+
+---
+
+## 9. Merge-review verification (combined tree)
+
+Integration tip moved during review: **`765f2a4ac3194d3e37b9d811cf96e8a533bf210a` →
+`eca8b1790a7f0368284b0cf494bd70a3ff6eca0a`** (11 commits: A16/A17 fixture funding and expiry
+pauses, customer-class provenance, wallet-statement formatting). The branch was **not** rebased and
+nothing was force-pushed; the combined tree was produced by a real merge in a scratch worktree.
+
+- Merge base: `765f2a4`
+- Conflict check (`merge-tree`): **no conflicts**
+- Merge result: clean automatic merge, 20 files changed
+
+### Tests on the combined tree (integration tip + PR #76)
+
+| Suite | Result |
+| --- | --- |
+| `tsc --noEmit` | clean |
+| `test/retention-maintenance.route-policy.spec.ts` | 8/8 |
+| `test/m9.production-maturity.spec.ts` | 5/5 |
+| `test/environment.spec.ts` | passed |
+| `test/authorization-http-matrix.spec.ts` | passed |
+| — unit subtotal | **186 passed** |
+| `test/a17-retention-evidence-safeguard.integration.spec.ts` | **17/17** (disposable PostgreSQL) |
+
+The three conditions review asked for, re-confirmed on the combined tree:
+
+1. **Every tested role is refused execution.** FINANCE_CONTROLLER, SUPER_ADMIN, OPERATIONS,
+   FINANCE_AUDITOR, SUPPORT and an unauthenticated caller all fail to reach 201 on
+   `POST /internal/maintenance/execute`.
+2. **Refused requests leave all four datasets unchanged.** `audit_events`, `outbox_events`,
+   `idempotency_records`, `operational_metrics` have identical row counts before and after the
+   refusal sweep.
+3. **Authorized preview still returns counts without deleting.** `dryRun: true`, the four dataset
+   names only, outbox/metrics/idempotency counts unchanged and audits never shrinking.
+
+### Grants and production settings unchanged
+
+`git diff 765f2a4..c3ae3f16` touches **no** file under `infra/`, no `docker-compose.yml`, no `*.sql`,
+and no migration. The only environment change is `.env.example` raising the two evidence retention
+defaults (`AUDIT_RETENTION_SECONDS`, `OUTBOX_RETENTION_SECONDS` → `220752000`), which is a schema
+minimum the environment validator already enforces.
+
+### New head `c3ae3f16` vs CI-tested `fe7a8e38`
+
+Diff is exactly one file: `.arena-audit/a17/EVIDENCE-execution-disabled.md` (documentation only, no
+code, no config). Scanned for credentials and PII: clean.
+
+### Follow-up filed
+
+Issue **#81** — "Revoke audit_events DELETE from the runtime database role (retention privilege gap)".
+Its acceptance test requires the runtime role to fail `SET LOCAL app.audit_retention_delete='on';
+DELETE FROM audit_events` while the row survives, plus a positive control that an approved mechanism
+can still delete, so the fix cannot pass by making retention impossible.
