@@ -396,6 +396,9 @@ export class AdminCustomerController {
         postedAt: row.postedAt,
         reference: row.reference,
         description: row.description,
+        // Recorded transaction type (or null), and the exact label the document prints.
+        transactionType: row.transactionType,
+        transactionTypeLabel: row.transactionTypeLabel,
         amountMinor: row.amountMinor,
         direction: row.direction,
         // Signed effect on the wallet, or `null` when the normal-balance convention is unknown.

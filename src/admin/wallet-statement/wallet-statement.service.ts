@@ -9,6 +9,10 @@ import { DataSource } from 'typeorm';
 import { LedgerService } from '../../ledger/ledger.service';
 import { LedgerNormalBalance } from '../../ledger/ledger.enums';
 import { formatMoney, minorUnitsToDecimal, statementNarration } from './wallet-statement.format';
+import {
+  recordedTransactionTypes,
+  transactionTypeLabel,
+} from './wallet-statement-transaction-type';
 import type {
   StatementPeriod,
   WalletStatementBalances,
@@ -36,6 +40,7 @@ export interface WalletLedgerContext {
 }
 
 interface LineRow {
+  journal_id: string;
   posted_at: Date;
   reference: string | null;
   description: string | null;
@@ -145,7 +150,8 @@ export class WalletStatementService {
     }
 
     const lines: LineRow[] = await this.dataSource.query(
-      `SELECT j.posted_at, j.reference::text AS reference, j.description::text AS description,
+      `SELECT j.id::text AS journal_id, j.posted_at,
+              j.reference::text AS reference, j.description::text AS description,
               j.reversal_of_journal_id::text AS reversal_of_journal_id,
               l.direction::text AS direction, l.amount_minor::text AS amount_minor
          FROM ledger_lines l
@@ -173,6 +179,16 @@ export class WalletStatementService {
     }
 
     /*
+     * Transaction type: read from the records that produced each posting, once per distinct
+     * journal. A journal nothing names stays absent from the map and prints "Type not recorded." —
+     * the statement never infers a type from the narration, the reference or the direction.
+     */
+    const recordedTypes = await recordedTransactionTypes(
+      this.dataSource,
+      lines.map((line) => line.journal_id),
+    );
+
+    /*
      * One pass, one accumulator. The running column, the closing balance and the period totals are
      * all derived from the same walk over the same signed amounts, so they cannot disagree with
      * each other or with the rows the reader can see.
@@ -195,6 +211,15 @@ export class WalletStatementService {
         if (effect >= 0n) credits = (credits ?? 0n) + effect;
         else debits = (debits ?? 0n) + effect;
       }
+      /*
+       * A reversal is recorded on the journal itself, and it outranks whatever product the original
+       * posting belonged to: the customer is looking at an entry that undid another entry, and
+       * printing the original product here would misdescribe it.
+       */
+      const transactionType =
+        line.reversal_of_journal_id !== null
+          ? 'REVERSAL'
+          : (recordedTypes.get(line.journal_id) ?? null);
       rows.push({
         postedAt: line.posted_at.toISOString(),
         reference: line.reference,
@@ -202,6 +227,8 @@ export class WalletStatementService {
           description: line.description,
           reversalOfJournalId: line.reversal_of_journal_id,
         }),
+        transactionType,
+        transactionTypeLabel: transactionTypeLabel(transactionType),
         amountMinor: line.amount_minor,
         direction: line.direction === 'DEBIT' ? 'DEBIT' : 'CREDIT',
         signedMinor,

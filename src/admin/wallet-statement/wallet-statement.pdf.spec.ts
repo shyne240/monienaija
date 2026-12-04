@@ -1,4 +1,14 @@
-import { REFERENCE_TYPE, renderWalletStatement, STYLE, wrapText } from './wallet-statement.pdf';
+// `pdfkit` is CommonJS: the namespace import is what constructs the document under ts-jest, the
+// same way `wallet-statement.pdf.ts` does it.
+import * as PDFDocument from 'pdfkit';
+
+import {
+  CELL_TEXT_TYPE,
+  layoutCellText,
+  renderWalletStatement,
+  STYLE,
+  wrapText,
+} from './wallet-statement.pdf';
 import type { WalletStatementDocument, WalletStatementRow } from './wallet-statement.types';
 
 /**
@@ -17,6 +27,8 @@ function row(index: number, overrides: Partial<WalletStatementRow> = {}): Wallet
     postedAt: new Date(Date.UTC(2026, 10, 2, 9, 0, index)).toISOString(),
     reference: `REF-${String(index).padStart(4, '0')}`,
     description: `Wallet transfer ${index}`,
+    transactionType: 'WALLET_TRANSFER',
+    transactionTypeLabel: 'Wallet transfer',
     amountMinor: amount,
     direction: 'CREDIT',
     signedMinor: amount,
@@ -159,9 +171,34 @@ describe('Wallet statement PDF structure', () => {
   });
 
   test('a reference that fits is one line at body size, and the minimum size is honoured', () => {
-    expect(REFERENCE_TYPE.minSize).toBeGreaterThanOrEqual(6);
+    expect(CELL_TEXT_TYPE.minSize).toBeGreaterThanOrEqual(6);
     const measure = (text: string) => text.length * 5;
     expect(wrapText(measure, 'REF-0001', 90)).toEqual(['REF-0001']);
+  });
+
+  test('the "Type not recorded." label is printed whole, never dotted out', () => {
+    // The exact string the document must print when no record establishes a type. Laid out at the
+    // real type-column width (76pt minus its 6pt of padding), it must fit or wrap — never ellipsise.
+    const doc = new PDFDocument({ size: 'A4' });
+    doc.registerFont('body', require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf'));
+    const cell = layoutCellText(doc, 'Type not recorded.', 70);
+    expect(cell.lines.join('')).toBe('Type not recorded.');
+    expect(cell.lines.join('')).not.toContain('…');
+    expect(cell.size).toBeGreaterThanOrEqual(CELL_TEXT_TYPE.minSize);
+    expect(cell.size).toBeLessThanOrEqual(CELL_TEXT_TYPE.maxSize);
+    doc.end();
+  });
+
+  test('a statement rows carry a type for every row, recorded or explicitly not', async () => {
+    const mixed = [
+      row(0),
+      row(1, { transactionType: 'CASH_IN', transactionTypeLabel: 'Cash deposit' }),
+      row(2, { transactionType: 'REVERSAL', transactionTypeLabel: 'Reversal' }),
+      // A row nothing recorded: the label the service produces for it.
+      row(3, { transactionType: null, transactionTypeLabel: 'Type not recorded.' }),
+    ];
+    const { pageCount } = await renderWalletStatement(statement(mixed));
+    expect(pageCount).toBe(1);
   });
 
   test('an empty period is a complete document, not an error', async () => {

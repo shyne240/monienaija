@@ -18,6 +18,7 @@ balances and the posted transactions in between.
 | Route                                       | `src/admin/admin-customer.controller.ts` — `GET internal/customers/:id/wallets/:walletId/statement` and `…/statement.pdf` |
 | Period/Lagos rules, masking, formatting     | `src/admin/wallet-statement/wallet-statement.format.ts`                                                                   |
 | Ledger reconciliation                       | `src/admin/wallet-statement/wallet-statement.service.ts`                                                                  |
+| Transaction type (recorded source → label)  | `src/admin/wallet-statement/wallet-statement-transaction-type.ts`                                                         |
 | PDF drawing                                 | `src/admin/wallet-statement/wallet-statement.pdf.ts`                                                                      |
 | Customer name lookup + render orchestration | `src/admin/wallet-statement/wallet-statement-render.service.ts`                                                           |
 | UI                                          | `apps/admin-web/src/screens/authenticated/WalletStatementPanel.tsx` (inside the wallet drawer)                            |
@@ -37,6 +38,31 @@ folds its **posted** lines; nothing is recomputed from wallet rows, cached total
 | Closing balance    | Opening plus the period's rows, and asserted equal to the ledger's balance at `to` |
 | Credits / debits   | Signed split of the period's lines, printed separately                             |
 | Ledger unavailable | `Unavailable` — never `0`, never a guess                                           |
+
+## Transaction type
+
+Each row also prints a **Type**: what the operation that posted the entry recorded. The ledger
+journal itself carries no product type, so the type is read from the records that name it:
+
+| Recorded source                                              | Printed type       |
+| ------------------------------------------------------------ | ------------------ |
+| `ledger_journals.reversal_of_journal_id` set                  | `Reversal`         |
+| `ledger_journals.metadata->>'canonicalService'` = `CASH_IN`   | `Cash deposit`     |
+| … = `CASH_OUT`                                                | `Cash withdrawal`  |
+| `transfers.journal_id`                                        | `Wallet transfer`  |
+| `financial_commitments` reservation/resolution journal        | `Bank withdrawal`  |
+| `inbound_funding_receipts` (credited) / `banking_inbound_payments` | `Bank deposit` |
+| `agent_float_funding_receipts` / `agent_funding_requests` (FUND) | `Agent funding`  |
+| `agent_funding_requests` (DEFUND)                             | `Agent defunding`  |
+| `customer_funding_requests`                                   | `Customer funding` |
+| `cash_to_cash_transfers`                                      | `Cash to cash`     |
+
+Where none of those records establishes a type, the row prints **“Type not recorded.”** — the honest
+statement that the platform recorded none. The type is never inferred from the narration, the
+reference prefix or the debit/credit direction: a credit can be a cash deposit, a bank deposit, agent
+funding or a reversal, and the acceptance run deliberately narrates rows one way while recording
+another to prove the document follows the record. A reversal outranks the product of the journal it
+reverses, because a reversal inherits the original journal's metadata.
 
 ## Lagos day boundaries
 
@@ -98,11 +124,13 @@ record.
 ## Verification
 
 - `test/wallet-statement-pdf.integration.spec.ts` — fully migrated disposable PostgreSQL, real
-  `AppModule`, real workforce sign-in, **7 tests**.
+  `AppModule`, real workforce sign-in, **8 tests** (including a recorded `CASH_IN` beside 61 rows
+  that record nothing).
 - `scripts/wallet-statement-acceptance.cjs --browser` — real Chromium: signs in, opens a customer,
   opens the wallet, picks the period, downloads the PDF, **reopens the saved file** with pdf.js and
-  raster-decodes every page — **12 checks**. Evidence in [`evidence/`](evidence/): the sample PDF,
-  page images, the drawer preview and `acceptance.json` (which records the commit and timestamp).
+  raster-decodes every page — **17 checks** on a mixed statement (cash deposits, cash withdrawals, a
+  wallet transfer, a reversal and unreported rows). Evidence in [`evidence/`](evidence/): the sample
+  PDF, page images, the drawer preview and `acceptance.json` (commit, timestamp and every check).
 
 Run the browser acceptance against a Vite dev server pointed at the script's API port:
 

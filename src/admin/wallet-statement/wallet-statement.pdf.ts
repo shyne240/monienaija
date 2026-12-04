@@ -12,6 +12,7 @@ import {
   LAGOS_TIME_ZONE,
   statementReference,
 } from './wallet-statement.format';
+import { TRANSACTION_TYPE_NOT_RECORDED } from './wallet-statement-transaction-type';
 import type { WalletStatementDocument } from './wallet-statement.types';
 
 /**
@@ -61,14 +62,21 @@ export const PAGE = { width: 595.28, height: 841.89 } as const;
  * `…-2026-0002`) are indistinguishable once the tail is cut off. Long references shrink a little and
  * then wrap onto continuation lines inside their cell, and that row grows to hold them; the amounts
  * and balances stay on the first line, at their normal size, next to the same row.
+ *
+ * The **type** column carries the transaction type recorded by the operation that posted the entry,
+ * or the literal "Type not recorded." It gets the same treatment as a reference — it is never cut
+ * off, because a cut-off type ("Cash withdraw…") is a different claim from the recorded one — so it
+ * shrinks and wraps rather than ellipsising. The room for it comes out of the narration, which is
+ * the only cell on the row that is genuinely free text.
  */
 const COLUMNS = [
-  { key: 'date', label: 'Date (Lagos)', width: 88, align: 'left' as const },
-  { key: 'reference', label: 'Reference', width: 96, align: 'left' as const },
-  { key: 'description', label: 'Description', width: 131, align: 'left' as const },
+  { key: 'date', label: 'Date (Lagos)', width: 84, align: 'left' as const },
+  { key: 'reference', label: 'Reference', width: 78, align: 'left' as const },
+  { key: 'type', label: 'Type', width: 76, align: 'left' as const },
+  { key: 'description', label: 'Description', width: 85, align: 'left' as const },
   { key: 'debit', label: 'Debit', width: 62, align: 'right' as const },
   { key: 'credit', label: 'Credit', width: 62, align: 'right' as const },
-  { key: 'balance', label: 'Balance', width: 72, align: 'right' as const },
+  { key: 'balance', label: 'Balance', width: 64.28, align: 'right' as const },
 ] as const;
 
 export interface StatementAssets {
@@ -96,26 +104,27 @@ export function defaultStatementAssets(): StatementAssets {
 }
 
 /**
- * Lays out a reference for its column: one line at body size when it fits, a smaller size when a
- * small reduction is enough, and wrapped lines when it is genuinely long. Never truncates.
+ * Lays out a never-truncated cell (a reference, or a transaction type) for its column: one line at
+ * body size when it fits, a smaller size when a small reduction is enough, and wrapped lines when it
+ * is genuinely long. Never truncates.
  */
-export function layoutReferenceCell(
+export function layoutCellText(
   doc: PDFKit.PDFDocument,
   text: string,
   width: number,
 ): { readonly size: number; readonly lines: readonly string[] } {
   doc.font('body');
   for (
-    let size = REFERENCE_TYPE.maxSize;
-    size >= REFERENCE_TYPE.minSize;
-    size = Math.round((size - REFERENCE_TYPE.sizeStep) * 100) / 100
+    let size = CELL_TEXT_TYPE.maxSize;
+    size >= CELL_TEXT_TYPE.minSize;
+    size = Math.round((size - CELL_TEXT_TYPE.sizeStep) * 100) / 100
   ) {
     doc.fontSize(size);
     if (doc.widthOfString(text) <= width) return { size, lines: [text] };
   }
-  doc.fontSize(REFERENCE_TYPE.minSize);
+  doc.fontSize(CELL_TEXT_TYPE.minSize);
   return {
-    size: REFERENCE_TYPE.minSize,
+    size: CELL_TEXT_TYPE.minSize,
     lines: wrapText((value) => doc.widthOfString(value), text, width),
   };
 }
@@ -129,17 +138,18 @@ function fit(doc: PDFKit.PDFDocument, text: string, width: number): string {
 }
 
 /**
- * Reference cell typography. A reference wider than its column is set down to `minSize`, and below
- * that it wraps; the whole string is always printed, so `text` and the joined lines are equal.
+ * Typography for a never-truncated cell, used by the reference and type columns. Text wider than its
+ * column is set down to `minSize`, and below that it wraps; the whole string is always printed, so
+ * `text` and the joined lines are equal.
  */
-export const REFERENCE_TYPE = {
+export const CELL_TEXT_TYPE = {
   maxSize: STYLE.bodySize,
   minSize: 6.5,
   sizeStep: 0.25,
   lineHeightRatio: 1.32,
 } as const;
 
-/** Base row height in points; a wrapped reference makes its row taller, never narrower. */
+/** Base row height in points; a wrapped cell makes its row taller, never narrower. */
 export const ROW_HEIGHT = 15;
 
 /**
@@ -446,8 +456,10 @@ async function layout(
     y += 24;
   }
 
-  const referenceColumn = COLUMNS.find((column) => column.key === 'reference')!;
-  const referenceWidth = referenceColumn.width - 6;
+  const usableWidth = (key: (typeof COLUMNS)[number]['key']): number =>
+    COLUMNS.find((column) => column.key === key)!.width - 6;
+  const referenceWidth = usableWidth('reference');
+  const typeWidth = usableWidth('type');
 
   for (const [index, row] of statement.rows.entries()) {
     const cells: Record<(typeof COLUMNS)[number]['key'], string> = {
@@ -455,6 +467,9 @@ async function layout(
       // A journal without a business reference prints an explicit marker; the journal id is never
       // printed as a substitute.
       reference: row.reference?.trim() ? row.reference.trim() : '—',
+      // The recorded type, or the honest statement that nothing recorded one. Never inferred from
+      // the narration, the reference or the debit/credit column next to it.
+      type: row.transactionTypeLabel || TRANSACTION_TYPE_NOT_RECORDED,
       description: row.description ?? '—',
       debit:
         row.signedMinor !== null && row.signedMinor.startsWith('-')
@@ -466,10 +481,18 @@ async function layout(
           : '',
       balance: row.runningMinor === null ? 'Unavailable' : groupedDecimal(row.runningMinor),
     };
-    // The reference decides the row height, so it is laid out before the page break is evaluated.
-    const reference = layoutReferenceCell(doc, cells.reference, referenceWidth);
-    const referenceLineHeight = reference.size * REFERENCE_TYPE.lineHeightRatio;
-    const rowHeight = Math.max(ROW_HEIGHT, 4 + reference.lines.length * referenceLineHeight + 4);
+    // The wrapped cells decide the row height, so they are laid out before the page break is
+    // evaluated: a row must move to the next page whole, never half-drawn.
+    const reference = layoutCellText(doc, cells.reference, referenceWidth);
+    const referenceLineHeight = reference.size * CELL_TEXT_TYPE.lineHeightRatio;
+    const type = layoutCellText(doc, cells.type, typeWidth);
+    const typeLineHeight = type.size * CELL_TEXT_TYPE.lineHeightRatio;
+    const rowHeight = Math.max(
+      ROW_HEIGHT,
+      4 +
+        Math.max(reference.lines.length * referenceLineHeight, type.lines.length * typeLineHeight) +
+        4,
+    );
     if (y + rowHeight > bottom) {
       y = newPage();
       y = drawTableHeader(y);
@@ -482,11 +505,14 @@ async function layout(
     for (const column of COLUMNS) {
       const raw = cells[column.key];
       const color = raw === 'Unavailable' ? STYLE.muted : STYLE.ink;
-      if (column.key === 'reference') {
-        doc.font('body').fontSize(reference.size).fillColor(color);
-        reference.lines.forEach((line, lineIndex) => {
-          doc.text(line, x + 3, y + 4 + lineIndex * referenceLineHeight, {
-            width: referenceWidth,
+      if (column.key === 'reference' || column.key === 'type') {
+        const cell = column.key === 'reference' ? reference : type;
+        const lineHeight = column.key === 'reference' ? referenceLineHeight : typeLineHeight;
+        const width = column.key === 'reference' ? referenceWidth : typeWidth;
+        doc.font('body').fontSize(cell.size).fillColor(color);
+        cell.lines.forEach((line, lineIndex) => {
+          doc.text(line, x + 3, y + 4 + lineIndex * lineHeight, {
+            width,
             align: column.align,
             lineBreak: false,
             ellipsis: false,
@@ -513,6 +539,22 @@ async function layout(
   }
 
   if (statement.rows.length > 0) {
+    /*
+     * One sentence under the table, so a reader knows what the Type column is and what
+     * "Type not recorded." means without a key: it is what the posting operation recorded, not an
+     * interpretation of the narration.
+     */
+    doc.font('body').fontSize(6.5).fillColor(STYLE.muted);
+    const note =
+      'Type is the transaction type recorded by the operation that posted each entry. Where no ' +
+      'operation recorded a type, the entry reads "Type not recorded."; it is never inferred from ' +
+      'the narration, the reference or the direction.';
+    const noteHeight = doc.heightOfString(note, { width: contentWidth });
+    if (y + noteHeight + 12 > bottom) y = newPage();
+    else y += 8;
+    doc.text(note, left, y, { width: contentWidth });
+    y += noteHeight + 6;
+
     if (y + 20 > bottom) y = newPage();
     doc
       .moveTo(left, y + 2)

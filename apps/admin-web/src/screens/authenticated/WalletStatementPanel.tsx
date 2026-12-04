@@ -23,6 +23,10 @@ export interface StatementRow {
   postedAt: string;
   reference: string | null;
   description: string | null;
+  /** Recorded transaction type code, or null when no record establishes one. */
+  transactionType: string | null;
+  /** Exactly what the document prints: the recorded type, or "Type not recorded." */
+  transactionTypeLabel: string;
   amountMinor: string;
   direction: 'DEBIT' | 'CREDIT';
   runningMinor: string | null;
@@ -118,6 +122,8 @@ export function validateStatementPreview(
       row &&
       typeof row.postedAt === 'string' &&
       typeof row.amountMinor === 'string' &&
+      typeof row.transactionTypeLabel === 'string' &&
+      (row.transactionType === null || typeof row.transactionType === 'string') &&
       (row.direction === 'DEBIT' || row.direction === 'CREDIT') &&
       (row.runningMinor === null || typeof row.runningMinor === 'string'),
   );
@@ -333,6 +339,7 @@ export const WalletStatementPanel: React.FC<{
                   <tr>
                     <th scope="col">Date (Lagos)</th>
                     <th scope="col">Reference</th>
+                    <th scope="col">Type</th>
                     <th scope="col">Description</th>
                     <th scope="col" className="cm-statement__amount">
                       Debit
@@ -350,6 +357,8 @@ export const WalletStatementPanel: React.FC<{
                     <tr key={`${row.postedAt}-${row.reference ?? index}-${index}`}>
                       <td>{lagosLabel(row.postedAt)}</td>
                       <td>{row.reference ?? '—'}</td>
+                      {/* The type is what the posting recorded — the preview never infers one. */}
+                      <td data-recorded={row.transactionType !== null}>{row.transactionTypeLabel}</td>
                       <td className="cm-statement__description">{row.description ?? '—'}</td>
                       <td className="cm-statement__amount">
                         {row.direction === 'DEBIT' ? formatCell(row.amountMinor, currency) : ''}

@@ -47,6 +47,8 @@ const preview = {
       postedAt: '2026-11-03T09:12:00.000Z',
       reference: 'MN20261103001',
       description: 'Cash deposit via agent',
+      transactionType: 'CASH_IN',
+      transactionTypeLabel: 'Cash deposit',
       amountMinor: '250000',
       direction: 'CREDIT' as const,
       runningMinor: '1500000',
@@ -56,6 +58,9 @@ const preview = {
       postedAt: '2026-11-04T10:00:00.000Z',
       reference: 'MN20261104001',
       description: 'Wallet transfer to Ada Obi',
+      // The narration says transfer; nothing recorded it, so the row must say so.
+      transactionType: null,
+      transactionTypeLabel: 'Type not recorded.',
       amountMinor: '70000',
       direction: 'DEBIT' as const,
       runningMinor: '1430000',
@@ -147,11 +152,17 @@ test('the preview shows the statement table with the PDF column order', async ()
   expect(headers).toEqual([
     'Date (Lagos)',
     'Reference',
+    'Type',
     'Description',
     'Debit',
     'Credit',
     'Balance',
   ]);
+  // The type is what the posting recorded; where nothing recorded one, the row says so instead of
+  // reading "transfer" out of the narration above it.
+  expect(screen.getByText('Cash deposit')).toBeTruthy();
+  const notRecorded = screen.getByText('Type not recorded.');
+  expect(notRecorded.getAttribute('data-recorded')).toBe('false');
   expect(screen.getByText('NGN 2,500.00')).toBeTruthy();
   expect(screen.getByText('NGN 700.00')).toBeTruthy();
   // Lagos wall clock, not UTC.

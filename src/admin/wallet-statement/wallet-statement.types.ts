@@ -14,6 +14,14 @@ export interface WalletStatementRow {
   readonly reference: string | null;
   /** Sanitised narration. `null` when the journal records none. */
   readonly description: string | null;
+  /**
+   * Transaction type code, exactly as some record stored it (`CASH_IN`, `WALLET_TRANSFER`,
+   * `REVERSAL`, …), or `null` when no record establishes one. Never derived from the narration,
+   * the reference or the direction.
+   */
+  readonly transactionType: string | null;
+  /** Readable form of {@link transactionType}; the literal "Type not recorded." when it is null. */
+  readonly transactionTypeLabel: string;
   /** Minor units, always present: a posted line always has a positive amount. */
   readonly amountMinor: string;
   /** `DEBIT` or `CREDIT`, exactly as posted. */

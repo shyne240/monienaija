@@ -42,7 +42,12 @@ const ROWS = 64;
  * and staff could not tell the rows apart when a customer disputes one of them.
  */
 const LONG_REFERENCES = ['OPS-REFERENCE-SHARED-ALPHA-0001', 'OPS-REFERENCE-SHARED-ALPHA-0002'];
-const EXPECTED_ROWS = ROWS + LONG_REFERENCES.length;
+/**
+ * Rows printed in the October statement: the bulk postings, the two long-reference postings, and the
+ * three rows that carry a recorded type other than the bulk cash deposits — the reversed deposit, its
+ * reversal and the wallet transfer.
+ */
+const EXPECTED_ROWS = ROWS + LONG_REFERENCES.length + 3;
 const report = [];
 
 function check(name, detail) {
@@ -282,14 +287,40 @@ async function renderPages(pdfPath, prefix) {
     await fixture.enrolCustomer(customerId, own);
     await fixture.enrolCustomer(customerId, other);
 
-    const createWallet = async (currency, institutionId) => {
-      const wallet = await fixture.createWallet(customerId, currency);
+    const createWalletFor = async (ownerId, currency, institutionId) => {
+      const wallet = await fixture.createWallet(ownerId, currency);
       await fixture.attributeWallet(wallet.walletId, institutionId);
       return { walletId: wallet.walletId, ledgerAccountId: wallet.ledgerAccountId };
     };
+    const createWallet = (currency, institutionId) =>
+      createWalletFor(customerId, currency, institutionId);
 
     const ownWallet = { ...(await createWallet('NGN', own)), institutionId: own };
     const otherWallet = { ...(await createWallet('USD', other)), institutionId: other };
+
+    /*
+     * A real wallet transfer needs a real destination wallet. `wallet_accounts` is unique on
+     * (customer_id, currency), so the destination belongs to a second, otherwise ordinary customer
+     * of the same institution. The transfer below is a genuine two-wallet journal plus the
+     * `transfers` record that names it — the same shape the transfer product writes.
+     */
+    const recipientCustomerId = (
+      await dataSource.query(
+        `INSERT INTO customers (reference, customer_type, status, kyc_level, kyc_status)
+         VALUES ($1,'INDIVIDUAL','ACTIVE','LEVEL_1','APPROVED') RETURNING id`,
+        ['mn-8031234568'],
+      )
+    )[0].id;
+    await dataSource.query(
+      `INSERT INTO customer_profiles (customer_id, display_name) VALUES ($1,'Ada Nwosu')`,
+      [recipientCustomerId],
+    );
+    await fixture.makeCustomerEligible(recipientCustomerId, kycEvidence);
+    await fixture.enrolCustomer(recipientCustomerId, own);
+    const recipientWallet = {
+      ...(await createWalletFor(recipientCustomerId, 'NGN', own)),
+      institutionId: own,
+    };
 
     const { LedgerService } = require('../src/ledger/ledger.service');
     const { LedgerEntryDirection } = require('../src/ledger/ledger.enums');
@@ -312,45 +343,86 @@ async function renderPages(pdfPath, prefix) {
     };
 
     /**
+     * Expected transaction type per reference, in the fixture's own words.
+     *
+     * The statement is checked against THIS map — what the fixture recorded when it wrote each
+     * posting — not against the service that renders it. If the two disagree, the document is
+     * wrong: `null` means the fixture recorded no source for that row, so the row must print
+     * "Type not recorded." and nothing else.
+     */
+    const recorded = new Map();
+    /** Readable labels this acceptance run expects, written out independently of the product code. */
+    const LABELS = {
+      CASH_IN: 'Cash deposit',
+      CASH_OUT: 'Cash withdrawal',
+      WALLET_TRANSFER: 'Wallet transfer',
+      REVERSAL: 'Reversal',
+      NOT_RECORDED: 'Type not recorded.',
+    };
+
+    /**
+     * Pins the business facts the ledger is (correctly) immutable about, on a disposable database.
+     *
+     * `posted_at` cannot be rewritten in production, and a Lagos-midnight boundary cannot be produced
+     * by a live posting, so the pin runs under `session_replication_role = replica` — PostgreSQL's
+     * documented way to suspend user triggers for one transaction. Nothing about the amounts,
+     * directions or lines is touched: those all came from the real posting path.
+     */
+    const pin = async (journalId, postedAt, reference) => {
+      await dataSource.transaction(async (manager) => {
+        await manager.query(`SET LOCAL session_replication_role = replica`);
+        await manager.query(
+          `UPDATE ledger_journals SET posted_at = $2, created_at = $2 WHERE id = $1`,
+          [journalId, postedAt],
+        );
+        if (reference) {
+          await manager.query(`UPDATE ledger_journals SET reference = $2 WHERE id = $1`, [
+            journalId,
+            reference,
+          ]);
+        }
+      });
+    };
+
+    /**
      * Posts a real, balanced journal through `LedgerService`, then pins its `posted_at`.
      *
-     * The pin runs under `session_replication_role = replica` — PostgreSQL's documented way to
-     * suspend user triggers for one transaction — because the ledger is (correctly) immutable and a
-     * Lagos-midnight boundary cannot be produced any other way on a disposable database. Amounts,
-     * directions, lines and balances are all produced by the real posting path.
+     * `service` is the source the posting operation records in the journal metadata — exactly what
+     * the cash product writes (`CASH_IN` / `CASH_OUT`) and exactly what the statement must read.
+     * `direction` is which way the money moves for this wallet, and it is deliberately independent
+     * of the type: the statement may never read one as the other.
      */
-    const post = async (
-      wallet,
-      amountMinor,
-      postedAt,
-      description,
-      reference,
-      currency = 'NGN',
-    ) => {
+    const post = async (wallet, amountMinor, postedAt, description, reference, options = {}) => {
+      const { currency = 'NGN', service, direction = 'IN' } = options;
       const settlement = await settlementFor(wallet.institutionId, currency);
+      const walletLine = {
+        accountId: wallet.ledgerAccountId,
+        amountMinor,
+      };
+      const settlementLine = { accountId: settlement, amountMinor };
       const journal = await ledgerService.postJournal({
         idempotencyKey: `stmt-accept-${randomUUID()}`,
         currency,
         accountingUnit: 'CUSTOMER_FUNDS',
         reference,
         description,
-        metadata: { institutionId: wallet.institutionId },
-        lines: [
-          { accountId: settlement, direction: LedgerEntryDirection.DEBIT, amountMinor },
-          {
-            accountId: wallet.ledgerAccountId,
-            direction: LedgerEntryDirection.CREDIT,
-            amountMinor,
-          },
-        ],
+        metadata: {
+          institutionId: wallet.institutionId,
+          ...(service ? { canonicalService: service } : {}),
+        },
+        lines:
+          direction === 'IN'
+            ? [
+                { ...settlementLine, direction: LedgerEntryDirection.DEBIT },
+                { ...walletLine, direction: LedgerEntryDirection.CREDIT },
+              ]
+            : [
+                { ...walletLine, direction: LedgerEntryDirection.DEBIT },
+                { ...settlementLine, direction: LedgerEntryDirection.CREDIT },
+              ],
       });
-      await dataSource.transaction(async (manager) => {
-        await manager.query(`SET LOCAL session_replication_role = replica`);
-        await manager.query(
-          `UPDATE ledger_journals SET posted_at = $2, created_at = $2 WHERE id = $1`,
-          [journal.id, postedAt],
-        );
-      });
+      await pin(journal.id, postedAt);
+      if (service) recorded.set(reference, { code: service, label: LABELS[service] });
       return journal.id;
     };
 
@@ -358,10 +430,22 @@ async function renderPages(pdfPath, prefix) {
     const period = 'from=2026-10-01&to=2026-10-31';
 
     // Opening balance before the period, 64 in-period postings, and boundary cases.
-    const ledger = [];
+    const expectedIn = [];
+    const expectedOut = [];
     await post(ownWallet, 125000, '2026-09-29T10:00:00.000000Z', 'Opening funding', 'STMT-OPENING');
+    /**
+     * The narration here is deliberately unreliable, exactly as it is in production: it is written by
+     * whoever posted the entry and it contradicts the recorded source on many rows (a row narrated
+     * "Wallet transfer" that recorded a cash deposit, a row narrated "Cash deposit" that recorded a
+     * withdrawal). A statement that inferred the type from this text would be wrong on every one of
+     * them, which is what makes the mixed statement below a real test.
+     */
     for (let index = 1; index <= ROWS; index += 1) {
       const amount = String(20000 + index * 37);
+      // Every eighth row is money out (a cash withdrawal); every third is a recorded cash deposit;
+      // the rest record no source at all and must print "Type not recorded."
+      const out = index % 8 === 0;
+      const service = index % 8 === 0 ? 'CASH_OUT' : index % 3 === 0 ? 'CASH_IN' : undefined;
       await post(
         ownWallet,
         amount,
@@ -371,9 +455,79 @@ async function renderPages(pdfPath, prefix) {
         )}:${String(index % 60).padStart(2, '0')}:00.000000Z`,
         index % 4 === 0 ? 'Wallet transfer to Ada Obi' : 'Cash deposit via agent',
         `STMT-IN-${String(index).padStart(3, '0')}`,
+        { direction: out ? 'OUT' : 'IN', service },
       );
-      ledger.push(BigInt(amount));
+      (out ? expectedOut : expectedIn).push(BigInt(amount));
     }
+
+    /*
+     * A recorded cash deposit, then the platform's own reversal of it. `reverseJournal` inherits the
+     * original journal's metadata — including `canonicalService: CASH_IN` — so a statement that read
+     * only metadata would print "Cash deposit" on money coming BACK. The reversal is recorded on the
+     * journal itself and must win. Its reference is replaced so this disposable fixture can be read
+     * row by row; the reversal itself is produced by the real governed reversal path.
+     */
+    const reversedJournalId = await post(
+      ownWallet,
+      '15000',
+      '2026-10-20T09:00:00.000000Z',
+      'Cash deposit reversed by operations',
+      'STMT-REVERSED-001',
+      { service: 'CASH_IN' },
+    );
+    expectedIn.push(15000n);
+    const reversal = await ledgerService.reverseJournal(
+      reversedJournalId,
+      `stmt-accept-reversal-${randomUUID()}`,
+      'Duplicate cash deposit — reversed by operations',
+    );
+    await pin(reversal.id, '2026-10-20T09:05:00.000000Z', 'STMT-REVERSAL-001');
+    recorded.set('STMT-REVERSAL-001', { code: 'REVERSAL', label: LABELS.REVERSAL });
+    expectedOut.push(15000n);
+
+    /*
+     * A real wallet transfer: a two-wallet journal plus the `transfers` record that names it. The
+     * journal alone carries no type, which is the point — the record is the source.
+     */
+    const transferJournal = await ledgerService.postJournal({
+      idempotencyKey: `stmt-accept-transfer-${randomUUID()}`,
+      currency: 'NGN',
+      accountingUnit: 'CUSTOMER_FUNDS',
+      reference: 'STMT-TRANSFER-OUT',
+      description: 'Wallet transfer to Ada Nwosu',
+      metadata: { institutionId: own },
+      lines: [
+        {
+          accountId: ownWallet.ledgerAccountId,
+          direction: LedgerEntryDirection.DEBIT,
+          amountMinor: '25000',
+        },
+        {
+          accountId: recipientWallet.ledgerAccountId,
+          direction: LedgerEntryDirection.CREDIT,
+          amountMinor: '25000',
+        },
+      ],
+    });
+    await pin(transferJournal.id, '2026-10-21T10:00:00.000000Z');
+    await dataSource.query(
+      `INSERT INTO transfers
+         (id, source_wallet_id, destination_wallet_id, journal_id, amount_minor, currency, status,
+          idempotency_key, request_hash, reference, narration, completed_at)
+       VALUES (gen_random_uuid(), $1, $2, $3, 25000, 'NGN', 'COMPLETED', $4, $5, $6, $7, now())`,
+      [
+        ownWallet.walletId,
+        recipientWallet.walletId,
+        transferJournal.id,
+        `stmt-accept-transfer-${randomUUID()}`,
+        `${randomUUID().replace(/-/g, '')}${randomUUID().replace(/-/g, '')}`,
+        'STMT-TRANSFER-OUT',
+        'Wallet transfer to Ada Nwosu',
+      ],
+    );
+    recorded.set('STMT-TRANSFER-OUT', { code: 'WALLET_TRANSFER', label: LABELS.WALLET_TRANSFER });
+    expectedOut.push(25000n);
+
     await post(
       ownWallet,
       '45000',
@@ -388,7 +542,7 @@ async function renderPages(pdfPath, prefix) {
       'Reference two, shared prefix',
       LONG_REFERENCES[1],
     );
-    ledger.push(45000n, 55000n);
+    expectedIn.push(45000n, 55000n);
     /*
      * One microsecond before Lagos 1 October: 2026-09-30T22:59:59.999999Z is 23:59:59.999999 Lagos
      * on 30 September, so it is BEFORE the statement period and belongs to the opening balance.
@@ -417,7 +571,7 @@ async function renderPages(pdfPath, prefix) {
       '2026-10-10T10:00:00.000000Z',
       'Foreign institution wallet',
       'STMT-FOREIGN',
-      'USD',
+      { currency: 'USD' },
     );
     await dataSource
       .query(
@@ -440,9 +594,10 @@ async function renderPages(pdfPath, prefix) {
       ['STMT-BEFORE-PERIOD'],
       'the microsecond-before-midnight posting must belong to 30 September (Lagos)',
     );
-    check('real ledger fixture: opening balance, 64 in-period postings, Lagos boundary cases', {
+    check('real ledger fixture: mixed-type history, opening balance, Lagos boundary cases', {
       openingMinor: expectedOpening.toString(),
       inPeriod: EXPECTED_ROWS,
+      recordedSources: 'cash metadata, a transfers row, a governed reversal; the rest record nothing',
       microsecondBeforeBoundary: '30 September Lagos, not 1 October',
     });
 
@@ -469,18 +624,20 @@ async function renderPages(pdfPath, prefix) {
       );
     }
     assert.equal(preview.status, 200, JSON.stringify(preview.body).slice(0, 300));
-    const expectedCredits = ledger.reduce((sum, value) => sum + value, 0n);
+    const expectedCredits = expectedIn.reduce((sum, value) => sum + value, 0n);
+    const expectedDebits = expectedOut.reduce((sum, value) => sum + value, 0n);
     assert.equal(preview.body.rows.length, EXPECTED_ROWS);
     assert.equal(preview.body.balances.openingMinor, expectedOpening.toString());
     assert.equal(preview.body.balances.creditsMinor, expectedCredits.toString());
-    assert.equal(preview.body.balances.debitsMinor, '0');
+    assert.equal(preview.body.balances.debitsMinor, expectedDebits.toString());
     assert.equal(
       preview.body.balances.closingMinor,
-      (expectedOpening + expectedCredits).toString(),
+      (expectedOpening + expectedCredits - expectedDebits).toString(),
     );
-    // Running balances chain from the opening balance and end at the closing balance.
+    // Running balances chain from the opening balance and end at the closing balance, following the
+    // signed effect of each row — money out subtracts, exactly as the ledger posted it.
     let running = BigInt(preview.body.balances.openingMinor);
-    for (const row of preview.body.rows) running += BigInt(row.amountMinor);
+    for (const row of preview.body.rows) running += BigInt(row.signedMinor);
     assert.equal(running.toString(), preview.body.balances.closingMinor);
     // The boundary cases are outside the period; the foreign wallet's row is never in it.
     const refs = preview.body.rows.map((row) => row.reference);
@@ -506,6 +663,63 @@ async function renderPages(pdfPath, prefix) {
       opening: preview.body.balances.openingMinor,
       closing: preview.body.balances.closingMinor,
       novemberOpening: nov.body.balances.openingMinor,
+    });
+
+    // ── Transaction type: the statement against the fixture's own record ───────────────────────
+    const labelCounts = new Map();
+    for (const row of preview.body.rows) {
+      const expected = recorded.get(row.reference);
+      const where = `${row.reference} (${row.direction})`;
+      if (expected) {
+        assert.equal(row.transactionType, expected.code, `${where}: wrong recorded type code`);
+        assert.equal(row.transactionTypeLabel, expected.label, `${where}: wrong type label`);
+      } else {
+        assert.equal(row.transactionType, null, `${where}: a type was invented`);
+        assert.equal(row.transactionTypeLabel, LABELS.NOT_RECORDED, `${where}: wrong fallback`);
+      }
+      const label = row.transactionTypeLabel;
+      labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
+    }
+    /*
+     * Every label the fixture recorded must appear, on exactly the rows that recorded it. A statement
+     * that guessed from the narration would put "Wallet transfer" on rows narrated as a transfer even
+     * though they recorded a cash deposit, so this count is what separates reading the record from
+     * interpreting the prose.
+     */
+    for (const label of Object.values(LABELS)) {
+      const expected =
+        label === LABELS.NOT_RECORDED
+          ? preview.body.rows.filter((row) => !recorded.has(row.reference)).length
+          : preview.body.rows.filter((row) => recorded.get(row.reference)?.label === label).length;
+      assert.ok(expected > 0, `the fixture never exercised "${label}"`);
+      assert.equal(labelCounts.get(label), expected, `"${label}" appears the wrong number of times`);
+    }
+    /*
+     * Direction is not type. A credit is a cash deposit or an unreported posting; a debit is a
+     * withdrawal, a wallet transfer or a reversal. Collapsing them into "credit"/"debit" would pass a
+     * naive test and fail the customer.
+     */
+    const labelsByDirection = (direction) =>
+      new Set(
+        preview.body.rows
+          .filter((row) => row.direction === direction)
+          .map((row) => row.transactionTypeLabel),
+      );
+    assert.deepEqual(
+      [...labelsByDirection('CREDIT')].sort(),
+      [LABELS.CASH_IN, LABELS.NOT_RECORDED].sort(),
+    );
+    assert.deepEqual(
+      [...labelsByDirection('DEBIT')].sort(),
+      [LABELS.CASH_OUT, LABELS.REVERSAL, LABELS.WALLET_TRANSFER].sort(),
+    );
+    check('transaction type is read from the recorded source, never inferred', {
+      labels: Object.fromEntries(labelCounts),
+      rows: preview.body.rows.length,
+      recordedSources: ['cash metadata CASH_IN/CASH_OUT', 'transfers row', 'reversal_of_journal_id'],
+      narrationDeliberatelyContradictsType: preview.body.rows.filter((row) =>
+        /wallet transfer|cash deposit/i.test(row.description ?? ''),
+      ).length,
     });
 
     const pdfResponse = await api()
@@ -569,6 +783,85 @@ async function renderPages(pdfPath, prefix) {
     check('long references print in full, so rows that differ only in their tail stay distinct', {
       references: LONG_REFERENCES,
       storedCharacters: LONG_REFERENCES[0].length,
+    });
+
+    /*
+     * The document, page by page: every type label is printed inside the type column (never drifting
+     * into the reference or the narration), the column headers sit on the same four x positions on
+     * every page — including pages after a break — and each row's type shares a baseline with its own
+     * reference. That is the printed equivalent of "the columns stay aligned".
+     */
+    const TYPE_TEXTS = new Set(Object.values(LABELS));
+    const HEADER_EDGES = { 'Date (Lagos)': 45, Reference: 129, Type: 207, Description: 283 };
+    const TYPE_BAND = { left: 204, right: 281 };
+    const PDF_LABEL_COUNTS = new Map();
+    const PDF_TYPES = []; // { page, y, label }
+    for (const [pageIndex, page] of parsed.pages.entries()) {
+      for (const [text, expectedX] of Object.entries(HEADER_EDGES)) {
+        const header = page.items.find((item) => item.str === text);
+        assert.ok(header, `page ${pageIndex + 1} has no "${text}" header`);
+        assert.ok(
+          Math.abs(header.x - expectedX) < 0.6,
+          `page ${pageIndex + 1}: "${text}" at x=${header.x}, expected ${expectedX}`,
+        );
+      }
+      for (const item of page.items) {
+        if (!TYPE_TEXTS.has(item.str)) continue;
+        assert.ok(
+          item.x >= TYPE_BAND.left && item.x <= TYPE_BAND.right,
+          `"${item.str}" printed at x=${item.x}, outside the type column`,
+        );
+        PDF_LABEL_COUNTS.set(item.str, (PDF_LABEL_COUNTS.get(item.str) ?? 0) + 1);
+        PDF_TYPES.push({ page: pageIndex, y: item.y, label: item.str });
+      }
+    }
+    // Preview and PDF agree, label by label, on a mixed statement.
+    for (const label of TYPE_TEXTS) {
+      assert.equal(
+        PDF_LABEL_COUNTS.get(label) ?? 0,
+        labelCounts.get(label) ?? 0,
+        `preview says ${labelCounts.get(label) ?? 0} × "${label}", the PDF prints ${
+          PDF_LABEL_COUNTS.get(label) ?? 0
+        }`,
+      );
+    }
+    assert.equal(PDF_LABEL_COUNTS.get(LABELS.NOT_RECORDED), labelCounts.get(LABELS.NOT_RECORDED));
+    check('the PDF prints the recorded type for every row, and "Type not recorded." where none exists', {
+      labels: Object.fromEntries(PDF_LABEL_COUNTS),
+      columnEdges: HEADER_EDGES,
+    });
+
+    /*
+     * Row-level alignment: for every row whose reference printed on one line, the type printed for
+     * that row sits on the same baseline, and in the type column. Wrapped references are excluded
+     * because their continuation lines legitimately occupy other baselines.
+     */
+    let alignedRows = 0;
+    const alignmentMisses = [];
+    for (const [pageIndex, page] of parsed.pages.entries()) {
+      for (const item of page.items) {
+        const row = preview.body.rows.find((candidate) => candidate.reference === item.str);
+        if (!row) continue;
+        /*
+         * Baselines, not tops: PDFKit places text by its top edge, so a cell set at a smaller size
+         * (a wrapped type, or "Type not recorded.") has a baseline up to ~2pt away from an 8.5pt
+         * reference on the same row. The tolerance covers exactly that size difference and nothing
+         * more — a type from a neighbouring row is 15pt away.
+         */
+        const type = PDF_TYPES.find(
+          (candidate) =>
+            candidate.page === pageIndex &&
+            candidate.label === row.transactionTypeLabel &&
+            Math.abs(candidate.y - item.y) <= 2.5,
+        );
+        if (type) alignedRows += 1;
+        else alignmentMisses.push(`${row.reference} (page ${pageIndex + 1})`);
+      }
+    }
+    assert.deepEqual(alignmentMisses, [], 'rows whose type did not share their reference baseline');
+    assert.ok(alignedRows >= 60, `only ${alignedRows} rows proved row-level alignment`);
+    check('every single-line row prints its type on its own baseline, inside the type column', {
+      rowsChecked: alignedRows,
     });
     check(
       'a real multi-page A4 PDF: brand mark on every page, repeated header, correct page numbers',
@@ -693,6 +986,30 @@ async function renderPages(pdfPath, prefix) {
         await page.getByText('Ledger-derived balance at generation').waitFor();
         await page.screenshot({ path: path.join(OUT, 'statement-preview.png'), fullPage: true });
 
+        /*
+         * The screen the operator sees: a Type column, one type cell per row, and the same labels the
+         * API returned. The preview is the document's own projection, so this is also a check that the
+         * screen does not hold a second, independently-inferred opinion about the type.
+         */
+        await page.getByRole('columnheader', { name: 'Type', exact: true }).waitFor();
+        const domLabels = await page
+          .locator('.cm-statement__table tbody tr td[data-recorded]')
+          .evaluateAll((cells) => cells.map((cell) => cell.textContent));
+        assert.equal(domLabels.length, preview.body.rows.length);
+        const domCounts = new Map();
+        for (const label of domLabels) domCounts.set(label, (domCounts.get(label) ?? 0) + 1);
+        for (const label of TYPE_TEXTS) {
+          assert.equal(
+            domCounts.get(label) ?? 0,
+            labelCounts.get(label) ?? 0,
+            `preview table shows "${label}" a different number of times than the API returned`,
+          );
+        }
+        check('real browser: the preview prints a Type column that matches the API, row for row', {
+          rows: domLabels.length,
+          labels: Object.fromEntries(domCounts),
+        });
+
         const downloadPromise = page.waitForEvent('download');
         await page.getByRole('button', { name: 'Download PDF' }).click();
         const download = await downloadPromise;
@@ -712,6 +1029,14 @@ async function renderPages(pdfPath, prefix) {
         assert.match(savedText, /Chinedu Adeyemi Okafor/);
         assert.match(savedText, /Closing balance/);
         assert.ok(!savedText.includes('STMT-FOREIGN'));
+        // The downloaded file carries the same mixed types the screen showed.
+        const savedSquashed = savedText.replace(/\s+/g, '');
+        for (const label of TYPE_TEXTS) {
+          assert.ok(
+            savedSquashed.includes(label.replace(/\s+/g, '')),
+            `the downloaded PDF does not print "${label}"`,
+          );
+        }
 
         // The foreign wallet must not be downloadable from the browser either.
         const blocked = await page.evaluate(async (url) => {
