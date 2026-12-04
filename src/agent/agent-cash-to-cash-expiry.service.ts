@@ -29,6 +29,21 @@ const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 1000;
 
 /**
+ * Retry-pause bounds for a retryable rollback inside `expireDueTransfers`.
+ *
+ * The shared 5ms policy (full jitter, 100ms cap) is sized for a single posting transaction, and it
+ * is not enough here: a competing sweep's COMMIT can stay invisible for ~100ms (measured WALWrite
+ * waits under 50/100ms commit delay), so both immediate and 5ms-later retries re-collide and the
+ * three-attempt budget burns out in ~15ms. A worker then returns FAILED/0 while its peer expires
+ * one row, leaving the sweep short. The pause therefore starts at 50ms (25-50ms jittered) and
+ * doubles (50-100ms jittered); with equal jitter it is never zero, so a retry cannot fire inside
+ * the window where the competing commit is still invisible. Two pauses add at most 150ms, far
+ * inside the worker's per-statement deadline (default 10s) and poll interval.
+ */
+const EXPIRY_RETRY_BASE_DELAY_MS = 50;
+const EXPIRY_RETRY_MAX_DELAY_MS = 200;
+
+/**
  * A17 Cash→Cash Expiry Service
  *
  * Configurable expiry: transfer's expiresAt is persisted at initiation as now + CASH_TO_CASH_EXPIRY_SECONDS
@@ -167,6 +182,13 @@ export class AgentCashToCashExpiryService {
       } catch (error: any) {
         if (isRetryableTransactionError(error)) {
           if (attempt < MAX_SERIALIZABLE_ATTEMPTS - 1) {
+            // The competing sweep/claim still holds its locks at the instant PostgreSQL reports
+            // 40001, so an immediate retry re-collides and the bounded budget burns out in
+            // microseconds (observed: one worker returned 0 while its peer expired both rows).
+            // Back off OUTSIDE the rolled-back transaction, with equal jitter so concurrent
+            // workers do not wake together, and only while an attempt remains - the budget stays
+            // at MAX_SERIALIZABLE_ATTEMPTS and the caller's statement deadlines are unchanged.
+            await this.backoffAfterRetryableRollback(attempt);
             continue;
           }
           throw new BadRequestException('Expiry sweep could not complete after retries');
@@ -175,6 +197,22 @@ export class AgentCashToCashExpiryService {
       }
     }
     throw new BadRequestException('Expiry sweep could not complete after retries');
+  }
+
+  /**
+   * Bounded, jittered pause between SERIALIZABLE attempts, taken after the failed transaction has
+   * fully rolled back and released its locks. The delay comes from the expiry-specific bounds above
+   * and the attempt budget stays at {@link MAX_SERIALIZABLE_ATTEMPTS}; no attempt is added and no
+   * transaction is held open while waiting.
+   */
+  private async backoffAfterRetryableRollback(attempt: number): Promise<void> {
+    const ceiling = Math.min(
+      EXPIRY_RETRY_MAX_DELAY_MS,
+      EXPIRY_RETRY_BASE_DELAY_MS * 2 ** Math.max(0, attempt),
+    );
+    // Equal jitter: half fixed, half random, so the pause is bounded but never zero.
+    const delay = Math.floor(ceiling / 2 + Math.random() * (ceiling / 2));
+    await new Promise((resolve) => setTimeout(resolve, delay));
   }
 
   /**
@@ -248,7 +286,10 @@ export class AgentCashToCashExpiryService {
         return result;
       } catch (error: any) {
         if (isRetryableTransactionError(error)) {
-          if (attempt < MAX_SERIALIZABLE_ATTEMPTS - 1) continue;
+          if (attempt < MAX_SERIALIZABLE_ATTEMPTS - 1) {
+            await this.backoffAfterRetryableRollback(attempt);
+            continue;
+          }
           // V1-INFRA-03: bounded retry budget exhausted with a genuine PostgreSQL
           // serialization failure/deadlock still occurring. This single-transfer expiry path's
           // own contract already treats "could not expire this attempt" as a clean `false`
