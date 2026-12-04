@@ -263,7 +263,9 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
 
   it('reports the three transaction-access outcomes in plain words, with each transaction re-checked', () => {
     const allowed = render(
-      <CustomerRegistrationReviewPanel review={{ ...activated, financialEligibility: 'ELIGIBLE' }} />,
+      <CustomerRegistrationReviewPanel
+        review={{ ...activated, financialEligibility: 'ELIGIBLE' }}
+      />,
     );
     const allowedAnswer = screen.getByTestId('b02-financial-activity');
     expect(allowedAnswer.textContent).toMatch(/Transaction access/);
@@ -274,7 +276,9 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     allowed.unmount();
 
     render(
-      <CustomerRegistrationReviewPanel review={{ ...activated, financialEligibility: 'NOT_ELIGIBLE' }} />,
+      <CustomerRegistrationReviewPanel
+        review={{ ...activated, financialEligibility: 'NOT_ELIGIBLE' }}
+      />,
     );
     const blockedAnswer = screen.getByTestId('b02-financial-activity');
     expect(blockedAnswer.textContent).toMatch(/Transactions blocked/);
@@ -311,7 +315,11 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     const next = screen.getByTestId('b02-financial-activity-next').textContent ?? '';
     // The product offers no control to lift it, and the screen says exactly that.
     expect(next).toMatch(/Next action: none here/i);
-    expect(next).toMatch(/no control to lift it/i);
+    expect(next).toMatch(/no control to lift the restriction/i);
+    // The customer is ACTIVE, so the restriction cannot be an activation problem. Saying
+    // activation was still blocked beside "Staff activation: Complete" was the contradiction.
+    expect(next).toMatch(/Staff activation is already complete/i);
+    expect(next).not.toMatch(/stays blocked|still blocked|activation cannot/i);
     authorized.unmount();
 
     render(<CustomerRegistrationReviewPanel review={restricted} />);
@@ -340,12 +348,85 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     expect(answer.textContent).toMatch(/Transactions blocked/);
   });
 
+  it('uses the same plain status in the summary tiles, with the raw code only in the details', () => {
+    render(
+      <CustomerRegistrationReviewPanel
+        review={{
+          ...activated,
+          financialEligibility: 'NOT_ELIGIBLE',
+          financialEligibilityReason: 'GATE_DENIED',
+        }}
+      />,
+    );
+    const tile = screen.getByTestId('b02-summary-transaction-access');
+    // The tile repeats the plain outcome instead of leading with NOT_ELIGIBLE...
+    expect(tile.textContent).toMatch(/Transactions blocked/);
+    expect(tile.textContent).not.toMatch(/NOT_ELIGIBLE|GATE_DENIED/);
+    // ...while the raw codes stay available to support in the disclosure.
+    const details = screen.getByTestId('b02-financial-activity-details');
+    expect(details.textContent).toMatch(/NOT_ELIGIBLE/);
+    expect(details.textContent).toMatch(/GATE_DENIED/);
+  });
+
+  it('does not claim a passing check means the customer can transact today', () => {
+    render(
+      <CustomerRegistrationReviewPanel
+        review={{ ...activated, financialEligibility: 'ELIGIBLE' }}
+      />,
+    );
+    const answer = screen.getByTestId('b02-financial-activity');
+    expect(answer.textContent).toMatch(/Passes the current eligibility check/);
+    // The pass is a statement about the check, not a promise about a transaction.
+    expect(answer.textContent).toMatch(/not a claim that they can transact today/i);
+    expect(answer.textContent).toMatch(/checked again when it is attempted/i);
+    // A pass carries no remedy, because there is nothing to fix.
+    expect(screen.queryByTestId('b02-financial-activity-next')).toBeNull();
+  });
+
+  it('never says activation is still blocked for a customer whose activation is complete', () => {
+    // The active fixture exactly: ACTIVE, CONFIGURATION_REVIEW set, gate refusing.
+    const blockedActive = {
+      ...activated,
+      financialEligibility: 'NOT_ELIGIBLE',
+      financialEligibilityReason: 'GATE_DENIED',
+      financialEligibilityMessage:
+        'Customer commercial configuration requires review before financial access',
+      restrictions: { active: ['CONFIGURATION_REVIEW'] },
+    };
+    render(<CustomerRegistrationReviewPanel review={blockedActive} canGovernActivation />);
+    const card = screen.getByTestId('b02-activation-state').closest('article') as HTMLElement;
+    expect(card.textContent).not.toMatch(/stays blocked|still blocked|activation cannot/i);
+    // The two questions are answered separately and both say the truth for this fixture.
+    expect(screen.getByTestId('b02-activation-state').textContent).toMatch(/Complete/);
+    expect(screen.getByTestId('b02-financial-activity').textContent).toMatch(
+      /Transactions blocked/,
+    );
+    expect(screen.getByTestId('b02-financial-activity-next').textContent).toMatch(
+      /blocks their transactions/i,
+    );
+  });
+
+  it("tells a draft customer's operator that activation cannot complete while the block holds", () => {
+    const blockedDraft = {
+      ...baseReview,
+      customerStatus: 'DRAFT',
+      financialEligibility: 'NOT_ELIGIBLE',
+      financialEligibilityReason: 'GATE_DENIED',
+      restrictions: { active: ['CONFIGURATION_REVIEW'] },
+    };
+    render(<CustomerRegistrationReviewPanel review={blockedDraft} canGovernActivation />);
+    const next = screen.getByTestId('b02-financial-activity-next').textContent ?? '';
+    expect(next).toMatch(/activation cannot complete until it is cleared/i);
+    expect(next).not.toMatch(/already complete/i);
+  });
+
   it('names the gate reason and the next action for a refusing gate, scoped to the permission', () => {
     const refusing = {
       ...activated,
       financialEligibility: 'NOT_ELIGIBLE',
       financialEligibilityReason: 'GATE_DENIED',
-      financialEligibilityMessage: 'Customer is not eligible for financial access: approved KYC assessment is required',
+      financialEligibilityMessage:
+        'Customer is not eligible for financial access: approved KYC assessment is required',
     };
     const authorized = render(
       <CustomerRegistrationReviewPanel review={refusing} canGovernActivation />,
@@ -408,7 +489,9 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     const eligibility = screen.getByTestId('b02-financial-activity');
     // A plain block outcome, never a recorded decision refusing.
     expect(eligibility.textContent).toMatch(/Transactions blocked/);
-    expect(eligibility.textContent).toMatch(/Transactions are blocked right now/i);
+    expect(eligibility.textContent).toMatch(/does not pass for this customer/i);
+    // The block is the live check; it must not be described as an operator's decision.
+    expect(eligibility.textContent).toMatch(/not a recorded eligibility decision/i);
     // Activation is still complete: the two questions have different answers.
     expect(screen.getByTestId('b02-activation-state').textContent).toMatch(/Complete/);
   });

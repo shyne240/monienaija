@@ -323,13 +323,13 @@ const TRANSACTION_ACCESS_COPY: Record<TransactionAccessOutcome, TransactionAcces
     outcome: 'ALLOWED',
     label: 'Passes the current eligibility check',
     detail:
-      'Transactions are allowed today. This is what the platform answered for this customer right now — the current eligibility check, not a recorded eligibility decision. Each transaction is still checked again when it is attempted, so a later restriction, KYC change or expiry can still block a specific payment.',
+      'The current eligibility check passed for this customer. That is the live check, not a recorded eligibility decision, and it is not a claim that they can transact today: anything still outstanding — staff activation, or the customer\u2019s own wallet setup — can stop a transaction, and each transaction is checked again when it is attempted.',
   },
   BLOCKED: {
     outcome: 'BLOCKED',
     label: 'Transactions blocked',
     detail:
-      'Transactions are blocked right now. This is the current eligibility check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted.',
+      'The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted.',
   },
   UNDETERMINED: {
     outcome: 'UNDETERMINED',
@@ -364,8 +364,14 @@ export function blockNextAction(review: RegistrationReview, canGovernActivation:
   }
   const detail = (gateReason(review) ?? '').toLowerCase();
   const restricted = review.restrictions.active.map((item) => item.toUpperCase());
+  // Staff activation and transaction access are different questions. Once the customer is ACTIVE,
+  // a restriction blocks transactions only, and saying activation is "still blocked" beside
+  // "Staff activation: Complete" was the contradiction this run exists to remove.
+  const activationAlreadyDone = review.customerStatus === 'ACTIVE';
   if (restricted.includes('CONFIGURATION_REVIEW')) {
-    return 'Next action: none here. A CONFIGURATION_REVIEW restriction is set on this customer, and this screen has no control to lift it — ask the commercial configuration owner to clear it. Staff activation stays blocked until it is cleared.';
+    return activationAlreadyDone
+      ? 'Next action: none here. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem; this screen has no control to lift the restriction — ask the commercial configuration owner to clear it.'
+      : 'Next action: none here. A CONFIGURATION_REVIEW restriction is set on this customer, and this screen has no control to lift it — ask the commercial configuration owner to clear it. Staff activation cannot complete until it is cleared.';
   }
   if (restricted.includes('BLACKLISTED') || restricted.includes('FROZEN')) {
     return `Next action: none here. The active ${restricted.join(' and ')} restriction must be lifted by risk/compliance, and this screen has no control to lift it.`;
@@ -586,9 +592,15 @@ export const CustomerRegistrationReviewPanel: React.FC<{
         </div>
         <div>
           <dt>Transaction access</dt>
-          <dd>
-            {review.financialEligibility}
-            {gateReason(review) ? ` — ${gateReason(review)}` : ''}
+          {/* The same plain status the answer above uses. Raw codes are behind
+              "Technical details for support" so the summary tiles never lead with them. */}
+          <dd data-testid="b02-summary-transaction-access">
+            {access.label}
+            {/* Only the gate's own sentence, never a bare reason code: the codes are support
+                detail and belong in the disclosure, not in a tile staff scan. */}
+            {review.financialEligibilityMessage?.trim()
+              ? ` — ${review.financialEligibilityMessage.trim()}`
+              : ''}
           </dd>
         </div>
         <div>

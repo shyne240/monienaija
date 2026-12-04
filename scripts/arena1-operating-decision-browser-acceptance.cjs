@@ -229,6 +229,14 @@ async function text(page, selector) {
   return (await locator.innerText()).replace(/\s+/g, ' ').trim();
 }
 
+/** Raw text of an element including collapsed <details> content, which `innerText` omits. */
+async function rawText(page, selector) {
+  return page.evaluate((target) => {
+    const node = document.querySelector(target);
+    return node ? (node.textContent || '').replace(/\s+/g, ' ').trim() : null;
+  }, selector);
+}
+
 async function readScreen(page) {
   return {
     heading: await text(page, '.cm-profile-heading h1'),
@@ -248,6 +256,11 @@ async function readScreen(page) {
     gateNext: await text(page, '[data-testid="b02-financial-activity-next"]'),
     gateDetails: await text(page, '[data-testid="b02-financial-activity-details"]'),
     staffActivation: await text(page, '[data-testid="b02-activation-state"]'),
+    reviewCard: await text(page, 'article.cm-regreview'),
+    readinessHeadline: await text(page, '[data-testid="b02-readiness-headline"]'),
+    readinessCounts: await text(page, '[data-testid="b02-readiness-counts"]'),
+    readinessOwned: await text(page, '[data-testid="b02-readiness-owned"]'),
+    summaryTransactionAccess: await text(page, '[data-testid="b02-summary-transaction-access"]'),
     staffRequirements: await text(page, '[data-testid="b02-staff-requirements"]'),
     commercialNext: await text(page, '[data-testid="b02-next-action-commercial_configuration"]'),
     lifecycle: await text(page, '[data-testid="b02-lifecycle-status"]'),
@@ -281,6 +294,9 @@ async function freshScreen(subject) {
 
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
+  // The shot names are positional. Without this, a revision that adds a capture leaves the older
+  // numbering behind and a reviewer reads a stale image as this run's evidence.
+  fs.rmSync(SHOTS, { recursive: true, force: true });
   const fixture = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
   const subjects = {
     transacting: fixture.customers.sender,
@@ -362,6 +378,48 @@ async function main() {
     /not a recorded eligibility decision/i.test(a.screen.gateExplainer || ''),
     `the answer must stay scoped to the check, got "${a.screen.gateExplainer}"`,
   );
+  // A passing check is NOT a promise about a transaction. The draft fixture has no wallet and is
+  // not active, so claiming it can transact today would be false on this very customer.
+  assert(
+    /not a claim that they can transact today/i.test(a.screen.gateExplainer || ''),
+    `a passing check must not be presented as permission to transact, got "${a.screen.gateExplainer}"`,
+  );
+  assert(
+    /Wallet setup/i.test(a.screen.gateAnswer || ''),
+    `the passing answer must name the customer's outstanding wallet step, got "${a.screen.gateAnswer}"`,
+  );
+  // The readiness card must not make the wallet a precondition of staff activation.
+  assert(
+    /does not block staff activation/i.test(a.screen.readinessOwned || ''),
+    `the readiness card must say the customer's own step does not block staff activation, got "${a.screen.readinessOwned}"`,
+  );
+  assert(
+    !/Both must be clear/i.test(a.screen.readinessOwned || ''),
+    `the readiness card must not require both sides to be clear, got "${a.screen.readinessOwned}"`,
+  );
+  assert(
+    /Not activated yet/i.test(a.screen.readinessHeadline || ''),
+    `this customer really is not activated, got "${a.screen.readinessHeadline}"`,
+  );
+  // The summary tile says the same plain thing; the raw code stays in the disclosure.
+  assert(
+    /Passes the current eligibility check/i.test(a.screen.summaryTransactionAccess || ''),
+    `the summary tile must use the plain status, got "${a.screen.summaryTransactionAccess}"`,
+  );
+  assert(
+    !/\bELIGIBLE\b|GATE_DENIED|NOT_ELIGIBLE/.test(a.screen.summaryTransactionAccess || ''),
+    `the summary tile must not lead with a raw code, got "${a.screen.summaryTransactionAccess}"`,
+  );
+  const gateDetailsRaw = await rawText(a.page, '[data-testid="b02-financial-activity-details"]');
+  assert(
+    /ELIGIBLE/.test(gateDetailsRaw || ''),
+    `the raw check result must stay available to support, got "${gateDetailsRaw}"`,
+  );
+  // The whole review card may never tell this operator that activation is still pending.
+  assert(
+    !/stays blocked|still blocked|activation cannot complete/i.test(a.screen.reviewCard || ''),
+    `no activation-blocked wording may appear, got "${a.screen.reviewCard}"`,
+  );
   // Support can still get the raw values, behind a disclosure.
   assert(
     /Technical details for support/i.test(a.screen.gateDetails || ''),
@@ -389,9 +447,16 @@ async function main() {
   );
   // Element-scoped so the sticky search bar cannot clip the answers being evidenced.
   const shotAAnswers = await shot(a.page, 'a-can-transact-three-answers', '.cm-regreview__answers');
+  // The surrounding cards together, from the top of the document: readiness, the governance card
+  // and the review answers in one frame, so a reviewer can check they agree without scrolling.
+  const shotAAgreement = await shot(
+    a.page,
+    'a-can-transact-surrounding-cards',
+    '[data-testid="b02-readiness-owned"]',
+  );
   record(
     'A — ALLOWED: the screen says transaction access passes today, and that each transaction is re-checked when attempted',
-    `Opened ${subjects.transacting.reference} in a FRESH authorized session. Transaction access: "${a.screen.gateAnswer}" (outcome ${a.screen.gateOutcome}). Operating decision: "${a.screen.operatingStatus}". The answer explains that it is not a recorded eligibility decision and that each transaction is checked again when it is attempted; the raw check result, reason code and timestamps remain available under "Technical details for support". The governance card names the absence as normal instead of reporting INELIGIBLE. GET operating-status returned status=${statusA.body?.status}, canOperate=${statusA.body?.canOperate}, decisionRecorded=${statusA.body?.decisionRecorded}; GET registration-review returned financialEligibility=${reviewA.body?.financialEligibility}.`,
+    `Opened ${subjects.transacting.reference} in a FRESH authorized session. Transaction access: "${a.screen.gateAnswer}" (outcome ${a.screen.gateOutcome}). The answer explains that it is not a recorded eligibility decision, that it is not a claim the customer can transact today, and that each transaction is checked again when it is attempted; the raw check result, reason code and timestamps remain available under "Technical details for support". The readiness card reads "${a.screen.readinessHeadline}" (${a.screen.readinessCounts}) and adds: "${a.screen.readinessOwned}" — the customer's own wallet step is not a condition of staff activation. The summary tile repeats the plain status: "${a.screen.summaryTransactionAccess}", with the raw code only in the support disclosure. The governance card names the absence as normal instead of reporting INELIGIBLE. GET operating-status returned status=${statusA.body?.status}, canOperate=${statusA.body?.canOperate}, decisionRecorded=${statusA.body?.decisionRecorded}; GET registration-review returned financialEligibility=${reviewA.body?.financialEligibility}.`,
     {
       screen: a.screen,
       operatingStatus: statusA.body,
@@ -399,7 +464,7 @@ async function main() {
         financialEligibility: reviewA.body?.financialEligibility,
         outstanding: reviewA.body?.outstanding,
       },
-      shots: [shotA, shotAAnswers],
+      shots: [shotA, shotAAnswers, shotAAgreement],
     },
   );
 
@@ -524,6 +589,54 @@ async function main() {
       /No decision recorded/i.test(c.screen.operatingStatus || ''),
       `no decision is recorded here either; the block is a restriction, got "${c.screen.operatingStatus}"`,
     );
+    // ── the contradiction this revision removes ────────────────────────────────────────────
+    // This customer is ACTIVE. "Staff activation: Complete" beside "activation stays blocked" was
+    // the defect; the restriction blocks transactions and is not an activation problem.
+    assert(
+      /Complete/.test(c.screen.staffActivation || ''),
+      `an ACTIVE customer must read "Staff activation Complete", got "${c.screen.staffActivation}"`,
+    );
+    assert(
+      /already complete/i.test(c.screen.gateNext || ''),
+      `the remedy must say activation is already complete, got "${c.screen.gateNext}"`,
+    );
+    assert(
+      !/stays blocked|still blocked|activation cannot|activation is blocked/i.test(
+        c.screen.reviewCard || '',
+      ),
+      `an ACTIVE customer's review must never claim activation is blocked, got "${c.screen.reviewCard}"`,
+    );
+    assert(
+      /Staff activation complete/i.test(c.screen.readinessHeadline || ''),
+      `the readiness card must keep "Staff activation complete", got "${c.screen.readinessHeadline}"`,
+    );
+    assert(
+      !/before the customer can be activated/i.test(c.screen.readinessOwned || ''),
+      `the readiness card must not imply activation is still pending, got "${c.screen.readinessOwned}"`,
+    );
+    assert(
+      /blocks this customer's transactions/i.test(c.screen.operatingBlock || ''),
+      `the restriction must be described as a transaction block, got "${c.screen.operatingBlock}"`,
+    );
+    // The summary tile uses the same plain status, not the raw code.
+    assert(
+      /Transactions blocked/.test(c.screen.summaryTransactionAccess || ''),
+      `the summary tile must use the plain status, got "${c.screen.summaryTransactionAccess}"`,
+    );
+    assert(
+      !/\bNOT_ELIGIBLE\b|GATE_DENIED/.test(c.screen.summaryTransactionAccess || ''),
+      `the summary tile must not show raw codes, got "${c.screen.summaryTransactionAccess}"`,
+    );
+    const cGateDetailsRaw = await rawText(c.page, '[data-testid="b02-financial-activity-details"]');
+    assert(
+      /NOT_ELIGIBLE/.test(cGateDetailsRaw || '') && /GATE_DENIED/.test(cGateDetailsRaw || ''),
+      `the raw codes must stay available to support, got "${cGateDetailsRaw}"`,
+    );
+    const cDecisionRaw = await rawText(c.page, '[data-testid="c360-operating-decision"]');
+    assert(
+      /Technical details for support/i.test(cDecisionRaw || ''),
+      `the governance card must keep the support disclosure, got "${cDecisionRaw}"`,
+    );
     // Absence of a decision and a restriction that blocks transactions must both be stated: the
     // card may not say only "no decision recorded" while a restriction refuses the customer.
     assert(
@@ -540,9 +653,16 @@ async function main() {
       'c-blocked-transaction-access',
       '[data-testid="b02-financial-activity"]',
     );
+    // Readiness, the governance card and the review answers in one full-page frame, so a reviewer
+    // can check they agree without scroll-hunting.
+    const shotCAgreement = await shot(
+      c.page,
+      'c-blocked-surrounding-cards',
+      '[data-testid="b02-readiness-owned"]',
+    );
     record(
       'C — BLOCKED: the reason is named and the operator is told plainly that this screen has no remedy',
-      `With an active CONFIGURATION_REVIEW restriction on ${subjects.undetermined.reference}, opened in a FRESH authorized session. Transaction access reads "${c.screen.gateAnswer}" (outcome ${c.screen.gateOutcome}) and carries the check's own reason: "${c.screen.gateReason}". The next step shown to an operator holding customer.activate is "${c.screen.gateNext}" — an explicit statement that this screen stores no control for that restriction, rather than an action that would fail. The governance card still shows "${c.screen.operatingStatus}" and names the CONFIGURATION_REVIEW restriction separately, so a reviewer can see the block is a restriction and not a decision someone recorded (operating-status: status=${statusC.body?.status}, decisionRecorded=${statusC.body?.decisionRecorded}).`,
+      `With an active CONFIGURATION_REVIEW restriction on ${subjects.undetermined.reference} — a customer who is ACTIVE — opened in a FRESH authorized session. Staff activation reads "${c.screen.staffActivation}" and the readiness card reads "${c.screen.readinessHeadline}" ("${c.screen.readinessOwned}"), so nothing on the page claims activation is still blocked. Transaction access separately reads "${c.screen.gateAnswer}" (outcome ${c.screen.gateOutcome}) and carries the check's own reason: "${c.screen.gateReason}". The next step shown to an operator holding customer.activate is "${c.screen.gateNext}" — it says activation is already complete and that this screen stores no control for that restriction, rather than offering an action that would fail. The summary tile repeats the plain outcome ("${c.screen.summaryTransactionAccess}") with NOT_ELIGIBLE/GATE_DENIED kept in the support disclosure. The governance card still shows "${c.screen.operatingStatus}" and names the CONFIGURATION_REVIEW restriction separately, so a reviewer can see the block is a restriction and not a decision someone recorded (operating-status: status=${statusC.body?.status}, decisionRecorded=${statusC.body?.decisionRecorded}).`,
       {
         screen: c.screen,
         review: {
@@ -552,7 +672,7 @@ async function main() {
           outstanding: reviewC.body?.outstanding,
         },
         operatingStatus: statusC.body,
-        shots: [shotC, shotCGate],
+        shots: [shotC, shotCGate, shotCAgreement],
       },
     );
 

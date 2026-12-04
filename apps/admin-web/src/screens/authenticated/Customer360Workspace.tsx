@@ -604,6 +604,28 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
     if (phrases.length === 1) return phrases[0];
     return `${phrases.slice(0, -1).join(', ')} and ${phrases[phrases.length - 1]}`;
   }, [customerSteps]);
+  /**
+   * The readiness card's own-words sentences, built once so no ternary has to carry a comment.
+   *
+   * Only the staff steps gate activation. The wallet is created in the customer's own app, after
+   * activation, so counting it as a precondition told staff to wait for something the customer
+   * cannot do yet — and on the draft fixture it read beside a check that had already passed.
+   */
+  const readinessOwnedCopy = useMemo(() => {
+    if (customer.status === 'ACTIVE') {
+      return 'Neither count blocks the activation already recorded. The customer step is the customer’s own wallet setup, taken in their app.';
+    }
+    const staffSteps = readiness?.missing.length ?? 0;
+    const staff = `${staffSteps} staff step${staffSteps === 1 ? '' : 's'}`;
+    if (customerSteps.length > 0) {
+      return `Only the ${staff} must be clear before staff can activate this customer. The customer step is the customer’s own wallet setup, taken in their app — it does not block staff activation and it is not something staff can do for them.`;
+    }
+    if (staffSteps === 0) {
+      return 'Both counts are zero: every staff requirement is met, and the customer has no step recorded. Activation itself is taken on the Overview tab.';
+    }
+    return `Only the ${staff} must be clear before staff can activate this customer. The customer has no step recorded.`;
+  }, [customer.status, customerSteps.length, readiness?.missing.length]);
+
   const tabs = ['overview', 'personal', 'proof'] as const;
   const tabIds = ['customer-overview-tab', 'customer-personal-tab', 'customer-proof-address-tab'];
   const requestTab = (tab: 'overview' | 'personal' | 'proof') => {
@@ -1134,10 +1156,8 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                     {customerSteps.length} outstanding customer step
                     {customerSteps.length === 1 ? '' : 's'}
                   </p>
-                  <p className="cm-muted">
-                    {customer.status === 'ACTIVE'
-                      ? 'Neither count blocks the activation already recorded.'
-                      : 'Both must be clear before the customer can be activated.'}
+                  <p className="cm-muted" data-testid="b02-readiness-owned">
+                    {readinessOwnedCopy}
                   </p>
                 </>
               ) : (
@@ -1169,6 +1189,16 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                     is still checked again when it is attempted — see Transaction access in the
                     registration review below.
                   </p>
+                  <details className="cm-muted" data-testid="c360-operating-decision-details">
+                    <summary>Technical details for support</summary>
+                    <p>Recorded decision code: {eligibility.status}</p>
+                    <p>
+                      Changed at:{' '}
+                      {eligibility.statusChangedAt
+                        ? formatDateTime(eligibility.statusChangedAt)
+                        : 'not recorded'}
+                    </p>
+                  </details>
                   {eligibility.status !== 'ELIGIBLE' ? (
                     // The decision itself refuses the customer: that is a block, and it must not
                     // read like the "no decision" state above.
@@ -1188,12 +1218,21 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 // recorded" from being read as the reason a transfer was refused.
                 <>
                   <p className="cm-large-value" data-testid="c360-operating-decision-status">
-                    {operatingDecision?.status}
+                    {operatingDecision?.status === 'INELIGIBLE'
+                      ? 'Marked ineligible'
+                      : operatingDecision?.status === 'RESTRICTED'
+                        ? 'Restricted'
+                        : (operatingDecision?.status ?? 'Blocked')}
                   </p>
                   <p className="cm-muted" data-testid="c360-operating-decision-source">
-                    No eligibility decision is recorded, so this refusal comes from a restriction or
-                    the customer&apos;s lifecycle state rather than from a governance decision.
+                    No eligibility decision is recorded, so this comes from a restriction or the
+                    customer&apos;s lifecycle state rather than from a governance decision.
                   </p>
+                  <details className="cm-muted" data-testid="c360-operating-decision-details">
+                    <summary>Technical details for support</summary>
+                    <p>Operating status code: {operatingDecision?.status}</p>
+                    <p>Eligibility decision recorded: no</p>
+                  </details>
                   <p className="cm-muted" data-testid="c360-operating-decision-block">
                     This is a restriction that blocks this customer&apos;s transactions. It is not
                     staff activation, and it is not an eligibility decision.
@@ -1218,13 +1257,20 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                     normal state, and it is not a block: each transaction is checked on its own when
                     it is attempted, and that check does not read a recorded decision.
                   </p>
+                  <details className="cm-muted" data-testid="c360-operating-decision-details">
+                    <summary>Technical details for support</summary>
+                    <p>Operating status code: {operatingDecision?.status ?? 'unknown'}</p>
+                    <p>Eligibility decision recorded: no</p>
+                    <p>Active restrictions: {blockingRestrictions.join(', ') || 'none'}</p>
+                  </details>
                   {blockingRestrictions.length > 0 ? (
                     // The decision really is absent, but a restriction is refusing the customer's
                     // transactions. Saying only "no decision recorded" would hide the actual block.
                     <p className="cm-muted" data-testid="c360-operating-decision-block">
                       Separately, an active {blockingRestrictions.join(' + ')} restriction is in
-                      force, and that is what blocks this customer&apos;s transactions — not staff
-                      activation, and not an eligibility decision.
+                      force, and that is what blocks this customer&apos;s transactions — not an
+                      eligibility decision, and not staff activation
+                      {customer.status === 'ACTIVE' ? ', which is already complete' : ''}.
                     </p>
                   ) : null}
                   <p className="cm-muted">

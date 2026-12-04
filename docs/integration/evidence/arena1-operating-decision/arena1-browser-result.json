@@ -24,22 +24,27 @@
     },
     {
       "check": "A — ALLOWED: the screen says transaction access passes today, and that each transaction is re-checked when attempted",
-      "evidence": "Opened t1-sender-807de2f6 in a FRESH authorized session. Transaction access: \"TRANSACTION ACCESS Passes the current eligibility check Transactions are allowed today. This is what the platform answered for this customer right now — the current eligibility check, not a recorded eligibility decision. Each transaction is still checked again when it is attempted, so a later restriction, KYC change or expiry can still block a specific payment. Technical details for support\" (outcome ALLOWED). Operating decision: \"No decision recorded\". The answer explains that it is not a recorded eligibility decision and that each transaction is checked again when it is attempted; the raw check result, reason code and timestamps remain available under \"Technical details for support\". The governance card names the absence as normal instead of reporting INELIGIBLE. GET operating-status returned status=NO_DECISION_RECORDED, canOperate=false, decisionRecorded=false; GET registration-review returned financialEligibility=ELIGIBLE.",
+      "evidence": "Opened t1-sender-807de2f6 in a FRESH authorized session. Transaction access: \"TRANSACTION ACCESS Passes the current eligibility check The current eligibility check passed for this customer. That is the live check, not a recorded eligibility decision, and it is not a claim that they can transact today: anything still outstanding — staff activation, or the customer’s own wallet setup — can stop a transaction, and each transaction is checked again when it is attempted. Technical details for support\" (outcome ALLOWED). The answer explains that it is not a recorded eligibility decision, that it is not a claim the customer can transact today, and that each transaction is checked again when it is attempted; the raw check result, reason code and timestamps remain available under \"Technical details for support\". The readiness card reads \"Not activated yet\" (Onboarding workflow (Not started): 1 outstanding staff step · 1 outstanding customer step) and adds: \"Only the 1 staff step must be clear before staff can activate this customer. The customer step is the customer’s own wallet setup, taken in their app — it does not block staff activation and it is not something staff can do for them.\" — the customer's own wallet step is not a condition of staff activation. The summary tile repeats the plain status: \"Passes the current eligibility check\", with the raw code only in the support disclosure. The governance card names the absence as normal instead of reporting INELIGIBLE. GET operating-status returned status=NO_DECISION_RECORDED, canOperate=false, decisionRecorded=false; GET registration-review returned financialEligibility=ELIGIBLE.",
       "data": {
         "screen": {
           "heading": "Synthetic sender e2f6",
           "chips": "Draft INDIVIDUAL LEVEL_1 · APPROVED t1-sender-807de2f6",
-          "operatingDecision": "ELIGIBILITY Operating decision No decision recorded No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision. Next action: nothing is required. Recording an eligibility decision is optional, and this read-only card does not offer it.",
+          "operatingDecision": "ELIGIBILITY Operating decision No decision recorded No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision. Technical details for support Next action: nothing is required. Recording an eligibility decision is optional, and this read-only card does not offer it.",
           "operatingStatus": "No decision recorded",
           "operatingSource": "No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision.",
           "operatingBlock": null,
-          "gateAnswer": "TRANSACTION ACCESS Passes the current eligibility check Transactions are allowed today. This is what the platform answered for this customer right now — the current eligibility check, not a recorded eligibility decision. Each transaction is still checked again when it is attempted, so a later restriction, KYC change or expiry can still block a specific payment. Technical details for support",
+          "gateAnswer": "TRANSACTION ACCESS Passes the current eligibility check The current eligibility check passed for this customer. That is the live check, not a recorded eligibility decision, and it is not a claim that they can transact today: anything still outstanding — staff activation, or the customer’s own wallet setup — can stop a transaction, and each transaction is checked again when it is attempted. Technical details for support",
           "gateOutcome": "ALLOWED",
-          "gateExplainer": "Transactions are allowed today. This is what the platform answered for this customer right now — the current eligibility check, not a recorded eligibility decision. Each transaction is still checked again when it is attempted, so a later restriction, KYC change or expiry can still block a specific payment.",
+          "gateExplainer": "The current eligibility check passed for this customer. That is the live check, not a recorded eligibility decision, and it is not a claim that they can transact today: anything still outstanding — staff activation, or the customer’s own wallet setup — can stop a transaction, and each transaction is checked again when it is attempted.",
           "gateReason": null,
           "gateNext": null,
           "gateDetails": "Technical details for support",
           "staffActivation": "STAFF ACTIVATION Not yet done Next action: open the Overview tab above, then choose Activate under Customer lifecycle actions and confirm the change.",
+          "reviewCard": "REGISTRATION REVIEW · READ ONLY Activation readiness Ready to activate STAFF ACTIVATION Not yet done Next action: open the Overview tab above, then choose Activate under Customer lifecycle actions and confirm the change. TRANSACTION ACCESS Passes the current eligibility check The current eligibility check passed for this customer. That is the live check, not a recorded eligibility decision, and it is not a claim that they can transact today: anything still outstanding — staff activation, or the customer’s own wallet setup — can stop a transaction, and each transaction is checked again when it is attempted. Technical details for support STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in. Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. Reference t1-sender-807de2f6 Lifecycle status DRAFT Customer type INDIVIDUAL Transaction access Passes the current eligibility check Customer class STANDARD — Standard (TIER_DEFAULT) · The approved tier default for this tier Verified tier LEVEL_1 KYC assessment LEVEL_1 · APPROVED (current: APPROVED) Onboarding workflow Not started · No eligibility Wallet None SHARED READINESS CHECKLIST Requirements 7 of 8 met Produced by the same readiness service as the customer's own activation view, so the two can never disagree. \"Cannot be determined\" means the platform could not read the evidence — it is neither a pass nor a rejection. Steps the customer completes themselves are listed separately below, so they are never mistaken for staff blockers. Phone verified Met Identity verified by an approved provider Met Verified: BVN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Met Effective fees and limits configured for enabled products Met Account activated by MonieNaija Outstanding Account status is DRAFT DONE BY THE CUSTOMER, IN THEIR OWN APP The customer's own steps 0 of 1 done These are not staff tasks. Staff activation never creates the customer's wallet, passcode or transaction PIN. Wallet provisioned Outstanding RUNTIME COMMERCIAL CONFIGURATION Effective fees and limits Wallet to Cash (WALLET_TO_CASH) Fee: Explicit zero fee (rule fbbacdd7-bf12-4964-a317-e18bed2a64fa) · Quote on NGN 1,000.00: fee NGN 0.00, VAT NGN 0.00, total NGN 1,000.00 Limit Value Source rule Max amount per transaction NGN 10,000,000.00 fbee1a13-c9fc-46af-826c-32bdb0368352 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 58575f42-8b3f-4c2f-b11f-4da2851efa4f (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 706060c3-5a8c-4f49-b408-8918621fab0c (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 6ef31810-2c60-4108-b9e1-d8c2e331a1ec (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 26f9fd57-2241-49c9-9c4d-cf16845c569a (T1_COMMERCIAL_HIGH) · ASSIGNMENT Wallet Transfer (WALLET_TRANSFER) Fee: Resolved (rule 4f2dfc8b-bd71-4488-9a32-eb4c1910dfad, v1, priority 100) · Quote on NGN 1,000.00: fee NGN 100.00, VAT NGN 0.00, total NGN 1,100.00 Limit Value Source rule Max amount per transaction NGN 10,000,000.00 26d659f9-90f3-4083-848c-0a770e0104e5 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 b05abc99-b9d8-41ba-ad73-26009061b65d (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 56cd2f20-6f51-4ef4-8c65-c7a64ae53518 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 7918209c-98e0-406e-ad3a-a63a4883ca19 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 40427f89-044c-4abb-a9a1-95b5fe2981d8 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Every pre-activation requirement is confirmed. Next: Overview tab, then Activate. Evaluated 2026-12-04T20:54:52.309Z.",
+          "readinessHeadline": "Not activated yet",
+          "readinessCounts": "Onboarding workflow (Not started): 1 outstanding staff step · 1 outstanding customer step",
+          "readinessOwned": "Only the 1 staff step must be clear before staff can activate this customer. The customer step is the customer’s own wallet setup, taken in their app — it does not block staff activation and it is not something staff can do for them.",
+          "summaryTransactionAccess": "Passes the current eligibility check",
           "staffRequirements": "Phone verified Met Identity verified by an approved provider Met Verified: BVN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Met Effective fees and limits configured for enabled products Met Account activated by MonieNaija Outstanding Account status is DRAFT",
           "commercialNext": null,
           "lifecycle": "DRAFT"
@@ -59,29 +64,35 @@
           ]
         },
         "shots": [
-          "../../../tmp/arena1-evidence/shots/01-a-can-transact-customer360.png",
-          "../../../tmp/arena1-evidence/shots/02-a-can-transact-three-answers.png"
+          "docs/integration/evidence/arena1-operating-decision/shots/01-a-can-transact-customer360.png",
+          "docs/integration/evidence/arena1-operating-decision/shots/02-a-can-transact-three-answers.png",
+          "docs/integration/evidence/arena1-operating-decision/shots/03-a-can-transact-surrounding-cards.png"
         ]
       }
     },
     {
       "check": "B — BLOCKED BY MISSING COMMERCIAL CONFIGURATION: the missing fee rule and the next action are named, and the gate answer stays admission-scoped",
-      "evidence": "Opened t1-unconfigured-a4098d2e in a FRESH authorized session. Transaction access still reports \"TRANSACTION ACCESS Passes the current eligibility check Transactions are allowed today. This is what the platform answered for this customer right now — the current eligibility check, not a recorded eligibility decision. Each transaction is still checked again when it is attempted, so a later restriction, KYC change or expiry can still block a specific payment. Technical details for support\" (the missing fee rule does not block a transaction), while staff activation reads \"STAFF ACTIVATION Not possible yet Next action: resolve the outstanding requirement below.\". Under the unmet commercial configuration the screen shows: \"Next action: configure the missing fee or limit rule for this product and class, then re-open this review. Until then staff activation is refused for this customer.\". GET registration-review returned financialEligibility=ELIGIBLE with outstanding=[\"commercial_configuration\",\"account_active\",\"wallet\"], so the block is staff activation, not a transaction refusal.",
+      "evidence": "Opened t1-unconfigured-a4098d2e in a FRESH authorized session. Transaction access still reports \"TRANSACTION ACCESS Passes the current eligibility check The current eligibility check passed for this customer. That is the live check, not a recorded eligibility decision, and it is not a claim that they can transact today: anything still outstanding — staff activation, or the customer’s own wallet setup — can stop a transaction, and each transaction is checked again when it is attempted. Technical details for support\" (the missing fee rule does not block a transaction), while staff activation reads \"STAFF ACTIVATION Not possible yet Next action: resolve the outstanding requirement below.\". Under the unmet commercial configuration the screen shows: \"Next action: configure the missing fee or limit rule for this product and class, then re-open this review. Until then staff activation is refused for this customer.\". GET registration-review returned financialEligibility=ELIGIBLE with outstanding=[\"commercial_configuration\",\"account_active\",\"wallet\"], so the block is staff activation, not a transaction refusal.",
       "data": {
         "screen": {
           "heading": "Synthetic unconfigured 8d2e",
           "chips": "Draft INDIVIDUAL LEVEL_1 · APPROVED t1-unconfigured-a4098d2e",
-          "operatingDecision": "ELIGIBILITY Operating decision No decision recorded No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision. Next action: nothing is required. Recording an eligibility decision is optional, and this read-only card does not offer it.",
+          "operatingDecision": "ELIGIBILITY Operating decision No decision recorded No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision. Technical details for support Next action: nothing is required. Recording an eligibility decision is optional, and this read-only card does not offer it.",
           "operatingStatus": "No decision recorded",
           "operatingSource": "No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision.",
           "operatingBlock": null,
-          "gateAnswer": "TRANSACTION ACCESS Passes the current eligibility check Transactions are allowed today. This is what the platform answered for this customer right now — the current eligibility check, not a recorded eligibility decision. Each transaction is still checked again when it is attempted, so a later restriction, KYC change or expiry can still block a specific payment. Technical details for support",
+          "gateAnswer": "TRANSACTION ACCESS Passes the current eligibility check The current eligibility check passed for this customer. That is the live check, not a recorded eligibility decision, and it is not a claim that they can transact today: anything still outstanding — staff activation, or the customer’s own wallet setup — can stop a transaction, and each transaction is checked again when it is attempted. Technical details for support",
           "gateOutcome": "ALLOWED",
-          "gateExplainer": "Transactions are allowed today. This is what the platform answered for this customer right now — the current eligibility check, not a recorded eligibility decision. Each transaction is still checked again when it is attempted, so a later restriction, KYC change or expiry can still block a specific payment.",
+          "gateExplainer": "The current eligibility check passed for this customer. That is the live check, not a recorded eligibility decision, and it is not a claim that they can transact today: anything still outstanding — staff activation, or the customer’s own wallet setup — can stop a transaction, and each transaction is checked again when it is attempted.",
           "gateReason": null,
           "gateNext": null,
           "gateDetails": "Technical details for support",
           "staffActivation": "STAFF ACTIVATION Not possible yet Next action: resolve the outstanding requirement below.",
+          "reviewCard": "REGISTRATION REVIEW · READ ONLY Activation readiness Activation blocked STAFF ACTIVATION Not possible yet Next action: resolve the outstanding requirement below. TRANSACTION ACCESS Passes the current eligibility check The current eligibility check passed for this customer. That is the live check, not a recorded eligibility decision, and it is not a claim that they can transact today: anything still outstanding — staff activation, or the customer’s own wallet setup — can stop a transaction, and each transaction is checked again when it is attempted. Technical details for support STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in. Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. Reference t1-unconfigured-a4098d2e Lifecycle status DRAFT Customer type INDIVIDUAL Transaction access Passes the current eligibility check Customer class TIER1_MISCONFIGURED — Tier 1 misconfigured control class (MANUAL) · Not the approved tier default for this tier Verified tier LEVEL_1 KYC assessment LEVEL_1 · APPROVED (current: APPROVED) Onboarding workflow Not started · No eligibility Wallet None SHARED READINESS CHECKLIST Requirements 6 of 8 met Produced by the same readiness service as the customer's own activation view, so the two can never disagree. \"Cannot be determined\" means the platform could not read the evidence — it is neither a pass nor a rejection. Steps the customer completes themselves are listed separately below, so they are never mistaken for staff blockers. Phone verified Met Identity verified by an approved provider Met Verified: BVN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Met Effective fees and limits configured for enabled products Outstanding WALLET_TO_CASH: fee not_configured; WALLET_TRANSFER: fee not_configured Next action: configure the missing fee or limit rule for this product and class, then re-open this review. Until then staff activation is refused for this customer. Account activated by MonieNaija Outstanding Account status is DRAFT DONE BY THE CUSTOMER, IN THEIR OWN APP The customer's own steps 0 of 1 done These are not staff tasks. Staff activation never creates the customer's wallet, passcode or transaction PIN. Wallet provisioned Outstanding RUNTIME COMMERCIAL CONFIGURATION Effective fees and limits Wallet to Cash (WALLET_TO_CASH) Fee: Missing configuration Limit Value Source rule Max amount per transaction NGN 10,000,000.00 fbee1a13-c9fc-46af-826c-32bdb0368352 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 58575f42-8b3f-4c2f-b11f-4da2851efa4f (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 706060c3-5a8c-4f49-b408-8918621fab0c (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 6ef31810-2c60-4108-b9e1-d8c2e331a1ec (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 26f9fd57-2241-49c9-9c4d-cf16845c569a (T1_COMMERCIAL_HIGH) · ASSIGNMENT Wallet Transfer (WALLET_TRANSFER) Fee: Missing configuration Limit Value Source rule Max amount per transaction NGN 10,000,000.00 26d659f9-90f3-4083-848c-0a770e0104e5 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 b05abc99-b9d8-41ba-ad73-26009061b65d (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 56cd2f20-6f51-4ef4-8c65-c7a64ae53518 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 7918209c-98e0-406e-ad3a-a63a4883ca19 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 40427f89-044c-4abb-a9a1-95b5fe2981d8 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Requirements remain outstanding; the account cannot be activated yet. Evaluated 2026-12-04T20:54:57.043Z.",
+          "readinessHeadline": "Not activated yet",
+          "readinessCounts": "Onboarding workflow (Not started): 1 outstanding staff step · 1 outstanding customer step",
+          "readinessOwned": "Only the 1 staff step must be clear before staff can activate this customer. The customer step is the customer’s own wallet setup, taken in their app — it does not block staff activation and it is not something staff can do for them.",
+          "summaryTransactionAccess": "Passes the current eligibility check",
           "staffRequirements": "Phone verified Met Identity verified by an approved provider Met Verified: BVN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Met Effective fees and limits configured for enabled products Outstanding WALLET_TO_CASH: fee not_configured; WALLET_TRANSFER: fee not_configured Next action: configure the missing fee or limit rule for this product and class, then re-open this review. Until then staff activation is refused for this customer. Account activated by MonieNaija Outstanding Account status is DRAFT",
           "commercialNext": "Next action: configure the missing fee or limit rule for this product and class, then re-open this review. Until then staff activation is refused for this customer.",
           "lifecycle": "DRAFT"
@@ -114,29 +125,34 @@
           ]
         },
         "shots": [
-          "../../../tmp/arena1-evidence/shots/03-b-missing-commercial-configuration.png",
-          "../../../tmp/arena1-evidence/shots/04-b-three-answers.png"
+          "docs/integration/evidence/arena1-operating-decision/shots/04-b-missing-commercial-configuration.png",
+          "docs/integration/evidence/arena1-operating-decision/shots/05-b-three-answers.png"
         ]
       }
     },
     {
       "check": "C — BLOCKED: the reason is named and the operator is told plainly that this screen has no remedy",
-      "evidence": "With an active CONFIGURATION_REVIEW restriction on t1-tiertwo-e0117653, opened in a FRESH authorized session. Transaction access reads \"TRANSACTION ACCESS Transactions blocked Transactions are blocked right now. This is the current eligibility check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer commercial configuration requires review before financial access Next action: none here. A CONFIGURATION_REVIEW restriction is set on this customer, and this screen has no control to lift it — ask the commercial configuration owner to clear it. Staff activation stays blocked until it is cleared. Technical details for support\" (outcome BLOCKED) and carries the check's own reason: \"Reason: Customer commercial configuration requires review before financial access\". The next step shown to an operator holding customer.activate is \"Next action: none here. A CONFIGURATION_REVIEW restriction is set on this customer, and this screen has no control to lift it — ask the commercial configuration owner to clear it. Staff activation stays blocked until it is cleared.\" — an explicit statement that this screen stores no control for that restriction, rather than an action that would fail. The governance card still shows \"No decision recorded\" and names the CONFIGURATION_REVIEW restriction separately, so a reviewer can see the block is a restriction and not a decision someone recorded (operating-status: status=NO_DECISION_RECORDED, decisionRecorded=false).",
+      "evidence": "With an active CONFIGURATION_REVIEW restriction on t1-tiertwo-e0117653 — a customer who is ACTIVE — opened in a FRESH authorized session. Staff activation reads \"STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.\" and the readiness card reads \"Staff activation complete\" (\"Neither count blocks the activation already recorded. The customer step is the customer’s own wallet setup, taken in their app.\"), so nothing on the page claims activation is still blocked. Transaction access separately reads \"TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer commercial configuration requires review before financial access Next action: none here. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem; this screen has no control to lift the restriction — ask the commercial configuration owner to clear it. Technical details for support\" (outcome BLOCKED) and carries the check's own reason: \"Reason: Customer commercial configuration requires review before financial access\". The next step shown to an operator holding customer.activate is \"Next action: none here. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem; this screen has no control to lift the restriction — ask the commercial configuration owner to clear it.\" — it says activation is already complete and that this screen stores no control for that restriction, rather than offering an action that would fail. The summary tile repeats the plain outcome (\"Transactions blocked — Customer commercial configuration requires review before financial access\") with NOT_ELIGIBLE/GATE_DENIED kept in the support disclosure. The governance card still shows \"No decision recorded\" and names the CONFIGURATION_REVIEW restriction separately, so a reviewer can see the block is a restriction and not a decision someone recorded (operating-status: status=NO_DECISION_RECORDED, decisionRecorded=false).",
       "data": {
         "screen": {
           "heading": "Synthetic tiertwo 7653",
           "chips": "Active INDIVIDUAL LEVEL_2 · APPROVED t1-tiertwo-e0117653",
-          "operatingDecision": "ELIGIBILITY Operating decision No decision recorded No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision. Separately, an active CONFIGURATION_REVIEW restriction is in force, and that is what blocks this customer's transactions — not staff activation, and not an eligibility decision. Next action: none here. This card has no control to lift a restriction — that is done by risk/compliance. Recording an eligibility decision is a separate governance act and is not offered from this read-only card.",
+          "operatingDecision": "ELIGIBILITY Operating decision No decision recorded No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision. Technical details for support Separately, an active CONFIGURATION_REVIEW restriction is in force, and that is what blocks this customer's transactions — not an eligibility decision, and not staff activation, which is already complete. Next action: none here. This card has no control to lift a restriction — that is done by risk/compliance. Recording an eligibility decision is a separate governance act and is not offered from this read-only card.",
           "operatingStatus": "No decision recorded",
           "operatingSource": "No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision.",
-          "operatingBlock": "Separately, an active CONFIGURATION_REVIEW restriction is in force, and that is what blocks this customer's transactions — not staff activation, and not an eligibility decision.",
-          "gateAnswer": "TRANSACTION ACCESS Transactions blocked Transactions are blocked right now. This is the current eligibility check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer commercial configuration requires review before financial access Next action: none here. A CONFIGURATION_REVIEW restriction is set on this customer, and this screen has no control to lift it — ask the commercial configuration owner to clear it. Staff activation stays blocked until it is cleared. Technical details for support",
+          "operatingBlock": "Separately, an active CONFIGURATION_REVIEW restriction is in force, and that is what blocks this customer's transactions — not an eligibility decision, and not staff activation, which is already complete.",
+          "gateAnswer": "TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer commercial configuration requires review before financial access Next action: none here. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem; this screen has no control to lift the restriction — ask the commercial configuration owner to clear it. Technical details for support",
           "gateOutcome": "BLOCKED",
-          "gateExplainer": "Transactions are blocked right now. This is the current eligibility check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted.",
+          "gateExplainer": "The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted.",
           "gateReason": "Reason: Customer commercial configuration requires review before financial access",
-          "gateNext": "Next action: none here. A CONFIGURATION_REVIEW restriction is set on this customer, and this screen has no control to lift it — ask the commercial configuration owner to clear it. Staff activation stays blocked until it is cleared.",
+          "gateNext": "Next action: none here. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem; this screen has no control to lift the restriction — ask the commercial configuration owner to clear it.",
           "gateDetails": "Technical details for support",
           "staffActivation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
+          "reviewCard": "REGISTRATION REVIEW · READ ONLY Activation readiness Activated STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE. TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer commercial configuration requires review before financial access Next action: none here. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem; this screen has no control to lift the restriction — ask the commercial configuration owner to clear it. Technical details for support STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in. Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps. Reference t1-tiertwo-e0117653 Lifecycle status ACTIVE Customer type INDIVIDUAL Transaction access Transactions blocked — Customer commercial configuration requires review before financial access Customer class STANDARD — Standard (TIER_DEFAULT) · The approved tier default for this tier Verified tier LEVEL_2 KYC assessment LEVEL_2 · APPROVED (current: APPROVED) Onboarding workflow Not started · No eligibility Wallet None SHARED READINESS CHECKLIST Requirements 6 of 8 met Produced by the same readiness service as the customer's own activation view, so the two can never disagree. \"Cannot be determined\" means the platform could not read the evidence — it is neither a pass nor a rejection. Steps the customer completes themselves are listed separately below, so they are never mistaken for staff blockers. Phone verified Met Identity verified by an approved provider Met Verified: BVN, NIN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Blocked CONFIGURATION_REVIEW Financial eligibility policy in force Cannot be determined Customer commercial configuration requires review before financial access Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met DONE BY THE CUSTOMER, IN THEIR OWN APP The customer's own steps 0 of 1 done These are not staff tasks. Staff activation never creates the customer's wallet, passcode or transaction PIN. Wallet provisioned Outstanding MUST BE RESOLVED Blockers Active restriction CONFIGURATION_REVIEW RUNTIME COMMERCIAL CONFIGURATION Effective fees and limits Wallet to Cash (WALLET_TO_CASH) Fee: Explicit zero fee (rule fbbacdd7-bf12-4964-a317-e18bed2a64fa) · Quote on NGN 1,000.00: fee NGN 0.00, VAT NGN 0.00, total NGN 1,000.00 Limit Value Source rule Max amount per transaction NGN 10,000,000.00 fbee1a13-c9fc-46af-826c-32bdb0368352 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 58575f42-8b3f-4c2f-b11f-4da2851efa4f (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 706060c3-5a8c-4f49-b408-8918621fab0c (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 6ef31810-2c60-4108-b9e1-d8c2e331a1ec (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 26f9fd57-2241-49c9-9c4d-cf16845c569a (T1_COMMERCIAL_HIGH) · ASSIGNMENT Wallet Transfer (WALLET_TRANSFER) Fee: Resolved (rule 4f2dfc8b-bd71-4488-9a32-eb4c1910dfad, v1, priority 100) · Quote on NGN 1,000.00: fee NGN 100.00, VAT NGN 0.00, total NGN 1,100.00 Limit Value Source rule Max amount per transaction NGN 10,000,000.00 26d659f9-90f3-4083-848c-0a770e0104e5 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 b05abc99-b9d8-41ba-ad73-26009061b65d (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 56cd2f20-6f51-4ef4-8c65-c7a64ae53518 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 7918209c-98e0-406e-ad3a-a63a4883ca19 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 40427f89-044c-4abb-a9a1-95b5fe2981d8 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Staff activation is complete. Wallet and claim setup remain the customer’s own steps on their activation surface. Evaluated 2026-12-04T20:55:00.938Z.",
+          "readinessHeadline": "Staff activation complete",
+          "readinessCounts": "Onboarding workflow (Not started): 1 outstanding staff step · 1 outstanding customer step",
+          "readinessOwned": "Neither count blocks the activation already recorded. The customer step is the customer’s own wallet setup, taken in their app.",
+          "summaryTransactionAccess": "Transactions blocked — Customer commercial configuration requires review before financial access",
           "staffRequirements": "Phone verified Met Identity verified by an approved provider Met Verified: BVN, NIN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Blocked CONFIGURATION_REVIEW Financial eligibility policy in force Cannot be determined Customer commercial configuration requires review before financial access Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met",
           "commercialNext": null,
           "lifecycle": "ACTIVE"
@@ -159,8 +175,9 @@
           "decisionRecorded": false
         },
         "shots": [
-          "../../../tmp/arena1-evidence/shots/05-c-blocked-customer360.png",
-          "../../../tmp/arena1-evidence/shots/06-c-blocked-transaction-access.png"
+          "docs/integration/evidence/arena1-operating-decision/shots/06-c-blocked-customer360.png",
+          "docs/integration/evidence/arena1-operating-decision/shots/07-c-blocked-transaction-access.png",
+          "docs/integration/evidence/arena1-operating-decision/shots/08-c-blocked-surrounding-cards.png"
         ]
       }
     },
@@ -229,7 +246,7 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
       },
       {
         "method": "GET",
@@ -239,12 +256,7 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
       },
       {
         "method": "GET",
@@ -254,7 +266,7 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+        "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
       },
       {
         "method": "GET",
@@ -264,22 +276,22 @@
       {
         "method": "GET",
         "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+      },
+      {
+        "method": "GET",
+        "status": 200,
         "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
-      },
-      {
-        "method": "GET",
-        "status": 200,
         "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
       },
       {
         "method": "GET",
@@ -290,6 +302,11 @@
         "method": "GET",
         "status": 200,
         "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
       },
       {
         "method": "GET",
@@ -309,12 +326,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/class/history"
+        "url": "/api/v1/internal/customers/:customerId/phone-verification"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/phone-verification"
+        "url": "/api/v1/internal/customers/:customerId/class/history"
       },
       {
         "method": "GET",
@@ -324,22 +341,22 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/customers/:customerId/onboarding-readiness"
-      },
-      {
-        "method": "GET",
-        "status": 200,
         "url": "/api/v1/customers/:customerId/eligibility"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/wallets"
+        "url": "/api/v1/customers/:customerId/onboarding-readiness"
       },
       {
         "method": "GET",
         "status": 200,
         "url": "/api/v1/customers/:customerId/restrictions"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/wallets"
       },
       {
         "method": "GET",
@@ -371,17 +388,7 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
-      },
-      {
-        "method": "GET",
-        "status": 200,
         "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/internal/customers?page=1&limit=1"
       },
       {
         "method": "GET",
@@ -391,7 +398,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+        "url": "/api/v1/internal/customers?page=1&limit=1"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
       },
       {
         "method": "GET",
@@ -401,12 +413,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
       },
       {
         "method": "GET",
@@ -416,7 +428,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+        "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
       },
       {
         "method": "GET",
@@ -451,17 +468,17 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers?page=1&limit=1"
-      },
-      {
-        "method": "GET",
-        "status": 200,
         "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
       },
       {
         "method": "GET",
         "status": 200,
         "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers?page=1&limit=1"
       },
       {
         "method": "GET",
@@ -476,12 +493,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
       },
       {
         "method": "GET",
@@ -491,7 +508,7 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+        "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
       },
       {
         "method": "GET",
@@ -501,7 +518,7 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
       },
       {
         "method": "GET",
@@ -546,17 +563,22 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/customers/:customerId/onboarding-readiness"
-      },
-      {
-        "method": "GET",
-        "status": 200,
         "url": "/api/v1/customers/:customerId/eligibility"
       },
       {
         "method": "GET",
         "status": 200,
+        "url": "/api/v1/customers/:customerId/onboarding-readiness"
+      },
+      {
+        "method": "GET",
+        "status": 200,
         "url": "/api/v1/internal/customers/:customerId/wallets"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/restrictions"
       },
       {
         "method": "GET",
@@ -567,11 +589,6 @@
         "method": "GET",
         "status": 200,
         "url": "/api/v1/customers/:customerId/operating-status"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/customers/:customerId/restrictions"
       },
       {
         "method": "GET",
@@ -603,22 +620,27 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
-      },
-      {
-        "method": "GET",
-        "status": 200,
         "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
       },
       {
         "method": "GET",
         "status": 200,
         "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
       },
       {
         "method": "GET",
@@ -633,17 +655,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
       },
       {
         "method": "GET",
         "status": 200,
         "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
       },
       {
         "method": "GET",
@@ -693,12 +710,17 @@
       {
         "method": "GET",
         "status": 200,
+        "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+      },
+      {
+        "method": "GET",
+        "status": 200,
         "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
       },
       {
         "method": "GET",
@@ -708,12 +730,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+        "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
       },
       {
         "method": "GET",
@@ -724,11 +746,6 @@
         "method": "GET",
         "status": 200,
         "url": "/api/v1/internal/metrics"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
       },
       {
         "method": "GET",
@@ -753,22 +770,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/class/history"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/class"
-      },
-      {
-        "method": "GET",
-        "status": 200,
         "url": "/api/v1/internal/customers/:customerId/phone-verification"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/customers/:customerId/eligibility"
+        "url": "/api/v1/internal/customers/:customerId/class/history"
       },
       {
         "method": "GET",
@@ -778,7 +785,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/customers/:customerId/operating-status"
+        "url": "/api/v1/internal/customers/:customerId/class"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/eligibility"
       },
       {
         "method": "GET",
@@ -788,12 +800,17 @@
       {
         "method": "GET",
         "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/transactions?page=1&limit=5"
+      },
+      {
+        "method": "GET",
+        "status": 200,
         "url": "/api/v1/customers/:customerId/restrictions"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/transactions?page=1&limit=5"
+        "url": "/api/v1/customers/:customerId/operating-status"
       },
       {
         "method": "GET",
@@ -806,11 +823,6 @@
         "method": "GET",
         "status": 200,
         "url": "/api/v1/internal/a2/workforce/dashboard/my-dashboard"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
       },
       {
         "method": "GET",
@@ -830,12 +842,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
       },
       {
         "method": "GET",
@@ -850,7 +862,7 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
       },
       {
         "method": "GET",
@@ -860,7 +872,7 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
       },
       {
         "method": "GET",
@@ -870,12 +882,17 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/metrics"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
       },
       {
         "method": "GET",
         "status": 200,
         "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/metrics"
       },
       {
         "method": "POST",
@@ -900,6 +917,11 @@
       {
         "method": "GET",
         "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
         "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
       },
       {
@@ -910,22 +932,7 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
-      },
-      {
-        "method": "GET",
-        "status": 200,
         "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
       },
       {
         "method": "GET",
@@ -935,7 +942,17 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/metrics"
       },
       {
         "method": "GET",
@@ -945,12 +962,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+        "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/metrics"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
       },
       {
         "method": "GET",
@@ -1000,17 +1017,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/wallets"
-      },
-      {
-        "method": "GET",
-        "status": 200,
         "url": "/api/v1/customers/:customerId/restrictions"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/transactions?page=1&limit=5"
+        "url": "/api/v1/internal/customers/:customerId/wallets"
       },
       {
         "method": "GET",
@@ -1020,10 +1032,15 @@
       {
         "method": "GET",
         "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/transactions?page=1&limit=5"
+      },
+      {
+        "method": "GET",
+        "status": 200,
         "url": "/api/v1/internal/customers/:customerId/registration-review"
       }
     ]
   },
   "consoleErrors": [],
-  "finishedAt": "2026-12-04T17:56:32.960Z"
+  "finishedAt": "2026-12-04T20:55:05.532Z"
 }
