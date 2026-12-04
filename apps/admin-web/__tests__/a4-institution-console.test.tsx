@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { ApiClient } from '../src/services/api-client';
 import { useAuthStore } from '../src/store/auth-store';
@@ -606,37 +606,105 @@ describe('ARENA 4 institutional console — workspace', () => {
     expect(screen.queryByRole('button', { name: /Request attribution/i })).toBeNull();
   });
 
-  test('kyc tier-limit policy tab submits governed proposals and approves pending proposals', async () => {
-    setPrincipal({
-      scopes: ['institution.view', 'limit.view', 'limit.modify', 'privileged:approve'],
-      roles: ['FINANCE_CONTROLLER'],
-      principalId: 'issuer:checker',
-    });
+  test('KYC tier-limit policy matches the API and separates preparer from checker', async () => {
+    const proposalId = '77777777-7777-4777-8777-777777777777';
+    const proposalCreatedAt = new Date().toISOString();
+    const proposalExpiresAt = new Date(
+      Date.parse(proposalCreatedAt) + 24 * 60 * 60 * 1000,
+    ).toISOString();
+    const tierMappings = (['LEVEL_1', 'LEVEL_2', 'LEVEL_3'] as const).map((tier, index) => ({
+      product: 'WALLET_TRANSFER',
+      currency: 'NGN',
+      serviceClass: null,
+      tier,
+      disposition: 'PROFILE' as const,
+      profileCode: `TIER_${index + 1}_STANDARD`,
+      profileDigest: `digest-${index + 1}`,
+    }));
     mockRoutes({
       [`/internal/institutions/${INSTITUTION_ID}/kyc-tier-limit-policy/proposals`]: [
         {
-          id: 'prop-1',
-          version: 1,
-          state: 'PENDING',
+          id: proposalId,
+          request_id: '88888888-8888-4888-8888-888888888888',
+          expected_version: 1,
+          definition: {
+            schemaVersion: 1,
+            enabled: true,
+            effectiveFrom: '2026-01-01T00:00:00.000Z',
+            effectiveUntil: null,
+            mappings: tierMappings,
+          },
+          state: 'REQUESTED',
+          maker_id: 'issuer:maker',
+          checker_id: null,
           reason: 'Initial tier mapping',
-          proposedBy: 'issuer:maker',
-          proposedAt: '2026-11-12T10:00:00.000Z',
+          created_at: proposalCreatedAt,
+          expires_at: proposalExpiresAt,
+          decided_at: null,
+        },
+        {
+          id: '99999999-9999-4999-8999-999999999999',
+          request_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          expected_version: 1,
+          definition: {
+            schemaVersion: 1,
+            enabled: true,
+            effectiveFrom: '2026-01-01T00:00:00.000Z',
+            effectiveUntil: null,
+            mappings: tierMappings,
+          },
+          state: 'REQUESTED',
+          maker_id: 'issuer:former-maker',
+          checker_id: null,
+          reason: 'Expired tier mapping',
+          created_at: '2020-01-01T10:00:00.000Z',
+          expires_at: '2020-01-02T10:00:00.000Z',
+          decided_at: null,
         },
       ],
       [`/internal/institutions/${INSTITUTION_ID}/kyc-tier-limit-policy`]: {
         institutionId: INSTITUTION_ID,
-        enforcementEnabled: true,
-        current: null,
-        history: [],
+        currentVersion: 1,
+        enforcementActivationEnabled: false,
+        versions: [
+          {
+            version: 1,
+            definition: {
+              schemaVersion: 1,
+              enabled: true,
+              effectiveFrom: '2026-01-01T00:00:00.000Z',
+              effectiveUntil: null,
+              mappings: tierMappings,
+            },
+            approved_at: '2026-01-01T00:00:00.000Z',
+            maker_id: 'issuer:maker-0',
+            checker_id: 'issuer:checker-0',
+          },
+        ],
+        proposals: [],
       },
     });
     (ApiClient.post as jest.Mock).mockResolvedValue({ state: 'APPROVED' });
 
+    setPrincipal({
+      scopes: ['institution.view', 'limit.view', 'limit.modify'],
+      roles: ['FINANCE_PREPARER'],
+      principalId: 'issuer:maker',
+    });
     render(
       <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
     );
     fireEvent.click(await screen.findByRole('tab', { name: 'KYC tier-limit policy' }));
     expect(await screen.findByText(/Initial tier mapping/)).toBeTruthy();
+    expect(await screen.findByText(/Expired tier mapping/)).toBeTruthy();
+    expect(
+      screen.getByText(/Decision unavailable: proposal is expired or has an invalid expiry\./),
+    ).toBeTruthy();
+    expect(await screen.findByText(/Latest approved version:/)).toBeTruthy();
+    expect(screen.getByText(/Runtime enforcement:/).parentElement?.textContent).toMatch(
+      /Inactive by deployment configuration/,
+    );
+    expect(screen.queryByRole('button', { name: 'Approve proposal' })).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Tier policy reason'), {
       target: { value: 'Update institution tier limits' },
@@ -647,16 +715,49 @@ describe('ARENA 4 institutional console — workspace', () => {
       expect(ApiClient.post).toHaveBeenCalledWith(
         `/internal/institutions/${INSTITUTION_ID}/kyc-tier-limit-policy/proposals`,
         expect.objectContaining({
-          expectedVersion: 0,
+          expectedVersion: 1,
           reason: 'Update institution tier limits',
+          definition: expect.objectContaining({
+            schemaVersion: 1,
+            enabled: true,
+            effectiveUntil: null,
+            mappings: expect.arrayContaining([
+              expect.objectContaining({
+                product: 'WALLET_TRANSFER',
+                currency: 'NGN',
+                tier: 'LEVEL_1',
+                profileCode: 'TIER_1_STANDARD',
+              }),
+            ]),
+          }),
+          requestId: expect.stringMatching(
+            /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+          ),
         }),
       ),
     );
 
+    act(() =>
+      setPrincipal({
+        scopes: ['institution.view', 'limit.view', 'privileged:approve'],
+        roles: ['FINANCE_CONTROLLER'],
+        principalId: 'issuer:checker',
+      }),
+    );
+    expect(screen.queryByRole('button', { name: 'Approve proposal' })).toBeNull();
+
+    act(() =>
+      setPrincipal({
+        scopes: ['institution.view', 'limit.view', 'limit.modify', 'privileged:approve'],
+        roles: ['FINANCE_CONTROLLER'],
+        principalId: 'issuer:checker',
+      }),
+    );
+    expect(screen.getAllByRole('button', { name: 'Approve proposal' })).toHaveLength(1);
     fireEvent.click(await screen.findByRole('button', { name: 'Approve proposal' }));
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith(
-        `/internal/institutions/${INSTITUTION_ID}/kyc-tier-limit-policy/proposals/prop-1/approve`,
+        `/internal/institutions/${INSTITUTION_ID}/kyc-tier-limit-policy/proposals/${proposalId}/approve`,
         {},
       ),
     );

@@ -1102,55 +1102,91 @@ const ActivityTab: React.FC<{ institution: InstitutionSummary; scopes: readonly 
 
 // ----------------------------------------------------------------- kyc tier-limit policy
 
+type InstitutionKycTier = 'LEVEL_1' | 'LEVEL_2' | 'LEVEL_3';
+
+type InstitutionKycPolicyMapping = {
+  product: string;
+  currency: string;
+  serviceClass: string | null;
+  tier: InstitutionKycTier;
+  disposition: 'PROFILE' | 'NOT_APPLICABLE';
+  profileCode: string | null;
+  profileDigest: string | null;
+};
+
+type InstitutionKycPolicyVersion = {
+  version: number;
+  definition: {
+    schemaVersion: 1;
+    enabled: boolean;
+    effectiveFrom: string;
+    effectiveUntil: string | null;
+    mappings: InstitutionKycPolicyMapping[];
+  };
+  approved_at: string;
+  maker_id: string;
+  checker_id: string;
+};
+
+type InstitutionKycPolicyProposal = {
+  id: string;
+  request_id: string;
+  expected_version: number;
+  definition: InstitutionKycPolicyVersion['definition'];
+  state: 'REQUESTED' | 'APPROVED' | 'REJECTED';
+  maker_id: string;
+  checker_id: string | null;
+  reason: string;
+  created_at: string;
+  expires_at: string;
+  decided_at?: string | null;
+};
+
+type InstitutionKycPolicyView = {
+  institutionId: string;
+  currentVersion: number;
+  enforcementActivationEnabled: boolean;
+  versions: InstitutionKycPolicyVersion[];
+  proposals: InstitutionKycPolicyProposal[];
+};
+
+const TIER_ORDER: InstitutionKycTier[] = ['LEVEL_1', 'LEVEL_2', 'LEVEL_3'];
+
+function newPolicyRequestId(): string {
+  const randomUUID = globalThis.crypto?.randomUUID;
+  if (typeof randomUUID === 'function') return randomUUID.call(globalThis.crypto);
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (letter) => {
+    const random = Math.floor(Math.random() * 16);
+    return (letter === 'x' ? random : (random & 0x3) | 0x8).toString(16);
+  });
+}
+
 const InstitutionKycLimitPolicyTab: React.FC<{
   institution: InstitutionSummary;
   scopes: string[];
 }> = ({ institution, scopes }) => {
   const { principal } = useAuthStore();
-  const canView = scopes.includes('limit.view') || scopes.includes('institution.view');
+  const canView = scopes.includes('limit.view');
   const canPropose =
     scopes.includes('limit.modify') &&
+    principal?.roles?.includes('FINANCE_PREPARER') === true &&
     principal?.assuranceLevel === 'MFA' &&
     principal?.readOnlyPrincipal !== true;
   const canDecide =
+    scopes.includes('limit.modify') &&
     scopes.includes('privileged:approve') &&
+    principal?.roles?.includes('FINANCE_CONTROLLER') === true &&
     principal?.assuranceLevel === 'MFA' &&
     principal?.readOnlyPrincipal !== true;
 
   const basePath = `/internal/institutions/${encodeURIComponent(institution.id)}/kyc-tier-limit-policy`;
-  const policyState = useConsoleData<{
-    institutionId?: string;
-    enforcementEnabled?: boolean;
-    current?: {
-      version: number;
-      state: string;
-      definition: {
-        effectiveFrom?: string;
-        effectiveUntil?: string | null;
-        mappings?: Array<{
-          product: string;
-          currency: string;
-          serviceClass: string | null;
-          tiers: Record<string, { disposition: string; profileCode?: string | null }>;
-        }>;
-      };
-    } | null;
-  } | null>(
+  const policyState = useConsoleData<InstitutionKycPolicyView | null>(
     () => (canView ? ApiClient.get(basePath) : Promise.resolve(null)),
     [basePath, canView],
     'Institutional KYC tier-limit policy could not be loaded.',
   );
 
-  const proposalsState = useConsoleData<
-    Array<{
-      id: string;
-      version: number;
-      state: string;
-      reason: string;
-      proposedBy: string;
-      proposedAt: string;
-    }>
-  >(
+  const proposalsState = useConsoleData<InstitutionKycPolicyProposal[]>(
     () => (canView ? ApiClient.get(`${basePath}/proposals`) : Promise.resolve([])),
     [basePath, canView],
     'Institutional KYC tier-limit policy proposals could not be loaded.',
@@ -1158,55 +1194,98 @@ const InstitutionKycLimitPolicyTab: React.FC<{
 
   const [product, setProduct] = useState('WALLET_TRANSFER');
   const [currency, setCurrency] = useState('NGN');
-  const [level1Profile, setLevel1Profile] = useState('TIER_1_STANDARD');
-  const [level2Profile, setLevel2Profile] = useState('TIER_2_STANDARD');
-  const [level3Profile, setLevel3Profile] = useState('TIER_3_STANDARD');
-  const [effectiveFrom, setEffectiveFrom] = useState('2026-01-01T00:00:00.000Z');
+  const [level1Profile, setLevel1Profile] = useState('');
+  const [level2Profile, setLevel2Profile] = useState('');
+  const [level3Profile, setLevel3Profile] = useState('');
+  const [effectiveFrom, setEffectiveFrom] = useState(() => new Date().toISOString());
+  const [effectiveUntil, setEffectiveUntil] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  const currentVersion = policyState.data?.current?.version ?? 0;
+  const policyData = policyState.data;
+  const policyHead =
+    policyData?.versions.find((version) => version.version === policyData.currentVersion) ?? null;
+  const now = Date.now();
+  const effectivePolicy =
+    policyData?.versions
+      .filter((version) => {
+        const from = Date.parse(version.definition.effectiveFrom);
+        const until = version.definition.effectiveUntil
+          ? Date.parse(version.definition.effectiveUntil)
+          : Number.POSITIVE_INFINITY;
+        return Number.isFinite(from) && from <= now && until > now;
+      })
+      .sort((left, right) => right.version - left.version)[0] ?? null;
+  const policyForEditing = policyHead ?? effectivePolicy;
+  const currentVersion = policyData?.currentVersion ?? 0;
+  const currentMappings = policyForEditing?.definition.mappings ?? [];
+
+  const existingProfileFor = (tier: InstitutionKycTier) =>
+    currentMappings.find(
+      (mapping) =>
+        mapping.product === product.trim().toUpperCase() &&
+        mapping.currency === currency.trim().toUpperCase() &&
+        mapping.serviceClass === null &&
+        mapping.tier === tier &&
+        mapping.disposition === 'PROFILE',
+    )?.profileCode ?? '';
+  const selectedProfileFor = (tier: InstitutionKycTier, edited: string) =>
+    (edited || existingProfileFor(tier)).trim().toUpperCase();
+  const policyCanBeProposed =
+    canPropose &&
+    canView &&
+    policyState.data !== undefined &&
+    policyState.data !== null &&
+    !policyState.loading &&
+    !policyState.error;
 
   const submitProposal = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!canPropose || busy) return;
+    if (!policyCanBeProposed || busy) return;
     setBusy(true);
     setErr(null);
     setMessage(null);
     try {
+      const selectedProduct = product.trim().toUpperCase();
+      const selectedCurrency = currency.trim().toUpperCase();
+      const selectedProfiles: Record<InstitutionKycTier, string> = {
+        LEVEL_1: selectedProfileFor('LEVEL_1', level1Profile),
+        LEVEL_2: selectedProfileFor('LEVEL_2', level2Profile),
+        LEVEL_3: selectedProfileFor('LEVEL_3', level3Profile),
+      };
+      const selectedKey = `${selectedProduct}|${selectedCurrency}|<NULL>`;
+      const mappings = [
+        ...currentMappings.filter(
+          (mapping) =>
+            `${mapping.product}|${mapping.currency}|${mapping.serviceClass ?? '<NULL>'}` !==
+            selectedKey,
+        ),
+        ...TIER_ORDER.map((tier) => ({
+          product: selectedProduct,
+          currency: selectedCurrency,
+          serviceClass: null,
+          tier,
+          disposition: 'PROFILE' as const,
+          profileCode: selectedProfiles[tier],
+        })),
+      ];
       await ApiClient.post(`${basePath}/proposals`, {
-        requestId: `req-${Date.now()}`,
+        requestId: newPolicyRequestId(),
         expectedVersion: currentVersion,
         reason: reason.trim(),
         definition: {
+          schemaVersion: 1,
+          enabled: policyForEditing?.definition.enabled ?? true,
           effectiveFrom: effectiveFrom.trim(),
-          effectiveUntil: null,
-          mappings: [
-            {
-              product: product.trim().toUpperCase(),
-              currency: currency.trim().toUpperCase(),
-              serviceClass: null,
-              tiers: {
-                LEVEL_1: {
-                  disposition: 'PROFILE',
-                  profileCode: level1Profile.trim().toUpperCase(),
-                },
-                LEVEL_2: {
-                  disposition: 'PROFILE',
-                  profileCode: level2Profile.trim().toUpperCase(),
-                },
-                LEVEL_3: {
-                  disposition: 'PROFILE',
-                  profileCode: level3Profile.trim().toUpperCase(),
-                },
-              },
-            },
-          ],
+          effectiveUntil: effectiveUntil.trim() || null,
+          mappings,
         },
       });
-      setMessage('Institutional KYC tier-limit policy proposal submitted for checker review.');
+      setMessage(
+        'Policy proposal submitted. A different Finance Controller must approve it; approval does not override its effective dates or the separate runtime-enforcement setting.',
+      );
       setReason('');
       policyState.reload();
       proposalsState.reload();
@@ -1226,7 +1305,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
       await ApiClient.post(`${basePath}/proposals/${encodeURIComponent(proposalId)}/${action}`, {});
       setMessage(
         action === 'approve'
-          ? `Proposal ${proposalId} approved and activated.`
+          ? `Proposal ${proposalId} approved. Its limits apply only within the approved effective interval and when runtime enforcement is enabled.`
           : `Proposal ${proposalId} rejected.`,
       );
       policyState.reload();
@@ -1244,8 +1323,9 @@ const InstitutionKycLimitPolicyTab: React.FC<{
         <h3 className="mn-inst__card-title">Institutional KYC tier-limit policy</h3>
         <p className="mn-inst__hint">
           Maps verified customer KYC tiers (<code>LEVEL_1</code>, <code>LEVEL_2</code>,{' '}
-          <code>LEVEL_3</code>) to limit profiles for this institution. Enforced conjunctively with
-          product and customer-class limit assignments.
+          <code>LEVEL_3</code>) to institution-specific limit profiles. When active, these rules are
+          checked alongside rules from the existing resolved limit profile; this mapping does not
+          itself enable runtime enforcement.
         </p>
         {err && (
           <Alert tone="danger" title="Policy operation failed">
@@ -1257,18 +1337,61 @@ const InstitutionKycLimitPolicyTab: React.FC<{
             {message}
           </Alert>
         )}
-        {policyState.data?.current ? (
-          <div>
+        {policyState.loading && <p role="status">Loading approved policy versions…</p>}
+        {policyState.error && (
+          <Alert tone="danger" title="Policy state unavailable">
+            {policyState.error}
+          </Alert>
+        )}
+        {policyData && !policyState.loading && !policyState.error && (
+          <>
             <p>
-              <strong>Active policy version:</strong> v{policyState.data.current.version} (
-              {policyState.data.current.state}) · Runtime enforcement:{' '}
-              {policyState.data.enforcementEnabled ? 'Enabled' : 'Inactive'}
+              <strong>Latest approved version:</strong>{' '}
+              {currentVersion > 0 ? `v${currentVersion}` : 'None'} ·{' '}
+              <strong>Runtime enforcement:</strong>{' '}
+              {policyData.enforcementActivationEnabled
+                ? 'Enabled by deployment configuration'
+                : 'Inactive by deployment configuration'}
             </p>
-          </div>
-        ) : (
-          <p className="mn-inst__hint">
-            No approved institutional KYC tier-limit policy is published yet (expectedVersion 0).
-          </p>
+            {effectivePolicy ? (
+              <>
+                <p>
+                  <strong>Effective dated version:</strong> v{effectivePolicy.version} ·{' '}
+                  {effectivePolicy.definition.enabled ? 'policy enabled' : 'policy disabled'} ·{' '}
+                  {effectivePolicy.definition.effectiveFrom}
+                  {effectivePolicy.definition.effectiveUntil
+                    ? ` until ${effectivePolicy.definition.effectiveUntil}`
+                    : ' with no scheduled end'}
+                  .
+                </p>
+                <p className="mn-inst__hint">
+                  An approved version is usable only during its effective interval. A mapping does
+                  not switch runtime enforcement on; that remains a separate deployment setting.
+                </p>
+                {effectivePolicy.definition.mappings.length > 0 && (
+                  <ul aria-label="Effective tier profile mappings">
+                    {effectivePolicy.definition.mappings.map((mapping) => (
+                      <li
+                        key={`${mapping.product}|${mapping.currency}|${mapping.serviceClass ?? '<NULL>'}|${mapping.tier}`}
+                      >
+                        {mapping.product} · {mapping.currency} ·{' '}
+                        {mapping.serviceClass ?? 'all service classes'} · {mapping.tier}:{' '}
+                        {mapping.disposition === 'PROFILE'
+                          ? mapping.profileCode
+                          : 'explicitly not applicable'}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            ) : (
+              <p className="mn-inst__hint">
+                {currentVersion === 0
+                  ? 'No approved policy version exists yet. Proposals remain subject to a separate checker approval.'
+                  : 'No approved version is effective now. Check the latest version’s effective dates before relying on a tier mapping.'}
+              </p>
+            )}
+          </>
         )}
       </section>
 
@@ -1280,8 +1403,13 @@ const InstitutionKycLimitPolicyTab: React.FC<{
               id="kyc-limit-product"
               aria-label="Tier policy product code"
               value={product}
-              onChange={(e) => setProduct(e.target.value)}
-              disabled={!canPropose || busy}
+              onChange={(e) => {
+                setProduct(e.target.value);
+                setLevel1Profile('');
+                setLevel2Profile('');
+                setLevel3Profile('');
+              }}
+              disabled={!policyCanBeProposed || busy}
               required
             />
           </Field>
@@ -1290,8 +1418,13 @@ const InstitutionKycLimitPolicyTab: React.FC<{
               id="kyc-limit-currency"
               aria-label="Tier policy currency"
               value={currency}
-              onChange={(e) => setCurrency(e.target.value)}
-              disabled={!canPropose || busy}
+              onChange={(e) => {
+                setCurrency(e.target.value);
+                setLevel1Profile('');
+                setLevel2Profile('');
+                setLevel3Profile('');
+              }}
+              disabled={!policyCanBeProposed || busy}
               required
             />
           </Field>
@@ -1299,9 +1432,9 @@ const InstitutionKycLimitPolicyTab: React.FC<{
             <input
               id="kyc-limit-l1"
               aria-label="LEVEL_1 limit profile code"
-              value={level1Profile}
+              value={level1Profile || existingProfileFor('LEVEL_1')}
               onChange={(e) => setLevel1Profile(e.target.value)}
-              disabled={!canPropose || busy}
+              disabled={!policyCanBeProposed || busy}
               required
             />
           </Field>
@@ -1309,9 +1442,9 @@ const InstitutionKycLimitPolicyTab: React.FC<{
             <input
               id="kyc-limit-l2"
               aria-label="LEVEL_2 limit profile code"
-              value={level2Profile}
+              value={level2Profile || existingProfileFor('LEVEL_2')}
               onChange={(e) => setLevel2Profile(e.target.value)}
-              disabled={!canPropose || busy}
+              disabled={!policyCanBeProposed || busy}
               required
             />
           </Field>
@@ -1319,20 +1452,29 @@ const InstitutionKycLimitPolicyTab: React.FC<{
             <input
               id="kyc-limit-l3"
               aria-label="LEVEL_3 limit profile code"
-              value={level3Profile}
+              value={level3Profile || existingProfileFor('LEVEL_3')}
               onChange={(e) => setLevel3Profile(e.target.value)}
-              disabled={!canPropose || busy}
+              disabled={!policyCanBeProposed || busy}
               required
             />
           </Field>
-          <Field label="Effective from (ISO-8601)" htmlFor="kyc-limit-effective">
+          <Field label="Effective from (canonical ISO-8601)" htmlFor="kyc-limit-effective">
             <input
               id="kyc-limit-effective"
               aria-label="Tier policy effective from"
               value={effectiveFrom}
               onChange={(e) => setEffectiveFrom(e.target.value)}
-              disabled={!canPropose || busy}
+              disabled={!policyCanBeProposed || busy}
               required
+            />
+          </Field>
+          <Field label="Effective until (optional ISO-8601)" htmlFor="kyc-limit-effective-until">
+            <input
+              id="kyc-limit-effective-until"
+              aria-label="Tier policy effective until"
+              value={effectiveUntil}
+              onChange={(e) => setEffectiveUntil(e.target.value)}
+              disabled={!policyCanBeProposed || busy}
             />
           </Field>
           <Field label="Reason" htmlFor="kyc-limit-reason">
@@ -1341,53 +1483,84 @@ const InstitutionKycLimitPolicyTab: React.FC<{
               aria-label="Tier policy reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              disabled={!canPropose || busy}
+              disabled={!policyCanBeProposed || busy}
               required
             />
           </Field>
-          <Button type="submit" variant="primary" disabled={!canPropose || busy || !reason.trim()}>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={
+              !policyCanBeProposed ||
+              busy ||
+              !reason.trim() ||
+              !selectedProfileFor('LEVEL_1', level1Profile) ||
+              !selectedProfileFor('LEVEL_2', level2Profile) ||
+              !selectedProfileFor('LEVEL_3', level3Profile)
+            }
+          >
             {busy ? 'Submitting…' : 'Propose tier-limit policy'}
           </Button>
         </form>
       </section>
 
-      <section className="mn-inst__card" aria-label="Pending KYC tier-limit proposals">
-        <h3 className="mn-inst__card-title">Pending proposals</h3>
-        {(proposalsState.data ?? []).length === 0 ? (
-          <p className="mn-inst__hint">No pending KYC tier-limit policy proposals.</p>
-        ) : (
-          <ul>
-            {(proposalsState.data ?? []).map((p) => {
-              const isSelf = p.proposedBy === principal?.principalId;
-              return (
-                <li key={p.id}>
-                  <strong>
-                    v{p.version} · {p.state}
-                  </strong>{' '}
-                  — {p.reason} (proposed by <code>{p.proposedBy}</code>){' '}
-                  {p.state === 'PENDING' && canDecide && (
-                    <>
-                      <Button
-                        size="sm"
-                        disabled={busy || isSelf}
-                        onClick={() => void decideProposal(p.id, 'approve')}
-                      >
-                        Approve proposal
-                      </Button>{' '}
-                      <Button
-                        size="sm"
-                        disabled={busy || isSelf}
-                        onClick={() => void decideProposal(p.id, 'reject')}
-                      >
-                        Reject proposal
-                      </Button>
-                    </>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+      <section className="mn-inst__card" aria-label="KYC tier-limit proposals">
+        <h3 className="mn-inst__card-title">Policy proposals</h3>
+        {proposalsState.loading && <p role="status">Loading policy proposals…</p>}
+        {proposalsState.error && (
+          <Alert tone="danger" title="Policy proposals unavailable">
+            {proposalsState.error}
+          </Alert>
         )}
+        {!proposalsState.loading &&
+          !proposalsState.error &&
+          (proposalsState.data ?? []).length === 0 && (
+            <p className="mn-inst__hint">No KYC tier-limit policy proposals.</p>
+          )}
+        {!proposalsState.loading &&
+          !proposalsState.error &&
+          (proposalsState.data ?? []).length > 0 && (
+            <ul>
+              {(proposalsState.data ?? []).map((p) => {
+                const isSelf = p.maker_id === principal?.principalId;
+                const expiresAt = Date.parse(p.expires_at);
+                const isLive =
+                  p.state === 'REQUESTED' && Number.isFinite(expiresAt) && expiresAt > Date.now();
+                return (
+                  <li key={p.id}>
+                    <strong>
+                      Proposed v{p.expected_version + 1} · {p.state}
+                    </strong>{' '}
+                    — {p.reason} (prepared by <code>{p.maker_id}</code>; checker:{' '}
+                    <code>{p.checker_id ?? 'not decided'}</code>; expires {p.expires_at}).{' '}
+                    {p.state === 'REQUESTED' && !isLive && (
+                      <span>
+                        Decision unavailable: proposal is expired or has an invalid expiry.
+                      </span>
+                    )}
+                    {isLive && canDecide && (
+                      <>
+                        <Button
+                          size="sm"
+                          disabled={busy || isSelf}
+                          onClick={() => void decideProposal(p.id, 'approve')}
+                        >
+                          Approve proposal
+                        </Button>{' '}
+                        <Button
+                          size="sm"
+                          disabled={busy || isSelf}
+                          onClick={() => void decideProposal(p.id, 'reject')}
+                        >
+                          Reject proposal
+                        </Button>
+                      </>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
       </section>
     </div>
   );
