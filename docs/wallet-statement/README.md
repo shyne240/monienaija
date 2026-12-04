@@ -76,19 +76,30 @@ It used to print `•••• F356`: the last four characters of the wallet's U
 identifier wearing a mask, not a wallet number, so it is gone from both surfaces (it survives only in
 the audit row, which is where an internal id belongs).
 
-| Rule         | Behaviour                                                                                                                                                                    |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Source       | `customer_contact_methods` rows of the **owner of that wallet**, reached by joining the wallet to its `customer_id` — never from the request, a narration, or a counterparty |
-| Verification | `verified_at IS NOT NULL`; an unverified number is a typed claim and is excluded                                                                                             |
-| Choice       | the `is_primary` number, else the most recently verified; soft-deleted rows are excluded                                                                                     |
-| Printed form | the stored E.164 value verbatim (`+2348031234567`) — the number that was verified, not a re-parse of it                                                                      |
-| No number    | `Wallet number unavailable.` — one sentence, on every surface, never a blank or a fragment of an id                                                                          |
+| Step                                 | What the platform actually does                                                                                                                                                                                                                              | Where                                                                                                                                                                     |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Wallet creation                      | writes `wallet_accounts(id, customer_id, currency, status, ledger_account_id)` — there is **no phone column on a wallet**; a customer wallet is gated on financial eligibility first                                                                         | `src/wallet/wallet.service.ts`, `src/kyc-verification/customer-financial-eligibility.service.ts`                                                                          |
+| The table that looks like the answer | `customer_wallets` has a UUID foreign key to `customers`, but nothing in the product writes to it, so joining it returns no rows for any wallet the platform creates                                                                                         | `src/migrations/1785753600011-…`, no writer in `src/`                                                                                                                     |
+| Wallet → owner                       | `wallet_accounts.customer_id` (text) = `customers.id::text` — the same association `RecipientResolutionService` walks in reverse when it turns a phone number into a customer, then into a wallet                                                            | `src/admin/wallet-statement/wallet-statement.service.ts`, `src/agent/recipient-resolution.service.ts`                                                                     |
+| Owner → number                       | `customer_contact_methods` where `type = 'PHONE'`, `verified_at IS NOT NULL`, `deleted_at IS NULL`                                                                                                                                                           | `src/admin/wallet-statement/wallet-statement-wallet-number.ts`                                                                                                            |
+| Which of several                     | the verified **primary** one — the platform's identification rule. Eligibility requires exactly one verified primary phone before a wallet can exist, and C2C claim authorisation, credential recovery and activation readiness read the same predicate      | `customer-financial-eligibility.service.ts`, `cash-to-cash-claim-authorization.ts`, `customer-credential-recovery.service.ts`, `customer-activation-readiness.service.ts` |
+| Deliberately not copied              | the notification resolver's SMS destination falls back to a non-primary verified number (`ORDER BY is_primary DESC, verified_at DESC, created_at ASC`) — a number that can reach the customer but does not identify them, so the statement does not print it | `src/notification/notification-channel-resolver.service.ts`                                                                                                               |
+| Printed form                         | the stored E.164 value verbatim (`+2348031234567`); `normalized_value` is the canonical 10-digit used for matching, not for display                                                                                                                          | `src/customer/customer.service.ts`                                                                                                                                        |
+| No number                            | `Wallet number unavailable.` — one sentence, on every surface, never a blank or a fragment of an id                                                                                                                                                          | `wallet-statement-wallet-number.ts`                                                                                                                                       |
 
-The acceptance run seeds a verified primary number, a newer verified secondary one (the primary must
-still win), a newer unverified one, a verified number belonging to a different customer, and a wallet
-whose owner has only an unverified number. It asserts the first appears in full in the preview and on
-every PDF page, that none of the other three appears anywhere, and that the last prints the
-unavailable sentence.
+Nothing is snapshotted onto the wallet and nothing is cached: the contact rows are re-read by the
+request that renders the preview or the PDF. `CustomerService.updateContactMethod` is the only way a
+contact changes, and it nulls `verified_at` whenever a contact's value changes, so an unproven change
+makes the number unavailable rather than leaving a stale one on the page, and a re-verified change
+appears on the next document.
+
+The acceptance run seeds a verified primary number, a newer verified secondary one, a newer unverified
+one, a verified number belonging to a different customer, and a wallet whose owner has only an
+unverified number. It then drives the real contact-change paths: an unproven value change (the
+statement must say unavailable), a real OTP request + code check + single-use token consumed by
+`updateContactMethod` (the statement must print the new number in the preview and the PDF), the same
+owner's second wallet in another institution (same number), and a different owner's wallet (their own
+number).
 
 ## Lagos day boundaries
 
@@ -165,7 +176,8 @@ record.
   raster-decodes every page — **20 checks** on a mixed statement (cash deposits, cash withdrawals, a
   wallet transfer, a reversal, unreported rows, short and over-long narrations, and references longer
   than their column), plus the wallet-number cases (verified primary, verified secondary, unverified,
-  another customer's number, and a wallet with no verified number at all) — **23 checks**. Evidence in
+  another customer's number, a wallet with no verified number at all, an unproven contact change, an
+  OTP-verified contact change and a second wallet of the same owner) — **25 checks**. Evidence in
   [`evidence/`](evidence/): the sample PDF, the no-number PDF, page images, the drawer preview and
   `acceptance.json` (commit, timestamp and every check).
 

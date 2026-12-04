@@ -258,9 +258,22 @@ async function renderPages(pdfPath, prefix) {
       overrideTrustedEvidenceReader,
     } = require('../test/support/kyc-test-evidence-reader');
     const kycEvidence = createTestEvidenceReader({ mode: 'ELIGIBLE' });
+    /*
+     * The customer-registration OTP flow is exercised for real below (request, code check, one-time
+     * token), so the SMS transport is the platform's own test adapter — the same override the
+     * integration suites use. Everything else about the flow is production code: the challenge row,
+     * the hashed code, the rate limits, the single-use token and `updateContactMethod`'s write.
+     */
+    const { NOTIFICATION_PROVIDER_TOKEN } = require('../src/notification/notification.constants');
+    const {
+      TestNotificationProvider,
+    } = require('../src/notification/notification-provider.interface');
+    const smsProvider = new TestNotificationProvider();
     const builder = Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(DataSource)
-      .useValue(dataSource);
+      .useValue(dataSource)
+      .overrideProvider(NOTIFICATION_PROVIDER_TOKEN)
+      .useValue(smsProvider);
     const mod = await overrideTrustedEvidenceReader(builder, kycEvidence).compile();
     app = mod.createNestApplication(new FastifyAdapter());
     app.setGlobalPrefix('api/v1');
@@ -1535,6 +1548,171 @@ async function renderPages(pdfPath, prefix) {
         await browser.close();
       }
     }
+
+    /*
+     * ── The wallet number is the *current* record, and it belongs to the wallet's owner ─────────
+     *
+     * Everything above proves the number is the owner's verified primary one. These checks prove the
+     * harder claims: that it is read through the wallet's own owner association at render time (no
+     * snapshot from wallet creation), that it follows a contact change, that an unproven change makes
+     * it unavailable instead of stale, and that every wallet of the same owner resolves the same
+     * number while another owner's wallet resolves theirs.
+     */
+    const { CustomerService } = require('../src/customer/customer.service');
+    const customerService = app.get(CustomerService);
+    const [ownerPhone] = await dataSource.query(
+      `SELECT id::text AS id, value::text AS value
+         FROM customer_contact_methods
+        WHERE customer_id=$1 AND type='PHONE' AND is_primary=true
+          AND verified_at IS NOT NULL AND deleted_at IS NULL`,
+      [customerId],
+    );
+    assert.ok(ownerPhone, 'the fixture lost its verified primary phone');
+    assert.equal(ownerPhone.value, WALLET_PHONE);
+
+    const statementPdfText = async (url, token) => {
+      const response = await api().get(url).set('Authorization', `Bearer ${token}`).expect(200);
+      const file = path.join(OUT, `statement-${randomUUID().slice(0, 8)}.pdf`);
+      fs.writeFileSync(file, response.body);
+      const parsedFile = await parsePdf(file);
+      fs.unlinkSync(file);
+      return parsedFile.pages
+        .map((page) => page.text)
+        .join(' ')
+        .replace(/\s+/g, '');
+    };
+
+    /*
+     * (1) A changed value that nobody has proven yet. `CustomerService.updateContactMethod` is the
+     * production write path, and it nulls `verified_at` when a contact's value changes — an old proof
+     * does not carry over to a new number. The statement must therefore say unavailable: printing the
+     * previous number would be stale, and printing the new one would present an unproven claim as an
+     * established fact.
+     */
+    const UNPROVEN_PHONE = '+2348105550001';
+    await customerService.updateContactMethod(customerId, ownerPhone.id, {
+      value: UNPROVEN_PHONE,
+      phoneCountry: 'NG',
+      actor: 'stmt-acceptance',
+    });
+    const unprovenPreview = await api()
+      .get(`${statementBase}/statement?${period}`)
+      .set('Authorization', `Bearer ${ops.accessToken}`)
+      .expect(200);
+    assert.equal(unprovenPreview.body.walletNumber, null);
+    assert.equal(unprovenPreview.body.walletNumberLabel, 'Wallet number unavailable.');
+    const unprovenText = await statementPdfText(
+      `${statementBase}/statement.pdf?${period}`,
+      ops.accessToken,
+    );
+    assert.ok(unprovenText.includes('Walletnumberunavailable.'));
+    assert.ok(!unprovenText.includes(WALLET_PHONE), 'the stale number is still printed');
+    assert.ok(!unprovenText.includes(UNPROVEN_PHONE), 'an unproven number was printed');
+    check('a changed but unproven number makes the wallet number unavailable, never stale', {
+      previousNumber: WALLET_PHONE,
+      newUnprovenNumber: UNPROVEN_PHONE,
+      preview: unprovenPreview.body.walletNumberLabel,
+      staleNumberPrinted: false,
+    });
+
+    /*
+     * (2) The same change, verified the way production verifies one: a real OTP challenge through the
+     * public registration endpoints, then `updateContactMethod` consumes the one-time token and writes
+     * the new value with its own `verified_at`. The statement must print the NEW number, in the
+     * preview and in the PDF, with no trace of either earlier number.
+     */
+    const { requestRealOtp, verifyRealOtp } = require('../test/support/controlled-onboarding');
+    const VERIFIED_CHANGE_PHONE = '+2348116660002';
+    const onboardingCtx = {
+      app,
+      dataSource,
+      provider: smsProvider,
+      customerService,
+    };
+    const otpCode = await requestRealOtp(onboardingCtx, VERIFIED_CHANGE_PHONE);
+    const verificationToken = await verifyRealOtp(onboardingCtx, VERIFIED_CHANGE_PHONE, otpCode);
+    await customerService.updateContactMethod(customerId, ownerPhone.id, {
+      value: VERIFIED_CHANGE_PHONE,
+      phoneCountry: 'NG',
+      verificationToken,
+      actor: 'stmt-acceptance',
+    });
+    const verifiedRows = await dataSource.query(
+      `SELECT value::text AS value FROM customer_contact_methods
+        WHERE customer_id=$1 AND type='PHONE' AND is_primary=true
+          AND verified_at IS NOT NULL AND deleted_at IS NULL`,
+      [customerId],
+    );
+    assert.deepEqual(
+      verifiedRows.map((row) => row.value),
+      [VERIFIED_CHANGE_PHONE],
+      'the platform did not record exactly one verified primary phone for the new number',
+    );
+
+    const afterChangePreview = await api()
+      .get(`${statementBase}/statement?${period}`)
+      .set('Authorization', `Bearer ${ops.accessToken}`)
+      .expect(200);
+    assert.equal(afterChangePreview.body.walletNumber, VERIFIED_CHANGE_PHONE);
+    assert.equal(afterChangePreview.body.walletNumberLabel, VERIFIED_CHANGE_PHONE);
+    assert.equal(afterChangePreview.body.rows.length, EXPECTED_ROWS);
+    const afterChangeText = await statementPdfText(
+      `${statementBase}/statement.pdf?${period}`,
+      ops.accessToken,
+    );
+    assert.ok(
+      afterChangeText.includes(`Walletnumber${VERIFIED_CHANGE_PHONE}`),
+      'the PDF did not pick up the verified change',
+    );
+    assert.ok(!afterChangeText.includes(WALLET_PHONE), 'the replaced number is still printed');
+    assert.ok(!afterChangeText.includes(UNPROVEN_PHONE), 'the unproven number is still printed');
+    check(
+      'after a verified contact change the preview and the PDF print the new number, not a snapshot',
+      {
+        previousNumber: WALLET_PHONE,
+        verifiedChange: VERIFIED_CHANGE_PHONE,
+        otpChallenge: 'real request + real code check + single-use token',
+        rowsUnchanged: afterChangePreview.body.rows.length,
+        previousNumberPrinted: false,
+      },
+    );
+
+    /*
+     * (3) Multiple wallets. `wallet_accounts` is unique on (customer_id, currency), so one owner can
+     * hold several wallets; the number is the owner's, so every wallet of that owner must resolve the
+     * same one — and a different owner's wallet must resolve its own. The USD wallet belongs to
+     * another institution, which is why platform staff read it while the operator cannot (proved
+     * above), so this check also shows the number is not a function of the institution.
+     */
+    const usdStatementBase = `/api/v1/internal/customers/${customerId}/wallets/${otherWallet.walletId}`;
+    const usdPreview = await api()
+      .get(`${usdStatementBase}/statement?${period}`)
+      .set('Authorization', `Bearer ${superAdmin.accessToken}`)
+      .expect(200);
+    assert.equal(usdPreview.body.walletNumber, VERIFIED_CHANGE_PHONE);
+    const usdText = await statementPdfText(
+      `${usdStatementBase}/statement.pdf?${period}`,
+      superAdmin.accessToken,
+    );
+    assert.ok(usdText.includes(`Walletnumber${VERIFIED_CHANGE_PHONE}`));
+
+    const counterpartyPreview = await api()
+      .get(
+        `/api/v1/internal/customers/${recipientCustomerId}/wallets/${recipientWallet.walletId}/statement?${period}`,
+      )
+      .set('Authorization', `Bearer ${ops.accessToken}`)
+      .expect(200);
+    assert.equal(counterpartyPreview.body.customerName, 'Ada Nwosu');
+    assert.equal(counterpartyPreview.body.walletNumber, COUNTERPARTY_PHONE);
+    assert.notEqual(counterpartyPreview.body.walletNumber, VERIFIED_CHANGE_PHONE);
+    check('every wallet of one owner resolves the same number; another owner resolves theirs', {
+      sameCustomerWallets: {
+        NGN: afterChangePreview.body.walletNumber,
+        USD: usdPreview.body.walletNumber,
+      },
+      otherCustomerWallet: counterpartyPreview.body.walletNumber,
+      institutionsDiffer: 'NGN in this institution, USD in another; platform staff read both',
+    });
 
     fs.writeFileSync(
       path.join(OUT, 'acceptance.json'),

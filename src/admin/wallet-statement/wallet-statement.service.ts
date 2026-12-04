@@ -121,13 +121,30 @@ export class WalletStatementService {
   /**
    * The verified phone number of the wallet's own owner, or `null`.
    *
-   * The join starts at `customer_wallets` and is anchored on the wallet id, so the number printed on
-   * a statement can only ever be a contact of the customer who owns *that* wallet. A phone belonging
-   * to a counterparty, to another customer entirely, or to an unverified contact is not reachable
-   * from here — the `type`, `verified_at IS NOT NULL` and `deleted_at IS NULL` predicates are part
-   * of the query, not a caller's convention. The choice between several qualifying numbers is made
-   * by {@link selectVerifiedWalletPhone}, which prefers the primary one and then the most recently
-   * verified.
+   * ## Where the number lives, and what identifies the wallet
+   *
+   * A wallet row carries **no** phone number: `wallet_accounts` holds an owner (`customer_id`, as
+   * text), a currency, a status and a ledger account, and `WalletService.createWallet` writes exactly
+   * those columns. (`customer_wallets` also exists in the schema but nothing in the product writes
+   * to it, so it is not a source — joining it returns no rows for any wallet the platform creates.)
+   * The only phone associated with a wallet is therefore the one on its owning customer, and the
+   * association is `wallet_accounts.customer_id = customers.id::text`. That is the same association
+   * `RecipientResolutionService` walks in the other direction when it turns a phone number into a
+   * customer, and then into that customer's wallet.
+   *
+   * ## Which number, when the owner has several
+   *
+   * This adopts the platform's existing "which verified number do we use for this customer" rule
+   * verbatim as implemented by `NotificationChannelResolverService` for a customer SMS destination:
+   * verified, not deleted, primary first, then most recently verified, then oldest row. The
+   * identity gate (`CustomerFinancialEligibilityService`) is stricter — exactly one verified primary
+   * phone — and that gate runs on every customer wallet creation, so for any wallet that exists the
+   * two rules select the same number. Matching the delivery rule means a statement still says
+   * something true for a wallet whose owner's primary verification was later invalidated in place.
+   *
+   * Nothing here is snapshotted, cached or stored on the wallet: every preview and every PDF re-reads
+   * the contact rows in the same request, so a verified contact change shows up on the next document
+   * and an invalidated one falls back to "unavailable" rather than to a stale number.
    */
   async loadVerifiedWalletNumber(walletId: string): Promise<string | null> {
     const rows: Array<{
@@ -135,11 +152,13 @@ export class WalletStatementService {
       normalized_value: string | null;
       is_primary: boolean;
       verified_at: Date | null;
+      created_at: Date | null;
     }> = await this.dataSource.query(
       `SELECT cm.value::text AS value,
               cm.normalized_value::text AS normalized_value,
               cm.is_primary,
-              cm.verified_at
+              cm.verified_at,
+              cm.created_at
          FROM wallet_accounts w
          JOIN customers c ON c.id::text = w.customer_id
          JOIN customer_contact_methods cm
@@ -147,7 +166,8 @@ export class WalletStatementService {
           AND cm.type = 'PHONE'
           AND cm.verified_at IS NOT NULL
           AND cm.deleted_at IS NULL
-        WHERE w.id = $1`,
+        WHERE w.id = $1
+        ORDER BY cm.is_primary DESC, cm.verified_at DESC, cm.created_at ASC`,
       [walletId],
     );
     return selectVerifiedWalletPhone(
@@ -156,6 +176,7 @@ export class WalletStatementService {
         normalizedValue: row.normalized_value,
         isPrimary: row.is_primary,
         verifiedAt: row.verified_at,
+        createdAt: row.created_at,
       })),
     );
   }

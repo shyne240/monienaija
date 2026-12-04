@@ -8,19 +8,33 @@
  * support with it would hand over a fragment of the platform's own primary key. What a statement
  * should print is the number the customer verified against this wallet.
  *
- * ## What counts as "the wallet's number"
+ * ## The source contract, traced through the platform
  *
- *  - It must be a `PHONE` contact belonging to the **owner of that wallet**, reached by joining
- *    `customer_contact_methods` to `customer_wallets` on `customer_id`. A number from any other
- *    customer — a counterparty on a transfer, a director of a business, a next of kin — is not this
- *    wallet's number and must never appear.
- *  - It must carry a `verified_at` stamp. An unverified number is a claim typed by a clerk; printing
- *    it next to an account holder looks like an established fact, so it is excluded.
- *  - It must not have been soft-deleted.
- *  - When several numbers qualify, the primary one wins, then the most recently verified. The choice
- *    is made here, deterministically, rather than left to row order.
+ * | Step | What the platform actually does | Where |
+ * | ---- | ------------------------------- | ----- |
+ * | Wallet creation | writes `wallet_accounts(id, customer_id, currency, status, ledger_account_id)` — **no phone column exists**; a customer wallet is gated on financial eligibility first | `wallet/wallet.service.ts` `createWalletInTransaction`, `kyc-verification/customer-financial-eligibility.service.ts` |
+ * | The unused alternative | `customer_wallets` has a UUID FK to `customers`, but nothing in the product inserts into it, so it cannot be a source | `migrations/1785753600011-CreateCustomerWalletProvisioning.ts`, no writer in `src/` |
+ * | Wallet → owner | `wallet_accounts.customer_id` (text) = `customers.id::text`; the same association `RecipientResolutionService` walks phone → customer → wallet in reverse | `wallet-statement.service.ts#loadVerifiedWalletNumber`, `agent/recipient-resolution.service.ts` |
+ * | Owner → number | `customer_contact_methods` where `type='PHONE'`, `verified_at IS NOT NULL`, `deleted_at IS NULL` | this module, `wallet-statement.service.ts` |
+ * | Which of several | the verified **primary** one, and nothing else. This is the platform's identification rule, not a preference | `kyc-verification/customer-financial-eligibility.service.ts`, `agent/cash-to-cash-claim-authorization.ts`, `customer-recovery/customer-credential-recovery.service.ts`, `customer-onboarding/customer-activation-readiness.service.ts` |
+ * | The delivery rule, deliberately not copied | a customer's SMS destination falls back to a non-primary verified number (`ORDER BY is_primary DESC, verified_at DESC, created_at ASC LIMIT 1`) | `notification/notification-channel-resolver.service.ts` |
+ * | Printed field | `value` (E.164, e.g. `+2348031234567`), printed verbatim; `normalized_value` is the canonical 10-digit form used for matching, not for display | `customer/customer.service.ts#normalizeContact` |
  *
- * Nothing else is inferred: a narration is never parsed for a number, and no number is ever
+ * The primary is the number the platform *identifies* the customer by: financial eligibility requires
+ * exactly one verified primary phone, and a wallet cannot be created for a customer without it. So for
+ * every wallet that exists, "the verified primary" is necessarily well defined, and the statement
+ * prints the number the platform itself would use to identify that wallet — not merely a number that
+ * could reach the customer. That is why the delivery rule's fallback to a secondary verified number is
+ * deliberately *not* copied: after a contact change the platform nulls `verified_at` on the changed
+ * row, and a statement that fell back would then print a number the platform would not identify the
+ * customer by. Saying "unavailable" is the honest answer there.
+ *
+ * Nothing is snapshotted onto the wallet and nothing is cached: the contact rows are re-read in the
+ * request that renders the preview or the PDF. A verified contact change therefore appears on the next
+ * document, and a change that invalidates verification makes the number unavailable rather than
+ * leaving a stale one on the page.
+ *
+ * Nothing else is inferred either: a narration is never parsed for a number, and no number is ever
  * reconstructed from the wallet id. When no number qualifies the document says
  * {@link WALLET_NUMBER_UNAVAILABLE} — an explicit statement that the record does not have one.
  */
@@ -43,6 +57,8 @@ export interface WalletPhoneCandidate {
   readonly normalizedValue?: string | null;
   readonly isPrimary?: boolean | null;
   readonly verifiedAt?: string | Date | null;
+  /** Row creation instant; the final tiebreak, identical to the platform's delivery ordering. */
+  readonly createdAt?: string | Date | null;
 }
 
 /**
@@ -55,7 +71,13 @@ export interface WalletPhoneCandidate {
 export function selectVerifiedWalletPhone(
   candidates: readonly WalletPhoneCandidate[],
 ): string | null {
+  /*
+   * `isPrimary` is not a tiebreak here, it is the rule: the platform identifies a customer by the one
+   * verified primary phone the eligibility gate requires. A verified secondary number can reach the
+   * customer by SMS, but it is not the number the platform identifies them by, so it is not printed.
+   */
   const verified = candidates.filter((candidate) => {
+    if (candidate.isPrimary !== true) return false;
     const value = typeof candidate.value === 'string' ? candidate.value.trim() : '';
     if (!value) return false;
     if (!candidate.verifiedAt) return false;
@@ -66,17 +88,24 @@ export function selectVerifiedWalletPhone(
   });
   if (verified.length === 0) return null;
 
-  const rank = (candidate: WalletPhoneCandidate): number => {
-    const stamp =
-      candidate.verifiedAt instanceof Date
-        ? candidate.verifiedAt
-        : new Date(String(candidate.verifiedAt));
-    return stamp.getTime();
+  const instant = (value: string | Date | null | undefined): number => {
+    if (!value) return Number.POSITIVE_INFINITY;
+    const stamp = value instanceof Date ? value : new Date(String(value));
+    return Number.isFinite(stamp.getTime()) ? stamp.getTime() : Number.POSITIVE_INFINITY;
   };
+  /*
+   * Only primaries reach this point, so the ordering decides between data that should not exist (two
+   * primaries for one customer) rather than between ordinary rows. It still matters that it is
+   * deterministic: most recent verification wins, then the oldest row — the same secondary keys the
+   * platform's own selector uses, so a malformed record cannot make the printed number depend on
+   * physical row order.
+   */
   const [chosen] = [...verified].sort((left, right) => {
     const primary = Number(Boolean(right.isPrimary)) - Number(Boolean(left.isPrimary));
     if (primary !== 0) return primary;
-    return rank(right) - rank(left);
+    const newest = instant(right.verifiedAt) - instant(left.verifiedAt);
+    if (newest !== 0) return newest;
+    return instant(left.createdAt) - instant(right.createdAt);
   });
   return chosen?.value ? chosen.value.trim() : null;
 }
