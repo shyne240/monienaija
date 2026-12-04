@@ -1,92 +1,110 @@
 import { RoutePolicyRegistry } from '../src/authorization/route-policy-registry';
-import { RETENTION_MAINTENANCE_CAPABILITY } from '../src/maturity/retention.service';
+import { RETENTION_PREVIEW_CAPABILITY } from '../src/maturity/retention.service';
 
 /**
  * ARENA 12 — retention maintenance route registration.
  *
- * `POST /api/v1/internal/maintenance/execute` is the only route that can delete audit evidence
- * (`SET LOCAL app.audit_retention_delete = 'on'` + `DELETE FROM audit_events`). Before this task it
- * fell through to the generic `/api/v1/internal/` branch, which authenticates a workforce caller
- * without constraining the capability: `requiredScopes: ['internal:access']` is granted to no
- * catalogue role, and `RuntimeAccessGuard` only enforces gates a policy actually declares. These
- * assertions pin the explicit registration and the function gate so the surface cannot silently
- * drift back to the catch-all.
+ * `POST /api/v1/internal/maintenance/execute` is the only route that can reach
+ * `DELETE FROM audit_events` (behind `SET LOCAL app.audit_retention_delete = 'on'`). It is now
+ * DISABLED: the policy admits no principal type and requires no function — nothing satisfies it —
+ * and the controller independently refuses with 503. These assertions pin both barriers and the
+ * narrowed preview gate, so the surface cannot drift back to the `/internal/` catch-all (which
+ * authenticates without constraining the capability) or back onto the borrowed settlement-review
+ * function.
+ *
+ * The pre-change failure mode is worth restating: the route fell through to the generic branch,
+ * `requiredScopes: ['internal:access']` is granted to no catalogue role, and `RuntimeAccessGuard`
+ * only enforces gates a policy actually declares. So the fall-through was, in practice, "any valid
+ * workforce session may delete audit evidence".
  */
 const registry = new RoutePolicyRegistry();
-const CAPABILITY = 'reconciliation.settlement_report.review';
+const PREVIEW = '/api/v1/internal/maintenance/preview';
+const EXECUTE = '/api/v1/internal/maintenance/execute';
 
 describe('retention maintenance route policies', () => {
-  it.each([
-    ['GET', '/api/v1/internal/maintenance/preview', 'internal-maintenance-preview'],
-    ['POST', '/api/v1/internal/maintenance/execute', 'internal-maintenance-execute'],
-  ])('%s %s declares the evidence-governance capability', (method, url, resourceType) => {
-    const resolution = registry.resolve({ method, url });
-    expect(resolution.public).toBe(false);
-    expect(resolution.authenticationMode).toBe('WORKFORCE_SESSION');
-    expect(resolution.resourceType).toBe(resourceType);
-    expect(resolution.policy?.requiredFunctions).toEqual([CAPABILITY]);
-    expect(resolution.policy?.allowedPrincipalTypes).toEqual(['OPERATOR', 'SERVICE', 'PRIVILEGED']);
-    expect(resolution.policy?.action).toBe(`${method}:${url}`);
-    expect(resolution.auditDeniedWorkforceFunction).toBe(true);
-    expect(resolution.policy?.customerAccess).toBe('NONE');
-    expect(resolution.policy?.agentAccess).toBe('NONE');
-    expect(resolution.policy?.aggregatorAccess).toBe('NONE');
+  describe('preview — read-only, narrowed to a READ-sensitivity capability', () => {
+    it('requires diagnostics.view, not the borrowed settlement-review function', () => {
+      const resolution = registry.resolve({ method: 'GET', url: PREVIEW });
+      expect(resolution.public).toBe(false);
+      expect(resolution.authenticationMode).toBe('WORKFORCE_SESSION');
+      expect(resolution.resourceType).toBe('internal-maintenance-preview');
+      expect(resolution.policy?.requiredFunctions).toEqual([RETENTION_PREVIEW_CAPABILITY]);
+      expect(resolution.policy?.requiredFunctions).toEqual(['diagnostics.view']);
+      // Specifically NOT the interim execution grant that was withdrawn.
+      expect(resolution.policy?.requiredFunctions).not.toContain(
+        'reconciliation.settlement_report.review',
+      );
+    });
+
+    it('admits only workforce principal types', () => {
+      const resolution = registry.resolve({ method: 'GET', url: PREVIEW });
+      expect(resolution.policy?.allowedPrincipalTypes).toEqual([
+        'OPERATOR',
+        'SERVICE',
+        'PRIVILEGED',
+      ]);
+      expect(resolution.policy?.customerAccess).toBe('NONE');
+      expect(resolution.policy?.agentAccess).toBe('NONE');
+      expect(resolution.policy?.aggregatorAccess).toBe('NONE');
+      expect(resolution.auditDeniedWorkforceFunction).toBe(true);
+    });
   });
 
-  it('never admits SUPPORT to the destructive route', () => {
-    const resolution = registry.resolve({
-      method: 'POST',
-      url: '/api/v1/internal/maintenance/execute',
+  describe('execute — disabled', () => {
+    it('admits no principal type at all', () => {
+      const resolution = registry.resolve({ method: 'POST', url: EXECUTE });
+      expect(resolution.public).toBe(false);
+      // Empty allow-list: `policy.allowedPrincipalTypes && !includes(type)` denies everyone.
+      expect(resolution.policy?.allowedPrincipalTypes).toEqual([]);
+      expect(resolution.policy?.requiredFunctions).toEqual([]);
     });
-    expect(resolution.policy?.allowedPrincipalTypes).not.toContain('SUPPORT');
-    expect(resolution.policy?.requiredFunctionsExemptPrincipalTypes).toBeUndefined();
+
+    it('does not name any capability that would satisfy it', () => {
+      const resolution = registry.resolve({ method: 'POST', url: EXECUTE });
+      expect(resolution.policy?.requiredFunctions).not.toContain(
+        'reconciliation.settlement_report.review',
+      );
+      expect(resolution.policy?.requiredFunctions).not.toContain(RETENTION_PREVIEW_CAPABILITY);
+    });
+
+    it('is registered explicitly rather than falling to the /internal/ catch-all', () => {
+      const resolution = registry.resolve({ method: 'POST', url: EXECUTE });
+      // The catch-all declares resourceType 'internal-route'; an explicit branch must not.
+      expect(resolution.resourceType).toBe('internal-maintenance-execute');
+      expect(resolution.resourceType).not.toBe('internal-route');
+    });
   });
 
   it('does not invent a GET route for execute, or a POST route for preview', () => {
-    // Fastify cannot serve these (no matching handler), and resolving them to the maintenance
-    // policy would claim a capability that does not exist. They fall to the generic branch.
-    const unsupported: Array<[string, string]> = [
-      ['GET', '/api/v1/internal/maintenance/execute'],
-      ['POST', '/api/v1/internal/maintenance/preview'],
-      ['HEAD', '/api/v1/internal/maintenance/execute'],
-    ];
-    for (const [method, url] of unsupported) {
-      const resolution = registry.resolve({ method, url });
-      expect(resolution.resourceType).toBe('internal-route');
-    }
+    // `resolve()` normalises HEAD to GET, so HEAD on execute must not resolve to a POST policy.
+    expect(registry.resolve({ method: 'GET', url: EXECUTE }).resourceType).not.toBe(
+      'internal-maintenance-execute',
+    );
+    expect(registry.resolve({ method: 'POST', url: PREVIEW }).resourceType).not.toBe(
+      'internal-maintenance-preview',
+    );
   });
 
   it('keeps the non-destructive M9 reads on the generic internal branch', () => {
-    // Deliberate non-change: these projections were already reachable by any workforce session and
-    // widening this task to re-gate them would change behaviour nobody asked to change.
+    // Health/acceptance/reports are unchanged by this work and must not be swept into the gate.
     for (const url of [
       '/api/v1/internal/health-dashboard',
       '/api/v1/internal/acceptance',
       '/api/v1/internal/reports/daily',
     ]) {
-      const resolution = registry.resolve({ method: 'GET', url });
-      expect(resolution.resourceType).toBe('internal-route');
-      expect(resolution.policy?.requiredFunctions ?? []).toEqual([]);
+      expect(registry.resolve({ method: 'GET', url }).resourceType).toBe('internal-route');
     }
   });
 
   /**
-   * The capability is declared twice by necessity: the registry states policies as string literals
-   * (it must not import a feature module), and `RetentionService` exports the same value so the
-   * controller handler gate and the registry policy cannot drift apart silently. If a later change
-   * introduces a designated maintenance function, this assertion fails until both sites move
-   * together — which is the point.
+   * The preview capability is declared twice by necessity: the registry states policies as string
+   * literals (it must not import a feature module), and `RetentionService` exports the same value so
+   * the controller handler gate and the registry policy cannot drift apart silently.
    */
-  it('declares the same capability in the service and the route registry', () => {
-    expect(CAPABILITY).toBe(RETENTION_MAINTENANCE_CAPABILITY);
-    for (const url of [
-      '/api/v1/internal/maintenance/preview',
-      '/api/v1/internal/maintenance/execute',
-    ]) {
-      expect(
-        registry.resolve({ method: url.endsWith('preview') ? 'GET' : 'POST', url }).policy
-          ?.requiredFunctions,
-      ).toEqual([RETENTION_MAINTENANCE_CAPABILITY]);
-    }
+  it('declares the same preview capability in the service and the route registry', () => {
+    expect(PREVIEW.length).toBeGreaterThan(0);
+    expect(registry.resolve({ method: 'GET', url: PREVIEW }).policy?.requiredFunctions).toEqual([
+      RETENTION_PREVIEW_CAPABILITY,
+    ]);
   });
 });

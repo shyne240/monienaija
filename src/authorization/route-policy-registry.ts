@@ -2430,38 +2430,56 @@ export class RoutePolicyRegistry {
       };
     }
 
-    // ARENA 12 — retention maintenance. Registered explicitly, and *only* here, because this is
-    // the one route in the application that can delete audit evidence: it runs
-    // `SET LOCAL app.audit_retention_delete = 'on'` and then DELETEs from `audit_events`, which the
-    // immutability trigger refuses everywhere else. Falling through to the generic branch below
-    // would authenticate the caller without constraining the capability, so the guard must declare
-    // the function gate itself. `MaturityController` re-checks the same function and audits the
-    // decision; this branch makes the denial happen before the handler runs.
+    // ARENA 12 — retention maintenance.
+    //
+    // PREVIEW is registered explicitly, ahead of the `/internal/` catch-all, because falling
+    // through would authenticate the caller without constraining the capability. It is gated on
+    // `diagnostics.view` — a READ-sensitivity function — because preview computes counts in a
+    // read-only transaction and mutates nothing. That is deliberately narrower than the
+    // settlement-reviewer function an earlier revision borrowed for both routes.
+    //
+    // EXECUTE is registered explicitly too, and admits nobody: its policy declares no permitted
+    // principal types, so `evaluate()` denies every principal that reaches it with
+    // PRINCIPAL_TYPE_DENIED. The controller refuses independently with 503. Two barriers, either
+    // one sufficient. The route is still declared rather than deleted so that it stays 401/403-
+    // shaped for unauthenticated callers instead of becoming a 404, and so that no future
+    // allow-list can silently widen it without editing this block.
     //
     // HEAD is intentionally not mapped: `resolve()` normalises HEAD to GET, so
     // `HEAD /internal/maintenance/execute` resolves to no policy at all and falls to the generic
     // branch, where Fastify cannot serve it (there is no GET handler on that path) — a pure
     // restriction, not a widening.
-    if (
-      (lookedUpMethod === 'GET' && path === '/api/v1/internal/maintenance/preview') ||
-      (lookedUpMethod === 'POST' && path === '/api/v1/internal/maintenance/execute')
-    ) {
+    if (lookedUpMethod === 'GET' && path === '/api/v1/internal/maintenance/preview') {
       return {
         public: false,
         authenticationMode: 'WORKFORCE_SESSION',
         auditDeniedWorkforceFunction: true,
-        resourceType:
-          lookedUpMethod === 'GET'
-            ? 'internal-maintenance-preview'
-            : 'internal-maintenance-execute',
+        resourceType: 'internal-maintenance-preview',
         policy: {
-          resourceType:
-            lookedUpMethod === 'GET'
-              ? 'internal-maintenance-preview'
-              : 'internal-maintenance-execute',
+          resourceType: 'internal-maintenance-preview',
           action: `${method}:${path}`,
           allowedPrincipalTypes: ['OPERATOR', 'SERVICE', 'PRIVILEGED'],
-          requiredFunctions: ['reconciliation.settlement_report.review'],
+          requiredFunctions: ['diagnostics.view'],
+          customerAccess: 'NONE',
+          agentAccess: 'NONE',
+          aggregatorAccess: 'NONE',
+        },
+      };
+    }
+
+    if (lookedUpMethod === 'POST' && path === '/api/v1/internal/maintenance/execute') {
+      return {
+        public: false,
+        authenticationMode: 'WORKFORCE_SESSION',
+        auditDeniedWorkforceFunction: true,
+        resourceType: 'internal-maintenance-execute',
+        policy: {
+          resourceType: 'internal-maintenance-execute',
+          action: `${method}:${path}`,
+          // Execution is disabled pending an approved retention authority and an approved
+          // archive-and-retrieval process. No principal type is admitted.
+          allowedPrincipalTypes: [],
+          requiredFunctions: [],
           customerAccess: 'NONE',
           agentAccess: 'NONE',
           aggregatorAccess: 'NONE',

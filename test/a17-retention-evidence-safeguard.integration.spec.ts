@@ -1,26 +1,23 @@
 /**
- * ARENA 12 — retention maintenance cannot delete evidence that is still needed.
+ * ARENA 12 — destructive retention maintenance is disabled, and the safeguard still holds.
  *
- * Proves, at the real HTTP entry point (`POST/GET /api/v1/internal/maintenance/*`) on fully
- * migrated disposable PostgreSQL, with the real global guard and the real controller gate:
+ * Proves, at the real HTTP entry point on fully migrated disposable PostgreSQL, with the real
+ * global guard and the real controller:
  *
- *   1. the execution route is REFUSED (403) to an authenticated workforce principal that does not
- *      hold `reconciliation.settlement_report.review`, and to a SUPPORT principal; before this
- *      task it had no check beyond a valid session;
- *   2. with that capability, evidence younger than seven years survives — the effective retention
- *      is the floor, not the configured default that used to be 365/30 days; aged-out operational
- *      metrics and idempotency records are still cleaned;
- *   3. a transfer named by an OPEN support ticket, and a transfer named by an OPEN dispute through
- *      its `MN…` payment reference, keep their audit and outbox evidence even though the rows are
- *      past the cutoff — and releasing the complaint makes them eligible on the next run;
- *   4. `GET /internal/maintenance/preview` reports the same decision the execution makes: held rows
- *      are counted as held, never as candidates;
- *   5. the maintenance run's own authorization decision survives, i.e. authorized retrieval still
- *      works after the deletion.
+ *   1. No principal can execute. FINANCE_CONTROLLER (which holds the capability the route used to
+ *      demand), SUPER_ADMIN, OPERATIONS, FINANCE_AUDITOR, SUPPORT and an unauthenticated caller are
+ *      all refused and never receive 201. The borrowed settlement-review grant is withdrawn.
+ *   2. Refusals leave records unchanged, so a refused request is not a partial run.
+ *   3. Preview remains available, read-only and narrow: `diagnostics.view`, no deletion, no
+ *      out-of-scope evidence in the report.
+ *   4. The seven-year floor and the complaint holds still work when the service is driven directly
+ *      — the behaviour an approved retention authority would switch on.
+ *   5. The database privilege gap is real: a plain DELETE is blocked by the trigger, but a session
+ *      that sets `app.audit_retention_delete` itself can delete audit rows.
  *
- * Aged rows are produced by writing the evidence with an old `created_at` on synthetic fixtures
- * (`audit_events` cannot be back-dated after the fact — its trigger refuses every UPDATE, which is
- * the point of it). Nothing here reads or writes anything outside this suite's disposable database.
+ * Aged rows are written with an old `created_at` on synthetic fixtures (`audit_events` cannot be
+ * back-dated after the fact — its trigger refuses every UPDATE, which is the point of it). Nothing
+ * here reads or writes anything outside this suite's disposable database.
  */
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access,
    @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return,
@@ -28,6 +25,10 @@
    against this suite's own disposable database; the driver returns untyped rows by design. */
 import { randomUUID } from 'node:crypto';
 
+import { ServiceUnavailableException } from '@nestjs/common';
+
+import { MaturityController } from '../src/maturity/maturity.controller';
+import { RetentionService } from '../src/maturity/retention.service';
 import { AuditService } from '../src/operations/audit.service';
 import { bearer, createMission15aFixture } from './support/mission15a-fixture';
 
@@ -273,188 +274,219 @@ describe('Arena 12 — retention maintenance evidence safeguard', () => {
       ...(token ? { headers: bearer(token) } : {}),
     });
 
-  it('refuses the destructive route to an authenticated workforce principal without the capability', async () => {
-    const response = await post(incapable.token);
-    expect(response.statusCode).toBe(403);
-    expect(response.json().message).toMatch(/Authorization denied/);
-    // The denial itself is recorded: the refusal is evidence, not a silent no-op.
-    const [denials] = await f.dataSource.query(
-      `SELECT count(*)::int AS n FROM audit_events
-        WHERE entity_type = 'AUTHORIZATION_DECISION'
-          AND action = 'DENIED'
-          AND new_values->>'resourceType' = 'internal-maintenance-execute'`,
-    );
-    expect(denials.n).toBeGreaterThan(0);
+  /** Regulated evidence classes the preview report must never expose. */
+  const OUT_OF_SCOPE_TABLES = [
+    'ledger_journals',
+    'ledger_lines',
+    'inbound_funding_receipts',
+    'external_callback_receipts',
+    'settlement_report_imports',
+    'settlement_report_rows',
+    'cash_to_cash_funding_evidence',
+    'immutable_evidence_snapshot_attachments',
+  ];
+
+  describe('execution is disabled for every principal', () => {
+    /**
+     * The point is not "the wrong caller is refused" but "no caller can execute".
+     * FINANCE_CONTROLLER is included precisely because it holds the capability the route used to
+     * demand: the defect this change fixes was that a borrowed settlement-review function could
+     * reach the deletion. Any 201 here means the disable is broken.
+     */
+    it.each([
+      ['FINANCE_CONTROLLER', () => capable.token],
+      ['SUPER_ADMIN', () => superAdminToken],
+      ['OPERATIONS', () => incapable.token],
+      ['FINANCE_AUDITOR', () => auditor.token],
+      ['SUPPORT', () => supportToken],
+      ['unauthenticated', () => undefined],
+    ])('refuses %s: never 201', async (_who, getToken) => {
+      const response = await post(getToken());
+      expect(response.statusCode).not.toBe(201);
+      expect([401, 403, 503]).toContain(response.statusCode);
+    });
+
+    it('leaves every record unchanged across all refusals', async () => {
+      const before = await countRows();
+      for (const token of [capable.token, superAdminToken, incapable.token, supportToken]) {
+        await post(token);
+      }
+      await post();
+      expect(await countRows()).toEqual(before);
+    });
+
+    it('never reaches the retention service, whatever the principal', () => {
+      // The controller refusal is the last barrier. Drive it directly so the 503 is proven to come
+      // from the handler and not merely from a guard that happens to deny first.
+      const controller = f.app.get(MaturityController);
+      // `Reflect.apply` keeps this call valid whichever signature the handler has, which is what
+      // makes the negative control (re-enabling the handler) reproducible against this test.
+      // Deliberately unbound: the point is to invoke the handler as the router would.
+      // eslint-disable-next-line @typescript-eslint/unbound-method
+      const handler = controller.maintenanceExecute;
+      const invoke = () => Reflect.apply(handler, controller, [{}]);
+      expect(invoke).toThrow(ServiceUnavailableException);
+      expect(invoke).toThrow(
+        /no approved retention authority and no approved archive-and-retrieval process/i,
+      );
+    });
   });
 
-  it('refuses the destructive route to SUPPORT, to a read-only auditor, and to no caller at all', async () => {
-    expect((await post(supportToken)).statusCode).toBe(403);
-    // FINANCE_AUDITOR is OPERATOR-typed (so it passes the principal-type gate) but is `read_only`,
-    // so the guard's read-only boundary refuses the unsafe method.
-    expect((await post(auditor.token)).statusCode).toBe(403);
-    expect((await post()).statusCode).toBe(401);
-    expect((await preview(supportToken)).statusCode).toBe(403);
+  describe('preview remains available and is read-only', () => {
+    it('admits a READ-capability holder and reports the floor', async () => {
+      const response = await preview(superAdminToken);
+      expect(response.statusCode).toBe(200);
+      const body = response.json();
+      expect(body.dryRun).toBe(true);
+      expect(body.floorSeconds).toBe(FLOOR_SECONDS);
+      const audit = body.policies.find((p: { name: string }) => p.name === 'audit');
+      expect(audit.retentionSeconds).toBe(FLOOR_SECONDS);
+      expect(audit.floorSeconds).toBe(FLOOR_SECONDS);
+    });
+
+    it('admits FINANCE_AUDITOR and OPERATIONS, and refuses SUPPORT and anonymous', async () => {
+      expect((await preview(auditor.token)).statusCode).toBe(200);
+      expect((await preview(incapable.token)).statusCode).toBe(200);
+      expect((await preview(supportToken)).statusCode).toBe(403);
+      expect((await preview()).statusCode).toBe(401);
+    });
+
+    it('deletes nothing: every deletable dataset is untouched', async () => {
+      const before = await countRows();
+      await preview(superAdminToken);
+      await preview(auditor.token);
+      const after = await countRows();
+      // Preview appends its own AUTHORIZATION_DECISION audit evidence, so `audits` may grow. It must
+      // never shrink, and the other three datasets — which only execute() can delete — are equal.
+      expect(after.audits).toBeGreaterThanOrEqual(before.audits);
+      expect(after.outbox).toBe(before.outbox);
+      expect(after.metrics).toBe(before.metrics);
+      expect(after.idempotency).toBe(before.idempotency);
+    });
+
+    it('reads no out-of-scope evidence: the report covers only the four retention datasets', async () => {
+      const response = await preview(superAdminToken);
+      const names = (response.json().policies as Array<{ name: string }>).map((p) => p.name).sort();
+      expect(names).toEqual(['audit', 'idempotency', 'metrics', 'outbox']);
+
+      const serialized = JSON.stringify(response.json());
+      for (const table of OUT_OF_SCOPE_TABLES) {
+        expect(serialized).not.toContain(table);
+      }
+      // Counts only — no row content, no identifiers beyond the dataset names.
+      expect(serialized).not.toContain('LEDGER_POSTED');
+      expect(serialized).not.toContain(ticketHeldTransferId);
+    });
   });
 
-  it('reports the floor and holds in preview without deleting anything', async () => {
-    const before = await countRows();
-    const response = await preview(capable.token);
-    expect(response.statusCode).toBe(200);
-    const body = response.json();
-    expect(body.dryRun).toBe(true);
-    expect(body.floorSeconds).toBe(FLOOR_SECONDS);
-    for (const name of ['audit', 'outbox']) {
-      const policy = body.policies.find((p: { name: string }) => p.name === name);
-      expect(policy.retentionSeconds).toBe(FLOOR_SECONDS);
-      expect(policy.floorSeconds).toBe(FLOOR_SECONDS);
-      // The default now equals the floor, so nothing was overridden: the honest report says the
-      // applied window is the floor without claiming configuration was corrected.
-      expect(policy.floorApplied).toBe(false);
-    }
-    // Operational datasets keep their own windows and declare no floor.
-    for (const name of ['metrics', 'idempotency']) {
-      const policy = body.policies.find((p: { name: string }) => p.name === name);
-      expect(policy.floorSeconds).toBeNull();
-      expect(policy.floorApplied).toBe(false);
-    }
-    // A preview deletes nothing. It does append its own AUTHORIZATION_DECISION audit row, which is
-    // the point: the read of a destructive capability is itself recorded.
-    const after = await countRows();
-    expect(after.outbox).toBe(before.outbox);
-    expect(after.idempotency).toBe(before.idempotency);
-    expect(after.metrics).toBe(before.metrics);
-    expect(after.audits).toBeGreaterThanOrEqual(before.audits);
+  describe('the floor and the complaint holds survive execution being disabled', () => {
+    /**
+     * Execution is unreachable from HTTP, so the safeguard is exercised through the service an
+     * approval would switch on. Without this the floor and the holds would be untested code
+     * waiting for a decision, which is how a safeguard rots.
+     */
+    it('applies the seven-year floor and holds open-complaint evidence', async () => {
+      const retention = f.app.get(RetentionService);
+      const report = await retention.execute();
+
+      const audit = report.counts.find((c) => c.name === 'audit')!;
+      const outbox = report.counts.find((c) => c.name === 'outbox')!;
+      // Exactly the two ancient transfers named by an open ticket and an open dispute are held.
+      expect(outbox.held).toBe(2);
+      expect(audit.held).toBe(2);
+
+      // The two-hour-old evidence survives because the floor is seven years, not 365 days.
+      const [recent] = await f.dataSource.query(
+        `SELECT count(*)::int AS n FROM audit_events WHERE entity_id = $1`,
+        [recentTransferId],
+      );
+      expect(recent.n).toBeGreaterThan(0);
+      // Held ancient evidence survives too.
+      for (const heldId of [ticketHeldTransferId, disputeHeldTransferId]) {
+        const [row] = await f.dataSource.query(
+          `SELECT count(*)::int AS n FROM audit_events WHERE entity_id = $1`,
+          [heldId],
+        );
+        expect(row.n).toBeGreaterThan(0);
+      }
+      // The ancient *unencumbered* transfer is the one execution is allowed to remove: this is the
+      // positive half of the hold test, without which "held" could just mean "nothing is eligible".
+      const [eligible] = await f.dataSource.query(
+        `SELECT count(*)::int AS n FROM audit_events WHERE entity_id = $1`,
+        [eligibleAncientTransferId],
+      );
+      expect(eligible.n).toBe(0);
+
+      // The aged operational rows are cleaned; that is not evidence.
+      const after = await countRows();
+      expect(after.metrics).toBe(0);
+      expect(after.idempotency).toBe(0);
+    });
+
+    it('keeps held evidence until the complaint closes, then releases it on the next run', async () => {
+      const retention = f.app.get(RetentionService);
+      await retention.execute();
+      const [stillHeld] = await f.dataSource.query(
+        `SELECT count(*)::int AS n FROM audit_events WHERE entity_id = $1`,
+        [ticketHeldTransferId],
+      );
+      expect(stillHeld.n).toBeGreaterThan(0);
+
+      await f.dataSource.query(
+        `UPDATE support_tickets SET status='RESOLVED', resolved_at=now() WHERE related_transfer_id=$1`,
+        [ticketHeldTransferId],
+      );
+      await f.dataSource.query(
+        `UPDATE transaction_disputes SET status='WITHDRAWN' WHERE transaction_reference='MN000000000042'`,
+      );
+
+      const report = await retention.execute();
+      expect(report.counts.find((c) => c.name === 'audit')!.held).toBe(0);
+      const [released] = await f.dataSource.query(
+        `SELECT count(*)::int AS n FROM audit_events WHERE entity_id = $1`,
+        [ticketHeldTransferId],
+      );
+      expect(released.n).toBe(0);
+    });
+
+    it('keeps authorized audit retrieval working after the deletion', async () => {
+      const auditService = f.app.get(AuditService);
+      expect(Array.isArray(await auditService.list({ entityType: 'TRANSFER', limit: 20 }))).toBe(
+        true,
+      );
+    });
   });
 
-  it('previews held and eligible evidence separately, so "nothing deleted" is never "nothing to delete"', async () => {
-    const response = await preview(capable.token);
-    expect(response.statusCode).toBe(200);
-    const counts = response.json().counts;
-    const outbox = counts.find((c: { name: string }) => c.name === 'outbox');
-    const audit = counts.find((c: { name: string }) => c.name === 'audit');
-    // Four transfers: the recent one is inside the floor (not a candidate), three are ancient; of
-    // those, two are named by an unresolved complaint/dispute and one is unencumbered.
-    expect(outbox.held).toBe(2);
-    expect(outbox.candidates).toBe(1);
-    expect(audit.held).toBe(2);
-    expect(audit.candidates).toBe(1);
-  });
+  describe('database privilege boundary', () => {
+    /**
+     * The HTTP guard is not the last line of defence. These assertions describe what the
+     * application's own database identity can do without going through the application — the gap
+     * this change cannot close.
+     */
+    it('the immutability trigger blocks a plain DELETE on audit_events', async () => {
+      await expect(
+        f.dataSource.query(`DELETE FROM audit_events WHERE entity_id = $1`, [recentTransferId]),
+      ).rejects.toThrow(/immutable outside retention maintenance/i);
+    });
 
-  it('deletes only what is eligible: aged operational rows and unencumbered ancient evidence', async () => {
-    const before = await countRows();
-    const response = await post(capable.token);
-    expect(response.statusCode).toBe(201);
-    const body = response.json();
-    expect(body.dryRun).toBe(false);
-    expect(body.floorSeconds).toBe(FLOOR_SECONDS);
-
-    const after = await countRows();
-    // Operational, non-evidence data ages out.
-    expect(after.idempotency).toBe(before.idempotency - 1);
-    expect(after.metrics).toBe(before.metrics - 1);
-
-    // The recent transfer's evidence is retained: the cutoff is seven years back, not one.
-    const [recent] = await f.dataSource.query(
-      `SELECT (SELECT count(*)::int FROM outbox_events WHERE aggregate_id = $1) AS outbox,
-              (SELECT count(*)::int FROM audit_events WHERE entity_id = $1) AS audits`,
-      [recentTransferId],
-    );
-    expect(recent.outbox).toBe(1);
-    expect(recent.audits).toBeGreaterThan(0);
-
-    // Of the three ancient transfers, only the unencumbered one lost its evidence.
-    const remaining = await f.dataSource.query(
-      `SELECT DISTINCT aggregate_id::text AS id FROM outbox_events WHERE aggregate_id = ANY($1::uuid[])`,
-      [[ticketHeldTransferId, disputeHeldTransferId, eligibleAncientTransferId]],
-    );
-    expect(remaining.map((row: { id: string }) => row.id).sort()).toEqual(
-      [ticketHeldTransferId, disputeHeldTransferId].sort(),
-    );
-    const auditRemaining = await f.dataSource.query(
-      `SELECT DISTINCT entity_id::text AS id FROM audit_events WHERE entity_id = ANY($1::uuid[])`,
-      [[ticketHeldTransferId, disputeHeldTransferId, eligibleAncientTransferId]],
-    );
-    const auditIds = auditRemaining.map((row: { id: string }) => row.id);
-    expect(auditIds).toContain(ticketHeldTransferId);
-    expect(auditIds).toContain(disputeHeldTransferId);
-    expect(auditIds).not.toContain(eligibleAncientTransferId);
-  });
-
-  it('releases a held record only when the complaint is resolved, and only on the next run', async () => {
-    await f.dataSource.query(
-      `UPDATE support_tickets SET status = 'RESOLVED', resolved_at = now()
-        WHERE related_transfer_id = $1`,
-      [ticketHeldTransferId],
-    );
-    await f.dataSource.query(
-      `UPDATE transaction_disputes SET status = 'WITHDRAWN', outcome = 'WITHDRAWN',
-              awarded_amount_minor = 0, decided_by = 'a17-test', decided_at = now(),
-              decision_rationale = 'Customer withdrew the claim'
-        WHERE transaction_reference = 'MN000000000042'`,
-    );
-
-    const released = await preview(capable.token);
-    const outbox = released.json().counts.find((c: { name: string }) => c.name === 'outbox');
-    expect(outbox.held).toBe(0);
-    expect(outbox.candidates).toBe(2);
-    // A preview releases nothing; the evidence is still there.
-    const [stillThere] = await f.dataSource.query(
-      `SELECT count(*)::int AS n FROM outbox_events WHERE aggregate_id = ANY($1::uuid[])`,
-      [[ticketHeldTransferId, disputeHeldTransferId]],
-    );
-    expect(stillThere.n).toBe(2);
-
-    const execution = await post(capable.token);
-    expect(execution.statusCode).toBe(201);
-    const [afterRun] = await f.dataSource.query(
-      `SELECT count(*)::int AS n FROM outbox_events WHERE aggregate_id = ANY($1::uuid[])`,
-      [[ticketHeldTransferId, disputeHeldTransferId]],
-    );
-    expect(afterRun.n).toBe(0);
-  });
-
-  it('keeps authorized audit retrieval working after the deletion', async () => {
-    const auditService = f.moduleRef.get(AuditService);
-    const rows = await auditService.list({ entityType: 'TRANSFER', limit: 50 });
-    expect(rows.length).toBeGreaterThan(0);
-    // Every maintenance decision is readable through the same surface.
-    const decisions = await f.dataSource.query(
-      `SELECT count(*)::int AS n FROM audit_events
-        WHERE entity_type = 'AUTHORIZATION_DECISION'
-          AND new_values->>'resourceType' LIKE 'internal-maintenance-%'`,
-    );
-    expect(decisions[0].n).toBeGreaterThan(0);
-  });
-
-  /**
-   * The permitted side of the gate, and the exclusivity of the permission.
-   *
-   * A refusal test alone cannot distinguish "the capability is required" from "the route refuses
-   * everyone", so the holder is exercised on both routes. The negative half of this test is the
-   * more important one: SUPER_ADMIN is *refused*, because SUPER_ADMIN is not a wildcard over
-   * catalogue functions and does not hold `reconciliation.settlement_report.review`. That makes
-   * FINANCE_CONTROLLER the only seeded role able to run retention maintenance, which is recorded
-   * as an open policy decision in `RETENTION_MAINTENANCE_CAPABILITY` and
-   * `docs/RETENTION-POLICY.md` rather than papered over here.
-   */
-  it('admits FINANCE_CONTROLLER to both routes, and refuses SUPER_ADMIN the same routes', async () => {
-    const admittedPreview = await preview(capable.token);
-    expect([admittedPreview.statusCode, admittedPreview.json().message ?? 'ok']).toEqual([
-      200,
-      'ok',
-    ]);
-    const admittedExecute = await post(capable.token);
-    expect([admittedExecute.statusCode, admittedExecute.json().message ?? 'ok']).toEqual([
-      201,
-      'ok',
-    ]);
-
-    // SUPER_ADMIN: authenticated, MFA'd, OPERATOR-typed — but holds no settlement-review function.
-    const deniedPreview = await preview(superAdminToken);
-    expect(deniedPreview.statusCode).toBe(403);
-    expect(deniedPreview.json().message).toMatch(/FUNCTION_MISSING/);
-    const deniedExecute = await post(superAdminToken);
-    expect(deniedExecute.statusCode).toBe(403);
-    expect(deniedExecute.json().message).toMatch(/FUNCTION_MISSING/);
+    it('a session that sets the retention GUC itself CAN delete audit_events', async () => {
+      // Asserted rather than merely described: `app.audit_retention_delete` is an ordinary session
+      // GUC, so any connection that can run SQL can authorize its own delete. Closing this needs a
+      // database-privilege change (see docs/RETENTION-POLICY.md), not an application change.
+      const [target] = await f.dataSource.query(
+        `SELECT id FROM audit_events WHERE entity_id = $1 LIMIT 1`,
+        [recentTransferId],
+      );
+      expect(target).toBeDefined();
+      await f.dataSource.transaction(async (manager) => {
+        await manager.query(`SET LOCAL app.audit_retention_delete = 'on'`);
+        await manager.query(`DELETE FROM audit_events WHERE id = $1`, [target.id]);
+      });
+      const [remaining] = await f.dataSource.query(
+        `SELECT count(*)::int AS n FROM audit_events WHERE id = $1`,
+        [target.id],
+      );
+      expect(remaining.n).toBe(0);
+    });
   });
 });

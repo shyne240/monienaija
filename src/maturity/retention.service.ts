@@ -32,52 +32,43 @@ export const EVIDENCE_RETENTION_FLOOR_SECONDS = 220_752_000; // 7 years (365.25 
 const EVIDENCE_POLICIES: ReadonlySet<RetentionPolicy['name']> = new Set(['audit', 'outbox']);
 
 /**
- * ARENA 12 — the capability that authorizes retention maintenance, in one place.
+ * ARENA 12 — retention authority: what is withdrawn, what remains, and why.
  *
- * ## There is no designated maintenance function
+ * ## Execution authority is withdrawn
  *
- * The authorization catalogue (`src/authorization-catalogue/authorization-catalogue.seed.ts`,
- * sourced from `docs/V1/V1-ADMIN-ROLE-AND-PERMISSION-SPEC-01.md` §7) has no function covering
- * retention, deletion, disposal or data lifecycle. The closest identifiers are:
+ * An earlier revision of this work gated `POST /internal/maintenance/execute` on
+ * `reconciliation.settlement_report.review`. That was a **borrowed** authority: the capability is
+ * described in the catalogue as "independently approve or reject non-posting settlement-report
+ * reconciliation proposals". Approving evidence about settlements is not authority to destroy
+ * evidence, and no approved policy decision ever said it was. Borrowing it meant a reviewer
+ * function silently carried deletion authority, which is exactly the kind of quiet widening least
+ * privilege exists to prevent.
  *
- *   - `reconciliation.settlement_report.review` — "Independently approve or reject non-posting
- *     settlement-report reconciliation proposals". Its documented scope is approving *evidence
- *     about settlements*, not authorizing the destruction of evidence.
- *   - `treasury.manage_settlement` — OUT_OF_V1_SCOPE, not assignable.
- *   - `audit.search` / `audit.export` — read/export of audit records; export is FUTURE.
- *   - `diagnostics.view` — read-only operational diagnostics.
+ * The borrow is therefore withdrawn. `MaturityController.maintenanceExecute` now refuses every
+ * caller with `503 Service Unavailable` — FINANCE_CONTROLLER, SUPER_ADMIN, anyone — and does not
+ * call this service. Deletion is disabled through the application until two things exist:
  *
- * ## The decision this constant records — NOT YET APPROVED
+ *   1. a **designated** retention authority (a catalogue function written for retention
+ *      disposition, with the maker/checker shape the disposition of regulated records deserves),
+ *      and
+ *   2. an **approved archive-and-retrieval process**, because disposing of the only copy of
+ *      evidence before an approved archive exists would satisfy a retention window while breaking
+ *      the availability the same regulation requires.
  *
- * Because the alternative is an unauthenticated destructive route (the pre-fix behaviour: any
- * workforce session could delete audit evidence), maintenance is gated on
- * `reconciliation.settlement_report.review` as the nearest held-by-finance checker capability,
- * pending an explicit policy decision. **This is an interim assignment, not an approved one.**
+ * `RetentionService.execute()` is retained below as the implementation those two approvals would
+ * switch on. It is unreachable from HTTP and nothing in the application calls it. It is not dead
+ * code by accident; it is the reviewed behaviour waiting on a decision.
  *
- * Assigning it is defensible only in the narrow sense that both the role and the object are the
- * same (a finance checker acting on settlement evidence). It is *not*
- * approved because:
+ * ## Preview authority is read-only and narrower
  *
- *   1. The function's catalogue description does not mention deletion, so a reviewer reading the
- *      catalogue would not learn that holding it also permits destroying audit history.
- *   2. It grants a capability of strictly wider blast radius than the function describes, which
- *      violates least privilege as written.
- *
- * The consequence is worth stating plainly, because it inverts the intuition: today **exactly one
- * seeded role — FINANCE_CONTROLLER — can run retention maintenance.** SUPER_ADMIN cannot, because
- * SUPER_ADMIN is not a wildcard over catalogue functions. So automated retention is currently
- * unschedulable by a machine identity, and a deployment that holds no FINANCE_CONTROLLER cannot
- * delete expired operational rows at all. That is a safe failure (retention backs up, evidence is
- * kept) but it is an operational gap the policy decision must resolve, not just an authorization
- * nitpick.
- *
- * The open decision, recorded for the reviewer rather than resolved by code: either (a) add a
- * designated `maintenance.retention.execute` function to the catalogue with FINANCE_CONTROLLER
- * as checker with a separate breaker role under dual control, or (b) formally ratify that settlement
- * review subsumes retention disposition. Until one is chosen, this constant is the single point
- * that changes, and `docs/RETENTION-POLICY.md` records the same open decision.
+ * Preview stays available, because an operator needs to see what a future approved deletion *would*
+ * do. It is gated on `diagnostics.view` — a READ-sensitivity catalogue function — rather than on
+ * the borrowed settlement-review function. That is a real reduction in authority for preview:
+ * FINANCE_CONTROLLER does not hold `diagnostics.view` and can no longer preview, while
+ * FINANCE_AUDITOR, OPERATIONS and SUPER_ADMIN can. Preview mutates nothing: it computes counts in
+ * a read-only transaction and returns a report.
  */
-export const RETENTION_MAINTENANCE_CAPABILITY = 'reconciliation.settlement_report.review';
+export const RETENTION_PREVIEW_CAPABILITY = 'diagnostics.view';
 
 /**
  * Rows tied to an unresolved complaint or dispute are never deleted, however old they are.

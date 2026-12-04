@@ -1,10 +1,10 @@
-import { Controller, Get, Post, Req } from '@nestjs/common';
+import { Controller, Get, Post, Req, ServiceUnavailableException } from '@nestjs/common';
 
 import { AuthorizationService } from '../authorization/authorization.service';
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
 import { MaturityService } from './maturity.service';
 import { OperationalReportService } from './operational-report.service';
-import { RETENTION_MAINTENANCE_CAPABILITY } from './retention.service';
+import { RETENTION_PREVIEW_CAPABILITY } from './retention.service';
 
 interface AuthenticatedRequest {
   headers?: Record<string, string | string[] | undefined>;
@@ -24,13 +24,19 @@ interface AuthenticatedRequest {
  * (RuntimeAccessGuard only enforces `requiredFunctions`/`requiredRoles`/`requiredScopes` that a
  * policy *declares*, and the generic branch is exactly the one documented as unconstrained).
  *
- * Both routes now require `reconciliation.settlement_report.review` — the catalogue's
- * evidence-governance capability — held by FINANCE_CONTROLLER (APPROVE), and by no other seeded
- * role, including SUPER_ADMIN (which is not a superuser for catalogue functions; verified by
- * `test/retention-maintenance.route-policy.spec.ts` against the seed) — and
- * refuse SUPPORT and AGENT/CUSTOMER/AGGREGATOR principals outright. The capability, not the role
- * name, is the gate, so a future role granted that function inherits the ability to review what
- * maintenance would delete without a code change.
+ * An earlier revision then gated both routes on `reconciliation.settlement_report.review`. That
+ * grant has been WITHDRAWN. It was a borrowed authority — the catalogue describes that function as
+ * approving settlement-report reconciliation proposals, not as authority to destroy evidence — and
+ * only FINANCE_CONTROLLER ever held it, so it also made retention unschedulable by a machine
+ * identity. The current posture is:
+ *
+ *   - `POST maintenance/execute` is DISABLED. It refuses every caller with 503 and never invokes
+ *     `RetentionService.execute()`. Execution returns only after a *designated* retention authority
+ *     and an approved archive-and-retrieval process both exist.
+ *   - `GET maintenance/preview` is available and gated on `diagnostics.view`, a READ-sensitivity
+ *     capability. It is read-only.
+ *
+ * Both remain registered explicitly in `RoutePolicyRegistry` ahead of the `/internal/` catch-all.
  *
  * The reads (`health-dashboard`, `acceptance`, `reports/*`) are unchanged: they are non-mutating
  * projections that other suites already exercise through a plain workforce session, and widening
@@ -60,10 +66,32 @@ export class MaturityController {
     return this.maturityService.previewRetention();
   }
 
+  /**
+   * ARENA 12 — destructive maintenance is DISABLED through the application.
+   *
+   * This route used to run the deletion behind the settlement-report review capability. That
+   * capability was borrowed (the catalogue has no retention authority — see
+   * `RETENTION_MAINTENANCE_CAPABILITY`), and borrowing it meant a reviewer-approval function
+   * silently carried authority to destroy audit evidence. The interim grant is now withdrawn, and
+   * the route refuses **every** caller — including a FINANCE_CONTROLLER, including SUPER_ADMIN —
+   * until an approved retention authority exists and an approved archive-and-retrieval process
+   * exists behind it.
+   *
+   * The refusal is deliberate dead-code-with-a-test rather than `@Post` deletion: removing the
+   * route makes the refusal invisible, while keeping it means the exact reason is auditable, an
+   * unauthenticated caller still gets 401 rather than 404, and re-enabling it is a visible,
+   * reviewed change to one place. Deletion cannot be reached from HTTP by any principal.
+   *
+   * Note what this does and does not buy: it removes the *application* path to deletion. A
+   * database role that can set `app.audit_retention_delete` can still delete rows directly; that
+   * privilege gap is reported separately and is not something an HTTP guard can close.
+   */
   @Post('maintenance/execute')
-  async maintenanceExecute(@Req() req: AuthenticatedRequest) {
-    await this.requireRetentionAuthority(req, 'internal-maintenance-execute');
-    return this.maturityService.executeRetention();
+  maintenanceExecute(): never {
+    throw new ServiceUnavailableException(
+      'Retention maintenance execution is disabled: no approved retention authority and no ' +
+        'approved archive-and-retrieval process. Preview remains available.',
+    );
   }
 
   @Get('reports/daily')
@@ -122,7 +150,7 @@ export class MaturityController {
   ): Promise<string> {
     return this.auth.requireFunction(
       req.authorizationPrincipal,
-      RETENTION_MAINTENANCE_CAPABILITY,
+      RETENTION_PREVIEW_CAPABILITY,
       resourceType,
       ['OPERATOR', 'SERVICE', 'PRIVILEGED'],
     );

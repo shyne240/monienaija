@@ -116,55 +116,97 @@ The floor keeps rows in the primary database for seven years. It is **not** an a
 
 ## Access
 
-Both maintenance routes are catalogue-gated in `RoutePolicyRegistry` and re-checked in
-`MaturityController` with `AuthorizationService.requireFunction()`. SUPPORT, AGENT, CUSTOMER and
-AGGREGATOR principals are refused, and a read-only auditor is refused by the guard's read-only
-boundary. Every call records an `AUTHORIZATION_DECISION` audit row, including denials.
+### Destructive maintenance is DISABLED
 
-### OPEN POLICY DECISION — no designated maintenance function exists
+`POST /api/v1/internal/maintenance/execute` refuses **every** caller and returns
+`503 Service Unavailable`:
 
-The authorization catalogue (`V1-ADMIN-ROLE-AND-PERMISSION-SPEC-01.md` §7) has **no function that
-covers retention, deletion, purge or disposal**. Nothing in the catalogue was written to authorize
-destroying audit evidence.
+> Retention maintenance execution is disabled: no approved retention authority and no approved
+> archive-and-retrieval process. Preview remains available.
 
-As an interim measure the routes require `reconciliation.settlement_report.review`. **Only
-FINANCE_CONTROLLER holds it.** SUPER*ADMIN does not, because SUPER_ADMIN is not a wildcard over
-catalogue functions — verified against the seed and asserted in
-`test/retention-maintenance.route-policy.spec.ts` and the A17 integration suite. That function is
-described in the catalogue as *"independently approve or reject non-posting settlement-report
-reconciliation proposals"\_ — approving evidence about settlements, **not** authorizing the
-destruction of evidence. Assigning it is defensible only in the narrow sense that the role and the
-object coincide (a finance checker acting on settlement
-evidence). It is **not an approved assignment**, and it is recorded here as an open decision because:
+Two independent barriers enforce this. The route policy in `RoutePolicyRegistry` declares an empty
+`allowedPrincipalTypes`, so `evaluate()` denies every principal with `PRINCIPAL_TYPE_DENIED`; and
+`MaturityController.maintenanceExecute` throws before touching the service. Removing either barrier
+alone still blocks execution — verified by test.
 
-1. A reviewer reading the catalogue would not learn that holding this function also permits
-   deleting audit history.
-2. It grants a blast radius strictly wider than the function describes, contravening least
-   privilege as written.
+**Why the authority was withdrawn.** An earlier revision gated execution on
+`reconciliation.settlement_report.review`. That was a borrowed authority: the catalogue describes the
+function as _"independently approve or reject non-posting settlement-report reconciliation proposals"_
+— approving evidence about settlements, **not** authority to destroy it. No approved decision ever
+said otherwise. Borrowing it meant a reviewer function silently carried deletion power, which is the
+quiet widening least privilege exists to prevent.
 
-The operational consequence is easy to miss: because only FINANCE_CONTROLLER holds the function,
-**automated retention is currently unschedulable by a machine identity**, and a deployment with no
-FINANCE_CONTROLLER cannot delete expired operational rows at all. That is a safe failure — retention
-backs up and evidence is kept — but it is a real gap, not a cosmetic authorization detail, and it is
-one reason this is an open decision rather than a settled one.
+The authorization catalogue (`V1-ADMIN-ROLE-AND-PERMISSION-SPEC-01.md` §7) has **no function covering
+retention, deletion, purge or disposal**. Execution stays disabled until two things exist:
 
-**This needs a named decision before production activation.** The options:
+1. a **designated** retention authority — a catalogue function written for retention disposition,
+   with a maker/checker shape appropriate to disposing of regulated records; and
+2. an **approved archive-and-retrieval process** — because destroying the only copy before an
+   approved archive exists would satisfy a retention window while breaking the availability the same
+   regulation requires.
 
-| Option                           | Shape                                                                                                                                  | Consequence                                                                                   |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| A. Designated low-level function | Add `maintenance.retention.execute` to the catalogue: FINANCE_CONTROLLER initiates, an independent checker approves under dual control | Correct least-privilege shape; adds a governed-action approval flow and a catalogue migration |
-| B. Ratify settlement review      | Formally record that settlement-report review subsumes retention disposition                                                           | No code change; must be accepted in writing by Finance and Security/Privacy                   |
-| C. Restrict to break-glass       | Require SUPER_ADMIN plus a recorded incident reference per run                                                                         | Narrowest, highest friction; leaves routine retention unschedulable                           |
+### Preview is available, read-only, and narrower
 
-The implementation isolates the choice: `RETENTION_MAINTENANCE_CAPABILITY` in
-`src/maturity/retention.service.ts` is the single constant the controller gate reads, and
-`test/retention-maintenance.route-policy.spec.ts` asserts the registry policy declares the same
-value. Option A changes that constant plus adds the governed action; options B and C change it alone.
+`GET /api/v1/internal/maintenance/preview` remains available, gated on `diagnostics.view` — a
+READ-sensitivity catalogue function. Preview computes counts in a read-only transaction and mutates
+nothing. It admits SUPER_ADMIN, FINANCE_AUDITOR and OPERATIONS; it refuses SUPPORT, AGENT, CUSTOMER,
+AGGREGATOR and unauthenticated callers. Every call records an `AUTHORIZATION_DECISION` audit row,
+including denials.
 
-Pending outbox events are never removed by retention cleanup. Audit deletion is allowed only through the controlled maintenance transaction and remains blocked for ordinary updates/deletes.
+Note the deliberate consequence: **FINANCE_CONTROLLER can no longer preview**, because it does not
+hold `diagnostics.view`. That is a real reduction in authority for preview, and it follows from no
+longer borrowing the settlement-reviewer function.
 
-Use preview first (a workforce bearer token holding
-`reconciliation.settlement_report.review` is required):
+The report exposes only the four retention datasets (`audit`, `outbox`, `idempotency`, `metrics`) and
+only counts — no regulated table name and no row content. Asserted in the A17 integration suite.
+
+### OPEN POLICY DECISION — which retention authority to build
+
+| Option                           | Shape                                                                                                                           | Consequence                                                                                   |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| A. Designated low-level function | Add `maintenance.retention.execute` to the catalogue: an operator initiates, an independent checker approves under dual control | Correct least-privilege shape; adds a governed-action approval flow and a catalogue migration |
+| B. Ratify settlement review      | Formally record that settlement-report review subsumes retention disposition                                                    | Must be accepted in writing by Finance and Security/Privacy; reopens the borrowed authority   |
+| C. Break-glass only              | Require a capability holder plus a recorded incident reference per run                                                          | Narrowest; leaves routine retention unschedulable and evidence accumulating                   |
+
+Until one is chosen, retention does not run. Expired operational rows and aged evidence accumulate;
+that is a safe failure (nothing is lost) but it grows the database and its backups.
+
+## Database privilege gap (OPEN — not closable from the application)
+
+The HTTP guard is **not** the last line of defence, and this change does not close the gap below.
+
+What is verified on disposable PostgreSQL against a **non-superuser** role holding exactly the
+privileges `infra/postgres/init/01-runtime-privileges.sh` grants:
+
+| Attempt                                                                 | Result                                  |
+| ----------------------------------------------------------------------- | --------------------------------------- |
+| `UPDATE audit_events`                                                   | **blocked** by the immutability trigger |
+| plain `DELETE FROM audit_events`                                        | **blocked** by the immutability trigger |
+| `TRUNCATE audit_events`                                                 | **blocked** (privilege not granted)     |
+| `ALTER TABLE … DISABLE TRIGGER`                                         | **blocked** (must be table owner)       |
+| `SET LOCAL app.audit_retention_delete='on'; DELETE FROM audit_events …` | **ALLOWED**                             |
+
+The trigger's only exemption is that session GUC, and nothing restricts who may set it. Any
+connection that can run SQL — the runtime role included — can authorize its own delete and remove
+audit evidence without passing through the application at all. The same is true a fortiori for a
+superuser, which can additionally disable the trigger outright.
+
+This is a **database-privilege** problem, not an application-authorization problem, and fixing it
+needs one of:
+
+1. **Revoke `DELETE` on `audit_events` from the runtime role** and delete only from a dedicated
+   maintenance role used solely by the (currently nonexistent) approved maintenance path.
+2. **Replace the GUC with a granting mechanism the runtime role cannot self-issue** — for example a
+   `SECURITY DEFINER` function owned by an authority role that performs the delete and checks its
+   own precondition, with `EXECUTE` granted to nobody by default.
+3. **Row-level or event-trigger attestation** that records each retention delete in a table the
+   runtime role cannot write.
+
+Until one exists, the honest statement is: _the application cannot delete audit evidence; the
+database role it connects as still can._
+
+Preview is available (a workforce bearer token holding `diagnostics.view` is required).
+Execution is **not** available — it returns 503 for every caller:
 
 ```bash
 curl --fail-with-body -sS \
