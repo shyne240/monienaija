@@ -102,12 +102,24 @@ describe('proposed Nigeria mobile-money default migration (disposable PostgreSQL
       else process.env.NIGERIA_MMO_PROPOSED_DEFAULTS_SEED_ENABLED = previousFlag;
     }
 
-    const rows = await seededDb.query(
+    const rows = await seededDb.query<
+      Array<{
+        template_code: string;
+        version: number;
+        status: string;
+        jurisdiction: string;
+        currency: string;
+        definition: typeof NIGERIA_MOBILE_MONEY_TIER_DEFAULTS_V1;
+        created_by: string;
+      }>
+    >(
       `SELECT template_code,version,status,jurisdiction,currency,definition,created_by
          FROM nigeria_mobile_money_policy_templates`,
     );
+    const seededRow = rows[0];
+    if (!seededRow) throw new Error('Seeded reference template is missing');
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({
+    expect(seededRow).toMatchObject({
       template_code: NIGERIA_MOBILE_MONEY_TIER_DEFAULTS_V1.templateCode,
       version: 1,
       status: 'PROPOSED',
@@ -115,8 +127,8 @@ describe('proposed Nigeria mobile-money default migration (disposable PostgreSQL
       currency: 'NGN',
       created_by: 'nigeria-mmo-proposed-reference-v1',
     });
-    expect(rows[0].definition).toEqual(NIGERIA_MOBILE_MONEY_TIER_DEFAULTS_V1);
-    expect(rows[0].definition.tiers).toEqual([
+    expect(seededRow.definition).toEqual(NIGERIA_MOBILE_MONEY_TIER_DEFAULTS_V1);
+    expect(seededRow.definition.tiers).toEqual([
       expect.objectContaining({
         tier: 'LEVEL_1',
         dailyCumulativeOutflowMinor: '5000000',
@@ -137,19 +149,27 @@ describe('proposed Nigeria mobile-money default migration (disposable PostgreSQL
       }),
     ]);
     expect(
-      rows[0].definition.customerWalletDebitRoutes.map(
-        (route: { product: string }) => route.product,
-      ),
+      seededRow.definition.customerWalletDebitRoutes.map((route) => route.product),
     ).toEqual(['WALLET_TRANSFER', 'WALLET_TO_BANK', 'WALLET_TO_CASH']);
 
-    const catalogueRows = await seededDb.query(
+    const catalogueRows = await seededDb.query<
+      Array<{
+        profiles: string | null;
+        rules: string | null;
+        assignments: string | null;
+        approved_policies: string | null;
+        policy_proposals: string | null;
+      }>
+    >(
       `SELECT to_regclass('public.limit_profiles') AS profiles,
               to_regclass('public.limit_rules') AS rules,
               to_regclass('public.limit_assignments') AS assignments,
               to_regclass('public.institution_kyc_limit_policy_versions') AS approved_policies,
               to_regclass('public.institution_kyc_limit_policy_proposals') AS policy_proposals`,
     );
-    expect(catalogueRows[0]).toEqual({
+    const catalogueRow = catalogueRows[0];
+    if (!catalogueRow) throw new Error('Catalogue boundary check returned no row');
+    expect(catalogueRow).toEqual({
       profiles: null,
       rules: null,
       assignments: null,
@@ -177,9 +197,11 @@ describe('proposed Nigeria mobile-money default migration (disposable PostgreSQL
       else process.env.NIGERIA_MMO_PROPOSED_DEFAULTS_SEED_ENABLED = previousFlag;
     }
 
-    const rows = await unseededDb.query(
+    const rows = await unseededDb.query<Array<{ count: number }>>(
       `SELECT count(*)::int AS count FROM nigeria_mobile_money_policy_templates`,
     );
-    expect(rows[0].count).toBe(0);
+    const row = rows[0];
+    if (!row) throw new Error('Unseeded reference row count is unavailable');
+    expect(row.count).toBe(0);
   }, 120000);
 });

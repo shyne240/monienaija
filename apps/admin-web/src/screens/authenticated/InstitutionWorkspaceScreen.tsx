@@ -1159,6 +1159,7 @@ type EligibleLimitRule = {
 type EligibleLimitProfile = {
   code: string;
   name: string;
+  kind: 'CUSTOMER' | 'UNIVERSAL';
   rules: EligibleLimitRule[];
 };
 
@@ -1285,35 +1286,63 @@ async function loadEligibleLimitProfiles(
   if (!normalizedProduct || !/^[A-Z]{3}$/.test(normalizedCurrency) || effectiveAt === null)
     return [];
 
-  const [profileResponse, ruleResponse] = await Promise.all([
+  const [customerProfilesResponse, universalProfilesResponse, ruleResponse] = await Promise.all([
     ApiClient.get(
-      `/internal/limit-profiles?page=1&limit=${PROFILE_PAGE_SIZE}&status=ACTIVE&enabled=true&configurationStatus=CONFIGURED`,
+      `/internal/limit-profiles?page=1&limit=${PROFILE_PAGE_SIZE}&kind=CUSTOMER&status=ACTIVE&enabled=true&configurationStatus=CONFIGURED`,
+    ),
+    ApiClient.get(
+      `/internal/limit-profiles?page=1&limit=${PROFILE_PAGE_SIZE}&kind=UNIVERSAL&status=ACTIVE&enabled=true&configurationStatus=CONFIGURED`,
     ),
     ApiClient.get(
       `/internal/limit-rules?page=1&limit=${PROFILE_PAGE_SIZE}&product=${encodeURIComponent(normalizedProduct)}&currency=${encodeURIComponent(normalizedCurrency)}&isActive=true`,
     ),
   ]);
-  if (!validCatalogPage(profileResponse) || !validCatalogPage(ruleResponse))
+  if (
+    !validCatalogPage(customerProfilesResponse) ||
+    !validCatalogPage(universalProfilesResponse) ||
+    !validCatalogPage(ruleResponse)
+  )
     throw new Error('The configured limit-profile catalogue returned an invalid page.');
-  if (profileResponse.hasNextPage || ruleResponse.hasNextPage)
+  if (
+    customerProfilesResponse.hasNextPage ||
+    universalProfilesResponse.hasNextPage ||
+    ruleResponse.hasNextPage
+  )
     throw new Error(
       'The matching limit-profile catalogue exceeds 100 rows; contact an administrator.',
     );
 
-  const profiles = profileResponse.data.map((row): Omit<EligibleLimitProfile, 'rules'> => {
+  const profileRows = [
+    ...customerProfilesResponse.data.map((row) => ({ row, expectedKind: 'CUSTOMER' as const })),
+    ...universalProfilesResponse.data.map((row) => ({ row, expectedKind: 'UNIVERSAL' as const })),
+  ];
+  const profiles = profileRows.map(({ row, expectedKind }): Omit<EligibleLimitProfile, 'rules'> => {
+    if (!row || typeof row !== 'object')
+      throw new Error('The configured limit-profile catalogue contains an invalid profile.');
+    const profile = row as {
+      code?: unknown;
+      name?: unknown;
+      kind?: unknown;
+      status?: unknown;
+      enabled?: unknown;
+      configurationStatus?: unknown;
+    };
     if (
-      !row ||
-      typeof row !== 'object' ||
-      typeof (row as { code?: unknown }).code !== 'string' ||
-      !/^[A-Z0-9_]{3,80}$/.test((row as { code: string }).code) ||
-      typeof (row as { name?: unknown }).name !== 'string' ||
-      !(row as { name: string }).name.trim() ||
-      (row as { status?: unknown }).status !== 'ACTIVE' ||
-      (row as { enabled?: unknown }).enabled !== true ||
-      (row as { configurationStatus?: unknown }).configurationStatus !== 'CONFIGURED'
+      typeof profile.code !== 'string' ||
+      !/^[A-Z0-9_]{3,80}$/.test(profile.code) ||
+      typeof profile.name !== 'string' ||
+      !profile.name.trim() ||
+      profile.kind !== expectedKind ||
+      profile.status !== 'ACTIVE' ||
+      profile.enabled !== true ||
+      profile.configurationStatus !== 'CONFIGURED'
     )
       throw new Error('The configured limit-profile catalogue contains an invalid profile.');
-    return { code: (row as { code: string }).code, name: (row as { name: string }).name.trim() };
+    return {
+      code: profile.code,
+      name: profile.name.trim(),
+      kind: expectedKind,
+    };
   });
   const profilesByCode = new Map(profiles.map((profile) => [profile.code, profile]));
   const rulesByCode = new Map<string, EligibleLimitRule[]>();
@@ -1321,11 +1350,14 @@ async function loadEligibleLimitProfiles(
     if (!row || typeof row !== 'object')
       throw new Error('The configured limit-rule catalogue contains an invalid rule.');
     const rule = row as Partial<EligibleLimitRule>;
+    if (typeof rule.limitProfileCode !== 'string')
+      throw new Error('The configured limit-rule catalogue contains an invalid rule.');
+    // Rules for AGENT or SYSTEM profiles are expected in this shared product/currency listing;
+    // only CUSTOMER and UNIVERSAL profiles are candidates for a customer KYC-tier mapping.
+    if (!profilesByCode.has(rule.limitProfileCode)) continue;
     const ruleStart = safeDate(rule.effectiveFrom);
     const ruleEnd = rule.effectiveTo === null ? null : safeDate(rule.effectiveTo);
     if (
-      typeof rule.limitProfileCode !== 'string' ||
-      !profilesByCode.has(rule.limitProfileCode) ||
       rule.product !== normalizedProduct ||
       rule.currency !== normalizedCurrency ||
       typeof rule.dimension !== 'string' ||
@@ -1518,11 +1550,22 @@ const InstitutionKycLimitPolicyTab: React.FC<{
       const selectedProfiles = selectedProfileByTier;
       const selectedKey = `${selectedProduct}|${selectedCurrency}|<NULL>`;
       const mappings = [
-        ...currentMappings.filter(
-          (mapping) =>
-            `${mapping.product}|${mapping.currency}|${mapping.serviceClass ?? '<NULL>'}` !==
-            selectedKey,
-        ),
+        ...currentMappings
+          .filter(
+            (mapping) =>
+              `${mapping.product}|${mapping.currency}|${mapping.serviceClass ?? '<NULL>'}` !==
+              selectedKey,
+          )
+          // profileDigest is an output of the approved-policy API. Proposal input deliberately
+          // omits it so the service can recompute and bind every retained mapping at this interval.
+          .map((mapping) => ({
+            product: mapping.product,
+            currency: mapping.currency,
+            serviceClass: mapping.serviceClass,
+            tier: mapping.tier,
+            disposition: mapping.disposition,
+            profileCode: mapping.profileCode,
+          })),
         ...TIER_ORDER.map((tier) => ({
           product: selectedProduct,
           currency: selectedCurrency,

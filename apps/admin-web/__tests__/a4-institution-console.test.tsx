@@ -621,6 +621,15 @@ describe('ARENA 4 institutional console — workspace', () => {
       profileCode: `TIER_${index + 1}_STANDARD`,
       profileDigest: `digest-${index + 1}`,
     }));
+    const retainedMapping = {
+      product: 'WALLET_TO_BANK',
+      currency: 'NGN',
+      serviceClass: null,
+      tier: 'LEVEL_1' as const,
+      disposition: 'PROFILE' as const,
+      profileCode: 'BANK_TIER_1_STANDARD',
+      profileDigest: 'digest-bank-tier-1',
+    };
     const mobileMoneyDefaultsPath =
       `/internal/institutions/${INSTITUTION_ID}/kyc-tier-limit-policy/` +
       'proposed-nigeria-mobile-money-defaults';
@@ -628,6 +637,7 @@ describe('ARENA 4 institutional console — workspace', () => {
     const configuredProfiles = [1, 2, 3].map((tier) => ({
       code: `TIER_${tier}_STANDARD`,
       name: `Tier ${tier} standard`,
+      kind: 'CUSTOMER',
       status: 'ACTIVE',
       enabled: true,
       configurationStatus: 'CONFIGURED',
@@ -680,7 +690,7 @@ describe('ARENA 4 institutional console — workspace', () => {
       },
     ]);
     mockRoutes({
-      '/internal/limit-profiles?page=1&limit=100&status=ACTIVE&enabled=true&configurationStatus=CONFIGURED':
+      '/internal/limit-profiles?page=1&limit=100&kind=CUSTOMER&status=ACTIVE&enabled=true&configurationStatus=CONFIGURED':
         {
           data: configuredProfiles,
           page: 1,
@@ -689,6 +699,14 @@ describe('ARENA 4 institutional console — workspace', () => {
           totalPages: 1,
           hasNextPage: false,
         },
+      '/internal/limit-profiles?page=1&limit=100&kind=UNIVERSAL&status=ACTIVE&enabled=true&configurationStatus=CONFIGURED': {
+        data: [],
+        page: 1,
+        limit: 100,
+        total: 0,
+        totalPages: 0,
+        hasNextPage: false,
+      },
       '/internal/limit-rules?page=1&limit=100&product=WALLET_TRANSFER&currency=NGN&isActive=true': {
         data: matchingRules,
         page: 1,
@@ -846,7 +864,7 @@ describe('ARENA 4 institutional console — workspace', () => {
               enabled: true,
               effectiveFrom: '2026-01-01T00:00:00.000Z',
               effectiveUntil: null,
-              mappings: tierMappings,
+              mappings: [...tierMappings, retainedMapping],
             },
             approved_at: '2026-01-01T00:00:00.000Z',
             maker_id: 'issuer:maker-0',
@@ -941,6 +959,22 @@ describe('ARENA 4 institutional console — workspace', () => {
         }),
       ),
     );
+    const proposalPost = (ApiClient.post as jest.Mock).mock.calls.find(
+      ([path]) => path === `/internal/institutions/${INSTITUTION_ID}/kyc-tier-limit-policy/proposals`,
+    );
+    const submittedDefinition = proposalPost?.[1] as
+      | { definition?: { mappings?: Array<Record<string, unknown>> } }
+      | undefined;
+    const submittedMappings = submittedDefinition?.definition?.mappings ?? [];
+    expect(submittedMappings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          product: 'WALLET_TO_BANK',
+          profileCode: 'BANK_TIER_1_STANDARD',
+        }),
+      ]),
+    );
+    expect(submittedMappings.every((mapping) => !('profileDigest' in mapping))).toBe(true);
 
     await screen.findByText(/Policy proposal submitted\./);
     await waitFor(() => expect(screen.queryByText('Loading policy proposals…')).toBeNull());

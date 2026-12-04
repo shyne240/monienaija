@@ -8,7 +8,7 @@ const SETUP_ACTOR = 'arena14-nigeria-mmo-deployment-setup';
 type SetupProfile = { tier: string; code: string; name: string };
 
 async function counts(manager: EntityManager) {
-  const rows = (await manager.query(
+  const rows = await manager.query<Array<Record<string, number>>>(
     `SELECT
        (SELECT count(*)::int FROM limit_profiles) AS profiles,
        (SELECT count(*)::int FROM limit_rules) AS rules,
@@ -16,7 +16,7 @@ async function counts(manager: EntityManager) {
        (SELECT count(*)::int FROM institution_kyc_limit_policy_heads) AS policy_heads,
        (SELECT count(*)::int FROM institution_kyc_limit_policy_proposals) AS proposals,
        (SELECT count(*)::int FROM institution_kyc_limit_policy_versions) AS versions`,
-  )) as Array<Record<string, number>>;
+  );
   return rows[0];
 }
 
@@ -47,10 +47,12 @@ export async function seedNigeriaMobileMoneyDeploymentProfiles(
   }
   await assertIsolatedKycCluster(dataSource, cluster);
 
-  const templateRows = (await dataSource.query(
+  const templateRows = await dataSource.query<
+    Array<{ template_code: string; status: string; jurisdiction: string; currency: string }>
+  >(
     `SELECT template_code,status,jurisdiction,currency
        FROM nigeria_mobile_money_policy_templates ORDER BY template_code`,
-  )) as Array<{ template_code: string; status: string; jurisdiction: string; currency: string }>;
+  );
   if (
     templateRows.length !== 1 ||
     templateRows[0]?.template_code !== NIGERIA_MOBILE_MONEY_TIER_DEFAULTS_V1.templateCode ||

@@ -672,9 +672,12 @@ export class InstitutionKycLimitPolicyService {
       profile.deleted_at ||
       !profile.enabled ||
       profile.status !== 'ACTIVE' ||
-      profile.configuration_status !== 'CONFIGURED'
+      profile.configuration_status !== 'CONFIGURED' ||
+      !['CUSTOMER', 'UNIVERSAL'].includes(profile.kind)
     )
-      throw this.missing(`Limit profile ${profileCode} is not active and configured`);
+      throw this.missing(
+        `Limit profile ${profileCode} is not an active, configured customer-compatible profile`,
+      );
     const rules = await manager.query<
       Array<{
         id: string;
@@ -685,6 +688,7 @@ export class InstitutionKycLimitPolicyService {
         dimension: string;
         limit_value_minor: string | null;
         limit_value_count: number | null;
+        is_unlimited: boolean;
         effective_from: string;
         effective_to: string | null;
         is_active: boolean;
@@ -693,7 +697,7 @@ export class InstitutionKycLimitPolicyService {
       }>
     >(
       `SELECT id,product,direction,channel,currency,dimension,limit_value_minor::text AS limit_value_minor,
-              limit_value_count,effective_from::text AS effective_from,effective_to::text AS effective_to,
+              limit_value_count,is_unlimited,effective_from::text AS effective_from,effective_to::text AS effective_to,
               is_active,priority,deleted_at
          FROM limit_rules WHERE limit_profile_code=$1 AND upper(product)=upper($2) AND upper(currency)=upper($3)
          ORDER BY id`,
@@ -728,6 +732,7 @@ export class InstitutionKycLimitPolicyService {
         dimension: rule.dimension,
         limitValueMinor: rule.limit_value_minor,
         limitValueCount: rule.limit_value_count,
+        isUnlimited: rule.is_unlimited,
         effectiveFrom: rule.effective_from,
         effectiveTo: rule.effective_to,
         isActive: rule.is_active,

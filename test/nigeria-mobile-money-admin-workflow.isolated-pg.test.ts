@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID, pbkdf2Sync } from 'node:crypto';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { createRequire } from 'node:module';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createServer as createNetServer, type AddressInfo } from 'node:net';
@@ -11,6 +12,7 @@ import { DataSource } from 'typeorm';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 
 import { A2FinanceRoleAssignment } from '../src/authorization/workforce-authentication.entity';
+import { financeRoleAssignmentReference } from '../src/authorization/finance-role-administration.service';
 import { workforceConfiguration } from '../src/authorization/workforce-configuration';
 import { LocalAdminCredential } from '../src/local-admin-authentication/local-admin-credential.entity';
 import { assertIsolatedKycCluster, isolatedKycCluster } from './support/kyc-isolated-cluster';
@@ -36,19 +38,12 @@ const adminDb = new DataSource({
   logging: false,
 });
 
-const localRoleSeed = require('../scripts/local-dev-seed-11-roles.js') as {
+const requireFromTest = createRequire(__filename);
+const localRoleSeed = requireFromTest('../scripts/local-dev-seed-11-roles.js') as {
   emailFor(role: string): string;
   passwordFor(role: string): string;
   principalFor(email: string, config: ReturnType<typeof workforceConfiguration>): string;
 };
-const financeRoleAdministration =
-  require('../src/authorization/finance-role-administration.service') as {
-    financeRoleAssignmentReference(
-      principalId: string,
-      roleKey: string,
-      environment: string,
-    ): string;
-  };
 const VITE_CLI = path.join(ADMIN_WEB_ROOT, 'node_modules/vite/bin/vite.js');
 const NETWORK_GUARD = path.join(ROOT, 'test/support/mission-25c-network-guard.cjs');
 
@@ -230,7 +225,7 @@ async function createLocalWorkforceLogin(
   await assignments.save(
     assignments.create({
       id: randomUUID(),
-      assignmentReference: financeRoleAdministration.financeRoleAssignmentReference(
+      assignmentReference: financeRoleAssignmentReference(
         principalId,
         roleKey,
         workforce.environment,
@@ -397,17 +392,17 @@ async function startTestDeployment(seedProfiles: boolean): Promise<void> {
   databaseName = await createTestDatabase();
   process.env.DB_NAME = databaseName;
 
-  const { AppModule } = require('../src/app.module') as { AppModule: unknown };
-  const testingModule = await Test.createTestingModule({ imports: [AppModule as never] }).compile();
+  const { AppModule } = await import('../src/app.module');
+  const testingModule = await Test.createTestingModule({ imports: [AppModule] }).compile();
   moduleRef = testingModule;
   const applicationDataSource = testingModule.get<DataSource>(DataSource);
   dataSource = applicationDataSource;
   await assertIsolatedKycCluster(applicationDataSource, cluster);
   await applicationDataSource.runMigrations({ transaction: 'all' });
 
-  const templateRows = (await applicationDataSource.query(
-    `SELECT template_code,status FROM nigeria_mobile_money_policy_templates`,
-  )) as Array<{ template_code: string; status: string }>;
+  const templateRows = await applicationDataSource.query<
+    Array<{ template_code: string; status: string }>
+  >(`SELECT template_code,status FROM nigeria_mobile_money_policy_templates`);
   expect(templateRows).toEqual([
     {
       template_code: 'NG_MMO_CBN_2021_TIER_LIMITS_V1_PROPOSED',
@@ -467,7 +462,7 @@ async function resetForSeededDeployment(): Promise<void> {
 
 async function readAcceptanceCounts(): Promise<Record<string, number>> {
   if (!dataSource) throw new Error('Disposable deployment database is not initialized');
-  const rows = (await dataSource.query(
+  const rows = await dataSource.query<Array<Record<string, number>>>(
     `SELECT
        (SELECT count(*)::int FROM limit_profiles) AS profiles,
        (SELECT count(*)::int FROM limit_rules) AS rules,
@@ -476,7 +471,7 @@ async function readAcceptanceCounts(): Promise<Record<string, number>> {
        (SELECT count(*)::int FROM institution_kyc_limit_policy_proposals) AS proposals,
        (SELECT count(*)::int FROM institution_kyc_limit_policy_versions) AS versions,
        (SELECT count(*)::int FROM nigeria_mobile_money_policy_templates) AS reference_templates`,
-  )) as Array<Record<string, number>>;
+  );
   const row = rows[0];
   if (!row) throw new Error('Acceptance database counts are unavailable');
   return row;
@@ -732,7 +727,7 @@ describe('Arena 14 Admin Web reference-to-policy workflow (real browser + dispos
       ]),
     );
 
-    const finalCounts = (await dataSource.query(
+    const finalCounts = await dataSource.query<Array<Record<string, number>>>(
       `SELECT
          (SELECT count(*)::int FROM limit_profiles) AS profiles,
          (SELECT count(*)::int FROM limit_rules) AS rules,
@@ -741,7 +736,7 @@ describe('Arena 14 Admin Web reference-to-policy workflow (real browser + dispos
          (SELECT count(*)::int FROM institution_kyc_limit_policy_proposals) AS proposals,
          (SELECT count(*)::int FROM institution_kyc_limit_policy_versions) AS versions,
          (SELECT count(*)::int FROM nigeria_mobile_money_policy_templates) AS reference_templates`,
-    )) as Array<Record<string, number>>;
+    );
     expect(finalCounts[0]).toEqual({
       profiles: 0,
       rules: 0,
@@ -840,7 +835,7 @@ describe('Arena 14 Admin Web reference-to-policy workflow (real browser + dispos
         'Arena 14 disposable Nigeria deployment; proposed tier profiles reviewed, enforcement remains off.',
       );
     await preparerPage.waitForFunction(() => {
-      const profile = document.querySelector('#kyc-limit-l1') as HTMLSelectElement | null;
+      const profile = document.querySelector<HTMLSelectElement>('#kyc-limit-l1');
       return profile !== null && !profile.disabled;
     });
     for (const [index, profile] of deploymentProfiles.profiles.entries()) {
@@ -936,31 +931,33 @@ describe('Arena 14 Admin Web reference-to-policy workflow (real browser + dispos
       ),
     ).toHaveLength(0);
 
-    const openProposalRows = (await dataSource.query(
+    const openProposalRows = await dataSource.query<
+      Array<{
+        id: string;
+        request_id: string;
+        expected_version: number;
+        definition: {
+          schemaVersion: number;
+          enabled: boolean;
+          effectiveFrom: string;
+          effectiveUntil: string | null;
+          mappings: Array<Record<string, unknown>>;
+        };
+        state: string;
+        maker_id: string;
+        maker_session_id: string;
+        checker_id: string | null;
+        checker_session_id: string | null;
+        reason: string;
+        expires_at: Date;
+        decided_at: Date | null;
+      }>
+    >(
       `SELECT id,request_id,expected_version,definition,state,maker_id,maker_session_id,
               checker_id,checker_session_id,reason,expires_at,decided_at
          FROM institution_kyc_limit_policy_proposals WHERE institution_id=$1`,
       [institutionId],
-    )) as Array<{
-      id: string;
-      request_id: string;
-      expected_version: number;
-      definition: {
-        schemaVersion: number;
-        enabled: boolean;
-        effectiveFrom: string;
-        effectiveUntil: string | null;
-        mappings: Array<Record<string, unknown>>;
-      };
-      state: string;
-      maker_id: string;
-      maker_session_id: string;
-      checker_id: string | null;
-      checker_session_id: string | null;
-      reason: string;
-      expires_at: Date;
-      decided_at: Date | null;
-    }>;
+    );
     expect(openProposalRows).toHaveLength(1);
     const proposal = openProposalRows[0]!;
     expect(proposal.state).toBe('REQUESTED');
@@ -975,19 +972,21 @@ describe('Arena 14 Admin Web reference-to-policy workflow (real browser + dispos
       effectiveUntil,
     });
     expect(proposal.definition.mappings).toHaveLength(3);
-    expect(proposal.definition.mappings).toEqual(
-      deploymentProfiles.profiles.map((profile, index) =>
-        expect.objectContaining({
-          product: 'WALLET_TRANSFER',
-          currency: 'NGN',
-          serviceClass: null,
-          tier: `LEVEL_${index + 1}`,
-          disposition: 'PROFILE',
-          profileCode: profile.code,
-          profileDigest: expect.stringMatching(/^[a-f0-9]{64}$/),
-        }),
-      ),
-    );
+    for (const [index, profile] of deploymentProfiles.profiles.entries()) {
+      const mapping = proposal.definition.mappings[index];
+      if (!mapping) throw new Error(`Missing persisted mapping for ${profile.tier}`);
+      expect(mapping).toMatchObject({
+        product: 'WALLET_TRANSFER',
+        currency: 'NGN',
+        serviceClass: null,
+        tier: `LEVEL_${index + 1}`,
+        disposition: 'PROFILE',
+        profileCode: profile.code,
+      });
+      if (typeof mapping.profileDigest !== 'string')
+        throw new Error(`Missing bound profile digest for ${profile.tier}`);
+      expect(mapping.profileDigest).toMatch(/^[a-f0-9]{64}$/);
+    }
     const proposalId = proposal.id;
     await preparerPage.getByTestId(`kyc-policy-proposal-${proposalId}`).waitFor();
     await preparerPage.screenshot({
@@ -1059,12 +1058,12 @@ describe('Arena 14 Admin Web reference-to-policy workflow (real browser + dispos
       fullPage: true,
     });
 
-    const approvedProposalRows = (await dataSource.query(
+    const approvedProposalRows = await dataSource.query<Array<Record<string, unknown>>>(
       `SELECT id,institution_id,request_id,expected_version,definition,state,maker_id,maker_session_id,
               checker_id,checker_session_id,reason,expires_at,decided_at
          FROM institution_kyc_limit_policy_proposals WHERE institution_id=$1`,
       [institutionId],
-    )) as Array<Record<string, unknown>>;
+    );
     expect(approvedProposalRows).toHaveLength(1);
     const approvedProposal = approvedProposalRows[0]!;
     expect(approvedProposal.id).toBe(proposalId);
@@ -1074,16 +1073,18 @@ describe('Arena 14 Admin Web reference-to-policy workflow (real browser + dispos
     expect(approvedProposal.checker_id).toBe(controller.principalId);
     expect(approvedProposal.checker_session_id).toBe(controllerSession.sessionId);
 
-    const policyHeadRows = (await dataSource.query(
+    const policyHeadRows = await dataSource.query<
+      Array<{ version: number; last_proposal_id: string }>
+    >(
       `SELECT version,last_proposal_id FROM institution_kyc_limit_policy_heads WHERE institution_id=$1`,
       [institutionId],
-    )) as Array<{ version: number; last_proposal_id: string }>;
+    );
     expect(policyHeadRows).toEqual([{ version: 1, last_proposal_id: proposalId }]);
-    const versionRows = (await dataSource.query(
+    const versionRows = await dataSource.query<Array<Record<string, unknown>>>(
       `SELECT institution_id,version,proposal_id,definition,maker_id,checker_id,approved_at
          FROM institution_kyc_limit_policy_versions WHERE institution_id=$1`,
       [institutionId],
-    )) as Array<Record<string, unknown>>;
+    );
     expect(versionRows).toHaveLength(1);
     expect(versionRows[0]).toMatchObject({
       institution_id: institutionId,
@@ -1094,13 +1095,13 @@ describe('Arena 14 Admin Web reference-to-policy workflow (real browser + dispos
       definition: proposal.definition,
     });
 
-    const protectedDecisionRows = (await dataSource.query(
+    const protectedDecisionRows = await dataSource.query<Array<Record<string, unknown>>>(
       `SELECT proposal_id,institution_id,expected_version,payload_digest,decision,
               maker_principal_id,maker_session_id,checker_principal_id,checker_session_id,
               assurance_level,decided_at,expires_at
          FROM protected_authority.institution_kyc_limit_decisions WHERE proposal_id=$1`,
       [proposalId],
-    )) as Array<Record<string, unknown>>;
+    );
     expect(protectedDecisionRows).toHaveLength(1);
     expect(protectedDecisionRows[0]).toMatchObject({
       proposal_id: proposalId,
