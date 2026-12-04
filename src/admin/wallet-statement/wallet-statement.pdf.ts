@@ -55,6 +55,12 @@ export const PAGE = { width: 595.28, height: 841.89 } as const;
  * The date column holds a full `YYYY-MM-DD HH:mm` Lagos stamp: a truncated date on a financial
  * statement is worse than a narrower narration, so the date gets the space and the description
  * ellipsises instead.
+ *
+ * A **reference** is never shortened. It is the one field staff quote to support when a customer
+ * disputes a row, and two references that differ only in their tail (`…-2026-0001` and
+ * `…-2026-0002`) are indistinguishable once the tail is cut off. Long references shrink a little and
+ * then wrap onto continuation lines inside their cell, and that row grows to hold them; the amounts
+ * and balances stay on the first line, at their normal size, next to the same row.
  */
 const COLUMNS = [
   { key: 'date', label: 'Date (Lagos)', width: 88, align: 'left' as const },
@@ -89,12 +95,96 @@ export function defaultStatementAssets(): StatementAssets {
   };
 }
 
+/**
+ * Lays out a reference for its column: one line at body size when it fits, a smaller size when a
+ * small reduction is enough, and wrapped lines when it is genuinely long. Never truncates.
+ */
+export function layoutReferenceCell(
+  doc: PDFKit.PDFDocument,
+  text: string,
+  width: number,
+): { readonly size: number; readonly lines: readonly string[] } {
+  doc.font('body');
+  for (
+    let size = REFERENCE_TYPE.maxSize;
+    size >= REFERENCE_TYPE.minSize;
+    size = Math.round((size - REFERENCE_TYPE.sizeStep) * 100) / 100
+  ) {
+    doc.fontSize(size);
+    if (doc.widthOfString(text) <= width) return { size, lines: [text] };
+  }
+  doc.fontSize(REFERENCE_TYPE.minSize);
+  return {
+    size: REFERENCE_TYPE.minSize,
+    lines: wrapText((value) => doc.widthOfString(value), text, width),
+  };
+}
+
 /** Truncates to a column width using the embedded font's real metrics, not a character guess. */
 function fit(doc: PDFKit.PDFDocument, text: string, width: number): string {
   if (doc.widthOfString(text) <= width) return text;
   let cut = text;
   while (cut.length > 1 && doc.widthOfString(`${cut}…`) > width) cut = cut.slice(0, -1);
   return `${cut.trimEnd()}…`;
+}
+
+/**
+ * Reference cell typography. A reference wider than its column is set down to `minSize`, and below
+ * that it wraps; the whole string is always printed, so `text` and the joined lines are equal.
+ */
+export const REFERENCE_TYPE = {
+  maxSize: STYLE.bodySize,
+  minSize: 6.5,
+  sizeStep: 0.25,
+  lineHeightRatio: 1.32,
+} as const;
+
+/** Base row height in points; a wrapped reference makes its row taller, never narrower. */
+export const ROW_HEIGHT = 15;
+
+/**
+ * Breaks `text` into lines no wider than `width`, without ever dropping a character.
+ *
+ * Breaks prefer a separator (`-`, `_`, `/`, `.`, space) in the second half of the line, so a
+ * reference splits between its segments rather than mid-word; when no separator is available it
+ * breaks on the last character that fits. `lines.join('') === text` always holds, which is what makes
+ * "the reference is printed in full" checkable.
+ */
+export function wrapText(
+  measure: (text: string) => number,
+  text: string,
+  width: number,
+): readonly string[] {
+  const lines: string[] = [];
+  let rest = text;
+  while (rest.length > 0) {
+    if (measure(rest) <= width) {
+      lines.push(rest);
+      break;
+    }
+    let fitChars = rest.length - 1;
+    while (fitChars > 1 && measure(rest.slice(0, fitChars)) > width) fitChars -= 1;
+    const window = rest.slice(0, fitChars);
+    const separator = Math.max(
+      window.lastIndexOf('-'),
+      window.lastIndexOf('_'),
+      window.lastIndexOf('/'),
+      window.lastIndexOf('.'),
+      window.lastIndexOf(' '),
+    );
+    // Only honour a separator that keeps a usable amount of text on the line.
+    const cut =
+      separator > 0 && separator + 1 >= Math.floor(fitChars / 2) ? separator + 1 : fitChars;
+    lines.push(rest.slice(0, cut));
+    rest = rest.slice(cut);
+    if (lines.length > 64) {
+      // Defensive: a reference this long is not real, but the loop must still terminate with the
+      // full string preserved.
+      lines.push(rest);
+      break;
+    }
+  }
+  return lines;
 }
 
 export interface RenderedStatement {
@@ -356,15 +446,10 @@ async function layout(
     y += 24;
   }
 
+  const referenceColumn = COLUMNS.find((column) => column.key === 'reference')!;
+  const referenceWidth = referenceColumn.width - 6;
+
   for (const [index, row] of statement.rows.entries()) {
-    const rowHeight = 15;
-    if (y + rowHeight > bottom) {
-      y = newPage();
-      y = drawTableHeader(y);
-    }
-    if (index % 2 === 1) {
-      doc.rect(left, y, contentWidth, rowHeight).fill(STYLE.rowStripe);
-    }
     const cells: Record<(typeof COLUMNS)[number]['key'], string> = {
       date: lagosDateTime(row.postedAt),
       // A journal without a business reference prints an explicit marker; the journal id is never
@@ -381,21 +466,41 @@ async function layout(
           : '',
       balance: row.runningMinor === null ? 'Unavailable' : groupedDecimal(row.runningMinor),
     };
+    // The reference decides the row height, so it is laid out before the page break is evaluated.
+    const reference = layoutReferenceCell(doc, cells.reference, referenceWidth);
+    const referenceLineHeight = reference.size * REFERENCE_TYPE.lineHeightRatio;
+    const rowHeight = Math.max(ROW_HEIGHT, 4 + reference.lines.length * referenceLineHeight + 4);
+    if (y + rowHeight > bottom) {
+      y = newPage();
+      y = drawTableHeader(y);
+    }
+    if (index % 2 === 1) {
+      doc.rect(left, y, contentWidth, rowHeight).fill(STYLE.rowStripe);
+    }
+
     let x = left;
-    doc.font('body').fontSize(STYLE.bodySize).fillColor(STYLE.ink);
     for (const column of COLUMNS) {
       const raw = cells[column.key];
-      const text =
-        column.key === 'description'
-          ? fit(doc, raw, column.width - 6)
-          : fit(doc, raw, column.width - 6);
-      doc.fillColor(raw === 'Unavailable' ? STYLE.muted : STYLE.ink);
-      doc.text(text, x + 3, y + 4, {
-        width: column.width - 6,
-        align: column.align,
-        lineBreak: false,
-        ellipsis: false,
-      });
+      const color = raw === 'Unavailable' ? STYLE.muted : STYLE.ink;
+      if (column.key === 'reference') {
+        doc.font('body').fontSize(reference.size).fillColor(color);
+        reference.lines.forEach((line, lineIndex) => {
+          doc.text(line, x + 3, y + 4 + lineIndex * referenceLineHeight, {
+            width: referenceWidth,
+            align: column.align,
+            lineBreak: false,
+            ellipsis: false,
+          });
+        });
+      } else {
+        doc.font('body').fontSize(STYLE.bodySize).fillColor(color);
+        doc.text(fit(doc, raw, column.width - 6), x + 3, y + 4, {
+          width: column.width - 6,
+          align: column.align,
+          lineBreak: false,
+          ellipsis: false,
+        });
+      }
       x += column.width;
     }
     doc

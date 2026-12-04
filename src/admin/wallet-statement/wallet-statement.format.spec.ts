@@ -103,6 +103,20 @@ describe('Wallet statement formatting', () => {
       expect(moneyOrUnavailable('0', 'NGN')).toBe('NGN 0.00');
       expect(financialOrUnavailable('0', 'NGN')).toBe('NGN 0.00');
     });
+
+    /**
+     * The preview is shown next to the download, so the two must spell a figure the same way. They
+     * did not: the preview printed `NGN 2509.00` where the document printed `NGN 2,509.00`, and the
+     * panel mixed grouped row amounts with an ungrouped running balance.
+     */
+    test('the preview spells a figure exactly as the document does', () => {
+      expect(financialOrUnavailable('250900', 'NGN')).toBe('NGN 2,509.00');
+      expect(financialOrUnavailable('250900', 'NGN')).toBe(moneyOrUnavailable('250900', 'NGN'));
+      expect(financialOrUnavailable('453269', 'NGN')).toBe('NGN 4,532.69');
+      // A negative balance keeps the document's sign placement, not a second convention.
+      expect(financialOrUnavailable('-1200', 'NGN')).toBe(moneyOrUnavailable('-1200', 'NGN'));
+      expect(financialOrUnavailable('-1200', 'NGN')).toBe('-NGN 12.00');
+    });
   });
 
   describe('wallet identifier masking', () => {

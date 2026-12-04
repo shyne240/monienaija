@@ -36,6 +36,13 @@ const API_PORT = Number(process.env.STMT_ACCEPTANCE_API_PORT || 3097);
 const SPA_ORIGIN = process.env.STMT_ACCEPTANCE_SPA_ORIGIN || 'http://127.0.0.1:5173';
 /** Rows posted inside the statement period. Enough to force several printed pages. */
 const ROWS = 64;
+/**
+ * Two references that share a long prefix and differ only in the tail. Both are wider than the
+ * printed reference column, so a document that shortened references would print two identical cells
+ * and staff could not tell the rows apart when a customer disputes one of them.
+ */
+const LONG_REFERENCES = ['OPS-REFERENCE-SHARED-ALPHA-0001', 'OPS-REFERENCE-SHARED-ALPHA-0002'];
+const EXPECTED_ROWS = ROWS + LONG_REFERENCES.length;
 const report = [];
 
 function check(name, detail) {
@@ -367,6 +374,21 @@ async function renderPages(pdfPath, prefix) {
       );
       ledger.push(BigInt(amount));
     }
+    await post(
+      ownWallet,
+      '45000',
+      '2026-10-16T11:00:00.000000Z',
+      'Reference one, shared prefix',
+      LONG_REFERENCES[0],
+    );
+    await post(
+      ownWallet,
+      '55000',
+      '2026-10-16T11:01:00.000000Z',
+      'Reference two, shared prefix',
+      LONG_REFERENCES[1],
+    );
+    ledger.push(45000n, 55000n);
     /*
      * One microsecond before Lagos 1 October: 2026-09-30T22:59:59.999999Z is 23:59:59.999999 Lagos
      * on 30 September, so it is BEFORE the statement period and belongs to the opening balance.
@@ -420,7 +442,7 @@ async function renderPages(pdfPath, prefix) {
     );
     check('real ledger fixture: opening balance, 64 in-period postings, Lagos boundary cases', {
       openingMinor: expectedOpening.toString(),
-      inPeriod: ROWS,
+      inPeriod: EXPECTED_ROWS,
       microsecondBeforeBoundary: '30 September Lagos, not 1 October',
     });
 
@@ -448,7 +470,7 @@ async function renderPages(pdfPath, prefix) {
     }
     assert.equal(preview.status, 200, JSON.stringify(preview.body).slice(0, 300));
     const expectedCredits = ledger.reduce((sum, value) => sum + value, 0n);
-    assert.equal(preview.body.rows.length, ROWS);
+    assert.equal(preview.body.rows.length, EXPECTED_ROWS);
     assert.equal(preview.body.balances.openingMinor, expectedOpening.toString());
     assert.equal(preview.body.balances.creditsMinor, expectedCredits.toString());
     assert.equal(preview.body.balances.debitsMinor, '0');
@@ -492,7 +514,7 @@ async function renderPages(pdfPath, prefix) {
       .expect(200);
     assert.match(pdfResponse.headers['content-type'], /application\/pdf/);
     assert.match(pdfResponse.headers['content-disposition'], /attachment; filename="[^"]+\.pdf"/);
-    assert.equal(pdfResponse.headers['x-statement-rows'], String(ROWS));
+    assert.equal(pdfResponse.headers['x-statement-rows'], String(EXPECTED_ROWS));
     assert.equal(pdfResponse.headers['x-content-type-options'], 'nosniff');
     const apiPdfPath = path.join(OUT, 'statement-sample.pdf');
     fs.writeFileSync(apiPdfPath, pdfResponse.body);
@@ -537,6 +559,17 @@ async function renderPages(pdfPath, prefix) {
       assert.equal(occurrences, 1, `${reference} appears ${occurrences} times`);
     }
     assert.ok(!allText.includes('STMT-FOREIGN'));
+    // References longer than their column are printed in full — set smaller and wrapped inside the
+    // cell — so two references that differ only in their tail cannot print as the same cell.
+    const squashed = allText.replace(/\s+/g, '');
+    for (const reference of LONG_REFERENCES) {
+      const occurrences = squashed.split(reference).length - 1;
+      assert.equal(occurrences, 1, `${reference} printed ${occurrences} times`);
+    }
+    check('long references print in full, so rows that differ only in their tail stay distinct', {
+      references: LONG_REFERENCES,
+      storedCharacters: LONG_REFERENCES[0].length,
+    });
     check(
       'a real multi-page A4 PDF: brand mark on every page, repeated header, correct page numbers',
       {
@@ -715,7 +748,7 @@ async function renderPages(pdfPath, prefix) {
           browser: BROWSER,
           statement: {
             pages: parsed.pageCount,
-            rows: ROWS,
+            rows: EXPECTED_ROWS,
             openingMinor: preview.body.balances.openingMinor,
             closingMinor: preview.body.balances.closingMinor,
             file: 'statement-sample.pdf',

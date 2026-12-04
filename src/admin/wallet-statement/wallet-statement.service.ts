@@ -8,7 +8,7 @@ import { DataSource } from 'typeorm';
 
 import { LedgerService } from '../../ledger/ledger.service';
 import { LedgerNormalBalance } from '../../ledger/ledger.enums';
-import { minorUnitsToDecimal, statementNarration } from './wallet-statement.format';
+import { formatMoney, minorUnitsToDecimal, statementNarration } from './wallet-statement.format';
 import type {
   StatementPeriod,
   WalletStatementBalances,
@@ -250,8 +250,14 @@ export function statementAmount(amountMinor: string): string {
 /**
  * A figure as the document and the preview show it. `null` is always the literal word
  * "Unavailable": zero is a real balance and must never be used to mean "we do not know".
+ *
+ * The rendering is {@link formatMoney} — the same one the PDF's summary cards and ledger-derived
+ * line use — so the screen and the document spell a figure identically. They previously did not:
+ * the preview printed `NGN 2509.00` while the document printed `NGN 2,509.00`, and the same panel
+ * showed grouped row amounts beside an ungrouped running balance. Two spellings of one number in front
+ * of a customer is exactly the sort of drift a statement cannot afford.
  */
 export function financialOrUnavailable(minor: string | null, currency: string): string {
   if (minor === null) return 'Unavailable';
-  return `${currency} ${minorUnitsToDecimal(minor)}`;
+  return formatMoney(minor, currency);
 }
