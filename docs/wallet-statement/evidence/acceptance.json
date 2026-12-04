@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-04T15:00:19.626Z",
-  "commit": "f9957e9ff6623eeb2ae50489eac8f90bbd1cb923",
+  "date": "2026-12-04T17:58:35.344Z",
+  "commit": "9592ba2fc025d913f9b6a16f9a6f0372f5d416c6",
   "scope": "Fully migrated disposable PostgreSQL, real AppModule, real workforce email/password sign-in, real Chromium download. Synthetic customers and postings; not a production record.",
   "browser": true,
   "statement": {
@@ -140,7 +140,7 @@
       "result": "PASS",
       "detail": {
         "pages": 4,
-        "bytes": 404917
+        "bytes": 404752
       }
     },
     {
@@ -247,7 +247,7 @@
       "name": "real browser: sign-in, Customer 360 → wallet → statement, multi-page PDF downloaded and reopened",
       "result": "PASS",
       "detail": {
-        "suggestedFilename": "monienaija-wallet-statement-9C5E-2026-10-01_2026-10-31.pdf",
+        "suggestedFilename": "monienaija-wallet-statement-7903-2026-10-01_2026-10-31.pdf",
         "pages": 4,
         "foreignRequestStatus": 404
       }
@@ -257,6 +257,39 @@
       "result": "PASS",
       "detail": {
         "pages": 4
+      }
+    },
+    {
+      "name": "a changed but unproven number makes the wallet number unavailable, never stale",
+      "result": "PASS",
+      "detail": {
+        "previousNumber": "+2348031234567",
+        "newUnprovenNumber": "+2348105550001",
+        "preview": "Wallet number unavailable.",
+        "staleNumberPrinted": false
+      }
+    },
+    {
+      "name": "after a verified contact change the preview and the PDF print the new number, not a snapshot",
+      "result": "PASS",
+      "detail": {
+        "previousNumber": "+2348031234567",
+        "verifiedChange": "+2348116660002",
+        "otpChallenge": "real request + real code check + single-use token",
+        "rowsUnchanged": 69,
+        "previousNumberPrinted": false
+      }
+    },
+    {
+      "name": "every wallet of one owner resolves the same number; another owner resolves theirs",
+      "result": "PASS",
+      "detail": {
+        "sameCustomerWallets": {
+          "NGN": "+2348116660002",
+          "USD": "+2348116660002"
+        },
+        "otherCustomerWallet": "+2348077770003",
+        "institutionsDiffer": "NGN in this institution, USD in another; platform staff read both"
       }
     }
   ]
