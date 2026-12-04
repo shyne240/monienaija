@@ -24,6 +24,8 @@
 .reward-proposal__receipt{border:1px solid #b9dcc5;border-left:4px solid #12804e;border-radius:8px;background:#f4fbf6;padding:14px 16px;display:grid;gap:8px}
 .reward-proposal__receipt h3{color:#123c2b}
 .reward-proposal__receipt-status{font-weight:700;color:#1c4a33!important}
+/* Receipt and card controls stay text-sized instead of stretching across the grid. */
+.reward-proposal__receipt .mn-btn,.reward-proposal__card .mn-btn{justify-self:start;width:auto}
 .reward-proposal__history summary{cursor:pointer;font-size:13px;font-weight:700;color:#2b4a3c;margin:6px 0 10px}
 .reward-proposal__sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media(max-width:600px){.reward-proposal__card-head{flex-direction:column;align-items:stretch}}

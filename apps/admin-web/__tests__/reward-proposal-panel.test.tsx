@@ -111,6 +111,40 @@ it('keeps the maker receipt with a copyable reference and lists only their own p
   expect(screen.queryByText('Saved rule')).toBeNull();
 });
 
+it('reloads the maker list when a fresh receipt arrives, so the receipt never sits on "loading"', async () => {
+  principal(['FINANCE_PREPARER'], ['reward_rule.view', 'reward_rule.create']);
+  const get = ApiClient.get as jest.Mock;
+  get.mockResolvedValue({ scope: 'own', generatedAt: '2026-12-04T18:10:00.000Z', items: [] });
+
+  const { rerender } = render(<RewardProposalPanel />);
+  expect(await screen.findByText(/You have no reward proposals yet/)).toBeTruthy();
+
+  // The drawer hands the panel the proposal it just created; the panel is already mounted.
+  get.mockResolvedValue({
+    scope: 'own',
+    generatedAt: '2026-12-04T18:11:00.000Z',
+    items: [
+      {
+        ...awaiting,
+        lifecycle: 'AWAITING_APPROVAL',
+        status: 'REQUESTED',
+        canApply: false,
+        execution: null,
+      },
+    ],
+  });
+  rerender(<RewardProposalPanel receipt={{ approvalId: id, status: 'REQUESTED' }} />);
+
+  expect(
+    await screen.findByText('Your proposal is with an independent Finance Controller'),
+  ).toBeTruthy();
+  const card = await screen.findByLabelText(`Reward proposal ${id}`);
+  expect(within(card).getByText('Awaiting independent approval')).toBeTruthy();
+  // The receipt names the live status rather than falling back to the ledger-loading placeholder.
+  expect(screen.queryByText(/loading from the approval ledger/)).toBeNull();
+  expect(screen.queryByText(/You have no reward proposals yet/)).toBeNull();
+});
+
 it('gives a controller one queue, one apply action, and reopens the exact saved rule afterwards', async () => {
   principal(
     ['FINANCE_CONTROLLER'],
@@ -134,7 +168,8 @@ it('gives a controller one queue, one apply action, and reopens the exact saved 
   });
   post.mockResolvedValue({ id: ruleId, version: 1 });
 
-  render(<RewardProposalPanel />);
+  const onApplied = jest.fn();
+  render(<RewardProposalPanel onApplied={onApplied} />);
   const queue = await screen.findByText('Reward approval queue');
   expect(queue).toBeTruthy();
   // One statement that applying configures the rule and pays nothing, on the queue itself.
@@ -164,6 +199,8 @@ it('gives a controller one queue, one apply action, and reopens the exact saved 
   );
   expect(notice).toBeTruthy();
 
+  // The registry below the panel is told to reload, so "rule saved" and the registry agree.
+  expect(onApplied).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByText(/Recently completed/));
   const card = await screen.findByLabelText(`Reward proposal ${appliedId}`);
   expect(within(card).getByText(ruleId)).toBeTruthy();

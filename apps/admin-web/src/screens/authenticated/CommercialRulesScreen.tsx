@@ -369,6 +369,8 @@ const RegistrySection: React.FC<{
    * afterwards, without this registry owning proposal state.
    */
   onRewardRequested?: (receipt: { approvalId: string; status: string }) => void;
+  /** Incremented by the proposal panel after a rule is applied, so the registry reloads. */
+  refreshToken?: number;
 }> = ({
   title,
   endpoint,
@@ -377,6 +379,7 @@ const RegistrySection: React.FC<{
   precedence,
   authoringDomain,
   onRewardRequested,
+  refreshToken,
 }) => {
   const filters = FILTERS[endpoint];
   const hasWindow = columns.includes(WINDOW_COLUMNS[2]);
@@ -440,7 +443,7 @@ const RegistrySection: React.FC<{
     return () => {
       requestId.current += 1;
     };
-  }, [endpoint, page, filterQuery]);
+  }, [endpoint, page, filterQuery, refreshToken]);
   const applyFilters = (values: Record<string, string>) => {
     const params = new URLSearchParams();
     for (const { key } of filters) {
@@ -1171,6 +1174,9 @@ export const CommercialRulesScreen: React.FC<{ initialTab?: Tab }> = (props) => 
 };
 const CommercialRulesWorkspace: React.FC<{ initialTab?: Tab }> = ({ initialTab }) => {
   const { principal } = useAuthStore();
+  // Bumped after the proposal panel applies an approved change so the reward registry reloads and
+  // stops contradicting the "rule saved" notice with a pre-application page.
+  const [rewardRegistryToken, setRewardRegistryToken] = useState(0);
   const availableTabs = TAB_ORDER.filter((candidate) =>
     principal?.scopes.includes(TAB_FUNCTIONS[candidate]),
   );
@@ -1286,6 +1292,7 @@ const CommercialRulesWorkspace: React.FC<{ initialTab?: Tab }> = ({ initialTab }
               <RewardProposalPanel
                 receipt={lastRewardProposal}
                 onReceiptDismissed={() => setLastRewardProposal(null)}
+                onApplied={() => setRewardRegistryToken((token) => token + 1)}
               />
             )}
             <RegistrySection
@@ -1295,6 +1302,7 @@ const CommercialRulesWorkspace: React.FC<{ initialTab?: Tab }> = ({ initialTab }
               description={TAB_DESCRIPTION[tab]}
               precedence={PRECEDENCE[tab]}
               onRewardRequested={setLastRewardProposal}
+              refreshToken={tab === 'rewards' ? rewardRegistryToken : undefined}
               authoringDomain={
                 tab === 'fees' || tab === 'commissions' || tab === 'rewards' || tab === 'products'
                   ? tab

@@ -171,7 +171,13 @@ export const RewardProposalPanel: React.FC<{
   /** Freshly created proposal from the authoring drawer; shown once as a receipt. */
   receipt?: Receipt | null;
   onReceiptDismissed?: () => void;
-}> = ({ receipt, onReceiptDismissed }) => {
+  /**
+   * Called after an approval has been applied and the rule committed, so the registry below this
+   * panel can reload. Without it the panel would report "Applied — rule saved" while the registry
+   * still showed the pre-application (possibly empty) page.
+   */
+  onApplied?: () => void;
+}> = ({ receipt, onReceiptDismissed, onApplied }) => {
   const principal = useAuthStore((state) => state.principal);
   const [own, setOwn] = useState<RewardProposal[] | null>(null);
   const [queue, setQueue] = useState<RewardProposal[] | null>(null);
@@ -229,6 +235,14 @@ export const RewardProposalPanel: React.FC<{
     };
   }, [load]);
 
+  // The drawer reports a new proposal while this panel is already mounted, so its own list would
+  // otherwise still say "no proposals yet" next to the receipt. Reload on each new receipt so the
+  // receipt can name the proposal's live status instead of "loading from the approval ledger".
+  const receiptId = receipt?.approvalId;
+  useEffect(() => {
+    if (receiptId) void load();
+  }, [receiptId, load]);
+
   const apply = async (proposal: RewardProposal) => {
     if (!proposal.execution) return;
     setBusyId(proposal.approvalId);
@@ -247,6 +261,7 @@ export const RewardProposalPanel: React.FC<{
         `Reward rule${version} saved. Applying configures the rule — it does not earn, credit or pay any reward.`,
       );
       await load();
+      onApplied?.();
     } catch (err) {
       setError(`The approved change could not be applied: ${messageOf(err)}`);
     } finally {
