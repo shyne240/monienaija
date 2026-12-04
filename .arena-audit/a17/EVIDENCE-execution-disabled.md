@@ -142,14 +142,20 @@ Admin Web, Agent Mobile, Customer Mobile.
 
 ## 9. Merge-review verification (combined tree)
 
-Integration tip moved during review: **`765f2a4ac3194d3e37b9d811cf96e8a533bf210a` →
-`eca8b1790a7f0368284b0cf494bd70a3ff6eca0a`** (11 commits: A16/A17 fixture funding and expiry
-pauses, customer-class provenance, wallet-statement formatting). The branch was **not** rebased and
-nothing was force-pushed; the combined tree was produced by a real merge in a scratch worktree.
+Integration tip moved twice during review:
+
+- `765f2a4ac3194d3e37b9d811cf96e8a533bf210a` → `eca8b1790a7f0368284b0cf494bd70a3ff6eca0a`
+  (A16/A17 fixture funding and expiry pauses, customer-class provenance, wallet statements)
+- `eca8b1790a7f0368284b0cf494bd70a3ff6eca0a` → `b19fd37fe325bf6bad6512bca3c5d79b69c65f3f`
+  (55 files: commission-engine authoring, wallet-statement PDF identification, PRs #73 and #78)
+
+The branch was **not** rebased and nothing was force-pushed; each combined tree was produced by a
+real merge in a scratch worktree, and the full test set was re-run against the newer tip. The
+figures below are the ones for `b19fd37f`; the earlier tip gave identical results.
 
 - Merge base: `765f2a4`
-- Conflict check (`merge-tree`): **no conflicts**
-- Merge result: clean automatic merge, 20 files changed
+- Conflict check (`merge-tree`): **no conflicts**, both times
+- Merge result: clean automatic merges (20 files, then 14 files, changed)
 
 ### Tests on the combined tree (integration tip + PR #76)
 
