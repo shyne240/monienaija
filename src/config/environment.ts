@@ -55,8 +55,25 @@ export const environmentSchema = z
       .min(3_600)
       .max(31_536_000)
       .default(2_592_000),
-    AUDIT_RETENTION_SECONDS: z.coerce.number().int().min(3_600).max(31_536_000).default(31_536_000),
-    OUTBOX_RETENTION_SECONDS: z.coerce.number().int().min(3_600).max(31_536_000).default(2_592_000),
+    // ARENA 12 — the two evidence datasets are floored at seven years, not merely defaulted there.
+    // The CBN Framework and Guidelines on Mobile Money Services in Nigeria (July 2021) require
+    // transaction records for seven years (§8.2(h), §11(e)) and the §17(d) receipt/summary log to be
+    // archived for seven years and kept until any complaint is resolved. `min(220_752_000)` refuses a
+    // shorter value at startup; `RetentionService` re-applies the same floor to any value that
+    // arrives without going through this schema. `METRICS_RETENTION_SECONDS` and
+    // `IDEMPOTENCY_RETENTION_SECONDS` are operational, not evidence, and keep their short windows.
+    AUDIT_RETENTION_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(220_752_000)
+      .max(315_360_000)
+      .default(220_752_000),
+    OUTBOX_RETENTION_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(220_752_000)
+      .max(315_360_000)
+      .default(220_752_000),
     BUILD_TIMESTAMP: z.string().trim().min(1).max(64).default('unknown'),
     SHUTDOWN_DRAIN_TIMEOUT_SECONDS: z.coerce.number().int().min(1).max(300).default(30),
     CASH_TO_CASH_EXPIRY_WORKER_ENABLED: booleanFromEnvironment.default(false),
@@ -116,6 +133,15 @@ export const environmentSchema = z
     // posture). When enabled, treatment/timing must be explicit — the selected values are
     // evaluated at runtime and any decision requiring an absent treatment fails closed.
     COMMERCIAL_ACCOUNTING_ENABLED: booleanFromEnvironment.default(false),
+    // Arena 12 — mandatory applicable limits for CUSTOMER-INITIATED outbound transfers
+    // (Wallet→Bank and Wallet Transfer). When true, a customer payment is admitted only if an
+    // applicable limit rule resolves; a missing profile OR a profile with no applicable rule is
+    // refused before any financial write. Default false so this release changes NO production
+    // behaviour until the rollout is approved: the alternative (fail-closed by default) would
+    // refuse withdrawals and transfers for every customer whose profile is not yet authored.
+    // Scope is deliberately narrow — inbound credits, agent admission and the agent money-movement
+    // lanes are untouched by this flag, and so is the institution tier-ceiling rollout.
+    CUSTOMER_OUTBOUND_LIMITS_REQUIRED: booleanFromEnvironment.default(false),
     // V1-GO-LIVE-01: these three fields must tolerate the empty-string value that the
     // shipped .env.example documents for the inert (disabled) posture. Without the same
     // empty-string-to-undefined preprocessing used by optionalEnvironmentString/Url/Secret

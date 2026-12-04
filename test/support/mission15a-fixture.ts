@@ -1,6 +1,6 @@
 import { ValidationPipe } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModule } from '@nestjs/testing';
 import { pbkdf2Sync, randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 
@@ -16,6 +16,12 @@ import {
 } from './kyc-test-evidence-reader';
 
 export interface Mission15aFixtureOptions {
+  /**
+   * ARENA 12: environment overrides applied to the test module, for suites that must exercise
+   * configuration-sensitive behaviour (e.g. retention windows). Merged over `process.env` for the
+   * lifetime of this module only; nothing is written back to the process environment.
+   */
+  configOverrides?: Record<string, unknown>;
   /**
    * Opt-in installation of the shared **test-only** trusted-evidence reader. Suites that need a
    * financially eligible customer must pass `createTestEvidenceReader({ mode: 'ELIGIBLE' })`
@@ -58,15 +64,32 @@ export async function createMission15aFixture(
     ],
     trustedProxyAddresses: [],
   } as unknown as A2WorkforceConfigurationV1;
-  const builder = Test.createTestingModule({ imports: [AppModule] })
-    .overrideProvider(DataSource)
-    .useValue(dataSource)
-    .overrideProvider(A2_WORKFORCE_CONFIG)
-    .useValue(config);
-  if (options.trustedEvidence) {
-    overrideTrustedEvidenceReader(builder, options.trustedEvidence);
+  // ARENA 12: configuration-sensitive suites pass overrides here. They are applied to the process
+  // environment only while the module is compiled (ConfigModule reads and validates `process.env`
+  // itself, so replacing ConfigService wholesale starves unrelated providers), and are restored
+  // immediately afterwards so no later suite can observe them.
+  const previousEnvironment = new Map<string, string | undefined>();
+  for (const [key, value] of Object.entries(options.configOverrides ?? {})) {
+    previousEnvironment.set(key, process.env[key]);
+    process.env[key] = String(value);
   }
-  const moduleRef = await builder.compile();
+  let moduleRef: TestingModule;
+  try {
+    const builder = Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(DataSource)
+      .useValue(dataSource)
+      .overrideProvider(A2_WORKFORCE_CONFIG)
+      .useValue(config);
+    if (options.trustedEvidence) {
+      overrideTrustedEvidenceReader(builder, options.trustedEvidence);
+    }
+    moduleRef = await builder.compile();
+  } finally {
+    for (const [key, value] of previousEnvironment) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
   const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(

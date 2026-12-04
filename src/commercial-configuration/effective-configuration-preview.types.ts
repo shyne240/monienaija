@@ -147,6 +147,41 @@ export interface PreviewLimitRule {
   source: 'ASSIGNMENT' | 'TIER_POLICY' | 'ASSIGNMENT_AND_TIER_POLICY';
 }
 
+/**
+ * Arena 12 — the ADMISSION decision this configuration would produce for a hypothetical customer
+ * payment, reported for explanation only.
+ *
+ * This is not a second limits engine: the arithmetic comes from
+ * `limit-catalog/outbound-limit-decision.ts`, the same module admission uses, over the same rules
+ * listed above. It reserves nothing, charges nothing and moves no money.
+ *
+ * `NOT_EVALUATED` is used where admission does not apply this decision at all (an agent principal,
+ * an inbound credit, or no amount supplied) so an operator is never told a payment "would pass"
+ * when no decision was taken.
+ */
+export type PreviewLimitDecision =
+  | {
+      outcome: 'WITHIN_LIMIT';
+      note: string;
+      evaluatedDimensions: string[];
+    }
+  | {
+      outcome: 'WOULD_REFUSE';
+      /** Engine failure code the refusal would carry (e.g. LIMIT_MAX_AMOUNT_EXCEEDED). */
+      code: string;
+      dimension: string;
+      limitMinor: string | null;
+      limitCount: number | null;
+      observedMinor: string | null;
+      observedCount: number | null;
+      note: string;
+    }
+  | {
+      outcome: 'MISSING_PROFILE' | 'MISSING_RULE' | 'NOT_EVALUATED';
+      code: string | null;
+      note: string;
+    };
+
 export interface PreviewLimitSection {
   status: PreviewSectionStatus;
   note: string | null;
@@ -160,6 +195,11 @@ export interface PreviewLimitSection {
   evaluatedDimensions: string[];
   /** True when the caller's institution implies tier enforcement but the backend reports it off. */
   tierEnforcementInactive: boolean;
+  /**
+   * Arena 12 — would THIS amount be admitted? Present for every limits section (never omitted for a
+   * RESTRICTED section, which carries no body at all). Null values inside the union are explicit.
+   */
+  decision: PreviewLimitDecision;
 }
 
 interface PreviewFeeSectionBody {
