@@ -1,7 +1,9 @@
 # Arena 12 — retention maintenance: execution disabled, safeguard preserved
 
-Draft PR #76 · tested head `75bd149f069ac03b0466c74c1c8ec39d70777235`
-Base: `arena/5-main-web-integration` @ `765f2a4ac3194d3e37b9d811cf96e8a533bf210a`
+Draft PR #76 · reviewed head `4c462360e2eeec98d53821afed504563845723fb`
+Code-identical to CI-verified head `66f00f84db0125c87a6fb94f5135314a01f30787` (the difference is
+this document only).
+Base: `arena/5-main-web-integration` @ `b19fd37fe325bf6bad6512bca3c5d79b69c65f3f`
 
 Sanitized. No credentials, no hostnames beyond `127.0.0.1`, no customer data.
 
@@ -108,35 +110,34 @@ not fix it).
 `test/b9-custom-role.integration.spec.ts`) · `npm run format:check` clean · `npm run build` ok ·
 A17 integration **17/17** · retention route-policy **8/8** · m9 + environment **18/18**.
 
-### Full CI on `fe7a8e38247feae2713e4cb0cdf62409d5bca448`
+### Full CI
 
-All jobs pass except one PostgreSQL batch, which failed on an **unrelated deadlock**:
+**`66f00f84` (the code state under review) — all eight jobs green**, run `47391376730`:
 
 - Classify changes — success
-- Backend (lint, format, build, unit tests) — **success**
-- Backend (isolated PostgreSQL suites) — **success**
-- Backend (container image builds) — **success**
-- Admin Web, Agent Mobile, Customer Mobile — **success**
-- Backend (real PostgreSQL integration) — **failed on first attempt**, then **passed on re-run**
-  (see below): `1 failed, 0 missing of 232`
-  (0 memory failures, 0 timeouts, 0 crashes)
-  - Failing batch file: `test/v1-005-notification-delivery.integration.spec.ts`
-  - Error: `QueryFailedError: deadlock detected` at that spec's `beforeEach`, which runs
-    `TRUNCATE <every public table> RESTART IDENTITY CASCADE` while batches run in parallel.
+- Backend (lint, format, build, unit tests) — success
+- Backend (isolated PostgreSQL suites) — success
+- Backend (real PostgreSQL integration) — success
+- Backend (container image builds) — success
+- Admin Web — success
+- Agent Mobile — success
+- Customer Mobile — success
 
-That file is untouched by this change (`git diff` against the integration tip is empty for
-`src/notification/` and that spec). It passes **23/23** when run locally on this head. Earlier heads
-of this branch (`a48139f`, `de0f601`) passed the same job with the same file, so the deadlock is a
-parallel-batch flake rather than a regression introduced here.
+**`4c46236`** changes this document only. Its push run `47434193815` reports success with every job
+**skipped** (path filters), and its pull_request run `47434203386` was still running when this was
+written. A skipped push run is not evidence of anything, so the green result above is the one that
+counts: the two heads differ only in prose.
 
-**Re-run on the same SHA `fe7a8e38` passed.** Final CI state for this head is therefore
-`conclusion=success` with every job green: Classify, Backend (lint/format/build/unit), Backend
-(isolated PostgreSQL), Backend (real PostgreSQL integration), Backend (container image builds),
-Admin Web, Agent Mobile, Customer Mobile.
+History worth keeping: the first attempt on `fe7a8e38` failed one PostgreSQL batch on an **unrelated
+deadlock** — `test/v1-005-notification-delivery.integration.spec.ts`, `QueryFailedError: deadlock
+detected` in its `beforeEach`, which runs `TRUNCATE <every public table> RESTART IDENTITY CASCADE`
+while batches run in parallel. That file is untouched by this change, passes 23/23 locally, and the
+job passed on re-run on the same SHA.
 
 ### Local note on whole-suite runs
 
-
+Whole-repo `jest` in one process exhausts memory; the suites were run in the focused groups recorded
+in §8 and §9, plus the full `npm run test:pg` inside CI.
 
 ---
 
@@ -187,10 +188,15 @@ and no migration. The only environment change is `.env.example` raising the two 
 defaults (`AUDIT_RETENTION_SECONDS`, `OUTBOX_RETENTION_SECONDS` → `220752000`), which is a schema
 minimum the environment validator already enforces.
 
-### New head `c3ae3f16` vs CI-tested `fe7a8e38`
+### Reviewed head vs the state CI actually tested
 
-Diff is exactly one file: `.arena-audit/a17/EVIDENCE-execution-disabled.md` (documentation only, no
-code, no config). Scanned for credentials and PII: clean.
+`git diff --name-status fe7a8e38 4c46236` is exactly one path:
+`.arena-audit/a17/EVIDENCE-execution-disabled.md` — documentation only, no code, no config, no test.
+Scanned for credentials and PII: clean.
+
+Grants are untouched too: `git diff` from the merge base to the reviewed head touches no file under
+`infra/`, no compose file, no `*.sql`, and no migration. Production settings therefore stand as they
+are; nothing in this PR expects them to change.
 
 ### Follow-up filed
 
