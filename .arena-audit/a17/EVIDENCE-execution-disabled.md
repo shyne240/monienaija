@@ -108,7 +108,32 @@ not fix it).
 `test/b9-custom-role.integration.spec.ts`) · `npm run format:check` clean · `npm run build` ok ·
 A17 integration **17/17** · retention route-policy **8/8** · m9 + environment **18/18**.
 
-Full CI result: recorded in the PR checks on this SHA (see section below / PR page).
+### Full CI on `fe7a8e38247feae2713e4cb0cdf62409d5bca448`
 
-Local note: whole-suite jest runs in this sandbox hit worker SIGKILLs from memory pressure, not
-assertion failures; each affected suite passes when run directly.
+All jobs pass except one PostgreSQL batch, which failed on an **unrelated deadlock**:
+
+- Classify changes — success
+- Backend (lint, format, build, unit tests) — **success**
+- Backend (isolated PostgreSQL suites) — **success**
+- Backend (container image builds) — **success**
+- Admin Web, Agent Mobile, Customer Mobile — **success**
+- Backend (real PostgreSQL integration) — **failed on first attempt**, then **passed on re-run**
+  (see below): `1 failed, 0 missing of 232`
+  (0 memory failures, 0 timeouts, 0 crashes)
+  - Failing batch file: `test/v1-005-notification-delivery.integration.spec.ts`
+  - Error: `QueryFailedError: deadlock detected` at that spec's `beforeEach`, which runs
+    `TRUNCATE <every public table> RESTART IDENTITY CASCADE` while batches run in parallel.
+
+That file is untouched by this change (`git diff` against the integration tip is empty for
+`src/notification/` and that spec). It passes **23/23** when run locally on this head. Earlier heads
+of this branch (`a48139f`, `de0f601`) passed the same job with the same file, so the deadlock is a
+parallel-batch flake rather than a regression introduced here.
+
+**Re-run on the same SHA `fe7a8e38` passed.** Final CI state for this head is therefore
+`conclusion=success` with every job green: Classify, Backend (lint/format/build/unit), Backend
+(isolated PostgreSQL), Backend (real PostgreSQL integration), Backend (container image builds),
+Admin Web, Agent Mobile, Customer Mobile.
+
+### Local note on whole-suite runs
+
+
