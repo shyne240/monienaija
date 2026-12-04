@@ -123,9 +123,11 @@ A17 integration **17/17** · retention route-policy **8/8** · m9 + environment 
 - Agent Mobile — success
 - Customer Mobile — success
 
-Commits after `66f00f84` on this branch edit this document only. Their push runs report success with
-every job **skipped** (path filters), and a skipped run is not evidence of anything — so the green
-result above, on `66f00f84`, is the one that counts.
+Commits after `66f00f84` on this branch edit this document only, and CI was re-run on each: the final
+head `78dfbd48` also reports **all eight jobs green** (run `47434483128`). Runs on the intermediate
+document-only commits were cancelled by the workflow's `cancel-in-progress` concurrency or skipped by
+path filters — a skipped run is not evidence of anything, so only the two complete green runs, on
+`66f00f84` and `78dfbd48`, are cited.
 
 History worth keeping: the first attempt on `fe7a8e38` failed one PostgreSQL batch on an **unrelated
 deadlock** — `test/v1-005-notification-delivery.integration.spec.ts`, `QueryFailedError: deadlock
