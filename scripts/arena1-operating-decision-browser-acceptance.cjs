@@ -304,11 +304,12 @@ async function main() {
     `no block wording may appear for a customer who can transact, got "${a.screen.operatingBlock}"`,
   );
   const shotA = await shot(a.page, 'a-can-transact-customer360', '[data-testid="c360-operating-decision"]');
-  const shotAReview = await shot(a.page, 'a-can-transact-registration-review', 'article.cm-regreview');
+  // Element-scoped so the sticky search bar cannot clip the answers being evidenced.
+  const shotAAnswers = await shot(a.page, 'a-can-transact-three-answers', '.cm-regreview__answers');
   record(
     'A — a customer who CAN TRANSACT: the screen no longer says "ineligible", and the two answers are distinguishable',
     `Opened ${subjects.transacting.reference} in a FRESH authorized session. Transaction gate: "${a.screen.gateAnswer}". Operating decision: "${a.screen.operatingStatus}". The gate answer names itself as admission-time ("not a recorded eligibility decision"), and the governance card names the absence as normal instead of reporting INELIGIBLE. GET operating-status returned status=${statusA.body?.status}, canOperate=${statusA.body?.canOperate}, decisionRecorded=${statusA.body?.decisionRecorded}; GET registration-review returned financialEligibility=${reviewA.body?.financialEligibility}.`,
-    { screen: a.screen, operatingStatus: statusA.body, review: { financialEligibility: reviewA.body?.financialEligibility, outstanding: reviewA.body?.outstanding }, shots: [shotA, shotAReview] },
+    { screen: a.screen, operatingStatus: statusA.body, review: { financialEligibility: reviewA.body?.financialEligibility, outstanding: reviewA.body?.outstanding }, shots: [shotA, shotAAnswers] },
   );
 
   // ── B. BLOCKED BY MISSING COMMERCIAL CONFIGURATION ───────────────────────────────────────────
@@ -334,11 +335,12 @@ async function main() {
     /configure the missing fee or limit rule/i.test(b.screen.commercialNext || ''),
     `the missing configuration must carry a next action, got "${b.screen.commercialNext}"`,
   );
-  const shotB = await shot(b.page, 'b-missing-commercial-configuration', 'article.cm-regreview');
+  const shotB = await shot(b.page, 'b-missing-commercial-configuration', '.cm-regreview__requirement--outstanding');
+  const shotBAnswers = await shot(b.page, 'b-three-answers', '.cm-regreview__answers');
   record(
     'B — BLOCKED BY MISSING COMMERCIAL CONFIGURATION: the missing fee rule and the next action are named, and the gate answer stays admission-scoped',
     `Opened ${subjects.blockedConfiguration.reference} in a FRESH authorized session. The transaction gate still answers "${b.screen.gateAnswer}" (the missing fee rule does not refuse a transfer), while staff activation reads "${b.screen.staffActivation}". Under the unmet commercial configuration the screen shows: "${b.screen.commercialNext}". GET registration-review returned financialEligibility=${reviewB.body?.financialEligibility} with outstanding=${JSON.stringify(reviewB.body?.outstanding)}, so the block is staff activation, not a transaction refusal.`,
-    { screen: b.screen, review: { financialEligibility: reviewB.body?.financialEligibility, outstanding: reviewB.body?.outstanding, requirements: (reviewB.body?.requirements || []).filter((r) => r.state !== 'MET') }, shots: [shotB] },
+    { screen: b.screen, review: { financialEligibility: reviewB.body?.financialEligibility, outstanding: reviewB.body?.outstanding, requirements: (reviewB.body?.requirements || []).filter((r) => r.state !== 'MET') }, shots: [shotB, shotBAnswers] },
   );
 
   // ── C. ELIGIBILITY CANNOT BE DETERMINED ──────────────────────────────────────────────────────
@@ -391,12 +393,18 @@ async function main() {
       /No decision recorded/i.test(c.screen.operatingStatus || ''),
       `no decision is recorded here either; the block is a restriction, got "${c.screen.operatingStatus}"`,
     );
+    // Absence of a decision and a restriction that blocks transactions must both be stated: the
+    // card may not say only "no decision recorded" while a restriction refuses the customer.
+    assert(
+      /CONFIGURATION_REVIEW restriction/i.test(c.screen.operatingBlock || ''),
+      `the active restriction must be named on the governance card, got "${c.screen.operatingBlock}"`,
+    );
     const shotC = await shot(c.page, 'c-eligibility-undetermined', '[data-testid="c360-operating-decision"]');
-    const shotCReview = await shot(c.page, 'c-eligibility-undetermined-registration-review', 'article.cm-regreview');
+    const shotCGate = await shot(c.page, 'c-refusal-with-reason', '[data-testid="b02-financial-activity"]');
     record(
       'C — ELIGIBILITY CANNOT BE DETERMINED: refused WITH the reason and the next action, and not presented as a recorded decision',
       `With an active CONFIGURATION_REVIEW restriction on ${subjects.undetermined.reference}, opened in a FRESH authorized session. The transaction gate answers "${c.screen.gateAnswer}" and carries the gate's own reason: "${c.screen.gateReason}". Next action shown to an operator holding customer.activate: "${c.screen.gateNext}". The governance card still shows "${c.screen.operatingStatus}", so a reviewer can see that the refusal comes from a restriction rather than from a decision someone recorded (operating-status: status=${statusC.body?.status}, decisionRecorded=${statusC.body?.decisionRecorded}).`,
-      { screen: c.screen, review: { financialEligibility: reviewC.body?.financialEligibility, reason: reviewC.body?.financialEligibilityReason, message: reviewC.body?.financialEligibilityMessage, outstanding: reviewC.body?.outstanding }, operatingStatus: statusC.body, shots: [shotC, shotCReview] },
+      { screen: c.screen, review: { financialEligibility: reviewC.body?.financialEligibility, reason: reviewC.body?.financialEligibilityReason, message: reviewC.body?.financialEligibilityMessage, outstanding: reviewC.body?.outstanding }, operatingStatus: statusC.body, shots: [shotC, shotCGate] },
     );
 
     // ── D. the same three answers come from the server, not from the screen ───────────────────
