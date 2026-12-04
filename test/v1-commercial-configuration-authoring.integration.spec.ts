@@ -1303,11 +1303,13 @@ describe('ARENA 3 commercial configuration Phase 2 — real PostgreSQL + real HT
       const { customerId } = await createEligibleCustomer(dataSource, kycEvidence);
       await assignClass(customerId, 'STANDARD');
 
+      // The selected rule's UUID can contain the digits of the inapplicable rule's rate.
+      const untargetedId = '3fa711fa-bbcb-47c1-9994-98082ac55302';
       await dataSource.query(
-        `INSERT INTO fee_rules (product_code, currency, percentage_bps, effective_from, priority,
+        `INSERT INTO fee_rules (id, product_code, currency, percentage_bps, effective_from, priority,
            is_active, created_by)
-         VALUES ($1,$2,100,NOW()-interval '2 hours',1,true,'test')`,
-        [PRODUCT, CURRENCY],
+         VALUES ($1,$2,$3,100,NOW()-interval '2 hours',1,true,'test')`,
+        [untargetedId, PRODUCT, CURRENCY],
       );
       const targeted: Array<{ id: string }> = await dataSource.query(
         `INSERT INTO fee_rules (product_code, currency, customer_class_code, percentage_bps,
@@ -1322,14 +1324,12 @@ describe('ARENA 3 commercial configuration Phase 2 — real PostgreSQL + real HT
         .set(auth(auditor.token));
 
       expect(preview.status).toBe(200);
-      // The untargeted rule applies; the BUSINESS-targeted rule must not be selected.
-      expect(preview.body.fee.status).toBe('RESOLVED');
-      expect(preview.body.fee.rule.percentageBps).toBe(100);
-      expect(preview.body.fee.rule.ruleId).not.toBe(targeted[0]!.id);
       expect(preview.body.customerClass.effective.classCode).toBe('STANDARD');
-      // Assert on the SELECTED RULE rather than scanning the serialized body: a substring scan is
-      // unsound because unrelated generated UUIDs can legitimately contain the same digits.
-      expect(JSON.stringify(preview.body.fee)).not.toContain('999');
+      expect(preview.body.fee).toMatchObject({
+        status: 'RESOLVED',
+        rule: { ruleId: untargetedId, percentageBps: 100 },
+      });
+      // The inapplicable BUSINESS rule's full ID must not be disclosed elsewhere in the fee section.
       expect(JSON.stringify(preview.body.fee)).not.toContain(targeted[0]!.id);
     });
   });

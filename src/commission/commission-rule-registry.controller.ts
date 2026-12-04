@@ -4,6 +4,7 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
@@ -27,6 +28,7 @@ import type {
   CommissionRecipientType,
   CommissionTier,
 } from './commission-rule.entity';
+import { CommissionOperatorService } from './commission-operator.service';
 import { CommissionRuleRegistryService } from './commission-rule-registry.service';
 
 interface AuthenticatedRequest {
@@ -89,9 +91,11 @@ export class CommissionRuleRegistryController {
     private readonly service: CommissionRuleRegistryService,
     private readonly governance: CommercialRuleGovernanceService,
     private readonly auth: AuthorizationService,
+    private readonly operator: CommissionOperatorService,
   ) {}
 
   @Get('commission-rules')
+  @Header('Cache-Control', 'private, no-store')
   async list(
     @Req() req: AuthenticatedRequest,
     @Query('productCode') productCode?: string,
@@ -115,7 +119,7 @@ export class CommissionRuleRegistryController {
       else if (isActive === 'false') isActiveBool = false;
       else throw new BadRequestException('isActive must be true or false');
     }
-    return this.service.listRules({
+    const result = await this.service.listRules({
       productCode: this.clean(productCode),
       currency: this.clean(currency),
       recipientType:
@@ -126,13 +130,32 @@ export class CommissionRuleRegistryController {
       page: p,
       limit: l,
     });
+    const names = await this.operator.names(req.authorizationPrincipal!, result.data);
+    return { ...result, data: result.data.map((row, i) => ({ ...row, names: names[i] })) };
+  }
+
+  @Get('commission-rules/options/agents')
+  @Header('Cache-Control', 'private, no-store')
+  agentChoices(@Req() req: AuthenticatedRequest, @Query('q') q?: string) {
+    this.requireWorkforce(req);
+    return this.operator.agentChoices(req.authorizationPrincipal!, q);
+  }
+
+  @Get('commission-rules/changes/:id/presentation')
+  @Header('Cache-Control', 'private, no-store')
+  proposal(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    this.requireWorkforce(req);
+    return this.operator.proposal(req.authorizationPrincipal!, id);
   }
 
   @Get('commission-rules/:id')
+  @Header('Cache-Control', 'private, no-store')
   async getOne(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     if (this.isWorkforce(req)) await this.requireFunction(req, 'commission_rule.view');
     else this.requireWorkforce(req);
-    return this.service.getRule(id);
+    const row = await this.service.getRule(id);
+    const [names] = await this.operator.names(req.authorizationPrincipal!, [row]);
+    return { ...row, names };
   }
 
   /** Maker side (P0-A): PENDING commission_rule.create request — never a direct write. */
@@ -147,6 +170,8 @@ export class CommissionRuleRegistryController {
     return this.governance.requestChange({
       principal: req.authorizationPrincipal!,
       action: 'COMMISSION_RULE_CREATE',
+      validateTargets: (m) =>
+        this.operator.checkTarget(req.authorizationPrincipal, body.agentId, m),
       payload: this.buildCreatePayload(body),
       reason: this.requireReason(body),
       expiresInSeconds: this.parseExpiry(expiresInSeconds),
@@ -168,8 +193,20 @@ export class CommissionRuleRegistryController {
       action: 'COMMISSION_RULE_CREATE',
       approvalId,
       payload: this.buildCreatePayload(body),
-      write: (_resourceId, manager) =>
-        this.service.createRule(this.buildCreateCommand(body), this.actorOf(req), manager),
+      recheckTargets: (approval, m) =>
+        this.operator.recheck(
+          req.authorizationPrincipal!,
+          approval.requesterPrincipalId,
+          body.agentId,
+          m,
+        ),
+      write: async (_resourceId, manager) => {
+        const actor = this.actorOf(req);
+        const rule = await this.service.createRule(this.buildCreateCommand(body), actor, manager);
+        await this.operator.record(manager, actor, approvalId, rule);
+        const [names] = await this.operator.names(req.authorizationPrincipal!, [rule], manager);
+        return { ...rule, names };
+      },
     });
   }
 
@@ -208,13 +245,16 @@ export class CommissionRuleRegistryController {
       action: 'COMMISSION_RULE_MODIFY',
       approvalId,
       payload: this.buildUpdatePayload(body),
-      write: (resourceId, manager) =>
-        this.service.updateRule(
+      write: async (resourceId, manager) => {
+        const rule = await this.service.updateRule(
           resourceId!,
           this.buildUpdateCommand(body),
           this.actorOf(req),
           manager,
-        ),
+        );
+        const [names] = await this.operator.names(req.authorizationPrincipal!, [rule], manager);
+        return { ...rule, names };
+      },
     });
   }
 

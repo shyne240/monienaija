@@ -20,6 +20,19 @@ import {
 } from './commercial-authoring-contract';
 
 import { FeeTerms, feeRef, type FeeNames } from '../../components/FeeTerms';
+import { CommissionTerms, CommissionBoundary } from '../../components/CommissionTerms';
+import { CommissionTargetField } from './CommissionTargetField';
+import {
+  commissionDraft,
+  commissionField,
+  commissionLabel,
+  commissionRef,
+  amountKeys,
+  scaledFields,
+  reviewCommission,
+  targetKeys,
+  type CommissionNames,
+} from './commission-operator-form';
 import { FeeClassTargetField } from './FeeClassTargetField';
 import { FeeCatalogueField, isFeeLookup } from './FeeCatalogueField';
 import { feeDraft, feeField, reviewFee } from './fee-operator-form';
@@ -74,6 +87,9 @@ export const CommercialAuthoringDrawer: React.FC<{
   onOpenApprovals?: () => void;
 }> = ({ domain, mode, record, onClose, onRequested, onOpenApprovals }) => {
   const contract = AUTHORING_CONTRACTS[domain];
+  const commission = domain === 'commissions';
+  const operatorReview = domain === 'fees' || commission;
+  const ruleKind = commission ? 'commission' : 'fee';
   const principal = useAuthStore((state) => state.principal);
   const [prefill] = useState(() => {
     try {
@@ -81,7 +97,7 @@ export const CommercialAuthoringDrawer: React.FC<{
       for (const f of AUTHORING_FIELDS[domain])
         if (f.type === 'date-time' && data[f.key] != null)
           instantToFeeWallTime(String(data[f.key]), 'UTC');
-      let initialZone: FeeTimeZone = domain === 'fees' ? 'Africa/Lagos' : 'UTC';
+      let initialZone: FeeTimeZone = operatorReview ? 'Africa/Lagos' : 'UTC';
       // At the extreme end of a four-digit year the Lagos projection can require a fifth digit.
       try {
         for (const f of AUTHORING_FIELDS[domain])
@@ -103,7 +119,9 @@ export const CommercialAuthoringDrawer: React.FC<{
   const [zone, setZone] = useState<FeeTimeZone>(prefill.initialZone);
   const [review, setReview] = useState<Record<string, unknown> | null>(null);
   // Display labels come from the authorized selection, never from a guessed code and never in the signed-off payload.
-  const [draftNames, setDraftNames] = useState<FeeNames>((record?.names as FeeNames) ?? {});
+  const [draftNames, setDraftNames] = useState<FeeNames & CommissionNames>(
+    (record?.names as FeeNames) ?? {},
+  );
   const [targetRefused, setTargetRefused] = useState(false);
   const [needsClassChoice, setNeedsClassChoice] = useState(false);
   const [unitNotice, setUnitNotice] = useState('');
@@ -180,10 +198,10 @@ export const CommercialAuthoringDrawer: React.FC<{
         throw new Error(
           'This rule has no readable version, so a governed change cannot be bound to it.',
         );
-      if (domain === 'fees' && !review) {
+      if (operatorReview && !review) {
         if (needsClassChoice)
           throw new Error('Choose a customer class or Any for the new institution.');
-        setReview(reviewFee(values, record));
+        setReview(commission ? reviewCommission(values, record) : reviewFee(values, record));
         return;
       }
       const checked = { ...values };
@@ -205,7 +223,7 @@ export const CommercialAuthoringDrawer: React.FC<{
       if (
         !approvalId ||
         result.status !== 'REQUESTED' ||
-        (domain === 'fees' &&
+        (operatorReview &&
           (!RULE_ID.test(approvalId) ||
             result.actionType !== contract.actions[mode] ||
             result.resourceId !== (mode === 'modify' ? recordId : null)))
@@ -217,7 +235,7 @@ export const CommercialAuthoringDrawer: React.FC<{
       await loadHistory();
     } catch (err) {
       if (
-        domain === 'fees' &&
+        operatorReview &&
         mode === 'create' &&
         review &&
         err &&
@@ -227,7 +245,7 @@ export const CommercialAuthoringDrawer: React.FC<{
       ) {
         setTargetRefused(true);
         setError(
-          'This fee target is unavailable in your current scope. No proposal was recorded. Go back to editing and choose a target again.',
+          `This ${ruleKind} target is unavailable in your current scope. No proposal was recorded. Go back to editing and choose a target again.`,
         );
         return;
       }
@@ -272,7 +290,7 @@ export const CommercialAuthoringDrawer: React.FC<{
       </header>
 
       <div className="commercial-detail__body commercial-authoring">
-        {(!review || domain !== 'fees') && (
+        {!review && (
           <div className="commercial-authoring__boundary" role="note">
             <strong>Nothing is written until two people agree</strong>
             <ol>
@@ -290,6 +308,7 @@ export const CommercialAuthoringDrawer: React.FC<{
               </li>
             </ol>
             <p>{contract.note}</p>
+            {commission && <CommissionBoundary />}
           </div>
         )}
 
@@ -306,19 +325,23 @@ export const CommercialAuthoringDrawer: React.FC<{
           </div>
         )}
 
-        {review && domain === 'fees' ? (
+        {review && operatorReview ? (
           <section className="fee-readback" aria-label={receipt ? 'Maker receipt' : 'Maker review'}>
             <p className="commercial-kicker">
               {receipt ? 'MAKER RECEIPT' : 'MAKER REVIEW · NOT SUBMITTED'}
             </p>
-            <h3>{mode === 'create' ? 'Create fee rule' : 'Change fee rule'}</h3>
+            <h3>{`${mode === 'create' ? 'Create' : 'Change'} ${ruleKind} rule`}</h3>
             <strong>{receipt ? 'Awaiting review' : 'Review your proposal'}</strong>
             <p>
               {receipt
                 ? 'Proposal recorded. Waiting for an independent Finance Controller. The live rule has not changed.'
                 : 'Check these terms before sending them to an independent reviewer. Nothing has been applied.'}
             </p>
-            <FeeTerms terms={{ ...record, ...review }} names={draftNames} />
+            {commission ? (
+              <CommissionTerms terms={{ ...record, ...review }} names={draftNames} />
+            ) : (
+              <FeeTerms terms={{ ...record, ...review }} names={draftNames} />
+            )}
             <p>
               <strong>Reason:</strong> {String(review.reason)}
             </p>
@@ -332,7 +355,11 @@ export const CommercialAuthoringDrawer: React.FC<{
             )}
             {receipt?.approvalId ? (
               <div className="fee-reference">
-                <a href={feeRef('proposal', receipt.approvalId)} target="_blank" rel="noreferrer">
+                <a
+                  href={(commission ? commissionRef : feeRef)('proposal', receipt.approvalId)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   Open proposal for checker
                 </a>
                 <details>
@@ -351,8 +378,12 @@ export const CommercialAuthoringDrawer: React.FC<{
                 <Button
                   onClick={() => {
                     if (targetRefused) {
-                      setNeedsClassChoice(true);
-                      setValues((prev) => ({ ...prev, customerClassCode: '' }));
+                      if (!commission) {
+                        setNeedsClassChoice(true);
+                        setValues((prev) => ({ ...prev, customerClassCode: '' }));
+                      }
+                      // Keep the selected agent ID; a refused specific target must not become a wildcard.
+
                       setTargetRefused(false);
                     }
                     setReview(null);
@@ -410,7 +441,7 @@ export const CommercialAuthoringDrawer: React.FC<{
               void submit();
             }}
           >
-            {domain === 'fees' && (
+            {operatorReview && (
               <div className="commercial-authoring__field">
                 <label htmlFor="fee-zone">Entry timezone</label>
                 <select
@@ -436,12 +467,43 @@ export const CommercialAuthoringDrawer: React.FC<{
             )}
             {unitNotice && <p role="status">{unitNotice}</p>}
             {fields.map((spec) => {
-              const field = domain === 'fees' ? feeField(spec, values) : spec;
+              const field =
+                domain === 'fees'
+                  ? feeField(spec, values)
+                  : commission
+                    ? commissionField(spec, values)
+                    : spec;
+              if (!field) return null;
               const disabled =
                 blocked ||
                 requestAction?.entitled === false ||
                 busy ||
                 (mode === 'modify' && immutable.includes(field.key));
+              if (commission && targetKeys.some((k) => k === field.key))
+                return field.key === 'agentClassId' ? (
+                  <CommissionTargetField
+                    key="commission-target"
+                    values={values}
+                    names={draftNames}
+                    disabled={disabled}
+                    immutable={mode === 'modify'}
+                    onChange={(k, id, name) => {
+                      setValues((prev) => ({
+                        ...prev,
+                        agentId: '',
+                        agentClassId: '',
+                        aggregatorId: '',
+                        ...(k ? { [k]: id } : {}),
+                      }));
+                      setDraftNames((prev) => ({
+                        ...prev,
+                        agent: name ?? null,
+                        agentClass: null,
+                        aggregator: null,
+                      }));
+                    }}
+                  />
+                ) : null;
               if (domain === 'fees' && mode === 'create' && field.key === 'customerClassCode')
                 return (
                   <FeeClassTargetField
@@ -460,7 +522,11 @@ export const CommercialAuthoringDrawer: React.FC<{
                     }}
                   />
                 );
-              if (domain === 'fees' && mode === 'create' && isFeeLookup(field.key))
+              if (
+                (domain === 'fees' || (commission && field.key === 'productCode')) &&
+                mode === 'create' &&
+                isFeeLookup(field.key)
+              )
                 return (
                   <FeeCatalogueField
                     key={field.key}
@@ -494,15 +560,22 @@ export const CommercialAuthoringDrawer: React.FC<{
                 <AuthoringField
                   key={field.key}
                   zone={zone}
+                  optionLabel={commission ? commissionLabel : undefined}
                   field={
-                    field.type === 'date-time' && domain === 'fees'
+                    field.type === 'date-time' && operatorReview
                       ? {
                           ...field,
                           label: field.label.replace('UTC', zone === 'UTC' ? 'UTC' : 'WAT · Lagos'),
                         }
-                      : field
+                      : commission && field.key === 'productCode' && mode === 'modify'
+                        ? { ...field, label: 'Product' }
+                        : field
                   }
-                  value={values[field.key]}
+                  value={
+                    commission && field.key === 'productCode' && mode === 'modify'
+                      ? (draftNames.product ?? values.productCode)
+                      : values[field.key]
+                  }
                   disabled={disabled}
                   suffix={
                     mode === 'modify' && immutable.includes(field.key)
@@ -513,7 +586,7 @@ export const CommercialAuthoringDrawer: React.FC<{
                     const next =
                       field.uppercase && typeof value === 'string' ? value.toUpperCase() : value;
                     const unitChange =
-                      domain === 'fees' &&
+                      operatorReview &&
                       field.key === 'currency' &&
                       (values.currency === 'NGN') !== (next === 'NGN');
                     if (unitChange)
@@ -523,7 +596,12 @@ export const CommercialAuthoringDrawer: React.FC<{
                     setValues((prev) => ({
                       ...prev,
                       ...(unitChange
-                        ? { flatFeeMinor: '', minimumFeeMinor: '', maximumFeeMinor: '' }
+                        ? commission
+                          ? Object.fromEntries(amountKeys.map((k) => [k, '']))
+                          : { flatFeeMinor: '', minimumFeeMinor: '', maximumFeeMinor: '' }
+                        : {}),
+                      ...(commission && field.key === 'calculationModel'
+                        ? Object.fromEntries(scaledFields.map((k) => [k, '']))
                         : {}),
                       [field.key]: next,
                     }));
@@ -549,8 +627,8 @@ export const CommercialAuthoringDrawer: React.FC<{
               >
                 {busy
                   ? 'Submitting…'
-                  : domain === 'fees'
-                    ? 'Review fee proposal'
+                  : operatorReview
+                    ? `Review ${ruleKind} proposal`
                     : 'Submit for approval'}
               </Button>
               <Button size="sm" onClick={onClose} disabled={busy}>
@@ -614,8 +692,9 @@ const AuthoringField: React.FC<{
   value: unknown;
   disabled: boolean;
   suffix?: string;
+  optionLabel?: (v: string) => string;
   onChange: (value: unknown) => void;
-}> = ({ field, zone, value, disabled, suffix, onChange }) => {
+}> = ({ field, zone, value, disabled, suffix, optionLabel, onChange }) => {
   const id = `authoring-${field.key}`;
   const hint = [field.hint, suffix].filter(Boolean).join(' ');
   const common = {
@@ -638,9 +717,18 @@ const AuthoringField: React.FC<{
           onChange={(event) => onChange(event.target.value)}
         >
           <option value="">Not set</option>
+          {disabled &&
+            optionLabel &&
+            typeof value === 'string' &&
+            value &&
+            !field.options?.includes(value) && (
+              <option value={value} disabled>
+                {optionLabel(value)}
+              </option>
+            )}
           {(field.options ?? []).map((option) => (
             <option key={option} value={option}>
-              {option}
+              {optionLabel ? optionLabel(option) : option}
             </option>
           ))}
         </select>
@@ -708,6 +796,7 @@ function seedValues(
   mode: 'create' | 'modify',
   record?: Record<string, unknown> | null,
 ): Record<string, unknown> {
+  if (domain === 'commissions') return commissionDraft(mode === 'modify' ? record : null);
   if (domain === 'fees') return feeDraft(mode === 'modify' ? record : null);
   if (mode === 'create' || !record) return { isActive: true };
   const values: Record<string, unknown> = {};
