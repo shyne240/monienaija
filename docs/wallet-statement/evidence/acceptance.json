@@ -1,13 +1,13 @@
 {
-  "date": "2026-11-27T07:49:15.972Z",
-  "commit": "c9ce20752870b7cee99f2d855a76ebac6158582b",
+  "date": "2026-12-04T10:13:13.010Z",
+  "commit": "596c9fa9e656156dbcc7a1d5b74f1246301ae2cf",
   "scope": "Fully migrated disposable PostgreSQL, real AppModule, real workforce email/password sign-in, real Chromium download. Synthetic customers and postings; not a production record.",
   "browser": true,
   "statement": {
-    "pages": 2,
-    "rows": 64,
+    "pages": 3,
+    "rows": 69,
     "openingMinor": "125777",
-    "closingMinor": "1482737",
+    "closingMinor": "1216425",
     "file": "statement-sample.pdf"
   },
   "checks": [
@@ -30,11 +30,12 @@
       }
     },
     {
-      "name": "real ledger fixture: opening balance, 64 in-period postings, Lagos boundary cases",
+      "name": "real ledger fixture: mixed-type history, opening balance, Lagos boundary cases",
       "result": "PASS",
       "detail": {
         "openingMinor": "125777",
-        "inPeriod": 64,
+        "inPeriod": 69,
+        "recordedSources": "cash metadata, a transfers row, a governed reversal; the rest record nothing",
         "microsecondBeforeBoundary": "30 September Lagos, not 1 October"
       }
     },
@@ -43,16 +44,73 @@
       "result": "PASS",
       "detail": {
         "opening": "125777",
-        "closing": "1482737",
-        "novemberOpening": "1482737"
+        "closing": "1216425",
+        "novemberOpening": "1216425"
+      }
+    },
+    {
+      "name": "transaction type is read from the recorded source, never inferred",
+      "result": "PASS",
+      "detail": {
+        "labels": {
+          "Type not recorded.": 39,
+          "Cash withdrawal": 8,
+          "Cash deposit": 20,
+          "Reversal": 1,
+          "Wallet transfer": 1
+        },
+        "rows": 69,
+        "recordedSources": [
+          "cash metadata CASH_IN/CASH_OUT",
+          "transfers row",
+          "reversal_of_journal_id"
+        ],
+        "narrationDeliberatelyContradictsType": 66
+      }
+    },
+    {
+      "name": "long references print in full, so rows that differ only in their tail stay distinct",
+      "result": "PASS",
+      "detail": {
+        "references": [
+          "OPS-REFERENCE-SHARED-ALPHA-0001",
+          "OPS-REFERENCE-SHARED-ALPHA-0002"
+        ],
+        "storedCharacters": 31
+      }
+    },
+    {
+      "name": "the PDF prints the recorded type for every row, and \"Type not recorded.\" where none exists",
+      "result": "PASS",
+      "detail": {
+        "labels": {
+          "Type not recorded.": 39,
+          "Cash withdrawal": 8,
+          "Cash deposit": 20,
+          "Reversal": 1,
+          "Wallet transfer": 1
+        },
+        "columnEdges": {
+          "Date (Lagos)": 45,
+          "Reference": 129,
+          "Type": 207,
+          "Description": 283
+        }
+      }
+    },
+    {
+      "name": "every single-line row prints its type on its own baseline, inside the type column",
+      "result": "PASS",
+      "detail": {
+        "rowsChecked": 66
       }
     },
     {
       "name": "a real multi-page A4 PDF: brand mark on every page, repeated header, correct page numbers",
       "result": "PASS",
       "detail": {
-        "pages": 2,
-        "bytes": 214229
+        "pages": 3,
+        "bytes": 309834
       }
     },
     {
@@ -78,15 +136,29 @@
       "name": "every page rendered for visual review",
       "result": "PASS",
       "detail": {
-        "pages": 2
+        "pages": 3
+      }
+    },
+    {
+      "name": "real browser: the preview prints a Type column that matches the API, row for row",
+      "result": "PASS",
+      "detail": {
+        "rows": 69,
+        "labels": {
+          "Type not recorded.": 39,
+          "Cash withdrawal": 8,
+          "Cash deposit": 20,
+          "Reversal": 1,
+          "Wallet transfer": 1
+        }
       }
     },
     {
       "name": "real browser: sign-in, Customer 360 → wallet → statement, multi-page PDF downloaded and reopened",
       "result": "PASS",
       "detail": {
-        "suggestedFilename": "monienaija-wallet-statement-0424-2026-10-01_2026-10-31.pdf",
-        "pages": 2,
+        "suggestedFilename": "monienaija-wallet-statement-BEAE-2026-10-01_2026-10-31.pdf",
+        "pages": 3,
         "foreignRequestStatus": 404
       }
     },
@@ -94,7 +166,7 @@
       "name": "the downloaded file rendered page by page",
       "result": "PASS",
       "detail": {
-        "pages": 2
+        "pages": 3
       }
     }
   ]
