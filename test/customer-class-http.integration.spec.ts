@@ -170,6 +170,99 @@ describe('customer class HTTP authorization (PostgreSQL)', () => {
     expect(Number(denialAudits[0]!.count)).toBeGreaterThan(0);
   });
 
+  it('reports the effective class with its provenance, and never contradicts its own review', async () => {
+    const customers = app.get(CustomerService);
+    const created = await customers.create({
+      type: CustomerType.INDIVIDUAL,
+      actor: 'workforce-test',
+    });
+    const assignment = `/api/v1/internal/customers/${created.id}/class`;
+
+    // 1. An explicit staff assignment is reported as one. Registration already wrote a class, so
+    //    the switch carries its version — the same optimistic-locking contract the UI follows.
+    const live = await db.query<Array<{ version: number }>>(
+      `SELECT version FROM customer_class_assignments
+        WHERE customer_id=$1 AND is_active=TRUE AND deleted_at IS NULL`,
+      [created.id],
+    );
+    expect(live).toHaveLength(1);
+    const assigned = await request(app.getHttpServer())
+      .post(assignment)
+      .set('Authorization', auth('manager'))
+      .send({
+        classCode: 'PREMIUM',
+        reason: 'Provenance check',
+        expectedVersion: live[0]!.version,
+      });
+    expect(assigned.status).toBe(200);
+    const explicit = await request(app.getHttpServer())
+      .get(assignment)
+      .set('Authorization', auth('viewer'));
+    expect(explicit.status).toBe(200);
+    expect(explicit.body.classCode).toBe('PREMIUM');
+    expect(explicit.body).toMatchObject({
+      resolution: 'ASSIGNMENT',
+      explicitStaffAssignment: true,
+      source: 'SWITCH',
+    });
+
+    // 2. With no assignment row at all, the approved tier default is the effective class — the
+    //    same class the readiness projection reports for the same customer. Returning null here
+    //    is what made the card say "Unresolved class" beside a review that said "STANDARD".
+    await db.query(
+      `UPDATE customer_class_assignments SET is_active=FALSE, effective_to=clock_timestamp()
+        WHERE customer_id=$1 AND is_active`,
+      [created.id],
+    );
+    await db.query(
+      `UPDATE customer_tier_default_classes SET status='APPROVED', updated_at=clock_timestamp()
+        WHERE tier='LEVEL_1'`,
+    );
+    // A tier default applies only to a customer with a verified tier; that predicate is part of
+    // the contract, not an accident of the fixture.
+    await db.query(
+      `UPDATE customers SET kyc_level='LEVEL_1', kyc_status='APPROVED', updated_at=clock_timestamp()
+        WHERE id=$1`,
+      [created.id],
+    );
+    const tiered = await request(app.getHttpServer())
+      .get(assignment)
+      .set('Authorization', auth('viewer'));
+    expect(tiered.status).toBe(200);
+    expect(tiered.body).toMatchObject({
+      classCode: 'STANDARD',
+      resolution: 'TIER_DEFAULT',
+      explicitStaffAssignment: false,
+      source: 'TIER_DEFAULT',
+    });
+    const review = await request(app.getHttpServer())
+      .get(`/api/v1/internal/customers/${created.id}/registration-review`)
+      .set('Authorization', auth('viewer'));
+    expect(review.status).toBe(200);
+    const tieredBody = tiered.body as { classCode: string; source: string };
+    expect(review.body.defaults.customerClass).toMatchObject({
+      configured: true,
+      // The review and the card must name the same class and the same provenance.
+      classCode: tieredBody.classCode,
+      source: tieredBody.source,
+    });
+
+    // 3. Neither step resolves: null, which is the genuine unresolved state.
+    await db.query(
+      `UPDATE customer_tier_default_classes SET status='PENDING_APPROVAL', updated_at=clock_timestamp()
+        WHERE tier='LEVEL_1'`,
+    );
+    const unresolved = await request(app.getHttpServer())
+      .get(assignment)
+      .set('Authorization', auth('viewer'));
+    expect(unresolved.status).toBe(200);
+    expect(unresolved.body).toBeNull();
+    await db.query(
+      `UPDATE customer_tier_default_classes SET status='APPROVED', updated_at=clock_timestamp()
+        WHERE tier='LEVEL_1'`,
+    );
+  });
+
   it('creates a draft with its default class in one transaction and rolls back if assignment fails', async () => {
     const customers = app.get(CustomerService);
     const assignments = app.get(CustomerClassAssignmentService);

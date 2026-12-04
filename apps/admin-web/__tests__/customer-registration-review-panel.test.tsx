@@ -70,6 +70,58 @@ describe('CustomerRegistrationReviewPanel', () => {
     );
   });
 
+  it('describes the tier-default flag as a tier-default statement, not a restriction on the class', () => {
+    // The server flag answers exactly one question: is this class the APPROVED tier default for
+    // the customer's verified tier? Nothing in eligibility, activation, permissions or admission
+    // reads it, so the panel must not imply the customer is barred from their class.
+    const nonDefault: RegistrationReview = {
+      ...baseReview,
+      effectiveConfiguration: {
+        customerId: 'cust-review-1',
+        verifiedTier: 'LEVEL_1',
+        evaluatedAt: '2026-11-23T06:00:00.000Z',
+        products: [],
+        assignedClass: {
+          classCode: 'BUSINESS',
+          className: 'Business',
+          source: 'SWITCH',
+          classId: 'class-business',
+          eligibleForVerifiedTier: false,
+        },
+      },
+    } as unknown as RegistrationReview;
+    const { unmount } = render(<CustomerRegistrationReviewPanel review={nonDefault} />);
+    expect(screen.getByText(/Not the approved tier default for this tier/)).toBeTruthy();
+    expect(screen.queryByText(/Not eligible for verified tier/)).toBeNull();
+    // Wording that would read as an eligibility bar or a required staff action.
+    expect(document.body.textContent).not.toMatch(/ineligible|is not eligible|must be reassigned/i);
+    unmount();
+
+    const matching: RegistrationReview = {
+      ...baseReview,
+      effectiveConfiguration: {
+        customerId: 'cust-review-1',
+        verifiedTier: 'LEVEL_1',
+        evaluatedAt: '2026-11-23T06:00:00.000Z',
+        products: [],
+        assignedClass: {
+          classCode: 'STANDARD',
+          className: 'Standard',
+          source: 'TIER_DEFAULT',
+          classId: 'class-standard',
+          eligibleForVerifiedTier: true,
+        },
+      },
+    } as unknown as RegistrationReview;
+    const second = render(<CustomerRegistrationReviewPanel review={matching} />);
+    expect(screen.getByText(/The approved tier default for this tier/)).toBeTruthy();
+    second.unmount();
+
+    // Unknown (null) stays silent rather than guessing.
+    render(<CustomerRegistrationReviewPanel review={baseReview} />);
+    expect(document.body.textContent).not.toMatch(/tier default for this tier/);
+  });
+
   it('renders the requirement list with its four states distinguished', () => {
     render(
       <CustomerRegistrationReviewPanel

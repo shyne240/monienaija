@@ -19,12 +19,85 @@ interface Effective {
   classCode: string;
   className: string;
   version: number;
+  /** Assignment source as the server reports it (SWITCH, TIER_DEFAULT, REGISTRATION_DEFAULT, …). */
+  source?: string | null;
+  /** Which resolution step produced the class: a live assignment row, or the tier default. */
+  resolution?: 'ASSIGNMENT' | 'TIER_DEFAULT' | null;
+  /** A person chose this class, as opposed to a machine-written default. */
+  explicitStaffAssignment?: boolean | null;
 }
 
-export const CustomerClassAssignmentPanel: React.FC<{ customerId: string; canManage: boolean }> = ({
-  customerId,
-  canManage,
-}) => {
+/** Staff-facing name for an assignment source. Never invents provenance the server did not send. */
+const SOURCE_LABELS: Record<string, string> = {
+  TIER_DEFAULT: 'tier default',
+  REGISTRATION_DEFAULT: 'registration default',
+  MANUAL: 'staff assignment',
+  SWITCH: 'staff switch',
+  BACKFILL: 'backfill',
+};
+
+function sourceLabel(effective: Effective): string | null {
+  if (effective.resolution === 'TIER_DEFAULT') return SOURCE_LABELS.TIER_DEFAULT;
+  const source = (effective.source ?? '').toUpperCase();
+  return SOURCE_LABELS[source] ?? (source ? source.toLowerCase().replace(/_/g, ' ') : null);
+}
+
+/**
+ * `true` when the class in force was produced by the tier default rather than a human decision,
+ * `false` when it was chosen by staff, `null` when the server did not say.
+ */
+function fromTierDefault(effective: Effective): boolean {
+  if (effective.resolution) return effective.resolution === 'TIER_DEFAULT';
+  return (effective.source ?? '').toUpperCase() === 'TIER_DEFAULT';
+}
+
+/**
+ * The operator's actual question after reading the headline: does this record need me to do
+ * anything? Answered as its own sentence, because "Standard (tier default)" alone does not tell a
+ * new operator whether the absence of a staff assignment is a gap or intended behaviour.
+ */
+/**
+ * Whether staff need to act **on class assignment** — never a statement about the customer's
+ * eligibility, activation or financial limits. Each branch names that scope, because a bare
+ * "No action needed" reads as "nothing is left to do for this customer" when it only ever meant
+ * "this customer's class is settled".
+ */
+function actionNote(effective: Effective | null): string {
+  if (!effective) {
+    return 'Action needed for class assignment: assign a class before this customer can transact under a configured class.';
+  }
+  if (fromTierDefault(effective)) {
+    return 'No action needed for class assignment: the tier default applies automatically, and it is what activation will commit. Reassign the class only if this customer needs a different one.';
+  }
+  return 'No action needed for class assignment: this class was chosen deliberately and is in force.';
+}
+
+/**
+ * One sentence stating who put this class in force. It never claims a staff decision the server
+ * did not report, and it never describes the customer's class as missing when it is not.
+ */
+function provenanceNote(effective: Effective): string {
+  const source = (effective.source ?? '').toUpperCase();
+  if (fromTierDefault(effective)) {
+    return 'Applied automatically from the approved tier default. Staff have made no explicit assignment for this customer.';
+  }
+  if (effective.explicitStaffAssignment === false || source === 'REGISTRATION_DEFAULT') {
+    return 'Applied by the system when the customer was registered. Staff have made no explicit assignment for this customer.';
+  }
+  return 'Assigned to this customer by staff.';
+}
+
+export const CustomerClassAssignmentPanel: React.FC<{
+  customerId: string;
+  canManage: boolean;
+  /**
+   * Called after the server has accepted a new assignment. The registration review resolves the
+   * class through the activation-readiness projection, so a switch made here would otherwise leave
+   * that panel stating the previous class — the same card-versus-review contradiction, reintroduced
+   * by the very action this card performs.
+   */
+  onClassChanged?: () => void;
+}> = ({ customerId, canManage, onClassChanged }) => {
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [effective, setEffective] = useState<Effective | null>(null);
   const [history, setHistory] = useState<Assignment[]>([]);
@@ -82,6 +155,8 @@ export const CustomerClassAssignmentPanel: React.FC<{ customerId: string; canMan
       setReason('');
       setTarget('');
       await load(request);
+      // Never reload the workspace for a save that belongs to a customer no longer displayed.
+      if (request === generation.current) onClassChanged?.();
     } catch {
       if (request !== generation.current) return;
       setError('Update could not be confirmed. Reload class information before retrying.');
@@ -115,9 +190,19 @@ export const CustomerClassAssignmentPanel: React.FC<{ customerId: string; canMan
         </>
       ) : (
         <>
+          {/*
+            The headline describes the customer's EFFECTIVE class, with its provenance, so it can
+            never contradict the registration review further down the same screen. "Unresolved
+            class" is reserved for the genuine case where nothing resolves at all.
+          */}
           <p>
-            {effective ? `${effective.className} (${effective.classCode})` : 'Unresolved class'}
+            {effective
+              ? `Currently: ${effective.className} (${effective.classCode})` +
+                (sourceLabel(effective) ? ` — ${sourceLabel(effective)}` : '')
+              : 'Unresolved class — no class is in force for this customer'}
           </p>
+          {effective && <p className="cm-muted">{provenanceNote(effective)}</p>}
+          <p className="cm-muted">{actionNote(effective)}</p>
           {canManage && (
             <form onSubmit={submit}>
               <label>
@@ -127,7 +212,9 @@ export const CustomerClassAssignmentPanel: React.FC<{ customerId: string; canMan
                   onChange={(e) => setTarget(e.target.value)}
                   disabled={state === 'saving'}
                 >
-                  <option value="">Select class</option>
+                  {/* The control's own placeholder: it says nothing is selected for
+                      REASSIGNMENT, which is a different question from the customer's class. */}
+                  <option value="">No class selected for reassignment</option>
                   {classes
                     .filter(
                       (c) =>

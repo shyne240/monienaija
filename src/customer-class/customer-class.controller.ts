@@ -182,7 +182,19 @@ export class CustomerClassAssignmentController {
     private readonly authorizationService: AuthorizationService,
   ) {}
 
-  /** The coordination §4 contract: flat `{ classCode, assignmentId, effectiveFrom, version }` or null. */
+  /**
+   * The coordination §4 contract: flat `{ classCode, assignmentId, effectiveFrom, version }` or
+   * null, now carrying the same effective class the rest of Customer 360 reports.
+   *
+   * It is deliberately NOT `resolveOuter` (assignments only). A customer activated under a tier
+   * default has a live `TIER_DEFAULT` assignment row, but a customer that is merely tier-approved
+   * and not yet activated has none — and the readiness projection beside this card already
+   * reported `STANDARD — Standard (TIER_DEFAULT)` for exactly that customer, so the card said
+   * "Unresolved class" about the same record in the same response. Resolution precedence is
+   * unchanged (assignment first, then the approved tier default); `resolution` and
+   * `explicitStaffAssignment` make the provenance explicit so the UI can distinguish a class a
+   * person chose from one the tier default supplies.
+   */
   @Get(':id/class')
   async effective(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     await this.authorizationService.requireFunction(
@@ -191,8 +203,13 @@ export class CustomerClassAssignmentController {
       'customer-class',
       ['SUPPORT', 'OPERATOR', 'SERVICE', 'PRIVILEGED'],
     );
-    const effective = await this.resolver.resolveOuter(id);
-    return effectiveView(effective);
+    const effective = await this.resolver.resolveEffectiveOuter(id);
+    if (!effective) return null;
+    return {
+      ...effectiveView(effective),
+      resolution: effective.resolution,
+      explicitStaffAssignment: effective.explicitStaffAssignment,
+    };
   }
 
   /** Auditable assignment history (closed + live rows), most recent first. */

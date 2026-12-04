@@ -48,7 +48,7 @@ beforeEach(() => {
 
 test('shows class and history without edit controls for a viewer', async () => {
   render(<CustomerClassAssignmentPanel customerId="one" canManage={false} />);
-  expect(await screen.findByText('Standard (STANDARD)', { selector: 'p' })).toBeTruthy();
+  expect(await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' })).toBeTruthy();
   fireEvent.click(screen.getByText('Assignment history'));
   expect(screen.getByText(/Initial assignment/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Assign class' })).toBeNull();
@@ -57,7 +57,7 @@ test('shows class and history without edit controls for a viewer', async () => {
 test('submits the visible assignment version and requires refresh after conflict', async () => {
   (ApiClient.post as jest.Mock).mockRejectedValue(new Error('conflict'));
   render(<CustomerClassAssignmentPanel customerId="one" canManage />);
-  await screen.findByText('Standard (STANDARD)', { selector: 'p' });
+  await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
   expect(screen.queryByRole('option', { name: 'Unavailable (NOT_READY)' })).toBeNull();
   fireEvent.change(screen.getByLabelText(/Target class/), { target: { value: 'PREMIUM' } });
   fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Upgrade' } });
@@ -82,17 +82,111 @@ test('late assignment response cannot overwrite the next customer', async () => 
       }),
   );
   const view = render(<CustomerClassAssignmentPanel customerId="one" canManage />);
-  await screen.findByText('Standard (STANDARD)', { selector: 'p' });
+  await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
   fireEvent.change(screen.getByLabelText(/Target class/), { target: { value: 'PREMIUM' } });
   fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Upgrade' } });
   fireEvent.click(screen.getByRole('button', { name: 'Assign class' }));
   view.rerender(<CustomerClassAssignmentPanel customerId="two" canManage />);
-  await screen.findByText('Standard (STANDARD)', { selector: 'p' });
+  await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
   const callsBefore = (ApiClient.get as jest.Mock).mock.calls.length;
   await act(async () => {
     finish();
     await Promise.resolve();
   });
   await waitFor(() => expect((ApiClient.get as jest.Mock).mock.calls.length).toBe(callsBefore));
-  expect(screen.getByText('Standard (STANDARD)', { selector: 'p' })).toBeTruthy();
+  expect(screen.getByText('Currently: Standard (STANDARD)', { selector: 'p' })).toBeTruthy();
+});
+
+test('a tier-default class is named as the effective class, not reported as unresolved', async () => {
+  // The reported defect: the review panel said `STANDARD — Standard (TIER_DEFAULT)` while this
+  // card said "Unresolved class" for the same customer in the same response.
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) =>
+    Promise.resolve(
+      path.endsWith('/history')
+        ? []
+        : path.endsWith('/class')
+          ? {
+              classCode: 'STANDARD',
+              className: 'Standard',
+              version: 0,
+              source: 'TIER_DEFAULT',
+              resolution: 'TIER_DEFAULT',
+              explicitStaffAssignment: false,
+            }
+          : options,
+    ),
+  );
+  render(<CustomerClassAssignmentPanel customerId="one" canManage />);
+  expect(await screen.findByText('Currently: Standard (STANDARD) — tier default')).toBeTruthy();
+  expect(screen.queryByText(/Unresolved class/)).toBeNull();
+  // Both facts: it comes from the tier default, and nobody assigned it explicitly.
+  expect(screen.getByText(/Staff have made no explicit assignment/)).toBeTruthy();
+  // The operator must be able to tell that nothing is expected of them here — and that this
+  // promise is about the class only, never about eligibility, activation or limits.
+  expect(screen.getByText(/^No action needed for class assignment:/)).toBeTruthy();
+  expect(screen.queryByText(/^Action needed/)).toBeNull();
+  expect(screen.queryByText(/^No action needed:/)).toBeNull();
+  expect(screen.getByRole('option', { name: 'No class selected for reassignment' })).toBeTruthy();
+});
+
+test('an explicit staff assignment is attributed to staff, not to the tier default', async () => {
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) =>
+    Promise.resolve(
+      path.endsWith('/history')
+        ? [{ ...history[0], classCode: 'PREMIUM', assignmentVersion: 5 }]
+        : path.endsWith('/class')
+          ? {
+              classCode: 'PREMIUM',
+              className: 'Premium',
+              version: 5,
+              source: 'SWITCH',
+              resolution: 'ASSIGNMENT',
+              explicitStaffAssignment: true,
+            }
+          : options,
+    ),
+  );
+  render(<CustomerClassAssignmentPanel customerId="one" canManage />);
+  expect(await screen.findByText('Currently: Premium (PREMIUM) — staff switch')).toBeTruthy();
+  expect(screen.getByText('Assigned to this customer by staff.')).toBeTruthy();
+  expect(screen.queryByText(/no explicit assignment/)).toBeNull();
+  expect(screen.getByText(/^No action needed for class assignment:/)).toBeTruthy();
+});
+
+test('"Unresolved class" is kept for the customer with no class in force at all', async () => {
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) =>
+    Promise.resolve(path.endsWith('/history') ? [] : path.endsWith('/class') ? null : options),
+  );
+  render(<CustomerClassAssignmentPanel customerId="one" canManage={false} />);
+  expect(
+    await screen.findByText('Unresolved class — no class is in force for this customer'),
+  ).toBeTruthy();
+  expect(screen.queryByText(/Staff have made no explicit assignment/)).toBeNull();
+  // This is the one state where the operator is being asked to act.
+  expect(screen.getByText(/^Action needed for class assignment: assign a class/)).toBeTruthy();
+  expect(screen.queryByText(/^No action needed/)).toBeNull();
+});
+
+test('a successful switch tells the workspace to reload the panels that resolve the class', async () => {
+  // Without this the card would show the new class while the registration review kept the old one.
+  (ApiClient.post as jest.Mock).mockResolvedValue({});
+  const onClassChanged = jest.fn();
+  render(<CustomerClassAssignmentPanel customerId="one" canManage onClassChanged={onClassChanged} />);
+  await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
+  fireEvent.change(screen.getByLabelText(/Target class/), { target: { value: 'PREMIUM' } });
+  fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Upgrade' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Assign class' }));
+  await waitFor(() => expect(onClassChanged).toHaveBeenCalledTimes(1));
+});
+
+test('a refused switch does not claim the class changed', async () => {
+  (ApiClient.post as jest.Mock).mockRejectedValue(new Error('conflict'));
+  const onClassChanged = jest.fn();
+  render(<CustomerClassAssignmentPanel customerId="one" canManage onClassChanged={onClassChanged} />);
+  await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
+  fireEvent.change(screen.getByLabelText(/Target class/), { target: { value: 'PREMIUM' } });
+  fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Upgrade' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Assign class' }));
+  await screen.findByRole('alert');
+  expect(onClassChanged).not.toHaveBeenCalled();
 });

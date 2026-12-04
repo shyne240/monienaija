@@ -1099,6 +1099,9 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               <CustomerClassAssignmentPanel
                 customerId={customer.id}
                 canManage={hasFunction('customer.manage_classes') && !principal?.readOnlyPrincipal}
+                // A class switch changes what the registration review must report for the same
+                // customer, so both panels refresh together instead of drifting apart.
+                onClassChanged={() => setOverviewReloadVersion((version) => version + 1)}
               />
             )}
 

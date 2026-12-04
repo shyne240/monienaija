@@ -1,7 +1,12 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 
-import type { EffectiveCustomerClass } from './customer-class.types';
+import { isUsableCustomerClass } from './customer-class-assignment.service';
+import type {
+  CustomerClassResolution,
+  CustomerClassResolutionSource,
+  EffectiveCustomerClass,
+} from './customer-class.types';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -89,7 +94,12 @@ export class CustomerClassResolverService {
     return effective?.classCode ?? null;
   }
 
-  /** Read-only resolution outside a transaction (fresh connection, no locks held). */
+  /**
+   * Read-only resolution outside a transaction (fresh connection, no locks held).
+   *
+   * Assignment rows only, by design: this is the contract Arena 3 consumes for limit SEGMENT
+   * targeting and approved class pricing, and a tier default is not a committed class yet.
+   */
   async resolveOuter(
     customerId: string,
     now: Date = new Date(),
@@ -102,6 +112,107 @@ export class CustomerClassResolverService {
   async resolveClassCodeOuter(customerId: string, now: Date = new Date()): Promise<string | null> {
     const effective = await this.resolveOuter(customerId, now);
     return effective?.classCode ?? null;
+  }
+
+  /**
+   * The projection staff screens read: a live assignment first, then the APPROVED tier default for
+   * the customer's verified tier — the same precedence the activation readiness projection and the
+   * effective commercial configuration use.
+   *
+   * This is what stops one card saying "Unresolved class" while another, on the same screen, says
+   * `STANDARD — Standard (TIER_DEFAULT)`. It is strictly a read: it returns a description, never an
+   * assignment, so the `expectedVersion` optimistic-locking contract of `POST .../class` is
+   * untouched. When neither step resolves, the answer is `null` — the genuine unresolved state.
+   */
+  async resolveEffectiveOuter(customerId: string, now: Date = new Date()) {
+    return this.dataSource.transaction((manager) =>
+      this.resolveEffectiveInManager(manager, customerId, now),
+    );
+  }
+
+  async resolveEffectiveInManager(
+    manager: EntityManager,
+    customerId: string,
+    now: Date = new Date(),
+  ): Promise<CustomerClassResolution | null> {
+    const assigned = await this.resolveInManager(manager, customerId, now);
+    if (assigned) return this.describe(assigned, 'ASSIGNMENT');
+
+    const normalizedId = this.normalizeUuid(customerId);
+    const rows = await manager.query<Array<{ kyc_level: string }>>(
+      `SELECT kyc_level FROM customers WHERE id = $1`,
+      [normalizedId],
+    );
+    const verifiedTier = rows[0]?.kyc_level ?? null;
+    if (!verifiedTier || !['LEVEL_1', 'LEVEL_2', 'LEVEL_3'].includes(verifiedTier)) return null;
+
+    // `CustomerTierDefaultClassService.getApprovedDefaultForTier` applies this same APPROVED +
+    // usable predicate but locks the mapping `FOR UPDATE`, which is wrong for a read-only
+    // projection, so the unlocked read deliberately mirrors it. `isUsableCustomerClass` is reused
+    // rather than restated, so the usability rule cannot drift.
+    const mappingRows = await manager.query<
+      Array<{
+        mapping_status: string;
+        class_id: string;
+        class_code: string;
+        class_name: string;
+        class_version: number;
+        class_status: string;
+        class_enabled: boolean;
+        class_configuration_status: string;
+        class_deleted_at: Date | null;
+      }>
+    >(
+      `SELECT m.status AS mapping_status, m.class_id, c.code AS class_code,
+              c.name AS class_name, c.version AS class_version, c.status AS class_status,
+              c.enabled AS class_enabled, c.configuration_status AS class_configuration_status,
+              c.deleted_at AS class_deleted_at
+         FROM customer_tier_default_classes m
+         JOIN customer_classes c ON c.id = m.class_id
+        WHERE m.tier = $1`,
+      [verifiedTier],
+    );
+    const row = mappingRows[0];
+    if (!row || row.mapping_status !== 'APPROVED') return null;
+    if (
+      !isUsableCustomerClass({
+        enabled: Boolean(row.class_enabled),
+        status: String(row.class_status ?? ''),
+        configurationStatus: String(row.class_configuration_status ?? ''),
+        deletedAt: row.class_deleted_at ?? null,
+      })
+    ) {
+      return null;
+    }
+    return this.describe(
+      {
+        customerId: normalizedId,
+        // No assignment row exists yet; activation is what commits one. Empty id/version keep the
+        // distinction visible instead of inventing a row a caller could try to lock or replay.
+        assignmentId: '',
+        classId: row.class_id,
+        classCode: row.class_code,
+        className: row.class_name,
+        assignmentVersion: 0,
+        classVersion: Number(row.class_version),
+        source: 'TIER_DEFAULT',
+        effectiveFrom: new Date(0),
+        effectiveTo: null,
+      },
+      'TIER_DEFAULT',
+    );
+  }
+
+  private describe(
+    effective: EffectiveCustomerClass,
+    resolution: CustomerClassResolutionSource,
+  ): CustomerClassResolution {
+    return {
+      ...effective,
+      resolution,
+      // REGISTRATION_DEFAULT is written by the system on registration, not chosen by a person.
+      explicitStaffAssignment: ['MANUAL', 'SWITCH', 'BACKFILL'].includes(effective.source),
+    };
   }
 
   private normalizeUuid(value: string): string {
