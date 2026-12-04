@@ -109,6 +109,11 @@ stays at the top and the review panel is visible below it. Element-only shots we
 they hid the header context; a scrolled full-page capture was also unusable, because Chromium paints
 fixed chrome at the scroll offset and drew the sidebar across the middle of the page.
 
+A full-page capture already contains every card on the page, so each customer now has **one**
+capture; the panel positions the run relies on are still asserted individually against the
+unscrolled document. Capturing the same page again under a second file name produced byte-identical
+images, which is not a second piece of evidence.
+
 ### A. ALLOWED
 
 - Transaction access: **Passes the current eligibility check**, with the each-attempt explainer
@@ -120,9 +125,10 @@ fixed chrome at the scroll offset and drew the sidebar across the middle of the 
 - Operating decision: **No decision recorded** — not `INELIGIBLE`, and no block wording anywhere.
 - Server agreed: `operating-status` → `NO_DECISION_RECORDED`, `decisionRecorded: false`;
   `registration-review` → `financialEligibility: ELIGIBLE`.
-- Screenshots: `01-a-can-transact-customer360.png`, `02-a-can-transact-three-answers.png`,
-  `03-a-can-transact-surrounding-cards.png` (readiness + governance card + review answers in one
-  full-page frame, so the reviewer can see the cards agree without scrolling).
+- Screenshot: `01-a-can-transact-customer360.png` — one full-page frame containing the readiness
+  card, the governance card and the review answers together, so the reviewer can check that they
+  agree without scrolling. The three anchors are asserted to sit below the sticky header on that
+  same document rather than stored as separate images.
 
 ### B. ALLOWED, but staff activation blocked by missing commercial configuration
 
@@ -132,7 +138,7 @@ fixed chrome at the scroll offset and drew the sidebar across the middle of the 
 - The outstanding requirement names the gap and the remedy: *"WALLET_TO_CASH: fee not_configured;
   WALLET_TRANSFER: fee not_configured — Next action: configure the missing fee or limit rule for
   this product and class, then re-open this review."*
-- Screenshots: `04-b-missing-commercial-configuration.png`, `05-b-three-answers.png`.
+- Screenshot: `02-b-missing-commercial-configuration.png`.
 
 ### C. BLOCKED
 
@@ -151,8 +157,9 @@ Simulated with a disposable `CONFIGURATION_REVIEW` restriction, removed again at
 - Operating decision card states both facts separately: **No decision recorded** *and* that the
   active `CONFIGURATION_REVIEW` restriction is what blocks this customer's transactions — "not staff
   activation, which is already complete".
-- Screenshots: `06-c-blocked-customer360.png`, `07-c-blocked-transaction-access.png`,
-  `08-c-blocked-surrounding-cards.png`.
+- Screenshot: `03-c-blocked-customer360.png` — one full-page frame containing `Staff activation
+  complete`, the governance card and `Transaction access: Transactions blocked` together, which is
+  exactly the agreement this revision had to prove.
 
 ### Recheck results — 6/6 checks
 

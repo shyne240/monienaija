@@ -75,6 +75,35 @@ function assert(condition, message) {
  * explicitly, then checked: the element's top must sit below the sticky bar's bottom edge. If it
  * does not, the page is scrolled further and checked again rather than capturing a clipped panel.
  */
+/**
+ * Checks that a panel sits below the sticky header on the unscrolled document.
+ *
+ * `shot()` writes ONE full-page capture per customer, because a full-page capture already contains
+ * every card on the page — re-capturing the same document under a second file name produced
+ * byte-identical images, which is noise in the evidence folder rather than a second piece of
+ * evidence. The anchors are still checked individually, so what the run claims to show is verified
+ * even though it is stored once.
+ */
+async function assertAnchor(page, selector) {
+  const placement = await page.evaluate((target) => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    const element = target ? document.querySelector(target) : null;
+    if (target && !element) return { found: false };
+    if (!element) return { found: true, absoluteTop: 0, header: 0 };
+    const absoluteTop = Math.round(element.getBoundingClientRect().top + window.scrollY);
+    const header = [...document.querySelectorAll('header, [class*="sticky"]')]
+      .filter((node) => ['sticky', 'fixed'].includes(getComputedStyle(node).position))
+      .reduce((tallest, node) => Math.max(tallest, node.getBoundingClientRect().height), 0);
+    return { found: true, absoluteTop, header: Math.round(header) };
+  }, selector);
+  if (!placement.found) throw new Error(`Cannot capture ${selector}: not on the page`);
+  if (selector && placement.absoluteTop <= placement.header) {
+    throw new Error(
+      `Cannot capture ${selector}: panel starts at ${placement.absoluteTop}px, at or under the ${placement.header}px header`,
+    );
+  }
+}
+
 async function shot(page, name, selector) {
   shotIndex += 1;
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -445,15 +474,12 @@ async function main() {
     'a-can-transact-customer360',
     '[data-testid="c360-operating-decision"]',
   );
-  // Element-scoped so the sticky search bar cannot clip the answers being evidenced.
-  const shotAAnswers = await shot(a.page, 'a-can-transact-three-answers', '.cm-regreview__answers');
-  // The surrounding cards together, from the top of the document: readiness, the governance card
-  // and the review answers in one frame, so a reviewer can check they agree without scrolling.
-  const shotAAgreement = await shot(
-    a.page,
-    'a-can-transact-surrounding-cards',
-    '[data-testid="b02-readiness-owned"]',
-  );
+  // One full-page frame carries the surrounding cards together — readiness, the governance card and
+  // the review answers — so a reviewer can check that they agree without scrolling or stitching.
+  // The three anchors are then asserted individually on that same document.
+  await assertAnchor(a.page, '.cm-regreview__answers');
+  await assertAnchor(a.page, '[data-testid="b02-readiness-owned"]');
+  await assertAnchor(a.page, '[data-testid="b02-summary-transaction-access"]');
   record(
     'A — ALLOWED: the screen says transaction access passes today, and that each transaction is re-checked when attempted',
     `Opened ${subjects.transacting.reference} in a FRESH authorized session. Transaction access: "${a.screen.gateAnswer}" (outcome ${a.screen.gateOutcome}). The answer explains that it is not a recorded eligibility decision, that it is not a claim the customer can transact today, and that each transaction is checked again when it is attempted; the raw check result, reason code and timestamps remain available under "Technical details for support". The readiness card reads "${a.screen.readinessHeadline}" (${a.screen.readinessCounts}) and adds: "${a.screen.readinessOwned}" — the customer's own wallet step is not a condition of staff activation. The summary tile repeats the plain status: "${a.screen.summaryTransactionAccess}", with the raw code only in the support disclosure. The governance card names the absence as normal instead of reporting INELIGIBLE. GET operating-status returned status=${statusA.body?.status}, canOperate=${statusA.body?.canOperate}, decisionRecorded=${statusA.body?.decisionRecorded}; GET registration-review returned financialEligibility=${reviewA.body?.financialEligibility}.`,
@@ -464,7 +490,7 @@ async function main() {
         financialEligibility: reviewA.body?.financialEligibility,
         outstanding: reviewA.body?.outstanding,
       },
-      shots: [shotA, shotAAnswers, shotAAgreement],
+      shots: [shotA],
     },
   );
 
@@ -497,12 +523,12 @@ async function main() {
     /configure the missing fee or limit rule/i.test(b.screen.commercialNext || ''),
     `the missing configuration must carry a next action, got "${b.screen.commercialNext}"`,
   );
+  await assertAnchor(b.page, '.cm-regreview__answers');
   const shotB = await shot(
     b.page,
     'b-missing-commercial-configuration',
     '.cm-regreview__requirement--outstanding',
   );
-  const shotBAnswers = await shot(b.page, 'b-three-answers', '.cm-regreview__answers');
   record(
     'B — BLOCKED BY MISSING COMMERCIAL CONFIGURATION: the missing fee rule and the next action are named, and the gate answer stays admission-scoped',
     `Opened ${subjects.blockedConfiguration.reference} in a FRESH authorized session. Transaction access still reports "${b.screen.gateAnswer}" (the missing fee rule does not block a transaction), while staff activation reads "${b.screen.staffActivation}". Under the unmet commercial configuration the screen shows: "${b.screen.commercialNext}". GET registration-review returned financialEligibility=${reviewB.body?.financialEligibility} with outstanding=${JSON.stringify(reviewB.body?.outstanding)}, so the block is staff activation, not a transaction refusal.`,
@@ -513,7 +539,7 @@ async function main() {
         outstanding: reviewB.body?.outstanding,
         requirements: (reviewB.body?.requirements || []).filter((r) => r.state !== 'MET'),
       },
-      shots: [shotB, shotBAnswers],
+      shots: [shotB],
     },
   );
 
@@ -643,22 +669,15 @@ async function main() {
       /CONFIGURATION_REVIEW restriction/i.test(c.screen.operatingBlock || ''),
       `the active restriction must be named on the governance card, got "${c.screen.operatingBlock}"`,
     );
+    await assertAnchor(c.page, '[data-testid="b02-financial-activity"]');
+    await assertAnchor(c.page, '[data-testid="b02-readiness-owned"]');
+    await assertAnchor(c.page, '[data-testid="b02-summary-transaction-access"]');
+    // Readiness ("Staff activation complete"), the governance card and the review answers are all in
+    // this one full-page frame, so the reviewer can see that they agree.
     const shotC = await shot(
       c.page,
       'c-blocked-customer360',
       '[data-testid="c360-operating-decision"]',
-    );
-    const shotCGate = await shot(
-      c.page,
-      'c-blocked-transaction-access',
-      '[data-testid="b02-financial-activity"]',
-    );
-    // Readiness, the governance card and the review answers in one full-page frame, so a reviewer
-    // can check they agree without scroll-hunting.
-    const shotCAgreement = await shot(
-      c.page,
-      'c-blocked-surrounding-cards',
-      '[data-testid="b02-readiness-owned"]',
     );
     record(
       'C — BLOCKED: the reason is named and the operator is told plainly that this screen has no remedy',
@@ -672,7 +691,7 @@ async function main() {
           outstanding: reviewC.body?.outstanding,
         },
         operatingStatus: statusC.body,
-        shots: [shotC, shotCGate, shotCAgreement],
+        shots: [shotC],
       },
     );
 
