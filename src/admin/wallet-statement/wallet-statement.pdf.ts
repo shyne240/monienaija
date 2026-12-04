@@ -66,8 +66,13 @@ export const PAGE = { width: 595.28, height: 841.89 } as const;
  * The **type** column carries the transaction type recorded by the operation that posted the entry,
  * or the literal "Type not recorded." It gets the same treatment as a reference — it is never cut
  * off, because a cut-off type ("Cash withdraw…") is a different claim from the recorded one — so it
- * shrinks and wraps rather than ellipsising. The room for it comes out of the narration, which is
- * the only cell on the row that is genuinely free text.
+ * shrinks and wraps rather than ellipsising.
+ *
+ * The **description** is the one cell that is genuinely free text, and it wraps: two readable lines at
+ * body size before anything is cut off, and only then an ellipsis on the second line. A narration that
+ * used to read "Cash deposit via…" now reads "Cash deposit via agent POS / terminal, Sabon Gari…",
+ * which is the difference between a row a customer can recognise and one they cannot. The row grows to
+ * hold its two lines, and a grown row still moves to the next page whole.
  */
 const COLUMNS = [
   { key: 'date', label: 'Date (Lagos)', width: 84, align: 'left' as const },
@@ -151,6 +156,81 @@ export const CELL_TEXT_TYPE = {
 
 /** Base row height in points; a wrapped cell makes its row taller, never narrower. */
 export const ROW_HEIGHT = 15;
+
+/**
+ * Description column typography and its wrap limit.
+ *
+ * A statement row may use at most two lines for the narration. Two lines is where a reader stops
+ * scanning a table row and starts reading a paragraph, and the third line would only ever hold the
+ * tail of a narration that the journal already limits to 240 characters. Past the limit the second
+ * line ends in an ellipsis rather than the row growing further.
+ */
+export const DESCRIPTION_TYPE = {
+  maxLines: 2,
+  lineHeightRatio: 1.32,
+} as const;
+
+/**
+ * Wraps prose on word boundaries, so a line break never splits a word that would have fitted.
+ *
+ * Only a single word wider than the column is broken on characters, which keeps the function total:
+ * it always returns at least one line and never loops.
+ */
+function wrapWords(
+  measure: (text: string) => number,
+  text: string,
+  width: number,
+): readonly string[] {
+  const lines: string[] = [];
+  let line = '';
+  for (const word of text.split(/\s+/).filter((value) => value.length > 0)) {
+    const candidate = line === '' ? word : `${line} ${word}`;
+    if (measure(candidate) <= width) {
+      line = candidate;
+      continue;
+    }
+    if (line !== '') {
+      lines.push(line);
+      line = '';
+    }
+    if (measure(word) <= width) {
+      line = word;
+      continue;
+    }
+    let fitChars = word.length - 1;
+    while (fitChars > 1 && measure(word.slice(0, fitChars)) > width) fitChars -= 1;
+    lines.push(word.slice(0, fitChars));
+    line = word.slice(fitChars);
+  }
+  if (line !== '') lines.push(line);
+  return lines;
+}
+
+/**
+ * Lays out the narration for its column: one line when it fits, two lines when wrapping to two is
+ * enough, and two lines with an ellipsis when it is not. Never more than two lines, so a single
+ * verbose narration cannot swallow a third of the page.
+ */
+export function layoutDescriptionCell(
+  doc: PDFKit.PDFDocument,
+  text: string,
+  width: number,
+): { readonly size: number; readonly lines: readonly string[] } {
+  doc.font('body').fontSize(STYLE.bodySize);
+  const measure = (value: string) => doc.widthOfString(value);
+  if (measure(text) <= width) return { size: STYLE.bodySize, lines: [text] };
+  const wrapped = wrapWords(measure, text, width);
+  if (wrapped.length <= DESCRIPTION_TYPE.maxLines) {
+    return { size: STYLE.bodySize, lines: wrapped };
+  }
+  /*
+   * Too long for two lines: keep the first line as wrapped, then fit as much of the REST as the
+   * second line holds, ending in an ellipsis. The reader sees the start of the narration and knows it
+   * continues, instead of seeing the first line cut in the middle of a word.
+   */
+  const rest = wrapped.slice(1).join(' ');
+  return { size: STYLE.bodySize, lines: [wrapped[0]!, fit(doc, rest, width)] };
+}
 
 /**
  * Breaks `text` into lines no wider than `width`, without ever dropping a character.
@@ -460,6 +540,7 @@ async function layout(
     COLUMNS.find((column) => column.key === key)!.width - 6;
   const referenceWidth = usableWidth('reference');
   const typeWidth = usableWidth('type');
+  const descriptionWidth = usableWidth('description');
 
   for (const [index, row] of statement.rows.entries()) {
     const cells: Record<(typeof COLUMNS)[number]['key'], string> = {
@@ -481,16 +562,25 @@ async function layout(
           : '',
       balance: row.runningMinor === null ? 'Unavailable' : groupedDecimal(row.runningMinor),
     };
-    // The wrapped cells decide the row height, so they are laid out before the page break is
-    // evaluated: a row must move to the next page whole, never half-drawn.
+    /*
+     * The wrapped cells decide the row height, so they are laid out before the page break is
+     * evaluated: a row must move to the next page whole, never half-drawn. All three wrapped cells —
+     * reference, type and the two-line description — are measured here, and the tallest sizes the row.
+     */
     const reference = layoutCellText(doc, cells.reference, referenceWidth);
     const referenceLineHeight = reference.size * CELL_TEXT_TYPE.lineHeightRatio;
     const type = layoutCellText(doc, cells.type, typeWidth);
     const typeLineHeight = type.size * CELL_TEXT_TYPE.lineHeightRatio;
+    const description = layoutDescriptionCell(doc, cells.description, descriptionWidth);
+    const descriptionLineHeight = description.size * DESCRIPTION_TYPE.lineHeightRatio;
     const rowHeight = Math.max(
       ROW_HEIGHT,
       4 +
-        Math.max(reference.lines.length * referenceLineHeight, type.lines.length * typeLineHeight) +
+        Math.max(
+          reference.lines.length * referenceLineHeight,
+          type.lines.length * typeLineHeight,
+          description.lines.length * descriptionLineHeight,
+        ) +
         4,
     );
     if (y + rowHeight > bottom) {
@@ -505,10 +595,23 @@ async function layout(
     for (const column of COLUMNS) {
       const raw = cells[column.key];
       const color = raw === 'Unavailable' ? STYLE.muted : STYLE.ink;
-      if (column.key === 'reference' || column.key === 'type') {
-        const cell = column.key === 'reference' ? reference : type;
-        const lineHeight = column.key === 'reference' ? referenceLineHeight : typeLineHeight;
-        const width = column.key === 'reference' ? referenceWidth : typeWidth;
+      if (column.key === 'reference' || column.key === 'type' || column.key === 'description') {
+        const cell =
+          column.key === 'reference' ? reference : column.key === 'type' ? type : description;
+        const lineHeight =
+          column.key === 'reference'
+            ? referenceLineHeight
+            : column.key === 'type'
+              ? typeLineHeight
+              : descriptionLineHeight;
+        const width =
+          column.key === 'reference'
+            ? referenceWidth
+            : column.key === 'type'
+              ? typeWidth
+              : descriptionWidth;
+        // The reference and the type are printed in full; the description is the cell that may be
+        // ellipsised, and by then it has already used both of its lines.
         doc.font('body').fontSize(cell.size).fillColor(color);
         cell.lines.forEach((line, lineIndex) => {
           doc.text(line, x + 3, y + 4 + lineIndex * lineHeight, {

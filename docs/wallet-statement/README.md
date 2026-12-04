@@ -113,6 +113,12 @@ record.
 ## The document
 
 - A4, pdfkit, embedded DejaVu fonts (so customer names outside Latin-1 still print).
+- **Descriptions wrap to two lines before anything is cut**: a narration that used to print as
+  `Cash deposit via…` now reads `Cash deposit via agent POS / terminal, Sabon Gari…`. Only past two
+  lines does the second line end in an ellipsis, and a row grows to hold the lines it uses.
+- **A row is sized by its tallest cell and never split**: reference, type and description are measured
+  before the page break is evaluated, so a row that does not fit moves whole to the next page with all
+  of its lines, and the last row on a page always sits above the footer band.
 - Brand mark and product line on **every** page; the table header repeats; a row is never split
   across a page break.
 - Footer: `Page n of m` (two-pass render, so the count is exact) and a short statement reference
@@ -128,9 +134,10 @@ record.
   that record nothing).
 - `scripts/wallet-statement-acceptance.cjs --browser` — real Chromium: signs in, opens a customer,
   opens the wallet, picks the period, downloads the PDF, **reopens the saved file** with pdf.js and
-  raster-decodes every page — **17 checks** on a mixed statement (cash deposits, cash withdrawals, a
-  wallet transfer, a reversal and unreported rows). Evidence in [`evidence/`](evidence/): the sample
-  PDF, page images, the drawer preview and `acceptance.json` (commit, timestamp and every check).
+  raster-decodes every page — **20 checks** on a mixed statement (cash deposits, cash withdrawals, a
+  wallet transfer, a reversal, unreported rows, short and over-long narrations, and references longer
+  than their column). Evidence in [`evidence/`](evidence/): the sample PDF, page images, the drawer
+  preview and `acceptance.json` (commit, timestamp and every check).
 
 Run the browser acceptance against a Vite dev server pointed at the script's API port:
 

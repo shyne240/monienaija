@@ -4,7 +4,9 @@ import * as PDFDocument from 'pdfkit';
 
 import {
   CELL_TEXT_TYPE,
+  DESCRIPTION_TYPE,
   layoutCellText,
+  layoutDescriptionCell,
   renderWalletStatement,
   STYLE,
   wrapText,
@@ -187,6 +189,71 @@ describe('Wallet statement PDF structure', () => {
     expect(cell.size).toBeGreaterThanOrEqual(CELL_TEXT_TYPE.minSize);
     expect(cell.size).toBeLessThanOrEqual(CELL_TEXT_TYPE.maxSize);
     doc.end();
+  });
+
+  test('a short description stays on one line and is printed in full', () => {
+    const doc = new PDFDocument({ size: 'A4' });
+    doc.registerFont('body', require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf'));
+    const cell = layoutDescriptionCell(doc, 'Transfer to Ada', 79);
+    expect(cell.lines).toEqual(['Transfer to Ada']);
+    expect(cell.size).toBe(8.5);
+    doc.end();
+  });
+
+  test('a description that needs two lines gets two readable lines, not an ellipsis', () => {
+    const doc = new PDFDocument({ size: 'A4' });
+    doc.registerFont('body', require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf'));
+    const text = 'Cash deposit via agent terminal';
+    const cell = layoutDescriptionCell(doc, text, 79);
+    expect(cell.lines.length).toBe(2);
+    // Nothing was cut: the two lines are the whole narration, in order.
+    expect(cell.lines.join(' ')).toBe(text);
+    expect(cell.lines.join(' ')).not.toContain('…');
+    doc.font('body').fontSize(cell.size);
+    for (const line of cell.lines) expect(doc.widthOfString(line)).toBeLessThanOrEqual(79);
+    doc.end();
+  });
+
+  test('a description too long for two lines is cut on the second line, never a third', () => {
+    const doc = new PDFDocument({ size: 'A4' });
+    doc.registerFont('body', require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf'));
+    // 240 characters is the service's own narration limit, so this is the worst real row.
+    const text =
+      'Cash deposit via agent POS terminal at Sabon Gari branch, batch 42, operator shift B, ' +
+      'reconciliation note attached to the settlement file for the morning run and countersigned ' +
+      'by the branch supervisor before close of business';
+    expect(text.length).toBeGreaterThan(120);
+    const cell = layoutDescriptionCell(doc, text, 79);
+    expect(cell.lines.length).toBe(2);
+    expect(cell.lines[0]!.length).toBeGreaterThan(0);
+    expect(cell.lines[1]!.endsWith('…')).toBe(true);
+    // The first line is whole and in order; the second starts where the first stopped.
+    expect(text.startsWith(cell.lines[0]!)).toBe(true);
+    expect(
+      text.slice(cell.lines[0]!.length).trimStart().startsWith(cell.lines[1]!.slice(0, 12)),
+    ).toBe(true);
+    doc.font('body').fontSize(cell.size);
+    for (const line of cell.lines) expect(doc.widthOfString(line)).toBeLessThanOrEqual(79);
+    expect(DESCRIPTION_TYPE.maxLines).toBe(2);
+    doc.end();
+  });
+
+  test('long descriptions make the document taller, not narrower', async () => {
+    const long = Array.from({ length: 40 }, (_unused, index) =>
+      row(index, {
+        description:
+          'Cash deposit via agent POS terminal at Sabon Gari branch, batch 42, operator shift B, ' +
+          'reconciliation note attached to the settlement file for the morning run',
+      }),
+    );
+    const short = Array.from({ length: 40 }, (_unused, index) =>
+      row(index, { description: 'Transfer' }),
+    );
+    const withLong = await renderWalletStatement(statement(long));
+    const withShort = await renderWalletStatement(statement(short));
+    expect(withLong.pageCount).toBeGreaterThan(withShort.pageCount);
+    // Each row is still printed exactly once, however tall it grew.
+    expect(pageObjects(withLong.pdf)).toBe(withLong.pageCount);
   });
 
   test('a statement rows carry a type for every row, recorded or explicitly not', async () => {

@@ -43,6 +43,17 @@ const ROWS = 64;
  */
 const LONG_REFERENCES = ['OPS-REFERENCE-SHARED-ALPHA-0001', 'OPS-REFERENCE-SHARED-ALPHA-0002'];
 /**
+ * Narration lengths the statement has to survive. `LONG_DESCRIPTION` is the worst real row (the
+ * service clamps narration at 240 characters); it is far too long for two printed lines, so the
+ * document must wrap it to two and ellipsise the second — while `SHORT_DESCRIPTIONS` must come out
+ * whole and on one line.
+ */
+const LONG_DESCRIPTION =
+  'Cash deposit via agent POS terminal at Sabon Gari branch, batch 42, operator shift B, ' +
+  'reconciliation note attached to the settlement file for the morning run and countersigned by ' +
+  'the branch supervisor before close of business';
+const SHORT_DESCRIPTIONS = ['POS top-up', 'Transfer', 'Fee'];
+/**
  * Rows printed in the October statement: the bulk postings, the two long-reference postings, and the
  * three rows that carry a recorded type other than the bulk cash deposits — the reversed deposit, its
  * reversal and the wallet transfer.
@@ -453,7 +464,13 @@ async function renderPages(pdfPath, prefix) {
           2,
           '0',
         )}:${String(index % 60).padStart(2, '0')}:00.000000Z`,
-        index % 4 === 0 ? 'Wallet transfer to Ada Obi' : 'Cash deposit via agent',
+        index % 5 === 0
+          ? `${LONG_DESCRIPTION} (row ${index})`
+          : index % 7 === 0
+            ? SHORT_DESCRIPTIONS[index % SHORT_DESCRIPTIONS.length]
+            : index % 4 === 0
+              ? 'Wallet transfer to Ada Obi'
+              : 'Cash deposit via agent',
         `STMT-IN-${String(index).padStart(3, '0')}`,
         { direction: out ? 'OUT' : 'IN', service },
       );
@@ -794,6 +811,7 @@ async function renderPages(pdfPath, prefix) {
     const TYPE_TEXTS = new Set(Object.values(LABELS));
     const HEADER_EDGES = { 'Date (Lagos)': 45, Reference: 129, Type: 207, Description: 283 };
     const TYPE_BAND = { left: 204, right: 281 };
+    const DESC_BAND = { left: 283, right: 366 };
     const PDF_LABEL_COUNTS = new Map();
     const PDF_TYPES = []; // { page, y, label }
     for (const [pageIndex, page] of parsed.pages.entries()) {
@@ -807,10 +825,19 @@ async function renderPages(pdfPath, prefix) {
       }
       for (const item of page.items) {
         if (!TYPE_TEXTS.has(item.str)) continue;
-        assert.ok(
-          item.x >= TYPE_BAND.left && item.x <= TYPE_BAND.right,
-          `"${item.str}" printed at x=${item.x}, outside the type column`,
-        );
+        const inTypeColumn = item.x >= TYPE_BAND.left && item.x <= TYPE_BAND.right;
+        if (!inTypeColumn) {
+          /*
+           * A narration can legitimately read exactly like a type label — "Cash deposit via agent"
+           * wraps to a first line of "Cash deposit". That line belongs to the description column, and
+           * only a label that lands outside BOTH columns would be a layout defect.
+           */
+          assert.ok(
+            item.x >= DESC_BAND.left && item.x <= DESC_BAND.right,
+            `"${item.str}" printed at x=${item.x}, outside every column it could belong to`,
+          );
+          continue;
+        }
         PDF_LABEL_COUNTS.set(item.str, (PDF_LABEL_COUNTS.get(item.str) ?? 0) + 1);
         PDF_TYPES.push({ page: pageIndex, y: item.y, label: item.str });
       }
@@ -870,6 +897,178 @@ async function renderPages(pdfPath, prefix) {
         bytes: pdfResponse.body.length,
       },
     );
+
+    // ── Descriptions wrap to two readable lines, and a row never splits across a page ─────────
+    /*
+     * Read row by row out of the printed document rather than out of the model: find each row by the
+     * baseline of its reference, then take the description cells the page actually holds on that
+     * baseline and just below it (PDF space: the first line sits on the baseline, the second one
+     * 11.2pt lower). What is asserted is the shape of what a reader sees: at most two lines, an
+     * ellipsis on the second line only when the narration really was cut, the whole narration when it
+     * was not, and never an orphan line stranded at the top of the next page.
+     */
+    const LINE_HEIGHT = 11.22; // 8.5pt at the 1.32 line-height ratio the document uses
+    const squash = (value) => String(value ?? '').replace(/\s+/g, '');
+    const descriptionLinesFor = (page, referenceItem) =>
+      page.items
+        .filter(
+          (item) =>
+            item.x >= DESC_BAND.left &&
+            item.x <= DESC_BAND.right &&
+            item.y >= referenceItem.y - (LINE_HEIGHT + 2) &&
+            item.y <= referenceItem.y + 3,
+        )
+        .sort((first, second) => second.y - first.y)
+        .map((item) => item.str);
+    const referenceItemsOn = (page) =>
+      page.items.filter((item) => preview.body.rows.some((row) => row.reference === item.str));
+
+    let rowsWithTwoLines = 0;
+    let rowsCutWithEllipsis = 0;
+    let rowsCheckedForSplit = 0;
+    const splitRows = [];
+    /** What the document actually printed for each row's narration, in reading order. */
+    const printedDescriptions = new Map();
+    for (const [pageIndex, page] of parsed.pages.entries()) {
+      const rowItems = referenceItemsOn(page);
+      /*
+       * The first row of the page is located by its TYPE cell, not its reference: a reference long
+       * enough to wrap has no single item to match, while a type label always prints on one line and
+       * sits on the row's baseline. A split row would leave a description line ABOVE that baseline.
+       */
+      const pageTypes = PDF_TYPES.filter((entry) => entry.page === pageIndex);
+      const headerItem = page.items.find((item) => item.str === 'Date (Lagos)');
+      if (pageTypes.length > 0 && headerItem) {
+        const firstRowBaseline = Math.max(...pageTypes.map((entry) => entry.y));
+        for (const item of page.items) {
+          if (item.x < DESC_BAND.left || item.x > DESC_BAND.right) continue;
+          // Between the table header and the first row is exactly where a split row's tail would land.
+          if (item.y < headerItem.y && item.y > firstRowBaseline + 3) {
+            splitRows.push(`page ${pageIndex + 1}: orphan line "${item.str}"`);
+          }
+        }
+      }
+      for (const item of rowItems) {
+        const row = preview.body.rows.find((candidate) => candidate.reference === item.str);
+        if (!row || !row.description) continue;
+        rowsCheckedForSplit += 1;
+        const lines = descriptionLinesFor(page, item);
+        printedDescriptions.set(row.reference, lines);
+        assert.ok(lines.length >= 1, `${row.reference}: no description printed on page ${pageIndex + 1}`);
+        assert.ok(
+          lines.length <= 2,
+          `${row.reference}: printed ${lines.length} description lines, the document allows two`,
+        );
+        const printed = squash(lines.join(' '));
+        const wanted = squash(row.description);
+        const cut = printed.endsWith('…');
+        assert.ok(
+          wanted.startsWith(cut ? printed.slice(0, -1) : printed),
+          `${row.reference}: the printed description is not the start of the stored one`,
+        );
+        if (cut) {
+          assert.equal(lines.length, 2, `${row.reference}: cut after one line with room for two`);
+          rowsCutWithEllipsis += 1;
+        } else {
+          assert.equal(
+            printed,
+            wanted,
+            `${row.reference}: description lost characters without an ellipsis`,
+          );
+        }
+        if (lines.length === 2) rowsWithTwoLines += 1;
+      }
+    }
+    assert.deepEqual(splitRows, [], `a row continued onto another page: ${JSON.stringify(splitRows)}`);
+    assert.ok(rowsWithTwoLines > 0, 'no row needed two description lines, so wrapping was not exercised');
+    assert.ok(rowsCutWithEllipsis > 0, 'no over-long description was cut, so truncation was not exercised');
+    check('descriptions wrap to two lines before truncating, and a row never continues on another page', {
+      rowsCheckedForSplit,
+      rowsWithTwoLines,
+      rowsCutWithEllipsis,
+      maxLinesPerRow: 2,
+    });
+
+    /*
+     * The two shapes a narration can take, read out of the document text: a short narration prints
+     * whole, and a narration too long for two lines is wrapped to two and then cut with an ellipsis
+     * instead of being printed in full or dropped.
+     */
+    const squashedDocument = squash(allText);
+    const shortRows = preview.body.rows.filter((row) =>
+      SHORT_DESCRIPTIONS.includes(row.description ?? ''),
+    );
+    for (const description of SHORT_DESCRIPTIONS) {
+      const expected = shortRows.filter((row) => row.description === description).length;
+      if (expected === 0) continue;
+      assert.equal(
+        squashedDocument.split(squash(description)).length - 1,
+        expected,
+        `"${description}" should print ${expected} times, whole`,
+      );
+    }
+    const longRows = preview.body.rows.filter((row) =>
+      (row.description ?? '').startsWith(LONG_DESCRIPTION),
+    );
+    assert.ok(longRows.length > 1, 'the fixture did not produce several over-long narrations');
+    for (const row of longRows) {
+      const lines = printedDescriptions.get(row.reference) ?? [];
+      assert.equal(
+        lines.length,
+        2,
+        `${row.reference}: an over-long narration must use both of its lines`,
+      );
+      assert.ok(lines[0].length >= 10, `${row.reference}: the first line is not readable`);
+      assert.ok(
+        lines[1].endsWith('…'),
+        `${row.reference}: the second line of an over-long narration must end in an ellipsis`,
+      );
+      // The printed text is the head of the stored narration, and it is longer than a single line
+      // could hold — that is what two lines bought.
+      const printedText = squash(lines.join(' '));
+      const storedText = squash(row.description);
+      assert.ok(storedText.startsWith(printedText.slice(0, -1)), `${row.reference}: text from nowhere`);
+      assert.ok(
+        printedText.length > squash(lines[0]).length + 10,
+        `${row.reference}: the second line carries too little of the narration`,
+      );
+    }
+    check('short descriptions print whole and over-long ones wrap to a second line before the cut', {
+      shortRows: shortRows.length,
+      overLongRows: longRows.length,
+      longStoredCharacters: LONG_DESCRIPTION.length,
+    });
+
+    /*
+     * The page break itself: on every page including the last, the bottom-most row must be drawn
+     * entirely above the footer band. In PDF space A4 is 841.89pt tall with a 42pt margin and a 42pt
+     * footer, so the content area ends at y = 84; the last baseline must sit above it, whether the row
+     * used one line or two.
+     */
+    const breakAudit = [];
+    for (const [pageIndex, page] of parsed.pages.entries()) {
+      const rowItems = referenceItemsOn(page);
+      const bottomMost = rowItems.reduce((lowest, item) => (item.y < lowest.y ? item : lowest));
+      const lines = page.items.filter(
+        (item) =>
+          item.x >= DESC_BAND.left &&
+          item.x <= DESC_BAND.right &&
+          item.y >= bottomMost.y - (LINE_HEIGHT + 2) &&
+          item.y <= bottomMost.y + 3,
+      );
+      const lastBaseline = Math.min(bottomMost.y, ...lines.map((item) => item.y));
+      assert.ok(
+        lastBaseline >= 84,
+        `page ${pageIndex + 1}: the last row is drawn into the footer (baseline ${lastBaseline})`,
+      );
+      breakAudit.push({
+        page: pageIndex + 1,
+        lastRow: bottomMost.str,
+        descriptionLines: lines.length,
+        lastBaselineFromTop: Math.round(page.viewport.height - lastBaseline),
+      });
+    }
+    check('every page break keeps its last row together and above the footer', { pages: breakAudit });
 
     // ── Foreign institution cannot download, even by direct request ────────────────────────────
     const foreignDenied = await api()
