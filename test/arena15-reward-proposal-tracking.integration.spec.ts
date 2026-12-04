@@ -55,6 +55,27 @@ const CURRENCY = 'NGN';
 
 const kycEvidence = createTestEvidenceReader({ mode: 'ELIGIBLE' });
 
+/**
+ * The wire shape this suite reads. typed here rather than left as `any` so a change to the proposal
+ * payload fails type-checking instead of silently weakening an assertion.
+ */
+type SavedRule = { id: string; version: number };
+type Execution = { path: string; payload: Record<string, unknown> };
+type Proposal = {
+  approvalId: string;
+  actionType: string;
+  lifecycle: string;
+  status: string;
+  change: string;
+  canApply: boolean;
+  savedRule: SavedRule | null;
+  execution: Execution | null;
+  terms: Record<string, unknown>;
+};
+type ProposalList = { scope: string; items: Proposal[] };
+/** The governable registry and the approval engine return either a bare array or `{ data }`. */
+type Rows = Array<Record<string, unknown>>;
+
 const CREATE_BODY = {
   reason: 'Q4 customer cashback pilot: 0.5% of principal, capped at N200 per transfer',
   productCode: PRODUCT,
@@ -332,20 +353,35 @@ describe('Arena 15 reward proposal tracking (real PostgreSQL + HTTP)', () => {
     return response.body.approvalId as string;
   }
 
-  async function ownList(token: string) {
+  async function ownList(token: string): Promise<ProposalList> {
     const response = await request(app.getHttpServer())
       .get(`${PROPOSALS_PATH}?scope=own`)
       .set(auth(token));
     expect(response.status).toBe(200);
-    return response.body;
+    return response.body as ProposalList;
   }
 
-  async function queueList(token: string) {
+  async function queueList(token: string): Promise<ProposalList> {
     const response = await request(app.getHttpServer())
       .get(`${PROPOSALS_PATH}?scope=queue`)
       .set(auth(token));
     expect(response.status).toBe(200);
-    return response.body;
+    return response.body as ProposalList;
+  }
+
+  /** The proposal with this id, failing loudly rather than asserting on `undefined`. */
+  function pick(list: ProposalList, approvalId: string): Proposal {
+    const found = list.items.find((item) => item.approvalId === approvalId);
+    if (!found) throw new Error(`proposal ${approvalId} missing from the ${list.scope} list`);
+    return found;
+  }
+
+  /** Every rule the registry currently holds, regardless of the envelope the endpoint uses. */
+  async function ruleRows(token: string): Promise<Rows> {
+    const response = await request(app.getHttpServer()).get(REWARD_PATH).set(auth(token));
+    expect(response.status).toBe(200);
+    const body = response.body as Rows | { data?: Rows };
+    return Array.isArray(body) ? body : (body.data ?? []);
   }
 
   it('shows a maker their own proposal with a reference and plain status, and hides it from another preparer', async () => {
@@ -366,7 +402,7 @@ describe('Arena 15 reward proposal tracking (real PostgreSQL + HTTP)', () => {
       execution: null,
       savedRule: null,
     });
-    expect(own.items[0].terms).toMatchObject({
+    expect(own.items[0]?.terms).toMatchObject({
       productCode: PRODUCT,
       percentageBps: 50,
       maximumRewardMinor: '20000',
@@ -383,11 +419,10 @@ describe('Arena 15 reward proposal tracking (real PostgreSQL + HTTP)', () => {
       .get(`${PROPOSALS_PATH}/${approvalId}`)
       .set(auth(maker.token));
     expect(mine.status).toBe(200);
-    expect(mine.body.approvalId).toBe(approvalId);
+    expect((mine.body as Proposal).approvalId).toBe(approvalId);
 
     // Nothing was saved into the registry by proposing.
-    const rules = await request(app.getHttpServer()).get(REWARD_PATH).set(auth(maker.token));
-    expect(rules.body.data ?? rules.body).toHaveLength(0);
+    expect(await ruleRows(maker.token)).toHaveLength(0);
   });
 
   it('keeps pending and approved-not-applied proposals in one controller queue, and applies exactly one rule', async () => {
@@ -399,7 +434,7 @@ describe('Arena 15 reward proposal tracking (real PostgreSQL + HTTP)', () => {
     expect((await queueList(maker.token)).items).toHaveLength(0);
 
     const pendingQueue = await queueList(checker.token);
-    const pending = pendingQueue.items.find((item: any) => item.approvalId === approvalId);
+    const pending = pick(pendingQueue, approvalId);
     expect(pending).toMatchObject({ lifecycle: 'AWAITING_APPROVAL', canApply: false });
     // The approver has not approved yet: no replay payload is offered, and nothing can be applied.
     expect(pending.execution).toBeNull();
@@ -418,46 +453,44 @@ describe('Arena 15 reward proposal tracking (real PostgreSQL + HTTP)', () => {
     expect(approved.status).toBe(201);
 
     // Approval alone saved nothing, and the proposal is STILL in the same queue.
-    const rulesBeforeApply = await request(app.getHttpServer())
-      .get(REWARD_PATH)
-      .set(auth(checker.token));
-    expect(rulesBeforeApply.body.data ?? rulesBeforeApply.body).toHaveLength(0);
+    expect(await ruleRows(checker.token)).toHaveLength(0);
 
     const approvedQueue = await queueList(checker.token);
-    const approvedItem = approvedQueue.items.find((item: any) => item.approvalId === approvalId);
+    const approvedItem = pick(approvedQueue, approvalId);
     expect(approvedItem).toMatchObject({
       lifecycle: 'APPROVED_NOT_APPLIED',
       status: 'APPROVED',
       canApply: true,
     });
     expect(approvedItem.savedRule).toBeNull();
+    const approvedExecution = approvedItem.execution;
+    if (!approvedExecution) throw new Error('an approved proposal must offer its stored payload');
     // The wire path is client-relative; the console's ApiClient prefixes the API base.
-    expect(approvedItem.execution.path).toBe(
+    expect(approvedExecution.path).toBe(
       `/internal/reward-rules/changes/${approvalId}/execute-create`,
     );
 
     // A preparer still cannot execute the approved change.
-    const executionUrl = `/api/v1${approvedItem.execution.path}`;
+    const executionUrl = `/api/v1${approvedExecution.path}`;
     const preparerAttempt = await request(app.getHttpServer())
       .post(executionUrl)
       .set(auth(maker.token))
-      .send(approvedItem.execution.payload);
+      .send(approvedExecution.payload);
     expect(preparerAttempt.status).toBe(403);
 
     // The approving controller applies exactly the stored payload.
     const applied = await request(app.getHttpServer())
       .post(executionUrl)
       .set(auth(checker.token))
-      .send(approvedItem.execution.payload);
+      .send(approvedExecution.payload);
     expect(applied.status).toBe(201);
-    const savedRuleId = applied.body.id as string;
-    const savedVersion = applied.body.version as number;
+    const appliedRule = applied.body as SavedRule;
+    const savedRuleId = appliedRule.id;
+    const savedVersion = appliedRule.version;
     expect(savedVersion).toBe(1);
 
     // Both users reopen the completed proposal and see the exact saved rule and version.
-    const makerOwn = (await ownList(maker.token)).items.find(
-      (item: any) => item.approvalId === approvalId,
-    );
+    const makerOwn = pick(await ownList(maker.token), approvalId);
     expect(makerOwn).toMatchObject({
       lifecycle: 'APPLIED',
       status: 'CONSUMED',
@@ -465,9 +498,7 @@ describe('Arena 15 reward proposal tracking (real PostgreSQL + HTTP)', () => {
       canApply: false,
       execution: null,
     });
-    const checkerQueue = (await queueList(checker.token)).items.find(
-      (item: any) => item.approvalId === approvalId,
-    );
+    const checkerQueue = pick(await queueList(checker.token), approvalId);
     expect(checkerQueue).toMatchObject({
       lifecycle: 'APPLIED',
       savedRule: { id: savedRuleId, version: 1 },
@@ -475,17 +506,20 @@ describe('Arena 15 reward proposal tracking (real PostgreSQL + HTTP)', () => {
     const individual = await request(app.getHttpServer())
       .get(`${PROPOSALS_PATH}/${approvalId}`)
       .set(auth(maker.token));
-    expect(individual.body.savedRule).toEqual({ id: savedRuleId, version: 1 });
+    expect((individual.body as Proposal).savedRule).toEqual({ id: savedRuleId, version: 1 });
 
     // The registry holds exactly the one rule the proposal produced, at the recorded version.
-    const rules = await request(app.getHttpServer()).get(REWARD_PATH).set(auth(checker.token));
-    const rows = rules.body.data ?? rules.body;
+    const rows = await ruleRows(checker.token);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ id: savedRuleId, version: 1, productCode: PRODUCT });
     const rule = await request(app.getHttpServer())
       .get(`${REWARD_PATH}/${savedRuleId}`)
       .set(auth(checker.token));
-    expect(rule.body).toMatchObject({ id: savedRuleId, version: 1, percentageBps: 50 });
+    expect(rule.body as Record<string, unknown>).toMatchObject({
+      id: savedRuleId,
+      version: 1,
+      percentageBps: 50,
+    });
 
     // Configuring a rule moves no money: no journal was posted for it.
     const journals = await dataSource.query<Array<{ count: string }>>(
@@ -497,7 +531,7 @@ describe('Arena 15 reward proposal tracking (real PostgreSQL + HTTP)', () => {
     const replay = await request(app.getHttpServer())
       .post(executionUrl)
       .set(auth(checker.token))
-      .send(approvedItem.execution.payload);
+      .send(approvedExecution.payload);
     expect(replay.status).toBe(409);
     const links = await dataSource.query<Array<{ count: string }>>(
       `SELECT COUNT(*)::text AS count FROM reward_rule_proposal_links`,
@@ -521,14 +555,10 @@ describe('Arena 15 reward proposal tracking (real PostgreSQL + HTTP)', () => {
       [approvalId],
     );
 
-    const own = (await ownList(maker.token)).items.find(
-      (item: any) => item.approvalId === approvalId,
-    );
+    const own = pick(await ownList(maker.token), approvalId);
     expect(own).toMatchObject({ lifecycle: 'EXPIRED', canApply: false, execution: null });
 
-    const queue = (await queueList(checker.token)).items.find(
-      (item: any) => item.approvalId === approvalId,
-    );
+    const queue = pick(await queueList(checker.token), approvalId);
     expect(queue.canApply).toBe(false);
 
     const attempt = await request(app.getHttpServer())
@@ -537,8 +567,7 @@ describe('Arena 15 reward proposal tracking (real PostgreSQL + HTTP)', () => {
       .send(await storedDetails(approvalId));
     expect(attempt.status).toBe(409);
 
-    const rules = await request(app.getHttpServer()).get(REWARD_PATH).set(auth(checker.token));
-    expect(rules.body.data ?? rules.body).toHaveLength(0);
+    expect(await ruleRows(checker.token)).toHaveLength(0);
   });
 
   it('refuses an unknown scope and an unauthenticated read', async () => {
