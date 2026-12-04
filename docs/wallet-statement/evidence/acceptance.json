@@ -1,10 +1,10 @@
 {
-  "date": "2026-12-04T10:13:13.010Z",
-  "commit": "596c9fa9e656156dbcc7a1d5b74f1246301ae2cf",
+  "date": "2026-12-04T10:47:40.922Z",
+  "commit": "780950eb9f40e9b30db8ed8953b0f0561c53dcfe",
   "scope": "Fully migrated disposable PostgreSQL, real AppModule, real workforce email/password sign-in, real Chromium download. Synthetic customers and postings; not a production record.",
   "browser": true,
   "statement": {
-    "pages": 3,
+    "pages": 4,
     "rows": 69,
     "openingMinor": "125777",
     "closingMinor": "1216425",
@@ -65,7 +65,7 @@
           "transfers row",
           "reversal_of_journal_id"
         ],
-        "narrationDeliberatelyContradictsType": 66
+        "narrationDeliberatelyContradictsType": 58
       }
     },
     {
@@ -109,8 +109,59 @@
       "name": "a real multi-page A4 PDF: brand mark on every page, repeated header, correct page numbers",
       "result": "PASS",
       "detail": {
-        "pages": 3,
-        "bytes": 309834
+        "pages": 4,
+        "bytes": 404309
+      }
+    },
+    {
+      "name": "descriptions wrap to two lines before truncating, and a row never continues on another page",
+      "result": "PASS",
+      "detail": {
+        "rowsCheckedForSplit": 66,
+        "rowsWithTwoLines": 66,
+        "rowsCutWithEllipsis": 13,
+        "maxLinesPerRow": 2
+      }
+    },
+    {
+      "name": "short descriptions print whole and over-long ones wrap to a second line before the cut",
+      "result": "PASS",
+      "detail": {
+        "shortRows": 8,
+        "overLongRows": 12,
+        "longStoredCharacters": 225
+      }
+    },
+    {
+      "name": "every page break keeps its last row together and above the footer",
+      "result": "PASS",
+      "detail": {
+        "pages": [
+          {
+            "page": 1,
+            "lastRow": "STMT-IN-005",
+            "descriptionLines": 2,
+            "lastBaselineFromTop": 731
+          },
+          {
+            "page": 2,
+            "lastRow": "STMT-IN-041",
+            "descriptionLines": 2,
+            "lastBaselineFromTop": 735
+          },
+          {
+            "page": 3,
+            "lastRow": "STMT-IN-021",
+            "descriptionLines": 2,
+            "lastBaselineFromTop": 743
+          },
+          {
+            "page": 4,
+            "lastRow": "STMT-IN-055",
+            "descriptionLines": 2,
+            "lastBaselineFromTop": 514
+          }
+        ]
       }
     },
     {
@@ -136,7 +187,7 @@
       "name": "every page rendered for visual review",
       "result": "PASS",
       "detail": {
-        "pages": 3
+        "pages": 4
       }
     },
     {
@@ -157,8 +208,8 @@
       "name": "real browser: sign-in, Customer 360 → wallet → statement, multi-page PDF downloaded and reopened",
       "result": "PASS",
       "detail": {
-        "suggestedFilename": "monienaija-wallet-statement-BEAE-2026-10-01_2026-10-31.pdf",
-        "pages": 3,
+        "suggestedFilename": "monienaija-wallet-statement-F356-2026-10-01_2026-10-31.pdf",
+        "pages": 4,
         "foreignRequestStatus": 404
       }
     },
@@ -166,7 +217,7 @@
       "name": "the downloaded file rendered page by page",
       "result": "PASS",
       "detail": {
-        "pages": 3
+        "pages": 4
       }
     }
   ]
