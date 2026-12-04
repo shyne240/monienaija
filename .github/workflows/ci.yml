@@ -262,6 +262,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - name: Install Admin Web dependencies for the isolated browser workflow
+        run: npm ci --prefix apps/admin-web
       - name: Install PostgreSQL server binaries for the disposable cluster
         run: sudo apt-get update && sudo apt-get install -y postgresql
       - name: Run the isolated PostgreSQL suites against a disposable cluster

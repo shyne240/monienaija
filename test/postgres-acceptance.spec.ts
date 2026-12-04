@@ -58,6 +58,19 @@ describe('Group 30 — PostgreSQL acceptance inventory', () => {
         expect(suite.executedBy).toBe('npm run test:pg');
       }
     });
+
+    it('installs Admin Web Vite before the isolated browser workflow runs', () => {
+      // The Nigeria mobile-money browser suite loads apps/admin-web/node_modules/vite directly.
+      const start = workflowText.indexOf('  backend-postgres-isolated:');
+      const end = workflowText.indexOf('\n  admin-web:', start);
+      expect(start).toBeGreaterThanOrEqual(0);
+      expect(end).toBeGreaterThan(start);
+      const isolatedJob = workflowText.slice(start, end);
+      const installIndex = isolatedJob.indexOf('npm ci --prefix apps/admin-web');
+      const runnerIndex = isolatedJob.indexOf('npm run test:pg:isolated-kyc:ci');
+      expect(installIndex).toBeGreaterThanOrEqual(0);
+      expect(runnerIndex).toBeGreaterThan(installIndex);
+    });
   });
 
   describe('it detects a suite nothing runs', () => {
