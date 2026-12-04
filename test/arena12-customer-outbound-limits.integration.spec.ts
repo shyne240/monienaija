@@ -65,8 +65,10 @@ import { CustomerFinancialEligibilityService } from '../src/kyc-verification/cus
 import type { AuthorizationPrincipal } from '../src/authorization/authorization.types';
 import type { AuthorizationService } from '../src/authorization/authorization.service';
 import { ProtectedAuthorityService } from '../src/authorization/protected-authority.service';
+import { EffectiveConfigurationPreviewService } from '../src/commercial-configuration/effective-configuration-preview.service';
+import { ProductCatalogSeedService } from '../src/product-catalog/product-catalog-seed.service';
 
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import type { Environment } from '../src/config/environment';
 import { createTestEvidenceReader } from './support/kyc-test-evidence-reader';
 import {
@@ -114,6 +116,7 @@ describe('Arena 12 — mandatory applicable limits for customer-initiated outbou
   let pins: CustomerTransactionPinService;
   let beneficiaries: CustomerBeneficiaryService;
   let enforcement: LimitEnforcementService;
+  let previews: EffectiveConfigurationPreviewService;
 
   const evidence = createTestEvidenceReader({ mode: 'ELIGIBLE' });
 
@@ -154,6 +157,7 @@ describe('Arena 12 — mandatory applicable limits for customer-initiated outbou
     pins = moduleRef.get(CustomerTransactionPinService);
     beneficiaries = moduleRef.get(CustomerBeneficiaryService);
     enforcement = moduleRef.get(LimitEnforcementService);
+    previews = moduleRef.get(EffectiveConfigurationPreviewService);
   }, 240000);
 
   afterAll(async () => {
@@ -697,6 +701,204 @@ describe('Arena 12 — mandatory applicable limits for customer-initiated outbou
     expect(failed[0]!.status).toBe('FAILED');
     expect(failed[0]!.journal_id).toBeNull();
   }, 120000);
+
+  // ─────────────────── preview versus admission (both switch states) ───────────────────
+  //
+  // The effective-configuration preview and admission are two evaluators over the same selected
+  // rules: the preview projects with `limit-catalog/outbound-limit-decision.ts`, admission evaluates
+  // inside `LimitEnforcementService`. These tests are what keep them in agreement, for BOTH covered
+  // admission paths and in BOTH states of `CUSTOMER_OUTBOUND_LIMITS_REQUIRED`.
+
+  const previewOperator = {
+    type: 'OPERATOR',
+    principalId: randomUUID(),
+    roles: ['SUPER_ADMIN'],
+    scopes: [
+      'limit.view',
+      'fee_rule.view',
+      'commission_rule.view',
+      'reward_rule.view',
+      'product.view',
+      'institution.view',
+      'customer.view',
+      'kyc.view',
+    ],
+    customerAccess: 'ANY',
+  } as unknown as AuthorizationPrincipal;
+
+  let requirementSpy: jest.SpyInstance | null = null;
+
+  afterEach(() => {
+    requirementSpy?.mockRestore();
+    requirementSpy = null;
+  });
+
+  /**
+   * Set `CUSTOMER_OUTBOUND_LIMITS_REQUIRED` for every service that reads it at call time — the
+   * preview and the two admission services — exactly as a deployment would. `ConfigService` is the
+   * configuration boundary all three read, so overriding this one key switches them together.
+   */
+  function setOutboundRequirement(active: boolean): void {
+    const config = moduleRef.get(ConfigService);
+    const real: (key: string, options?: unknown) => unknown = config.get.bind(config) as never;
+    requirementSpy = jest
+      .spyOn(config, 'get')
+      .mockImplementation(((key: string, options?: unknown): unknown =>
+        key === 'CUSTOMER_OUTBOUND_LIMITS_REQUIRED' ? active : real(key, options)) as never);
+  }
+
+  /** The preview's limits section for a customer-initiated outbound payment. Read-only. */
+  async function previewLimits(
+    productCode: 'WALLET_TO_BANK' | 'WALLET_TRANSFER',
+    customer: Customer,
+    amountMinor?: string,
+  ): Promise<{ status: string; decision: Record<string, unknown> }> {
+    const body = await previews.preview(previewOperator, {
+      productCode,
+      currency: 'NGN',
+      principalType: 'CUSTOMER',
+      principalId: customer.customerId,
+      direction: 'OUTGOING',
+      ...(amountMinor === undefined ? {} : { amountMinor }),
+    });
+    return body.limits as never;
+  }
+
+  /** Everything that carries money must be identical; a refused Wallet Transfer keeps one FAILED row. */
+  function moneyUnchanged(before: Record<string, string>, after: Record<string, string>): boolean {
+    return JSON.stringify({ ...after, transfers: before.transfers }) === JSON.stringify(before);
+  }
+
+  async function assertPreviewMatchesAdmission(
+    productCode: 'WALLET_TO_BANK' | 'WALLET_TRANSFER',
+    requirementActive: boolean,
+  ): Promise<void> {
+    setOutboundRequirement(requirementActive);
+    // `beforeEach` truncates every table; the preview resolves against the product catalogue.
+    await moduleRef.get(ProductCatalogSeedService).reseed();
+    const otherProduct = productCode === 'WALLET_TO_BANK' ? 'WALLET_TRANSFER' : 'WALLET_TO_BANK';
+    const attempt = (customer: Customer, other: Customer, amountMinor: string) =>
+      productCode === 'WALLET_TO_BANK'
+        ? attemptWalletToBank(customer, amountMinor)
+        : attemptWalletTransfer(customer, other.walletId, amountMinor);
+    const refusal = { ok: false, status: 503, code: 'LIMIT_PROFILE_MISSING' };
+
+    // (1) no profile at all
+    const a = await makeCustomer();
+    const aOther = await makeCustomer();
+    const aBefore = await snapshot(a);
+    const aPreview = await previewLimits(productCode, a, '700');
+    expect(await snapshot(a)).toEqual(aBefore); // the preview itself wrote nothing
+    const aAdmission = await attempt(a, aOther, '700');
+    expect(aPreview.decision).toMatchObject({
+      outcome: 'MISSING_PROFILE',
+      code: requirementActive ? 'LIMIT_PROFILE_MISSING' : null,
+      requirementActive,
+    });
+    if (requirementActive) {
+      expect(aPreview.decision.note).toMatch(/would be refused/i);
+      expect(aAdmission).toMatchObject(refusal);
+      expect(moneyUnchanged(aBefore, await snapshot(a))).toBe(true);
+    } else {
+      expect(aPreview.decision.note).toMatch(/does not trigger it/);
+      expect(aPreview.decision.note).not.toMatch(/would be refused/i);
+      expect(aAdmission).toEqual({ ok: true });
+    }
+
+    // (2) a profile whose only rule governs another product
+    const b = await makeCustomer();
+    const bOther = await makeCustomer();
+    await assignProfile(b.customerId, [
+      { product: otherProduct, direction: 'OUTGOING', dimension: 'DAILY_AMOUNT', value: '500000' },
+    ]);
+    const bBefore = await snapshot(b);
+    const bPreview = await previewLimits(productCode, b, '700');
+    expect(await snapshot(b)).toEqual(bBefore);
+    const bAdmission = await attempt(b, bOther, '700');
+    expect(bPreview.decision).toMatchObject({
+      outcome: 'MISSING_RULE',
+      code: requirementActive ? 'LIMIT_PROFILE_MISSING' : null,
+      requirementActive,
+    });
+    if (requirementActive) {
+      expect(bAdmission).toMatchObject(refusal);
+      expect(moneyUnchanged(bBefore, await snapshot(b))).toBe(true);
+    } else {
+      expect(bAdmission).toEqual({ ok: true });
+    }
+
+    // (3) inside a windowed limit, then (4) a cumulative breach of the same limit
+    const c = await makeCustomer('100000');
+    const cOther = await makeCustomer();
+    await assignProfile(c.customerId, [
+      { product: productCode, direction: 'OUTGOING', dimension: 'DAILY_AMOUNT', value: '1000' },
+    ]);
+    const cPreview = await previewLimits(productCode, c, '700');
+    const cAdmission = await attempt(c, cOther, '700');
+    expect(cPreview.decision.outcome).toBe('WITHIN_LIMIT');
+    expect(cAdmission).toEqual({ ok: true });
+
+    const cAfterFirst = await snapshot(c);
+    const dPreview = await previewLimits(productCode, c, '700');
+    const dAdmission = await attempt(c, cOther, '700');
+    expect(dPreview.decision).toMatchObject({
+      outcome: 'WOULD_REFUSE',
+      code: 'LIMIT_DAILY_AMOUNT_EXCEEDED',
+      dimension: 'DAILY_AMOUNT',
+      limitMinor: '1000',
+      observedMinor: '1400',
+    });
+    expect(dAdmission).toMatchObject({
+      ok: false,
+      status: 422,
+      code: 'LIMIT_DAILY_AMOUNT_EXCEEDED',
+    });
+    expect(moneyUnchanged(cAfterFirst, await snapshot(c))).toBe(true);
+
+    // (5) a per-transaction ceiling: enforced in BOTH switch states
+    const e = await makeCustomer();
+    const eOther = await makeCustomer();
+    await assignProfile(e.customerId, [
+      { product: productCode, direction: 'OUTGOING', dimension: 'MAX_AMOUNT_PER_TX', value: '100' },
+    ]);
+    const eBefore = await snapshot(e);
+    const ePreview = await previewLimits(productCode, e, '700');
+    const eAdmission = await attempt(e, eOther, '700');
+    expect(ePreview.decision).toMatchObject({
+      outcome: 'WOULD_REFUSE',
+      code: 'LIMIT_MAX_AMOUNT_EXCEEDED',
+      limitMinor: '100',
+      observedMinor: '700',
+    });
+    expect(eAdmission).toMatchObject({ ok: false, status: 422, code: 'LIMIT_MAX_AMOUNT_EXCEEDED' });
+    expect(moneyUnchanged(eBefore, await snapshot(e))).toBe(true);
+
+    // (6) no amount supplied: never an implied pass, in either state
+    const f = await makeCustomer();
+    await assignProfile(f.customerId, [
+      { product: productCode, direction: 'OUTGOING', dimension: 'DAILY_AMOUNT', value: '1000' },
+    ]);
+    const fBefore = await snapshot(f);
+    const fPreview = await previewLimits(productCode, f);
+    expect(fPreview.decision).toMatchObject({ outcome: 'NOT_EVALUATED', code: null });
+    expect(await snapshot(f)).toEqual(fBefore);
+  }
+
+  it('preview versus admission — Wallet→Bank, configuration requirement ON', async () => {
+    await assertPreviewMatchesAdmission('WALLET_TO_BANK', true);
+  }, 300000);
+
+  it('preview versus admission — Wallet→Bank, configuration requirement OFF', async () => {
+    await assertPreviewMatchesAdmission('WALLET_TO_BANK', false);
+  }, 300000);
+
+  it('preview versus admission — Wallet Transfer, configuration requirement ON', async () => {
+    await assertPreviewMatchesAdmission('WALLET_TRANSFER', true);
+  }, 300000);
+
+  it('preview versus admission — Wallet Transfer, configuration requirement OFF', async () => {
+    await assertPreviewMatchesAdmission('WALLET_TRANSFER', false);
+  }, 300000);
 
   // ─────────────────────── enforced KYC-tier admission ───────────────────────
 

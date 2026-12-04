@@ -1,8 +1,10 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
+import type { Environment } from '../config/environment';
 import { CommissionRuleResolverService } from '../commission/commission-rule-resolver.service';
 import type { CommissionResolution } from '../commission/commission-rule-resolver.service';
 import { FeeRuleCalculatorService } from '../fee-rules/fee-rule-calculator.service';
@@ -127,7 +129,9 @@ function restricted(functionCode: string, section: string): PreviewRestrictedSec
  * GUARANTEES
  *  - One REPEATABLE READ READ ONLY transaction. There is no write path in this service.
  *  - `LimitEnforcementService.enforceWithManager` is never called: it reserves usage. Only the
- *    pure selection helpers are shared with it.
+ *    pure selection helpers are shared with it. The limit decision is projected by
+ *    `limit-catalog/outbound-limit-decision.ts`, which admission does not call either — the
+ *    preview-versus-admission tests are what keep the two evaluators in agreement.
  *  - The fee calculator is invoked for its pure arithmetic and explicitly reports
  *    `postsJournalLegs: false`; commission/reward report `accrualPosted`/`creditPosted: false`.
  *  - A missing section is reported, never thrown, and never rendered as "unlimited".
@@ -145,7 +149,21 @@ export class EffectiveConfigurationPreviewService {
     private readonly commissionResolver: CommissionRuleResolverService,
     private readonly rewardResolver: RewardRuleResolverService,
     private readonly customerClasses: CustomerClassResolverService,
+    // Optional so a manual construction in a test keeps compiling; absent = the requirement is off.
+    @Optional() private readonly config?: ConfigService<Environment, true>,
   ) {}
+
+  /**
+   * Arena 12 — is an applicable limit mandatory for a customer-initiated outbound payment on THIS
+   * backend instance?
+   *
+   * Read at preview time, exactly as the two admission services read it, so the preview REPORTS the
+   * deployed requirement instead of assuming one. The preview never changes it: with the requirement
+   * off, missing configuration must not be explained as a refusal.
+   */
+  private customerOutboundLimitsRequired(): boolean {
+    return this.config?.get('CUSTOMER_OUTBOUND_LIMITS_REQUIRED', { infer: true }) === true;
+  }
 
   async preview(
     principal: AuthorizationPrincipal,
@@ -782,15 +800,30 @@ export class EffectiveConfigurationPreviewService {
     ];
     section.governingProfileCodes = profileCodes;
 
+    // Whether missing configuration refuses a customer-initiated outbound payment depends on the
+    // deployed requirement, so the decision below reports it rather than assuming one.
+    const requirementActive = this.customerOutboundLimitsRequired();
+    const requirementOffNote =
+      ' The configuration requirement for customer-initiated outbound payments is off, so this missing configuration does not refuse such a payment.';
+
     if (profileCodes.length === 0) {
       section.status = 'MISSING';
-      section.decision = {
-        outcome: 'MISSING_PROFILE',
-        code: 'LIMIT_PROFILE_MISSING',
-        note: 'No limit profile governs this operation. A customer-initiated payment would be refused (503 LIMIT_PROFILE_MISSING) before any financial write; a bank credit is outside this decision.',
-      };
+      section.decision = requirementActive
+        ? {
+            outcome: 'MISSING_PROFILE',
+            code: 'LIMIT_PROFILE_MISSING',
+            requirementActive: true,
+            note: 'No limit profile governs this operation. A customer-initiated payment would be refused (503 LIMIT_PROFILE_MISSING) before any financial write; a bank credit is outside this decision.',
+          }
+        : {
+            outcome: 'MISSING_PROFILE',
+            code: null,
+            requirementActive: false,
+            note: 'No limit profile governs this operation. The configuration requirement for customer-initiated outbound payments is OFF (CUSTOMER_OUTBOUND_LIMITS_REQUIRED=false), so a missing profile does not trigger it and such a payment is not refused for missing configuration. An applicable rule that breaches, an enforced KYC-tier policy and agent money movement are unaffected; a bank credit is outside this decision.',
+          };
       section.note =
-        'No active limit-profile assignment matched this principal and no tier profile applied. A strict financial operation would refuse for missing configuration; this is not an unlimited allowance.';
+        'No active limit-profile assignment matched this principal and no tier profile applied. A strict financial operation would refuse for missing configuration; this is not an unlimited allowance.' +
+        (requirementActive ? '' : requirementOffNote);
       input.explanation.push({
         code: 'LIMIT_PROFILE_MISSING',
         message:
@@ -831,14 +864,24 @@ export class EffectiveConfigurationPreviewService {
 
     if (rules.length === 0) {
       section.status = 'MISSING';
-      section.decision = {
-        outcome: 'MISSING_RULE',
-        code: 'LIMIT_PROFILE_MISSING',
-        note: 'The governing profiles hold no rule for this product, direction and currency. A customer-initiated payment would be refused (503 LIMIT_PROFILE_MISSING) rather than treated as unlimited; a bank credit is outside this decision.',
-      };
-      section.note = input.tierProfileCode
-        ? 'The governing profiles exist but hold no rule for this product, currency, direction, channel and effective window. Enforcement would refuse a strict operation; this is not unlimited.'
-        : 'The assigned profile holds no rule matching this product, currency, direction, channel and effective window. Enforcement would refuse a strict operation; this is not unlimited.';
+      section.decision = requirementActive
+        ? {
+            outcome: 'MISSING_RULE',
+            code: 'LIMIT_PROFILE_MISSING',
+            requirementActive: true,
+            note: 'The governing profiles hold no rule for this product, direction and currency. A customer-initiated payment would be refused (503 LIMIT_PROFILE_MISSING) rather than treated as unlimited; a bank credit is outside this decision.',
+          }
+        : {
+            outcome: 'MISSING_RULE',
+            code: null,
+            requirementActive: false,
+            note: 'The governing profiles hold no rule for this product, direction and currency. The configuration requirement for customer-initiated outbound payments is OFF (CUSTOMER_OUTBOUND_LIMITS_REQUIRED=false), so a missing rule does not trigger it and such a payment is not refused for missing configuration. An applicable rule that breaches, an enforced KYC-tier policy and agent money movement are unaffected; a bank credit is outside this decision.',
+          };
+      section.note =
+        (input.tierProfileCode
+          ? 'The governing profiles exist but hold no rule for this product, currency, direction, channel and effective window. Enforcement would refuse a strict operation; this is not unlimited.'
+          : 'The assigned profile holds no rule matching this product, currency, direction, channel and effective window. Enforcement would refuse a strict operation; this is not unlimited.') +
+        (requirementActive ? '' : requirementOffNote);
       input.explanation.push({
         code: 'LIMIT_RULE_MISSING',
         message:
@@ -861,6 +904,7 @@ export class EffectiveConfigurationPreviewService {
       channel: input.channel,
       amountMinor: input.amountMinor,
       evaluatedAt: input.evaluatedAt,
+      requirementActive,
     });
     return section;
   }
@@ -868,10 +912,12 @@ export class EffectiveConfigurationPreviewService {
   /**
    * Arena 12 — would this AMOUNT be admitted?
    *
-   * Delegates to `limit-catalog/outbound-limit-decision.ts`, the module admission uses, over the
-   * rules this section already reported. When no amount was supplied, or the principal/product
-   * combination is outside the customer-initiated outbound scope, the answer is `NOT_EVALUATED`
-   * with the reason — never an implied pass.
+   * Delegates to `limit-catalog/outbound-limit-decision.ts`, the preview's own read-only projection
+   * over the rules this section already reported. Admission does not call that module:
+   * `LimitEnforcementService` evaluates the same selected rules in its own loop, and the
+   * preview-versus-admission tests in both switch states assert that the two agree. When no amount
+   * was supplied, or the applicable rules use dimensions this projection does not simulate, the
+   * answer is `NOT_EVALUATED` with the reason — never an implied pass.
    */
   private async limitDecision(input: {
     manager: EntityManager;
@@ -885,6 +931,7 @@ export class EffectiveConfigurationPreviewService {
     channel: string | null;
     amountMinor: string | null;
     evaluatedAt: Date;
+    requirementActive: boolean;
   }): Promise<PreviewLimitDecision> {
     if (input.amountMinor === null) {
       return {
@@ -925,7 +972,21 @@ export class EffectiveConfigurationPreviewService {
       now: input.evaluatedAt,
     });
     if (outcome.kind === 'MISSING_RULE') {
-      return { outcome: 'MISSING_RULE', code: outcome.code, note: outcome.message };
+      // Unreachable from here (the caller already filtered to decidable dimensions), kept so the
+      // published union stays total.
+      return input.requirementActive
+        ? {
+            outcome: 'MISSING_RULE',
+            code: outcome.code,
+            requirementActive: true,
+            note: outcome.message,
+          }
+        : {
+            outcome: 'MISSING_RULE',
+            code: null,
+            requirementActive: false,
+            note: `${outcome.message}. The configuration requirement for customer-initiated outbound payments is OFF (CUSTOMER_OUTBOUND_LIMITS_REQUIRED=false), so this does not trigger it.`,
+          };
     }
     if (outcome.kind === 'WITHIN_LIMIT') {
       return {

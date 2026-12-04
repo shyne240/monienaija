@@ -79,7 +79,7 @@ whole transaction back, so it leaves not even that row.
 
 ## 4. Proof
 
-* `test/arena12-customer-outbound-limits.integration.spec.ts` — 14 tests on fully migrated
+* `test/arena12-customer-outbound-limits.integration.spec.ts` — 18 tests on fully migrated
   disposable PostgreSQL, driving the real `FinancialCommitmentService.initiate` and
   `TransferService.createTransfer`:
   * no profile, and profile-with-no-matching-rule, for both lanes → refused before any write;
@@ -87,31 +87,50 @@ whole transaction back, so it leaves not even that row.
   * above per-transaction limit → refused;
   * cumulative breach → refused with `used`/`reserved` **exactly** as they were;
   * flag off → both missing-configuration states still admit (the production posture);
+  * preview versus admission, for **both** lanes and in **both** switch states: the preview's
+    outcome, refusal reason and requirement state match what admission then does (the refusal reason
+    only while the requirement is on; a breach of an applicable rule is refused either way), the
+    preview writes nothing, and every refusal leaves the money state unchanged;
   * enforced KYC-tier path with **institution-attributed disposable wallets**: a tier profile with
     no rule for the direction refuses (503), an unconfigured institution refuses with a different
     message (503), a covering tier profile admits (with the resolved `customerKycTier`), and an
     amount above the tier cap refuses with `LIMIT_MAX_AMOUNT_EXCEEDED` leaving counters at zero.
-* `test/v1-bank-direction-preview-runtime-parity.integration.spec.ts` — the preview now reports the
+* `test/v1-bank-direction-preview-runtime-parity.integration.spec.ts` — the preview reports the
   admission decision for a supplied amount (`WITHIN_LIMIT`, `WOULD_REFUSE` with code/dimension/limit/
-  observed), and `MISSING_PROFILE` / `MISSING_RULE` when configuration is absent, without reserving
-  anything.
+  observed), and `MISSING_PROFILE` / `MISSING_RULE` when configuration is absent — with the
+  applicable refusal reason while the requirement is on, and with an explanation that the missing
+  configuration does not trigger it while it is off — without reserving anything.
 * Untouched-lane evidence: `a5-payment-lifecycle`, `a6-settlement-lifecycle`,
   `wallet-to-bank-lifecycle`, `tier1-runtime-ceiling`, `a14-otp-hardening`, and five agent suites
   (`a16`, `a17`, `v1-agent-05`, `v1-agent-history-01`, `v1-agent-mfa-api-01`) all pass unchanged.
 
 ## 5. Admin Web
 
-`apps/admin-web/src/screens/authenticated/CommercialPreviewPanel.tsx` renders the new
-`limits.decision` block, from the **same** module admission uses
-(`src/limit-catalog/outbound-limit-decision.ts`) — there is no second limits engine in the browser
-or in the preview service. The panel distinguishes:
+`apps/admin-web/src/screens/authenticated/CommercialPreviewPanel.tsx` renders the
+`limits.decision` block. The backend computes it with the preview's own read-only projection
+(`src/limit-catalog/outbound-limit-decision.ts`) over the rules the shared applicability helper
+selected. Admission does **not** call that module — `LimitEnforcementService` evaluates the same
+selected rules in its own loop — so preview and admission are two evaluators kept in agreement by
+the preview-versus-admission tests in §4, not one shared evaluator. The panel distinguishes:
 
 * `WITHIN_LIMIT` — a payment of this size is inside every applicable limit;
-* `WOULD_REFUSE` — names the blocking code, dimension, limit and observed total;
-* `MISSING_PROFILE` — no profile governs this customer (503 before any write);
-* `MISSING_RULE` — a profile governs but holds no rule for this product/direction (503);
-* `NOT_EVALUATED` — no amount supplied, or the rules use dimensions this simulation does not model
+* `WOULD_REFUSE` — names the blocking code, dimension, limit and observed total. This holds in both
+  switch states: an applicable rule that breaches is enforced regardless of the rollout gate;
+* `MISSING_PROFILE` — no profile governs this customer;
+* `MISSING_RULE` — a profile governs but holds no rule for this product/direction.
+
+  For these two, `requirementActive` says whether `CUSTOMER_OUTBOUND_LIMITS_REQUIRED` is on for the
+  backend instance that answered. While it is **on**, the panel shows the refusal reason admission
+  would throw (`LIMIT_PROFILE_MISSING`, 503 before any write). While it is **off**, the same state is
+  rendered as missing configuration that does **not** trigger the requirement, with no refusal
+  reason — never as an allowance, and never as a refusal that would not happen.
+
+* `NOT_EVALUATED` — no amount supplied, or the rules use dimensions this projection does not model
   (for example a wallet-balance ceiling). Never rendered as a pass.
+
+The limits section is guarded before it is read: a withheld (`RESTRICTED`) projection carries no
+body, so the panel checks the status first and reports the restriction instead of reading a decision
+that is not there.
 
 The commercial preview screen is shared with other workstreams, so the UI edit stays in the same
 draft PR for review, and any conflicting change from another branch should be reconciled in review

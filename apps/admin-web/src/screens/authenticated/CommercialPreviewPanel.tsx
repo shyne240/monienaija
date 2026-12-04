@@ -348,66 +348,78 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
                   Missing limit configuration is not an unlimited allowance. Only explicitly
                   resolved rules govern the operation.
                 </p>
-                <LimitDecision decision={result.limits.decision} />
-                <dl className="commercial-preview__kv">
-                  <div>
-                    <dt>Assignment profile</dt>
-                    <dd>{result.limits.assignment?.limitProfileCode ?? 'None resolved'}</dd>
-                  </div>
-                  <div>
-                    <dt>Assignment subject</dt>
-                    <dd>{result.limits.assignment?.subjectType ?? '—'}</dd>
-                  </div>
-                  <div>
-                    <dt>Assignment precedence</dt>
-                    <dd>{result.limits.assignment?.precedence ?? '—'}</dd>
-                  </div>
-                  <div>
-                    <dt>Governing profiles</dt>
-                    <dd>{result.limits.governingProfileCodes.join(', ') || 'None'}</dd>
-                  </div>
-                  <div>
-                    <dt>Tier profile</dt>
-                    <dd>{result.limits.tierProfileCode ?? 'Not applied'}</dd>
-                  </div>
-                  <div>
-                    <dt>Evaluated dimensions</dt>
-                    <dd>{result.limits.evaluatedDimensions.join(', ') || 'None'}</dd>
-                  </div>
-                </dl>
-                {result.limits.note && <p>{result.limits.note}</p>}
-                {result.limits.rules.length > 0 && (
-                  <table className="commercial-preview__table">
-                    <caption>
-                      All applicable rules are conjunctive; the most restrictive binds.
-                    </caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Dimension</th>
-                        <th scope="col">Profile</th>
-                        <th scope="col">Source</th>
-                        <th scope="col">Priority</th>
-                        <th scope="col">Limit</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {result.limits.rules.map((rule) => (
-                        <tr key={rule.ruleId}>
-                          <td>{rule.dimension}</td>
-                          <td>{rule.profileCode}</td>
-                          <td>{rule.source}</td>
-                          <td>{rule.priority}</td>
-                          <td>
-                            {rule.isUnlimited
-                              ? 'Unlimited (explicit)'
-                              : rule.limitValueMinor !== null
-                                ? `${rule.limitValueMinor} minor`
-                                : `${rule.limitValueCount ?? '—'} count`}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                {/* A withheld (RESTRICTED) projection carries no body at all: the status is
+                    checked before the decision, the profiles or the rules are read. */}
+                {result.limits.status === 'RESTRICTED' ? (
+                  <p className="commercial-preview__boundary-note">
+                    This section was not evaluated for this session: reading effective limit
+                    configuration requires a function this session does not hold. Nothing about the
+                    configuration was disclosed, and no admission decision was reached.
+                  </p>
+                ) : (
+                  <>
+                    <LimitDecision decision={result.limits.decision} />
+                    <dl className="commercial-preview__kv">
+                      <div>
+                        <dt>Assignment profile</dt>
+                        <dd>{result.limits.assignment?.limitProfileCode ?? 'None resolved'}</dd>
+                      </div>
+                      <div>
+                        <dt>Assignment subject</dt>
+                        <dd>{result.limits.assignment?.subjectType ?? '—'}</dd>
+                      </div>
+                      <div>
+                        <dt>Assignment precedence</dt>
+                        <dd>{result.limits.assignment?.precedence ?? '—'}</dd>
+                      </div>
+                      <div>
+                        <dt>Governing profiles</dt>
+                        <dd>{result.limits.governingProfileCodes.join(', ') || 'None'}</dd>
+                      </div>
+                      <div>
+                        <dt>Tier profile</dt>
+                        <dd>{result.limits.tierProfileCode ?? 'Not applied'}</dd>
+                      </div>
+                      <div>
+                        <dt>Evaluated dimensions</dt>
+                        <dd>{result.limits.evaluatedDimensions.join(', ') || 'None'}</dd>
+                      </div>
+                    </dl>
+                    {result.limits.note && <p>{result.limits.note}</p>}
+                    {result.limits.rules.length > 0 && (
+                      <table className="commercial-preview__table">
+                        <caption>
+                          All applicable rules are conjunctive; the most restrictive binds.
+                        </caption>
+                        <thead>
+                          <tr>
+                            <th scope="col">Dimension</th>
+                            <th scope="col">Profile</th>
+                            <th scope="col">Source</th>
+                            <th scope="col">Priority</th>
+                            <th scope="col">Limit</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {result.limits.rules.map((rule) => (
+                            <tr key={rule.ruleId}>
+                              <td>{rule.dimension}</td>
+                              <td>{rule.profileCode}</td>
+                              <td>{rule.source}</td>
+                              <td>{rule.priority}</td>
+                              <td>
+                                {rule.isUnlimited
+                                  ? 'Unlimited (explicit)'
+                                  : rule.limitValueMinor !== null
+                                    ? `${rule.limitValueMinor} minor`
+                                    : `${rule.limitValueCount ?? '—'} count`}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </>
                 )}
               </Section>
 
@@ -543,25 +555,34 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
 /**
  * Arena 12 — "would a payment of THIS size go through?"
  *
- * The backend answers with `limit-catalog/outbound-limit-decision.ts`, the module admission itself
- * uses, so the thresholds shown here are the thresholds that will be enforced. Missing
- * configuration is rendered as a refusal that WOULD happen, never as an allowance, and an
- * unevaluated question is never rendered as a pass.
+ * The backend answers with its own read-only projection
+ * (`limit-catalog/outbound-limit-decision.ts`); admission evaluates the same selected rules in
+ * `LimitEnforcementService`, and the preview-versus-admission tests keep the two in agreement.
+ *
+ * A missing profile or rule is rendered as a refusal only while the configuration requirement is
+ * active (`requirementActive`). With it off, the same state is rendered as missing configuration
+ * that does not trigger the requirement — never as an allowance, and never as a refusal that would
+ * not happen. An unevaluated question is never rendered as a pass.
  */
 const LimitDecision: React.FC<{ decision: PreviewLimitDecision }> = ({ decision }) => {
+  const missingConfiguration =
+    decision.outcome === 'MISSING_PROFILE' || decision.outcome === 'MISSING_RULE';
+  const requirementActive = missingConfiguration && decision.requirementActive;
   const tone =
     decision.outcome === 'WITHIN_LIMIT'
       ? 'success'
-      : decision.outcome === 'WOULD_REFUSE' ||
-          decision.outcome === 'MISSING_PROFILE' ||
-          decision.outcome === 'MISSING_RULE'
+      : decision.outcome === 'WOULD_REFUSE' || requirementActive
         ? 'danger'
         : 'neutral';
   const heading: Record<PreviewLimitDecision['outcome'], string> = {
     WITHIN_LIMIT: 'Would be admitted',
     WOULD_REFUSE: 'Would be refused',
-    MISSING_PROFILE: 'Refused: no limit profile',
-    MISSING_RULE: 'Refused: no applicable limit rule',
+    MISSING_PROFILE: requirementActive
+      ? 'Refused: no limit profile'
+      : 'No limit profile: requirement off',
+    MISSING_RULE: requirementActive
+      ? 'Refused: no applicable limit rule'
+      : 'No applicable limit rule: requirement off',
     NOT_EVALUATED: 'Not evaluated',
   };
   return (
@@ -612,14 +633,16 @@ const LimitDecision: React.FC<{ decision: PreviewLimitDecision }> = ({ decision 
           </div>
         </dl>
       )}
-      {decision.outcome !== 'WITHIN_LIMIT' && decision.outcome !== 'WOULD_REFUSE' && decision.code && (
-        <dl className="commercial-preview__kv">
-          <div>
-            <dt>Engine code</dt>
-            <dd>{decision.code}</dd>
-          </div>
-        </dl>
-      )}
+      {decision.outcome !== 'WITHIN_LIMIT' &&
+        decision.outcome !== 'WOULD_REFUSE' &&
+        decision.code && (
+          <dl className="commercial-preview__kv">
+            <div>
+              <dt>Engine code</dt>
+              <dd>{decision.code}</dd>
+            </div>
+          </dl>
+        )}
       <p>{decision.note}</p>
     </div>
   );

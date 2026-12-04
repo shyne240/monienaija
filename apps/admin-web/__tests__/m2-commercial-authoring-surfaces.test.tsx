@@ -84,6 +84,7 @@ function preview(overrides: Record<string, unknown> = {}) {
       decision: {
         outcome: 'MISSING_RULE',
         code: 'LIMIT_PROFILE_MISSING',
+        requirementActive: true,
         note: 'The governing profiles hold no rule for this product, direction and currency.',
       },
     },
@@ -196,10 +197,11 @@ describe('effective-configuration preview panel', () => {
     expect(screen.getByText('DAILY_AMOUNT')).toBeTruthy();
   });
 
-  test('distinguishes no-profile from no-applicable-rule, and never shows either as a pass', async () => {
+  test('with the requirement active, distinguishes no-profile from no-applicable-rule, and never shows either as a pass', async () => {
     renderDecision({
       outcome: 'MISSING_PROFILE',
       code: 'LIMIT_PROFILE_MISSING',
+      requirementActive: true,
       note: 'No limit profile governs this operation.',
     });
     expect(await screen.findByText('Refused: no limit profile')).toBeTruthy();
@@ -210,10 +212,59 @@ describe('effective-configuration preview panel', () => {
     renderDecision({
       outcome: 'MISSING_RULE',
       code: 'LIMIT_PROFILE_MISSING',
+      requirementActive: true,
       note: 'The governing profiles hold no rule for this product, direction and currency.',
     });
     expect(await screen.findByText('Refused: no applicable limit rule')).toBeTruthy();
     expect(screen.queryByText('Refused: no limit profile')).toBeNull();
+  });
+
+  test('with the requirement off, a missing profile or rule is explained as not triggering it, with no refusal reason', async () => {
+    renderDecision({
+      outcome: 'MISSING_PROFILE',
+      code: null,
+      requirementActive: false,
+      note: 'No limit profile governs this operation. The configuration requirement for customer-initiated outbound payments is OFF (CUSTOMER_OUTBOUND_LIMITS_REQUIRED=false), so a missing profile does not trigger it and such a payment is not refused for missing configuration.',
+    });
+    expect(await screen.findByText('No limit profile: requirement off')).toBeTruthy();
+    expect(screen.getByText(/a missing profile does not trigger it/)).toBeTruthy();
+    expect(screen.queryByText('Refused: no limit profile')).toBeNull();
+    expect(screen.queryByText('LIMIT_PROFILE_MISSING')).toBeNull();
+    expect(screen.queryByText('Would be admitted')).toBeNull();
+    cleanup();
+
+    renderDecision({
+      outcome: 'MISSING_RULE',
+      code: null,
+      requirementActive: false,
+      note: 'The governing profiles hold no rule for this product, direction and currency. The configuration requirement for customer-initiated outbound payments is OFF (CUSTOMER_OUTBOUND_LIMITS_REQUIRED=false), so a missing rule does not trigger it and such a payment is not refused for missing configuration.',
+    });
+    expect(await screen.findByText('No applicable limit rule: requirement off')).toBeTruthy();
+    expect(screen.getByText(/a missing rule does not trigger it/)).toBeTruthy();
+    expect(screen.queryByText('Refused: no applicable limit rule')).toBeNull();
+    expect(screen.queryByText('LIMIT_PROFILE_MISSING')).toBeNull();
+  });
+
+  test('guards a RESTRICTED limits section before reading the decision', async () => {
+    session(['limit.view']);
+    const base = preview();
+    (ApiClient.get as jest.Mock).mockResolvedValue({
+      ...base,
+      limits: {
+        status: 'RESTRICTED',
+        requiredFunction: 'limit.view',
+        note: 'This section was not evaluated: reading effective limits configuration requires the limit.view function, which this session does not hold. Nothing about this configuration was disclosed.',
+      },
+    });
+    render(<CommercialPreviewPanel />);
+    fireEvent.click(screen.getByRole('button', { name: /evaluate configuration/i }));
+
+    expect(await screen.findByText('RESTRICTED')).toBeTruthy();
+    expect(screen.getByText(/was not evaluated for this session/)).toBeTruthy();
+    // No field of the withheld body was read: no decision heading, no profile rows, no rule table.
+    expect(screen.queryByText('Admission decision for this amount')).toBeNull();
+    expect(screen.queryByText('Assignment profile')).toBeNull();
+    expect(screen.queryByText('Governing profiles')).toBeNull();
   });
 
   test('renders an unevaluated decision as not evaluated rather than as a pass', async () => {
