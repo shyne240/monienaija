@@ -2032,6 +2032,25 @@ export class RoutePolicyRegistry {
       };
     }
 
+    // Arena 15 — reward proposal tracking (read-only). Workforce-only projection over the
+    // approval ledger plus the execution-time outcome link. It grants no decision capability:
+    // approving, rejecting and applying stay on the approvals and reward-rules routes.
+    if (path.startsWith('/api/v1/internal/reward-proposals')) {
+      return {
+        public: false,
+        authenticationMode: 'WORKFORCE_SESSION',
+        resourceType: 'reward-rule-registry',
+        policy: {
+          resourceType: 'reward-rule-registry',
+          action: `${method}:${path}`,
+          allowedPrincipalTypes: ['OPERATOR', 'SERVICE', 'PRIVILEGED'],
+          customerAccess: 'NONE',
+          agentAccess: 'NONE',
+          aggregatorAccess: 'NONE',
+        },
+      };
+    }
+
     // Reward rule registry — workforce configuration surface (V1-REWARD-01). Schema
     // foundation: manages reward rule DEFINITIONS and read-only resolution diagnostics only;
     // no runtime reward crediting or posting exists and zero production rules are seeded.

@@ -26,6 +26,7 @@ import {
   type AuthoringDomain,
 } from './commercial-authoring-contract';
 import { CommercialAuthoringDrawer } from './CommercialAuthoringDrawer';
+import { RewardProposalPanel } from './RewardProposalPanel';
 import { CommercialPreviewPanel } from './CommercialPreviewPanel';
 import { FeeClocks, FeeTerms, feeRef } from '../../components/FeeTerms';
 import { feeWallTimeToInstant } from '../../utils/fee-operator-time';
@@ -362,7 +363,21 @@ const RegistrySection: React.FC<{
   precedence?: string;
   /** Present only for resources with a governed authoring contract worth offering. */
   authoringDomain?: AuthoringDomain;
-}> = ({ title, endpoint, columns, description, precedence, authoringDomain }) => {
+  /**
+   * Arena 15: the receipt a creator keeps after proposing a reward change. Routed up so the
+   * tracking panel (a sibling rendered by the workspace) can show it once and list the proposal
+   * afterwards, without this registry owning proposal state.
+   */
+  onRewardRequested?: (receipt: { approvalId: string; status: string }) => void;
+}> = ({
+  title,
+  endpoint,
+  columns,
+  description,
+  precedence,
+  authoringDomain,
+  onRewardRequested,
+}) => {
   const filters = FILTERS[endpoint];
   const hasWindow = columns.includes(WINDOW_COLUMNS[2]);
   const [draftFilters, setDraftFilters] = useState<Record<string, string>>({});
@@ -815,6 +830,12 @@ const RegistrySection: React.FC<{
               return;
             }
             setAuthoring(null);
+            if (authoringDomain === 'rewards' && receipt.approvalId) {
+              onRewardRequested?.({
+                approvalId: receipt.approvalId,
+                status: receipt.status,
+              });
+            }
             void load();
           }}
         />
@@ -1156,6 +1177,12 @@ const CommercialRulesWorkspace: React.FC<{ initialTab?: Tab }> = ({ initialTab }
   const [tab, setTab] = useState<Tab>(() =>
     initialTab && availableTabs.includes(initialTab) ? initialTab : (availableTabs[0] ?? 'fees'),
   );
+  // Arena 15: kept at workspace level so the tracking panel and the authoring drawer can both use
+  // it. A proposal is only a request; the registry below still shows only applied rules.
+  const [lastRewardProposal, setLastRewardProposal] = useState<{
+    approvalId: string;
+    status: string;
+  } | null>(null);
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
   useEffect(() => {
     if (initialTab && availableTabs.includes(initialTab)) setTab(initialTab);
@@ -1254,19 +1281,27 @@ const CommercialRulesWorkspace: React.FC<{ initialTab?: Tab }> = ({ initialTab }
             precedence="Of matching active assignments in the effective window, the highest precedence wins, then the latest effective start, then the latest creation time. Subject type alone does not determine precedence."
           />
         ) : (
-          <RegistrySection
-            key={tab}
-            title={TAB_LABELS[tab]}
-            endpoint={ENDPOINTS[tab]}
-            columns={COLUMNS[tab]}
-            description={TAB_DESCRIPTION[tab]}
-            precedence={PRECEDENCE[tab]}
-            authoringDomain={
-              tab === 'fees' || tab === 'commissions' || tab === 'rewards' || tab === 'products'
-                ? tab
-                : undefined
-            }
-          />
+          <div key={tab} className="commercial-sections">
+            {tab === 'rewards' && (
+              <RewardProposalPanel
+                receipt={lastRewardProposal}
+                onReceiptDismissed={() => setLastRewardProposal(null)}
+              />
+            )}
+            <RegistrySection
+              title={TAB_LABELS[tab]}
+              endpoint={ENDPOINTS[tab]}
+              columns={COLUMNS[tab]}
+              description={TAB_DESCRIPTION[tab]}
+              precedence={PRECEDENCE[tab]}
+              onRewardRequested={setLastRewardProposal}
+              authoringDomain={
+                tab === 'fees' || tab === 'commissions' || tab === 'rewards' || tab === 'products'
+                  ? tab
+                  : undefined
+              }
+            />
+          </div>
         )}
       </div>
       <p className="commercial-footnote">
