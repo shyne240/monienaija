@@ -1,8 +1,8 @@
 # Arena 12 — retention maintenance: execution disabled, safeguard preserved
 
-Draft PR #76 · reviewed head `4c462360e2eeec98d53821afed504563845723fb`
-Code-identical to CI-verified head `66f00f84db0125c87a6fb94f5135314a01f30787` (the difference is
-this document only).
+Draft PR #76 · the code under review is `66f00f84db0125c87a6fb94f5135314a01f30787`, the head that
+ran green CI. Every later commit on this branch touches this document only, so the reviewed code
+state is fixed; `gh pr view 76` names the exact current head.
 Base: `arena/5-main-web-integration` @ `b19fd37fe325bf6bad6512bca3c5d79b69c65f3f`
 
 Sanitized. No credentials, no hostnames beyond `127.0.0.1`, no customer data.
@@ -123,10 +123,9 @@ A17 integration **17/17** · retention route-policy **8/8** · m9 + environment 
 - Agent Mobile — success
 - Customer Mobile — success
 
-**`4c46236`** changes this document only. Its push run `47434193815` reports success with every job
-**skipped** (path filters), and its pull_request run `47434203386` was still running when this was
-written. A skipped push run is not evidence of anything, so the green result above is the one that
-counts: the two heads differ only in prose.
+Commits after `66f00f84` on this branch edit this document only. Their push runs report success with
+every job **skipped** (path filters), and a skipped run is not evidence of anything — so the green
+result above, on `66f00f84`, is the one that counts.
 
 History worth keeping: the first attempt on `fe7a8e38` failed one PostgreSQL batch on an **unrelated
 deadlock** — `test/v1-005-notification-delivery.integration.spec.ts`, `QueryFailedError: deadlock
@@ -190,7 +189,7 @@ minimum the environment validator already enforces.
 
 ### Reviewed head vs the state CI actually tested
 
-`git diff --name-status fe7a8e38 4c46236` is exactly one path:
+`git diff --name-status fe7a8e38 66f00f84` is exactly one path:
 `.arena-audit/a17/EVIDENCE-execution-disabled.md` — documentation only, no code, no config, no test.
 Scanned for credentials and PII: clean.
 
