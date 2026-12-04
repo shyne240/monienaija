@@ -160,7 +160,11 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
     try {
       await ds.initialize();
       const full = [...ds.migrations];
-      withoutMigrations(ds, [...BANKING_AND_RECONCILIATION, ADDRESS_EVIDENCE, REWARD_PROPOSAL_LINKS]);
+      withoutMigrations(ds, [
+        ...BANKING_AND_RECONCILIATION,
+        ADDRESS_EVIDENCE,
+        REWARD_PROPOSAL_LINKS,
+      ]);
       await ds.runMigrations({ transaction: 'all' });
       const before = await appliedLedger(ds);
       expect(before).toHaveLength(INTEGRATION_SCHEMA_SIZE);
