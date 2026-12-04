@@ -94,9 +94,9 @@ export interface RegistrationReview {
   onboardingWorkflow: { status: string | null; eligibility: string | null; completed: boolean };
   financialEligibility: string;
   /**
-   * Why the live gate answered as it did. Absent on older payloads, and absent when the gate admits.
-   * Without it the review could only say "Would refuse", which is not something an operator can act
-   * on — the reason is what names the missing requirement.
+   * Why the live check answered as it did. Absent on older payloads, and absent when it passes.
+   * Without it the review could only report a failure, which is not something an operator can act
+   * on — the reason is what names the requirement to fix.
    */
   financialEligibilityReason?: string | null;
   financialEligibilityMessage?: string | null;
@@ -294,17 +294,92 @@ function limitLabel(dim: string): string {
  * operator-facing text produced by the gate, so it is safe to show on an authorized read.
  */
 function gateReason(review: RegistrationReview): string | null {
-  if (!/^(NOT_ELIGIBLE|BLOCKED)/.test(review.financialEligibility)) return null;
+  if (!/^(NOT_ELIGIBLE|BLOCKED|UNAVAILABLE|UNKNOWN)/.test(review.financialEligibility)) return null;
   const message = review.financialEligibilityMessage?.trim();
   if (message) return message;
   const reason = review.financialEligibilityReason?.trim();
-  return reason ? `Gate reason: ${reason}` : null;
+  return reason ? `Reason code: ${reason}` : null;
 }
 
-function nextActionFor(
-  code: string,
-  canGovernActivation: boolean,
-): string | null {
+/**
+ * Transaction access, in three plain outcomes rather than two.
+ *
+ * Staff reading "Would admit / Would refuse" could not tell a real refusal from a check that never
+ * ran. The gate has a genuine third answer: when the policy or the trusted evidence cannot be read
+ * it throws a "service unavailable" — the platform could not decide, which is neither a pass nor a
+ * block. That state is reported as "Could not check transaction access" so nobody acts on a
+ * decision that was never made.
+ */
+export type TransactionAccessOutcome = 'ALLOWED' | 'BLOCKED' | 'UNDETERMINED';
+
+export interface TransactionAccess {
+  outcome: TransactionAccessOutcome;
+  label: string;
+  detail: string;
+}
+
+const TRANSACTION_ACCESS_COPY: Record<TransactionAccessOutcome, TransactionAccess> = {
+  ALLOWED: {
+    outcome: 'ALLOWED',
+    label: 'Passes the current eligibility check',
+    detail:
+      'Transactions are allowed today. This is what the platform answered for this customer right now — the current eligibility check, not a recorded eligibility decision. Each transaction is still checked again when it is attempted, so a later restriction, KYC change or expiry can still block a specific payment.',
+  },
+  BLOCKED: {
+    outcome: 'BLOCKED',
+    label: 'Transactions blocked',
+    detail:
+      'Transactions are blocked right now. This is the current eligibility check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted.',
+  },
+  UNDETERMINED: {
+    outcome: 'UNDETERMINED',
+    label: 'Could not check transaction access',
+    detail:
+      'The platform could not read the policy or the evidence it needs, so it has no answer either way. This is neither a pass nor a block, and it is not a recorded eligibility decision. Nothing was decided, so do not read it as a refusal.',
+  },
+};
+
+/**
+ * Classifies the gate's answer. `UNAVAILABLE`/`UNKNOWN` are the "could not check" states the
+ * readiness projection already reports on its `financial_policy` requirement; everything else that
+ * is not a pass is a block.
+ */
+export function transactionAccess(review: RegistrationReview): TransactionAccess {
+  const value = (review.financialEligibility ?? '').toUpperCase();
+  if (value === 'ELIGIBLE' || value === 'ALLOWED') return TRANSACTION_ACCESS_COPY.ALLOWED;
+  if (value === 'UNAVAILABLE' || value === 'UNKNOWN' || value === 'UNDETERMINED') {
+    return TRANSACTION_ACCESS_COPY.UNDETERMINED;
+  }
+  return TRANSACTION_ACCESS_COPY.BLOCKED;
+}
+
+/**
+ * What this operator can actually do about a block, or an explicit statement that the product
+ * offers them nothing. The remedy is never invented: the codes below are the ones the readiness
+ * projection can put in `financial_policy`/`account_restriction` detail.
+ */
+export function blockNextAction(review: RegistrationReview, canGovernActivation: boolean): string {
+  if (!canGovernActivation) {
+    return 'Next action: none available to you. Resolving this needs the customer.activate permission, which your role does not hold — ask an operator who has it.';
+  }
+  const detail = (gateReason(review) ?? '').toLowerCase();
+  const restricted = review.restrictions.active.map((item) => item.toUpperCase());
+  if (restricted.includes('CONFIGURATION_REVIEW')) {
+    return 'Next action: none here. A CONFIGURATION_REVIEW restriction is set on this customer, and this screen has no control to lift it — ask the commercial configuration owner to clear it. Staff activation stays blocked until it is cleared.';
+  }
+  if (restricted.includes('BLACKLISTED') || restricted.includes('FROZEN')) {
+    return `Next action: none here. The active ${restricted.join(' and ')} restriction must be lifted by risk/compliance, and this screen has no control to lift it.`;
+  }
+  if (/commercial configuration/.test(detail)) {
+    return 'Next action: none here. Commercial configuration must be corrected by the owner of that configuration; this review cannot change it.';
+  }
+  if (/kyc assessment|financial access/.test(detail)) {
+    return 'Next action: complete the unmet KYC requirement named below, then re-open this review.';
+  }
+  return 'Next action: none available on this screen. Resolve the unmet requirement named below with the team that owns it, then re-open this review.';
+}
+
+function nextActionFor(code: string, canGovernActivation: boolean): string | null {
   if (code !== 'commercial_configuration') return null;
   return canGovernActivation
     ? 'Next action: configure the missing fee or limit rule for this product and class, then re-open this review. Until then staff activation is refused for this customer.'
@@ -345,7 +420,8 @@ export const CustomerRegistrationReviewPanel: React.FC<{
   );
   const activation = deriveStaffActivationReadiness(review);
   const badge = ACTIVATION_BADGE[activation.state];
-  const eligible = !activation.financialActivityBlocked;
+  // Three outcomes, not two: a check that never ran must not be shown as a pass or a block.
+  const access = transactionAccess(review);
   // Keep the shared readiness list as one source of truth, but never show staff the customer's own
   // steps as if they were staff work, or vice versa.
   const staffItems = review.requirements.filter(
@@ -384,44 +460,76 @@ export const CustomerRegistrationReviewPanel: React.FC<{
             {activation.state === 'ACTIVE'
               ? `Activated. Lifecycle status is ${review.customerStatus}.`
               : activation.state === 'READY_TO_ACTIVATE'
-                ? 'Next action: activate the customer on the governed lifecycle route.'
+                ? 'Next action: open the Overview tab above, then choose Activate under Customer lifecycle actions and confirm the change.'
                 : activation.state === 'BLOCKED'
                   ? `Next action: resolve ${activation.outstanding.length === 1 ? 'the outstanding requirement' : `${activation.outstanding.length} outstanding requirements`} below.`
                   : 'Next action: restore the unavailable evidence reads, then re-open this review.'}
           </p>
         </div>
         <div
-          className={`cm-regreview__answer cm-regreview__answer--${eligible ? 'met' : 'outstanding'}`}
+          className={`cm-regreview__answer cm-regreview__answer--${access.outcome === 'ALLOWED' ? 'met' : 'outstanding'}`}
           data-testid="b02-financial-activity"
+          data-outcome={access.outcome}
         >
-          <p className="cm-regreview__answer-label">Transaction gate at admission</p>
-          <p className="cm-regreview__answer-value">{eligible ? 'Would admit' : 'Would refuse'}</p>
-          {/* Scoped to admission on purpose. This answer is the live gate the money-movement
-              services call, NOT a recorded governance decision — an operator reading it as the
-              latter is what made it look like it contradicted a customer with no decision. */}
-          <p className="cm-regreview__answer-next">
-            {eligible
-              ? `Evaluated now: ${review.financialEligibility}. This is the admission gate the money-movement services apply, not a recorded eligibility decision. Whether a specific transaction is admitted is decided when it is attempted.`
-              : `Evaluated now: ${review.financialEligibility}. The customer may not transact until the eligibility gate passes. This is the admission gate, not a recorded eligibility decision — no operator has necessarily refused anything.`}
+          <p className="cm-regreview__answer-label">Transaction access</p>
+          <p className="cm-regreview__answer-value">{access.label}</p>
+          {/* Scoped to the live check on purpose. This is what the money-movement services answer
+              when a transaction is attempted, NOT a recorded governance decision — reading it as
+              the latter is what made it look like it contradicted a customer with no decision. */}
+          <p className="cm-regreview__answer-next" data-testid="b02-financial-activity-explainer">
+            {access.detail}
           </p>
-          {/* The reason and the next action, where the operator is authorized to see them. The
-              failure detail is the gate's own operator-facing message — never reviewer identity,
+          {/* The reason and the next step, where the operator is authorized to see them. The
+              failure detail is the check's own operator-facing message — never reviewer identity,
               and never a customer document or provider payload. */}
           {gateReason(review) ? (
-            <p
-              className="cm-regreview__answer-next"
-              data-testid="b02-financial-activity-reason"
-            >
+            <p className="cm-regreview__answer-next" data-testid="b02-financial-activity-reason">
               Reason: {gateReason(review)}
             </p>
           ) : null}
-          {!eligible ? (
+          {access.outcome !== 'ALLOWED' ? (
             <p className="cm-regreview__answer-next" data-testid="b02-financial-activity-next">
-              {canGovernActivation
-                ? 'Next action: fix the unmet requirement named below, then re-open this review. Staff activation stays refused until the gate admits.'
-                : 'Next action: none for you. Fixing this needs the customer.activate permission, which your role does not hold — ask an operator who has it to resolve the unmet requirement.'}
+              {blockNextAction(review, canGovernActivation)}
             </p>
           ) : null}
+          {/* Support needs the raw values to act on a ticket; staff reading the screen should not
+              have to parse them. Kept in a disclosure so it never competes with the plain outcome. */}
+          <details
+            className="cm-regreview__answer-details"
+            data-testid="b02-financial-activity-details"
+          >
+            <summary>Technical details for support</summary>
+            <dl>
+              <div>
+                <dt>Check result</dt>
+                <dd>{review.financialEligibility}</dd>
+              </div>
+              <div>
+                <dt>Reason code</dt>
+                <dd>{review.financialEligibilityReason ?? 'none'}</dd>
+              </div>
+              <div>
+                <dt>Message</dt>
+                <dd>{review.financialEligibilityMessage ?? 'none'}</dd>
+              </div>
+              <div>
+                <dt>Lifecycle status</dt>
+                <dd>{review.customerStatus}</dd>
+              </div>
+              <div>
+                <dt>Active restrictions</dt>
+                <dd>
+                  {review.restrictions.active.length
+                    ? review.restrictions.active.join(', ')
+                    : 'none'}
+                </dd>
+              </div>
+              <div>
+                <dt>Evaluated at</dt>
+                <dd>{review.evaluatedAt}</dd>
+              </div>
+            </dl>
+          </details>
         </div>
         <div
           className={`cm-regreview__answer cm-regreview__answer--${activation.afterActivation.length ? 'outstanding' : 'met'}`}
@@ -477,7 +585,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
           </dd>
         </div>
         <div>
-          <dt>Transaction gate</dt>
+          <dt>Transaction access</dt>
           <dd>
             {review.financialEligibility}
             {gateReason(review) ? ` — ${gateReason(review)}` : ''}
@@ -724,7 +832,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
           : mustFix.length > 0
             ? `${mustFix.length} requirement(s) cannot be confirmed from authoritative records. Do not activate until they are resolved.`
             : activation.state === 'READY_TO_ACTIVATE'
-              ? 'Every pre-activation requirement is confirmed. Proceed on the governed lifecycle route.'
+              ? 'Every pre-activation requirement is confirmed. Next: Overview tab, then Activate.'
               : activation.state === 'UNCONFIRMED'
                 ? 'Readiness cannot be confirmed because an authoritative read is unavailable. Do not treat this as a refusal or as a pass.'
                 : 'Requirements remain outstanding; the account cannot be activated yet.'}{' '}

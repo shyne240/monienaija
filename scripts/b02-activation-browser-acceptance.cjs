@@ -497,11 +497,12 @@ async function main() {
       /Staff activation\s*Complete/i.test(immediate.activation || ''),
       `${label} staff activation must read "Complete", got "${immediate.activation}"`,
     );
-    // The answer is scoped to admission ("Would admit"), not to a recorded governance decision:
-    // the review evaluates the live money-movement gate, which no refusal-only decision changes.
+    // The answer is scoped to the live per-transaction check ("Passes the current eligibility
+    // check"), not to a recorded governance decision: the review evaluates the live money-movement
+    // gate, which no refusal-only decision changes.
     assert(
-      /Transaction gate at admission\s*Would admit/i.test(immediate.financial || ''),
-      `${label} must report that the admission gate would admit, got "${immediate.financial}"`,
+      /Transaction access\s*Passes the current eligibility check/i.test(immediate.financial || ''),
+      `${label} must report that transaction access currently passes, got "${immediate.financial}"`,
     );
     assert(
       /Wallet setup/.test(immediate.outstanding || ''),
@@ -678,7 +679,7 @@ async function main() {
 
     record(
       `${label} staff activation completes and every view agrees`,
-      `${subject.reference}: DRAFT "${before.badge}" → PATCH /api/v1/customers/${subject.id} → 200 ACTIVE. Immediate screen: chips ACTIVE, review "Activated", staff activation "Complete", financial activity "Yes", still owed by the customer "Wallet setup", no Activate action, readiness card "${immediate.readiness}", the customer's own list "${immediate.customerRequirements}", summary "${immediate.readinessDetail}". Hard refresh and a fresh authorized session showed the same, and GET registration-review reported customerStatus=ACTIVE. The staff wallet read returned 0 wallets.`,
+      `${subject.reference}: DRAFT "${before.badge}" → PATCH /api/v1/customers/${subject.id} → 200 ACTIVE. Immediate screen: chips ACTIVE, review "Activated", staff activation "Complete", transaction access "Passes the current eligibility check", still owed by the customer "Wallet setup", no Activate action, readiness card "${immediate.readiness}", the customer's own list "${immediate.customerRequirements}", summary "${immediate.readinessDetail}". Hard refresh and a fresh authorized session showed the same, and GET registration-review reported customerStatus=ACTIVE. The staff wallet read returned 0 wallets.`,
       {
         reference: subject.reference,
         tier: subject.tier,

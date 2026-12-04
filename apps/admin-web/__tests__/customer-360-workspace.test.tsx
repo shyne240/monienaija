@@ -1180,9 +1180,10 @@ describe('Operating decision — recorded decision vs admission gate', () => {
     );
     const text = card.textContent ?? '';
     // The block is named as a restriction, with the reason and the next action...
-    expect(text).toMatch(/restriction that can block a specific transaction/i);
+    expect(text).toMatch(/restriction that blocks this customer's transactions/i);
     expect(within(card).getByTestId('c360-operating-decision-block')).toBeTruthy();
-    expect(text).toMatch(/Next action: review the customer/i);
+    // The product offers no control on this card, and it says so instead of implying one.
+    expect(text).toMatch(/Next action: none on this card/i);
     // ...and it is not presented as a recorded decision or as the absence of one.
     expect(text).not.toMatch(/No decision recorded/i);
     expect(text).not.toMatch(/normal state/i);
@@ -1239,7 +1240,7 @@ describe('Operating decision — recorded decision vs admission gate', () => {
     expect(text).toMatch(/CONFIGURATION_REVIEW restriction/i);
     // ...and the one that does not is not presented as a block.
     expect(text).not.toMatch(/LIMITED/);
-    expect(text).toMatch(/Next action: lift the active restriction/i);
+    expect(text).toMatch(/Next action: none here\. This card has no control to lift a restriction/i);
   });
 
   test('an authorized operator is shown the remedy; an unauthorized one is told it is not theirs', async () => {

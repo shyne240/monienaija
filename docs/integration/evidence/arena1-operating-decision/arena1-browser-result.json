@@ -1,0 +1,1029 @@
+{
+  "task": "ARENA 1 — staff activation vs a recorded eligibility decision vs a restriction blocking a transaction",
+  "kind": "ADMIN WEB · REAL CHROMIUM · REAL AppModule · DISPOSABLE POSTGRESQL",
+  "baseUrl": "http://127.0.0.1:4801",
+  "runner": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.0 Safari/537.36",
+  "sessions": "three separate browser contexts, each with its own workforce sign-in",
+  "customers": {
+    "transacting": "t1-sender-807de2f6",
+    "blockedConfiguration": "t1-unconfigured-a4098d2e",
+    "undetermined": "t1-tiertwo-e0117653"
+  },
+  "checks": 6,
+  "steps": [
+    {
+      "check": "Disposable state confirmed before the run: none of the three customers has a recorded eligibility decision",
+      "evidence": "Queried customer_eligibilities directly in the disposable database: sender, misconfigured-control and tier-two each have 0 live rows. Everything the three screens show below therefore comes from the live projections, not from a seeded decision.",
+      "data": {
+        "eligibilityRows": {
+          "transacting": 0,
+          "blockedConfiguration": 0,
+          "undetermined": 0
+        }
+      }
+    },
+    {
+      "check": "A — ALLOWED: the screen says transaction access passes today, and that each transaction is re-checked when attempted",
+      "evidence": "Opened t1-sender-807de2f6 in a FRESH authorized session. Transaction access: \"TRANSACTION ACCESS Passes the current eligibility check Transactions are allowed today. This is what the platform answered for this customer right now — the current eligibility check, not a recorded eligibility decision. Each transaction is still checked again when it is attempted, so a later restriction, KYC change or expiry can still block a specific payment. Technical details for support\" (outcome ALLOWED). Operating decision: \"No decision recorded\". The answer explains that it is not a recorded eligibility decision and that each transaction is checked again when it is attempted; the raw check result, reason code and timestamps remain available under \"Technical details for support\". The governance card names the absence as normal instead of reporting INELIGIBLE. GET operating-status returned status=NO_DECISION_RECORDED, canOperate=false, decisionRecorded=false; GET registration-review returned financialEligibility=ELIGIBLE.",
+      "data": {
+        "screen": {
+          "heading": "Synthetic sender e2f6",
+          "chips": "Draft INDIVIDUAL LEVEL_1 · APPROVED t1-sender-807de2f6",
+          "operatingDecision": "ELIGIBILITY Operating decision No decision recorded No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision. Next action: nothing is required. Recording an eligibility decision is optional, and this read-only card does not offer it.",
+          "operatingStatus": "No decision recorded",
+          "operatingSource": "No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision.",
+          "operatingBlock": null,
+          "gateAnswer": "TRANSACTION ACCESS Passes the current eligibility check Transactions are allowed today. This is what the platform answered for this customer right now — the current eligibility check, not a recorded eligibility decision. Each transaction is still checked again when it is attempted, so a later restriction, KYC change or expiry can still block a specific payment. Technical details for support",
+          "gateOutcome": "ALLOWED",
+          "gateExplainer": "Transactions are allowed today. This is what the platform answered for this customer right now — the current eligibility check, not a recorded eligibility decision. Each transaction is still checked again when it is attempted, so a later restriction, KYC change or expiry can still block a specific payment.",
+          "gateReason": null,
+          "gateNext": null,
+          "gateDetails": "Technical details for support",
+          "staffActivation": "STAFF ACTIVATION Not yet done Next action: open the Overview tab above, then choose Activate under Customer lifecycle actions and confirm the change.",
+          "staffRequirements": "Phone verified Met Identity verified by an approved provider Met Verified: BVN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Met Effective fees and limits configured for enabled products Met Account activated by MonieNaija Outstanding Account status is DRAFT",
+          "commercialNext": null,
+          "lifecycle": "DRAFT"
+        },
+        "operatingStatus": {
+          "customerId": "807de2f6-0356-4b13-9bc8-e72dd926ebd8",
+          "status": "NO_DECISION_RECORDED",
+          "canOperate": false,
+          "eligibilityStatus": null,
+          "decisionRecorded": false
+        },
+        "review": {
+          "financialEligibility": "ELIGIBLE",
+          "outstanding": [
+            "account_active",
+            "wallet"
+          ]
+        },
+        "shots": [
+          "../../../tmp/arena1-evidence/shots/01-a-can-transact-customer360.png",
+          "../../../tmp/arena1-evidence/shots/02-a-can-transact-three-answers.png"
+        ]
+      }
+    },
+    {
+      "check": "B — BLOCKED BY MISSING COMMERCIAL CONFIGURATION: the missing fee rule and the next action are named, and the gate answer stays admission-scoped",
+      "evidence": "Opened t1-unconfigured-a4098d2e in a FRESH authorized session. Transaction access still reports \"TRANSACTION ACCESS Passes the current eligibility check Transactions are allowed today. This is what the platform answered for this customer right now — the current eligibility check, not a recorded eligibility decision. Each transaction is still checked again when it is attempted, so a later restriction, KYC change or expiry can still block a specific payment. Technical details for support\" (the missing fee rule does not block a transaction), while staff activation reads \"STAFF ACTIVATION Not possible yet Next action: resolve the outstanding requirement below.\". Under the unmet commercial configuration the screen shows: \"Next action: configure the missing fee or limit rule for this product and class, then re-open this review. Until then staff activation is refused for this customer.\". GET registration-review returned financialEligibility=ELIGIBLE with outstanding=[\"commercial_configuration\",\"account_active\",\"wallet\"], so the block is staff activation, not a transaction refusal.",
+      "data": {
+        "screen": {
+          "heading": "Synthetic unconfigured 8d2e",
+          "chips": "Draft INDIVIDUAL LEVEL_1 · APPROVED t1-unconfigured-a4098d2e",
+          "operatingDecision": "ELIGIBILITY Operating decision No decision recorded No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision. Next action: nothing is required. Recording an eligibility decision is optional, and this read-only card does not offer it.",
+          "operatingStatus": "No decision recorded",
+          "operatingSource": "No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision.",
+          "operatingBlock": null,
+          "gateAnswer": "TRANSACTION ACCESS Passes the current eligibility check Transactions are allowed today. This is what the platform answered for this customer right now — the current eligibility check, not a recorded eligibility decision. Each transaction is still checked again when it is attempted, so a later restriction, KYC change or expiry can still block a specific payment. Technical details for support",
+          "gateOutcome": "ALLOWED",
+          "gateExplainer": "Transactions are allowed today. This is what the platform answered for this customer right now — the current eligibility check, not a recorded eligibility decision. Each transaction is still checked again when it is attempted, so a later restriction, KYC change or expiry can still block a specific payment.",
+          "gateReason": null,
+          "gateNext": null,
+          "gateDetails": "Technical details for support",
+          "staffActivation": "STAFF ACTIVATION Not possible yet Next action: resolve the outstanding requirement below.",
+          "staffRequirements": "Phone verified Met Identity verified by an approved provider Met Verified: BVN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Met Effective fees and limits configured for enabled products Outstanding WALLET_TO_CASH: fee not_configured; WALLET_TRANSFER: fee not_configured Next action: configure the missing fee or limit rule for this product and class, then re-open this review. Until then staff activation is refused for this customer. Account activated by MonieNaija Outstanding Account status is DRAFT",
+          "commercialNext": "Next action: configure the missing fee or limit rule for this product and class, then re-open this review. Until then staff activation is refused for this customer.",
+          "lifecycle": "DRAFT"
+        },
+        "review": {
+          "financialEligibility": "ELIGIBLE",
+          "outstanding": [
+            "commercial_configuration",
+            "account_active",
+            "wallet"
+          ],
+          "requirements": [
+            {
+              "code": "commercial_configuration",
+              "label": "Effective fees and limits configured for enabled products",
+              "state": "OUTSTANDING",
+              "detail": "WALLET_TO_CASH: fee not_configured; WALLET_TRANSFER: fee not_configured"
+            },
+            {
+              "code": "account_active",
+              "label": "Account activated by MonieNaija",
+              "state": "OUTSTANDING",
+              "detail": "Account status is DRAFT"
+            },
+            {
+              "code": "wallet",
+              "label": "Wallet provisioned",
+              "state": "OUTSTANDING"
+            }
+          ]
+        },
+        "shots": [
+          "../../../tmp/arena1-evidence/shots/03-b-missing-commercial-configuration.png",
+          "../../../tmp/arena1-evidence/shots/04-b-three-answers.png"
+        ]
+      }
+    },
+    {
+      "check": "C — BLOCKED: the reason is named and the operator is told plainly that this screen has no remedy",
+      "evidence": "With an active CONFIGURATION_REVIEW restriction on t1-tiertwo-e0117653, opened in a FRESH authorized session. Transaction access reads \"TRANSACTION ACCESS Transactions blocked Transactions are blocked right now. This is the current eligibility check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer commercial configuration requires review before financial access Next action: none here. A CONFIGURATION_REVIEW restriction is set on this customer, and this screen has no control to lift it — ask the commercial configuration owner to clear it. Staff activation stays blocked until it is cleared. Technical details for support\" (outcome BLOCKED) and carries the check's own reason: \"Reason: Customer commercial configuration requires review before financial access\". The next step shown to an operator holding customer.activate is \"Next action: none here. A CONFIGURATION_REVIEW restriction is set on this customer, and this screen has no control to lift it — ask the commercial configuration owner to clear it. Staff activation stays blocked until it is cleared.\" — an explicit statement that this screen stores no control for that restriction, rather than an action that would fail. The governance card still shows \"No decision recorded\" and names the CONFIGURATION_REVIEW restriction separately, so a reviewer can see the block is a restriction and not a decision someone recorded (operating-status: status=NO_DECISION_RECORDED, decisionRecorded=false).",
+      "data": {
+        "screen": {
+          "heading": "Synthetic tiertwo 7653",
+          "chips": "Active INDIVIDUAL LEVEL_2 · APPROVED t1-tiertwo-e0117653",
+          "operatingDecision": "ELIGIBILITY Operating decision No decision recorded No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision. Separately, an active CONFIGURATION_REVIEW restriction is in force, and that is what blocks this customer's transactions — not staff activation, and not an eligibility decision. Next action: none here. This card has no control to lift a restriction — that is done by risk/compliance. Recording an eligibility decision is a separate governance act and is not offered from this read-only card.",
+          "operatingStatus": "No decision recorded",
+          "operatingSource": "No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision.",
+          "operatingBlock": "Separately, an active CONFIGURATION_REVIEW restriction is in force, and that is what blocks this customer's transactions — not staff activation, and not an eligibility decision.",
+          "gateAnswer": "TRANSACTION ACCESS Transactions blocked Transactions are blocked right now. This is the current eligibility check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer commercial configuration requires review before financial access Next action: none here. A CONFIGURATION_REVIEW restriction is set on this customer, and this screen has no control to lift it — ask the commercial configuration owner to clear it. Staff activation stays blocked until it is cleared. Technical details for support",
+          "gateOutcome": "BLOCKED",
+          "gateExplainer": "Transactions are blocked right now. This is the current eligibility check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted.",
+          "gateReason": "Reason: Customer commercial configuration requires review before financial access",
+          "gateNext": "Next action: none here. A CONFIGURATION_REVIEW restriction is set on this customer, and this screen has no control to lift it — ask the commercial configuration owner to clear it. Staff activation stays blocked until it is cleared.",
+          "gateDetails": "Technical details for support",
+          "staffActivation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
+          "staffRequirements": "Phone verified Met Identity verified by an approved provider Met Verified: BVN, NIN KYC assessment approved Met No identity ownership conflict Met No active financial restriction Blocked CONFIGURATION_REVIEW Financial eligibility policy in force Cannot be determined Customer commercial configuration requires review before financial access Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met",
+          "commercialNext": null,
+          "lifecycle": "ACTIVE"
+        },
+        "review": {
+          "financialEligibility": "NOT_ELIGIBLE",
+          "reason": "GATE_DENIED",
+          "message": "Customer commercial configuration requires review before financial access",
+          "outstanding": [
+            "account_restriction",
+            "financial_policy",
+            "wallet"
+          ]
+        },
+        "operatingStatus": {
+          "customerId": "e0117653-edf8-433a-a3ba-ae6d725f2544",
+          "status": "NO_DECISION_RECORDED",
+          "canOperate": false,
+          "eligibilityStatus": null,
+          "decisionRecorded": false
+        },
+        "shots": [
+          "../../../tmp/arena1-evidence/shots/05-c-blocked-customer360.png",
+          "../../../tmp/arena1-evidence/shots/06-c-blocked-transaction-access.png"
+        ]
+      }
+    },
+    {
+      "check": "D — the three outcomes are mutually exclusive on the same screen",
+      "evidence": "Across the three freshly opened customers the answer reported exactly one outcome each: t1-sender-807de2f6 = ALLOWED, t1-tiertwo-e0117653 = BLOCKED, and the control customer = ALLOWED. The \"Could not check transaction access\" state (outcome UNDETERMINED) is covered by unit tests in apps/admin-web/__tests__/customer-registration-review-panel.test.tsx, because reproducing an unreadable policy requires breaking the disbursement policy the other suites depend on rather than a customer-level condition.",
+      "data": {
+        "a": "ALLOWED",
+        "c": "BLOCKED",
+        "control": "ALLOWED"
+      }
+    },
+    {
+      "check": "The screen and the server agree for all three customers",
+      "evidence": "Read back over the staff API in the same run: A gate=ELIGIBLE/decisionRecorded=false; B gate=ELIGIBLE/commercial_configuration outstanding=true; C gate=NOT_ELIGIBLE (Customer commercial configuration requires review before financial access). Every value on the three screens above is the value these endpoints returned.",
+      "data": {
+        "a": {
+          "gate": "ELIGIBLE",
+          "operating": {
+            "customerId": "807de2f6-0356-4b13-9bc8-e72dd926ebd8",
+            "status": "NO_DECISION_RECORDED",
+            "canOperate": false,
+            "eligibilityStatus": null,
+            "decisionRecorded": false
+          }
+        },
+        "b": {
+          "gate": "ELIGIBLE",
+          "outstanding": [
+            "commercial_configuration",
+            "account_active",
+            "wallet"
+          ]
+        },
+        "c": {
+          "gate": "NOT_ELIGIBLE",
+          "message": "Customer commercial configuration requires review before financial access",
+          "operating": {
+            "customerId": "e0117653-edf8-433a-a3ba-ae6d725f2544",
+            "status": "NO_DECISION_RECORDED",
+            "canOperate": false,
+            "eligibilityStatus": null,
+            "decisionRecorded": false
+          }
+        }
+      }
+    }
+  ],
+  "apiCalls": {
+    "a": [
+      {
+        "method": "POST",
+        "status": 201,
+        "url": "/api/v1/internal/a2/workforce/local-admin-sessions"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/my-dashboard"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers?page=1&limit=1"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/metrics"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers?page=1&limit=20"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers?page=1&limit=20&search=t1-sender-807de2f6"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customer-classes"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/class/history"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/phone-verification"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/class"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/onboarding-readiness"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/eligibility"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/wallets"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/restrictions"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/operating-status"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/transactions?page=1&limit=5"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/registration-review"
+      }
+    ],
+    "b": [
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/my-dashboard"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers?page=1&limit=1"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/metrics"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      },
+      {
+        "method": "POST",
+        "status": 201,
+        "url": "/api/v1/internal/a2/workforce/local-admin-sessions"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/my-dashboard"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers?page=1&limit=1"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/metrics"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers?page=1&limit=20"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers?page=1&limit=20&search=t1-unconfigured-a4098d2e"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customer-classes"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/class"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/class/history"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/phone-verification"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/onboarding-readiness"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/eligibility"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/wallets"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/transactions?page=1&limit=5"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/operating-status"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/restrictions"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/registration-review"
+      }
+    ],
+    "c": [
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/my-dashboard"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers?page=1&limit=1"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/metrics"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      },
+      {
+        "method": "POST",
+        "status": 201,
+        "url": "/api/v1/internal/a2/workforce/local-admin-sessions"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/my-dashboard"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers?page=1&limit=1"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/metrics"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers?page=1&limit=20"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers?page=1&limit=20&search=t1-tiertwo-e0117653"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customer-classes"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/class/history"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/class"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/phone-verification"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/eligibility"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/onboarding-readiness"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/operating-status"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/wallets"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/restrictions"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/transactions?page=1&limit=5"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/registration-review"
+      }
+    ],
+    "d": [
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/my-dashboard"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers?page=1&limit=1"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/metrics"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      },
+      {
+        "method": "POST",
+        "status": 201,
+        "url": "/api/v1/internal/a2/workforce/local-admin-sessions"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/my-dashboard"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers?page=1&limit=1"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/ledger-summary"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/metrics"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers?page=1&limit=20"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers?page=1&limit=20&search=t1-unconfigured-a4098d2e"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customer-classes"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/class"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/class/history"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/phone-verification"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/eligibility"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/onboarding-readiness"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/wallets"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/restrictions"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/transactions?page=1&limit=5"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/operating-status"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/registration-review"
+      }
+    ]
+  },
+  "consoleErrors": [],
+  "finishedAt": "2026-12-04T17:56:32.960Z"
+}

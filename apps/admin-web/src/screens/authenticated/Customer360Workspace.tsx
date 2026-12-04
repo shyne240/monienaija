@@ -461,48 +461,50 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
       walletsPromise,
       reviewPromise,
     ])
-      .then(async ([
-        phone,
-        readiness,
-        eligibility,
-        operatingStatus,
-        restrictions,
-        transactions,
-        wallets,
-        review,
-      ]) => {
-        const activeRestrictions = Array.isArray(restrictions.value)
-          ? restrictions.value.filter((row) => row.isActive === true).map((row) => row.type)
-          : null;
-        const validatedWallets = validateWallets(wallets.value, customer.id);
-        const walletItems = validatedWallets?.data ?? [];
-        const balancePairs = await Promise.all(
-          walletItems.map(async (wallet) => {
-            const result = await safeGet<unknown>(
-              `/internal/customers/${customerPath}/wallets/${encodeURIComponent(wallet.id)}/balance`,
-            );
-            return [
-              wallet.id,
-              { ...result, value: validateBalance(result.value, wallet) },
-            ] as const;
-          }),
-        );
-        const balances = Object.fromEntries(balancePairs) as OverviewData['balances'];
-        if (!active) return;
-        setOverview({
-          customerId: customer.id,
+      .then(
+        async ([
           phone,
           readiness,
           eligibility,
           operatingStatus,
-          activeRestrictions,
+          restrictions,
           transactions,
-          wallets: { ...wallets, value: validatedWallets },
-          balances,
-          registrationReview: normalizeRegistrationReview(review.value, customer.id),
-        });
-        setOverviewLoading(false);
-      })
+          wallets,
+          review,
+        ]) => {
+          const activeRestrictions = Array.isArray(restrictions.value)
+            ? restrictions.value.filter((row) => row.isActive === true).map((row) => row.type)
+            : null;
+          const validatedWallets = validateWallets(wallets.value, customer.id);
+          const walletItems = validatedWallets?.data ?? [];
+          const balancePairs = await Promise.all(
+            walletItems.map(async (wallet) => {
+              const result = await safeGet<unknown>(
+                `/internal/customers/${customerPath}/wallets/${encodeURIComponent(wallet.id)}/balance`,
+              );
+              return [
+                wallet.id,
+                { ...result, value: validateBalance(result.value, wallet) },
+              ] as const;
+            }),
+          );
+          const balances = Object.fromEntries(balancePairs) as OverviewData['balances'];
+          if (!active) return;
+          setOverview({
+            customerId: customer.id,
+            phone,
+            readiness,
+            eligibility,
+            operatingStatus,
+            activeRestrictions,
+            transactions,
+            wallets: { ...wallets, value: validatedWallets },
+            balances,
+            registrationReview: normalizeRegistrationReview(review.value, customer.id),
+          });
+          setOverviewLoading(false);
+        },
+      )
       .catch(() => {
         if (!active) return;
         setOverview({
@@ -1163,15 +1165,17 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   </p>
                   <p className="cm-muted">Updated {formatDateTime(eligibility.statusChangedAt)}</p>
                   <p className="cm-muted" data-testid="c360-operating-decision-source">
-                    A recorded governance decision, not a per-transaction check. Whether a specific
-                    transaction is admitted is decided when it is attempted.
+                    A recorded governance decision, not the per-transaction check. Each transaction
+                    is still checked again when it is attempted — see Transaction access in the
+                    registration review below.
                   </p>
                   {eligibility.status !== 'ELIGIBLE' ? (
                     // The decision itself refuses the customer: that is a block, and it must not
                     // read like the "no decision" state above.
                     <p className="cm-muted" data-testid="c360-operating-decision-block">
-                      This recorded decision refuses the customer product access. Clearing it means
-                      recording a new decision, which is a governance act.
+                      This recorded decision blocks the customer&apos;s transactions. Clearing it
+                      means recording a new decision, which is a governance act and is not available
+                      from this read-only card.
                     </p>
                   ) : null}
                 </>
@@ -1191,13 +1195,13 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                     the customer&apos;s lifecycle state rather than from a governance decision.
                   </p>
                   <p className="cm-muted" data-testid="c360-operating-decision-block">
-                    This is a restriction that can block a specific transaction. It is not staff
-                    activation and not an eligibility decision.
+                    This is a restriction that blocks this customer&apos;s transactions. It is not
+                    staff activation, and it is not an eligibility decision.
                   </p>
                   <p className="cm-muted">
                     {hasFunction('customer.activate')
-                      ? 'Next action: review the customer’s active restrictions and lift the one that applies, or record a governance decision if the restriction should stand.'
-                      : 'Next action: none for you. Lifting a restriction needs the customer.activate permission, which your role does not hold.'}
+                      ? 'Next action: none on this card. Restriction changes are made by risk/compliance, not from this read-only summary.'
+                      : 'Next action: none available to you. Lifting a restriction needs the customer.activate permission, which your role does not hold.'}
                   </p>
                 </>
               ) : (
@@ -1211,24 +1215,24 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   </p>
                   <p className="cm-muted" data-testid="c360-operating-decision-source">
                     No operator has recorded an eligibility decision for this customer. That is the
-                    normal state — admission evaluates the customer&apos;s actual position on each
-                    transaction and does not read a recorded decision.
+                    normal state, and it is not a block: each transaction is checked on its own when
+                    it is attempted, and that check does not read a recorded decision.
                   </p>
                   {blockingRestrictions.length > 0 ? (
                     // The decision really is absent, but a restriction is refusing the customer's
                     // transactions. Saying only "no decision recorded" would hide the actual block.
                     <p className="cm-muted" data-testid="c360-operating-decision-block">
                       Separately, an active {blockingRestrictions.join(' + ')} restriction is in
-                      force. That is a restriction blocking specific transactions — not staff
+                      force, and that is what blocks this customer&apos;s transactions — not staff
                       activation, and not an eligibility decision.
                     </p>
                   ) : null}
                   <p className="cm-muted">
                     {hasFunction('customer.activate')
                       ? blockingRestrictions.length > 0
-                        ? 'Next action: lift the active restriction if it was applied in error. Recording an eligibility decision is a separate governance act and is not offered from this read-only card.'
-                        : 'Next action: none required unless an operator needs to record a decision. Recording one is a governance act, so it is not offered from this read-only card.'
-                      : 'Next action: none for you. Lifting a restriction and recording a decision both need the customer.activate permission, which your role does not hold.'}
+                        ? 'Next action: none here. This card has no control to lift a restriction — that is done by risk/compliance. Recording an eligibility decision is a separate governance act and is not offered from this read-only card.'
+                        : 'Next action: nothing is required. Recording an eligibility decision is optional, and this read-only card does not offer it.'
+                      : 'Next action: none available to you. Lifting a restriction and recording a decision both need the customer.activate permission, which your role does not hold.'}
                   </p>
                 </>
               )}

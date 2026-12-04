@@ -7,11 +7,13 @@ outstanding.
 **What was completed:** each label traced to its source, the screen compared against real
 transaction admission on a disposable database, and the confirmed display defects fixed so staff
 can distinguish (a) staff activation, (b) a recorded eligibility decision, and (c) a restriction
-that blocks a specific transaction — with the reason and the next action shown where the operator
-is authorized to see them.
+that blocks a specific transaction — with the reason and a next step the operator can actually take.
 
 **Code:** GitHub only. Draft PR #80 on `shyne240/monienaija`, branch
 `arena/e65d6cbb-monienaija`, draft and unmerged.
+
+**Unchanged by design:** the API contract, permissions and transaction rules. Only display wording
+and its tests changed in this revision.
 
 **Environment:** disposable PostgreSQL (`monienaija_elig_disposable`), real Nest `AppModule`,
 production Admin Web bundle in real Chromium (Blink). Synthetic fixtures only — no real customer
@@ -23,7 +25,7 @@ data, no credentials in this folder.
 
 | Screen label (before) | Source | What it actually meant |
 | --- | --- | --- |
-| "Eligible for financial activity: **Yes**" | `GET /internal/customers/:id/registration-review` → `financialEligibility`, produced by `CustomerFinancialEligibilityService` | The **live admission gate**. Reads KYC, tier, limits and restrictions. It never reads `customer_eligibilities`. |
+| "Eligible for financial activity: **Yes**" | `GET /internal/customers/:id/registration-review` → `financialEligibility`, produced by `CustomerFinancialEligibilityService` | The **live per-transaction check**. Reads KYC, tier, limits and restrictions. It never reads `customer_eligibilities`. |
 | "Operating decision: **No eligibility decision recorded**" | `GET /customers/:id/eligibility`, which answered **404** | No governance row in `customer_eligibilities`. **The normal V1 state** — nobody refused anything. |
 | fee configuration **outstanding** | `effectiveConfiguration.evaluateInManager` | An **activation-time** requirement. It does not block a transfer. |
 
@@ -32,94 +34,115 @@ staff read as a refusal ("Yes, eligible") was in fact the answer that admits cus
 
 ## 2. Admission, measured not assumed
 
-On the disposable database, with real HTTP calls:
-
-- A **missing fee rule does not refuse a transfer.** The fee snapshot is recorded after posting as
+- A **missing fee rule does not block a transfer.** The fee snapshot is recorded after posting as
   `NOT_CONFIGURED` and the transfer still reaches `COMPLETED`.
-- A **missing limit profile blocks agent movement only** (`LIMIT_PROFILE_MISSING`, 503). Customer
-  admission is deliberately not tightened.
+- A **missing limit profile blocks agent movement only** (`LIMIT_PROFILE_MISSING`, 503).
 - Only `BLACKLISTED`, `FROZEN` and `CONFIGURATION_REVIEW` restrictions hard-block admission.
 
-## 3. Defects confirmed and fixed
+## 3. What the screen says now
 
-1. **An admission answer presented as a recorded decision.** The gate answer is now labelled
-   "Transaction gate at admission" → "Would admit" / "Would refuse", and states explicitly that it
-   is *not* a recorded eligibility decision.
-2. **A customer who could transact was reported `INELIGIBLE` / `canOperate: false`.**
-   `operatingStatus()` treated the absence of a row as a refusal. Absence now has its own name,
-   `NO_DECISION_RECORDED`, with block reason `ELIGIBILITY_DECISION_NOT_RECORDED`. Recorded refusals
-   keep the refusal wording, and a restriction still outranks the absence, so a real block is never
-   hidden.
-3. **The refusal carried no reason.** `registration-review` now returns
-   `financialEligibilityReason` and `financialEligibilityMessage`, so a refusing gate shows the
-   gate's own reason and a next action instead of a bare `NOT_ELIGIBLE`.
+"Transaction access" replaced "Transaction gate at admission", and the answer is one of three plain
+outcomes — never an internal status word:
 
-Next-action wording is scoped to the `customer.activate` permission: an operator without it is told
-the remedy is not theirs rather than shown an action they cannot take. No reviewer identity is
-exposed on any of these surfaces.
+| Outcome | Plain answer | What the screen adds |
+| --- | --- | --- |
+| `ALLOWED` | **Passes the current eligibility check** | That this is today's answer, not a recorded decision, and that each transaction is still checked again when attempted. |
+| `BLOCKED` | **Transactions blocked** | The reason, and the next step — or a plain statement that this screen has no remedy. |
+| `UNDETERMINED` | **Could not check transaction access** | That it is neither a pass nor a block, and that nothing was decided. |
 
-KYC, class assignment and transaction admission policy are unchanged. The shared KYC and limits
-files (`src/kyc-verification/*`, `src/limit-catalog/*`) were read only, never modified.
+Raw values (`NOT_ELIGIBLE`, `GATE_DENIED`, lifecycle status, active restrictions, evaluated-at) stay
+available under a **"Technical details for support"** disclosure, so they never compete with the
+plain outcome but support can still work a ticket.
+
+A check that never ran is no longer shown as either a pass or a block: the third outcome is
+separate, and is labelled as such.
+
+The activation next step names the exact affordance: **"open the Overview tab above, then choose
+Activate under Customer lifecycle actions and confirm the change"** — not "the governed lifecycle
+route".
+
+## 4. Defects confirmed and fixed
+
+1. **An admission answer presented as a recorded decision** → now labelled Transaction access, with
+   each-attempt wording.
+2. **A customer who could transact was reported `INELIGIBLE` / `canOperate: false`** →
+   `operatingStatus()` reports absence as `NO_DECISION_RECORDED`, with block reason
+   `ELIGIBILITY_DECISION_NOT_RECORDED`. Recorded refusals keep refusal wording; a restriction still
+   outranks the absence.
+3. **The refusal carried no reason** → `registration-review` returns `financialEligibilityReason`
+   and `financialEligibilityMessage`, surfaced as a reason plus a next step.
+
+No remedy is invented. Where the product has no control for this operator — a
+`CONFIGURATION_REVIEW`, `BLACKLISTED` or `FROZEN` restriction cannot be lifted from this screen, and
+a missing permission blocks the action — the screen says so explicitly instead of pointing at an
+action that would fail.
 
 ---
 
-## 4. Browser walkthrough — three customers, three fresh sessions
+## 5. Browser walkthrough — three customers, three fresh sessions
 
 Each customer was opened through the normal staff path (Customers menu → search → Open Customer
-360°) in its **own new browser context with its own fresh workforce sign-in**, so nothing carried
-over from the previous view can explain what is seen.
+360°) in its **own new browser context with its own fresh workforce sign-in**.
 
-### A. A customer who CAN TRANSACT
+Screenshots are **full-page captures taken from the top of the document**, so the sticky header
+stays at the top and the review panel is visible below it. Element-only shots were replaced because
+they hid the header context; a scrolled full-page capture was also unusable, because Chromium paints
+fixed chrome at the scroll offset and drew the sidebar across the middle of the page.
 
-- Transaction gate: **"Would admit"**, explicitly "not a recorded eligibility decision".
-- Operating decision: **"No decision recorded"** — not `INELIGIBLE`, and no block wording anywhere.
+### A. ALLOWED
+
+- Transaction access: **Passes the current eligibility check**, with the each-attempt explainer.
+- Operating decision: **No decision recorded** — not `INELIGIBLE`, and no block wording anywhere.
 - Server agreed: `operating-status` → `NO_DECISION_RECORDED`, `decisionRecorded: false`;
   `registration-review` → `financialEligibility: ELIGIBLE`.
-- Screenshot: `01-a-can-transact-customer360.png`, `02-a-can-transact-three-answers.png`.
+- Screenshots: `01-a-can-transact-customer360.png`, `02-a-can-transact-three-answers.png`.
 
-### B. A customer BLOCKED BY MISSING COMMERCIAL CONFIGURATION
+### B. ALLOWED, but staff activation blocked by missing commercial configuration
 
-- Transaction gate: still **"Would admit"** — the missing fee rule genuinely does not refuse a
-  transfer.
-- Staff activation: **"Not possible yet"**.
+- Transaction access: still **Passes the current eligibility check** — the missing fee rule
+  genuinely does not block a transaction.
+- Staff activation: **Not possible yet**.
 - The outstanding requirement names the gap and the remedy: *"WALLET_TO_CASH: fee not_configured;
   WALLET_TRANSFER: fee not_configured — Next action: configure the missing fee or limit rule for
   this product and class, then re-open this review."*
-- Server agreed: `registration-review` → `financialEligibility: ELIGIBLE`, `outstanding` contains
-  `commercial_configuration`.
-- Screenshot: `03-b-missing-commercial-configuration.png`, `04-b-three-answers.png`.
+- Screenshots: `03-b-missing-commercial-configuration.png`, `04-b-three-answers.png`.
 
-### C. ELIGIBILITY CANNOT BE DETERMINED
+### C. BLOCKED
 
-Simulated with a disposable `CONFIGURATION_REVIEW` restriction, which makes the policy the gate
-needs unreadable. Removed again at the end of the run.
+Simulated with a disposable `CONFIGURATION_REVIEW` restriction, removed again at the end of the run.
 
-- Transaction gate: **"Would refuse"**, with the gate's own reason: *"Customer commercial
-  configuration requires review before financial access"*, and a next action.
-- Operating decision card states both facts separately: **"No decision recorded"** *and* *"an active
-  CONFIGURATION_REVIEW restriction is in force. That is a restriction blocking specific transactions
-  — not staff activation, and not an eligibility decision."*
-- Server agreed: `registration-review` → `NOT_ELIGIBLE` with that message;
-  `operating-status` → `NO_DECISION_RECORDED`, `decisionRecorded: false`.
-- Screenshot: `05-c-eligibility-undetermined.png`, `06-c-refusal-with-reason.png`.
+- Transaction access: **Transactions blocked**, with the reason *"Customer commercial configuration
+  requires review before financial access"* and the next step *"none here. A CONFIGURATION_REVIEW
+  restriction is set on this customer, and this screen has no control to lift it — ask the
+  commercial configuration owner to clear it."*
+- Operating decision card states both facts separately: **No decision recorded** *and* that the
+  active `CONFIGURATION_REVIEW` restriction is what blocks this customer's transactions.
+- Screenshots: `05-c-blocked-customer360.png`, `06-c-blocked-transaction-access.png`.
 
-## 5. Test results
+### Recheck results — 6/6 checks
+
+1. Disposable state confirmed: no recorded decisions before the run.
+2. A — ALLOWED, with the each-attempt explainer and technical details present.
+3. B — ALLOWED while activation is blocked; the missing fee rule named with its remedy.
+4. C — BLOCKED, with the reason and an explicit "no remedy here" next step.
+5. The three outcomes are mutually exclusive across the three customers.
+6. The screen and the server agree for all three.
+
+The `UNDETERMINED` outcome cannot be produced from a customer-level condition — it needs the
+disbursement policy itself to be unreadable — so it is pinned by unit tests rather than by mutating
+shared policy state that the other suites depend on.
+
+## 6. Test results
 
 | Suite | Result |
 | --- | --- |
 | `apps/admin-web` Customer 360 | 41 passed |
-| `apps/admin-web` registration-review panel | 14 passed |
-| `test/customer-eligibility.service.spec.ts` | 9 passed (includes new three-way distinction tests) |
-| `scripts/arena1-operating-decision-browser-acceptance.cjs` (real Chromium) | 5/5 checks passed |
-| `test/v1-frozen-restriction-admission.integration.spec.ts` | 14 passed |
-| `test/v1-admin-authorization-customer-read-01.integration.spec.ts` | 54 passed |
-| Root `npm test` | 3598 tests passed; 7 suites killed by sandbox OOM and re-run individually — both re-run pass |
+| `apps/admin-web` registration-review panel | 19 passed (incl. the three outcomes, no-remedy wording, technical details, exact tab/action) |
+| `test/customer-eligibility.service.spec.ts` | 9 passed |
+| `scripts/arena1-operating-decision-browser-acceptance.cjs` (real Chromium) | 6/6 checks passed |
 
-`npm run lint`, both `tsc --noEmit` runs, and `prettier --check` on `src/**` and `test/**` are clean.
-
-## 6. Still open
+## 7. Still open
 
 - Draft PR #80 remains **unmerged** by design.
-- The refusal wording for `CONFIGURATION_REVIEW` is the gate's existing message. A dedicated
-  operator-facing remedy for that specific restriction type would belong with the commercial
-  governance work, not this display fix.
+- A dedicated operator remedy for `CONFIGURATION_REVIEW` refusals belongs with the commercial
+  governance work. Until that exists, this screen correctly says it has no control for it.
