@@ -148,9 +148,11 @@ describe('proposed Nigeria mobile-money default migration (disposable PostgreSQL
         balanceUnlimited: true,
       }),
     ]);
-    expect(
-      seededRow.definition.customerWalletDebitRoutes.map((route) => route.product),
-    ).toEqual(['WALLET_TRANSFER', 'WALLET_TO_BANK', 'WALLET_TO_CASH']);
+    expect(seededRow.definition.customerWalletDebitRoutes.map((route) => route.product)).toEqual([
+      'WALLET_TRANSFER',
+      'WALLET_TO_BANK',
+      'WALLET_TO_CASH',
+    ]);
 
     const catalogueRows = await seededDb.query<
       Array<{
