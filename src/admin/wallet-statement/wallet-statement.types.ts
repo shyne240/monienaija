@@ -50,8 +50,15 @@ export interface WalletStatementBalances {
 export interface WalletStatementHeader {
   /** Customer-facing display name, or a masked customer reference when no name is recorded. */
   readonly customerName: string;
-  /** Masked wallet identifier: the full wallet id is never rendered into the document. */
-  readonly walletLabel: string;
+  /**
+   * The wallet owner's verified phone number, exactly as stored (E.164), or `null`.
+   *
+   * This is the wallet's own number — resolved from the wallet id to its owning customer and to that
+   * customer's *verified* `PHONE` contact — never a fragment of the wallet id and never a number
+   * taken from a narration or a counterparty. `null` renders as
+   * {@link WALLET_NUMBER_UNAVAILABLE}, so a document can never imply a number it does not have.
+   */
+  readonly walletNumber: string | null;
   readonly currency: string;
   readonly walletStatus: string;
   /** Lagos calendar days, `YYYY-MM-DD`, inclusive. */

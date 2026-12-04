@@ -34,10 +34,8 @@ import { SupportService } from '../support/support.service';
 import { WalletAccount } from '../wallet/wallet-account.entity';
 import { InstitutionWorkforceScopeService } from '../institution/institution-workforce-scope.service';
 import { getRequestContext } from '../production/request-context';
-import {
-  maskWalletIdentifier,
-  parseStatementPeriod,
-} from './wallet-statement/wallet-statement.format';
+import { parseStatementPeriod } from './wallet-statement/wallet-statement.format';
+import { walletNumberLabel } from './wallet-statement/wallet-statement-wallet-number';
 import { WalletStatementRenderService } from './wallet-statement/wallet-statement-render.service';
 import {
   financialOrUnavailable,
@@ -371,10 +369,21 @@ export class AdminCustomerController {
 
     const activity = await this.statementService.read(context, period);
     const currency = context.currency;
+    /*
+     * Identity for the preview is resolved by the same call the PDF uses, and the wallet's number is
+     * looked up from the wallet id — not from a parameter the screen sends, and not from the wallet
+     * id itself. `walletNumberLabel` is the exact string the document prints beside the same label.
+     */
+    const { customerName, walletNumber } = await this.statementRenderer.statementIdentity(
+      id,
+      context.walletId,
+    );
     return {
       walletId: context.walletId,
-      walletLabel: maskWalletIdentifier(context.walletId),
       customerId: id,
+      customerName,
+      walletNumber,
+      walletNumberLabel: walletNumberLabel(walletNumber),
       currency,
       walletStatus: context.status,
       periodFrom: period.from,

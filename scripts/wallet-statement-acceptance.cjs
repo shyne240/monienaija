@@ -59,6 +59,31 @@ const SHORT_DESCRIPTIONS = ['POS top-up', 'Transfer', 'Fee'];
  * reversal and the wallet transfer.
  */
 const EXPECTED_ROWS = ROWS + LONG_REFERENCES.length + 3;
+/**
+ * Phone numbers the statement's "Wallet number" line is proved against.
+ *
+ * The statement identifies a wallet by the number its owner verified. `WALLET_PHONE` is that number:
+ * primary and verified on the owner (Chinedu). The others exist to be *excluded*, and each stands for
+ * a real way this could go wrong:
+ *
+ *  - `WALLET_PHONE_SECONDARY` is also verified and *more recent*, but it is not primary — the primary
+ *    number must win, which is the number the customer would recognise;
+ *  - `OWNER_UNVERIFIED` is the owner's newest phone, never verified — a clerk's typed claim is not proof;
+ *  - `COUNTERPARTY_PHONE` is verified and real, but it belongs to a different customer (the transfer
+ *    recipient) — a number from an unrelated contact must never appear on this statement;
+ *  - `NO_PHONE_CUSTOMER_PHONE` is the only number the missing-number wallet's owner has, and it is
+ *    unverified, so that wallet must print "Wallet number unavailable.".
+ *
+ * The value the statement used to print in this place — the last four characters of the wallet UUID,
+ * `•••• F356` — is asserted absent everywhere.
+ */
+const WALLET_PHONE = '+2348031234567';
+const WALLET_PHONE_SECONDARY = '+2348022220002';
+const OWNER_UNVERIFIED = '+2348099990001';
+const COUNTERPARTY_PHONE = '+2348077770003';
+const NO_PHONE_CUSTOMER_PHONE = '+2348088880004';
+/** The masked UUID tail the document must no longer print, and the shape of any such tail. */
+const UUID_TAIL_PATTERN = /(?:^|\s)••••\s[0-9A-F]{4}\b/;
 const report = [];
 
 function check(name, detail) {
@@ -275,6 +300,22 @@ async function renderPages(pdfPath, prefix) {
     const other = await fixture.institution('other');
 
     /*
+     * The phone records the "Wallet number" line is decided from. Written through the ordinary
+     * `customer_contact_methods` table — the same rows the registration and OTP flows write — because
+     * that is the only place a verified phone lives. `verified_at` is set only where the number is
+     * genuinely verified; everything else stays NULL, exactly as an unproven number does.
+     */
+    const addPhone = async (ownerId, value, options = {}) => {
+      const { verifiedAt = null, isPrimary = false } = options;
+      await dataSource.query(
+        `INSERT INTO customer_contact_methods
+           (customer_id, type, value, normalized_value, is_primary, verified_at)
+         VALUES ($1, 'PHONE', $2, $3, $4, $5)`,
+        [ownerId, value, value.replace(/^\+234/, ''), isPrimary, verifiedAt],
+      );
+    };
+
+    /*
      * Give the REAL local OPERATIONS account an ACTIVE assignment to the "own" institution only, via
      * the platform's own governed `POST /internal/institutions/:id/workforce` endpoint. That is what
      * a production workforce grant is, and it is what makes the cross-institution denial below a
@@ -294,6 +335,21 @@ async function renderPages(pdfPath, prefix) {
       `INSERT INTO customer_profiles (customer_id, display_name) VALUES ($1,'Chinedu Adeyemi Okafor')`,
       [customerId],
     );
+    /*
+     * The wallet owner's phones, written before the eligibility fixture runs so that it finds a
+     * verified primary number already present and does not invent one. Financial eligibility requires
+     * EXACTLY one verified primary phone, which is why the decoys below are deliberately not primary:
+     *
+     *  - `WALLET_PHONE`           verified, primary               → the only number that may be printed
+     *  - `WALLET_PHONE_SECONDARY` verified, NOT primary, newer    → the primary must still win
+     *  - `OWNER_UNVERIFIED`       never verified                  → a claim, not proof; never printed
+     */
+    await addPhone(customerId, WALLET_PHONE, {
+      verifiedAt: '2026-09-01T09:00:00.000Z',
+      isPrimary: true,
+    });
+    await addPhone(customerId, WALLET_PHONE_SECONDARY, { verifiedAt: '2026-11-25T09:00:00.000Z' });
+    await addPhone(customerId, OWNER_UNVERIFIED);
     await fixture.makeCustomerEligible(customerId, kycEvidence);
     await fixture.enrolCustomer(customerId, own);
     await fixture.enrolCustomer(customerId, other);
@@ -326,12 +382,55 @@ async function renderPages(pdfPath, prefix) {
       `INSERT INTO customer_profiles (customer_id, display_name) VALUES ($1,'Ada Nwosu')`,
       [recipientCustomerId],
     );
+    /*
+     * A verified number on a DIFFERENT customer: real, verified, and nothing to do with this wallet.
+     * It is the decoy for "did the document read a number from an unrelated contact field?".
+     */
+    await addPhone(recipientCustomerId, COUNTERPARTY_PHONE, {
+      verifiedAt: '2026-09-02T09:00:00.000Z',
+      isPrimary: true,
+    });
     await fixture.makeCustomerEligible(recipientCustomerId, kycEvidence);
     await fixture.enrolCustomer(recipientCustomerId, own);
     const recipientWallet = {
       ...(await createWalletFor(recipientCustomerId, 'NGN', own)),
       institutionId: own,
     };
+
+    /*
+     * The missing-number case needs a wallet the operator may legitimately read, whose owner has no
+     * verified number. This customer has one unverified phone and an NGN wallet at the same
+     * institution, so "unavailable" is a statement about the record, not about access.
+     */
+    const noPhoneCustomerId = (
+      await dataSource.query(
+        `INSERT INTO customers (reference, customer_type, status, kyc_level, kyc_status)
+         VALUES ($1,'INDIVIDUAL','ACTIVE','LEVEL_1','APPROVED') RETURNING id`,
+        ['mn-8031234569'],
+      )
+    )[0].id;
+    await dataSource.query(
+      `INSERT INTO customer_profiles (customer_id, display_name) VALUES ($1,'Bilkisu Sani')`,
+      [noPhoneCustomerId],
+    );
+    await addPhone(noPhoneCustomerId, NO_PHONE_CUSTOMER_PHONE);
+    await fixture.makeCustomerEligible(noPhoneCustomerId, kycEvidence);
+    await fixture.enrolCustomer(noPhoneCustomerId, own);
+    const noPhoneWallet = {
+      ...(await createWalletFor(noPhoneCustomerId, 'NGN', own)),
+      institutionId: own,
+    };
+    /*
+     * Now the verified number is withdrawn from the record — soft-deleted, the way a removed contact
+     * disappears — leaving the unverified number as the only one on file. The wallet still exists and
+     * remains readable, so "Wallet number unavailable." is a statement about the record, not about
+     * access.
+     */
+    await dataSource.query(
+      `UPDATE customer_contact_methods SET deleted_at = now(), updated_at = now()
+        WHERE customer_id = $1 AND verified_at IS NOT NULL`,
+      [noPhoneCustomerId],
+    );
 
     const { LedgerService } = require('../src/ledger/ledger.service');
     const { LedgerEntryDirection } = require('../src/ledger/ledger.enums');
@@ -614,7 +713,8 @@ async function renderPages(pdfPath, prefix) {
     check('real ledger fixture: mixed-type history, opening balance, Lagos boundary cases', {
       openingMinor: expectedOpening.toString(),
       inPeriod: EXPECTED_ROWS,
-      recordedSources: 'cash metadata, a transfers row, a governed reversal; the rest record nothing',
+      recordedSources:
+        'cash metadata, a transfers row, a governed reversal; the rest record nothing',
       microsecondBeforeBoundary: '30 September Lagos, not 1 October',
     });
 
@@ -709,7 +809,11 @@ async function renderPages(pdfPath, prefix) {
           ? preview.body.rows.filter((row) => !recorded.has(row.reference)).length
           : preview.body.rows.filter((row) => recorded.get(row.reference)?.label === label).length;
       assert.ok(expected > 0, `the fixture never exercised "${label}"`);
-      assert.equal(labelCounts.get(label), expected, `"${label}" appears the wrong number of times`);
+      assert.equal(
+        labelCounts.get(label),
+        expected,
+        `"${label}" appears the wrong number of times`,
+      );
     }
     /*
      * Direction is not type. A credit is a cash deposit or an unreported posting; a debit is a
@@ -733,7 +837,11 @@ async function renderPages(pdfPath, prefix) {
     check('transaction type is read from the recorded source, never inferred', {
       labels: Object.fromEntries(labelCounts),
       rows: preview.body.rows.length,
-      recordedSources: ['cash metadata CASH_IN/CASH_OUT', 'transfers row', 'reversal_of_journal_id'],
+      recordedSources: [
+        'cash metadata CASH_IN/CASH_OUT',
+        'transfers row',
+        'reversal_of_journal_id',
+      ],
       narrationDeliberatelyContradictsType: preview.body.rows.filter((row) =>
         /wallet transfer|cash deposit/i.test(row.description ?? ''),
       ).length,
@@ -773,7 +881,9 @@ async function renderPages(pdfPath, prefix) {
      */
     const allText = parsed.pages.map((page) => page.text).join(' ');
     assert.match(allText, /NGN/);
-    assert.match(allText, /••••/);
+    // The ellipsis in a wrapped description proves the embedded Unicode font is really in the file;
+    // the mask bullets it used to prove that with are gone, because the masked wallet id is gone.
+    assert.match(allText, /…/);
     assert.match(allText, /Chinedu Adeyemi Okafor/);
     assert.match(allText, /2026-10-01 to 2026-10-31/);
     // The closing balance is printed; and no raw UUID leaks into the page text.
@@ -800,6 +910,105 @@ async function renderPages(pdfPath, prefix) {
     check('long references print in full, so rows that differ only in their tail stay distinct', {
       references: LONG_REFERENCES,
       storedCharacters: LONG_REFERENCES[0].length,
+    });
+
+    // ── Wallet number: the wallet's own verified phone, not a masked id ───────────────────────
+    /*
+     * Both surfaces are read, not just the JSON: the preview response and the parsed PDF text. The
+     * number must be the owner's verified primary one, printed in full, and identical in both places —
+     * and the numbers that stand for the four ways this goes wrong must be absent from both.
+     */
+    const walletNumberText = `Wallet number ${WALLET_PHONE}`;
+    assert.equal(preview.body.customerName, 'Chinedu Adeyemi Okafor');
+    assert.equal(preview.body.walletNumber, WALLET_PHONE);
+    assert.equal(preview.body.walletNumberLabel, WALLET_PHONE);
+    const previewJson = JSON.stringify(preview.body);
+    for (const excluded of [WALLET_PHONE_SECONDARY, OWNER_UNVERIFIED, COUNTERPARTY_PHONE]) {
+      assert.ok(
+        !previewJson.includes(excluded),
+        `the preview carries ${excluded}, which is not this wallet's verified number`,
+      );
+    }
+    assert.ok(!UUID_TAIL_PATTERN.test(previewJson), 'the preview still carries a masked wallet id');
+
+    const squashedAll = allText.replace(/\s+/g, '');
+    assert.ok(
+      squashedAll.includes(walletNumberText.replace(/\s+/g, '')),
+      'the PDF does not print the wallet number line',
+    );
+    /*
+     * Every page identifies the wallet (the header line), and the first page additionally prints it
+     * under the account holder's name. Anything else means a page that carries money without saying
+     * which wallet it belongs to, or a number printed twice on one page by accident.
+     */
+    const pageOccurrences = parsed.pages.map(
+      (page) =>
+        page.text.replace(/\s+/g, '').split(walletNumberText.replace(/\s+/g, '')).length - 1,
+    );
+    assert.equal(
+      pageOccurrences[0],
+      2,
+      'the first page should print the number twice: header + identity',
+    );
+    for (const count of pageOccurrences.slice(1)) {
+      assert.equal(count, 1, 'each further page should print the number once, in the header');
+    }
+    for (const excluded of [WALLET_PHONE_SECONDARY, OWNER_UNVERIFIED, COUNTERPARTY_PHONE]) {
+      assert.ok(
+        !squashedAll.includes(excluded.replace(/\+/g, '')),
+        `the PDF prints ${excluded}, which is not this wallet's verified number`,
+      );
+    }
+    for (const page of parsed.pages) {
+      assert.ok(
+        !page.text.includes('••••'),
+        `page ${parsed.pages.indexOf(page) + 1} still masks the wallet id`,
+      );
+      assert.ok(!UUID_TAIL_PATTERN.test(page.text), 'a masked wallet id is still printed');
+    }
+    check('the preview and the PDF print the same full verified number for the same wallet', {
+      number: WALLET_PHONE,
+      printedPerPage: pageOccurrences,
+      excluded: [WALLET_PHONE_SECONDARY, OWNER_UNVERIFIED, COUNTERPARTY_PHONE],
+      maskedWalletId: 'absent from every page',
+    });
+
+    // ── Wallet number missing: an explicit sentence, never a guess ─────────────────────────────
+    const noPhoneBase = `/api/v1/internal/customers/${noPhoneCustomerId}/wallets/${noPhoneWallet.walletId}`;
+    const noPhonePreview = await api()
+      .get(`${noPhoneBase}/statement?${period}`)
+      .set('Authorization', `Bearer ${ops.accessToken}`)
+      .expect(200);
+    assert.equal(noPhonePreview.body.customerName, 'Bilkisu Sani');
+    assert.equal(noPhonePreview.body.walletNumber, null);
+    assert.equal(noPhonePreview.body.walletNumberLabel, 'Wallet number unavailable.');
+    const noPhonePdf = await api()
+      .get(`${noPhoneBase}/statement.pdf?${period}`)
+      .set('Authorization', `Bearer ${ops.accessToken}`)
+      .expect(200);
+    const noPhonePath = path.join(OUT, 'statement-no-phone.pdf');
+    fs.writeFileSync(noPhonePath, noPhonePdf.body);
+    const noPhoneParsed = await parsePdf(noPhonePath);
+    const noPhoneText = noPhoneParsed.pages.map((page) => page.text).join(' ');
+    const noPhoneSquashed = noPhoneText.replace(/\s+/g, '');
+    assert.ok(
+      noPhoneSquashed.includes('Walletnumberunavailable.'),
+      'the PDF does not say the wallet number is unavailable',
+    );
+    assert.ok(
+      !noPhoneSquashed.includes(NO_PHONE_CUSTOMER_PHONE.replace(/\+/g, '')),
+      'an unverified number was printed as the wallet number',
+    );
+    assert.ok(
+      !noPhoneText.includes('••••'),
+      'a masked wallet id was printed instead of the sentence',
+    );
+    check('a wallet with no verified number says "Wallet number unavailable." in both surfaces', {
+      customer: noPhonePreview.body.customerName,
+      walletNumber: noPhonePreview.body.walletNumber,
+      label: noPhonePreview.body.walletNumberLabel,
+      unverifiedNumberPrinted: false,
+      pages: noPhoneParsed.pageCount,
     });
 
     /*
@@ -853,10 +1062,13 @@ async function renderPages(pdfPath, prefix) {
       );
     }
     assert.equal(PDF_LABEL_COUNTS.get(LABELS.NOT_RECORDED), labelCounts.get(LABELS.NOT_RECORDED));
-    check('the PDF prints the recorded type for every row, and "Type not recorded." where none exists', {
-      labels: Object.fromEntries(PDF_LABEL_COUNTS),
-      columnEdges: HEADER_EDGES,
-    });
+    check(
+      'the PDF prints the recorded type for every row, and "Type not recorded." where none exists',
+      {
+        labels: Object.fromEntries(PDF_LABEL_COUNTS),
+        columnEdges: HEADER_EDGES,
+      },
+    );
 
     /*
      * Row-level alignment: for every row whose reference printed on one line, the type printed for
@@ -954,7 +1166,10 @@ async function renderPages(pdfPath, prefix) {
         rowsCheckedForSplit += 1;
         const lines = descriptionLinesFor(page, item);
         printedDescriptions.set(row.reference, lines);
-        assert.ok(lines.length >= 1, `${row.reference}: no description printed on page ${pageIndex + 1}`);
+        assert.ok(
+          lines.length >= 1,
+          `${row.reference}: no description printed on page ${pageIndex + 1}`,
+        );
         assert.ok(
           lines.length <= 2,
           `${row.reference}: printed ${lines.length} description lines, the document allows two`,
@@ -979,15 +1194,28 @@ async function renderPages(pdfPath, prefix) {
         if (lines.length === 2) rowsWithTwoLines += 1;
       }
     }
-    assert.deepEqual(splitRows, [], `a row continued onto another page: ${JSON.stringify(splitRows)}`);
-    assert.ok(rowsWithTwoLines > 0, 'no row needed two description lines, so wrapping was not exercised');
-    assert.ok(rowsCutWithEllipsis > 0, 'no over-long description was cut, so truncation was not exercised');
-    check('descriptions wrap to two lines before truncating, and a row never continues on another page', {
-      rowsCheckedForSplit,
-      rowsWithTwoLines,
-      rowsCutWithEllipsis,
-      maxLinesPerRow: 2,
-    });
+    assert.deepEqual(
+      splitRows,
+      [],
+      `a row continued onto another page: ${JSON.stringify(splitRows)}`,
+    );
+    assert.ok(
+      rowsWithTwoLines > 0,
+      'no row needed two description lines, so wrapping was not exercised',
+    );
+    assert.ok(
+      rowsCutWithEllipsis > 0,
+      'no over-long description was cut, so truncation was not exercised',
+    );
+    check(
+      'descriptions wrap to two lines before truncating, and a row never continues on another page',
+      {
+        rowsCheckedForSplit,
+        rowsWithTwoLines,
+        rowsCutWithEllipsis,
+        maxLinesPerRow: 2,
+      },
+    );
 
     /*
      * The two shapes a narration can take, read out of the document text: a short narration prints
@@ -1027,17 +1255,23 @@ async function renderPages(pdfPath, prefix) {
       // could hold — that is what two lines bought.
       const printedText = squash(lines.join(' '));
       const storedText = squash(row.description);
-      assert.ok(storedText.startsWith(printedText.slice(0, -1)), `${row.reference}: text from nowhere`);
+      assert.ok(
+        storedText.startsWith(printedText.slice(0, -1)),
+        `${row.reference}: text from nowhere`,
+      );
       assert.ok(
         printedText.length > squash(lines[0]).length + 10,
         `${row.reference}: the second line carries too little of the narration`,
       );
     }
-    check('short descriptions print whole and over-long ones wrap to a second line before the cut', {
-      shortRows: shortRows.length,
-      overLongRows: longRows.length,
-      longStoredCharacters: LONG_DESCRIPTION.length,
-    });
+    check(
+      'short descriptions print whole and over-long ones wrap to a second line before the cut',
+      {
+        shortRows: shortRows.length,
+        overLongRows: longRows.length,
+        longStoredCharacters: LONG_DESCRIPTION.length,
+      },
+    );
 
     /*
      * The page break itself: on every page including the last, the bottom-most row must be drawn
@@ -1068,7 +1302,9 @@ async function renderPages(pdfPath, prefix) {
         lastBaselineFromTop: Math.round(page.viewport.height - lastBaseline),
       });
     }
-    check('every page break keeps its last row together and above the footer', { pages: breakAudit });
+    check('every page break keeps its last row together and above the footer', {
+      pages: breakAudit,
+    });
 
     // ── Foreign institution cannot download, even by direct request ────────────────────────────
     const foreignDenied = await api()
@@ -1209,6 +1445,39 @@ async function renderPages(pdfPath, prefix) {
           labels: Object.fromEntries(domCounts),
         });
 
+        /*
+         * The identity block in the real UI: the account holder, and the wallet's verified number
+         * under the "Wallet number" label. Read from the rendered DOM rather than from the payload,
+         * because a preview that fetched the right data and displayed something else would still be
+         * wrong in front of an operator.
+         */
+        await page.locator('.cm-statement__identity').waitFor();
+        const identityCells = await page
+          .locator('.cm-statement__identity > div')
+          .evaluateAll((rows) =>
+            rows.map((row) => ({
+              label: (row.querySelector('dt')?.textContent ?? '').trim(),
+              value: (row.querySelector('dd')?.textContent ?? '').trim(),
+            })),
+          );
+        const identityByLabel = Object.fromEntries(identityCells.map((c) => [c.label, c.value]));
+        assert.equal(identityByLabel['Account holder'], preview.body.customerName);
+        assert.equal(identityByLabel['Wallet number'], WALLET_PHONE);
+        assert.equal(identityByLabel['Wallet number'], preview.body.walletNumber);
+        const previewBodyText = await page.locator('.cm-statement__preview-body').innerText();
+        assert.ok(!previewBodyText.includes('••••'), 'the preview still shows a masked wallet id');
+        for (const excluded of [WALLET_PHONE_SECONDARY, OWNER_UNVERIFIED, COUNTERPARTY_PHONE]) {
+          assert.ok(!previewBodyText.includes(excluded), `the preview shows ${excluded}`);
+        }
+        await page.locator('.cm-statement__identity').screenshot({
+          path: path.join(OUT, 'statement-preview-wallet-number.png'),
+        });
+        check('real browser: the preview shows the account holder and the wallet number', {
+          accountHolder: identityByLabel['Account holder'],
+          walletNumber: identityByLabel['Wallet number'],
+          maskedWalletId: 'absent from the preview',
+        });
+
         const downloadPromise = page.waitForEvent('download');
         await page.getByRole('button', { name: 'Download PDF' }).click();
         const download = await downloadPromise;
@@ -1227,6 +1496,12 @@ async function renderPages(pdfPath, prefix) {
         const savedText = saved.pages.map((p) => p.text).join(' ');
         assert.match(savedText, /Chinedu Adeyemi Okafor/);
         assert.match(savedText, /Closing balance/);
+        // The downloaded file carries the same wallet number the screen showed.
+        assert.ok(
+          savedText.replace(/\s+/g, '').includes(`Walletnumber${WALLET_PHONE}`),
+          'the downloaded PDF does not print the wallet number',
+        );
+        assert.ok(!savedText.includes('••••'), 'the downloaded PDF still masks the wallet id');
         assert.ok(!savedText.includes('STMT-FOREIGN'));
         // The downloaded file carries the same mixed types the screen showed.
         const savedSquashed = savedText.replace(/\s+/g, '');

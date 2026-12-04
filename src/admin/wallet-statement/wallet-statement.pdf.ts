@@ -13,6 +13,7 @@ import {
   statementReference,
 } from './wallet-statement.format';
 import { TRANSACTION_TYPE_NOT_RECORDED } from './wallet-statement-transaction-type';
+import { walletNumberLine } from './wallet-statement-wallet-number';
 import type { WalletStatementDocument } from './wallet-statement.types';
 
 /**
@@ -317,7 +318,7 @@ async function layout(
     margin: STYLE.margin,
     bufferPages: true,
     info: {
-      Title: `MonieNaija wallet statement ${statement.header.walletLabel}`,
+      Title: `MonieNaija wallet statement · ${statement.header.customerName}`,
       Author: 'MonieNaija',
       Subject: `Wallet statement ${statement.header.periodFrom} to ${statement.header.periodTo}`,
       Creator: 'MonieNaija Admin Web',
@@ -363,7 +364,7 @@ async function layout(
       .font('bold')
       .fontSize(STYLE.smallSize)
       .fillColor(STYLE.ink)
-      .text(statement.header.walletLabel, left, top + 6, {
+      .text(walletNumberLine(statement.header.walletNumber), left, top + 6, {
         width: contentWidth,
         align: 'right',
         lineBreak: false,
@@ -444,16 +445,22 @@ async function layout(
   if (firstPage) {
     firstPage = false;
     doc.font('bold').fontSize(11).fillColor(STYLE.ink).text(statement.header.customerName, left, y);
+    /*
+     * The wallet's own verified number, directly under the account holder it belongs to. This is the
+     * line a support agent or the customer reads back, so it is the full number — never a fragment of
+     * the wallet id — and it says so plainly when the record holds none.
+     */
+    doc
+      .font('body')
+      .fontSize(STYLE.smallSize)
+      .fillColor(STYLE.ink)
+      .text(walletNumberLine(statement.header.walletNumber), left, y + 15);
     doc
       .font('body')
       .fontSize(STYLE.smallSize)
       .fillColor(STYLE.muted)
-      .text(
-        `${statement.header.currency} wallet ${statement.header.walletLabel} · ${statement.header.walletStatus}`,
-        left,
-        y + 15,
-      );
-    y += 38;
+      .text(`${statement.header.currency} wallet · ${statement.header.walletStatus}`, left, y + 28);
+    y += 48;
 
     const cards: Array<[string, string]> = [
       [

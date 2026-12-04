@@ -13,6 +13,7 @@ import {
   recordedTransactionTypes,
   transactionTypeLabel,
 } from './wallet-statement-transaction-type';
+import { selectVerifiedWalletPhone } from './wallet-statement-wallet-number';
 import type {
   StatementPeriod,
   WalletStatementBalances,
@@ -115,6 +116,48 @@ export class WalletStatementService {
           ? normal
           : null,
     };
+  }
+
+  /**
+   * The verified phone number of the wallet's own owner, or `null`.
+   *
+   * The join starts at `customer_wallets` and is anchored on the wallet id, so the number printed on
+   * a statement can only ever be a contact of the customer who owns *that* wallet. A phone belonging
+   * to a counterparty, to another customer entirely, or to an unverified contact is not reachable
+   * from here — the `type`, `verified_at IS NOT NULL` and `deleted_at IS NULL` predicates are part
+   * of the query, not a caller's convention. The choice between several qualifying numbers is made
+   * by {@link selectVerifiedWalletPhone}, which prefers the primary one and then the most recently
+   * verified.
+   */
+  async loadVerifiedWalletNumber(walletId: string): Promise<string | null> {
+    const rows: Array<{
+      value: string | null;
+      normalized_value: string | null;
+      is_primary: boolean;
+      verified_at: Date | null;
+    }> = await this.dataSource.query(
+      `SELECT cm.value::text AS value,
+              cm.normalized_value::text AS normalized_value,
+              cm.is_primary,
+              cm.verified_at
+         FROM wallet_accounts w
+         JOIN customers c ON c.id::text = w.customer_id
+         JOIN customer_contact_methods cm
+           ON cm.customer_id = c.id
+          AND cm.type = 'PHONE'
+          AND cm.verified_at IS NOT NULL
+          AND cm.deleted_at IS NULL
+        WHERE w.id = $1`,
+      [walletId],
+    );
+    return selectVerifiedWalletPhone(
+      rows.map((row) => ({
+        value: row.value,
+        normalizedValue: row.normalized_value,
+        isPrimary: row.is_primary,
+        verifiedAt: row.verified_at,
+      })),
+    );
   }
 
   /** Reads posted activity for the period, with the balances the ledger can support. */

@@ -2,8 +2,8 @@
 
 **Status: draft, unmerged.** Authorized staff pick a customer wallet and a Lagos date range in
 Customer 360 and download a printable A4 PDF statement. The statement carries the MonieNaija brand
-mark, the customer's name, the **masked** wallet identifier, the period, reconciled opening/closing
-balances and the posted transactions in between.
+mark, the customer's name, the wallet's **own verified phone number** under the label "Wallet
+number", the period, reconciled opening/closing balances and the posted transactions in between.
 
 - Targets PR #23's branch (`arena/19545571-monienaija`) alongside the CSV export work, in its own
   commits. Once #23 merges, retarget to `arena/5-main-web-integration`.
@@ -13,17 +13,18 @@ balances and the posted transactions in between.
 
 ## Where it lives
 
-| Layer                                       | File                                                                                                                      |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Route                                       | `src/admin/admin-customer.controller.ts` — `GET internal/customers/:id/wallets/:walletId/statement` and `…/statement.pdf` |
-| Period/Lagos rules, masking, formatting     | `src/admin/wallet-statement/wallet-statement.format.ts`                                                                   |
-| Ledger reconciliation                       | `src/admin/wallet-statement/wallet-statement.service.ts`                                                                  |
-| Transaction type (recorded source → label)  | `src/admin/wallet-statement/wallet-statement-transaction-type.ts`                                                         |
-| PDF drawing                                 | `src/admin/wallet-statement/wallet-statement.pdf.ts`                                                                      |
-| Customer name lookup + render orchestration | `src/admin/wallet-statement/wallet-statement-render.service.ts`                                                           |
-| UI                                          | `apps/admin-web/src/screens/authenticated/WalletStatementPanel.tsx` (inside the wallet drawer)                            |
-| Integration suite                           | `test/wallet-statement-pdf.integration.spec.ts`                                                                           |
-| Browser acceptance                          | `scripts/wallet-statement-acceptance.cjs`                                                                                 |
+| Layer                                                | File                                                                                                                      |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Route                                                | `src/admin/admin-customer.controller.ts` — `GET internal/customers/:id/wallets/:walletId/statement` and `…/statement.pdf` |
+| Period/Lagos rules, masking, formatting              | `src/admin/wallet-statement/wallet-statement.format.ts`                                                                   |
+| Ledger reconciliation                                | `src/admin/wallet-statement/wallet-statement.service.ts`                                                                  |
+| Transaction type (recorded source → label)           | `src/admin/wallet-statement/wallet-statement-transaction-type.ts`                                                         |
+| PDF drawing                                          | `src/admin/wallet-statement/wallet-statement.pdf.ts`                                                                      |
+| Wallet number (verified phone of the wallet's owner) | `src/admin/wallet-statement/wallet-statement-wallet-number.ts`                                                            |
+| Customer name lookup + render orchestration          | `src/admin/wallet-statement/wallet-statement-render.service.ts`                                                           |
+| UI                                                   | `apps/admin-web/src/screens/authenticated/WalletStatementPanel.tsx` (inside the wallet drawer)                            |
+| Integration suite                                    | `test/wallet-statement-pdf.integration.spec.ts`                                                                           |
+| Browser acceptance                                   | `scripts/wallet-statement-acceptance.cjs`                                                                                 |
 
 ## The balance rule
 
@@ -44,18 +45,18 @@ folds its **posted** lines; nothing is recomputed from wallet rows, cached total
 Each row also prints a **Type**: what the operation that posted the entry recorded. The ledger
 journal itself carries no product type, so the type is read from the records that name it:
 
-| Recorded source                                              | Printed type       |
-| ------------------------------------------------------------ | ------------------ |
-| `ledger_journals.reversal_of_journal_id` set                  | `Reversal`         |
-| `ledger_journals.metadata->>'canonicalService'` = `CASH_IN`   | `Cash deposit`     |
-| … = `CASH_OUT`                                                | `Cash withdrawal`  |
-| `transfers.journal_id`                                        | `Wallet transfer`  |
-| `financial_commitments` reservation/resolution journal        | `Bank withdrawal`  |
-| `inbound_funding_receipts` (credited) / `banking_inbound_payments` | `Bank deposit` |
-| `agent_float_funding_receipts` / `agent_funding_requests` (FUND) | `Agent funding`  |
-| `agent_funding_requests` (DEFUND)                             | `Agent defunding`  |
-| `customer_funding_requests`                                   | `Customer funding` |
-| `cash_to_cash_transfers`                                      | `Cash to cash`     |
+| Recorded source                                                    | Printed type       |
+| ------------------------------------------------------------------ | ------------------ |
+| `ledger_journals.reversal_of_journal_id` set                       | `Reversal`         |
+| `ledger_journals.metadata->>'canonicalService'` = `CASH_IN`        | `Cash deposit`     |
+| … = `CASH_OUT`                                                     | `Cash withdrawal`  |
+| `transfers.journal_id`                                             | `Wallet transfer`  |
+| `financial_commitments` reservation/resolution journal             | `Bank withdrawal`  |
+| `inbound_funding_receipts` (credited) / `banking_inbound_payments` | `Bank deposit`     |
+| `agent_float_funding_receipts` / `agent_funding_requests` (FUND)   | `Agent funding`    |
+| `agent_funding_requests` (DEFUND)                                  | `Agent defunding`  |
+| `customer_funding_requests`                                        | `Customer funding` |
+| `cash_to_cash_transfers`                                           | `Cash to cash`     |
 
 Where none of those records establishes a type, the row prints **“Type not recorded.”** — the honest
 statement that the platform recorded none. The type is never inferred from the narration, the
@@ -63,6 +64,31 @@ reference prefix or the debit/credit direction: a credit can be a cash deposit, 
 funding or a reversal, and the acceptance run deliberately narrates rows one way while recording
 another to prove the document follows the record. A reversal outranks the product of the journal it
 reverses, because a reversal inherits the original journal's metadata.
+
+## Wallet number
+
+The statement identifies the wallet by the number its owner verified, printed under the label
+**Wallet number** beside the account holder's name — on screen in the drawer and on page 1 of the
+PDF, with the same line repeated in the page header so a detached page still says which wallet it
+belongs to.
+
+It used to print `•••• F356`: the last four characters of the wallet's UUID. That is an internal
+identifier wearing a mask, not a wallet number, so it is gone from both surfaces (it survives only in
+the audit row, which is where an internal id belongs).
+
+| Rule         | Behaviour                                                                                                                                                                    |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source       | `customer_contact_methods` rows of the **owner of that wallet**, reached by joining the wallet to its `customer_id` — never from the request, a narration, or a counterparty |
+| Verification | `verified_at IS NOT NULL`; an unverified number is a typed claim and is excluded                                                                                             |
+| Choice       | the `is_primary` number, else the most recently verified; soft-deleted rows are excluded                                                                                     |
+| Printed form | the stored E.164 value verbatim (`+2348031234567`) — the number that was verified, not a re-parse of it                                                                      |
+| No number    | `Wallet number unavailable.` — one sentence, on every surface, never a blank or a fragment of an id                                                                          |
+
+The acceptance run seeds a verified primary number, a newer verified secondary one (the primary must
+still win), a newer unverified one, a verified number belonging to a different customer, and a wallet
+whose owner has only an unverified number. It asserts the first appears in full in the preview and on
+every PDF page, that none of the other three appears anywhere, and that the last prints the
+unavailable sentence.
 
 ## Lagos day boundaries
 
@@ -124,8 +150,10 @@ record.
 - Footer: `Page n of m` (two-pass render, so the count is exact) and a short statement reference
   `STMT-XXXXXXXX`.
 - The raw wallet UUID appears **nowhere** — not on the page, not in the PDF metadata (asserted by
-  parsing the file's own `/Producer`/`/Title` objects).
-- The same masking rule is used in the drawer, so staff see `•••• 6483` both on screen and in print.
+  parsing the file's own `/Producer`/`/Title` objects), and not as a masked tail either: the wallet is
+  named by its verified phone number instead.
+- The drawer preview prints the same identity — account holder and wallet number — from the same
+  server projection the PDF is rendered from, so the two cannot disagree.
 
 ## Verification
 
@@ -136,8 +164,10 @@ record.
   opens the wallet, picks the period, downloads the PDF, **reopens the saved file** with pdf.js and
   raster-decodes every page — **20 checks** on a mixed statement (cash deposits, cash withdrawals, a
   wallet transfer, a reversal, unreported rows, short and over-long narrations, and references longer
-  than their column). Evidence in [`evidence/`](evidence/): the sample PDF, page images, the drawer
-  preview and `acceptance.json` (commit, timestamp and every check).
+  than their column), plus the wallet-number cases (verified primary, verified secondary, unverified,
+  another customer's number, and a wallet with no verified number at all) — **23 checks**. Evidence in
+  [`evidence/`](evidence/): the sample PDF, the no-number PDF, page images, the drawer preview and
+  `acceptance.json` (commit, timestamp and every check).
 
 Run the browser acceptance against a Vite dev server pointed at the script's API port:
 

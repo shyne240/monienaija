@@ -46,7 +46,7 @@ function statement(
   return {
     header: {
       customerName: 'Ada Obi',
-      walletLabel: '•••• 5A6B',
+      walletNumber: '+2348031234567',
       currency: 'NGN',
       walletStatus: 'ACTIVE',
       periodFrom: '2026-11-01',
@@ -107,11 +107,11 @@ describe('Wallet statement PDF structure', () => {
     expect(pageObjects(withoutLogo.pdf)).toBe(1);
   });
 
-  test('document metadata identifies the wallet by its mask, never by its id', async () => {
+  test('document metadata identifies the statement by its account holder, never by an id', async () => {
     const { pdf } = await renderWalletStatement(statement([row(0)]));
     const text = pdf.toString('latin1');
-    // PDFKit writes the title as a UTF-16BE string object (it contains the mask bullets), so the
-    // metadata is located through /Title n 0 R and its UTF-16 payload rather than assumed ASCII.
+    // PDFKit writes the title as a UTF-16BE string object (it contains non-ASCII punctuation), so
+    // the metadata is located through /Title n 0 R and its UTF-16 payload rather than assumed ASCII.
     const titleRef = /\/Title (\d+) 0 R/.exec(text)?.[1];
     expect(titleRef).toBeDefined();
     const titleObject =
@@ -128,10 +128,30 @@ describe('Wallet statement PDF structure', () => {
     // control character in a regular expression, which the shared lint rules reject).
     const decoded = Buffer.from(title).swap16().toString('utf16le').split('\u0000').join('');
     expect(decoded).toContain('MonieNaija wallet statement');
-    expect(decoded).toContain('5A6B');
+    expect(decoded).toContain('Ada Obi');
     // No UUID anywhere in the document's metadata objects.
     const info = text.slice(text.indexOf('/Producer'), text.indexOf('/Producer') + 900);
     expect(info).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+  });
+
+  test('a wallet with no verified number still renders, and is not dressed up as one', async () => {
+    /*
+     * The unavailable case must produce a complete document: a missing phone number is a fact about
+     * the record, not a reason to withhold a statement. What is asserted here is that the renderer
+     * accepts `null` and still emits a valid A4 page; the printed sentence itself is proved against a
+     * real parsed PDF in the acceptance run, where the text can actually be read.
+     */
+    const documented = statement([row(0)]);
+    const { pdf, pageCount } = await renderWalletStatement({
+      ...documented,
+      header: { ...documented.header, walletNumber: null },
+    });
+    expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    expect(pageCount).toBe(1);
+    // A number that is present must not leak into the metadata as an id either: there is none.
+    expect(pdf.toString('latin1')).not.toMatch(
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
+    );
   });
 
   test('renders every balance as unavailable without failing the document', async () => {
