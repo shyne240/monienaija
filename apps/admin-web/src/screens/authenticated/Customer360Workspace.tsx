@@ -86,9 +86,30 @@ interface ReadinessSummary {
   missing: string[];
 }
 
-interface EligibilitySummary {
+/**
+ * `GET /customers/:id/operating-status` — the governance projection, not the admission gate.
+ *
+ * It answers the same question as the eligibility read (is there a recorded decision?) but also
+ * names the refusal states (FROZEN, BLACKLISTED, SUSPENDED, …). Reading it lets this card tell
+ * "no decision recorded" apart from "decision recorded and it refuses the customer".
+ */
+interface OperatingStatusSummary {
+  customerId: string;
   status: string;
-  statusChangedAt: string | Date;
+  canOperate: boolean;
+  eligibilityStatus: string | null;
+  decisionRecorded?: boolean;
+}
+
+interface EligibilitySummary {
+  status: string | null;
+  statusChangedAt: string | Date | null;
+  /**
+   * Whether an operator has actually recorded a decision. The read now answers 200 with
+   * `status: null` for the (normal) customer who has none, so "no decision recorded" is a state
+   * we can name instead of reporting a failed read.
+   */
+  decisionRecorded?: boolean;
 }
 
 interface SafeResult<T> {
@@ -101,6 +122,9 @@ interface OverviewData {
   phone: SafeResult<PhoneVerificationSummary>;
   readiness: SafeResult<ReadinessSummary>;
   eligibility: SafeResult<EligibilitySummary>;
+  operatingStatus: SafeResult<OperatingStatusSummary>;
+  /** Active restriction types, or null when the read is unavailable (never an empty list by default). */
+  activeRestrictions: string[] | null;
   transactions: SafeResult<TransactionList>;
   wallets: SafeResult<{ data: Array<Omit<WalletSummary, 'balanceMinor'>> }>;
   balances: Record<string, SafeResult<WalletBalance>>;
@@ -401,6 +425,20 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
     const eligibilityPromise = hasFunction('customer.view')
       ? safeGet<EligibilitySummary>(`/customers/${customerPath}/eligibility`)
       : Promise.resolve({ value: null });
+    // Same `customer.view` requirement as the endpoint itself. Read together with the eligibility
+    // read so one card can never show a decision and a refusal from different moments.
+    const operatingStatusPromise = hasFunction('customer.view')
+      ? safeGet<OperatingStatusSummary>(`/customers/${customerPath}/operating-status`)
+      : Promise.resolve({ value: null });
+    // `GET operating-status` deliberately does not expose restriction *types* (that projection stays
+    // on the access-control read), so the active restrictions are read from their own governed
+    // endpoint. Without them this card could say "no decision recorded" while a CONFIGURATION_REVIEW
+    // restriction was refusing the customer's transactions — the exact confusion being fixed.
+    const restrictionsPromise = hasFunction('customer.view')
+      ? safeGet<Array<{ id: string; type: string; isActive: boolean }>>(
+          `/customers/${customerPath}/restrictions`,
+        )
+      : Promise.resolve({ value: null });
     const transactionsPromise = hasFunction('customer.view_transactions')
       ? safeGet<TransactionList>(`/internal/customers/${customerPath}/transactions?page=1&limit=5`)
       : Promise.resolve({ value: null });
@@ -417,11 +455,25 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
       phonePromise,
       readinessPromise,
       eligibilityPromise,
+      operatingStatusPromise,
+      restrictionsPromise,
       transactionsPromise,
       walletsPromise,
       reviewPromise,
     ])
-      .then(async ([phone, readiness, eligibility, transactions, wallets, review]) => {
+      .then(async ([
+        phone,
+        readiness,
+        eligibility,
+        operatingStatus,
+        restrictions,
+        transactions,
+        wallets,
+        review,
+      ]) => {
+        const activeRestrictions = Array.isArray(restrictions.value)
+          ? restrictions.value.filter((row) => row.isActive === true).map((row) => row.type)
+          : null;
         const validatedWallets = validateWallets(wallets.value, customer.id);
         const walletItems = validatedWallets?.data ?? [];
         const balancePairs = await Promise.all(
@@ -442,6 +494,8 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           phone,
           readiness,
           eligibility,
+          operatingStatus,
+          activeRestrictions,
           transactions,
           wallets: { ...wallets, value: validatedWallets },
           balances,
@@ -456,6 +510,8 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           phone: { value: null },
           readiness: { value: null },
           eligibility: { value: null },
+          operatingStatus: { value: null },
+          activeRestrictions: null,
           transactions: { value: null },
           wallets: { value: null },
           balances: {},
@@ -491,6 +547,27 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
     eligibilityData && typeof eligibilityData.status === 'string' && eligibilityData.status
       ? eligibilityData
       : null;
+  // Independent of the eligibility read: this is the only surface that names FROZEN / BLACKLISTED /
+  // SUSPENDED, so a restriction that blocks a transaction is never shown as "no decision".
+  const operatingStatusData = visibleOverview?.operatingStatus.value;
+  const operatingDecision =
+    operatingStatusData && typeof operatingStatusData.status === 'string'
+      ? operatingStatusData
+      : null;
+  // `NO_DECISION_RECORDED` is the projection's own name for "nothing was refused". Every other
+  // non-operable status (FROZEN, BLACKLISTED, SUSPENDED, REVOKED, INELIGIBLE, RESTRICTED, closed)
+  // is a real refusal — whether or not a `customer_eligibilities` row exists, because a restriction
+  // is enough on its own.
+  const operatingRefusal =
+    operatingDecision &&
+    !operatingDecision.canOperate &&
+    operatingDecision.status !== 'NO_DECISION_RECORDED';
+  // Only these three are honoured by the admission gate; LIMITED / MANUAL_REVIEW / NONE are not, and
+  // claiming otherwise would repeat the original mistake in the opposite direction.
+  const ADMISSION_BLOCKING_RESTRICTIONS = ['BLACKLISTED', 'FROZEN', 'CONFIGURATION_REVIEW'];
+  const blockingRestrictions = (visibleOverview?.activeRestrictions ?? []).filter((type) =>
+    ADMISSION_BLOCKING_RESTRICTIONS.includes(type),
+  );
   const primaryPhone = phone?.phones?.find((item) => item.isPrimary) ?? null;
   const transactionItems = Array.isArray(visibleOverview?.transactions.value?.items)
     ? visibleOverview.transactions.value.items
@@ -1070,7 +1147,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               )}
             </article>
 
-            <article className="cm-card">
+            <article className="cm-card" data-testid="c360-operating-decision">
               <div className="cm-card-heading">
                 <div>
                   <p className="cm-eyebrow">ELIGIBILITY</p>
@@ -1079,19 +1156,81 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               </div>
               {awaitingOverview ? (
                 <p className="cm-muted">Loading eligibility…</p>
-              ) : eligibility ? (
+              ) : eligibility?.status ? (
                 <>
-                  <p className="cm-large-value">{eligibility.status}</p>
+                  <p className="cm-large-value" data-testid="c360-operating-decision-status">
+                    {eligibility.status}
+                  </p>
                   <p className="cm-muted">Updated {formatDateTime(eligibility.statusChangedAt)}</p>
+                  <p className="cm-muted" data-testid="c360-operating-decision-source">
+                    A recorded governance decision, not a per-transaction check. Whether a specific
+                    transaction is admitted is decided when it is attempted.
+                  </p>
+                  {eligibility.status !== 'ELIGIBLE' ? (
+                    // The decision itself refuses the customer: that is a block, and it must not
+                    // read like the "no decision" state above.
+                    <p className="cm-muted" data-testid="c360-operating-decision-block">
+                      This recorded decision refuses the customer product access. Clearing it means
+                      recording a new decision, which is a governance act.
+                    </p>
+                  ) : null}
+                </>
+              ) : visibleOverview?.eligibility.status === 404 ? (
+                <p className="cm-muted">{'Eligibility summary is unavailable.'}</p>
+              ) : operatingRefusal ? (
+                // No `customer_eligibilities` row, yet the projection refuses the customer: the
+                // refusal comes from a restriction or lifecycle state, and it is the one thing on
+                // this card that actually blocks a transaction. Naming it here keeps "no decision
+                // recorded" from being read as the reason a transfer was refused.
+                <>
+                  <p className="cm-large-value" data-testid="c360-operating-decision-status">
+                    {operatingDecision?.status}
+                  </p>
+                  <p className="cm-muted" data-testid="c360-operating-decision-source">
+                    No eligibility decision is recorded, so this refusal comes from a restriction or
+                    the customer&apos;s lifecycle state rather than from a governance decision.
+                  </p>
+                  <p className="cm-muted" data-testid="c360-operating-decision-block">
+                    This is a restriction that can block a specific transaction. It is not staff
+                    activation and not an eligibility decision.
+                  </p>
+                  <p className="cm-muted">
+                    {hasFunction('customer.activate')
+                      ? 'Next action: review the customer’s active restrictions and lift the one that applies, or record a governance decision if the restriction should stand.'
+                      : 'Next action: none for you. Lifting a restriction needs the customer.activate permission, which your role does not hold.'}
+                  </p>
                 </>
               ) : (
-                <p className="cm-muted">
-                  {visibleOverview?.eligibility.status === 404
-                    ? 'No eligibility decision recorded.'
-                    : hasFunction('customer.view')
-                      ? 'Eligibility summary is unavailable.'
-                      : 'Eligibility is restricted.'}
-                </p>
+                // No decision recorded is the NORMAL state, not a fault, and it is not the same
+                // thing as the transaction gate refusing the customer. Saying so here is what
+                // stops this card from appearing to contradict the readiness projection below,
+                // which evaluates admission live.
+                <>
+                  <p className="cm-large-value" data-testid="c360-operating-decision-status">
+                    No decision recorded
+                  </p>
+                  <p className="cm-muted" data-testid="c360-operating-decision-source">
+                    No operator has recorded an eligibility decision for this customer. That is the
+                    normal state — admission evaluates the customer&apos;s actual position on each
+                    transaction and does not read a recorded decision.
+                  </p>
+                  {blockingRestrictions.length > 0 ? (
+                    // The decision really is absent, but a restriction is refusing the customer's
+                    // transactions. Saying only "no decision recorded" would hide the actual block.
+                    <p className="cm-muted" data-testid="c360-operating-decision-block">
+                      Separately, an active {blockingRestrictions.join(' + ')} restriction is in
+                      force. That is a restriction blocking specific transactions — not staff
+                      activation, and not an eligibility decision.
+                    </p>
+                  ) : null}
+                  <p className="cm-muted">
+                    {hasFunction('customer.activate')
+                      ? blockingRestrictions.length > 0
+                        ? 'Next action: lift the active restriction if it was applied in error. Recording an eligibility decision is a separate governance act and is not offered from this read-only card.'
+                        : 'Next action: none required unless an operator needs to record a decision. Recording one is a governance act, so it is not offered from this read-only card.'
+                      : 'Next action: none for you. Lifting a restriction and recording a decision both need the customer.activate permission, which your role does not hold.'}
+                  </p>
+                </>
               )}
             </article>
 
@@ -1119,6 +1258,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               <CustomerRegistrationReviewPanel
                 review={registrationReview}
                 loading={awaitingOverview}
+                canGovernActivation={hasFunction('customer.activate')}
                 error={
                   !awaitingOverview && !registrationReview
                     ? 'Registration review is unavailable for this customer.'

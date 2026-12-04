@@ -166,6 +166,21 @@ export class CustomerEligibilityService {
     return eligibility;
   }
 
+  /**
+   * The same lookup, with the genuine absence of a decision reported as `null` rather than as a
+   * missing resource.
+   *
+   * `getEligibility` keeps throwing for callers that must have a decision (the governance update
+   * path, and anything that means to act on one). A workforce-facing READ of a customer who simply
+   * has no recorded decision yet must not be indistinguishable from a failed read — see the
+   * controller comment. Nothing about admission or activation depends on this distinction.
+   */
+  async getEligibilityOrNull(customerId: string): Promise<CustomerEligibility | null> {
+    this.assertUuid(customerId, 'customerId');
+    await this.requireCustomer(this.customerRepository, customerId);
+    return this.findActiveEligibility(this.eligibilityRepository, customerId);
+  }
+
   async updateEligibility(
     customerId: string,
     command: UpdateCustomerEligibilityCommand,
@@ -558,7 +573,9 @@ export class CustomerEligibilityService {
     const hasRestriction = (type: CustomerRestrictionType): boolean =>
       activeRestrictions.includes(type);
     if (!eligibility) {
-      blockedReasons.push('ELIGIBILITY_NOT_FOUND');
+      // Not a refusal: the projection says only that no governance decision exists. Admission does
+      // not read this row at all, so calling it a block would contradict what the gate does.
+      blockedReasons.push('ELIGIBILITY_DECISION_NOT_RECORDED');
     } else if (eligibility.status !== CustomerEligibilityStatus.ELIGIBLE) {
       blockedReasons.push(`ELIGIBILITY_${eligibility.status}`);
     }
@@ -621,6 +638,11 @@ export class CustomerEligibilityService {
     }
     if (eligibilityStatus === CustomerEligibilityStatus.SUSPENDED) {
       return 'SUSPENDED';
+    }
+    if (eligibilityStatus === undefined) {
+      // Absence is its own state. It is deliberately not `OPERABLE` (there is no decision to point
+      // at) and not `INELIGIBLE` (nothing was refused).
+      return 'NO_DECISION_RECORDED';
     }
     return eligibilityStatus === CustomerEligibilityStatus.ELIGIBLE ? 'OPERABLE' : 'INELIGIBLE';
   }

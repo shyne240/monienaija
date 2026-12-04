@@ -261,6 +261,35 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     expect(screen.getByTestId('b02-lifecycle-status').textContent).toBe('ACTIVE');
   });
 
+  it('names the gate reason and the next action for a refusing gate, scoped to the permission', () => {
+    const refusing = {
+      ...activated,
+      financialEligibility: 'NOT_ELIGIBLE',
+      financialEligibilityReason: 'GATE_DENIED',
+      financialEligibilityMessage: 'Customer is not eligible for financial access: approved KYC assessment is required',
+    };
+    const authorized = render(
+      <CustomerRegistrationReviewPanel review={refusing} canGovernActivation />,
+    );
+    // The reason is the gate's own operator-facing message, not just the word "NOT_ELIGIBLE".
+    expect(screen.getByTestId('b02-financial-activity-reason').textContent).toMatch(
+      /approved KYC assessment is required/i,
+    );
+    expect(screen.getByTestId('b02-financial-activity-next').textContent).toMatch(
+      /Next action: fix the unmet requirement/i,
+    );
+    // The answer stays scoped to admission, so it cannot be read as a recorded decision.
+    expect(screen.getByTestId('b02-financial-activity').textContent).toMatch(
+      /not a recorded eligibility decision/i,
+    );
+    authorized.unmount();
+
+    render(<CustomerRegistrationReviewPanel review={refusing} />);
+    expect(screen.getByTestId('b02-financial-activity-next').textContent).toMatch(
+      /Next action: none for you/i,
+    );
+  });
+
   it('separates the customer-owned claim and wallet step from activation blockers', () => {
     render(<CustomerRegistrationReviewPanel review={activated} />);
 
@@ -281,7 +310,8 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
       />,
     );
     const eligibility = screen.getByTestId('b02-financial-activity');
-    expect(eligibility.textContent).toMatch(/No/);
+    // "Would refuse" is the admission gate answering, never a recorded decision refusing.
+    expect(eligibility.textContent).toMatch(/Would refuse/);
     expect(eligibility.textContent).toMatch(/may not transact/i);
     // Activation is still complete: the two questions have different answers.
     expect(screen.getByTestId('b02-activation-state').textContent).toMatch(/Complete/);

@@ -497,9 +497,11 @@ async function main() {
       /Staff activation\s*Complete/i.test(immediate.activation || ''),
       `${label} staff activation must read "Complete", got "${immediate.activation}"`,
     );
+    // The answer is scoped to admission ("Would admit"), not to a recorded governance decision:
+    // the review evaluates the live money-movement gate, which no refusal-only decision changes.
     assert(
-      /Eligible for financial activity\s*Yes/i.test(immediate.financial || ''),
-      `${label} must report eligibility for financial activity, got "${immediate.financial}"`,
+      /Transaction gate at admission\s*Would admit/i.test(immediate.financial || ''),
+      `${label} must report that the admission gate would admit, got "${immediate.financial}"`,
     );
     assert(
       /Wallet setup/.test(immediate.outstanding || ''),

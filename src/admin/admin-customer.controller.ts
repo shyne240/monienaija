@@ -562,7 +562,12 @@ export class AdminCustomerController {
         kyc: snapshot.kyc,
       },
       onboardingWorkflow: snapshot.onboardingWorkflow,
+      // Keep the two answer words staff already read, and add *why*: the flattened word on its own
+      // could not be told apart from a recorded decision, and it hid the one thing an operator can
+      // act on when the gate refuses (ARENA 1).
       financialEligibility: snapshot.financialEligibility.eligible ? 'ELIGIBLE' : 'NOT_ELIGIBLE',
+      financialEligibilityReason: snapshot.financialEligibility.reason,
+      financialEligibilityMessage: snapshot.financialEligibility.message,
       restrictions: snapshot.restrictions,
       identityConflicts: snapshot.identityConflicts,
       trustedEvidence: snapshot.trustedEvidence,
