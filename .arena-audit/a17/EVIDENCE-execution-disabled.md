@@ -182,7 +182,7 @@ The three conditions review asked for, re-confirmed on the combined tree:
 
 ### Grants and production settings unchanged
 
-`git diff 765f2a4..c3ae3f16` touches **no** file under `infra/`, no `docker-compose.yml`, no `*.sql`,
+`git diff 765f2a4..66f00f84` touches **no** file under `infra/`, no `docker-compose.yml`, no `*.sql`,
 and no migration. The only environment change is `.env.example` raising the two evidence retention
 defaults (`AUDIT_RETENTION_SECONDS`, `OUTBOX_RETENTION_SECONDS` → `220752000`), which is a schema
 minimum the environment validator already enforces.
