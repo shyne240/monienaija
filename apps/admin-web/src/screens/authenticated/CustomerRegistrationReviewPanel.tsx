@@ -426,10 +426,14 @@ export const CustomerRegistrationReviewPanel: React.FC<{
             {review.defaults.customerClass.source
               ? ` (${review.defaults.customerClass.source})`
               : ''}
+            {/* This flag answers one narrow question — is this class the APPROVED tier default for
+                the customer's verified tier? — so it is labelled as a tier-default statement. It is
+                not a restriction on the customer's class: no eligibility, activation, permission or
+                admission path reads it. */}
             {review.effectiveConfiguration?.assignedClass?.eligibleForVerifiedTier === false
-              ? ' · Not eligible for verified tier'
+              ? ' · Not the approved tier default for this tier'
               : review.effectiveConfiguration?.assignedClass?.eligibleForVerifiedTier === true
-                ? ' · Eligible for verified tier'
+                ? ' · The approved tier default for this tier'
                 : ''}
           </dd>
         </div>

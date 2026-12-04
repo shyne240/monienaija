@@ -162,21 +162,27 @@ test('tab and session changes do not show late registry results or preserve the 
   (ApiClient.get as jest.Mock).mockImplementation((url: string) =>
     url.includes('fee-rules')
       ? late.promise
-      : Promise.resolve(page([{ id: 'commission', productCode: 'TRANSFER' }])),
+      : Promise.resolve(
+          page([
+            { id: 'commission', productCode: 'TRANSFER', names: { product: 'Demo transfer' } },
+          ]),
+        ),
   );
   render(<CommercialRulesScreen initialTab="fees" />);
   fireEvent.change(screen.getByLabelText('Search Fees on this page'), {
     target: { value: 'old search' },
   });
   fireEvent.click(screen.getByRole('tab', { name: 'Commissions' }));
-  await screen.findAllByText('commission');
+  await screen.findByRole('cell', { name: 'Demo transfer' });
   await act(async () => {
     late.resolve(page([{ id: 'stale-fee' }]));
     await late.promise;
   });
   expect(screen.queryByText('stale-fee')).toBeNull();
+  expect(screen.getByRole('cell', { name: 'Demo transfer' })).toBeTruthy();
   act(() => session(['fee_rule.view'], 'two'));
   await waitFor(() => expect(screen.queryByRole('tab', { name: 'Commissions' })).toBeNull());
+  expect(screen.queryByRole('cell', { name: 'Demo transfer' })).toBeNull();
   expect((screen.getByLabelText('Search Fees on this page') as HTMLInputElement).value).toBe('');
 });
 

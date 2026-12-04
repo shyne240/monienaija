@@ -1,6 +1,8 @@
 # Follow-up (not part of B02) — "Unresolved class" contradicts "STANDARD — Standard (TIER_DEFAULT)"
 
-**Status:** recorded, not fixed on this branch. Separate from the B02 activation work.
+**Status:** **FIXED** — see `docs/verification/B02-FOLLOW-UP-UNRESOLVED-CLASS-FIX.md` on
+`arena/e65d6cbb-monienaija` (draft PR, unmerged). Originally recorded, not fixed on the B02 branch;
+separate from the B02 activation work.
 
 ## What the screen shows
 

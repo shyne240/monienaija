@@ -42,3 +42,19 @@ export interface CustomerClassAssignmentView extends EffectiveCustomerClass {
   createdBy: string;
   createdAt: Date;
 }
+
+/** Which of the two resolution steps produced a class: a live assignment row, or the tier default. */
+export type CustomerClassResolutionSource = 'ASSIGNMENT' | 'TIER_DEFAULT';
+
+/**
+ * The class a customer will actually transact under, plus its provenance in staff-facing terms.
+ *
+ * `resolution` answers "where did this come from?" without callers having to know the assignment
+ * source vocabulary. `explicitStaffAssignment` separates a human decision (MANUAL/SWITCH/BACKFILL)
+ * from a machine-derived default (TIER_DEFAULT/REGISTRATION_DEFAULT), which is the distinction a
+ * staff screen must not blur.
+ */
+export interface CustomerClassResolution extends EffectiveCustomerClass {
+  resolution: CustomerClassResolutionSource;
+  explicitStaffAssignment: boolean;
+}
