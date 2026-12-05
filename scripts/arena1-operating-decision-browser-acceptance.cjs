@@ -658,6 +658,29 @@ async function main() {
       /NOT_ELIGIBLE/.test(cGateDetailsRaw || '') && /GATE_DENIED/.test(cGateDetailsRaw || ''),
       `the raw codes must stay available to support, got "${cGateDetailsRaw}"`,
     );
+    // The handoff must be ONE answer, not two owners. Both cards used to name a different party for
+    // the same restriction ("risk/compliance" vs "the commercial configuration owner"), each
+    // implying a route that does not exist. They now render the same exported sentence.
+    assert(
+      /No supported action lifts a CONFIGURATION_REVIEW restriction today/i.test(
+        c.screen.gateNext || '',
+      ),
+      `the review panel must state that no action lifts the restriction, got "${c.screen.gateNext}"`,
+    );
+    assert(
+      /No supported action lifts a CONFIGURATION_REVIEW restriction today/i.test(
+        c.screen.operatingDecision || '',
+      ),
+      `the governance card must give the same answer as the panel, got "${c.screen.operatingDecision}"`,
+    );
+    assert(
+      !/risk\/compliance/i.test(c.screen.operatingDecision || ''),
+      `the governance card must not name a handoff it cannot make, got "${c.screen.operatingDecision}"`,
+    );
+    assert(
+      !/ask the commercial configuration owner/i.test(c.screen.gateNext || ''),
+      `the panel must not point at an owner who has no control, got "${c.screen.gateNext}"`,
+    );
     const cDecisionRaw = await rawText(c.page, '[data-testid="c360-operating-decision"]');
     assert(
       /Technical details for support/i.test(cDecisionRaw || ''),

@@ -81,6 +81,33 @@ so the plain "No decision recorded" headline is never the only thing support has
 Nothing under `/api/v1/**`, no permission, and no lifecycle or eligibility rule changed: the same
 endpoints return the same values, and the browser run re-reads them to prove it.
 
+### 3b. Final integration review — the handoff for a `CONFIGURATION_REVIEW` block
+
+The blocked screen named **two different owners for one restriction**: the governance card said the
+lift "is done by risk/compliance", the review panel said "ask the commercial configuration owner".
+Both implied a supported route. Neither exists, so both were replaced with one true statement.
+
+**Traced end to end.**
+
+| Step | Finding |
+| --- | --- |
+| Who writes the row | `KycTierTransitionService.applyTierConfigurationReviewRestriction` — when the customer's approved class has no effective fee/limit rule, or when the tier rule evaluation throws. It records the cause in the row's `reason`. |
+| Who clears it | The same method, but only by re-running that evaluation with a complete configuration as the actor, or by a non-financially-eligible tier. |
+| Which routes reach that service | The background tier-reassessment worker (`KycTierWorker` → `processBatch`), and a KYC assessment decision. A decision cannot be recorded while an approved assessment at the same level exists, so the queue offers no clear action for this customer. |
+| What the API offers | `GET /customers/:id/restrictions` only. `DELETE`, `PATCH` and `PUT` on `/customers/:id/restriction` all answer **404**; there is no deactivate route. Verified against the running API. |
+| What the KYC queue offers | The restriction is invisible to it. `GET /internal/kyc/tier-reviews` returns rows for `HOLD_FOR_REVIEW` evaluations and manual holds; this customer's latest evaluation reason is `TIER_2_REQUIREMENTS_MET`, so it is not listed. |
+| What Risk & compliance offers | `ComplianceScreen` and `RiskFraudScreen` contain no restriction control at all. |
+
+**Conclusion: there is no supported handoff.** Both cards now render the single exported constant
+`CONFIGURATION_REVIEW_NO_REMEDY`: the restriction is placed by the KYC tier transition, it is
+cleared only by re-running that evaluation against a complete configuration, and until that
+capability exists it is a **platform limitation, not a task for the operator reading the page**.
+The `BLACKLISTED`/`FROZEN` wording still names risk/compliance — that is genuinely their decision —
+but no longer implies this page hands the case over.
+
+Nothing about the API, the permissions, the admission gate or the lifecycle changed; the only edits
+are strings and the tests that pin them.
+
 ## 4. Defects confirmed and fixed
 
 1. **An admission answer presented as a recorded decision** → now labelled Transaction access, with
@@ -148,10 +175,9 @@ Simulated with a disposable `CONFIGURATION_REVIEW` restriction, removed again at
   (**Staff activation complete**, "Neither count blocks the activation already recorded"). No card on
   the page claims activation is still blocked — that was the contradiction this revision removed.
 - Transaction access: **Transactions blocked**, with the reason *"Customer commercial configuration
-  requires review before financial access"* and the next step *"none here. A CONFIGURATION_REVIEW
-  restriction is set on this customer and blocks their transactions. Staff activation is already
-  complete, so this is not an activation problem; this screen has no control to lift the
-  restriction — ask the commercial configuration owner to clear it."*
+  requires review before financial access"* and a next step that names no owner, because there is
+  none to name — see §3b. The governance card carries the same sentence, so the two cannot
+  disagree.
 - Summary tile: **Transactions blocked — Customer commercial configuration requires review before
   financial access**; `NOT_ELIGIBLE` / `GATE_DENIED` only in the support disclosure.
 - Operating decision card states both facts separately: **No decision recorded** *and* that the
@@ -187,6 +213,11 @@ shared policy state that the other suites depend on.
 | `apps/admin-web` registration-review panel | 23 passed (incl. the three outcomes, no-remedy wording, technical details, exact tab/action, no "activation still blocked" on an ACTIVE customer) |
 | `test/customer-eligibility.service.spec.ts` | 9 passed |
 | `scripts/arena1-operating-decision-browser-acceptance.cjs` (real Chromium) | 6/6 checks passed |
+
+Re-run for this review on the **combined tree** (`ae1fbb50` merged with integration
+`b19fd37f`, clean automatic merge) with a bundle and API built from that tree, against a reseeded
+disposable database: **6/6**, including new assertions that neither card names a handoff and that
+both carry the same sentence.
 
 ## 7. Still open
 
