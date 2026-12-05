@@ -37,6 +37,18 @@ export class InstitutionKycLimitPolicyController {
     return this.policies.proposals(req.authorizationPrincipal, institutionId);
   }
 
+  @Get('proposed-nigeria-mobile-money-defaults')
+  async proposedNigeriaMobileMoneyDefaults(
+    @Param('institutionId') institutionId: string,
+    @Req() req: WorkforceRequest,
+  ) {
+    await this.requireInstitutionScope(req.authorizationPrincipal, institutionId);
+    return this.policies.proposedNigeriaMobileMoneyDefaults(
+      req.authorizationPrincipal,
+      institutionId,
+    );
+  }
+
   @Post('proposals')
   @HttpCode(200)
   async propose(

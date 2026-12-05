@@ -15,9 +15,10 @@ import { join } from 'node:path';
  * the integration config's `testRegex` is `.*\.integration\.spec\.ts$`. Anyone who writes the second kind and
  * forgets to wire it up has written a test that never runs, and nothing fails.
  *
- * This group found exactly that: eleven `*.isolated-pg.test.ts` suites exist, they are run by a separate script
- * (`run-isolated-kyc-tests.js`), and **that script is not invoked from CI at all**. They guard migration chains,
- * governance singletons, KYC registration flows and governed ledger reversal. None of it ran on any push.
+ * The repository currently has fifteen `*.isolated-pg.test.ts` suites, all run by a separate script
+ * (`run-isolated-kyc-tests.js`) that CI invokes through its disposable-PostgreSQL wrapper. The inventory guards
+ * against silently dropping that invocation as new isolated suites are added; the two Nigeria mobile-money
+ * suites cover the preparer/checker workflow and the inert tier-default reference migration.
  *
  * ## What this service does and does not claim
  *
