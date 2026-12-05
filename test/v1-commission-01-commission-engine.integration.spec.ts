@@ -108,6 +108,10 @@ describe('V1-COMMISSION-01 Commission Engine foundation (real PG)', () => {
   };
 
   const mockWorkforceSessions = {
+    currentScopeSubject: async (principalId: string) =>
+      principalId === 'workforce-operator-1'
+        ? { principalId, scopes: TYPE_AUTHORITIES.OPERATOR.scopes }
+        : undefined,
     validate: async (token: string, audience: string) => {
       if (!token || !token.startsWith('workforce-'))
         throw new UnauthorizedException('invalid workforce token');
@@ -969,6 +973,22 @@ describe('V1-COMMISSION-01 Commission Engine foundation (real PG)', () => {
     expect(created.body.recipientType).toBe('AGENT');
     expect(created.body.version).toBe(1);
 
+    // The result is tied to this approved creation, not to the newest or most similar rule.
+    const presentation = `/api/v1/internal/commission-rules/changes/${makerReq.body.approvalId}/presentation`;
+    await request(app.getHttpServer())
+      .get(presentation)
+      .set('Authorization', auth('operator'))
+      .expect(404);
+    const mapping = await request(app.getHttpServer())
+      .get(presentation)
+      .set('Authorization', auth('privileged'))
+      .expect(200);
+    expect(mapping.body).toMatchObject({
+      approvalId: makerReq.body.approvalId,
+      result: 'AVAILABLE',
+      ruleId: created.body.id,
+    });
+
     const list = await request(app.getHttpServer())
       .get('/api/v1/internal/commission-rules?productCode=WALLET_TRANSFER')
       .set('Authorization', auth('operator'))
@@ -1066,5 +1086,44 @@ describe('V1-COMMISSION-01 Commission Engine foundation (real PG)', () => {
     expect(await rowCount('limit_usages')).toBe(before.limitUsages);
     expect(await rowCount('commercial_decision_snapshots')).toBe(before.snapshots); // resolution writes nothing
     expect(await rowCount('wallet_accounts')).toBe(0);
+  });
+  it('16. a named agent cannot be proposed or applied after the maker loses direct reach', async () => {
+    const agentId = await createAgent();
+    const body = { ...baseRule(), agentId, reason: 'Check live agent reach' };
+    const path = '/api/v1/internal/commission-rules';
+    const http = app.getHttpServer();
+    const {
+      body: { approvalId },
+    } = await request(http)
+      .post(path)
+      .set('Authorization', auth('operator'))
+      .send(body)
+      .expect(201);
+    await request(http)
+      .post(`/api/v1/internal/a2/workforce/approvals/${approvalId}/approve`)
+      .set('Authorization', auth('privileged'))
+      .send({ comment: 'Review' })
+      .expect(201);
+    const [{ id: institutionId }] = await dataSource.query(
+      `INSERT INTO financial_institutions(reference,code,legal_name,institution_type,created_by) VALUES ('SCOPE-TEST','SCOPE_TEST','Scope fixture','MMO','fixture') RETURNING id`,
+    );
+    await dataSource.query(
+      "INSERT INTO workforce_institution_assignments(principal_id,institution_id,granted_by) VALUES ('workforce-operator-1',$1,'fixture')",
+      [institutionId],
+    );
+    const queued = await rowCount('privileged_action_approvals');
+    await request(http).post(path).set('Authorization', auth('operator')).send(body).expect(404);
+    expect(await rowCount('privileged_action_approvals')).toBe(queued);
+    await request(http)
+      .post(`${path}/changes/${approvalId}/execute-create`)
+      .set('Authorization', auth('privileged'))
+      .send(body)
+      .expect(404);
+    expect(await rowCount('commission_rules')).toBe(0);
+    expect(
+      await dataSource.query('SELECT status FROM privileged_action_approvals WHERE id=$1', [
+        approvalId,
+      ]),
+    ).toEqual([{ status: 'APPROVED' }]);
   });
 });

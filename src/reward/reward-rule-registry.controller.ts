@@ -29,6 +29,7 @@ import type {
   RewardGrantType,
   RewardTier,
 } from './reward-rule.entity';
+import { RewardRuleProposalService } from './reward-rule-proposal.service';
 import { RewardRuleRegistryService } from './reward-rule-registry.service';
 
 interface AuthenticatedRequest {
@@ -94,6 +95,7 @@ export class RewardRuleRegistryController {
     private readonly service: RewardRuleRegistryService,
     private readonly governance: CommercialRuleGovernanceService,
     private readonly auth: AuthorizationService,
+    private readonly proposals: RewardRuleProposalService,
   ) {}
 
   @Get('reward-rules')
@@ -171,8 +173,24 @@ export class RewardRuleRegistryController {
       action: 'REWARD_RULE_CREATE',
       approvalId,
       payload: this.buildCreatePayload(body),
-      write: (_resourceId, manager) =>
-        this.service.createRule(this.buildCreateCommand(body), this.actorOf(req), manager),
+      // The saved-rule link is written in the same transaction as the rule itself, so a maker or
+      // controller can reopen the proposal later and see exactly which rule row and version it
+      // produced. If the write throws, both roll back and the approval stays usable.
+      write: async (_resourceId, manager) => {
+        const created = await this.service.createRule(
+          this.buildCreateCommand(body),
+          this.actorOf(req),
+          manager,
+        );
+        await this.proposals.recordApplication(manager, {
+          approvalId,
+          actionType: 'REWARD_RULE_CREATE',
+          ruleId: created.id,
+          ruleVersion: created.version,
+          appliedBy: this.actorOf(req),
+        });
+        return created;
+      },
     });
   }
 
@@ -211,13 +229,22 @@ export class RewardRuleRegistryController {
       action: 'REWARD_RULE_MODIFY',
       approvalId,
       payload: this.buildUpdatePayload(body),
-      write: (resourceId, manager) =>
-        this.service.updateRule(
+      write: async (resourceId, manager) => {
+        const updated = await this.service.updateRule(
           resourceId!,
           this.buildUpdateCommand(body),
           this.actorOf(req),
           manager,
-        ),
+        );
+        await this.proposals.recordApplication(manager, {
+          approvalId,
+          actionType: 'REWARD_RULE_MODIFY',
+          ruleId: updated.id,
+          ruleVersion: updated.version,
+          appliedBy: this.actorOf(req),
+        });
+        return updated;
+      },
     });
   }
 

@@ -241,12 +241,13 @@ async function seedProfile(
     value: string;
     currency?: string;
   }>,
+  kind: 'CUSTOMER' | 'AGENT' | 'SYSTEM' | 'UNIVERSAL' = 'UNIVERSAL',
 ): Promise<void> {
   await db.query(
     `INSERT INTO limit_profiles(code,name,description,kind,status,enabled,configuration_status,created_by)
-     VALUES($1,$2,'Synthetic acceptance-only profile','UNIVERSAL','ACTIVE',true,'CONFIGURED','isolated-kyc-test')
+     VALUES($1,$2,'Synthetic acceptance-only profile',$3,'ACTIVE',true,'CONFIGURED','isolated-kyc-test')
      ON CONFLICT(code) DO NOTHING`,
-    [profileCode, `Synthetic acceptance profile ${profileCode}`],
+    [profileCode, `Synthetic acceptance profile ${profileCode}`, kind],
   );
   for (const rule of rules) {
     await db.query(
@@ -829,6 +830,31 @@ describe('protected governance is enforced for tier-limit policy', () => {
     });
     await governance.decide(checker, INSTITUTION, proposal.id, true);
     await expect(governance.decide(checker, INSTITUTION, proposal.id, true)).rejects.toBeTruthy();
+  }, 120000);
+
+  it('refuses an Agent profile for a customer KYC-tier mapping', async () => {
+    await seedProfile(
+      PRODUCT_PROFILE,
+      [{ direction: 'BOTH', dimension: 'DAILY_AMOUNT', value: '9000000' }],
+      'AGENT',
+    );
+    const current = await governance.view(maker, INSTITUTION);
+    await expectRefusal(
+      governance.propose(maker, {
+        institutionId: INSTITUTION,
+        requestId: randomUUID(),
+        expectedVersion: current.currentVersion,
+        definition: {
+          schemaVersion: 1,
+          enabled: true,
+          effectiveFrom: '2000-01-01T00:00:00.000Z',
+          effectiveUntil: null,
+          mappings: [tierMapping('LEVEL_2', PRODUCT_PROFILE)],
+        },
+        reason: 'A customer KYC tier cannot bind an Agent profile',
+      }),
+      { status: 503, code: 'LIMIT_PROFILE_MISSING' },
+    );
   }, 120000);
 
   it('refuses a stale expected version', async () => {

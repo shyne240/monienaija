@@ -1,3 +1,4 @@
+import { CommissionBoundary, commissionAmount } from '../../components/CommissionTerms';
 import React, { useRef, useState } from 'react';
 
 import { Button, StatusBadge } from '../../design-system/primitives';
@@ -30,7 +31,9 @@ const TONE: Record<PreviewSectionStatus, 'success' | 'warning' | 'danger' | 'neu
  * blocker), ambiguous configuration as AMBIGUOUS with the conflicting rule ids — the panel never
  * fills a gap or breaks a tie itself.
  */
-export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({ defaultProduct }) => {
+export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({
+  defaultProduct,
+}) => {
   const principal = useAuthStore((state) => state.principal);
   const canPreview = principal?.scopes.includes('limit.view') === true;
   const [call, setCall] = useState<PreviewCall>({
@@ -250,7 +253,10 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({ 
               {result.explanation.length > 0 && (
                 <ul className="commercial-preview__explanation" aria-label="Configuration findings">
                   {result.explanation.map((item, index) => (
-                    <li key={`${item.code}-${index}`} className={`is-${item.severity.toLowerCase()}`}>
+                    <li
+                      key={`${item.code}-${index}`}
+                      className={`is-${item.severity.toLowerCase()}`}
+                    >
                       <StatusBadge
                         tone={
                           item.severity === 'BLOCKER'
@@ -338,7 +344,8 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({ 
 
               <Section title="Effective limit profile" status={result.limits.status}>
                 <p className="commercial-preview__boundary-note">
-                  Missing limit configuration is not an unlimited allowance. Only explicitly resolved rules govern the operation.
+                  Missing limit configuration is not an unlimited allowance. Only explicitly
+                  resolved rules govern the operation.
                 </p>
                 <dl className="commercial-preview__kv">
                   <div>
@@ -465,6 +472,7 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({ 
               </Section>
 
               <Section title="Applicable commission rule" status={result.commission.status}>
+                <CommissionBoundary />
                 {result.commission.status === 'AMBIGUOUS' ? (
                   <dl className="commercial-preview__kv">
                     <div>
@@ -482,7 +490,8 @@ export const CommercialPreviewPanel: React.FC<{ defaultProduct?: string }> = ({ 
                   <ul>
                     {result.commission.allocations.map((allocation) => (
                       <li key={`${allocation.ruleId}-${allocation.recipientType}`}>
-                        {allocation.recipientType}: {allocation.amountMinor} minor · rule{' '}
+                        Estimated allocation · {allocation.recipientType}:{' '}
+                        {commissionAmount(allocation.amountMinor, allocation.currency)} · rule{' '}
                         <code>{allocation.ruleId}</code> · priority {allocation.priority} ·{' '}
                         {allocation.effectiveFrom}
                         {allocation.effectiveTo ? ` → ${allocation.effectiveTo}` : ' (open-ended)'}

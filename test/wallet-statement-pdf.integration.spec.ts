@@ -166,11 +166,16 @@ describe('Customer wallet statement PDF (real migrations, PostgreSQL, workforce 
     postedAt: string,
     description: string,
     reference: string,
-    target: { walletLedgerAccountId: string; institutionId: string; currency?: string } = {
+    options: {
+      target?: { walletLedgerAccountId: string; institutionId: string; currency?: string };
+      /** The source the posting operation records in the journal metadata, as the cash product does. */
+      service?: 'CASH_IN' | 'CASH_OUT';
+    } = {},
+  ) => {
+    const target = options.target ?? {
       walletLedgerAccountId: ledgerAccountId,
       institutionId: ownInstitution,
-    },
-  ) => {
+    };
     const ledger = app.get(LedgerService);
     const currency = target.currency ?? 'NGN';
     // A distinct settlement account per currency: the ledger code is unique, so the deposit leg for
@@ -187,7 +192,10 @@ describe('Customer wallet statement PDF (real migrations, PostgreSQL, workforce 
       accountingUnit: 'CUSTOMER_FUNDS',
       reference,
       description,
-      metadata: { institutionId: target.institutionId },
+      metadata: {
+        institutionId: target.institutionId,
+        ...(options.service ? { canonicalService: options.service } : {}),
+      },
       lines: [
         { accountId: settlement, direction: LedgerEntryDirection.DEBIT, amountMinor },
         {
@@ -299,6 +307,15 @@ describe('Customer wallet statement PDF (real migrations, PostgreSQL, workforce 
       'Exactly at Lagos 31 October',
       'STMT-IN-AT-31',
     );
+    /*
+     * One row in this statement records where it came from (the cash product writes
+     * `canonicalService`), and the rest record nothing. The document must print the recorded type on
+     * the first and "Type not recorded." on the others — never a type inferred from the narration,
+     * which on the 60 bulk rows says "Cash deposit via agent" without recording anything of the kind.
+     */
+    await fund('5000', '2026-10-15T12:00:00Z', 'Cash deposit at the counter', 'STMT-CASH-IN', {
+      service: 'CASH_IN',
+    });
 
     const response = await get(
       `${url(walletId, 'statement.pdf')}?from=2026-10-01&to=2026-10-31`,
@@ -313,7 +330,7 @@ describe('Customer wallet statement PDF (real migrations, PostgreSQL, workforce 
     expect(body.subarray(0, 5).toString('latin1')).toBe('%PDF-');
     // Several pages: a 60-row statement cannot fit on one A4 page.
     expect(Number(response.headers['x-statement-pages'])).toBeGreaterThan(1);
-    expect(Number(response.headers['x-statement-rows'])).toBe(61);
+    expect(Number(response.headers['x-statement-rows'])).toBe(62);
     expect(response.headers['x-statement-id']).toMatch(/^[0-9a-f-]{36}$/);
 
     /*
@@ -330,9 +347,12 @@ describe('Customer wallet statement PDF (real migrations, PostgreSQL, workforce 
       Array.from({ length: 60 }, (_u, i) => 10000 + i + 1).reduce(
         (sum, value) => sum + BigInt(value),
         0n,
-      ) + 777n;
-    // 60 in-period postings plus the one that lands exactly on Lagos midnight of 31 October.
-    expect(preview.rows).toHaveLength(61);
+      ) +
+      777n +
+      5000n;
+    // 60 in-period postings, the one that lands exactly on Lagos midnight of 31 October, and the
+    // cash deposit that recorded its source.
+    expect(preview.rows).toHaveLength(62);
     expect(preview.rows.map((row: any) => row.reference)).toContain('STMT-IN-AT-31');
     // Opening balance is everything posted before 1 October Lagos: the September funding plus the
     // 999 posting at 23:59:59.999999 Lagos on 27 September.
@@ -359,6 +379,24 @@ describe('Customer wallet statement PDF (real migrations, PostgreSQL, workforce 
       expect(row.runningMinor).toBe(running.toString());
     }
     expect(preview.rows.at(-1).runningMinor).toBe(preview.balances.closingMinor);
+
+    /*
+     * Transaction type is read from the record, not from the prose: one row's posting recorded
+     * `canonicalService: CASH_IN` and prints "Cash deposit"; the other 61 recorded nothing and print
+     * "Type not recorded." even though 60 of them are narrated "Cash deposit via agent".
+     */
+    const cashRow = preview.rows.find((row: any) => row.reference === 'STMT-CASH-IN');
+    expect(cashRow.transactionType).toBe('CASH_IN');
+    expect(cashRow.transactionTypeLabel).toBe('Cash deposit');
+    const unrecorded = preview.rows.filter((row: any) => row.reference !== 'STMT-CASH-IN');
+    expect(unrecorded).toHaveLength(61);
+    for (const row of unrecorded) {
+      expect(row.transactionType).toBeNull();
+      expect(row.transactionTypeLabel).toBe('Type not recorded.');
+    }
+    expect(
+      preview.rows.filter((row: any) => row.description?.includes('Cash deposit via agent')),
+    ).toHaveLength(60);
 
     // Reconciles to the authoritative ledger balance the balance endpoint reports.
     const balance = (

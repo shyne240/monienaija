@@ -2,8 +2,12 @@ import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AuthorizationModule } from '../authorization/authorization.module';
+import { PrivilegedActionApproval } from '../authorization/privileged-action-approval.entity';
 import { OperationsModule } from '../operations/operations.module';
 
+import { RewardRuleProposalController } from './reward-rule-proposal.controller';
+import { RewardRuleProposalLink } from './reward-rule-proposal-link.entity';
+import { RewardRuleProposalService } from './reward-rule-proposal.service';
 import { RewardRuleRegistryController } from './reward-rule-registry.controller';
 import { RewardRuleRegistryService } from './reward-rule-registry.service';
 import { RewardRuleResolverController } from './reward-rule-resolver.controller';
@@ -28,15 +32,31 @@ import { RewardRuleDefinition } from './reward-rule.entity';
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([RewardRuleDefinition]),
+    TypeOrmModule.forFeature([
+      RewardRuleDefinition,
+      // Arena 15 proposal tracking: the link table is written at execution time, and the approval
+      // ledger is read (never written) to project the caller's own proposals and the checker queue.
+      RewardRuleProposalLink,
+      PrivilegedActionApproval,
+    ]),
     OperationsModule,
     // P0-A: the registry controller injects CommercialRuleGovernanceService +
     // AuthorizationService, both exported by AuthorizationModule (same wiring as
     // FeeRulesModule/CommissionModule).
     forwardRef(() => AuthorizationModule),
   ],
-  controllers: [RewardRuleRegistryController, RewardRuleResolverController],
-  providers: [RewardCalculator, RewardRuleRegistryService, RewardRuleResolverService, RewardEngine],
+  controllers: [
+    RewardRuleRegistryController,
+    RewardRuleProposalController,
+    RewardRuleResolverController,
+  ],
+  providers: [
+    RewardCalculator,
+    RewardRuleRegistryService,
+    RewardRuleProposalService,
+    RewardRuleResolverService,
+    RewardEngine,
+  ],
   exports: [RewardRuleRegistryService, RewardRuleResolverService, RewardEngine],
 })
 export class RewardModule {}

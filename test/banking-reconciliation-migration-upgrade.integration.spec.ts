@@ -1,30 +1,17 @@
 /**
- * Combined Banking + reconciliation migration resolution (real PostgreSQL).
+ * Migration resolution on real disposable PostgreSQL for the live integration tip plus PR #83.
  *
- * Independent candidates extend the integration schema:
+ * The integration branch tip has 182 timestamped identities through Rewards 1100 and no Nigeria
+ * reference migration. PR #83 contributes 0814. Their verified union must have 183 distinct
+ * timestamp/name identities, sorted by timestamp:
  *
- *   1785753600810  CustomerTierDefaultClassMappings   (PR #50, appended after 0813 was published)
- *   1785753600811  LimitRuleUnlimited                  (PR #50, same append)
- *   1785753600812  CustomerRestrictionConfigurationReview (PR #50, same append)
- *   1785753600900  BankToWalletMonnifyJourney          (PR #40 Banking adapter migration)
- *   1785753600901  BankToWalletReturnRefunds           (governed Bank→Wallet return refunds)
- *   1785753600910  SettlementReportReconciliation      (PR #51, Arena 10)
- *   1785753601000  KycAddressEvidenceAndLifetime       (Arena 12, Tier 3 address evidence)
+ *   ... 0810, 0811, 0812, 0813, 0814, 0900, 0901, 0910, 0920, 1000, 1100
  *
- * They were authored on separate branches, and the first three were published *below* an already
- * published head (0813). The resolution therefore has to prove — not assert — that:
- *
- *  - every published identity keeps its exact timestamp and class name (nothing is renumbered);
- *  - a **fresh install** applies the whole chain once, in timestamp order, and a replay is a no-op;
- *  - an **upgrade from the current integration schema** (176 identities, 0813 head) applies exactly
- *    the three Banking/reconciliation identities;
- *  - an **upgrade from the pre-#50 integration schema** (173 identities, 0813 head) applies the
- *    three tier-default identities and then the three Banking/reconciliation identities, in
- *    timestamp order, without touching anything already recorded. Both fixture counts include the
- *    Agent submitter-attribution identity at 0809; neither fixture removes or renumbers it.
- *
- * No live provider, credential or money movement is involved: this suite only opens disposable
- * PostgreSQL databases and runs the real migration classes.
+ * This suite proves that a fresh install executes that whole chain in order, that the current
+ * integration-tip schema needs only the missing 0814 migration, and that the older pre-#50 0813
+ * fixture still upgrades without renumbering any recorded identity. Rewards 1100 is the last
+ * migration on the combined tree, even though the PR's 0814 timestamp is applied on top of it when
+ * upgrading a database whose integration tip already recorded Rewards.
  */
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -40,27 +27,33 @@ const TIER_DEFAULTS = [
   'LimitRuleUnlimited1785753600811',
   'CustomerRestrictionConfigurationReview1785753600812',
 ] as const;
+const PLATFORM_FUNDS = 'CreatePlatformFundsBankComparisons1785753600813';
+const NIGERIA_MMO_REFERENCE = 'SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814';
 const BANKING = 'BankToWalletMonnifyJourney1785753600900';
 const RETURN_REFUNDS = 'BankToWalletReturnRefunds1785753600901';
 const RECONCILIATION = 'SettlementReportReconciliation1785753600910';
 const CREDENTIAL_PROFILES = 'BankingCredentialProfiles1785753600920';
-const INTEGRATION_HEAD = 'CreatePlatformFundsBankComparisons1785753600813';
-const COMBINED_HEAD = '1785753601000';
-// Two later identities were appended without renumbering anything: Arena 9's governed Monnify
-// credential profiles (0920) and Arena 12's trusted address evidence (1000). The chain now ends
-// two identities after the reconciliation identity, in plain timestamp order.
 const ADDRESS_EVIDENCE = 'KycAddressEvidenceAndLifetime1785753601000';
+const REWARD_PROPOSAL_LINKS = 'RewardRuleProposalLinks1785753601100';
+const LIVE_INTEGRATION_HEAD = REWARD_PROPOSAL_LINKS;
+const LEGACY_INTEGRATION_HEAD = PLATFORM_FUNDS;
 const BANKING_AND_RECONCILIATION = [
   BANKING,
   RETURN_REFUNDS,
   RECONCILIATION,
   CREDENTIAL_PROFILES,
 ] as const;
-const APPENDED = [...TIER_DEFAULTS, ...BANKING_AND_RECONCILIATION, ADDRESS_EVIDENCE] as const;
+const AFTER_0813 = [
+  NIGERIA_MMO_REFERENCE,
+  ...BANKING_AND_RECONCILIATION,
+  ADDRESS_EVIDENCE,
+  REWARD_PROPOSAL_LINKS,
+] as const;
+const PRE_50_APPENDED = [...TIER_DEFAULTS, ...AFTER_0813] as const;
 
-const INTEGRATION_SCHEMA_SIZE = 176;
-const LEGACY_INTEGRATION_SCHEMA_SIZE = 173;
-const COMBINED_SCHEMA_SIZE = 181;
+const LIVE_INTEGRATION_SCHEMA_SIZE = 182;
+const PRE_50_SCHEMA_SIZE = 173;
+const COMBINED_SCHEMA_SIZE = 183;
 
 interface MigrationFile {
   timestamp: number;
@@ -95,51 +88,73 @@ function withoutMigrations(ds: DataSource, excluded: readonly string[]): void {
   );
 }
 
-describe('Banking + settlement-reconciliation migration resolution (real PostgreSQL)', () => {
-  it('publishes every appended identity on the exact timestamp its branch authored', () => {
+describe('combined integration + Nigeria policy + Rewards migration chain (real PostgreSQL)', () => {
+  it('contains all identities once in timestamp order, with 0814 before Banking and Rewards at the head', () => {
     const onDisk = filesystemMigrations();
     const byName = new Map(onDisk.map((migration) => [migration.name, migration.timestamp]));
+    expect(onDisk).toHaveLength(COMBINED_SCHEMA_SIZE);
     expect(byName.get(TIER_DEFAULTS[0])).toBe(1785753600810);
     expect(byName.get(TIER_DEFAULTS[1])).toBe(1785753600811);
     expect(byName.get(TIER_DEFAULTS[2])).toBe(1785753600812);
+    expect(byName.get(PLATFORM_FUNDS)).toBe(1785753600813);
+    expect(byName.get(NIGERIA_MMO_REFERENCE)).toBe(1785753600814);
     expect(byName.get(BANKING)).toBe(1785753600900);
     expect(byName.get(RETURN_REFUNDS)).toBe(1785753600901);
     expect(byName.get(RECONCILIATION)).toBe(1785753600910);
     expect(byName.get(CREDENTIAL_PROFILES)).toBe(1785753600920);
+    expect(byName.get(ADDRESS_EVIDENCE)).toBe(1785753601000);
+    expect(byName.get(REWARD_PROPOSAL_LINKS)).toBe(1785753601100);
 
-    // Nothing was renumbered: the tier-default identities sit below the published integration head,
-    // and the four Banking/reconciliation/credential identities are the last four in the chain.
-    const integrationHead = byName.get(INTEGRATION_HEAD)!;
-    for (const name of TIER_DEFAULTS) expect(byName.get(name)!).toBeLessThan(integrationHead);
-    expect(integrationHead).toBeLessThan(1785753600900);
-    expect(onDisk.at(-5)!.name).toBe(BANKING);
-    expect(onDisk.at(-4)!.name).toBe(RETURN_REFUNDS);
-    expect(onDisk.at(-3)!.name).toBe(RECONCILIATION);
-    expect(onDisk.at(-2)!.name).toBe(CREDENTIAL_PROFILES);
-    expect(onDisk.at(-1)!.name).toBe(ADDRESS_EVIDENCE);
-
-    // Ordered, unique identities across the whole chain.
+    const platformFundsTimestamp = byName.get(PLATFORM_FUNDS)!;
+    const referenceTimestamp = byName.get(NIGERIA_MMO_REFERENCE)!;
+    for (const name of TIER_DEFAULTS) {
+      expect(byName.get(name)!).toBeLessThan(platformFundsTimestamp);
+    }
+    expect(platformFundsTimestamp).toBeLessThan(referenceTimestamp);
+    expect(referenceTimestamp).toBeLessThan(byName.get(BANKING)!);
     expect(onDisk.map((migration) => migration.timestamp)).toEqual(
       [...onDisk.map((migration) => migration.timestamp)].sort((left, right) => left - right),
     );
     expect(new Set(onDisk.map((migration) => migration.timestamp)).size).toBe(onDisk.length);
     expect(new Set(onDisk.map((migration) => migration.name)).size).toBe(onDisk.length);
+
+    // Exact descending tail: 1100, 1000, 0920, 0910, 0901, 0900, 0814, 0813.
+    expect(onDisk.at(-1)!.name).toBe(REWARD_PROPOSAL_LINKS);
+    expect(onDisk.at(-2)!.name).toBe(ADDRESS_EVIDENCE);
+    expect(onDisk.at(-3)!.name).toBe(CREDENTIAL_PROFILES);
+    expect(onDisk.at(-4)!.name).toBe(RECONCILIATION);
+    expect(onDisk.at(-5)!.name).toBe(RETURN_REFUNDS);
+    expect(onDisk.at(-6)!.name).toBe(BANKING);
+    expect(onDisk.at(-7)!.name).toBe(NIGERIA_MMO_REFERENCE);
+    expect(onDisk.at(-8)!.name).toBe(PLATFORM_FUNDS);
   });
 
-  it('fresh install applies all 181 identities once, in order, ending at 1000; replay applies nothing', async () => {
+  it('fresh PostgreSQL applies all 183 identities in order, including Nigeria 0814 and Rewards 1100; replay is a no-op', async () => {
     const onDisk = filesystemMigrations();
-    expect(onDisk).toHaveLength(COMBINED_SCHEMA_SIZE);
     const ds = await createEmptyIntegrationDataSource('bankreconfresh');
     try {
       await ds.initialize();
       const executed = await ds.runMigrations({ transaction: 'all' });
-      expect(executed.map((migration) => migration.name)).toEqual(onDisk.map((m) => m.name));
+      expect(executed.map((migration) => migration.name)).toEqual(
+        onDisk.map((migration) => migration.name),
+      );
       const applied = await appliedLedger(ds);
       expect(applied).toEqual(onDisk);
-      expect(applied.at(-1)!.timestamp).toBe(Number(COMBINED_HEAD));
-      expect(applied.at(-1)!.name).toBe(ADDRESS_EVIDENCE);
+      expect(applied.at(-8)!.name).toBe(PLATFORM_FUNDS);
+      expect(applied.at(-7)!.name).toBe(NIGERIA_MMO_REFERENCE);
+      expect(applied.at(-6)!.name).toBe(BANKING);
+      expect(applied.at(-1)!.timestamp).toBe(1785753601100);
+      expect(applied.at(-1)!.name).toBe(REWARD_PROPOSAL_LINKS);
 
-      // Idempotent replay: nothing pending, nothing re-applied.
+      const tables = await ds.query<Array<{ table_name: string }>>(
+        `SELECT table_name FROM information_schema.tables
+          WHERE table_schema='public'
+            AND table_name IN ('nigeria_mobile_money_policy_templates','reward_rule_proposal_links')`,
+      );
+      expect(tables.map((row) => row.table_name).sort()).toEqual([
+        'nigeria_mobile_money_policy_templates',
+        'reward_rule_proposal_links',
+      ]);
       await expect(ds.showMigrations()).resolves.toBe(false);
       await expect(ds.runMigrations({ transaction: 'all' })).resolves.toEqual([]);
       expect(await appliedLedger(ds)).toEqual(onDisk);
@@ -148,48 +163,41 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
     }
   }, 300_000);
 
-  it('upgrades the current integration schema by applying exactly 0900, 0901, 0910, 0920 and 1000', async () => {
-    const ds = await createEmptyIntegrationDataSource('bankreconup');
+  it('upgrades the live integration tip (182 identities through Rewards 1100) by applying only Nigeria 0814', async () => {
+    const ds = await createEmptyIntegrationDataSource('bankreconlive');
     try {
       await ds.initialize();
       const full = [...ds.migrations];
-      withoutMigrations(ds, [...BANKING_AND_RECONCILIATION, ADDRESS_EVIDENCE]);
+      withoutMigrations(ds, [NIGERIA_MMO_REFERENCE]);
       await ds.runMigrations({ transaction: 'all' });
+
       const before = await appliedLedger(ds);
-      expect(before).toHaveLength(INTEGRATION_SCHEMA_SIZE);
-      expect(before.at(-1)!.name).toBe(INTEGRATION_HEAD);
-      for (const name of BANKING_AND_RECONCILIATION) {
-        expect(before.map((migration) => migration.name)).not.toContain(name);
-      }
-
-      // Hand the same database the combined application, exactly as a deployment would.
-      ds.migrations.splice(0, ds.migrations.length, ...full);
-      const upgraded = await ds.runMigrations({ transaction: 'all' });
-      expect(upgraded.map((migration) => migration.name)).toEqual([
-        ...BANKING_AND_RECONCILIATION,
-        ADDRESS_EVIDENCE,
-      ]);
-
-      const after = await appliedLedger(ds);
-      expect(after).toHaveLength(COMBINED_SCHEMA_SIZE);
-      // Every identity the database already had is preserved, in the same order.
-      expect(after.slice(0, INTEGRATION_SCHEMA_SIZE)).toEqual(before);
-      expect(after.map((migration) => migration.name)).toEqual(
-        filesystemMigrations().map((m) => m.name),
+      expect(before).toHaveLength(LIVE_INTEGRATION_SCHEMA_SIZE);
+      expect(before.at(-1)!.name).toBe(LIVE_INTEGRATION_HEAD);
+      expect(before).toEqual(
+        filesystemMigrations().filter((migration) => migration.name !== NIGERIA_MMO_REFERENCE),
       );
 
-      // Both sides of the combination exist after the upgrade.
+      // Applying a timestamp that belongs before 0900/1100 to this existing ledger is intentional:
+      // TypeORM recognizes the new identity by name; the persisted ledger remains chronologically
+      // ordered, and every previously applied migration is preserved unchanged.
+      ds.migrations.splice(0, ds.migrations.length, ...full);
+      const upgraded = await ds.runMigrations({ transaction: 'all' });
+      expect(upgraded.map((migration) => migration.name)).toEqual([NIGERIA_MMO_REFERENCE]);
+      const after = await appliedLedger(ds);
+      expect(after).toEqual(filesystemMigrations());
+      expect(after).toHaveLength(COMBINED_SCHEMA_SIZE);
+      expect(after.at(-1)!.name).toBe(LIVE_INTEGRATION_HEAD);
+
       const tables = await ds.query<Array<{ table_name: string }>>(
         `SELECT table_name FROM information_schema.tables
           WHERE table_schema='public'
-            AND table_name IN ('bank_to_wallet_return_refunds','settlement_report_imports')`,
+            AND table_name IN ('nigeria_mobile_money_policy_templates','reward_rule_proposal_links')`,
       );
       expect(tables.map((row) => row.table_name).sort()).toEqual([
-        'bank_to_wallet_return_refunds',
-        'settlement_report_imports',
+        'nigeria_mobile_money_policy_templates',
+        'reward_rule_proposal_links',
       ]);
-
-      // Replaying the combined application changes nothing further.
       await expect(ds.showMigrations()).resolves.toBe(false);
       await expect(ds.runMigrations({ transaction: 'all' })).resolves.toEqual([]);
       expect(await appliedLedger(ds)).toEqual(after);
@@ -198,31 +206,30 @@ describe('Banking + settlement-reconciliation migration resolution (real Postgre
     }
   }, 300_000);
 
-  it('upgrades the pre-#50 integration schema by applying the tier defaults and then Banking in timestamp order', async () => {
+  it('upgrades a pre-#50 0813 fixture by adding the missing tier defaults, Nigeria policy and later migrations in timestamp order', async () => {
     const ds = await createEmptyIntegrationDataSource('bankreconlegacy');
     try {
       await ds.initialize();
       const full = [...ds.migrations];
-      // The legacy base predates the new head too, so every appended identity must be withheld.
-      withoutMigrations(ds, [...APPENDED, ADDRESS_EVIDENCE]);
+      withoutMigrations(ds, PRE_50_APPENDED);
       await ds.runMigrations({ transaction: 'all' });
       const before = await appliedLedger(ds);
-      expect(before).toHaveLength(LEGACY_INTEGRATION_SCHEMA_SIZE);
-      expect(before.at(-1)!.name).toBe(INTEGRATION_HEAD);
+      expect(before).toHaveLength(PRE_50_SCHEMA_SIZE);
+      expect(before.at(-1)!.name).toBe(LEGACY_INTEGRATION_HEAD);
 
       ds.migrations.splice(0, ds.migrations.length, ...full);
       const upgraded = await ds.runMigrations({ transaction: 'all' });
-      // Timestamp order, not authoring order: 0810-0812 were published below the existing head.
-      expect(upgraded.map((migration) => migration.name)).toEqual([...APPENDED]);
+      expect(upgraded.map((migration) => migration.name)).toEqual([...PRE_50_APPENDED]);
 
       const after = await appliedLedger(ds);
       expect(after).toHaveLength(COMBINED_SCHEMA_SIZE);
-      // The ledger is ordered by timestamp, so the newly applied 0810-0812 rows land *before* the
-      // already-published 0813 head. Every earlier identity must still be present exactly once.
       for (const migration of before) {
         expect(after.filter((row) => row.name === migration.name)).toEqual([migration]);
       }
-      expect(after.at(-1)!.name).toBe(ADDRESS_EVIDENCE);
+      expect(after).toEqual(filesystemMigrations());
+      expect(after.at(-8)!.name).toBe(PLATFORM_FUNDS);
+      expect(after.at(-7)!.name).toBe(NIGERIA_MMO_REFERENCE);
+      expect(after.at(-1)!.name).toBe(REWARD_PROPOSAL_LINKS);
       await expect(ds.showMigrations()).resolves.toBe(false);
       await expect(ds.runMigrations({ transaction: 'all' })).resolves.toEqual([]);
     } finally {

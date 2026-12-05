@@ -26,7 +26,20 @@ import {
   type AuthoringDomain,
 } from './commercial-authoring-contract';
 import { CommercialAuthoringDrawer } from './CommercialAuthoringDrawer';
+import { RewardProposalPanel } from './RewardProposalPanel';
 import { CommercialPreviewPanel } from './CommercialPreviewPanel';
+import {
+  CommissionTerms,
+  CommissionBoundary,
+  commissionRate,
+  commissionAmount,
+} from '../../components/CommissionTerms';
+import {
+  commissionLabel,
+  targetText,
+  commissionRef,
+  type CommissionNames,
+} from './commission-operator-form';
 import { FeeClocks, FeeTerms, feeRef } from '../../components/FeeTerms';
 import { feeWallTimeToInstant } from '../../utils/fee-operator-time';
 import './operational-surfaces.css';
@@ -102,13 +115,13 @@ const COLUMNS: Record<CommercialTab, StructuredColumn[]> = {
     { key: 'version', label: 'Version' },
   ],
   commissions: [
-    { key: 'id', label: 'Rule ID' },
-    { key: 'productCode', label: 'Product' },
-    { key: 'recipientType', label: 'Recipient' },
+    { key: 'productName', label: 'Product' },
+    { key: 'recipientType', label: 'Recipient', render: commissionLabel },
     { key: 'targetingScope', label: 'Targeting scope' },
     { key: 'currency', label: 'Currency' },
-    { key: 'calculationModel', label: 'Model' },
-    { key: 'calculationBasis', label: 'Basis' },
+    { key: 'calculationModel', label: 'Model', render: commissionLabel },
+    { key: 'commissionTerms', label: 'Rate / amount' },
+    { key: 'calculationBasis', label: 'Basis', render: commissionLabel },
     { key: 'isActive', label: 'Active' },
     PRIORITY_COLUMN,
     ...WINDOW_COLUMNS,
@@ -362,7 +375,24 @@ const RegistrySection: React.FC<{
   precedence?: string;
   /** Present only for resources with a governed authoring contract worth offering. */
   authoringDomain?: AuthoringDomain;
-}> = ({ title, endpoint, columns, description, precedence, authoringDomain }) => {
+  /**
+   * Arena 15: the receipt a creator keeps after proposing a reward change. Routed up so the
+   * tracking panel (a sibling rendered by the workspace) can show it once and list the proposal
+   * afterwards, without this registry owning proposal state.
+   */
+  onRewardRequested?: (receipt: { approvalId: string; status: string }) => void;
+  /** Incremented by the proposal panel after a rule is applied, so the registry reloads. */
+  refreshToken?: number;
+}> = ({
+  title,
+  endpoint,
+  columns,
+  description,
+  precedence,
+  authoringDomain,
+  onRewardRequested,
+  refreshToken,
+}) => {
   const filters = FILTERS[endpoint];
   const hasWindow = columns.includes(WINDOW_COLUMNS[2]);
   const [draftFilters, setDraftFilters] = useState<Record<string, string>>({});
@@ -425,7 +455,7 @@ const RegistrySection: React.FC<{
     return () => {
       requestId.current += 1;
     };
-  }, [endpoint, page, filterQuery]);
+  }, [endpoint, page, filterQuery, refreshToken]);
   const applyFilters = (values: Record<string, string>) => {
     const params = new URLSearchParams();
     for (const { key } of filters) {
@@ -455,6 +485,19 @@ const RegistrySection: React.FC<{
           ...row,
           ...(hasWindow && { windowStatus: windowState(row, loadedAt) }),
           ...(scope && { targetingScope: targetingScope(row, scope) }),
+          ...(scope === 'commission' && {
+            productName: (row.names as CommissionNames)?.product ?? row.productCode,
+            targetingScope: targetText(row),
+            commissionTerms:
+              [
+                row.flatCommissionMinor != null
+                  ? commissionAmount(row.flatCommissionMinor, row.currency)
+                  : null,
+                row.percentageBps != null ? commissionRate(row.percentageBps) : null,
+              ]
+                .filter(Boolean)
+                .join(' + ') || 'See details',
+          }),
         } as DataRecord;
       })
       .filter((row) => !windowFilter || row.windowStatus === windowFilter)
@@ -755,7 +798,24 @@ const RegistrySection: React.FC<{
               Registry values for this record. Where shown, targeting scope and effective window
               summarize the returned fields.
             </p>
-            {authoringDomain === 'fees' ? (
+            {authoringDomain === 'commissions' ? (
+              <>
+                <h3>Configured commission · v{String(selected.version)}</h3>
+                <CommissionTerms terms={selected} />
+                <CommissionBoundary />
+                <a
+                  href={commissionRef('rule', String(selected.id))}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open saved commission rule
+                </a>
+                <details>
+                  <summary>Stored rule fields</summary>
+                  <StructuredKeyValueList data={selected} />
+                </details>
+              </>
+            ) : authoringDomain === 'fees' ? (
               <>
                 <p>
                   <a href={feeRef('rule', String(selected.id))} target="_blank" rel="noreferrer">
@@ -810,11 +870,18 @@ const RegistrySection: React.FC<{
           record={authoring.record}
           onClose={() => setAuthoring(null)}
           onRequested={(receipt) => {
+            if (authoringDomain === 'commissions') return; // Keep the maker's verified receipt open.
             if (authoringDomain === 'fees') {
               setLastFeeProposal(receipt.approvalId ?? null);
               return;
             }
             setAuthoring(null);
+            if (authoringDomain === 'rewards' && receipt.approvalId) {
+              onRewardRequested?.({
+                approvalId: receipt.approvalId,
+                status: receipt.status,
+              });
+            }
             void load();
           }}
         />
@@ -1150,12 +1217,21 @@ export const CommercialRulesScreen: React.FC<{ initialTab?: Tab }> = (props) => 
 };
 const CommercialRulesWorkspace: React.FC<{ initialTab?: Tab }> = ({ initialTab }) => {
   const { principal } = useAuthStore();
+  // Bumped after the proposal panel applies an approved change so the reward registry reloads and
+  // stops contradicting the "rule saved" notice with a pre-application page.
+  const [rewardRegistryToken, setRewardRegistryToken] = useState(0);
   const availableTabs = TAB_ORDER.filter((candidate) =>
     principal?.scopes.includes(TAB_FUNCTIONS[candidate]),
   );
   const [tab, setTab] = useState<Tab>(() =>
     initialTab && availableTabs.includes(initialTab) ? initialTab : (availableTabs[0] ?? 'fees'),
   );
+  // Arena 15: kept at workspace level so the tracking panel and the authoring drawer can both use
+  // it. A proposal is only a request; the registry below still shows only applied rules.
+  const [lastRewardProposal, setLastRewardProposal] = useState<{
+    approvalId: string;
+    status: string;
+  } | null>(null);
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
   useEffect(() => {
     if (initialTab && availableTabs.includes(initialTab)) setTab(initialTab);
@@ -1254,19 +1330,29 @@ const CommercialRulesWorkspace: React.FC<{ initialTab?: Tab }> = ({ initialTab }
             precedence="Of matching active assignments in the effective window, the highest precedence wins, then the latest effective start, then the latest creation time. Subject type alone does not determine precedence."
           />
         ) : (
-          <RegistrySection
-            key={tab}
-            title={TAB_LABELS[tab]}
-            endpoint={ENDPOINTS[tab]}
-            columns={COLUMNS[tab]}
-            description={TAB_DESCRIPTION[tab]}
-            precedence={PRECEDENCE[tab]}
-            authoringDomain={
-              tab === 'fees' || tab === 'commissions' || tab === 'rewards' || tab === 'products'
-                ? tab
-                : undefined
-            }
-          />
+          <div key={tab} className="commercial-sections">
+            {tab === 'rewards' && (
+              <RewardProposalPanel
+                receipt={lastRewardProposal}
+                onReceiptDismissed={() => setLastRewardProposal(null)}
+                onApplied={() => setRewardRegistryToken((token) => token + 1)}
+              />
+            )}
+            <RegistrySection
+              title={TAB_LABELS[tab]}
+              endpoint={ENDPOINTS[tab]}
+              columns={COLUMNS[tab]}
+              description={TAB_DESCRIPTION[tab]}
+              precedence={PRECEDENCE[tab]}
+              onRewardRequested={setLastRewardProposal}
+              refreshToken={tab === 'rewards' ? rewardRegistryToken : undefined}
+              authoringDomain={
+                tab === 'fees' || tab === 'commissions' || tab === 'rewards' || tab === 'products'
+                  ? tab
+                  : undefined
+              }
+            />
+          </div>
         )}
       </div>
       <p className="commercial-footnote">
