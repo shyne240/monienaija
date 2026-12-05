@@ -217,7 +217,8 @@ describe('Stage 8 consolidated financial-engine migration acceptance (real Postg
       expect(appliedNames).toContain('CreateGovernedLedgerReversalExecutions1785753600117');
       expect(appliedNames).toContain('CreateFinancialCommitments1785753600140');
       expect(appliedNames).toContain('LinkA7InboundExecution1785753600146');
-      expect(appliedNames.at(-7)).toBe('CreatePlatformFundsBankComparisons1785753600813');
+      expect(appliedNames.at(-8)).toBe('CreatePlatformFundsBankComparisons1785753600813');
+      expect(appliedNames.at(-7)).toBe('SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814');
       expect(appliedNames.at(-6)).toBe('BankToWalletMonnifyJourney1785753600900');
       expect(appliedNames.at(-5)).toBe('BankToWalletReturnRefunds1785753600901');
       expect(appliedNames.at(-4)).toBe('SettlementReportReconciliation1785753600910');
