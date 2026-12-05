@@ -45,14 +45,35 @@ export class CustomerEligibilityController {
   @Get(':id/eligibility')
   async getEligibility(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     await this.requireCustomerView(req);
-    const eligibility = await this.eligibilityService.getEligibility(id);
     // The customer-service summary exposes only the decision state and timestamp. Reviewer
     // identity, internal reason text, and onboarding linkage remain outside this V1 overview.
+    //
+    // ARENA 1 §eligibility-clarity: "no decision recorded" is a THIRD state, not a failure.
+    //
+    // A recorded decision is an operator's governance act and most customers do not have one —
+    // it is never created automatically, and admission does not read it. Reporting its absence as
+    // `404 Not Found` made every such customer look like a broken read, and the Admin Web card
+    // turned that same absence into "No eligibility decision recorded" directly beside a
+    // readiness projection that had just proved the transaction gate would admit the customer.
+    // The read now answers 200 with `status: null`, so the caller can tell "nobody has decided
+    // yet" apart from "the read failed" without inventing an eligibility of its own. This changes
+    // no admission, activation or KYC behaviour: it is the same lookup, reported honestly.
+    const eligibility = await this.eligibilityService.getEligibilityOrNull(id);
+    if (!eligibility) {
+      return {
+        customerId: id,
+        status: null,
+        statusChangedAt: null,
+        updatedAt: null,
+        decisionRecorded: false,
+      };
+    }
     return {
       customerId: eligibility.customerId,
       status: eligibility.status,
       statusChangedAt: eligibility.statusChangedAt,
       updatedAt: eligibility.updatedAt,
+      decisionRecorded: true,
     };
   }
 
@@ -162,6 +183,9 @@ export class CustomerEligibilityController {
       status: operatingStatus.status,
       canOperate: operatingStatus.canOperate,
       eligibilityStatus: operatingStatus.eligibilityStatus,
+      // `canOperate` is this projection's own answer about the governance row, not the admission
+      // gate. Naming the absence lets a screen say "no decision recorded" without implying a refusal.
+      decisionRecorded: operatingStatus.eligibilityStatus !== null,
     };
   }
 

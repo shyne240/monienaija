@@ -164,6 +164,7 @@ describe('CustomerEligibilityService', () => {
       repositories: {
         customerRepository,
         onboardingRepository,
+        eligibilityRepository,
       },
     };
   }
@@ -384,6 +385,38 @@ describe('CustomerEligibilityService', () => {
     expect(restricted.blockedReasons).toContain('LIMITED');
   });
 
+  // ARENA 1 defect 2: a customer with no recorded decision was reported as INELIGIBLE /
+  // canOperate=false, which contradicted the admission gate for customers actively transacting.
+  it('reports no recorded decision as its own state rather than as a refusal', async () => {
+    const testFixture = fixture();
+    const customer = await createCustomer(testFixture);
+
+    const undecided = await testFixture.service.getOperatingStatus(customer.id);
+    expect(undecided.status).toBe('NO_DECISION_RECORDED');
+    expect(undecided.eligibilityStatus).toBeNull();
+    expect(undecided.canOperate).toBe(false);
+    expect(undecided.blockedReasons).toContain('ELIGIBILITY_DECISION_NOT_RECORDED');
+    expect(undecided.blockedReasons).not.toContain('ELIGIBILITY_NOT_FOUND');
+
+    // A recorded refusal keeps the refusal wording — the two states must not collapse together.
+    await testFixture.service.createEligibility(customer.id, {
+      status: CustomerEligibilityStatus.INELIGIBLE,
+      actor: 'eligibility-ops',
+    });
+    const refused = await testFixture.service.getOperatingStatus(customer.id);
+    expect(refused.status).toBe('INELIGIBLE');
+    expect(refused.eligibilityStatus).toBe(CustomerEligibilityStatus.INELIGIBLE);
+    expect(refused.blockedReasons).toContain('ELIGIBILITY_INELIGIBLE');
+
+    // An active restriction outranks the absence of a decision, so a real block is never hidden.
+    await testFixture.service.createRestriction(customer.id, {
+      type: CustomerRestrictionType.FROZEN,
+      isActive: true,
+      actor: 'risk-ops',
+    });
+    expect((await testFixture.service.getOperatingStatus(customer.id)).status).toBe('FROZEN');
+  });
+
   it('blocks blacklisted eligibility and validates limit DTOs', async () => {
     const testFixture = fixture();
     const customer = await createCustomer(testFixture);
@@ -413,6 +446,36 @@ describe('CustomerEligibilityService', () => {
       }),
     );
     expect(errors.some((error) => error.property === 'dailyTransactionAmountMinor')).toBe(true);
+  });
+
+  // ARENA 1: "no recorded decision" is a normal state, not a missing resource and not a refusal.
+  // `getEligibility` still throws for governance writes that require a decision; `getEligibilityOrNull`
+  // reports the absence as null so a read surface can say so instead of showing 404 as "not eligible".
+  it('reports an absent eligibility decision as null, not as a missing or refused one', async () => {
+    const testFixture = fixture();
+    const customer = await createCustomer(testFixture);
+
+    await expect(testFixture.service.getEligibility(customer.id)).rejects.toThrow('was not found');
+    await expect(testFixture.service.getEligibilityOrNull(customer.id)).resolves.toBeNull();
+
+    await testFixture.service.createEligibility(customer.id, { actor: 'eligibility-ops' });
+    const recorded = await testFixture.service.getEligibilityOrNull(customer.id);
+    expect(recorded?.status).toBe(CustomerEligibilityStatus.PENDING);
+    expect((await testFixture.service.getEligibility(customer.id)).id).toBe(recorded?.id);
+
+    // A soft-deleted decision is not a decision: it must not be reported as one either.
+    await testFixture.repositories.eligibilityRepository.save({
+      ...(recorded as CustomerEligibility),
+      deletedAt: new Date(3_000),
+    });
+    await expect(testFixture.service.getEligibilityOrNull(customer.id)).resolves.toBeNull();
+  });
+
+  it('refuses to answer for a customer that does not exist rather than reporting no decision', async () => {
+    const testFixture = fixture();
+    await expect(
+      testFixture.service.getEligibilityOrNull('00000000-0000-4000-8000-0000000000ff'),
+    ).rejects.toThrow('Customer');
   });
 
   // ARENA 5 §6: a restriction row that does not exist yet cannot be locked by the financial

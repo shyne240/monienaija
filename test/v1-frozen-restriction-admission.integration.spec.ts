@@ -520,12 +520,13 @@ describe('V1-SYSTEM-02 FROZEN/BLACKLISTED customer financial admission (real Pos
 
   it('13. OPERATING STATUS stays consistent with admission for every restriction type', async () => {
     const customer = await createActiveCustomerWithWallet();
-    // This fixture provisions KYC eligibility but no `customer_eligibility` record, so the honest
-    // baseline projection is INELIGIBLE — never OPERABLE. What matters here is the restriction
-    // precedence the admission boundary now enforces.
-    expect((await eligibilityService.getOperatingStatus(customer.customerId)).status).toBe(
-      'INELIGIBLE',
-    );
+    // This fixture provisions KYC eligibility but no `customer_eligibility` record. That absence is
+    // reported as NO_DECISION_RECORDED — never OPERABLE (there is no decision to point at) and never
+    // INELIGIBLE (nothing was refused; admission reads KYC, tier, limits and restrictions, not this
+    // row). What matters here is the restriction precedence the admission boundary enforces.
+    const baseline = await eligibilityService.getOperatingStatus(customer.customerId);
+    expect(baseline.status).toBe('NO_DECISION_RECORDED');
+    expect(baseline.eligibilityStatus).toBeNull();
 
     await restrict(customer.customerId, CustomerRestrictionType.FROZEN);
     const frozen = await eligibilityService.getOperatingStatus(customer.customerId);
