@@ -315,7 +315,10 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     const next = screen.getByTestId('b02-financial-activity-next').textContent ?? '';
     // The product offers no control to lift it, and the screen says exactly that.
     expect(next).toMatch(/Next action: none here/i);
-    expect(next).toMatch(/no control to lift the restriction/i);
+    // Neither a named handoff nor an action: the screen states that nothing supports it. The
+    // governance card beside this one used to name "risk/compliance" for the same restriction.
+    expect(next).toMatch(/No supported action lifts a CONFIGURATION_REVIEW restriction today/i);
+    expect(next).not.toMatch(/risk\/compliance|commercial configuration owner/i);
     // The customer is ACTIVE, so the restriction cannot be an activation problem. Saying
     // activation was still blocked beside "Staff activation: Complete" was the contradiction.
     expect(next).toMatch(/Staff activation is already complete/i);

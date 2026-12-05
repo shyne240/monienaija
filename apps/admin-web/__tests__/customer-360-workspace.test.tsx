@@ -1324,7 +1324,16 @@ describe('Operating decision — recorded decision vs admission gate', () => {
       'customer.view_transactions',
       'customer.view_wallets',
     ]);
-    mockCustomerReads();
+    // The same restriction the governance card names is also what refuses the gate, so both cards
+    // are answering about one real customer rather than two different mocks.
+    mockReview({
+      customerStatus: 'ACTIVE',
+      financialEligibility: 'NOT_ELIGIBLE',
+      financialEligibilityReason: 'GATE_DENIED',
+      financialEligibilityMessage:
+        'Customer commercial configuration requires review before financial access',
+      restrictions: { active: ['CONFIGURATION_REVIEW'] },
+    });
     restrictionRows = [
       { id: 'r-1', type: 'CONFIGURATION_REVIEW', isActive: true },
       { id: 'r-2', type: 'LIMITED', isActive: true },
@@ -1352,9 +1361,18 @@ describe('Operating decision — recorded decision vs admission gate', () => {
     expect(text).toMatch(/CONFIGURATION_REVIEW restriction/i);
     // ...and the one that does not is not presented as a block.
     expect(text).not.toMatch(/LIMITED/);
-    expect(text).toMatch(
-      /Next action: none here\. This card has no control to lift a restriction/i,
+    // Both Customer 360 cards must give the same answer for the same restriction. This one names
+    // no handoff at all: nothing in the product clears a CONFIGURATION_REVIEW row.
+    expect(text).toMatch(/Next action: none here\./i);
+    expect(text).toMatch(/No supported action lifts a CONFIGURATION_REVIEW restriction today/i);
+    expect(text).not.toMatch(/risk\/compliance|commercial configuration owner/i);
+    // And the review panel below gives the same answer from the same constant, so the two cards
+    // cannot name two different owners of one restriction.
+    const review = await view.findByTestId('b02-financial-activity-next');
+    expect(review.textContent).toMatch(
+      /No supported action lifts a CONFIGURATION_REVIEW restriction today/i,
     );
+    expect(review.textContent).not.toMatch(/risk\/compliance|commercial configuration owner/i);
   });
 
   test('an authorized operator is shown the remedy; an unauthorized one is told it is not theirs', async () => {

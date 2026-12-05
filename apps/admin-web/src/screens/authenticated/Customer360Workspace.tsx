@@ -9,6 +9,7 @@ import { CustomerPersonalInformationPanel } from './CustomerPersonalInformationP
 import { CustomerProofOfAddressPanel } from './CustomerProofOfAddressPanel';
 import { CustomerTier3ReadinessPanel } from './CustomerTier3ReadinessPanel';
 import {
+  CONFIGURATION_REVIEW_NO_REMEDY,
   CustomerRegistrationReviewPanel,
   deriveStaffActivationReadiness,
 } from './CustomerRegistrationReviewPanel';
@@ -1239,7 +1240,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   </p>
                   <p className="cm-muted">
                     {hasFunction('customer.activate')
-                      ? 'Next action: none on this card. Restriction changes are made by risk/compliance, not from this read-only summary.'
+                      ? 'Next action: none on this card. This read-only summary stores no control that changes a restriction.'
                       : 'Next action: none available to you. Lifting a restriction needs the customer.activate permission, which your role does not hold.'}
                   </p>
                 </>
@@ -1276,7 +1277,11 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   <p className="cm-muted">
                     {hasFunction('customer.activate')
                       ? blockingRestrictions.length > 0
-                        ? 'Next action: none here. This card has no control to lift a restriction — that is done by risk/compliance. Recording an eligibility decision is a separate governance act and is not offered from this read-only card.'
+                        ? `Next action: none here. ${
+                            blockingRestrictions.includes('CONFIGURATION_REVIEW')
+                              ? CONFIGURATION_REVIEW_NO_REMEDY
+                              : 'This card has no control to lift a restriction. Recording an eligibility decision is a separate governance act and is not offered from this read-only card.'
+                          }`
                         : 'Next action: nothing is required. Recording an eligibility decision is optional, and this read-only card does not offer it.'
                       : 'Next action: none available to you. Lifting a restriction and recording a decision both need the customer.activate permission, which your role does not hold.'}
                   </p>

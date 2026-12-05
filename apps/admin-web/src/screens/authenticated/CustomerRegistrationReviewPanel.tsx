@@ -354,6 +354,26 @@ export function transactionAccess(review: RegistrationReview): TransactionAccess
 }
 
 /**
+ * The one sentence both Customer 360 cards use for the `CONFIGURATION_REVIEW` handoff.
+ *
+ * The two cards used to name different owners — "risk/compliance" on the governance card and "the
+ * commercial configuration owner" on this one — as if staff had two handoffs to choose from. Neither
+ * was a route anyone could take: nothing in the product clears this restriction, and the governance
+ * card has no control either. Tracing it end to end: the restriction is written by the KYC tier
+ * transition (`applyTierConfigurationReviewRestriction`) when the approved class has no effective
+ * fee or limit rule, or when the tier rule evaluation throws. It is cleared only by re-running that
+ * same KYC tier evaluation with a complete configuration as the actor — and every routed entry to
+ * that service is either the background tier-reassessment worker or a KYC assessment decision,
+ * which cannot be recorded while an approved assessment at the same level still exists. So no
+ * supported operator action lifts it today.
+ *
+ * Said plainly rather than dressed up as a handoff, because inventing one sends staff to a screen
+ * that cannot help them.
+ */
+export const CONFIGURATION_REVIEW_NO_REMEDY =
+  'No supported action lifts a CONFIGURATION_REVIEW restriction today. It is placed by the KYC tier transition when the customer’s approved class has no effective fee or limit rule, and it is cleared only when that tier evaluation is re-run against a complete configuration — which is a tier re-evaluation, not a control on this screen and not something the compliance or commercial screens offer for a single customer. Until that capability exists, this is a platform limitation, not a task for the operator reading this page.';
+
+/**
  * What this operator can actually do about a block, or an explicit statement that the product
  * offers them nothing. The remedy is never invented: the codes below are the ones the readiness
  * projection can put in `financial_policy`/`account_restriction` detail.
@@ -369,12 +389,13 @@ export function blockNextAction(review: RegistrationReview, canGovernActivation:
   // "Staff activation: Complete" was the contradiction this run exists to remove.
   const activationAlreadyDone = review.customerStatus === 'ACTIVE';
   if (restricted.includes('CONFIGURATION_REVIEW')) {
-    return activationAlreadyDone
-      ? 'Next action: none here. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem; this screen has no control to lift the restriction — ask the commercial configuration owner to clear it.'
-      : 'Next action: none here. A CONFIGURATION_REVIEW restriction is set on this customer, and this screen has no control to lift it — ask the commercial configuration owner to clear it. Staff activation cannot complete until it is cleared.';
+    const state = activationAlreadyDone
+      ? 'A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem.'
+      : 'A CONFIGURATION_REVIEW restriction is set on this customer, and staff activation cannot complete until it is cleared.';
+    return `Next action: none here. ${state} ${CONFIGURATION_REVIEW_NO_REMEDY}`;
   }
   if (restricted.includes('BLACKLISTED') || restricted.includes('FROZEN')) {
-    return `Next action: none here. The active ${restricted.join(' and ')} restriction must be lifted by risk/compliance, and this screen has no control to lift it.`;
+    return `Next action: none here. The active ${restricted.join(' and ')} restriction must be lifted by risk/compliance, and this screen has no control to lift it. That team runs risk and fraud decisions; this page cannot hand the case to them.`;
   }
   if (/commercial configuration/.test(detail)) {
     return 'Next action: none here. Commercial configuration must be corrected by the owner of that configuration; this review cannot change it.';
