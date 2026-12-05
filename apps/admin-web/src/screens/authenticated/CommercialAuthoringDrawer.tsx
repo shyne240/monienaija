@@ -126,6 +126,9 @@ export const CommercialAuthoringDrawer: React.FC<{
     (record?.names as FeeNames) ?? {},
   );
   const [targetRefused, setTargetRefused] = useState(false);
+  // Bumped when the catalogue may have moved under the operator (a product refusal, or returning
+  // to editing after one) so the picker reloads instead of offering a product that just died.
+  const [catalogueEpoch, setCatalogueEpoch] = useState(0);
   const [needsClassChoice, setNeedsClassChoice] = useState(false);
   const [unitNotice, setUnitNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -263,6 +266,13 @@ export const CommercialAuthoringDrawer: React.FC<{
           `This ${ruleKind} target is unavailable in your current scope. No proposal was recorded. Go back to editing and choose a target again.`,
         );
         return;
+      }
+      if (reward && mode === 'create') {
+        // The product may have been withdrawn while this proposal was on screen. Reload the
+        // picker and drop the withdrawn selection, so going back cannot silently resubmit it.
+        setCatalogueEpoch((n) => n + 1);
+        setValues((prev) => ({ ...prev, productCode: '' }));
+        setDraftNames((prev) => ({ ...prev, product: null }));
       }
       const text = messageOf(err);
       // Format problems the operator can fix are separated from backend refusals.
@@ -556,8 +566,9 @@ export const CommercialAuthoringDrawer: React.FC<{
               )
                 return (
                   <FeeCatalogueField
-                    key={field.key}
+                    key={reward ? `${field.key}:${catalogueEpoch}` : field.key}
                     field={field.key}
+                    selectableOnly={reward}
                     onSelectName={(name) =>
                       setDraftNames((prev) => ({
                         ...prev,
@@ -572,6 +583,12 @@ export const CommercialAuthoringDrawer: React.FC<{
                     disabled={disabled}
                     value={String(values[field.key] ?? '')}
                     onChange={(v) => {
+                      // A refusal names the product that was submitted; picking another one makes
+                      // that message stale, so it cannot sit above a different selection.
+                      if (field.key === 'productCode') {
+                        setError('');
+                        setValidation('');
+                      }
                       if (
                         field.key === 'institutionId' &&
                         v !== values.institutionId &&

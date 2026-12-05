@@ -30,8 +30,9 @@ function session(scopes: string[]) {
 
 const productPage = {
   data: [
-    { code: 'WALLET_TRANSFER', name: 'Wallet Transfer' },
-    { code: 'CASH_TO_CASH', name: 'Cash to Cash' },
+    { code: 'WALLET_TRANSFER', name: 'Wallet Transfer', status: 'ACTIVE', enabled: true },
+    { code: 'CASH_TO_CASH', name: 'Cash to Cash', status: 'ACTIVE', enabled: true },
+    { code: 'BANK_TO_WALLET', name: 'Bank to Wallet', status: 'DISABLED', enabled: false },
   ],
   page: 1,
   hasNextPage: false,
@@ -66,7 +67,10 @@ describe('reward authoring in operator units', () => {
     expect(screen.getByLabelText(/Percentage \(%\)/)).toBeTruthy();
     expect(screen.getByLabelText(/Maximum per reward \(NGN\)/)).toBeTruthy();
     // A picker with an explicit empty choice — never a prefilled arbitrary code.
-    expect(Array.from(product.options).map((o) => o.textContent)).toContain('Choose a product');
+    const labels = Array.from(product.options).map((o) => o.textContent);
+    expect(labels).toContain('Choose a product');
+    // A product that cannot run today is never offered, so staff cannot author a dead rule.
+    expect(labels).not.toContain('Bank to Wallet');
   });
 
   it('reopens a stored rule with the same percent and amount, and names a missing catalogue product', async () => {
@@ -163,5 +167,73 @@ describe('reward authoring in operator units', () => {
     expect(body.percentageBps).toBe(50);
     expect(body.maximumRewardMinor).toBe('20000');
     expect(body.productCode).toBe('WALLET_TRANSFER');
+  });
+
+  it('names the product the API refused and drops the message once another product is chosen', async () => {
+    (ApiClient.post as jest.Mock).mockRejectedValue({
+      status: 400,
+      message:
+        'Product CASH_TO_CASH is not active, so a reward rule for it could never match a live flow. Choose an active product.',
+    });
+    render(
+      <CommercialAuthoringDrawer
+        domain="rewards"
+        mode="create"
+        onClose={jest.fn()}
+        onRequested={jest.fn()}
+      />,
+    );
+
+    const product = (await screen.findByLabelText(/^Product/)) as HTMLSelectElement;
+    await waitFor(() => expect(product.options.length).toBeGreaterThan(1));
+    fireEvent.change(product, { target: { value: 'CASH_TO_CASH' } });
+    fireEvent.change(document.querySelector('select[name="beneficiaryType"]')!, {
+      target: { value: 'CUSTOMER' },
+    });
+    fireEvent.change(document.querySelector('select[name="rewardType"]')!, {
+      target: { value: 'CASHBACK' },
+    });
+    fireEvent.change(document.querySelector('select[name="calculationModel"]')!, {
+      target: { value: 'PERCENTAGE_MAX' },
+    });
+    fireEvent.change(document.querySelector('select[name="calculationBasis"]')!, {
+      target: { value: 'PRINCIPAL' },
+    });
+    fireEvent.change(document.querySelector('input[name="percentageBps"]')!, {
+      target: { value: '0.5' },
+    });
+    fireEvent.change(document.querySelector('input[name="maximumRewardMinor"]')!, {
+      target: { value: '200.00' },
+    });
+    fireEvent.change(document.querySelector('input[name="effectiveFrom"]')!, {
+      target: { value: '2026-12-01T00:00' },
+    });
+    fireEvent.change(document.querySelector('textarea[name="reason"]')!, {
+      target: { value: 'Synthetic: a product withdrawn between review and submit' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Review reward proposal/i }));
+
+    // The review names the product that is about to be submitted…
+    const readback = await screen.findByTestId('reward-terms');
+    expect(readback.textContent).toContain('Cash to Cash (CASH_TO_CASH)');
+
+    fireEvent.click(screen.getByRole('button', { name: /^Submit for approval$/ }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Product CASH_TO_CASH is not active');
+    expect(alert.textContent).not.toContain('WALLET_TRANSFER');
+
+    // …and the same product is what the payload carried.
+    const sent = (ApiClient.post as jest.Mock).mock.calls[0][1] as Record<string, unknown>;
+    expect(sent.productCode).toBe('CASH_TO_CASH');
+
+    // Back to editing: the stale refusal cannot outlive the selection it named.
+    fireEvent.click(screen.getByRole('button', { name: /Back to editing/i }));
+    const picker = (await screen.findByLabelText(/^Product/)) as HTMLSelectElement;
+    await waitFor(() => expect(picker.options.length).toBeGreaterThan(1));
+    // The refused product is dropped, not left selected and ready to resubmit.
+    expect(picker.value).toBe('');
+    fireEvent.change(picker, { target: { value: 'WALLET_TRANSFER' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/CASH_TO_CASH is not active/)).toBeNull();
   });
 });
