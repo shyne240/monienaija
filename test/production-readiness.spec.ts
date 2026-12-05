@@ -62,7 +62,12 @@ class ReadinessDataSource {
       );
     }
     if (sql.includes('applied_count')) {
-      return Promise.resolve([{ applied_count: '18' }]);
+      // Derived, not hardcoded: the readiness service compares applied vs repository migrations, so
+      // a magic count would silently fail the moment a new migration is added (as Arena 15 did).
+      const applied = repositoryMigrations().filter(
+        (entry) => entry.timestamp <= this.head.timestamp,
+      ).length;
+      return Promise.resolve([{ applied_count: String(applied) }]);
     }
     if (sql.includes('pending_count')) {
       return Promise.resolve([{ pending_count: '0' }]);

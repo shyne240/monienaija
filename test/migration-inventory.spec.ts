@@ -65,7 +65,7 @@ describe('migration inventory', () => {
     expect(timestamps.has('1785753600118')).toBe(true);
   });
 
-  it('ends at the settlement-report reconciliation migration after the Banking identities', () => {
+  it('ends at the reward proposal link migration after the evidence-lifetime migration', () => {
     // The consolidated chain carries both frozen branches: Arena 3D appended 0606-0614 after the
     // banking range, Arena 2C appended 0800-0802 after that, Arena 5 appended 0803–0804 for the
     // dual-lane (customer/agent) A6 financial authorization + external-ops, Arena 1 appended
@@ -74,61 +74,68 @@ describe('migration inventory', () => {
     // Independent candidates extend the tail in timestamp order without renumbering: the Monnify
     // Banking journey (0900) and its governed return refunds (0901), Arena 10's settlement-report
     // reconciliation (0910), Arena 9's governed Monnify Sandbox/Live credential profiles (0920),
-    // and Arena 12's trusted address evidence and approved evidence lifetime (1000). The head is
-    // pinned exactly — a head-only allowance would let a skipped earlier identity pass.
+    // Arena 12's trusted address evidence and approved evidence lifetime (1000), and Arena 15's
+    // reward proposal outcome link (1100). The head is pinned exactly — a head-only allowance would
+    // let a skipped earlier identity pass.
+    // Arena 15 appends the reward proposal outcome link (1100) as the newest identity; everything
+    // below shifts by one but keeps its published order.
     expect(migrations.at(-1)).toMatchObject({
+      timestamp: '1785753601100',
+      name: 'RewardRuleProposalLinks1785753601100',
+    });
+    expect(migrations.at(-2)).toMatchObject({
       timestamp: '1785753601000',
       name: 'KycAddressEvidenceAndLifetime1785753601000',
     });
-    expect(migrations.at(-2)).toMatchObject({
+    expect(migrations.at(-3)).toMatchObject({
       timestamp: '1785753600920',
       name: 'BankingCredentialProfiles1785753600920',
     });
-    expect(migrations.at(-3)).toMatchObject({
+    expect(migrations.at(-4)).toMatchObject({
       timestamp: '1785753600910',
       name: 'SettlementReportReconciliation1785753600910',
     });
-    expect(migrations.at(-4)).toMatchObject({
+    expect(migrations.at(-5)).toMatchObject({
       timestamp: '1785753600901',
       name: 'BankToWalletReturnRefunds1785753600901',
     });
-    expect(migrations.at(-5)).toMatchObject({
+    expect(migrations.at(-6)).toMatchObject({
       timestamp: '1785753600900',
       name: 'BankToWalletMonnifyJourney1785753600900',
     });
-    expect(migrations.at(-6)).toMatchObject({
+    expect(migrations.at(-7)).toMatchObject({
       timestamp: '1785753600813',
       name: 'CreatePlatformFundsBankComparisons1785753600813',
     });
-    expect(migrations.at(-7)).toMatchObject({
+    expect(migrations.at(-8)).toMatchObject({
       timestamp: '1785753600812',
       name: 'CustomerRestrictionConfigurationReview1785753600812',
     });
-    expect(migrations.at(-8)).toMatchObject({
+    expect(migrations.at(-9)).toMatchObject({
       timestamp: '1785753600811',
       name: 'LimitRuleUnlimited1785753600811',
     });
-    expect(migrations.at(-9)).toMatchObject({
+    expect(migrations.at(-10)).toMatchObject({
       timestamp: '1785753600810',
       name: 'CustomerTierDefaultClassMappings1785753600810',
     });
-    expect(migrations.at(-10)).toMatchObject({
+    expect(migrations.at(-11)).toMatchObject({
       timestamp: '1785753600809',
       name: 'AgentApplicationSubmitterAttribution1785753600809',
     });
-    expect(migrations.at(-11)).toMatchObject({
+    expect(migrations.at(-12)).toMatchObject({
       timestamp: '1785753600807',
       name: 'CaptureCustomerFundingScope1785753600807',
     });
-    expect(migrations.at(-12)).toMatchObject({
+    expect(migrations.at(-13)).toMatchObject({
       timestamp: '1785753600806',
       name: 'DurableInboundIdentity1785753600806',
     });
-    expect(migrations.at(-13)).toMatchObject({
+    expect(migrations.at(-14)).toMatchObject({
       timestamp: '1785753600805',
       name: 'CreateCustomerClasses1785753600805',
     });
-    expect(migrations.at(-14)).toMatchObject({
+    expect(migrations.at(-15)).toMatchObject({
       timestamp: '1785753600804',
       name: 'GeneralizeExternalOperationsForAgents1785753600804',
     });
@@ -296,7 +303,7 @@ describe('migration inventory', () => {
       name: 'BankingCredentialProfiles1785753600920',
       file: '1785753600920-BankingCredentialProfiles.ts',
     });
-    expect(migrations.length).toBe(181);
+    expect(migrations.length).toBe(182);
   });
 
   it('orders the adopted Arena 2 evidence migrations before the institutional chain', () => {
