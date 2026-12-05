@@ -214,10 +214,14 @@ shared policy state that the other suites depend on.
 | `test/customer-eligibility.service.spec.ts` | 9 passed |
 | `scripts/arena1-operating-decision-browser-acceptance.cjs` (real Chromium) | 6/6 checks passed |
 
-Re-run for this review on the **combined tree** (`ae1fbb50` merged with integration
-`b19fd37f`, clean automatic merge) with a bundle and API built from that tree, against a reseeded
-disposable database: **6/6**, including new assertions that neither card names a handoff and that
-both carry the same sentence.
+Re-run for this review on the **combined tree** (`9a6a63d5` merged with integration `4451163a`,
+clean automatic merge, tree `f516de47`) — with the API (`nest build`) and the Admin Web bundle built
+from that tree, against the reseeded disposable database: **6/6**, including new assertions that
+neither card names a handoff and that both carry the same sentence.
+
+The captures in `shots/` are unchanged by that final run: comparing every asserted field between the
+two runs, the only difference is the `Evaluated …Z` timestamp, so nothing visible moved and the
+screenshots were not re-shot.
 
 ## 7. Still open
 
