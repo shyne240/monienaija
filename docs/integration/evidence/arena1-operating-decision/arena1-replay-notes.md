@@ -223,6 +223,14 @@ The captures in `shots/` are unchanged by that final run: comparing every assert
 two runs, the only difference is the `Evaluated …Z` timestamp, so nothing visible moved and the
 screenshots were not re-shot.
 
+The integration branch then advanced twice more while CI ran (`4451163a` → `c1274bca`). Both moves
+were reward-proposal and retention work. The combined tree was recomputed at each step — clean
+automatic merge both times, no conflicts — and every Customer 360 surface is byte-identical
+(`Customer360Workspace.tsx`, `CustomerRegistrationReviewPanel.tsx`, `customer-management.css`,
+`customer-registration-review.css`), so the walkthrough result carries over. The combined tree at
+`c1274bca` was re-tested: `tsc --noEmit` clean and **1317 admin-web tests passing** across 124
+suites.
+
 ## 7. Still open
 
 - Draft PR #80 remains **unmerged** by design.
