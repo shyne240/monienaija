@@ -472,6 +472,109 @@ describe('PR27 bank direction parity — preview vs runtime (real PostgreSQL)', 
       ).rejects.toThrow(/exceeds 500000/i);
     });
 
+    // Arena 12 — the preview must explain the ADMISSION decision, not only list rules.
+    it('explains the admission decision for the amount: within, would-refuse, and no amount', async () => {
+      const operator = await provisionRole('SUPER_ADMIN');
+      const customerId = await seedCustomerWithProfile();
+      const profileCode = (seedCustomerWithProfile as unknown as { profileCode?: string })
+        .profileCode!;
+      await seedLimitRule({
+        profileCode,
+        product: WALLET_TO_BANK.productCode,
+        direction: 'OUTGOING',
+        limitValueMinor: '500000',
+      });
+
+      const within = await preview(operator.token, {
+        productCode: WALLET_TO_BANK.productCode,
+        currency: CURRENCY,
+        principalType: 'CUSTOMER',
+        principalId: customerId,
+        direction: 'OUTGOING',
+        amountMinor: '400000',
+      });
+      expect(within.limits.decision.outcome).toBe('WITHIN_LIMIT');
+      expect(within.limits.decision.code ?? null).toBeNull();
+      expect(within.limits.decision.evaluatedDimensions).toContain('DAILY_AMOUNT');
+
+      const breach = await preview(operator.token, {
+        productCode: WALLET_TO_BANK.productCode,
+        currency: CURRENCY,
+        principalType: 'CUSTOMER',
+        principalId: customerId,
+        direction: 'OUTGOING',
+        amountMinor: '900000',
+      });
+      expect(breach.limits.status).toBe('RESOLVED');
+      expect(breach.limits.decision).toMatchObject({
+        outcome: 'WOULD_REFUSE',
+        code: 'LIMIT_DAILY_AMOUNT_EXCEEDED',
+        dimension: 'DAILY_AMOUNT',
+        limitMinor: '500000',
+        observedMinor: '900000',
+      });
+
+      // No amount → never an implied pass.
+      const noAmount = await preview(operator.token, {
+        productCode: WALLET_TO_BANK.productCode,
+        currency: CURRENCY,
+        principalType: 'CUSTOMER',
+        principalId: customerId,
+        direction: 'OUTGOING',
+      });
+      expect(noAmount.limits.decision.outcome).toBe('NOT_EVALUATED');
+      expect(noAmount.limits.decision.code).toBeNull();
+
+      // Read-only: no allowance was reserved by any of the three previews.
+      const counters: Array<{ usages: string; reservations: string }> = await dataSource.query(
+        `SELECT (SELECT count(*) FROM limit_usages)::text AS usages,
+                (SELECT count(*) FROM limit_reservations)::text AS reservations`,
+      );
+      expect(counters[0]).toEqual({ usages: '0', reservations: '0' });
+    });
+
+    it('explains MISSING_PROFILE and MISSING_RULE rather than implying unlimited', async () => {
+      const operator = await provisionRole('SUPER_ADMIN');
+      // No assignment at all.
+      const strangerId = randomUUID();
+      const noProfile = await preview(operator.token, {
+        productCode: WALLET_TO_BANK.productCode,
+        currency: CURRENCY,
+        principalType: 'CUSTOMER',
+        principalId: strangerId,
+        direction: 'OUTGOING',
+        amountMinor: '100000',
+      });
+      expect(noProfile.limits.decision).toMatchObject({
+        outcome: 'MISSING_PROFILE',
+        code: 'LIMIT_PROFILE_MISSING',
+      });
+
+      // An assigned profile, but its only rule covers the INCOMING direction.
+      const customerId = await seedCustomerWithProfile();
+      const profileCode = (seedCustomerWithProfile as unknown as { profileCode?: string })
+        .profileCode!;
+      await seedLimitRule({
+        profileCode,
+        product: WALLET_TO_BANK.productCode,
+        direction: 'INCOMING',
+        limitValueMinor: '500000',
+      });
+      const noRule = await preview(operator.token, {
+        productCode: WALLET_TO_BANK.productCode,
+        currency: CURRENCY,
+        principalType: 'CUSTOMER',
+        principalId: customerId,
+        direction: 'OUTGOING',
+        amountMinor: '100000',
+      });
+      expect(noRule.limits.decision).toMatchObject({
+        outcome: 'MISSING_RULE',
+        code: 'LIMIT_PROFILE_MISSING',
+      });
+      expect(noRule.limits.decision.note).toMatch(/refused/i);
+    });
+
     it('a rule stored under the legacy alias previews and decides IDENTICALLY', async () => {
       const operator = await provisionRole('SUPER_ADMIN');
       const customerId = await seedCustomerWithProfile();
