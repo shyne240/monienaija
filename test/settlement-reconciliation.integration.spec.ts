@@ -1662,7 +1662,9 @@ describe('Settlement Report & Statement Reconciliation (Real PostgreSQL + 11-Rol
     await institutionSummary.waitFor();
     expect((await institutionSummary.innerText()).trim().length).toBeGreaterThan(0);
 
-    await widePage.getByTestId('sr-report-content-textarea').fill(readFileSync(wideFilePath, 'utf8'));
+    await widePage
+      .getByTestId('sr-report-content-textarea')
+      .fill(readFileSync(wideFilePath, 'utf8'));
 
     const importsBeforeWide = await dataSource.query(
       `SELECT COUNT(*)::int AS n FROM settlement_report_imports`,
@@ -1709,7 +1711,6 @@ describe('Settlement Report & Statement Reconciliation (Real PostgreSQL + 11-Rol
     // The last row of a 30-row report — previously cut off after row 20 — is now on screen.
     await wideTable.getByText('MNFY|SR|WIDE|030').waitFor();
 
-
     // (c) Rejected rows beyond the first 12 are reachable too.
     const rejectedWindowCount = widePage.getByTestId('sr-rejected-row-window-count');
     await rejectedWindowCount.waitFor();
@@ -1718,7 +1719,6 @@ describe('Settlement Report & Statement Reconciliation (Real PostgreSQL + 11-Rol
     expect(await widePage.getByTestId('sr-rejected-row-window-count').innerText()).toBe(
       'Showing rows 13–15 of 15.',
     );
-
 
     // (d) Preview wrote nothing: imports, settlement, and ledger state are unchanged.
     expect(

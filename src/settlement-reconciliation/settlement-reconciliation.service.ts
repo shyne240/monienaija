@@ -416,14 +416,28 @@ export class SettlementReconciliationService {
     await this.syncInternalReturnCandidates(this.dataSource, principal, query.institutionId);
 
     const institutionsRows = hasPlatformAuthority
-      ? await this.dataSource.query<Array<{ id: string; code: string; display_name: string | null; legal_name: string | null }>>(
+      ? await this.dataSource.query<
+          Array<{
+            id: string;
+            code: string;
+            display_name: string | null;
+            legal_name: string | null;
+          }>
+        >(
           `SELECT id::text AS id, code, display_name, legal_name
              FROM financial_institutions
             WHERE deleted_at IS NULL
             ORDER BY code ASC`,
         )
       : assignedInstitutionIds.length > 0
-        ? await this.dataSource.query<Array<{ id: string; code: string; display_name: string | null; legal_name: string | null }>>(
+        ? await this.dataSource.query<
+            Array<{
+              id: string;
+              code: string;
+              display_name: string | null;
+              legal_name: string | null;
+            }>
+          >(
             `SELECT id::text AS id, code, display_name, legal_name
                FROM financial_institutions
               WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL
