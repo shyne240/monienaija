@@ -358,27 +358,29 @@ export function transactionAccess(review: RegistrationReview): TransactionAccess
  *
  * The two cards used to name different owners — "risk/compliance" on the governance card and "the
  * commercial configuration owner" on this one — as if staff had two handoffs to choose from. Neither
- * was a route anyone could take: nothing in the product clears this restriction, and the governance
- * card has no control either. Tracing it end to end: the restriction is written by the KYC tier
- * transition (`applyTierConfigurationReviewRestriction`) when the approved class has no effective
- * fee or limit rule, or when the tier rule evaluation throws. It is cleared only by re-running that
- * same KYC tier evaluation with a complete configuration as the actor — and every routed entry to
- * that service is either the background tier-reassessment worker or a KYC assessment decision,
- * which cannot be recorded while an approved assessment at the same level still exists. So no
- * supported operator action lifts it today.
+ * was a route anyone could take: nothing in the product cleared this restriction, and it said so.
  *
- * Said plainly rather than dressed up as a handoff, because inventing one sends staff to a screen
- * that cannot help them.
+ * That is no longer true. ISSUE #85 added Configuration recovery to this same page: it re-runs the
+ * effective-configuration evaluation and clears the restriction — and only that restriction — once
+ * every enabled product has an effective fee rule and all five limits. So the copy now names the
+ * control that exists, on the page the operator is already reading, rather than a team.
+ *
+ * It still never claims the configuration is fixed. Whether it is complete is the server's answer,
+ * read from the recovery card, which says which fee or limit is still missing.
  */
-export const CONFIGURATION_REVIEW_NO_REMEDY =
-  'No supported action lifts a CONFIGURATION_REVIEW restriction today. It is placed by the KYC tier transition when the customer’s approved class has no effective fee or limit rule, and it is cleared only when that tier evaluation is re-run against a complete configuration — which is a tier re-evaluation, not a control on this screen and not something the compliance or commercial screens offer for a single customer. Until that capability exists, this is a platform limitation, not a task for the operator reading this page.';
+export const CONFIGURATION_REVIEW_REMEDY =
+  'Configuration recovery on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force.';
 
 /**
  * What this operator can actually do about a block, or an explicit statement that the product
  * offers them nothing. The remedy is never invented: the codes below are the ones the readiness
  * projection can put in `financial_policy`/`account_restriction` detail.
  */
-export function blockNextAction(review: RegistrationReview, canGovernActivation: boolean): string {
+export function blockNextAction(
+  review: RegistrationReview,
+  canGovernActivation: boolean,
+  canRecoverConfiguration = false,
+): string {
   if (!canGovernActivation) {
     return 'Next action: none available to you. Resolving this needs the customer.activate permission, which your role does not hold — ask an operator who has it.';
   }
@@ -392,7 +394,13 @@ export function blockNextAction(review: RegistrationReview, canGovernActivation:
     const state = activationAlreadyDone
       ? 'A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem.'
       : 'A CONFIGURATION_REVIEW restriction is set on this customer, and staff activation cannot complete until it is cleared.';
-    return `Next action: none here. ${state} ${CONFIGURATION_REVIEW_NO_REMEDY}`;
+    // The remedy is the recovery card on this page, and it exists for everyone to see; only the
+    // operator who holds the write permission can run it. Which of those two is true is stated,
+    // never guessed: the recovery card itself reports what is still missing.
+    if (canRecoverConfiguration) {
+      return `Next action: open Configuration recovery below. If it reports a missing fee or limit, configure it there, then run the recheck. ${state} ${CONFIGURATION_REVIEW_REMEDY}`;
+    }
+    return `Next action: none available to you. ${state} ${CONFIGURATION_REVIEW_REMEDY} Running that recheck needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it.`;
   }
   if (restricted.includes('BLACKLISTED') || restricted.includes('FROZEN')) {
     return `Next action: none here. The active ${restricted.join(' and ')} restriction must be lifted by risk/compliance, and this screen has no control to lift it. That team runs risk and fraud decisions; this page cannot hand the case to them.`;
@@ -419,7 +427,18 @@ export const CustomerRegistrationReviewPanel: React.FC<{
   error?: string | null;
   /** Whether the signed-in operator holds `customer.activate`; gates the remedy wording only. */
   canGovernActivation?: boolean;
-}> = ({ review, loading = false, error = null, canGovernActivation = false }) => {
+  /**
+   * Whether the operator holds `customer.manage_classes` and may run the configuration recheck.
+   * Gates the wording of the CONFIGURATION_REVIEW remedy only, never a write.
+   */
+  canRecoverConfiguration?: boolean;
+}> = ({
+  review,
+  loading = false,
+  error = null,
+  canGovernActivation = false,
+  canRecoverConfiguration = false,
+}) => {
   if (loading) {
     return (
       <article className="cm-card cm-card-wide cm-regreview" aria-busy="true">
@@ -516,7 +535,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
           ) : null}
           {access.outcome !== 'ALLOWED' ? (
             <p className="cm-regreview__answer-next" data-testid="b02-financial-activity-next">
-              {blockNextAction(review, canGovernActivation)}
+              {blockNextAction(review, canGovernActivation, canRecoverConfiguration)}
             </p>
           ) : null}
           {/* Support needs the raw values to act on a ticket; staff reading the screen should not

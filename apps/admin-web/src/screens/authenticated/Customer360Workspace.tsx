@@ -9,12 +9,13 @@ import { CustomerPersonalInformationPanel } from './CustomerPersonalInformationP
 import { CustomerProofOfAddressPanel } from './CustomerProofOfAddressPanel';
 import { CustomerTier3ReadinessPanel } from './CustomerTier3ReadinessPanel';
 import {
-  CONFIGURATION_REVIEW_NO_REMEDY,
+  CONFIGURATION_REVIEW_REMEDY,
   CustomerRegistrationReviewPanel,
   deriveStaffActivationReadiness,
 } from './CustomerRegistrationReviewPanel';
 import type { RegistrationReview } from './CustomerRegistrationReviewPanel';
 import { CustomerClassAssignmentPanel } from '../../components/CustomerClassAssignmentPanel';
+import { CustomerConfigurationRecoveryPanel } from '../../components/CustomerConfigurationRecoveryPanel';
 import { maskWalletIdentifier } from './customer-masking';
 import { WalletStatementPanel } from './WalletStatementPanel';
 import { maskContactValue, maskCustomerReference } from './customer-masking';
@@ -1277,11 +1278,18 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   <p className="cm-muted">
                     {hasFunction('customer.activate')
                       ? blockingRestrictions.length > 0
-                        ? `Next action: none here. ${
-                            blockingRestrictions.includes('CONFIGURATION_REVIEW')
-                              ? CONFIGURATION_REVIEW_NO_REMEDY
-                              : 'This card has no control to lift a restriction. Recording an eligibility decision is a separate governance act and is not offered from this read-only card.'
-                          }`
+                        ? blockingRestrictions.includes('CONFIGURATION_REVIEW')
+                          ? // ISSUE #85: a supported action exists on this page, so this card names
+                            // it instead of calling the block a platform limitation. Which control
+                            // can run it depends on the operator's own permission, and the
+                            // recovery card below reports what is still missing.
+                            `Next action: open Configuration recovery below. ${
+                              hasFunction('customer.manage_classes') &&
+                              !principal?.readOnlyPrincipal
+                                ? 'Run the recheck there once it reports the configuration is complete; it clears only this restriction.'
+                                : 'Running that recheck needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it.'
+                            } ${CONFIGURATION_REVIEW_REMEDY}`
+                          : 'Next action: none here. This card has no control to lift a restriction. Recording an eligibility decision is a separate governance act and is not offered from this read-only card.'
                         : 'Next action: nothing is required. Recording an eligibility decision is optional, and this read-only card does not offer it.'
                       : 'Next action: none available to you. Lifting a restriction and recording a decision both need the customer.activate permission, which your role does not hold.'}
                   </p>
@@ -1296,6 +1304,19 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 // A class switch changes what the registration review must report for the same
                 // customer, so both panels refresh together instead of drifting apart.
                 onClassChanged={() => setOverviewReloadVersion((version) => version + 1)}
+              />
+            )}
+
+            {hasFunction('customer.view') && (
+              <CustomerConfigurationRecoveryPanel
+                customerId={customer.id}
+                // Same authority the write itself requires: `customer.manage_classes`, and never a
+                // read-only principal. The card states the requirement when it is not held rather
+                // than hiding, so an operator can see there IS a supported action, and who can run it.
+                canRecover={hasFunction('customer.manage_classes') && !principal?.readOnlyPrincipal}
+                // Clearing the restriction changes what the readiness review and the operating card
+                // report for this customer, so all three re-read together.
+                onRecovered={() => setOverviewReloadVersion((version) => version + 1)}
               />
             )}
 
@@ -1314,6 +1335,9 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 review={registrationReview}
                 loading={awaitingOverview}
                 canGovernActivation={hasFunction('customer.activate')}
+                canRecoverConfiguration={
+                  hasFunction('customer.manage_classes') && !principal?.readOnlyPrincipal
+                }
                 error={
                   !awaitingOverview && !registrationReview
                     ? 'Registration review is unavailable for this customer.'
