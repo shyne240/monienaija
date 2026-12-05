@@ -12,6 +12,16 @@ export function transferParticipantLimitInput(
     requestHash: string;
     correlationId: string;
     now: Date;
+    /**
+     * Arena 12 — REQUIRE an applicable limit for a customer-initiated outbound transfer.
+     *
+     * Passed by `TransferService` only when `CUSTOMER_OUTBOUND_LIMITS_REQUIRED` is on (outgoing
+     * source leg) and only for a CUSTOMER participant. Agent legs keep their existing
+     * `strictConfiguredRules`, and the recipient's INCOMING leg is deliberately out of scope for
+     * this change: the requirement is on the payer who initiates the payment, not on a customer
+     * who is being paid.
+     */
+    requireApplicableLimit?: boolean;
   },
 ): EnforceInput {
   return {
@@ -34,6 +44,9 @@ export function transferParticipantLimitInput(
     // KYC tier. Customer tier admission retains the established rollout contract.
     strictConfiguredRules: participant.type === 'AGENT',
     requireKycTierPolicy: participant.type === 'CUSTOMER',
+    ...(facts.requireApplicableLimit === true && participant.type === 'CUSTOMER'
+      ? { requireApplicableLimit: true }
+      : {}),
     institutionId: participant.wallet.institutionId,
     serviceClass: null,
   };

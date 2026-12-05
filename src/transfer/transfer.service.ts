@@ -80,6 +80,9 @@ import {
   TransferFailureCode,
   TransferStatus,
 } from './transfer.enums';
+import { ConfigService } from '@nestjs/config';
+
+import type { Environment } from '../config/environment';
 import type {
   CreateTransferCommand,
   TransferFailure,
@@ -151,7 +154,16 @@ export class TransferService {
     @Optional() private readonly transferPricingService?: TransferPricingService,
     @Optional() private readonly transferPinAuthorizationService?: TransferPinAuthorizationService,
     @Optional() private readonly customerClassResolver?: CustomerClassResolverService,
+    // Arena 12 rollout gate: require an applicable limit for a CUSTOMER-INITIATED outbound
+    // transfer. Optional so the manual constructions in existing suites keep compiling; absent or
+    // false = today's behaviour, unchanged.
+    @Optional() private readonly config?: ConfigService<Environment, true>,
   ) {}
+
+  /** Read at admission time so a deployment can enable the rollout without a code change. */
+  private customerOutboundLimitsRequired(): boolean {
+    return this.config?.get('CUSTOMER_OUTBOUND_LIMITS_REQUIRED', { infer: true }) === true;
+  }
 
   /** Verifies PIN for this quote before entering the shared financial transaction. */
   async createConfirmedTransfer(
@@ -715,6 +727,14 @@ export class TransferService {
         // admission for an identifiable recipient. Each reservation is in this transaction.
         if (UUID_PATTERN.test(sourceWallet.customerId)) {
           limitIdempotencyKey = command.idempotencyKey;
+          // Arena 12 — when the rollout gate is on, a customer-initiated OUTBOUND transfer needs
+          // an applicable limit. A customer with no profile, or with a profile that holds no rule
+          // for WALLET_TRANSFER/OUTGOING/NGN, is refused by the engine BEFORE the journal is
+          // posted. That refusal is a 503 (LIMIT_PROFILE_MISSING) and therefore escapes the
+          // business-denial branch below, rolling the whole transaction back: no transfer row, no
+          // journal, no usage, no reservation. The INCOMING (recipient) leg below is untouched —
+          // this change is about the payer who initiates the payment, not about a customer being
+          // paid.
           limitOutcome = await this.limitEnforcementService.enforceWithManager(
             manager,
             transferParticipantLimitInput(sourceParticipant, {
@@ -725,6 +745,7 @@ export class TransferService {
               requestHash: command.requestHash,
               correlationId: `transfer:${transfer.id}`,
               now: new Date(),
+              requireApplicableLimit: this.customerOutboundLimitsRequired(),
             }),
           );
         }
