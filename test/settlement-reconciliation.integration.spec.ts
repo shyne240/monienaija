@@ -1720,6 +1720,23 @@ describe('Settlement Report & Statement Reconciliation (Real PostgreSQL + 11-Rol
       'Showing rows 13–15 of 15.',
     );
 
+    // (e) Unmatched rows beyond the first window are reachable in Transaction Matching too. The
+    // seeded journey already has several unmatched/exception matches; assert the window is honest
+    // and the last row is reachable whatever the count.
+    await widePage.getByRole('button', { name: '2. Transaction Matching' }).click();
+    const txTable = widePage.getByTestId('sr-tx-matches-table');
+    await txTable.waitFor({ timeout: 15000 });
+    const txCount = await txTable.locator('tbody tr').count();
+    const txWindowCount = widePage.getByTestId('sr-tx-row-window-count');
+    await txWindowCount.waitFor();
+    expect(await txWindowCount.innerText()).toMatch(/^Showing (rows 1–\d+ of \d+|all \d+ rows)\.$/);
+    if (txCount > 12) {
+      await widePage.getByTestId('sr-tx-row-window-next').click();
+      expect(await txWindowCount.innerText()).toMatch(/^Showing rows 13–/);
+    }
+    // The match read never claims to be whole when it was capped.
+    expect(await widePage.getByTestId('sr-tx-read-cap').count()).toBe(0);
+
     // (d) Preview wrote nothing: imports, settlement, and ledger state are unchanged.
     expect(
       (await dataSource.query(`SELECT COUNT(*)::int AS n FROM settlement_report_imports`))[0].n,
@@ -1763,5 +1780,50 @@ describe('Settlement Report & Statement Reconciliation (Real PostgreSQL + 11-Rol
       .set('Authorization', `Bearer ${sessions.FINANCE_AUDITOR!.accessToken}`)
       .expect(200);
     expect(await financialSnapshot()).toEqual(financialSnapshotBefore);
+
+    // (f) Unmatched rows beyond the first window. The seeded data holds only a handful of matches, so
+    // commit a deliberately wide report now — after the non-mutation assertions above — to create
+    // enough unmatched provider rows to page past the first 12. This exercises the unchanged import
+    // path only to set up read-side evidence; it is not part of what the preview fix changes.
+    const wideImportRows = Array.from({ length: 30 }, (_, i) => ({
+      transactionReference: `MNFY|UNMATCHED|${String(i + 1).padStart(3, '0')}`,
+      paymentReference: `MNJ-PAY-UNMATCHED-${String(i + 1).padStart(3, '0')}`,
+      settlementReference: 'SET-UNMATCHED-WIDE',
+      amountPaid: 2500.0,
+      fee: 40.0,
+      settlementAmount: 2460.0,
+      currency: 'NGN',
+      paymentStatus: 'PAID',
+      paidOn: new Date(Date.UTC(2026, 10, 27, 9, i, 0)).toISOString(),
+    }));
+    await request(app.getHttpServer())
+      .post(`${BASE}/imports`)
+      .set('Authorization', `Bearer ${sessions.FINANCE_PREPARER!.accessToken}`)
+      .send({
+        institutionId,
+        providerKey: 'MONNIFY',
+        reportType: 'COLLECTIONS',
+        fileName: 'monnify-unmatched-wide.json',
+        content: JSON.stringify({ responseBody: { content: wideImportRows } }),
+      })
+      .expect(201);
+
+    const txPage = await signIn('FINANCE_PREPARER');
+    await txPage.getByTestId('section-finance').click();
+    await txPage.getByTestId('nav-platformFunds').click();
+    await txPage.getByRole('button', { name: 'Provider Settlement Reports & Statements' }).click();
+    await txPage.getByTestId('sr-institution-select').selectOption(institutionId);
+    await txPage.getByRole('button', { name: '2. Transaction Matching' }).click();
+    await txPage.getByTestId('sr-tx-matches-table').waitFor({ timeout: 15000 });
+    const txWindow = txPage.getByTestId('sr-tx-row-window-count');
+    await txWindow.waitFor();
+    const txWindowText = await txWindow.innerText();
+    expect(txWindowText).toMatch(/^Showing (rows 1–\d+ of \d+|all \d+ rows)\.$/);
+    // The wide import guarantees more than one window of matches.
+    expect(txWindowText).toMatch(/of \d+\.$/);
+    await txPage.getByTestId('sr-tx-row-window-next').click();
+    expect(await txWindow.innerText()).toMatch(/^Showing rows 13–/);
+    expect(await txPage.getByTestId('sr-tx-read-cap').count()).toBe(0);
+    await txPage.context().close();
   }, 180000);
 });

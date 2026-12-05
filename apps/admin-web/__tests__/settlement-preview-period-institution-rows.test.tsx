@@ -485,6 +485,78 @@ describe('Settlement report preview — period, institution name, and rows beyon
     );
   });
 
+  it('lets staff reach unmatched rows beyond the first 12', async () => {
+    const matches = Array.from({ length: 30 }, (_, i) => ({
+      id: `match-${i}`,
+      scope: 'INSTITUTION',
+      institutionId: INSTITUTION_ID,
+      institutionCode: 'GF_NAMEONLY',
+      matchStatus: i % 3 === 0 ? 'MATCHED' : 'MISSING_INTERNAL',
+      providerReference: `MNFY|TX|${String(i + 1).padStart(3, '0')}`,
+      createdAt: '2026-11-26T10:00:00.000Z',
+    }));
+
+    (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+      if (path.includes('/settlement-reconciliation/overview')) return Promise.resolve(OVERVIEW);
+      if (path.includes('/settlement-reconciliation/transaction-matches')) {
+        return Promise.resolve({ items: matches, total: 30, limit: 300, truncated: false });
+      }
+      return Promise.resolve({ items: [] });
+    });
+
+    render(<SettlementReportReconciliationPanel initialInstitutionId={INSTITUTION_ID} />);
+    await screen.findByTestId('settlement-report-reconciliation-panel');
+    fireEvent.click(await screen.findByRole('button', { name: '2. Transaction Matching' }));
+
+    const table = await screen.findByTestId('sr-tx-matches-table');
+    expect(screen.getByTestId('sr-tx-row-window-count').textContent).toBe(
+      'Showing rows 1–12 of 30.',
+    );
+    expect(within(table).queryByText('MNFY|TX|030')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('sr-tx-row-window-next'));
+    fireEvent.click(screen.getByTestId('sr-tx-row-window-next'));
+    expect(screen.getByTestId('sr-tx-row-window-count').textContent).toBe(
+      'Showing rows 25–30 of 30.',
+    );
+    // The last unmatched row is reachable, past the old 12-row horizon.
+    expect(within(table).getByText('MNFY|TX|030')).toBeTruthy();
+  });
+
+  it('states the match-read ceiling when the server holds more than it returns', async () => {
+    (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+      if (path.includes('/settlement-reconciliation/overview')) return Promise.resolve(OVERVIEW);
+      if (path.includes('/settlement-reconciliation/transaction-matches')) {
+        return Promise.resolve({
+          items: [
+            {
+              id: 'match-0',
+              scope: 'INSTITUTION',
+              institutionId: INSTITUTION_ID,
+              institutionCode: 'GF_NAMEONLY',
+              matchStatus: 'MISSING_INTERNAL',
+              providerReference: 'MNFY|TX|001',
+              createdAt: '2026-11-26T10:00:00.000Z',
+            },
+          ],
+          total: 512,
+          limit: 300,
+          truncated: true,
+        });
+      }
+      return Promise.resolve({ items: [] });
+    });
+
+    render(<SettlementReportReconciliationPanel initialInstitutionId={INSTITUTION_ID} />);
+    await screen.findByTestId('settlement-report-reconciliation-panel');
+    fireEvent.click(await screen.findByRole('button', { name: '2. Transaction Matching' }));
+
+    const cap = await screen.findByTestId('sr-tx-read-cap');
+    expect(cap.textContent).toMatch(/returns at most 300 matches/);
+    expect(cap.textContent).toMatch(/512 match this\s+filter/);
+    expect(cap.textContent).not.toMatch(/NaN/);
+  });
+
   it('offers only the institutions the server authorized for this principal', async () => {
     await openPanel();
 

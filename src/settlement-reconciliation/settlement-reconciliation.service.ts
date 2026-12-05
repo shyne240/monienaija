@@ -153,6 +153,13 @@ const PREVIEW_SAMPLE_VALID_ROWS_CAP = 200;
 const PREVIEW_REJECTED_ROWS_CAP = 100;
 
 /**
+ * Rows returned by the transaction-match read (matched and unmatched). The read has no pagination
+ * parameters, so this is a hard ceiling; the response reports `total`, `limit` and `truncated` so a
+ * consumer can say what it cannot show instead of presenting a capped list as complete.
+ */
+const MATCH_READ_LIMIT = 300;
+
+/**
  * Derives the coverage period a report actually states, from its own per-row timestamps.
  *
  * Returns `UNAVAILABLE` when no row carries a timestamp. It never substitutes the requested window —
@@ -3545,11 +3552,33 @@ export class SettlementReconciliationService {
          LEFT JOIN financial_institutions fi ON fi.id = m.institution_id
         WHERE ${clauses.join(' AND ')}
         ORDER BY (m.match_status <> 'MATCHED') DESC, m.created_at DESC
-        LIMIT 300`,
+        LIMIT ${MATCH_READ_LIMIT + 1}`,
       params,
     );
 
-    return { items: rows.map((r) => this.mapTransactionMatchRow(r)) };
+    // One row over the limit is enough to know the read was capped. Only then pay for a count, so
+    // the ordinary case stays a single query. Without this the table silently stopped at the limit
+    // and a reviewer had no way to tell that unmatched rows existed beyond it.
+    const truncated = rows.length > MATCH_READ_LIMIT;
+    let total = rows.length;
+    if (truncated) {
+      const counting = await this.dataSource.query<Array<{ n: number }>>(
+        `SELECT COUNT(*)::int AS n
+           FROM settlement_transaction_matches m
+           LEFT JOIN settlement_report_rows r ON r.id = m.report_row_id
+           LEFT JOIN financial_institutions fi ON fi.id = m.institution_id
+          WHERE ${clauses.join(' AND ')}`,
+        params,
+      );
+      total = counting[0]?.n ?? rows.length;
+    }
+
+    return {
+      items: rows.slice(0, MATCH_READ_LIMIT).map((r) => this.mapTransactionMatchRow(r)),
+      total,
+      limit: MATCH_READ_LIMIT,
+      truncated,
+    };
   }
 
   private mapTransactionMatchRow(r: Record<string, unknown>) {

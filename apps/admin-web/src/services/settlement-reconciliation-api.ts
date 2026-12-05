@@ -435,9 +435,15 @@ export const SettlementReconciliationApi = {
       search?: string;
     } = {},
   ) =>
-    ApiClient.get<{ items: SettlementTransactionMatchItem[] }>(
-      `${BASE}/transaction-matches${toQuery(query)}`,
-    ),
+    ApiClient.get<{
+      items: SettlementTransactionMatchItem[];
+      /** Total matches the server holds for this filter, which may exceed `items`. */
+      total?: number;
+      /** The read's hard ceiling; absent on older responses. */
+      limit?: number;
+      /** True when the server holds more matches than this read returns. */
+      truncated?: boolean;
+    }>(`${BASE}/transaction-matches${toQuery(query)}`),
 
   getTransactionMatchDetail: (matchId: string) =>
     ApiClient.get<SettlementTransactionMatchItem>(

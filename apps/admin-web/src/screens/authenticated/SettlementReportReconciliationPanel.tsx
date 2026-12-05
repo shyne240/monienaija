@@ -154,6 +154,11 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
   const [txStatusFilter, setTxStatusFilter] = useState<string>('');
   const [txSearch, setTxSearch] = useState('');
   const [txItems, setTxItems] = useState<SettlementTransactionMatchItem[]>([]);
+  // What the match read returned versus what it holds, so a capped list is never presented as whole.
+  const [txReadCap, setTxReadCap] = useState<{ total: number; limit: number; truncated: boolean } | null>(
+    null,
+  );
+  const [txRowOffset, setTxRowOffset] = useState(0);
   const [selectedTx, setSelectedTx] = useState<SettlementTransactionMatchItem | null>(null);
   const [txDecision, setTxDecision] = useState('CONFIRM_TIMING_DIFFERENCE');
   const [txCandidateId, setTxCandidateId] = useState('');
@@ -220,6 +225,12 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
           search: txSearch.trim() || undefined,
         });
         setTxItems(list.items);
+        setTxRowOffset(0);
+        setTxReadCap(
+          typeof list.total === 'number' && list.total > list.items.length
+            ? { total: list.total, limit: list.limit ?? list.items.length, truncated: true }
+            : null,
+        );
       } else if (subTab === 'settlements') {
         const list = await SettlementReconciliationApi.listSettlementBatches({
           institutionId: effectiveInst,
@@ -351,6 +362,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
     offset: importRowOffset,
     limit: rowLimit,
   });
+  const matchRowsPage = pageRows(txItems, { offset: txRowOffset, limit: rowLimit });
 
   const renderJournalLinks = (ids: string[]) => {
     if (!ids.length) return <span>None recorded</span>;
@@ -1256,6 +1268,22 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
               </div>
             </div>
 
+            {txReadCap ? (
+              <div
+                className="mn-sr__banner mn-sr__banner--warn"
+                data-testid="sr-tx-read-cap"
+                style={{ marginBottom: 8 }}
+              >
+                <strong>Match read limit</strong>
+                <span>
+                  This read returns at most {txReadCap.limit} matches. {txReadCap.total} match this
+                  filter, so {txItems.length} are listed here and{' '}
+                  {txReadCap.total - txItems.length} cannot be shown. Narrow the status filter or
+                  search to reach the rest.
+                </span>
+              </div>
+            ) : null}
+            {renderRowWindowControl(matchRowsPage, setTxRowOffset, 'sr-tx-row-window')}
             {txItems.length === 0 ? (
               <p style={{ fontSize: 13, color: '#64748b' }}>
                 No transaction match records match the current filter.
@@ -1275,7 +1303,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                     </tr>
                   </thead>
                   <tbody>
-                    {txItems.map((m) => (
+                    {matchRowsPage.rows.map((m) => (
                       <tr key={m.id}>
                         <td>
                           <div className="mn-sr__mono">
