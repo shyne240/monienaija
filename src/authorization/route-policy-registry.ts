@@ -1266,6 +1266,41 @@ export class RoutePolicyRegistry {
     // Aggregator self routes (if later authentication is introduced) would be handled here.
     // A18 does not expose aggregator login; foundation only. See AggregatorService docs.
 
+    // Arena 14 — institutional KYC tier-limit policy has its own authorization contract. It is
+    // nested under /institutions, but proposal and checker writes are limit.modify operations, not
+    // institution.manage operations. Keep this before the broader institution branch so the menu's
+    // FINANCE_PREPARER and FINANCE_CONTROLLER paths reach the service's matching function/role/MFA
+    // checks without widening general institution administration.
+    if (
+      /^\/api\/v1\/internal\/institutions\/[^/]+\/kyc-tier-limit-policy(?:\/proposals(?:\/[^/]+\/(?:approve|reject))?|\/proposed-nigeria-mobile-money-defaults)?$/.test(
+        path,
+      )
+    ) {
+      const isRead = lookedUpMethod === 'GET';
+      const isDecision = /\/proposals\/[^/]+\/(?:approve|reject)$/.test(path);
+      const requiredRole = isRead
+        ? undefined
+        : isDecision
+          ? 'FINANCE_CONTROLLER'
+          : 'FINANCE_PREPARER';
+      return {
+        public: false,
+        authenticationMode: 'WORKFORCE_SESSION',
+        resourceType: 'institution-kyc-tier-limit-policy',
+        policy: {
+          resourceType: 'institution-kyc-tier-limit-policy',
+          action: `${method}:${path}`,
+          allowedPrincipalTypes: ['OPERATOR', 'PRIVILEGED'],
+          requiredFunctions: [isRead ? 'limit.view' : 'limit.modify'],
+          ...(requiredRole ? { requiredRoles: [requiredRole] } : {}),
+          ...(isRead ? {} : { minimumAssurance: 'MFA' as const }),
+          customerAccess: 'NONE',
+          agentAccess: 'NONE',
+          aggregatorAccess: 'NONE',
+        },
+      };
+    }
+
     // ARENA 4 Phase 1 — institutional foundation. Registered governed actions
     // INSTITUTION_AGENT_AFFILIATION_CHANGE / FINANCIAL_INSTITUTION_LIFECYCLE_CHANGE are executed
     // through these routes, so the guard binds each write to the same catalogue function the
