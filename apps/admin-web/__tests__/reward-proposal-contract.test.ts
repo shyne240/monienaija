@@ -13,6 +13,7 @@ const ruleId = 'e4a807e5-298a-48af-90f0-a93e51c1a342';
 
 const terms = {
   productCode: 'P2P_TRANSFER',
+  productName: null,
   currency: 'NGN',
   beneficiaryType: 'CUSTOMER',
   rewardType: 'CASHBACK',

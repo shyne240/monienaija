@@ -1,0 +1,105 @@
+import React from 'react';
+
+import {
+  MAXIMUM_LABEL,
+  REWARD_AMOUNT_KEYS,
+  amountText,
+  percentText,
+  productText,
+} from '../screens/authenticated/reward-operator-form';
+
+/**
+ * Arena 15 — the one reward terms read-back.
+ *
+ * The preparer's receipt, the controller's approval card and the saved-rule drawer all render THIS
+ * component from the same stored fields, so the product, the percentage and the per-reward maximum
+ * cannot drift between the three views. Values are the stored integers; formatting is presentation
+ * only and never feeds back into a payload.
+ */
+export const RewardBoundary = () => (
+  <p role="note">
+    <strong>Configuration, not money.</strong> A saved rule defines how a reward would be
+    calculated. Applying it does not earn, accrue, credit or pay anything, and no campaign funding
+    or budget exists yet.
+  </p>
+);
+
+const LABELS: Record<string, string> = {
+  flatRewardMinor: 'Flat reward',
+  minimumRewardMinor: 'Minimum per reward',
+  maximumRewardMinor: MAXIMUM_LABEL,
+};
+
+const humanize = (value: unknown): string | null => {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/_/g, ' ')
+    .replace(/^\w/, (c) => c.toUpperCase());
+};
+
+export function RewardTerms({
+  terms,
+  productName,
+  partial = false,
+}: {
+  terms: Record<string, unknown>;
+  productName?: string | null;
+  partial?: boolean;
+}) {
+  const rows: Array<[string, React.ReactNode]> = [];
+  const product = productText(terms.productCode, productName ?? (terms.productName as string));
+  if (product)
+    rows.push([
+      'Product',
+      product.legacy ? (
+        <>
+          {product.label} <small>(no longer in the product catalogue — kept as recorded)</small>
+        </>
+      ) : (
+        product.label
+      ),
+    ]);
+  const currency = typeof terms.currency === 'string' ? terms.currency.toUpperCase() : null;
+  if (currency) rows.push(['Currency', currency]);
+  const beneficiary = humanize(terms.beneficiaryType);
+  if (beneficiary) rows.push(['Beneficiary', beneficiary]);
+  const rewardType = humanize(terms.rewardType);
+  if (rewardType) rows.push(['Reward type', rewardType]);
+  const model = humanize(terms.calculationModel);
+  if (model) rows.push(['Calculation', model]);
+  const basis = humanize(terms.calculationBasis);
+  if (basis) rows.push(['Calculation basis', basis]);
+  const percent = percentText(terms.percentageBps);
+  if (percent) rows.push(['Percentage', percent]);
+  for (const key of REWARD_AMOUNT_KEYS) {
+    const amount = amountText(terms[key], currency);
+    if (amount) rows.push([LABELS[key]!, amount]);
+  }
+  if (!partial) {
+    const targeting = [
+      typeof terms.customerId === 'string' && terms.customerId ? 'one customer' : null,
+      typeof terms.customerKycLevel === 'string' && terms.customerKycLevel
+        ? `KYC ${terms.customerKycLevel}`
+        : null,
+      typeof terms.campaignCode === 'string' && terms.campaignCode
+        ? `campaign ${terms.campaignCode}`
+        : null,
+      typeof terms.agentId === 'string' && terms.agentId ? 'one agent' : null,
+      typeof terms.agentClassId === 'string' && terms.agentClassId ? 'one agent class' : null,
+    ].filter(Boolean) as string[];
+    rows.push(['Targeting', targeting.length ? targeting.join(' · ') : 'Untargeted (any match)']);
+  }
+  if (rows.length === 0) return null;
+  return (
+    <dl className="reward-terms" data-testid="reward-terms">
+      {rows.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

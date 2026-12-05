@@ -11,6 +11,7 @@ import {
   type CommissionNames,
 } from '../screens/authenticated/commission-operator-form';
 import { CommissionTerms, CommissionBoundary } from './CommissionTerms';
+import { RewardTerms } from './RewardTerms';
 import { RULE_ID } from '../screens/authenticated/commercial-registry-contract';
 
 export interface PrivilegedApprovalItem {
@@ -169,6 +170,9 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
   const [institutionFilter, setInstitutionFilter] = useState<string>('');
   const [offset, setOffset] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // Product names for reward cards. The approval payload carries the code (that is what was
+  // fingerprinted), so the catalogue is read separately to show the same product an operator chose.
+  const [productNames, setProductNames] = useState<Record<string, string>>({});
   const [commentById, setCommentById] = useState<Record<string, string>>({});
 
   const [appliedPage, setAppliedPage] = useState<AppliedFeeItem[]>([]);
@@ -252,6 +256,33 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
     focusCommissionId,
     offset,
   ]);
+
+  useEffect(() => {
+    let active = true;
+    if (!(scopes ?? []).includes('product.view')) return;
+    (async () => {
+      try {
+        const map: Record<string, string> = {};
+        for (let page = 1; ; page++) {
+          const result = await ApiClient.get<{
+            data: Array<{ code?: string; name?: string }>;
+            hasNextPage: boolean;
+          }>(`/internal/products?page=${page}&limit=100`);
+          for (const row of result.data ?? [])
+            if (typeof row.code === 'string' && typeof row.name === 'string')
+              map[row.code] = row.name;
+          if (!result.hasNextPage) break;
+        }
+        if (active) setProductNames(map);
+      } catch {
+        // Names are presentation only; a failure leaves the stored code visible.
+      }
+    })();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     void loadInbox();
@@ -573,6 +604,8 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
             const requestDetails = item.policy?.requestDetails;
             const create = item.actionType === 'FEE_RULE_CREATE';
             const commission = isCommissionAction(item.actionType);
+            const reward =
+              item.actionType === 'REWARD_RULE_CREATE' || item.actionType === 'REWARD_RULE_MODIFY';
             const commissionCreate = item.actionType === 'COMMISSION_RULE_CREATE';
             // Applied-history rows lead to a fresh, authorized detail read; do not prefetch a list of result IDs.
             const historySummary = create && item.status === 'CONSUMED' && !focusId;
@@ -646,7 +679,19 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                 {commission && !requestDetails && (
                   <p>Commission terms are unavailable for review in this session.</p>
                 )}
+                {reward && requestDetails && (
+                  <RewardTerms
+                    terms={requestDetails}
+                    productName={
+                      typeof requestDetails.productCode === 'string'
+                        ? productNames[requestDetails.productCode]
+                        : undefined
+                    }
+                    partial={item.actionType === 'REWARD_RULE_MODIFY'}
+                  />
+                )}
                 {!commission &&
+                  !reward &&
                   !isFeeAction(item.actionType) &&
                   requestDetails &&
                   Object.keys(requestDetails).length > 0 && (

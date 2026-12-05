@@ -21,6 +21,7 @@ import {
 
 import { FeeTerms, feeRef, type FeeNames } from '../../components/FeeTerms';
 import { CommissionTerms, CommissionBoundary } from '../../components/CommissionTerms';
+import { RewardTerms } from '../../components/RewardTerms';
 import { CommissionTargetField } from './CommissionTargetField';
 import {
   commissionDraft,
@@ -36,6 +37,7 @@ import {
 import { FeeClassTargetField } from './FeeClassTargetField';
 import { FeeCatalogueField, isFeeLookup } from './FeeCatalogueField';
 import { feeDraft, feeField, reviewFee } from './fee-operator-form';
+import { reviewReward, rewardDraft, rewardField, rewardWire } from './reward-operator-form';
 import {
   feeWallTimeToInstant,
   instantToFeeWallTime,
@@ -88,8 +90,9 @@ export const CommercialAuthoringDrawer: React.FC<{
 }> = ({ domain, mode, record, onClose, onRequested, onOpenApprovals }) => {
   const contract = AUTHORING_CONTRACTS[domain];
   const commission = domain === 'commissions';
-  const operatorReview = domain === 'fees' || commission;
-  const ruleKind = commission ? 'commission' : 'fee';
+  const reward = domain === 'rewards';
+  const operatorReview = domain === 'fees' || commission || reward;
+  const ruleKind = commission ? 'commission' : reward ? 'reward' : 'fee';
   const principal = useAuthStore((state) => state.principal);
   const [prefill] = useState(() => {
     try {
@@ -201,7 +204,13 @@ export const CommercialAuthoringDrawer: React.FC<{
       if (operatorReview && !review) {
         if (needsClassChoice)
           throw new Error('Choose a customer class or Any for the new institution.');
-        setReview(commission ? reviewCommission(values, record) : reviewFee(values, record));
+        setReview(
+          commission
+            ? reviewCommission(values, record)
+            : reward
+              ? reviewReward(values, record, version)
+              : reviewFee(values, record),
+        );
         return;
       }
       const checked = { ...values };
@@ -209,11 +218,14 @@ export const CommercialAuthoringDrawer: React.FC<{
         for (const f of fields)
           if (f.type === 'number' && typeof checked[f.key] === 'string')
             checked[f.key] = integerInput(checked[f.key] as string);
-      const payload =
-        review ??
-        (mode === 'create'
-          ? buildAuthoringPayload(domain, checked)
-          : buildModifyPayload(domain, checked, version as number));
+      // Rewards are authored in operator units (percent text, currency amounts); the governed
+      // payload always carries the stored contract (basis points, minor-unit strings).
+      const wireValues = reward ? rewardWire(checked) : checked;
+      const payload = review
+        ? review
+        : mode === 'create'
+          ? buildAuthoringPayload(domain, wireValues)
+          : buildModifyPayload(domain, wireValues, version as number);
       const path = authoringPath(domain, mode, record, values);
       const result =
         mode === 'create'
@@ -238,6 +250,9 @@ export const CommercialAuthoringDrawer: React.FC<{
         operatorReview &&
         mode === 'create' &&
         review &&
+        // Fees and commissions refuse a target they cannot resolve. A reward's product is
+        // validated by the API, so its refusal text is the one the operator must read.
+        !reward &&
         err &&
         typeof err === 'object' &&
         'status' in err &&
@@ -337,7 +352,17 @@ export const CommercialAuthoringDrawer: React.FC<{
                 ? 'Proposal recorded. Waiting for an independent Finance Controller. The live rule has not changed.'
                 : 'Check these terms before sending them to an independent reviewer. Nothing has been applied.'}
             </p>
-            {commission ? (
+            {reward ? (
+              // The same read-back the checker and the saved rule show, formatted from the stored
+              // contract (basis points, minor units) rather than from the operator's text.
+              <RewardTerms
+                terms={{ ...record, ...review }}
+                productName={
+                  draftNames.product ??
+                  (typeof record?.productName === 'string' ? record.productName : null)
+                }
+              />
+            ) : commission ? (
               <CommissionTerms terms={{ ...record, ...review }} names={draftNames} />
             ) : (
               <FeeTerms terms={{ ...record, ...review }} names={draftNames} />
@@ -472,7 +497,9 @@ export const CommercialAuthoringDrawer: React.FC<{
                   ? feeField(spec, values)
                   : commission
                     ? commissionField(spec, values)
-                    : spec;
+                    : reward
+                      ? rewardField(spec, values)
+                      : spec;
               if (!field) return null;
               const disabled =
                 blocked ||
@@ -523,7 +550,7 @@ export const CommercialAuthoringDrawer: React.FC<{
                   />
                 );
               if (
-                (domain === 'fees' || (commission && field.key === 'productCode')) &&
+                (domain === 'fees' || ((commission || reward) && field.key === 'productCode')) &&
                 mode === 'create' &&
                 isFeeLookup(field.key)
               )
@@ -569,12 +596,23 @@ export const CommercialAuthoringDrawer: React.FC<{
                         }
                       : commission && field.key === 'productCode' && mode === 'modify'
                         ? { ...field, label: 'Product' }
-                        : field
+                        : reward && field.key === 'productCode' && mode === 'modify'
+                          ? {
+                              ...field,
+                              hint: 'The product is fixed on a saved rule — create a new rule to target a different product.',
+                            }
+                          : field
                   }
                   value={
                     commission && field.key === 'productCode' && mode === 'modify'
                       ? (draftNames.product ?? values.productCode)
-                      : values[field.key]
+                      : reward && field.key === 'productCode' && mode === 'modify'
+                        ? // Reopened rule: name the stored product, and say plainly when the code
+                          // is no longer in the catalogue instead of showing a bare string.
+                          typeof record?.productName === 'string' && record.productName
+                          ? `${record.productName} (${String(values.productCode)})`
+                          : `${String(values.productCode ?? '')} — no longer in the product catalogue`
+                        : values[field.key]
                   }
                   disabled={disabled}
                   suffix={
@@ -598,7 +636,13 @@ export const CommercialAuthoringDrawer: React.FC<{
                       ...(unitChange
                         ? commission
                           ? Object.fromEntries(amountKeys.map((k) => [k, '']))
-                          : { flatFeeMinor: '', minimumFeeMinor: '', maximumFeeMinor: '' }
+                          : reward
+                            ? {
+                                flatRewardMinor: '',
+                                minimumRewardMinor: '',
+                                maximumRewardMinor: '',
+                              }
+                            : { flatFeeMinor: '', minimumFeeMinor: '', maximumFeeMinor: '' }
                         : {}),
                       ...(commission && field.key === 'calculationModel'
                         ? Object.fromEntries(scaledFields.map((k) => [k, '']))
@@ -798,6 +842,9 @@ function seedValues(
 ): Record<string, unknown> {
   if (domain === 'commissions') return commissionDraft(mode === 'modify' ? record : null);
   if (domain === 'fees') return feeDraft(mode === 'modify' ? record : null);
+  // Rewards open in operator units: percent text and currency amounts, converted back exactly on
+  // save. A stored rule therefore re-opens with the same integers it was saved with.
+  if (domain === 'rewards') return rewardDraft(mode === 'modify' ? record : null);
   if (mode === 'create' || !record) return { isActive: true };
   const values: Record<string, unknown> = {};
   for (const field of AUTHORING_FIELDS[domain]) {
