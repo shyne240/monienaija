@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { ApiClient } from '../src/services/api-client';
 import { useAuthStore } from '../src/store/auth-store';
@@ -606,37 +606,328 @@ describe('ARENA 4 institutional console — workspace', () => {
     expect(screen.queryByRole('button', { name: /Request attribution/i })).toBeNull();
   });
 
-  test('kyc tier-limit policy tab submits governed proposals and approves pending proposals', async () => {
-    setPrincipal({
-      scopes: ['institution.view', 'limit.view', 'limit.modify', 'privileged:approve'],
-      roles: ['FINANCE_CONTROLLER'],
-      principalId: 'issuer:checker',
-    });
+  test('KYC tier-limit policy matches the API and separates preparer from checker', async () => {
+    const proposalId = '77777777-7777-4777-8777-777777777777';
+    const proposalCreatedAt = new Date().toISOString();
+    const proposalExpiresAt = new Date(
+      Date.parse(proposalCreatedAt) + 24 * 60 * 60 * 1000,
+    ).toISOString();
+    const tierMappings = (['LEVEL_1', 'LEVEL_2', 'LEVEL_3'] as const).map((tier, index) => ({
+      product: 'WALLET_TRANSFER',
+      currency: 'NGN',
+      serviceClass: null,
+      tier,
+      disposition: 'PROFILE' as const,
+      profileCode: `TIER_${index + 1}_STANDARD`,
+      profileDigest: `digest-${index + 1}`,
+    }));
+    const retainedMapping = {
+      product: 'WALLET_TO_BANK',
+      currency: 'NGN',
+      serviceClass: null,
+      tier: 'LEVEL_1' as const,
+      disposition: 'PROFILE' as const,
+      profileCode: 'BANK_TIER_1_STANDARD',
+      profileDigest: 'digest-bank-tier-1',
+    };
+    const mobileMoneyDefaultsPath =
+      `/internal/institutions/${INSTITUTION_ID}/kyc-tier-limit-policy/` +
+      'proposed-nigeria-mobile-money-defaults';
+    const matchingRuleStart = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const configuredProfiles = [1, 2, 3].map((tier) => ({
+      code: `TIER_${tier}_STANDARD`,
+      name: `Tier ${tier} standard`,
+      kind: 'CUSTOMER',
+      status: 'ACTIVE',
+      enabled: true,
+      configurationStatus: 'CONFIGURED',
+    }));
+    const matchingRules = [
+      {
+        profileCode: 'TIER_1_STANDARD',
+        dailyLimit: '5000000',
+        balanceLimit: '30000000',
+        balanceUnlimited: false,
+      },
+      {
+        profileCode: 'TIER_2_STANDARD',
+        dailyLimit: '20000000',
+        balanceLimit: '50000000',
+        balanceUnlimited: false,
+      },
+      {
+        profileCode: 'TIER_3_STANDARD',
+        dailyLimit: '500000000',
+        balanceLimit: null,
+        balanceUnlimited: true,
+      },
+    ].flatMap(({ profileCode, dailyLimit, balanceLimit, balanceUnlimited }) => [
+      {
+        limitProfileCode: profileCode,
+        product: 'WALLET_TRANSFER',
+        direction: 'OUTGOING',
+        currency: 'NGN',
+        dimension: 'DAILY_AMOUNT',
+        limitValueMinor: dailyLimit,
+        limitValueCount: null,
+        isUnlimited: false,
+        effectiveFrom: matchingRuleStart,
+        effectiveTo: null,
+        isActive: true,
+      },
+      {
+        limitProfileCode: profileCode,
+        product: 'WALLET_TRANSFER',
+        direction: 'INCOMING',
+        currency: 'NGN',
+        dimension: 'WALLET_BALANCE_MAX',
+        limitValueMinor: balanceLimit,
+        limitValueCount: null,
+        isUnlimited: balanceUnlimited,
+        effectiveFrom: matchingRuleStart,
+        effectiveTo: null,
+        isActive: true,
+      },
+    ]);
     mockRoutes({
+      '/internal/limit-profiles?page=1&limit=100&kind=CUSTOMER&status=ACTIVE&enabled=true&configurationStatus=CONFIGURED':
+        {
+          data: configuredProfiles,
+          page: 1,
+          limit: 100,
+          total: configuredProfiles.length,
+          totalPages: 1,
+          hasNextPage: false,
+        },
+      '/internal/limit-profiles?page=1&limit=100&kind=UNIVERSAL&status=ACTIVE&enabled=true&configurationStatus=CONFIGURED': {
+        data: [],
+        page: 1,
+        limit: 100,
+        total: 0,
+        totalPages: 0,
+        hasNextPage: false,
+      },
+      '/internal/limit-rules?page=1&limit=100&product=WALLET_TRANSFER&currency=NGN&isActive=true': {
+        data: matchingRules,
+        page: 1,
+        limit: 100,
+        total: matchingRules.length,
+        totalPages: 1,
+        hasNextPage: false,
+      },
+      [mobileMoneyDefaultsPath]: {
+        institutionId: INSTITUTION_ID,
+        deploymentState: 'SEEDED_PROPOSED',
+        template: {
+          template_code: 'NG_MMO_CBN_2021_TIER_LIMITS_V1_PROPOSED',
+          version: 1,
+          status: 'PROPOSED',
+          jurisdiction: 'NG',
+          currency: 'NGN',
+          created_by: 'nigeria-mmo-proposed-reference-v1',
+          created_at: '2026-12-04T00:00:00.000Z',
+          definition: {
+            templateCode: 'NG_MMO_CBN_2021_TIER_LIMITS_V1_PROPOSED',
+            version: 1,
+            status: 'PROPOSED',
+            jurisdiction: 'NG',
+            currency: 'NGN',
+            source: {
+              circular: {
+                reference: 'BPS/DIR/GEN/CIR/04/007',
+                title: 'CBN 2017 mobile-money circular',
+                url: 'https://www.cbn.gov.ng/Out/2017/BPSD/Review%20of%20Daily%20MM%20Wallet%20Transaction%20&%20BVN%20Requirement%20for%20Mobile%20Money%20Wallet%20Holders.pdf',
+              },
+              reaffirmingGuidelines: {
+                title: 'Framework and Guidelines on Mobile Money Services in Nigeria',
+                section: 'Guidelines section 16.0',
+                url: 'https://www.cbn.gov.ng/Out/2021/CCD/Framework%20and%20Guidelines%20on%20Mobile%20Money%20Services%20in%20Nigeria%20-%20July%202021.pdf',
+              },
+              listingUrl: 'https://www.cbn.gov.ng/Documents/BODcirculars.asp',
+            },
+            scope: {
+              productLicensingConfirmed: false,
+              statement: 'Reference values only; sponsor applicability is unconfirmed.',
+            },
+            tiers: [
+              {
+                tier: 'LEVEL_1',
+                label: 'Tier 1',
+                dailyCumulativeOutflowMinor: '5000000',
+                cumulativeBalanceMinor: '30000000',
+                balanceUnlimited: false,
+              },
+              {
+                tier: 'LEVEL_2',
+                label: 'Tier 2',
+                dailyCumulativeOutflowMinor: '20000000',
+                cumulativeBalanceMinor: '50000000',
+                balanceUnlimited: false,
+              },
+              {
+                tier: 'LEVEL_3',
+                label: 'Tier 3',
+                dailyCumulativeOutflowMinor: '500000000',
+                cumulativeBalanceMinor: null,
+                balanceUnlimited: true,
+              },
+            ],
+            customerWalletDebitRoutes: [
+              {
+                product: 'WALLET_TRANSFER',
+                movement: 'Source customer wallet debit.',
+                codeEvidence: ['src/transfer/transfer.service.ts'],
+                testEvidence: ['test/v1-limit-04-limit-runtime.integration.spec.ts'],
+                proposedTreatment: 'Daily outflow candidate.',
+                decisionRequired: 'Confirm aggregation scope.',
+              },
+              {
+                product: 'WALLET_TO_BANK',
+                movement: 'Customer wallet debit.',
+                codeEvidence: ['src/financial-commitment/financial-commitment.service.ts'],
+                testEvidence: ['test/v1-bank-direction-preview-runtime-parity.integration.spec.ts'],
+                proposedTreatment: 'Daily outflow candidate.',
+                decisionRequired: 'Confirm aggregation scope.',
+                aliases: ['WITHDRAWAL', 'EXTERNAL_BANK_TRANSFER'],
+              },
+              {
+                product: 'WALLET_TO_CASH',
+                movement: 'Customer wallet debit.',
+                codeEvidence: ['src/agent/agent-cash-out.service.ts'],
+                testEvidence: ['test/v1-limit-05-flow-matrix.integration.spec.ts'],
+                proposedTreatment: 'Daily outflow candidate.',
+                decisionRequired: 'Confirm aggregation scope.',
+              },
+            ],
+            customerWalletCreditRoutes: [
+              {
+                product: 'CASH_TO_WALLET',
+                movement: 'Customer wallet credit.',
+                codeEvidence: ['src/agent/agent-cash-in.service.ts'],
+                policyTreatment: 'Balance-ceiling candidate.',
+              },
+            ],
+            openDecisions: ['Confirm a shared wallet-wide daily outflow counter.'],
+            safety: { recordKind: 'Unassignable reference template.' },
+          },
+        },
+      },
       [`/internal/institutions/${INSTITUTION_ID}/kyc-tier-limit-policy/proposals`]: [
         {
-          id: 'prop-1',
-          version: 1,
-          state: 'PENDING',
+          id: proposalId,
+          request_id: '88888888-8888-4888-8888-888888888888',
+          expected_version: 1,
+          definition: {
+            schemaVersion: 1,
+            enabled: true,
+            effectiveFrom: '2026-01-01T00:00:00.000Z',
+            effectiveUntil: null,
+            mappings: tierMappings,
+          },
+          state: 'REQUESTED',
+          maker_id: 'issuer:maker',
+          checker_id: null,
           reason: 'Initial tier mapping',
-          proposedBy: 'issuer:maker',
-          proposedAt: '2026-11-12T10:00:00.000Z',
+          created_at: proposalCreatedAt,
+          expires_at: proposalExpiresAt,
+          decided_at: null,
+        },
+        {
+          id: '99999999-9999-4999-8999-999999999999',
+          request_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          expected_version: 1,
+          definition: {
+            schemaVersion: 1,
+            enabled: true,
+            effectiveFrom: '2026-01-01T00:00:00.000Z',
+            effectiveUntil: null,
+            mappings: tierMappings,
+          },
+          state: 'REQUESTED',
+          maker_id: 'issuer:former-maker',
+          checker_id: null,
+          reason: 'Expired tier mapping',
+          created_at: '2020-01-01T10:00:00.000Z',
+          expires_at: '2020-01-02T10:00:00.000Z',
+          decided_at: null,
         },
       ],
       [`/internal/institutions/${INSTITUTION_ID}/kyc-tier-limit-policy`]: {
         institutionId: INSTITUTION_ID,
-        enforcementEnabled: true,
-        current: null,
-        history: [],
+        currentVersion: 1,
+        enforcementActivationEnabled: false,
+        versions: [
+          {
+            version: 1,
+            definition: {
+              schemaVersion: 1,
+              enabled: true,
+              effectiveFrom: '2026-01-01T00:00:00.000Z',
+              effectiveUntil: null,
+              mappings: [...tierMappings, retainedMapping],
+            },
+            approved_at: '2026-01-01T00:00:00.000Z',
+            maker_id: 'issuer:maker-0',
+            checker_id: 'issuer:checker-0',
+          },
+        ],
+        proposals: [],
       },
     });
     (ApiClient.post as jest.Mock).mockResolvedValue({ state: 'APPROVED' });
 
+    setPrincipal({
+      scopes: ['institution.view', 'limit.view', 'limit.modify'],
+      roles: ['FINANCE_PREPARER'],
+      principalId: 'issuer:maker',
+    });
     render(
       <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
     );
     fireEvent.click(await screen.findByRole('tab', { name: 'KYC tier-limit policy' }));
     expect(await screen.findByText(/Initial tier mapping/)).toBeTruthy();
+    expect(await screen.findByText(/Expired tier mapping/)).toBeTruthy();
+    expect(
+      screen.getByText(/Decision unavailable: proposal is expired or has an invalid expiry\./),
+    ).toBeTruthy();
+    expect(await screen.findByText(/Latest approved version:/)).toBeTruthy();
+    expect(screen.getByText(/Runtime enforcement:/).parentElement?.textContent).toMatch(
+      /Inactive by deployment configuration/,
+    );
+    expect(screen.getByTestId('institution-kyc-limit-lifecycle').textContent).toMatch(
+      /APPROVED — RUNTIME ACTIVATION OFF; NOT ACTIVE/,
+    );
+    expect(
+      (await screen.findByTestId('proposed-mobile-money-template-status')).textContent,
+    ).toMatch(/PROPOSED · v1.*no maker\/checker approval.*cannot govern a transaction/i);
+    expect(
+      await screen.findByText(
+        /This policy form maps existing profiles; it does not convert reference amounts/i,
+      ),
+    ).toBeTruthy();
+    expect((await screen.findByTestId('eligible-tier-limit-profiles')).textContent).toContain(
+      '3 active configured profiles',
+    );
+    expect(screen.getByLabelText('LEVEL_1 limit profile code').tagName).toBe('SELECT');
+    expect((screen.getByLabelText('LEVEL_1 limit profile code') as HTMLSelectElement).value).toBe(
+      'TIER_1_STANDARD',
+    );
+    expect(screen.getAllByText(/OUTGOING DAILY_AMOUNT: ₦50,000.00/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/INCOMING WALLET_BALANCE_MAX: ₦300,000.00/).length).toBeGreaterThan(
+      0,
+    );
+    expect(await screen.findByText('₦50,000.00')).toBeTruthy();
+    expect(await screen.findByText('₦300,000.00')).toBeTruthy();
+    expect(screen.getByText(/Daily-outflow route candidates/).parentElement?.textContent).toMatch(
+      /do not aggregate into one wallet-wide daily counter/i,
+    );
+    expect(
+      screen.getByRole('list', { name: 'Proposed outflow route candidates' }).textContent,
+    ).toMatch(/WALLET_TO_BANK.*WITHDRAWAL, EXTERNAL_BANK_TRANSFER/);
+    expect(document.querySelectorAll('details a')[0]?.getAttribute('href')).toBe(
+      'https://www.cbn.gov.ng/Out/2017/BPSD/Review%20of%20Daily%20MM%20Wallet%20Transaction%20&%20BVN%20Requirement%20for%20Mobile%20Money%20Wallet%20Holders.pdf',
+    );
+    expect(screen.queryByRole('button', { name: 'Approve proposal' })).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Tier policy reason'), {
       target: { value: 'Update institution tier limits' },
@@ -647,16 +938,68 @@ describe('ARENA 4 institutional console — workspace', () => {
       expect(ApiClient.post).toHaveBeenCalledWith(
         `/internal/institutions/${INSTITUTION_ID}/kyc-tier-limit-policy/proposals`,
         expect.objectContaining({
-          expectedVersion: 0,
+          expectedVersion: 1,
           reason: 'Update institution tier limits',
+          definition: expect.objectContaining({
+            schemaVersion: 1,
+            enabled: true,
+            effectiveUntil: null,
+            mappings: expect.arrayContaining([
+              expect.objectContaining({
+                product: 'WALLET_TRANSFER',
+                currency: 'NGN',
+                tier: 'LEVEL_1',
+                profileCode: 'TIER_1_STANDARD',
+              }),
+            ]),
+          }),
+          requestId: expect.stringMatching(
+            /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+          ),
         }),
       ),
     );
+    const proposalPost = (ApiClient.post as jest.Mock).mock.calls.find(
+      ([path]) => path === `/internal/institutions/${INSTITUTION_ID}/kyc-tier-limit-policy/proposals`,
+    );
+    const submittedDefinition = proposalPost?.[1] as
+      | { definition?: { mappings?: Array<Record<string, unknown>> } }
+      | undefined;
+    const submittedMappings = submittedDefinition?.definition?.mappings ?? [];
+    expect(submittedMappings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          product: 'WALLET_TO_BANK',
+          profileCode: 'BANK_TIER_1_STANDARD',
+        }),
+      ]),
+    );
+    expect(submittedMappings.every((mapping) => !('profileDigest' in mapping))).toBe(true);
 
+    await screen.findByText(/Policy proposal submitted\./);
+    await waitFor(() => expect(screen.queryByText('Loading policy proposals…')).toBeNull());
+
+    act(() =>
+      setPrincipal({
+        scopes: ['institution.view', 'limit.view', 'privileged:approve'],
+        roles: ['FINANCE_CONTROLLER'],
+        principalId: 'issuer:checker',
+      }),
+    );
+    expect(screen.queryByRole('button', { name: 'Approve proposal' })).toBeNull();
+
+    act(() =>
+      setPrincipal({
+        scopes: ['institution.view', 'limit.view', 'limit.modify', 'privileged:approve'],
+        roles: ['FINANCE_CONTROLLER'],
+        principalId: 'issuer:checker',
+      }),
+    );
+    expect(screen.getAllByRole('button', { name: 'Approve proposal' })).toHaveLength(1);
     fireEvent.click(await screen.findByRole('button', { name: 'Approve proposal' }));
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith(
-        `/internal/institutions/${INSTITUTION_ID}/kyc-tier-limit-policy/proposals/prop-1/approve`,
+        `/internal/institutions/${INSTITUTION_ID}/kyc-tier-limit-policy/proposals/${proposalId}/approve`,
         {},
       ),
     );

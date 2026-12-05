@@ -178,8 +178,16 @@ async function main() {
         // developer, staging, or production database.
         NODE_ENV: 'test',
         // The isolated financial fixtures provision an approved synthetic tier policy/rule set
-        // and exercise the production fail-closed resolver. This does not change deployment config.
-        KYC_TIER_LIMIT_ENFORCEMENT_ENABLED: 'true',
+        // and exercise the production fail-closed resolver by default. A focused isolated browser
+        // acceptance may explicitly set this false to prove its reference-only path stays inactive.
+        KYC_TIER_LIMIT_ENFORCEMENT_ENABLED:
+          process.env.KYC_TIER_LIMIT_ENFORCEMENT_ENABLED ?? 'true',
+        // Proposed references and Arena 14 profiles are off unless the caller opts in explicitly.
+        // Both seeders independently verify the marker-guarded socket-only disposable cluster.
+        NIGERIA_MMO_PROPOSED_DEFAULTS_SEED_ENABLED:
+          process.env.NIGERIA_MMO_PROPOSED_DEFAULTS_SEED_ENABLED === 'true' ? 'true' : 'false',
+        ARENA14_NIGERIA_MMO_PROFILE_SEED_ENABLED:
+          process.env.ARENA14_NIGERIA_MMO_PROFILE_SEED_ENABLED === 'true' ? 'true' : 'false',
         DB_HOST: socketDirectory,
         DB_PORT: String(port),
         DB_NAME: 'postgres',

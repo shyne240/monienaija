@@ -206,7 +206,8 @@ describe('Stage 10 — recovery migration 0402 and historical upgrade (real Post
         const executed = await db.runMigrations({ transaction: 'all' });
         const applied = executed.map((migration) => String(migration.name));
         expect(applied).toContain('CreateCustomerCredentialRecoveryChallenges1785753600402');
-        expect(applied.at(-7)).toBe('CreatePlatformFundsBankComparisons1785753600813');
+        expect(applied.at(-8)).toBe('CreatePlatformFundsBankComparisons1785753600813');
+        expect(applied.at(-7)).toBe('SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814');
         expect(applied.at(-6)).toBe('BankToWalletMonnifyJourney1785753600900');
         expect(applied.at(-5)).toBe('BankToWalletReturnRefunds1785753600901');
         expect(applied.at(-4)).toBe('SettlementReportReconciliation1785753600910');

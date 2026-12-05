@@ -505,8 +505,9 @@ export class FinancialCommitmentService {
         input.walletId,
         wallet.ledger_account_id,
       );
-      // Class-of-service limits for the declared product. Assignment-aware profiles are
-      // conjunctive; nothing here invents an agent-specific limit.
+      // Class-of-service limits for the declared product. The resolver selects one winning
+      // assignment by precedence; rules in that profile are evaluated together. This call does
+      // not invent an agent-specific limit or union multiple assignment profiles.
       await this.limits.enforceWithManager(manager, {
         principalType: 'AGENT',
         principalId: input.id,
