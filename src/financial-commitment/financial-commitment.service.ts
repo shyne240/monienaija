@@ -11,6 +11,9 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import { ConfigService } from '@nestjs/config';
+
+import type { Environment } from '../config/environment';
 
 import { normalizeCurrency, parsePositiveMinorUnits } from '../common/money';
 import { PasswordHashAlgorithm } from '../customer-authentication/customer-authentication.enums';
@@ -115,7 +118,21 @@ export class FinancialCommitmentService {
     private readonly fees: BankingFeeBindingService,
     private readonly agentAuthorization: AgentTransactionAuthorizationService,
     @Inject(OutboxService) @Optional() private readonly outboxService?: OutboxService,
+    // Arena 12 rollout gate for CUSTOMER-INITIATED outbound transfers. Optional so the manual
+    // constructions in the lifecycle suites keep compiling; absent = today's permissive posture.
+    @Optional() private readonly config?: ConfigService<Environment, true>,
   ) {}
+
+  /**
+   * Arena 12 — is an applicable limit mandatory for a customer-initiated outbound payment?
+   *
+   * Read at admission time rather than captured in the constructor so the flag can be flipped by
+   * deployment configuration without changing any code path, and so a process that never sets it
+   * behaves exactly as it did before this change.
+   */
+  private customerOutboundLimitsRequired(): boolean {
+    return this.config?.get('CUSTOMER_OUTBOUND_LIMITS_REQUIRED', { infer: true }) === true;
+  }
 
   async initiate(input: InitiateFinancialCommitment): Promise<{
     commitment: FinancialCommitmentRecord;
@@ -495,6 +512,14 @@ export class FinancialCommitmentService {
         principalWalletCustomerId: input.id,
         requireConfiguration: true,
         requireKycTierPolicy: true,
+        // Arena 12 — mandatory applicable limit for a customer-initiated Wallet→Bank transfer.
+        // While the rollout gate is off this is absent and the historical advisory contract is
+        // unchanged. When on, a customer with no assigned profile OR no rule for this
+        // product/direction/currency is refused with LIMIT_PROFILE_MISSING (503) from the
+        // enforcement engine before this transaction writes anything: no commitment row, no
+        // ledger journal or line, no limit usage, no reservation. The agent branch below is NOT
+        // affected — it is already strict via `strictConfiguredRules`.
+        ...(this.customerOutboundLimitsRequired() ? { requireApplicableLimit: true } : {}),
         institutionId: wallet.institution_id,
         serviceClass: null,
       });
