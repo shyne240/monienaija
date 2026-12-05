@@ -1824,6 +1824,68 @@ describe('Settlement Report & Statement Reconciliation (Real PostgreSQL + 11-Rol
     await txPage.getByTestId('sr-tx-row-window-next').click();
     expect(await txWindow.innerText()).toMatch(/^Showing rows 13–/);
     expect(await txPage.getByTestId('sr-tx-read-cap').count()).toBe(0);
-    await txPage.context().close();
+
+    // (g) Above the match read's own ceiling. Import enough provider-only collections that the
+    // filtered match set exceeds the 300-row limit, then confirm Finance is told exactly how many
+    // matches exist and how many are available to inspect — rather than being handed a capped list
+    // that looks complete.
+    const bulkRows = Array.from({ length: 320 }, (_, i) => ({
+      transactionReference: `MNFY|BULK|${String(i + 1).padStart(4, '0')}`,
+      paymentReference: `MNJ-PAY-BULK-${String(i + 1).padStart(4, '0')}`,
+      settlementReference: 'SET-BULK-UNMATCHED',
+      amountPaid: 1200.0,
+      fee: 20.0,
+      settlementAmount: 1180.0,
+      currency: 'NGN',
+      paymentStatus: 'PAID',
+      paidOn: new Date(Date.UTC(2026, 10, 28, 9, i % 60, 0)).toISOString(),
+    }));
+    await request(app.getHttpServer())
+      .post(`${BASE}/imports`)
+      .set('Authorization', `Bearer ${sessions.FINANCE_PREPARER!.accessToken}`)
+      .send({
+        institutionId,
+        providerKey: 'MONNIFY',
+        reportType: 'COLLECTIONS',
+        fileName: 'monnify-bulk-unmatched-320.json',
+        content: JSON.stringify({ responseBody: { content: bulkRows } }),
+      })
+      .expect(201);
+
+    // The read itself must report the ceiling and the true total, independent of the browser.
+    const cappedRead = await request(app.getHttpServer())
+      .get(`${BASE}/transaction-matches?institutionId=${institutionId}`)
+      .set('Authorization', `Bearer ${sessions.FINANCE_PREPARER!.accessToken}`)
+      .expect(200);
+    expect(cappedRead.body.limit).toBe(300);
+    expect(cappedRead.body.items.length).toBe(300);
+    expect(cappedRead.body.truncated).toBe(true);
+    expect(cappedRead.body.total).toBeGreaterThan(300);
+
+    const capPage = await signIn('FINANCE_PREPARER');
+    await capPage.getByTestId('section-finance').click();
+    await capPage.getByTestId('nav-platformFunds').click();
+    await capPage.getByRole('button', { name: 'Provider Settlement Reports & Statements' }).click();
+    await capPage.getByTestId('sr-institution-select').selectOption(institutionId);
+    await capPage.getByRole('button', { name: '2. Transaction Matching' }).click();
+    const capBanner = capPage.getByTestId('sr-tx-read-cap');
+    await capBanner.waitFor({ timeout: 20000 });
+
+    const bannerText = await capBanner.innerText();
+    const total = cappedRead.body.total as number;
+    const available = cappedRead.body.items.length as number;
+    const hidden = total - available;
+    // How many exist, and how many are available to inspect — both stated, in numbers.
+    expect(bannerText).toContain(String(total));
+    expect(bannerText).toContain(String(available));
+    expect(bannerText).toContain(String(hidden));
+    expect(bannerText).toMatch(/returns at most 300 matches/i);
+    expect(bannerText).not.toMatch(/NaN|undefined/);
+
+    // The pager still spans only the rows that were actually returned.
+    const capWindow = capPage.getByTestId('sr-tx-row-window-count');
+    await capWindow.waitFor();
+    expect(await capWindow.innerText()).toBe(`Showing rows 1–12 of ${available}.`);
+    await capPage.context().close();
   }, 180000);
 });
