@@ -33,7 +33,13 @@ export interface WorkspaceOverviewResponse {
     hasPlatformAuthority: boolean;
     assignedInstitutionIds: string[];
   };
-  selectableInstitutions: Array<{ id: string; code: string; displayName: string }>;
+  selectableInstitutions: Array<{
+    id: string;
+    code: string;
+    displayName: string;
+    /** Registered legal name; present when the institution has no display name. */
+    legalName?: string | null;
+  }>;
   formatDescriptors: SettlementReportFormatDescriptor[];
   summary: {
     importsCount: number;
@@ -117,6 +123,27 @@ export interface ImportPreviewResponse {
     message: string;
     sanitizedPreview: Record<string, string | null>;
   }>;
+  /**
+   * Coverage the report itself states, from its own row timestamps. Never derived from the requested
+   * window; `UNAVAILABLE` means the report states no period. Optional so a panel that predates this
+   * field still type-checks against an older response.
+   */
+  reportCoverage?: {
+    status: 'SINGLE_INSTANT' | 'RANGE' | 'UNAVAILABLE';
+    start: string | null;
+    end: string | null;
+    observedRowCount: number;
+    reason: string | null;
+  };
+  /** The endpoint's own paging limits, stated so the UI can be explicit about what it cannot show. */
+  previewLimits?: {
+    sampleValidRowsReturned: number;
+    sampleValidRowsEvaluated: number;
+    sampleValidRowsCap: number;
+    rejectedRowsReturned: number;
+    rejectedRowsTotal: number;
+    rejectedRowsCap: number;
+  };
 }
 
 export interface SettlementImportSummary {

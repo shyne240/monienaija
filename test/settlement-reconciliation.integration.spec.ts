@@ -681,6 +681,41 @@ describe('Settlement Report & Statement Reconciliation (Real PostgreSQL + 11-Rol
     expect(JSON.stringify(previewRes.body)).not.toContain('0123456789');
     expect(JSON.stringify(previewRes.body)).not.toContain('8011223344');
 
+    // The report's own coverage comes from its dated rows (09:10:05 → 09:50:00 on 2026-11-26) — NOT
+    // from the requested window (09:00 → 09:55), which is deliberately wider on both ends.
+    expect(previewRes.body.reportCoverage).toMatchObject({
+      status: 'RANGE',
+      start: '2026-11-26T09:10:05.000Z',
+      end: '2026-11-26T09:50:00.000Z',
+      observedRowCount: 5,
+      reason: null,
+    });
+
+    // The endpoint states its own paging limits so the client can say what it cannot show.
+    expect(previewRes.body.previewLimits).toEqual({
+      sampleValidRowsReturned: 5,
+      sampleValidRowsEvaluated: 5,
+      sampleValidRowsCap: 200,
+      rejectedRowsReturned: 0,
+      rejectedRowsTotal: 0,
+      rejectedRowsCap: 100,
+    });
+
+    // The scope selector must be able to name the institution even when no display name was
+    // registered — the fixture registers a legal name only.
+    const overviewForNaming = await request(app.getHttpServer())
+      .get(`${BASE}/overview?institutionId=${institutionId}`)
+      .set('Authorization', `Bearer ${sessions.FINANCE_PREPARER!.accessToken}`)
+      .expect(200);
+    const authorizedInstitution = overviewForNaming.body.selectableInstitutions.find(
+      (i: { id: string }) => i.id === institutionId,
+    );
+    expect(authorizedInstitution).toBeTruthy();
+    expect(authorizedInstitution.code).toMatch(/^GF_/);
+    // displayName is blank here, so legalName is what makes the option readable.
+    expect(authorizedInstitution.displayName).toBe('');
+    expect(authorizedInstitution.legalName).toContain('Governed Institution');
+
     // Prove preview distinguishes Merchant Settlement (985,000) from MonieNaija Fee (5,000) and Customer Wallet Credit (980,000)
     const previewClean = previewRes.body.sampleValidRows.find(
       (r: { providerTransactionReference?: string }) =>
@@ -1573,6 +1608,127 @@ describe('Settlement Report & Statement Reconciliation (Real PostgreSQL + 11-Rol
       .filter({ has: ctrlPage.getByText('MNFY|SR|GHOST|004') })
       .getByText('APPROVED')
       .waitFor();
+
+    // 2b. Coverage period, institution naming, and rows beyond the first window.
+    // A report wider than the display window proves the three fixes together: the period is the
+    // report's own, the selector names the institution, and staff can page to the last row.
+    const wideRows = Array.from({ length: 30 }, (_, i) => ({
+      transactionReference: `MNFY|SR|WIDE|${String(i + 1).padStart(3, '0')}`,
+      paymentReference: `MNJ-PAY-WIDE-${String(i + 1).padStart(3, '0')}`,
+      settlementReference: 'SET-WIDE-PREVIEW-ONLY',
+      amountPaid: 5000.0,
+      fee: 75.0,
+      settlementAmount: 4925.0,
+      currency: 'NGN',
+      paymentStatus: 'PAID',
+      // 09:00 → 09:29 on 2026-11-26, so the coverage range is knowable from the file itself.
+      paidOn: new Date(Date.UTC(2026, 10, 26, 9, i, 0)).toISOString(),
+    }));
+    // 15 rejected rows: a collection with no reference at all cannot be normalised.
+    const rejectedRows = Array.from({ length: 15 }, (_, i) => ({
+      amountPaid: 1000.0 + i,
+      fee: 15.0,
+      settlementAmount: 985.0,
+      currency: 'NGN',
+      paymentStatus: 'PAID',
+      paidOn: '2026-11-26T10:00:00.000Z',
+    }));
+    const wideFilePath = '/tmp/sr-wide-report.json';
+    writeFileSync(
+      wideFilePath,
+      JSON.stringify({ responseBody: { content: [...wideRows, ...rejectedRows] } }),
+    );
+
+    // Preview must not change settlement or ledger state. Captured here and compared after the
+    // preview request, with nothing but the preview call in between.
+    const wideSnapshotBefore = await financialSnapshot();
+
+    const widePage = await signIn('FINANCE_PREPARER');
+    await widePage.getByTestId('section-finance').click();
+    await widePage.getByTestId('nav-platformFunds').click();
+    await widePage
+      .getByRole('button', { name: 'Provider Settlement Reports & Statements' })
+      .click();
+    await widePage.getByTestId('sr-institution-select').selectOption(institutionId);
+
+    // The scope selector names the institution in words, not a bare code and not a dangling dash.
+    const selectedOption = await widePage
+      .getByTestId('sr-institution-select')
+      .locator('option:checked')
+      .textContent();
+    expect(selectedOption ?? '').not.toMatch(/—\s*$/);
+    expect((selectedOption ?? '').trim().length).toBeGreaterThan(0);
+    const institutionSummary = widePage.getByTestId('sr-selected-institution');
+    await institutionSummary.waitFor();
+    expect((await institutionSummary.innerText()).trim().length).toBeGreaterThan(0);
+
+    await widePage.getByTestId('sr-report-content-textarea').fill(readFileSync(wideFilePath, 'utf8'));
+
+    const importsBeforeWide = await dataSource.query(
+      `SELECT COUNT(*)::int AS n FROM settlement_report_imports`,
+    );
+    // Only settlement-domain audit rows are in scope: the preview endpoint does record an
+    // authorization decision (AUTHORIZATION_DECISION/ALLOWED) as it does for every authorized call,
+    // and that is not a settlement mutation.
+    const settlementAuditSince = async (): Promise<number> => {
+      const rows = await dataSource.query<Array<{ n: number }>>(
+        `SELECT COUNT(*)::int AS n FROM audit_events WHERE entity_type LIKE 'SETTLEMENT_%'`,
+      );
+      return rows[0]?.n ?? -1;
+    };
+    const auditBeforeWide = await settlementAuditSince();
+    await widePage.getByTestId('sr-preview-btn').click();
+    const wideTable = widePage.getByTestId('sr-preview-rows-table');
+    await wideTable.waitFor({ timeout: 15000 });
+
+    // (a) Report coverage is shown, from the file, at 09:00 → 09:29 UTC.
+    const coverageCell = widePage.getByTestId('sr-report-coverage-value');
+    await coverageCell.waitFor();
+    const coverageText = await coverageCell.innerText();
+    expect(coverageText).toContain('2026-11-26 09:00 UTC');
+    expect(coverageText).toContain('2026-11-26 09:29 UTC');
+    expect(await widePage.getByTestId('sr-report-coverage-basis').innerText()).toContain(
+      'Derived from 30 dated rows',
+    );
+
+    // (b) The first window shows 12 of 30, and row 30 is reachable.
+    expect(await widePage.getByTestId('sr-preview-row-window-count').innerText()).toBe(
+      'Showing rows 1–12 of 30.',
+    );
+    expect(await wideTable.getByText('MNFY|SR|WIDE|001').count()).toBeGreaterThan(0);
+    expect(await wideTable.getByText('MNFY|SR|WIDE|030').count()).toBe(0);
+
+    await widePage.getByTestId('sr-preview-row-window-next').click();
+    expect(await widePage.getByTestId('sr-preview-row-window-count').innerText()).toBe(
+      'Showing rows 13–24 of 30.',
+    );
+    await widePage.getByTestId('sr-preview-row-window-next').click();
+    expect(await widePage.getByTestId('sr-preview-row-window-count').innerText()).toBe(
+      'Showing rows 25–30 of 30.',
+    );
+    // The last row of a 30-row report — previously cut off after row 20 — is now on screen.
+    await wideTable.getByText('MNFY|SR|WIDE|030').waitFor();
+
+
+    // (c) Rejected rows beyond the first 12 are reachable too.
+    const rejectedWindowCount = widePage.getByTestId('sr-rejected-row-window-count');
+    await rejectedWindowCount.waitFor();
+    expect(await rejectedWindowCount.innerText()).toBe('Showing rows 1–12 of 15.');
+    await widePage.getByTestId('sr-rejected-row-window-next').click();
+    expect(await widePage.getByTestId('sr-rejected-row-window-count').innerText()).toBe(
+      'Showing rows 13–15 of 15.',
+    );
+
+
+    // (d) Preview wrote nothing: imports, settlement, and ledger state are unchanged.
+    expect(
+      (await dataSource.query(`SELECT COUNT(*)::int AS n FROM settlement_report_imports`))[0].n,
+    ).toBe(importsBeforeWide[0].n);
+    // No settlement audit rows were written by the preview.
+    expect(await settlementAuditSince()).toBe(auditBeforeWide);
+    expect(await financialSnapshot()).toEqual(wideSnapshotBefore);
+
+    await widePage.context().close();
 
     // 3. FINANCE_AUDITOR follows Report Row -> #transaction-history/BANK_TO_WALLET/<id> -> Ledger Journal!
     const audPage = await signIn('FINANCE_AUDITOR');
