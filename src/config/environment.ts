@@ -133,6 +133,15 @@ export const environmentSchema = z
     // posture). When enabled, treatment/timing must be explicit — the selected values are
     // evaluated at runtime and any decision requiring an absent treatment fails closed.
     COMMERCIAL_ACCOUNTING_ENABLED: booleanFromEnvironment.default(false),
+    // Arena 12 — mandatory applicable limits for CUSTOMER-INITIATED outbound transfers
+    // (Wallet→Bank and Wallet Transfer). When true, a customer payment is admitted only if an
+    // applicable limit rule resolves; a missing profile OR a profile with no applicable rule is
+    // refused before any financial write. Default false so this release changes NO production
+    // behaviour until the rollout is approved: the alternative (fail-closed by default) would
+    // refuse withdrawals and transfers for every customer whose profile is not yet authored.
+    // Scope is deliberately narrow — inbound credits, agent admission and the agent money-movement
+    // lanes are untouched by this flag, and so is the institution tier-ceiling rollout.
+    CUSTOMER_OUTBOUND_LIMITS_REQUIRED: booleanFromEnvironment.default(false),
     // V1-GO-LIVE-01: these three fields must tolerate the empty-string value that the
     // shipped .env.example documents for the inert (disabled) posture. Without the same
     // empty-string-to-undefined preprocessing used by optionalEnvironmentString/Url/Secret
