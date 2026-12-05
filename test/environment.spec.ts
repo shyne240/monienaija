@@ -26,8 +26,9 @@ describe('validateEnvironment', () => {
       IDEMPOTENCY_RETENTION_SECONDS: 86400,
       OUTBOX_RETRY_DELAY_SECONDS: 60,
       METRICS_RETENTION_SECONDS: 2592000,
-      AUDIT_RETENTION_SECONDS: 31536000,
-      OUTBOX_RETENTION_SECONDS: 2592000,
+      // ARENA 12 — both evidence datasets are floored at seven years, not defaulted below it.
+      AUDIT_RETENTION_SECONDS: 220752000,
+      OUTBOX_RETENTION_SECONDS: 220752000,
       BUILD_TIMESTAMP: 'unknown',
       SHUTDOWN_DRAIN_TIMEOUT_SECONDS: 30,
     });

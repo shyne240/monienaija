@@ -14,7 +14,7 @@ import { RetentionService } from '../src/maturity/retention.service';
 
 class RetentionDataSource {
   query(): Promise<unknown[]> {
-    return Promise.resolve([{ count: '2' }]);
+    return Promise.resolve([{ candidates: '2', held: '0' }]);
   }
 
   transaction<T>(
@@ -27,7 +27,10 @@ class RetentionDataSource {
       throw new Error('Missing transaction callback');
     }
     const manager = {
-      query: () => Promise.resolve({ rowCount: 2 }),
+      // ARENA 12: deletion counts come from `DELETE … RETURNING id`, because the PostgreSQL driver
+      // does not expose a `rowCount` for a plain `query()`.
+      query: (sql: string) =>
+        Promise.resolve(/^\s*DELETE/i.test(sql) ? [{ id: 'a' }, { id: 'b' }] : [{ count: '0' }]),
     };
     return callback(manager as unknown as EntityManager);
   }
@@ -78,10 +81,41 @@ describe('M9 production maturity', () => {
     const preview = await service.preview(new Date('2026-08-03T00:00:00.000Z'));
     expect(preview.dryRun).toBe(true);
     expect(preview.counts.every((count) => count.candidates === 2)).toBe(true);
+    expect(preview.counts.every((count) => count.held === 0)).toBe(true);
+    // ARENA 12: the audit/outbox windows requested above (200s / 400s) are below the seven-year
+    // evidence floor, so the floor is what the report shows and the floor that produced the cutoff.
+    expect(preview.floorSeconds).toBe(220_752_000);
+    const auditPolicy = preview.policies.find((policy) => policy.name === 'audit')!;
+    expect(auditPolicy.retentionSeconds).toBe(220_752_000);
+    expect(auditPolicy.floorApplied).toBe(true);
+    expect(auditPolicy.cutoff).toBe('2019-08-05T00:00:00.000Z');
+    const outboxPolicy = preview.policies.find((policy) => policy.name === 'outbox')!;
+    expect(outboxPolicy.retentionSeconds).toBe(220_752_000);
+    // Operational datasets keep their configured windows and declare no floor.
+    expect(preview.policies.find((policy) => policy.name === 'metrics')).toMatchObject({
+      retentionSeconds: 100,
+      floorSeconds: null,
+      floorApplied: false,
+    });
 
     const execution = await service.execute(new Date('2026-08-03T00:00:00.000Z'));
     expect(execution.dryRun).toBe(false);
     expect(execution.counts).toHaveLength(4);
+    expect(execution.counts.reduce((total, count) => total + count.candidates, 0)).toBe(8);
+    expect(execution.floorSeconds).toBe(220_752_000);
+  });
+
+  it('honours a configured retention longer than the evidence floor', async () => {
+    const config = { get: () => 315_360_000 };
+    const service = new RetentionService(
+      new RetentionDataSource() as unknown as DataSource,
+      config as never,
+    );
+    const preview = await service.preview(new Date('2026-08-03T00:00:00.000Z'));
+    expect(preview.policies.find((policy) => policy.name === 'audit')).toMatchObject({
+      retentionSeconds: 315_360_000,
+      floorApplied: false,
+    });
   });
 
   it('records immutable governance metadata with a configuration fingerprint', async () => {
