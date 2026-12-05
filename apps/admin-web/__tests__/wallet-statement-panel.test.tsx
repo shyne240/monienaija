@@ -24,7 +24,9 @@ const walletId = '22222222-2222-4222-8222-222222222222';
 const preview = {
   walletId,
   customerId,
-  walletLabel: '•••• 2222',
+  customerName: 'Chinedu Adeyemi Okafor',
+  walletNumber: '+2348031234567',
+  walletNumberLabel: '+2348031234567',
   currency: 'NGN',
   walletStatus: 'ACTIVE',
   periodFrom: '2026-11-01',
@@ -47,6 +49,8 @@ const preview = {
       postedAt: '2026-11-03T09:12:00.000Z',
       reference: 'MN20261103001',
       description: 'Cash deposit via agent',
+      transactionType: 'CASH_IN',
+      transactionTypeLabel: 'Cash deposit',
       amountMinor: '250000',
       direction: 'CREDIT' as const,
       runningMinor: '1500000',
@@ -56,6 +60,9 @@ const preview = {
       postedAt: '2026-11-04T10:00:00.000Z',
       reference: 'MN20261104001',
       description: 'Wallet transfer to Ada Obi',
+      // The narration says transfer; nothing recorded it, so the row must say so.
+      transactionType: null,
+      transactionTypeLabel: 'Type not recorded.',
       amountMinor: '70000',
       direction: 'DEBIT' as const,
       runningMinor: '1430000',
@@ -147,11 +154,17 @@ test('the preview shows the statement table with the PDF column order', async ()
   expect(headers).toEqual([
     'Date (Lagos)',
     'Reference',
+    'Type',
     'Description',
     'Debit',
     'Credit',
     'Balance',
   ]);
+  // The type is what the posting recorded; where nothing recorded one, the row says so instead of
+  // reading "transfer" out of the narration above it.
+  expect(screen.getByText('Cash deposit')).toBeTruthy();
+  const notRecorded = screen.getByText('Type not recorded.');
+  expect(notRecorded.getAttribute('data-recorded')).toBe('false');
   expect(screen.getByText('NGN 2,500.00')).toBeTruthy();
   expect(screen.getByText('NGN 700.00')).toBeTruthy();
   // Lagos wall clock, not UTC.
@@ -159,6 +172,56 @@ test('the preview shows the statement table with the PDF column order', async ()
   expect(get).toHaveBeenCalledWith(
     `/internal/customers/${customerId}/wallets/${walletId}/statement?from=2026-11-01&to=2026-11-24`,
   );
+});
+
+test('the preview shows the account holder and the wallet number from the payload, verbatim', async () => {
+  get.mockResolvedValue(preview);
+  render(
+    <WalletStatementPanel
+      customerId={customerId}
+      walletId={walletId}
+      currency="NGN"
+      now={new Date('2026-11-24T12:00:00.000Z')}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Preview statement' }));
+  await screen.findByText(preview.customerName);
+  // The full number, under its own label — never a masked wallet id.
+  expect(screen.getByText('Wallet number')).toBeTruthy();
+  const cells = screen.getByText('Wallet number').closest('div')!;
+  expect(cells.querySelector('dd')!.textContent).toBe('+2348031234567');
+  expect(document.body.textContent).not.toContain('••••');
+});
+
+test('a wallet with no verified number says so, and shows no number at all', async () => {
+  get.mockResolvedValue({
+    ...preview,
+    walletNumber: null,
+    walletNumberLabel: 'Wallet number unavailable.',
+  });
+  render(
+    <WalletStatementPanel
+      customerId={customerId}
+      walletId={walletId}
+      currency="NGN"
+      now={new Date('2026-11-24T12:00:00.000Z')}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Preview statement' }));
+  const unavailable = await screen.findByText('Wallet number unavailable.');
+  expect(unavailable.getAttribute('data-unavailable')).toBe('true');
+  expect(document.body.textContent).not.toContain('••••');
+});
+
+test('a payload that leaves the wallet number out is refused rather than rendered', () => {
+  const { walletNumber: _number, ...withoutNumber } = preview;
+  expect(validateStatementPreview(withoutNumber, walletId, customerId)).toBeNull();
+  const { customerName: _name, ...withoutName } = preview;
+  expect(validateStatementPreview(withoutName, walletId, customerId)).toBeNull();
+  // A number that is not a string and not null is malformed, not "unavailable".
+  expect(
+    validateStatementPreview({ ...preview, walletNumber: 2348031234567 }, walletId, customerId),
+  ).toBeNull();
 });
 
 test('downloading asks for the PDF and hands the server-named file to the browser', async () => {

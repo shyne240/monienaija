@@ -112,11 +112,13 @@ export function formatSignedMoney(minor: string, currency: string): string {
 }
 
 /**
- * Masks a wallet identifier for the document.
+ * Masks a wallet identifier for the **audit trail**.
  *
- * The full wallet id is an internal account identifier that a customer-facing document has no
- * reason to print, so only the last four characters survive. A caller that needs the whole id reads
- * it from the audit trail, which is where it belongs.
+ * The full wallet id is an internal account identifier, so only the last four characters survive.
+ * This is deliberately no longer a document label: a statement identifies its wallet by the number
+ * the customer verified (`wallet-statement-wallet-number.ts`), and a UUID fragment printed next to
+ * an account holder was a masked internal id pretending to be a wallet number. The audit row still
+ * records this, because "which wallet was asked for" is exactly what an audit trail is for.
  */
 export function maskWalletIdentifier(walletId: string): string {
   const compact = String(walletId ?? '').replace(/-/g, '');

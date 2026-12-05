@@ -23,6 +23,10 @@ export interface StatementRow {
   postedAt: string;
   reference: string | null;
   description: string | null;
+  /** Recorded transaction type code, or null when no record establishes one. */
+  transactionType: string | null;
+  /** Exactly what the document prints: the recorded type, or "Type not recorded." */
+  transactionTypeLabel: string;
   amountMinor: string;
   direction: 'DEBIT' | 'CREDIT';
   runningMinor: string | null;
@@ -31,8 +35,16 @@ export interface StatementRow {
 
 export interface StatementPreview {
   walletId: string;
-  walletLabel: string;
   customerId: string;
+  /** Account holder as the document prints it. */
+  customerName: string;
+  /**
+   * The wallet owner's verified number exactly as stored, or `null` when the record has none. The
+   * server resolves it from the wallet, so this screen never decides what a wallet's number is.
+   */
+  walletNumber: string | null;
+  /** The number, or "Wallet number unavailable." — the same string the PDF prints. */
+  walletNumberLabel: string;
   currency: string;
   walletStatus: string;
   periodFrom: string;
@@ -95,7 +107,9 @@ export function validateStatementPreview(
   const preview = value as StatementPreview;
   if (preview.walletId !== walletId || preview.customerId !== customerId) return null;
   if (
-    typeof preview.walletLabel !== 'string' ||
+    typeof preview.customerName !== 'string' ||
+    typeof preview.walletNumberLabel !== 'string' ||
+    (preview.walletNumber !== null && typeof preview.walletNumber !== 'string') ||
     typeof preview.currency !== 'string' ||
     typeof preview.periodFrom !== 'string' ||
     typeof preview.periodTo !== 'string' ||
@@ -118,6 +132,8 @@ export function validateStatementPreview(
       row &&
       typeof row.postedAt === 'string' &&
       typeof row.amountMinor === 'string' &&
+      typeof row.transactionTypeLabel === 'string' &&
+      (row.transactionType === null || typeof row.transactionType === 'string') &&
       (row.direction === 'DEBIT' || row.direction === 'CREDIT') &&
       (row.runningMinor === null || typeof row.runningMinor === 'string'),
   );
@@ -290,6 +306,21 @@ export const WalletStatementPanel: React.FC<{
 
       {preview && (
         <div className="cm-statement__preview-body">
+          {/*
+            Identity first: whose statement this is and the number that belongs to the wallet. Both
+            strings come from the server payload the PDF is rendered from, so the preview cannot show
+            a different number than the document does.
+          */}
+          <dl className="cm-statement__identity">
+            <div>
+              <dt>Account holder</dt>
+              <dd>{preview.customerName}</dd>
+            </div>
+            <div>
+              <dt>Wallet number</dt>
+              <dd data-unavailable={preview.walletNumber === null}>{preview.walletNumberLabel}</dd>
+            </div>
+          </dl>
           <dl className="cm-statement__balances">
             <div>
               <dt>Opening balance</dt>
@@ -333,6 +364,7 @@ export const WalletStatementPanel: React.FC<{
                   <tr>
                     <th scope="col">Date (Lagos)</th>
                     <th scope="col">Reference</th>
+                    <th scope="col">Type</th>
                     <th scope="col">Description</th>
                     <th scope="col" className="cm-statement__amount">
                       Debit
@@ -350,6 +382,10 @@ export const WalletStatementPanel: React.FC<{
                     <tr key={`${row.postedAt}-${row.reference ?? index}-${index}`}>
                       <td>{lagosLabel(row.postedAt)}</td>
                       <td>{row.reference ?? '—'}</td>
+                      {/* The type is what the posting recorded — the preview never infers one. */}
+                      <td data-recorded={row.transactionType !== null}>
+                        {row.transactionTypeLabel}
+                      </td>
                       <td className="cm-statement__description">{row.description ?? '—'}</td>
                       <td className="cm-statement__amount">
                         {row.direction === 'DEBIT' ? formatCell(row.amountMinor, currency) : ''}

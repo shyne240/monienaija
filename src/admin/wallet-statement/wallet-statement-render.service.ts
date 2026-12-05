@@ -32,7 +32,8 @@ export interface GeneratedStatement extends RenderedStatement {
   readonly fileName: string;
   readonly statementId: string;
   readonly rowCount: number;
-  readonly walletLabel: string;
+  /** The wallet owner's verified number as printed, or `null` when the record has none. */
+  readonly walletNumber: string | null;
 }
 
 /**
@@ -90,12 +91,15 @@ export class WalletStatementRenderService {
     try {
       const record = await this.authorize(request);
       const activity = await this.statements.read(record.context, period);
-      const customerName = await this.customerDisplayName(request.customerId);
+      const { customerName, walletNumber } = await this.statementIdentity(
+        request.customerId,
+        record.context.walletId,
+      );
 
       const document: WalletStatementDocument = {
         header: {
           customerName,
-          walletLabel: maskWalletIdentifier(record.context.walletId),
+          walletNumber,
           currency: record.context.currency,
           walletStatus: record.context.status,
           periodFrom: period.from,
@@ -136,7 +140,7 @@ export class WalletStatementRenderService {
         fileName,
         statementId,
         rowCount: activity.rows.length,
-        walletLabel: document.header.walletLabel,
+        walletNumber: document.header.walletNumber,
       };
     } catch (error) {
       await this.record(statementId, actor, {
@@ -190,6 +194,25 @@ export class WalletStatementRenderService {
     await this.assertInstitutionScope(request.principal, context.institutionId);
 
     return { context };
+  }
+
+  /**
+   * The two identity lines a statement carries: whose account it is, and the wallet's own number.
+   *
+   * Both the read-only preview and the PDF call this, so the name and the number cannot differ
+   * between what the operator sees on screen and what the customer receives. The number is resolved
+   * from the wallet id (never from the request body, a narration or the customer record picked by the
+   * caller) through {@link WalletStatementService.loadVerifiedWalletNumber}.
+   */
+  async statementIdentity(
+    customerId: string,
+    walletId: string,
+  ): Promise<{ customerName: string; walletNumber: string | null }> {
+    const [customerName, walletNumber] = await Promise.all([
+      this.customerDisplayName(customerId),
+      this.statements.loadVerifiedWalletNumber(walletId),
+    ]);
+    return { customerName, walletNumber };
   }
 
   /**

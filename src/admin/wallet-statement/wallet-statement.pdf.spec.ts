@@ -1,4 +1,16 @@
-import { REFERENCE_TYPE, renderWalletStatement, STYLE, wrapText } from './wallet-statement.pdf';
+// `pdfkit` is CommonJS: the namespace import is what constructs the document under ts-jest, the
+// same way `wallet-statement.pdf.ts` does it.
+import * as PDFDocument from 'pdfkit';
+
+import {
+  CELL_TEXT_TYPE,
+  DESCRIPTION_TYPE,
+  layoutCellText,
+  layoutDescriptionCell,
+  renderWalletStatement,
+  STYLE,
+  wrapText,
+} from './wallet-statement.pdf';
 import type { WalletStatementDocument, WalletStatementRow } from './wallet-statement.types';
 
 /**
@@ -17,6 +29,8 @@ function row(index: number, overrides: Partial<WalletStatementRow> = {}): Wallet
     postedAt: new Date(Date.UTC(2026, 10, 2, 9, 0, index)).toISOString(),
     reference: `REF-${String(index).padStart(4, '0')}`,
     description: `Wallet transfer ${index}`,
+    transactionType: 'WALLET_TRANSFER',
+    transactionTypeLabel: 'Wallet transfer',
     amountMinor: amount,
     direction: 'CREDIT',
     signedMinor: amount,
@@ -32,7 +46,7 @@ function statement(
   return {
     header: {
       customerName: 'Ada Obi',
-      walletLabel: '•••• 5A6B',
+      walletNumber: '+2348031234567',
       currency: 'NGN',
       walletStatus: 'ACTIVE',
       periodFrom: '2026-11-01',
@@ -93,11 +107,11 @@ describe('Wallet statement PDF structure', () => {
     expect(pageObjects(withoutLogo.pdf)).toBe(1);
   });
 
-  test('document metadata identifies the wallet by its mask, never by its id', async () => {
+  test('document metadata identifies the statement by its account holder, never by an id', async () => {
     const { pdf } = await renderWalletStatement(statement([row(0)]));
     const text = pdf.toString('latin1');
-    // PDFKit writes the title as a UTF-16BE string object (it contains the mask bullets), so the
-    // metadata is located through /Title n 0 R and its UTF-16 payload rather than assumed ASCII.
+    // PDFKit writes the title as a UTF-16BE string object (it contains non-ASCII punctuation), so
+    // the metadata is located through /Title n 0 R and its UTF-16 payload rather than assumed ASCII.
     const titleRef = /\/Title (\d+) 0 R/.exec(text)?.[1];
     expect(titleRef).toBeDefined();
     const titleObject =
@@ -114,10 +128,30 @@ describe('Wallet statement PDF structure', () => {
     // control character in a regular expression, which the shared lint rules reject).
     const decoded = Buffer.from(title).swap16().toString('utf16le').split('\u0000').join('');
     expect(decoded).toContain('MonieNaija wallet statement');
-    expect(decoded).toContain('5A6B');
+    expect(decoded).toContain('Ada Obi');
     // No UUID anywhere in the document's metadata objects.
     const info = text.slice(text.indexOf('/Producer'), text.indexOf('/Producer') + 900);
     expect(info).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+  });
+
+  test('a wallet with no verified number still renders, and is not dressed up as one', async () => {
+    /*
+     * The unavailable case must produce a complete document: a missing phone number is a fact about
+     * the record, not a reason to withhold a statement. What is asserted here is that the renderer
+     * accepts `null` and still emits a valid A4 page; the printed sentence itself is proved against a
+     * real parsed PDF in the acceptance run, where the text can actually be read.
+     */
+    const documented = statement([row(0)]);
+    const { pdf, pageCount } = await renderWalletStatement({
+      ...documented,
+      header: { ...documented.header, walletNumber: null },
+    });
+    expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    expect(pageCount).toBe(1);
+    // A number that is present must not leak into the metadata as an id either: there is none.
+    expect(pdf.toString('latin1')).not.toMatch(
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
+    );
   });
 
   test('renders every balance as unavailable without failing the document', async () => {
@@ -159,9 +193,99 @@ describe('Wallet statement PDF structure', () => {
   });
 
   test('a reference that fits is one line at body size, and the minimum size is honoured', () => {
-    expect(REFERENCE_TYPE.minSize).toBeGreaterThanOrEqual(6);
+    expect(CELL_TEXT_TYPE.minSize).toBeGreaterThanOrEqual(6);
     const measure = (text: string) => text.length * 5;
     expect(wrapText(measure, 'REF-0001', 90)).toEqual(['REF-0001']);
+  });
+
+  test('the "Type not recorded." label is printed whole, never dotted out', () => {
+    // The exact string the document must print when no record establishes a type. Laid out at the
+    // real type-column width (76pt minus its 6pt of padding), it must fit or wrap — never ellipsise.
+    const doc = new PDFDocument({ size: 'A4' });
+    doc.registerFont('body', require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf'));
+    const cell = layoutCellText(doc, 'Type not recorded.', 70);
+    expect(cell.lines.join('')).toBe('Type not recorded.');
+    expect(cell.lines.join('')).not.toContain('…');
+    expect(cell.size).toBeGreaterThanOrEqual(CELL_TEXT_TYPE.minSize);
+    expect(cell.size).toBeLessThanOrEqual(CELL_TEXT_TYPE.maxSize);
+    doc.end();
+  });
+
+  test('a short description stays on one line and is printed in full', () => {
+    const doc = new PDFDocument({ size: 'A4' });
+    doc.registerFont('body', require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf'));
+    const cell = layoutDescriptionCell(doc, 'Transfer to Ada', 79);
+    expect(cell.lines).toEqual(['Transfer to Ada']);
+    expect(cell.size).toBe(8.5);
+    doc.end();
+  });
+
+  test('a description that needs two lines gets two readable lines, not an ellipsis', () => {
+    const doc = new PDFDocument({ size: 'A4' });
+    doc.registerFont('body', require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf'));
+    const text = 'Cash deposit via agent terminal';
+    const cell = layoutDescriptionCell(doc, text, 79);
+    expect(cell.lines.length).toBe(2);
+    // Nothing was cut: the two lines are the whole narration, in order.
+    expect(cell.lines.join(' ')).toBe(text);
+    expect(cell.lines.join(' ')).not.toContain('…');
+    doc.font('body').fontSize(cell.size);
+    for (const line of cell.lines) expect(doc.widthOfString(line)).toBeLessThanOrEqual(79);
+    doc.end();
+  });
+
+  test('a description too long for two lines is cut on the second line, never a third', () => {
+    const doc = new PDFDocument({ size: 'A4' });
+    doc.registerFont('body', require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf'));
+    // 240 characters is the service's own narration limit, so this is the worst real row.
+    const text =
+      'Cash deposit via agent POS terminal at Sabon Gari branch, batch 42, operator shift B, ' +
+      'reconciliation note attached to the settlement file for the morning run and countersigned ' +
+      'by the branch supervisor before close of business';
+    expect(text.length).toBeGreaterThan(120);
+    const cell = layoutDescriptionCell(doc, text, 79);
+    expect(cell.lines.length).toBe(2);
+    expect(cell.lines[0]!.length).toBeGreaterThan(0);
+    expect(cell.lines[1]!.endsWith('…')).toBe(true);
+    // The first line is whole and in order; the second starts where the first stopped.
+    expect(text.startsWith(cell.lines[0]!)).toBe(true);
+    expect(
+      text.slice(cell.lines[0]!.length).trimStart().startsWith(cell.lines[1]!.slice(0, 12)),
+    ).toBe(true);
+    doc.font('body').fontSize(cell.size);
+    for (const line of cell.lines) expect(doc.widthOfString(line)).toBeLessThanOrEqual(79);
+    expect(DESCRIPTION_TYPE.maxLines).toBe(2);
+    doc.end();
+  });
+
+  test('long descriptions make the document taller, not narrower', async () => {
+    const long = Array.from({ length: 40 }, (_unused, index) =>
+      row(index, {
+        description:
+          'Cash deposit via agent POS terminal at Sabon Gari branch, batch 42, operator shift B, ' +
+          'reconciliation note attached to the settlement file for the morning run',
+      }),
+    );
+    const short = Array.from({ length: 40 }, (_unused, index) =>
+      row(index, { description: 'Transfer' }),
+    );
+    const withLong = await renderWalletStatement(statement(long));
+    const withShort = await renderWalletStatement(statement(short));
+    expect(withLong.pageCount).toBeGreaterThan(withShort.pageCount);
+    // Each row is still printed exactly once, however tall it grew.
+    expect(pageObjects(withLong.pdf)).toBe(withLong.pageCount);
+  });
+
+  test('a statement rows carry a type for every row, recorded or explicitly not', async () => {
+    const mixed = [
+      row(0),
+      row(1, { transactionType: 'CASH_IN', transactionTypeLabel: 'Cash deposit' }),
+      row(2, { transactionType: 'REVERSAL', transactionTypeLabel: 'Reversal' }),
+      // A row nothing recorded: the label the service produces for it.
+      row(3, { transactionType: null, transactionTypeLabel: 'Type not recorded.' }),
+    ];
+    const { pageCount } = await renderWalletStatement(statement(mixed));
+    expect(pageCount).toBe(1);
   });
 
   test('an empty period is a complete document, not an error', async () => {

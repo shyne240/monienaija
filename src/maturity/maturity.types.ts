@@ -1,18 +1,36 @@
 export interface RetentionPolicy {
   name: 'metrics' | 'audit' | 'idempotency' | 'outbox';
+  /** The retention actually applied: never shorter than `floorSeconds` where a floor applies. */
   retentionSeconds: number;
   cutoff: string;
+  /**
+   * ARENA 12 — the regulatory minimum that applies to this dataset, in seconds, or `null` for a
+   * purely operational dataset (`metrics`, `idempotency`). Reported so an operator can see that
+   * the configured value was overridden rather than silently corrected.
+   */
+  floorSeconds: number | null;
+  /** True when `retentionSeconds` came from the floor, not from configuration. */
+  floorApplied: boolean;
 }
 
 export interface RetentionCount {
   name: RetentionPolicy['name'];
+  /** Rows past the cutoff that this run is allowed to delete. */
   candidates: number;
+  /**
+   * ARENA 12 — rows past the cutoff that are retained because an unresolved complaint or dispute
+   * refers to them. Reported separately so "nothing was deleted" is never mistaken for "there was
+   * nothing to delete": it distinguishes an empty backlog from a held one.
+   */
+  held: number;
 }
 
 export interface RetentionReport {
   dryRun: boolean;
   policies: RetentionPolicy[];
   counts: RetentionCount[];
+  /** The evidence floor applied to `audit`/`outbox`, in seconds (7 years). */
+  floorSeconds: number;
   executedAt: string;
 }
 

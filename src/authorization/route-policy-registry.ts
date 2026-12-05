@@ -2067,6 +2067,25 @@ export class RoutePolicyRegistry {
       };
     }
 
+    // Arena 15 — reward proposal tracking (read-only). Workforce-only projection over the
+    // approval ledger plus the execution-time outcome link. It grants no decision capability:
+    // approving, rejecting and applying stay on the approvals and reward-rules routes.
+    if (path.startsWith('/api/v1/internal/reward-proposals')) {
+      return {
+        public: false,
+        authenticationMode: 'WORKFORCE_SESSION',
+        resourceType: 'reward-rule-registry',
+        policy: {
+          resourceType: 'reward-rule-registry',
+          action: `${method}:${path}`,
+          allowedPrincipalTypes: ['OPERATOR', 'SERVICE', 'PRIVILEGED'],
+          customerAccess: 'NONE',
+          agentAccess: 'NONE',
+          aggregatorAccess: 'NONE',
+        },
+      };
+    }
+
     // Reward rule registry — workforce configuration surface (V1-REWARD-01). Schema
     // foundation: manages reward rule DEFINITIONS and read-only resolution diagnostics only;
     // no runtime reward crediting or posting exists and zero production rules are seeded.
@@ -2458,6 +2477,63 @@ export class RoutePolicyRegistry {
           action: `${method}:${path}`,
           allowedPrincipalTypes: ['OPERATOR', 'SERVICE', 'PRIVILEGED'],
           requiredFunctions: ['limit.view'],
+          customerAccess: 'NONE',
+          agentAccess: 'NONE',
+          aggregatorAccess: 'NONE',
+        },
+      };
+    }
+
+    // ARENA 12 — retention maintenance.
+    //
+    // PREVIEW is registered explicitly, ahead of the `/internal/` catch-all, because falling
+    // through would authenticate the caller without constraining the capability. It is gated on
+    // `diagnostics.view` — a READ-sensitivity function — because preview computes counts in a
+    // read-only transaction and mutates nothing. That is deliberately narrower than the
+    // settlement-reviewer function an earlier revision borrowed for both routes.
+    //
+    // EXECUTE is registered explicitly too, and admits nobody: its policy declares no permitted
+    // principal types, so `evaluate()` denies every principal that reaches it with
+    // PRINCIPAL_TYPE_DENIED. The controller refuses independently with 503. Two barriers, either
+    // one sufficient. The route is still declared rather than deleted so that it stays 401/403-
+    // shaped for unauthenticated callers instead of becoming a 404, and so that no future
+    // allow-list can silently widen it without editing this block.
+    //
+    // HEAD is intentionally not mapped: `resolve()` normalises HEAD to GET, so
+    // `HEAD /internal/maintenance/execute` resolves to no policy at all and falls to the generic
+    // branch, where Fastify cannot serve it (there is no GET handler on that path) — a pure
+    // restriction, not a widening.
+    if (lookedUpMethod === 'GET' && path === '/api/v1/internal/maintenance/preview') {
+      return {
+        public: false,
+        authenticationMode: 'WORKFORCE_SESSION',
+        auditDeniedWorkforceFunction: true,
+        resourceType: 'internal-maintenance-preview',
+        policy: {
+          resourceType: 'internal-maintenance-preview',
+          action: `${method}:${path}`,
+          allowedPrincipalTypes: ['OPERATOR', 'SERVICE', 'PRIVILEGED'],
+          requiredFunctions: ['diagnostics.view'],
+          customerAccess: 'NONE',
+          agentAccess: 'NONE',
+          aggregatorAccess: 'NONE',
+        },
+      };
+    }
+
+    if (lookedUpMethod === 'POST' && path === '/api/v1/internal/maintenance/execute') {
+      return {
+        public: false,
+        authenticationMode: 'WORKFORCE_SESSION',
+        auditDeniedWorkforceFunction: true,
+        resourceType: 'internal-maintenance-execute',
+        policy: {
+          resourceType: 'internal-maintenance-execute',
+          action: `${method}:${path}`,
+          // Execution is disabled pending an approved retention authority and an approved
+          // archive-and-retrieval process. No principal type is admitted.
+          allowedPrincipalTypes: [],
+          requiredFunctions: [],
           customerAccess: 'NONE',
           agentAccess: 'NONE',
           aggregatorAccess: 'NONE',

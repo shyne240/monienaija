@@ -384,6 +384,53 @@ function configureDisposableWorkforce(): void {
     throw new Error('Arena 14 requires the committed workforce policy in NODE_ENV=test');
 }
 
+async function assertCombinedMigrationTail(source: DataSource): Promise<void> {
+  const ledger = await source.query<Array<{ timestamp: string; name: string }>>(
+    `SELECT timestamp::text AS timestamp, name
+       FROM typeorm_migrations
+      ORDER BY timestamp ASC, name ASC`,
+  );
+  expect(ledger).toHaveLength(183);
+  expect(ledger.slice(-8)).toEqual([
+    {
+      timestamp: '1785753600813',
+      name: 'CreatePlatformFundsBankComparisons1785753600813',
+    },
+    {
+      timestamp: '1785753600814',
+      name: 'SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814',
+    },
+    {
+      timestamp: '1785753600900',
+      name: 'BankToWalletMonnifyJourney1785753600900',
+    },
+    {
+      timestamp: '1785753600901',
+      name: 'BankToWalletReturnRefunds1785753600901',
+    },
+    {
+      timestamp: '1785753600910',
+      name: 'SettlementReportReconciliation1785753600910',
+    },
+    {
+      timestamp: '1785753600920',
+      name: 'BankingCredentialProfiles1785753600920',
+    },
+    {
+      timestamp: '1785753601000',
+      name: 'KycAddressEvidenceAndLifetime1785753601000',
+    },
+    {
+      timestamp: '1785753601100',
+      name: 'RewardRuleProposalLinks1785753601100',
+    },
+  ]);
+  const rewardTable = await source.query<Array<{ table_name: string | null }>>(
+    `SELECT to_regclass('public.reward_rule_proposal_links')::text AS table_name`,
+  );
+  expect(rewardTable).toEqual([{ table_name: 'reward_rule_proposal_links' }]);
+}
+
 async function startTestDeployment(seedProfiles: boolean): Promise<void> {
   if (!adminDb.isInitialized) {
     await adminDb.initialize();
@@ -399,6 +446,7 @@ async function startTestDeployment(seedProfiles: boolean): Promise<void> {
   dataSource = applicationDataSource;
   await assertIsolatedKycCluster(applicationDataSource, cluster);
   await applicationDataSource.runMigrations({ transaction: 'all' });
+  await assertCombinedMigrationTail(applicationDataSource);
 
   const templateRows = await applicationDataSource.query<
     Array<{ template_code: string; status: string }>
