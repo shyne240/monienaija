@@ -119,10 +119,13 @@ export interface PreviewLimitRule {
 /**
  * Arena 12 — the admission decision the preview reaches for a supplied amount.
  *
- * The backend reaches it with `src/limit-catalog/outbound-limit-decision.ts`, the SAME module
- * admission uses, so this panel can never show a threshold the engine would not apply. `code` is
- * the engine's own failure code; for `MISSING_PROFILE` / `MISSING_RULE` it is
- * `LIMIT_PROFILE_MISSING` in both cases and the `outcome` is what tells the two apart.
+ * The backend reaches it with its own read-only projection,
+ * `src/limit-catalog/outbound-limit-decision.ts`. Admission does not call that module — it evaluates
+ * the same selected rules in `LimitEnforcementService` — so this panel shows what the preview
+ * computed and the preview-versus-admission tests are what keep the two in agreement. For
+ * `MISSING_PROFILE` / `MISSING_RULE`, `requirementActive` says whether the configuration requirement
+ * for customer-initiated outbound payments is on: `code` is the refusal reason only when it is on,
+ * and the `outcome` is what tells the two missing states apart.
  */
 export type PreviewLimitDecision =
   | {
@@ -142,8 +145,16 @@ export type PreviewLimitDecision =
       note: string;
     }
   | {
-      outcome: 'MISSING_PROFILE' | 'MISSING_RULE' | 'NOT_EVALUATED';
+      outcome: 'MISSING_PROFILE' | 'MISSING_RULE';
+      /** The refusal reason when the requirement is active; null when it is not. */
       code: string | null;
+      /** `CUSTOMER_OUTBOUND_LIMITS_REQUIRED` as the backend instance is running it. */
+      requirementActive: boolean;
+      note: string;
+    }
+  | {
+      outcome: 'NOT_EVALUATED';
+      code: null;
       note: string;
     };
 
@@ -161,9 +172,9 @@ export interface PreviewLimitSection {
   /** True when the caller's institution implies tier enforcement but the backend reports it off. */
   tierEnforcementInactive: boolean;
   /**
-   * Arena 12 — would THIS amount be admitted? Always present on a visible limits section
-   * (`RESTRICTED` sections carry no body at all). A missing amount yields `NOT_EVALUATED`, never an
-   * implied pass.
+   * Arena 12 — would THIS amount be admitted? Present on every limits section the backend composes.
+   * A withheld (`RESTRICTED`) projection carries no body at all, so a client checks `status` before
+   * reading it. A missing amount yields `NOT_EVALUATED`, never an implied pass.
    */
   decision: PreviewLimitDecision;
 }

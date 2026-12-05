@@ -9,26 +9,26 @@ import { getWindowForDimension } from './limit-window.util';
  * WHY THIS EXISTS
  *   The Admin Web effective-configuration preview must not merely list the rules that would apply;
  *   it must answer the question an operator actually asks: *would this payment be refused, and why?*
- *   If the preview re-derived that answer it would become a second limits engine and could disagree
- *   with admission — the exact failure the mismatch report recorded (a preview that says `MISSING`
- *   while the lane admits, or `RESOLVED` for an amount that will be refused).
+ *   That answer has to be computed somewhere, and it has to be computed without reserving anything.
  *
- *   So the decision is expressed once here and called by BOTH:
- *     - `LimitEnforcementService.enforceWithManager` (admission: throws before any write), and
- *     - `EffectiveConfigurationPreviewService` (explanation: reports, never writes).
+ * WHO CALLS IT
+ *   `EffectiveConfigurationPreviewService` only. Admission does NOT call this module:
+ *   `LimitEnforcementService.enforceWithManager` evaluates the same selected rules in its own loop,
+ *   because it locks and increments usage in the same statement pair. The two evaluators are kept in
+ *   agreement by the preview-versus-admission tests (Wallet→Bank and Wallet Transfer, in both switch
+ *   states) — not by sharing one evaluator.
  *
  * WHAT IT IS
  *   A pure arithmetic projection over rows the caller has already selected with the shared
  *   applicability helper (`limit-rule-applicability.ts`) — no selection, no ordering, no SQL above
- *   what the caller passes in for `observeWindowed`. Thresholds are exactly the ones admission
- *   applies: `amount > limit` for per-transaction ceilings, `used + reserved + amount > limit` for a
- *   windowed ceiling, `used + reserved + 1 > count` for a windowed count.
+ *   what the caller passes in for `observeWindowed`. The thresholds mirror the ones admission
+ *   applies — `amount > limit` for per-transaction ceilings, `used + reserved + amount > limit` for a
+ *   windowed ceiling, `used + reserved + 1 > count` for a windowed count — and the parity tests
+ *   assert that the two agree.
  *
  * WHAT IT IS NOT
- *   It reserves nothing, posts nothing and never writes. `observeWindowed` is how a caller supplies
- *   the already-committed `used`/`reserved` counters (the preview reads them inside its READ ONLY
- *   transaction; admission passes its own locked rows, which is why admission does not use this for
- *   the windowed branch — it locks and increments in the same statement pair it always used).
+ *   It reserves nothing, posts nothing and never writes. `observeWindowed` is how the preview
+ *   supplies the already-committed `used`/`reserved` counters inside its READ ONLY transaction.
  */
 
 /** The subset of a selected `limit_rules` row this decision reads. */
@@ -97,9 +97,10 @@ export function isDecidableOutboundDimension(dimension: string): boolean {
  * Decide a customer-initiated OUTBOUND payment against already-selected rules.
  *
  * Callers that REQUIRE an applicable limit pass a non-empty `rules` array; a caller with an empty
- * array is told `MISSING_RULE` rather than being silently admitted — that is the whole point of the
- * Arena 12 change. (Admission converts this into the existing `LIMIT_PROFILE_MISSING` refusal before
- * any write, exactly as it does when no profile resolves at all.)
+ * array is told `MISSING_RULE` rather than being silently admitted. This projection explains; it
+ * does not admit. The preview reports `MISSING_RULE` as the refusal admission would produce when the
+ * configuration requirement is active, and as a state that does not trigger that requirement when it
+ * is off.
  */
 export async function decideOutboundLimit(input: OutboundDecisionInput): Promise<OutboundOutcome> {
   const decidable = input.rules.filter((rule) => isDecidableOutboundDimension(dimensionOf(rule)));

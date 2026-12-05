@@ -151,13 +151,22 @@ export interface PreviewLimitRule {
  * Arena 12 — the ADMISSION decision this configuration would produce for a hypothetical customer
  * payment, reported for explanation only.
  *
- * This is not a second limits engine: the arithmetic comes from
- * `limit-catalog/outbound-limit-decision.ts`, the same module admission uses, over the same rules
- * listed above. It reserves nothing, charges nothing and moves no money.
+ * This is NOT a shared evaluator. The arithmetic comes from the preview's own read-only projection
+ * (`limit-catalog/outbound-limit-decision.ts`) over the rules the shared applicability helper
+ * selected. Admission evaluates those same rules inside `LimitEnforcementService`; the
+ * preview-versus-admission tests (Wallet→Bank and Wallet Transfer, in both switch states) are what
+ * assert the two agree. It reserves nothing, charges nothing and moves no money.
  *
- * `NOT_EVALUATED` is used where admission does not apply this decision at all (an agent principal,
- * an inbound credit, or no amount supplied) so an operator is never told a payment "would pass"
+ * `NOT_EVALUATED` is used where no decision was taken (no amount supplied, or rules whose
+ * dimensions this projection does not simulate) so an operator is never told a payment "would pass"
  * when no decision was taken.
+ *
+ * `MISSING_PROFILE` / `MISSING_RULE` report whether the configuration requirement for
+ * customer-initiated outbound payments (`CUSTOMER_OUTBOUND_LIMITS_REQUIRED`) is active on this
+ * backend instance:
+ *  - active   → `requirementActive: true`, and `code` is the refusal reason admission would throw;
+ *  - inactive → `requirementActive: false`, `code: null`, and the note says the missing
+ *    configuration does not trigger that requirement.
  */
 export type PreviewLimitDecision =
   | {
@@ -177,8 +186,16 @@ export type PreviewLimitDecision =
       note: string;
     }
   | {
-      outcome: 'MISSING_PROFILE' | 'MISSING_RULE' | 'NOT_EVALUATED';
+      outcome: 'MISSING_PROFILE' | 'MISSING_RULE';
+      /** The refusal reason when the requirement is active; null when it is not. */
       code: string | null;
+      /** `CUSTOMER_OUTBOUND_LIMITS_REQUIRED` as this backend instance is running it. */
+      requirementActive: boolean;
+      note: string;
+    }
+  | {
+      outcome: 'NOT_EVALUATED';
+      code: null;
       note: string;
     };
 
@@ -196,8 +213,9 @@ export interface PreviewLimitSection {
   /** True when the caller's institution implies tier enforcement but the backend reports it off. */
   tierEnforcementInactive: boolean;
   /**
-   * Arena 12 — would THIS amount be admitted? Present for every limits section (never omitted for a
-   * RESTRICTED section, which carries no body at all). Null values inside the union are explicit.
+   * Arena 12 — would THIS amount be admitted? Present on every limits section this backend
+   * composes. A withheld (`RESTRICTED`) projection carries no body at all, so a client checks
+   * `status` before reading it. Null values inside the union are explicit.
    */
   decision: PreviewLimitDecision;
 }

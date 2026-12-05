@@ -34,6 +34,7 @@
  * commitment pricing selector, and a real ledger journal assertion (nothing posts).
  */
 import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { DataSource } from 'typeorm';
@@ -251,6 +252,27 @@ describe('PR27 bank direction parity — preview vs runtime (real PostgreSQL)', 
     await truncateAllTables(dataSource);
     await app.get(ProductCatalogSeedService).seedIfEmpty();
   });
+
+  let requirementSpy: jest.SpyInstance | null = null;
+
+  afterEach(() => {
+    requirementSpy?.mockRestore();
+    requirementSpy = null;
+  });
+
+  /**
+   * Set `CUSTOMER_OUTBOUND_LIMITS_REQUIRED` for every service that reads it at call time, exactly as
+   * a deployment would. `ConfigService` is the configuration boundary the preview and the two
+   * admission services read, so overriding this one key switches all of them together.
+   */
+  function setOutboundRequirement(active: boolean): void {
+    const config = app.get(ConfigService);
+    const real: (key: string, options?: unknown) => unknown = config.get.bind(config) as never;
+    requirementSpy = jest
+      .spyOn(config, 'get')
+      .mockImplementation(((key: string, options?: unknown): unknown =>
+        key === 'CUSTOMER_OUTBOUND_LIMITS_REQUIRED' ? active : real(key, options)) as never);
+  }
 
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 
@@ -533,23 +555,10 @@ describe('PR27 bank direction parity — preview vs runtime (real PostgreSQL)', 
       expect(counters[0]).toEqual({ usages: '0', reservations: '0' });
     });
 
-    it('explains MISSING_PROFILE and MISSING_RULE rather than implying unlimited', async () => {
+    it('explains MISSING_PROFILE and MISSING_RULE in both switch states rather than implying unlimited', async () => {
       const operator = await provisionRole('SUPER_ADMIN');
       // No assignment at all.
       const strangerId = randomUUID();
-      const noProfile = await preview(operator.token, {
-        productCode: WALLET_TO_BANK.productCode,
-        currency: CURRENCY,
-        principalType: 'CUSTOMER',
-        principalId: strangerId,
-        direction: 'OUTGOING',
-        amountMinor: '100000',
-      });
-      expect(noProfile.limits.decision).toMatchObject({
-        outcome: 'MISSING_PROFILE',
-        code: 'LIMIT_PROFILE_MISSING',
-      });
-
       // An assigned profile, but its only rule covers the INCOMING direction.
       const customerId = await seedCustomerWithProfile();
       const profileCode = (seedCustomerWithProfile as unknown as { profileCode?: string })
@@ -560,19 +569,54 @@ describe('PR27 bank direction parity — preview vs runtime (real PostgreSQL)', 
         direction: 'INCOMING',
         limitValueMinor: '500000',
       });
-      const noRule = await preview(operator.token, {
-        productCode: WALLET_TO_BANK.productCode,
-        currency: CURRENCY,
-        principalType: 'CUSTOMER',
-        principalId: customerId,
-        direction: 'OUTGOING',
-        amountMinor: '100000',
+      const missing = (principalId: string) =>
+        preview(operator.token, {
+          productCode: WALLET_TO_BANK.productCode,
+          currency: CURRENCY,
+          principalType: 'CUSTOMER',
+          principalId,
+          direction: 'OUTGOING',
+          amountMinor: '100000',
+        });
+
+      // Requirement ON: the applicable refusal reason is named.
+      setOutboundRequirement(true);
+      const onProfile = await missing(strangerId);
+      expect(onProfile.limits.decision).toMatchObject({
+        outcome: 'MISSING_PROFILE',
+        code: 'LIMIT_PROFILE_MISSING',
+        requirementActive: true,
       });
-      expect(noRule.limits.decision).toMatchObject({
+      expect(onProfile.limits.decision.note).toMatch(/would be refused/i);
+      const onRule = await missing(customerId);
+      expect(onRule.limits.decision).toMatchObject({
         outcome: 'MISSING_RULE',
         code: 'LIMIT_PROFILE_MISSING',
+        requirementActive: true,
       });
-      expect(noRule.limits.decision.note).toMatch(/refused/i);
+      expect(onRule.limits.decision.note).toMatch(/would be refused/i);
+
+      // Requirement OFF: the same two states do not trigger the requirement, and no refusal reason
+      // is shown. Neither is rendered as an allowance.
+      setOutboundRequirement(false);
+      const offProfile = await missing(strangerId);
+      expect(offProfile.limits.decision).toMatchObject({
+        outcome: 'MISSING_PROFILE',
+        code: null,
+        requirementActive: false,
+      });
+      expect(offProfile.limits.decision.note).toMatch(/does not trigger it/);
+      expect(offProfile.limits.decision.note).not.toMatch(/would be refused/i);
+      expect(offProfile.limits.status).toBe('MISSING');
+      const offRule = await missing(customerId);
+      expect(offRule.limits.decision).toMatchObject({
+        outcome: 'MISSING_RULE',
+        code: null,
+        requirementActive: false,
+      });
+      expect(offRule.limits.decision.note).toMatch(/does not trigger it/);
+      expect(offRule.limits.decision.note).not.toMatch(/would be refused/i);
+      expect(offRule.limits.status).toBe('MISSING');
     });
 
     it('a rule stored under the legacy alias previews and decides IDENTICALLY', async () => {
