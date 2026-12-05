@@ -90,6 +90,43 @@ presentation.
 `booleanFromEnvironment.default(false)` in `src/config/environment.ts`). This patch changes no
 admission code, no production default and no runtime behaviour.
 
+## Integration tip during this work
+
+The fix was built and pushed against `c1274bca` (which includes #82). While CI ran, PR #80 landed and
+the tip moved to `9a7f6bc8`. The combined tree against the newer tip merges **without conflicts** and
+was re-verified: `tsc` clean, limit units 11/11, and the Wallet→Bank / Wallet Transfer parity suite
+**18/18** again. Nothing in #80's eligibility work overlaps this preview.
+
+## Collateral finding — a flaky secrecy assertion elsewhere
+
+The first CI attempt on this head failed one batch: `test/v1-sprint1-notification-delivery-authorization.integration.spec.ts`,
+at `expect(bodyText).not.toContain('654321')`. The failing value was an opaque provider reference,
+`pvr1:external:…32 hex…`, whose hex digest happened to contain the digit run `654321`:
+
+```
+pvr1:external:6a03dd32 1654321 e8cf438fcc91803b2
+```
+
+That reference is an HMAC-SHA256 digest truncated to 32 hex characters, i.e. 128 random bits. The spec
+asserts a six-digit literal never appears **anywhere** in the response JSON, but the JSON legitimately
+carries opaque tokens. A measured rate on this construction is about **1 in 500,000 per run** (one hit
+in 1,000,000 sampled tokens), so the job is red roughly once in half a million executions.
+
+This is not caused by this change: the diff touches no notification code and no part of that spec, the
+same commit's `push` run passed 8/8 including that job, and the spec passes 19/19 locally. It passed on
+re-run on the same SHA. The assertion is over-broad — it should check the redacted *fields* rather
+than raw substring-absence across a document that carries opaque digests. Left for a separate fix; it
+is triaged here so the next red run is recognised immediately rather than misread as this PR.
+
+## CI
+
+Both runs on the pushed head `f6502864`:
+
+| Run | Event | Result |
+| --- | --- | --- |
+| `47523938157` | `push` — the head commit itself | 8/8 jobs green |
+| `47523941676` | `pull_request` — the merge result against base | 7/8 first attempt; failed batch was the collision above; **8/8 green on re-run of the same SHA** |
+
 ## Checks on the built head
 
 | Check | Result |
