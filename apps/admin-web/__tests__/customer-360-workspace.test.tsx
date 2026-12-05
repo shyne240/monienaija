@@ -29,6 +29,9 @@ const customer: DirectoryCustomer = {
   createdAt: '2026-09-12T12:00:00.000Z',
 };
 
+/** Active restriction rows the mocked `GET /customers/:id/restrictions` answers with. */
+let restrictionRows: Array<{ id: string; type: string; isActive: boolean }> = [];
+
 const fullPhone = '+2340000004321';
 const fullEmail = 'synthetic.customer@example.test';
 
@@ -67,7 +70,24 @@ function mockCustomerReads() {
       return Promise.resolve({ status: 'READY', onboardingStatus: 'COMPLETED', missing: [] });
     }
     if (path.endsWith('/eligibility')) {
-      return Promise.resolve({ status: 'ELIGIBLE', statusChangedAt: '2026-09-10T12:00:00.000Z' });
+      return Promise.resolve({
+        status: 'ELIGIBLE',
+        statusChangedAt: '2026-09-10T12:00:00.000Z',
+        decisionRecorded: true,
+      });
+    }
+    if (path.endsWith('/restrictions')) {
+      const rows = restrictionRows;
+      return Promise.resolve(rows);
+    }
+    if (path.endsWith('/operating-status')) {
+      return Promise.resolve({
+        customerId: customer.id,
+        status: 'OPERABLE',
+        canOperate: true,
+        eligibilityStatus: 'ELIGIBLE',
+        decisionRecorded: true,
+      });
     }
     if (path.includes('/transactions?')) {
       return Promise.resolve({
@@ -146,7 +166,50 @@ function mockCustomerReads() {
   });
 }
 
-describe('Batch 1 Customer 360° workspace', () => {
+/**
+ * Minimal registration-review payload. Only `requirements` matters here: the remedy under test is
+ * driven by the `commercial_configuration` row's state.
+ */
+function mockReview(overrides: Partial<Record<string, unknown>> = {}) {
+  const base = {
+    customerId: customer.id,
+    reference: 'mn-\u2022\u2022\u2022\u20224321',
+    customerType: 'INDIVIDUAL',
+    customerStatus: 'ACTIVE',
+    isSynthetic: false,
+    defaults: { customerClass: { configured: false }, kyc: { level: 'LEVEL_1' } },
+    onboardingWorkflow: { status: 'COMPLETED', eligibility: 'ELIGIBLE', completed: true },
+    financialEligibility: 'ELIGIBLE',
+    restrictions: { active: [] },
+    identityConflicts: 0,
+    trustedEvidence: { state: 'VERIFIED', verifiedKinds: ['BVN'] },
+    wallet: null,
+    requirements: [
+      {
+        code: 'commercial_configuration',
+        label: 'Effective fees and limits configured for enabled products',
+        state: 'OUTSTANDING',
+        detail: 'WALLET_TRANSFER: fee not_configured',
+      },
+      { code: 'account_active', label: 'Account activated by MonieNaija', state: 'MET' },
+      { code: 'wallet', label: 'Wallet provisioned', state: 'OUTSTANDING' },
+    ],
+    outstanding: ['commercial_configuration', 'wallet'],
+    activatable: false,
+    activationRoute: 'PATCH /api/v1/customers/:id',
+    evaluatedAt: '2026-11-23T06:00:00.000Z',
+    ...overrides,
+  };
+  // Layer over the full read set used by the workspace; only the review payload changes.
+  mockCustomerReads();
+  const shadow = (ApiClient.get as jest.Mock).getMockImplementation();
+  (ApiClient.get as jest.Mock).mockImplementation((path: string, ...rest: unknown[]) => {
+    if (String(path).endsWith('/registration-review')) return Promise.resolve(base);
+    return shadow?.(path, ...rest);
+  });
+}
+
+describe('Batch 1 Customer 360\u00b0 workspace', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     setPrincipal([
@@ -962,6 +1025,42 @@ describe('B02 — activation refusals and post-activation refresh', () => {
     expect(card.textContent).not.toMatch(/outstanding onboarding step/);
   });
 
+  test("the readiness card does not make the customer's wallet a condition of staff activation", async () => {
+    // The draft fixture: gate passes, phone and account activation outstanding, wallet outstanding.
+    // Counting the wallet as a precondition told staff to wait for something only the customer can
+    // do, in their own app, after activation.
+    mockDraftReads();
+    const view = render(
+      <Customer360Workspace customer={draft} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    const owned = await view.findByTestId('b02-readiness-owned');
+    expect(owned.textContent).toMatch(/does not block staff activation/i);
+    expect(owned.textContent).toMatch(/taken in their app/i);
+    // The old sentence implied both sides had to be clear before activation.
+    expect(owned.textContent).not.toMatch(/Both must be clear/i);
+    // The headline still says activation has not happened, because it has not.
+    expect(view.getByTestId('b02-readiness-headline').textContent).toBe('Not activated yet');
+  });
+
+  test('an active customer keeps "Staff activation complete" beside the customer\'s own step', async () => {
+    mockActivatedCustomerReads();
+    const view = render(
+      <Customer360Workspace
+        customer={activatedCustomer}
+        onBack={jest.fn()}
+        onCustomerUpdated={jest.fn()}
+      />,
+    );
+    expect(await view.findByText('Staff activation complete')).toBeTruthy();
+    const owned = await view.findByTestId('b02-readiness-owned');
+    // Nothing on the card says the activation still has to happen.
+    expect(owned.textContent).toMatch(/blocks the activation already recorded/i);
+    const card = owned.closest('article') as HTMLElement;
+    expect(card.textContent).not.toMatch(
+      /stays blocked|still blocked|before the customer can be activated/i,
+    );
+  });
+
   test('activation refreshes the dependent panels and removes the activate action', async () => {
     mockDraftReads({ phoneVerified: true });
     (ApiClient.patch as jest.Mock).mockResolvedValue({ ...draft, status: 'ACTIVE' });
@@ -998,5 +1097,309 @@ describe('B02 — activation refusals and post-activation refresh', () => {
     expect(view.queryByRole('button', { name: 'Activate' })).toBeNull();
     expect(view.getByRole('button', { name: 'Suspend' })).toBeTruthy();
     expect(view.getByRole('status').textContent).toMatch(/Staff activation is complete/i);
+  });
+});
+
+describe('Operating decision — recorded decision vs admission gate', () => {
+  beforeEach(() => {
+    restrictionRows = [];
+  });
+  /**
+   * These three states are the ones staff could not tell apart: a recorded decision, no recorded
+   * decision (the normal case), and a failed read. The screen must never present the absence of a
+   * decision as a refusal, and never present the live admission gate as a recorded decision.
+   */
+
+  function overrideEligibility(
+    handler: () => Promise<unknown>,
+    operatingStatus?: Record<string, unknown>,
+  ) {
+    const base = (ApiClient.get as jest.Mock).getMockImplementation();
+    (ApiClient.get as jest.Mock).mockImplementation((path: string, ...rest: unknown[]) => {
+      if (String(path).endsWith('/eligibility')) return handler();
+      if (operatingStatus && String(path).endsWith('/operating-status')) {
+        return Promise.resolve({ customerId: customer.id, ...operatingStatus });
+      }
+      return base?.(path, ...rest);
+    });
+  }
+
+  test('a customer with no decision and no restriction is not shown as refused', async () => {
+    setPrincipal([
+      'customer.view',
+      'customer.activate',
+      'customer.view_transactions',
+      'customer.view_wallets',
+    ]);
+    mockCustomerReads();
+    // The transacting customer from the disposable fixtures: gate admits (no `customer_eligibilities`
+    // row at all), so the projection answers NO_DECISION_RECORDED and canOperate is false.
+    overrideEligibility(
+      () => Promise.resolve({ status: null, statusChangedAt: null, decisionRecorded: false }),
+      {
+        status: 'NO_DECISION_RECORDED',
+        canOperate: false,
+        eligibilityStatus: null,
+        decisionRecorded: false,
+      },
+    );
+    const view = render(
+      <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    const card = await view.findByTestId('c360-operating-decision');
+    await waitFor(() =>
+      expect(within(card).getByTestId('c360-operating-decision-status').textContent).toMatch(
+        /No decision recorded/i,
+      ),
+    );
+    // No block wording anywhere on the card: nothing about this customer has been refused.
+    expect(within(card).queryByTestId('c360-operating-decision-block')).toBeNull();
+  });
+
+  test('keeps the raw operating status in support details, not in the plain outcome', async () => {
+    setPrincipal([
+      'customer.view',
+      'customer.activate',
+      'customer.view_transactions',
+      'customer.view_wallets',
+    ]);
+    mockCustomerReads();
+    overrideEligibility(
+      () => Promise.resolve({ status: null, statusChangedAt: null, decisionRecorded: false }),
+      {
+        status: 'NO_DECISION_RECORDED',
+        canOperate: false,
+        eligibilityStatus: null,
+        decisionRecorded: false,
+      },
+    );
+    const view = render(
+      <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    const card = await view.findByTestId('c360-operating-decision');
+    await waitFor(() =>
+      expect(within(card).getByTestId('c360-operating-decision-status').textContent).toMatch(
+        /No decision recorded/i,
+      ),
+    );
+    // The headline is plain words; the code a support agent needs is behind the disclosure.
+    expect(within(card).getByTestId('c360-operating-decision-status').textContent).not.toMatch(
+      /NO_DECISION_RECORDED/,
+    );
+    const details = within(card).getByTestId('c360-operating-decision-details');
+    expect(details.textContent).toMatch(/Technical details for support/);
+    expect(details.textContent).toMatch(/NO_DECISION_RECORDED/);
+    expect(details.textContent).toMatch(/Eligibility decision recorded: no/);
+  });
+
+  test('a recorded decision is shown as a governance act, not a per-transaction check', async () => {
+    setPrincipal([
+      'customer.view',
+      'customer.activate',
+      'customer.view_transactions',
+      'customer.view_wallets',
+    ]);
+    mockCustomerReads();
+    overrideEligibility(() =>
+      Promise.resolve({
+        status: 'ELIGIBLE',
+        statusChangedAt: '2026-09-10T12:00:00.000Z',
+        decisionRecorded: true,
+      }),
+    );
+    const view = render(
+      <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    const card = await view.findByTestId('c360-operating-decision');
+    await waitFor(() => expect(within(card).getByText('ELIGIBLE')).toBeTruthy());
+    expect(within(card).getByTestId('c360-operating-decision-source').textContent).toMatch(
+      /recorded governance decision/i,
+    );
+    expect(within(card).queryByText(/No decision recorded/i)).toBeNull();
+  });
+
+  test('no recorded decision is the normal state and does not read as a refusal', async () => {
+    setPrincipal([
+      'customer.view',
+      'customer.activate',
+      'customer.view_transactions',
+      'customer.view_wallets',
+    ]);
+    mockCustomerReads();
+    // The endpoint now answers 200 with status null rather than 404.
+    overrideEligibility(
+      () => Promise.resolve({ status: null, statusChangedAt: null, decisionRecorded: false }),
+      {
+        status: 'NO_DECISION_RECORDED',
+        canOperate: false,
+        eligibilityStatus: null,
+        decisionRecorded: false,
+      },
+    );
+    const view = render(
+      <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    const card = await view.findByTestId('c360-operating-decision');
+    await waitFor(() =>
+      expect(within(card).getByTestId('c360-operating-decision-status').textContent).toMatch(
+        /No decision recorded/i,
+      ),
+    );
+    const text = card.textContent ?? '';
+    // It must say the absence is normal and that admission does not read it...
+    expect(text).toMatch(/normal state/i);
+    expect(text).toMatch(/does not read a recorded decision/i);
+    // ...and it must not assert the customer is ineligible.
+    expect(text).not.toMatch(/INELIGIBLE|cannot transact|not eligible/i);
+    expect(within(card).queryByText('Eligibility summary is unavailable.')).toBeNull();
+  });
+
+  test('a restriction that blocks a transaction is never shown as "no decision recorded"', async () => {
+    setPrincipal([
+      'customer.view',
+      'customer.activate',
+      'customer.view_transactions',
+      'customer.view_wallets',
+    ]);
+    mockCustomerReads();
+    overrideEligibility(
+      () => Promise.resolve({ status: null, statusChangedAt: null, decisionRecorded: false }),
+      { status: 'FROZEN', canOperate: false, eligibilityStatus: null, decisionRecorded: false },
+    );
+    const view = render(
+      <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    const card = await view.findByTestId('c360-operating-decision');
+    await waitFor(() =>
+      expect(within(card).getByTestId('c360-operating-decision-status').textContent).toMatch(
+        /FROZEN/,
+      ),
+    );
+    const text = card.textContent ?? '';
+    // The block is named as a restriction, with the reason and the next action...
+    expect(text).toMatch(/restriction that blocks this customer's transactions/i);
+    expect(within(card).getByTestId('c360-operating-decision-block')).toBeTruthy();
+    // The product offers no control on this card, and it says so instead of implying one.
+    expect(text).toMatch(/Next action: none on this card/i);
+    // ...and it is not presented as a recorded decision or as the absence of one.
+    expect(text).not.toMatch(/No decision recorded/i);
+    expect(text).not.toMatch(/normal state/i);
+  });
+
+  test('a recorded decision that refuses the customer is a block, not an absence', async () => {
+    setPrincipal([
+      'customer.view',
+      'customer.activate',
+      'customer.view_transactions',
+      'customer.view_wallets',
+    ]);
+    mockCustomerReads();
+    overrideEligibility(
+      () =>
+        Promise.resolve({
+          status: 'SUSPENDED',
+          statusChangedAt: '2026-10-02T09:00:00.000Z',
+          decisionRecorded: true,
+        }),
+      {
+        status: 'SUSPENDED',
+        canOperate: false,
+        eligibilityStatus: 'SUSPENDED',
+        decisionRecorded: true,
+      },
+    );
+    const view = render(
+      <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    const card = await view.findByTestId('c360-operating-decision');
+    await waitFor(() => expect(within(card).getByText('SUSPENDED')).toBeTruthy());
+    expect(within(card).getByTestId('c360-operating-decision-block')).toBeTruthy();
+    expect(card.textContent ?? '').not.toMatch(/No decision recorded/i);
+  });
+
+  test('no decision recorded, but a restriction that blocks a transfer is named', async () => {
+    setPrincipal([
+      'customer.view',
+      'customer.activate',
+      'customer.view_transactions',
+      'customer.view_wallets',
+    ]);
+    // The same restriction the governance card names is also what refuses the gate, so both cards
+    // are answering about one real customer rather than two different mocks.
+    mockReview({
+      customerStatus: 'ACTIVE',
+      financialEligibility: 'NOT_ELIGIBLE',
+      financialEligibilityReason: 'GATE_DENIED',
+      financialEligibilityMessage:
+        'Customer commercial configuration requires review before financial access',
+      restrictions: { active: ['CONFIGURATION_REVIEW'] },
+    });
+    restrictionRows = [
+      { id: 'r-1', type: 'CONFIGURATION_REVIEW', isActive: true },
+      { id: 'r-2', type: 'LIMITED', isActive: true },
+    ];
+    overrideEligibility(
+      () => Promise.resolve({ status: null, statusChangedAt: null, decisionRecorded: false }),
+      {
+        status: 'NO_DECISION_RECORDED',
+        canOperate: false,
+        eligibilityStatus: null,
+        decisionRecorded: false,
+      },
+    );
+    const view = render(
+      <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    const card = await view.findByTestId('c360-operating-decision');
+    await waitFor(() =>
+      expect(within(card).getByTestId('c360-operating-decision-status').textContent).toMatch(
+        /No decision recorded/i,
+      ),
+    );
+    const text = card.textContent ?? '';
+    // The restriction that actually refuses transactions is named...
+    expect(text).toMatch(/CONFIGURATION_REVIEW restriction/i);
+    // ...and the one that does not is not presented as a block.
+    expect(text).not.toMatch(/LIMITED/);
+    // Both Customer 360 cards must give the same answer for the same restriction. This one names
+    // no handoff at all: nothing in the product clears a CONFIGURATION_REVIEW row.
+    expect(text).toMatch(/Next action: none here\./i);
+    expect(text).toMatch(/No supported action lifts a CONFIGURATION_REVIEW restriction today/i);
+    expect(text).not.toMatch(/risk\/compliance|commercial configuration owner/i);
+    // And the review panel below gives the same answer from the same constant, so the two cards
+    // cannot name two different owners of one restriction.
+    const review = await view.findByTestId('b02-financial-activity-next');
+    expect(review.textContent).toMatch(
+      /No supported action lifts a CONFIGURATION_REVIEW restriction today/i,
+    );
+    expect(review.textContent).not.toMatch(/risk\/compliance|commercial configuration owner/i);
+  });
+
+  test('an authorized operator is shown the remedy; an unauthorized one is told it is not theirs', async () => {
+    setPrincipal([
+      'customer.view',
+      'customer.activate',
+      'customer.view_transactions',
+      'customer.view_wallets',
+    ]);
+    mockReview();
+    const authorized = render(
+      <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    await authorized.findByTestId('c360-operating-decision');
+    expect(
+      (await authorized.findByTestId('b02-next-action-commercial_configuration')).textContent,
+    ).toMatch(/Next action: configure the missing fee or limit rule/i);
+    authorized.unmount();
+
+    setPrincipal(['customer.view', 'customer.view_transactions', 'customer.view_wallets']);
+    mockReview();
+    const limited = render(
+      <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    await limited.findByTestId('c360-operating-decision');
+    expect(
+      (await limited.findByTestId('b02-next-action-commercial_configuration')).textContent,
+    ).toMatch(/Next action: none for you/i);
   });
 });

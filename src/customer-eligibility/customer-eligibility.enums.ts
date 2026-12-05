@@ -51,4 +51,13 @@ export type CustomerOperatingStatus =
   | 'SUSPENDED'
   | 'FROZEN'
   | 'BLACKLISTED'
-  | 'REVOKED';
+  | 'REVOKED'
+  /**
+   * No governance decision has been recorded for this customer.
+   *
+   * This is the normal state on a platform where eligibility decisions are optional: transaction
+   * admission reads KYC, tier, limits and restrictions, never `customer_eligibilities`. Reporting
+   * this as `INELIGIBLE` told staff that a customer who was transacting normally could not operate,
+   * which is why the absence gets its own name instead of borrowing the refusal one.
+   */
+  | 'NO_DECISION_RECORDED';
