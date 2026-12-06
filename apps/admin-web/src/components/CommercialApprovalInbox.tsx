@@ -8,6 +8,7 @@ import { FeeTerms, feeState, feeRef, isFeeAction, feeActionLabel, type FeeNames 
 import {
   commissionRef,
   isCommissionAction,
+  isRewardAction,
   type CommissionNames,
 } from '../screens/authenticated/commission-operator-form';
 import { CommissionTerms, CommissionBoundary } from './CommissionTerms';
@@ -44,6 +45,17 @@ interface CommercialApprovalInboxProps {
   /** An authenticated fee bookmark uses this same card/authority, not a second write flow. */
   focusFeeId?: string;
   focusCommissionId?: string;
+  /**
+   * Called after an approved proposal is successfully executed and consumed.
+   *
+   * Apply changes the record's status on the server (APPROVED -> CONSUMED), which moves the
+   * proposal from "Awaiting decision"/"Approved — not applied" into "Decided or closed". This
+   * component re-reads its own inbox, but the evaluation inbox is a sibling, so the parent needs
+   * to re-read it too. Without this the operator sees a receipt saying Applied directly above a
+   * counter still claiming the same proposal is awaiting a decision, and only a manual
+   * "Refresh from server" reconciles the two.
+   */
+  onApplied?: () => void;
 }
 
 interface ExecutionTarget {
@@ -151,6 +163,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
   scopes = [],
   focusFeeId,
   focusCommissionId,
+  onApplied,
 }) => {
   const focusId = focusFeeId ?? focusCommissionId;
   const loadVersion = useRef(0);
@@ -305,7 +318,11 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
         comment: commentById[item.id]?.trim() || undefined,
         expectedVersion: item.version,
       });
-      if (isFeeAction(item.actionType) || isCommissionAction(item.actionType)) {
+      if (
+        isFeeAction(item.actionType) ||
+        isCommissionAction(item.actionType) ||
+        isRewardAction(item.actionType)
+      ) {
         if (
           result?.approved !== (decision === 'approve') ||
           result.reason !== (decision === 'approve' ? 'APPROVED' : 'REJECTED') ||
@@ -316,8 +333,16 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
             `Decision not confirmed: ${result?.reason ?? 'refresh this proposal before retrying'}`,
           );
         if (decision === 'approve') {
+          // All three rule registries execute through this same card, so all three must land on
+          // the approved-not-applied view. A reward used to fall through to the generic branch,
+          // which left the filter on REQUESTED: the card vanished and its execute control was
+          // unreachable until the operator changed the filter by hand.
           setNotice(
-            `Approved — not applied. Choose Apply approved ${isCommissionAction(item.actionType) ? 'commission' : 'fee'} to save the rule.`,
+            `Approved — not applied. Choose ${
+              isRewardAction(item.actionType)
+                ? 'Execute approved change'
+                : `Apply approved ${isCommissionAction(item.actionType) ? 'commission' : 'fee'}`
+            } to save the rule.`,
           );
           setOffset(0);
           setStatusFilter('APPROVED');
@@ -374,6 +399,11 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
             : `Approved change ${item.id} executed and consumed.`,
       );
       await loadInbox();
+      // The execution consumed the approval, so the evaluation inbox is now stale: tell the
+      // parent to re-read it. This runs only after a confirmed Apply, so a refusal above
+      // (thrown before this line) never marks the proposal decided. The receipt and its saved-rule
+      // link are component state and survive the re-read untouched.
+      onApplied?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to execute approved proposal');
     } finally {
@@ -604,8 +634,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
             const requestDetails = item.policy?.requestDetails;
             const create = item.actionType === 'FEE_RULE_CREATE';
             const commission = isCommissionAction(item.actionType);
-            const reward =
-              item.actionType === 'REWARD_RULE_CREATE' || item.actionType === 'REWARD_RULE_MODIFY';
+            const reward = isRewardAction(item.actionType);
             const commissionCreate = item.actionType === 'COMMISSION_RULE_CREATE';
             // Applied-history rows lead to a fresh, authorized detail read; do not prefetch a list of result IDs.
             const historySummary = create && item.status === 'CONSUMED' && !focusId;

@@ -20,6 +20,13 @@ export const commissionRef = (kind: 'rule' | 'proposal', id: string) =>
   `#commission/${kind}/${encodeURIComponent(id)}`;
 export const isCommissionAction = (action: string) =>
   action === 'COMMISSION_RULE_CREATE' || action === 'COMMISSION_RULE_MODIFY';
+/**
+ * Reward proposals execute through the same approved-not-applied card as fees and commissions,
+ * so the card needs the same predicate for them. Without it a reward approval fell through to the
+ * generic branch and the execute control became unreachable.
+ */
+export const isRewardAction = (action: string) =>
+  action === 'REWARD_RULE_CREATE' || action === 'REWARD_RULE_MODIFY';
 const labels: Record<string, string> = {
   AGENT: 'Agent',
   AGGREGATOR: 'Aggregator',
