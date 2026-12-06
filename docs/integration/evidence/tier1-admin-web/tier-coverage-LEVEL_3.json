@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-01T16:37:35.150Z",
-  "database": "monienaija",
+  "generatedAt": "2026-12-05T20:59:27.289Z",
+  "database": "postgres",
   "tier": "LEVEL_3",
   "reachable": true,
   "reason": "ADDRESS_EVIDENCE_APPROVED_KIND",

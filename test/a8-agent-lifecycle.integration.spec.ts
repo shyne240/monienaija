@@ -595,8 +595,8 @@ describe('A8 Agent class / application / lifecycle (real PostgreSQL + real HTTP)
       `SELECT timestamp::text as timestamp, name FROM typeorm_migrations ORDER BY timestamp DESC LIMIT 1`,
     );
     expect(latest[0]).toEqual({
-      timestamp: '1785753601200',
-      name: 'SharedCustomerDailyOutboundAllowance1785753601200',
+      timestamp: '1785753601300',
+      name: 'SharedCustomerDailyOutboundAllowance1785753601300',
     });
   });
 });

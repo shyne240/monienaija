@@ -7,8 +7,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * original product as route provenance. Wallet→Bank is deliberately not admitted by the scope
  * constraint; its reserve-account attribution blocker remains a separate ledger decision.
  */
-export class SharedCustomerDailyOutboundAllowance1785753601200 implements MigrationInterface {
-  name = 'SharedCustomerDailyOutboundAllowance1785753601200';
+export class SharedCustomerDailyOutboundAllowance1785753601300 implements MigrationInterface {
+  name = 'SharedCustomerDailyOutboundAllowance1785753601300';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
@@ -18,7 +18,7 @@ export class SharedCustomerDailyOutboundAllowance1785753601200 implements Migrat
         'CUSTOMER_SHARED_OUTBOUND',
         'Internal shared customer outbound usage',
         'System-owned stable identity for the customer shared daily outbound counter; not an operator-authored profile.',
-        'SYSTEM', 'ACTIVE', true, 'NOT_CONFIGURED', 'migration:1785753601200'
+        'SYSTEM', 'ACTIVE', true, 'NOT_CONFIGURED', 'migration:1785753601300'
       ) ON CONFLICT (code) DO NOTHING
     `);
 

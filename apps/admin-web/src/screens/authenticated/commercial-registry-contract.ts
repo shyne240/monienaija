@@ -152,6 +152,9 @@ const DETAIL_FIELDS: Record<string, readonly string[]> = {
   '/internal/reward-rules': [
     ...FINANCIAL,
     ...CALCULATION,
+    // The catalogue name travels with the stored code so a reopened rule can name its product
+    // instead of implying the code was never in the catalogue.
+    'productName',
     'beneficiaryType',
     'rewardType',
     'flatRewardMinor',

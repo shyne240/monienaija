@@ -51,6 +51,8 @@ export type RewardProposalLifecycle =
 
 export interface RewardProposalTerms {
   productCode: string | null;
+  /** Catalogue display name for productCode; null when the stored code left the catalogue. */
+  productName: string | null;
   currency: string | null;
   beneficiaryType: string | null;
   rewardType: string | null;
@@ -241,6 +243,9 @@ export class RewardRuleProposalService {
       where: { approvalId: In(rows.map((row) => row.id)) },
     });
     const byApproval = new Map(links.map((link) => [link.approvalId, link]));
+    const names = await this.productNames(
+      rows.map((row) => text(this.requestDetails(row).productCode)),
+    );
     const now = Date.now();
     return rows.map((row) => {
       const details = this.requestDetails(row);
@@ -259,7 +264,7 @@ export class RewardRuleProposalService {
         expiresAt: row.expiresAt.toISOString(),
         approvedAt: row.approvedAt?.toISOString() ?? null,
         consumedAt: row.consumedAt?.toISOString() ?? null,
-        terms: this.terms(details),
+        terms: this.terms(details, names),
         savedRule,
         canApply,
         execution: canApply
@@ -301,9 +306,27 @@ export class RewardRuleProposalService {
       : {};
   }
 
-  private terms(details: Record<string, unknown>): RewardProposalTerms {
+  /** Same one-query lookup the registry uses, so a proposal and the rule it saved agree by name. */
+  private async productNames(codes: Array<string | null>): Promise<Map<string, string>> {
+    const unique = [
+      ...new Set(codes.filter((code): code is string => typeof code === 'string' && !!code)),
+    ];
+    if (unique.length === 0) return new Map();
+    const rows: Array<{ code: string; name: string }> = await this.approvals.manager.query(
+      `SELECT code, name FROM products WHERE code = ANY($1)`,
+      [unique],
+    );
+    return new Map(rows.map((row) => [row.code, row.name]));
+  }
+
+  private terms(
+    details: Record<string, unknown>,
+    names: Map<string, string> = new Map(),
+  ): RewardProposalTerms {
+    const productCode = text(details.productCode);
     return {
-      productCode: text(details.productCode),
+      productCode,
+      productName: productCode ? (names.get(productCode) ?? null) : null,
       currency: text(details.currency),
       beneficiaryType: text(details.beneficiaryType),
       rewardType: text(details.rewardType),

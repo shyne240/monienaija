@@ -14,7 +14,7 @@ import { KycTierPolicy1785753600110 } from '../src/migrations/1785753600110-KycT
 import { KycGovernanceProtectedAuthority1785753600300 } from '../src/migrations/1785753600300-KycGovernanceProtectedAuthority';
 import { InstitutionKycTierLimitGovernance1785753600504 } from '../src/migrations/1785753600504-InstitutionKycTierLimitGovernance';
 import { LimitRuleUnlimited1785753600811 } from '../src/migrations/1785753600811-LimitRuleUnlimited';
-import { SharedCustomerDailyOutboundAllowance1785753601200 } from '../src/migrations/1785753601200-SharedCustomerDailyOutboundAllowance';
+import { SharedCustomerDailyOutboundAllowance1785753601300 } from '../src/migrations/1785753601300-SharedCustomerDailyOutboundAllowance';
 import { CreateLimitProfileCatalogue1785753600067 } from '../src/migrations/1785753600067-CreateLimitProfileCatalogue';
 import { CreateLimitAssignments1785753600068 } from '../src/migrations/1785753600068-CreateLimitAssignments';
 import { CreateLimitUsages1785753600069 } from '../src/migrations/1785753600069-CreateLimitUsages';
@@ -403,7 +403,7 @@ beforeAll(async () => {
   await new InstitutionKycTierLimitGovernance1785753600504().up(runner);
   await new LimitRuleUnlimited1785753600811().up(runner);
   // Keep this hand-built schema current with LimitEnforcementService's partial unique target.
-  await new SharedCustomerDailyOutboundAllowance1785753601200().up(runner);
+  await new SharedCustomerDailyOutboundAllowance1785753601300().up(runner);
   await runner.release();
 
   // `resolveWithManager` requires an APPROVED institution, not merely an existing one.

@@ -860,7 +860,10 @@ describe('P0-A commercial rule maker-checker governance — real PostgreSQL + re
         path: REWARD_PATH,
         body: () => ({
           reason: 'P0-A reward governed create',
-          productCode: `P0A_${randomUUID().slice(0, 8).toUpperCase()}`,
+          // A reward rule's product must be in the catalogue and selectable (enabled, ACTIVE), so
+          // the maker request cannot carry a synthetic code. The catalogue seed restores
+          // WALLET_TRANSFER in beforeEach.
+          productCode: 'WALLET_TRANSFER',
           currency: 'NGN',
           flatRewardMinor: '1000',
         }),

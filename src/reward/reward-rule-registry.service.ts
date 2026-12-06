@@ -71,6 +71,12 @@ export interface RewardRuleCreateInput {
 }
 
 export interface RewardRuleUpdateInput {
+  /**
+   * Accepted only so a client can echo the loaded record back unchanged. A DIFFERENT product is a
+   * different rule identity and is refused here rather than silently ignored, because silently
+   * ignoring it would leave an operator believing the product had changed.
+   */
+  productCode?: string;
   calculationBasis?: RewardCalculationBasis;
   flatRewardMinor?: string | number | null;
   percentageBps?: number | null;
@@ -86,6 +92,8 @@ export interface RewardRuleUpdateInput {
 export interface RewardRuleSafeProjection {
   id: string;
   productCode: string;
+  /** Catalogue name for productCode; null when the stored code is no longer in the catalogue. */
+  productName?: string | null;
   currency: string;
   beneficiaryType: RewardBeneficiaryType;
   rewardType: RewardGrantType;
@@ -132,7 +140,7 @@ export class RewardRuleRegistryService {
     manager?: EntityManager,
   ): Promise<RewardRuleSafeProjection> {
     const productCode = this.normalizeProductCode(input.productCode);
-    await this.assertProductExists(productCode);
+    await this.assertProductSelectable(productCode);
     const currency = this.normalizeCurrency(input.currency ?? 'NGN');
     const beneficiaryType = this.normalizeEnum(
       input.beneficiaryType,
@@ -249,6 +257,14 @@ export class RewardRuleRegistryService {
     const rule = await this.repo.findOne({ where: { id: ruleId } as never });
     if (!rule) throw new NotFoundException(`Reward rule ${ruleId} not found`);
     this.assertVersion(rule.version, input.version);
+    if (input.productCode !== undefined && input.productCode !== null) {
+      const requested = this.normalizeProductCode(input.productCode);
+      if (requested !== rule.productCode)
+        throw new BadRequestException(
+          'A reward rule cannot move to another product — the product is part of the rule identity. Create a new rule for the other product.',
+        );
+      // Unchanged product: no catalogue re-validation, so rules stored under older codes stay editable.
+    }
 
     const previous = this.ruleValues(rule);
     if (input.calculationBasis !== undefined)
@@ -346,7 +362,8 @@ export class RewardRuleRegistryService {
     const ruleId = this.normalizeId(id);
     const rule = await this.repo.findOne({ where: { id: ruleId } as never });
     if (!rule) throw new NotFoundException(`Reward rule ${ruleId} not found`);
-    return this.toSafe(rule);
+    const names = await this.productNames([rule.productCode]);
+    return { ...this.toSafe(rule), productName: names.get(rule.productCode) ?? null };
   }
 
   async listRules(params: {
@@ -384,7 +401,13 @@ export class RewardRuleRegistryService {
       take: limit,
       withDeleted: false,
     });
-    const data = (rows as unknown as RewardRuleDefinition[]).map((r) => this.toSafe(r));
+    const names = await this.productNames(
+      (rows as unknown as RewardRuleDefinition[]).map((r) => r.productCode),
+    );
+    const data = (rows as unknown as RewardRuleDefinition[]).map((r) => ({
+      ...this.toSafe(r),
+      productName: names.get(r.productCode) ?? null,
+    }));
     const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
     return { data, total, page, limit, totalPages, hasNextPage: page < totalPages };
   }
@@ -575,13 +598,46 @@ export class RewardRuleRegistryService {
     return targeting;
   }
 
-  private async assertProductExists(productCode: string): Promise<void> {
-    const rows: Array<{ code: string }> = await this.dataSource.query(
-      `SELECT code FROM products WHERE code = $1 AND deleted_at IS NULL`,
-      [productCode],
+  /**
+   * A reward rule can only be aimed at a product that exists in the catalogue AND can actually run
+   * today. A code that is not in the catalogue is a typo; a catalogue product that is disabled or
+   * not ACTIVE is a rule that could never match a live flow. Both fail closed here — the studio
+   * offers a product picker, but the picker is a convenience, never the guarantee.
+   *
+   * Deliberately NOT applied to a stored rule's existing product: rules written before the picker
+   * existed may carry codes that were later removed from the catalogue. Those stay readable and
+   * modifiable (their product never changes), so history is never rewritten by a validation change.
+   */
+  /**
+   * Catalogue display names for the stored codes. A LEFT-join-shaped lookup: a rule written under a
+   * code that has since left the catalogue keeps its code and simply has no name, which is exactly
+   * what the operator needs to see rather than a blank or an invented label.
+   */
+  private async productNames(codes: string[]): Promise<Map<string, string>> {
+    const unique = [...new Set(codes.filter((code) => typeof code === 'string' && code))];
+    if (unique.length === 0) return new Map();
+    const rows: Array<{ code: string; name: string }> = await this.dataSource.query(
+      `SELECT code, name FROM products WHERE code = ANY($1)`,
+      [unique],
     );
+    return new Map(rows.map((row) => [row.code, row.name]));
+  }
+
+  async assertProductSelectable(productCode: string): Promise<void> {
+    const rows: Array<{ code: string; enabled: boolean; status: string }> =
+      await this.dataSource.query(
+        `SELECT code, enabled, status FROM products WHERE code = $1 AND deleted_at IS NULL`,
+        [productCode],
+      );
     if (rows.length === 0)
-      throw new NotFoundException(`Product ${productCode} does not exist in the product catalogue`);
+      throw new NotFoundException(
+        `Product ${productCode} is not in the product catalogue. Choose a product by name.`,
+      );
+    const product = rows[0]!;
+    if (product.enabled !== true || String(product.status).toUpperCase() !== 'ACTIVE')
+      throw new BadRequestException(
+        `Product ${productCode} is not active, so a reward rule for it could never match a live flow. Choose an active product.`,
+      );
   }
 
   private async assertExists(
