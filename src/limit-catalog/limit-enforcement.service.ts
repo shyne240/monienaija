@@ -719,7 +719,7 @@ export class LimitEnforcementService {
       await manager.query(
         `INSERT INTO limit_usages (id, principal_type, principal_id, limit_profile_code, limit_rule_id, product, direction, channel, dimension, currency, window_type, window_key, window_start, window_end, used_amount_minor, used_count, reserved_amount_minor, reserved_count, created_at, updated_at)
          VALUES (gen_random_uuid(), $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,0,0,0,0,NOW(),NOW())
-         ON CONFLICT (principal_type, principal_id, limit_profile_code, product, COALESCE(direction,''), COALESCE(channel,''), dimension, currency, window_key) DO NOTHING`,
+         ON CONFLICT (principal_type, principal_id, limit_profile_code, product, COALESCE(direction,''), COALESCE(channel,''), dimension, currency, window_key) WHERE policy_scope IS NULL DO NOTHING`,
         [
           principalType,
           principalId,
