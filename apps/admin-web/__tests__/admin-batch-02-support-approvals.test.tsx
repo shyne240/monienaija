@@ -88,6 +88,18 @@ describe('Admin Web batch 02: existing support and approval actions', () => {
       if (path === `/internal/support/tickets/${ticket.id}`) return Promise.resolve(ticket);
       if (path === `/internal/support/tickets/${ticket.id}/messages`)
         return Promise.resolve(messages);
+      if (path === '/internal/support/assignable-staff?limit=50')
+        return Promise.resolve({
+          data: [
+            {
+              principalId: 'issuer:support-operator',
+              displayName: 'Support Operator',
+              roleKeys: ['SUPPORT'],
+              scopeLabel: 'All institutions',
+            },
+          ],
+          total: 1,
+        });
       return Promise.resolve([]);
     });
     (ApiClient.post as jest.Mock).mockImplementation((path: string) =>
@@ -114,7 +126,9 @@ describe('Admin Web batch 02: existing support and approval actions', () => {
     expect(view.getByText('Internal')).toBeTruthy();
     expect(view.getByText('Customer-visible')).toBeTruthy();
 
-    fireEvent.change(view.getByPlaceholderText('Assignee principal ID'), {
+    // Assignment now picks from the eligible-staff directory rather than a raw id field.
+    await view.findByRole('option', { name: /Support Operator/ });
+    fireEvent.change(view.getByRole('combobox', { name: 'Assign to operator' }), {
       target: { value: 'issuer:support-operator' },
     });
     fireEvent.click(view.getByRole('button', { name: 'Assign Ticket' }));
@@ -125,7 +139,7 @@ describe('Admin Web batch 02: existing support and approval actions', () => {
       });
     });
 
-    await view.findByText('Ticket assigned to issuer:support-operator.');
+    await view.findByText('Ticket assigned to Support Operator.');
     fireEvent.change(view.getByPlaceholderText('Add customer-visible message…'), {
       target: { value: 'We are checking the transaction.' },
     });
