@@ -1,11 +1,14 @@
+import { createHash } from 'node:crypto';
+
 import {
   BadRequestException,
   HttpException,
   HttpStatus,
+  Inject,
   Injectable,
   Optional,
 } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
 
 import type { Environment } from '../config/environment';
@@ -20,6 +23,11 @@ import {
 } from './limit-rule-applicability';
 import { LimitUsageService } from './limit-usage.service';
 import { getWindowForDimension } from './limit-window.util';
+import {
+  LIMIT_POLICY_CLOCK,
+  systemLimitPolicyClock,
+  type LimitPolicyClock,
+} from './limit-policy-clock';
 
 function toUpper(v?: string | null): string | null {
   return v ? v.trim().toUpperCase() : null;
@@ -94,6 +102,19 @@ export interface EnforceInput {
   serviceClass?: string | null;
 }
 
+export const CUSTOMER_DAILY_OUTBOUND_POLICY_SCOPE = 'CUSTOMER_DAILY_OUTBOUND_V1';
+
+export interface SharedCustomerDailyOutboundInput {
+  principalId: string;
+  product: 'WALLET_TRANSFER' | 'WALLET_TO_CASH';
+  currency: string;
+  /** Gross customer-wallet debit: principal plus any customer-borne fee and tax. */
+  grossDebitMinor: string;
+  idempotencyKey: string;
+  requestHash: string;
+  correlationId?: string | null;
+}
+
 export interface LimitRuleEvidence {
   ruleId: string;
   profileCode?: string;
@@ -133,13 +154,86 @@ export class LimitEnforcementService {
     private readonly usageService: LimitUsageService,
     @Optional() private readonly tierLimitPolicies?: InstitutionKycLimitPolicyService,
     @Optional() private readonly customerEligibility?: CustomerFinancialEligibilityService,
-    @Optional() config?: ConfigService<Environment, true>,
+    @Optional() @Inject(ConfigService) private readonly config?: ConfigService<Environment, true>,
     @Optional() private readonly customerClassResolver?: CustomerClassResolverService,
+    @Optional() @Inject(LIMIT_POLICY_CLOCK) private readonly policyClock?: LimitPolicyClock,
   ) {
-    this.profile = config?.get('NODE_ENV', { infer: true }) ?? process.env.NODE_ENV;
+    this.profile = this.config?.get('NODE_ENV', { infer: true }) ?? process.env.NODE_ENV;
   }
 
   private readonly profile: string | undefined;
+
+  /** Separate, off-by-default gate; it does not change existing product/tier limit requirements. */
+  isSharedCustomerDailyOutboundRequired(): boolean {
+    const configured = this.config?.get('CUSTOMER_SHARED_DAILY_OUTBOUND_REQUIRED', { infer: true });
+    return configured ?? process.env.CUSTOMER_SHARED_DAILY_OUTBOUND_REQUIRED === 'true';
+  }
+
+  /**
+   * Reserve gross outbound debit under a stable customer/currency/policy/Lagos-day identity.
+   * The caller commits or releases the returned reservation key through the ordinary limit
+   * reservation lifecycle. `product` is written only to the reservation for route provenance.
+   */
+  async reserveCustomerDailyOutboundWithManager(
+    manager: EntityManager,
+    input: SharedCustomerDailyOutboundInput,
+  ): Promise<{
+    kind: 'NEW' | 'REPLAY';
+    reservationKey: string;
+    reservationId: string;
+    usageId: string;
+    windowKey: string;
+    amountMinor: string;
+  } | null> {
+    if (!this.isSharedCustomerDailyOutboundRequired()) return null;
+    const cap =
+      this.config?.get('CUSTOMER_SHARED_DAILY_OUTBOUND_LIMIT_MINOR', { infer: true }) ??
+      process.env.CUSTOMER_SHARED_DAILY_OUTBOUND_LIMIT_MINOR;
+    if (!cap || !/^[1-9][0-9]{0,18}$/.test(cap) || BigInt(cap) > 9_223_372_036_854_775_807n) {
+      throw this.configurationException(
+        'CUSTOMER_SHARED_DAILY_OUTBOUND_LIMIT_MINOR must be configured as a positive PostgreSQL BIGINT before enabling the shared daily allowance',
+      );
+    }
+    const policyClock = this.policyClock ?? systemLimitPolicyClock;
+    const reservationKey = `shared-daily-outbound:${createHash('sha256')
+      .update(
+        `${CUSTOMER_DAILY_OUTBOUND_POLICY_SCOPE}:${input.principalId}:${input.product}:${input.currency.trim().toUpperCase()}:${input.idempotencyKey}`,
+      )
+      .digest('hex')}`;
+    const requestHash = createHash('sha256')
+      .update(
+        JSON.stringify({
+          policyScope: CUSTOMER_DAILY_OUTBOUND_POLICY_SCOPE,
+          requestHash: input.requestHash,
+          principalId: input.principalId,
+          product: input.product,
+          currency: input.currency.trim().toUpperCase(),
+          grossDebitMinor: input.grossDebitMinor,
+        }),
+      )
+      .digest('hex');
+    const result = await this.usageService.reservePolicyAmountWithManager(manager, {
+      principalType: 'CUSTOMER',
+      principalId: input.principalId,
+      policyScope: CUSTOMER_DAILY_OUTBOUND_POLICY_SCOPE,
+      product: input.product,
+      currency: input.currency,
+      amountMinor: input.grossDebitMinor,
+      limitMinor: cap,
+      idempotencyKey: reservationKey,
+      requestHash,
+      correlationId: input.correlationId ?? null,
+      now: policyClock.now(),
+    });
+    return {
+      kind: result.kind,
+      reservationKey,
+      reservationId: result.reservation.id,
+      usageId: result.usage.id,
+      windowKey: result.windowKey,
+      amountMinor: input.grossDebitMinor,
+    };
+  }
 
   /**
    * Decide whether tier-bound admission is actually in force for this call.
@@ -625,7 +719,7 @@ export class LimitEnforcementService {
       await manager.query(
         `INSERT INTO limit_usages (id, principal_type, principal_id, limit_profile_code, limit_rule_id, product, direction, channel, dimension, currency, window_type, window_key, window_start, window_end, used_amount_minor, used_count, reserved_amount_minor, reserved_count, created_at, updated_at)
          VALUES (gen_random_uuid(), $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,0,0,0,0,NOW(),NOW())
-         ON CONFLICT (principal_type, principal_id, limit_profile_code, product, COALESCE(direction,''), COALESCE(channel,''), dimension, currency, window_key) DO NOTHING`,
+         ON CONFLICT (principal_type, principal_id, limit_profile_code, product, COALESCE(direction,''), COALESCE(channel,''), dimension, currency, window_key) WHERE policy_scope IS NULL DO NOTHING`,
         [
           principalType,
           principalId,

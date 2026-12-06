@@ -37,6 +37,17 @@ const optionalEnvironmentText = z.preprocess(
   (value) => (value === '' ? undefined : value),
   z.string().trim().min(20).max(10_000).optional(),
 );
+const optionalPositiveMinorUnits = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z
+    .string()
+    .trim()
+    .regex(/^[1-9][0-9]{0,18}$/)
+    .refine((value) => BigInt(value) <= 9_223_372_036_854_775_807n, {
+      message: 'must fit in a PostgreSQL BIGINT',
+    })
+    .optional(),
+);
 
 export const environmentSchema = z
   .object({
@@ -142,6 +153,11 @@ export const environmentSchema = z
     // Scope is deliberately narrow — inbound credits, agent admission and the agent money-movement
     // lanes are untouched by this flag, and so is the institution tier-ceiling rollout.
     CUSTOMER_OUTBOUND_LIMITS_REQUIRED: booleanFromEnvironment.default(false),
+    // Shared customer daily outbound allowance across confirmed Wallet Transfer and
+    // agent-assisted Wallet→Cash. This is an independent dark-by-default rollout gate; no
+    // production cap is assumed or supplied until policy owners approve one.
+    CUSTOMER_SHARED_DAILY_OUTBOUND_REQUIRED: booleanFromEnvironment.default(false),
+    CUSTOMER_SHARED_DAILY_OUTBOUND_LIMIT_MINOR: optionalPositiveMinorUnits,
     // V1-GO-LIVE-01: these three fields must tolerate the empty-string value that the
     // shipped .env.example documents for the inert (disabled) posture. Without the same
     // empty-string-to-undefined preprocessing used by optionalEnvironmentString/Url/Secret
@@ -419,6 +435,25 @@ export const environmentSchema = z
     ),
   })
   .superRefine((config, context) => {
+    if (
+      config.CUSTOMER_SHARED_DAILY_OUTBOUND_REQUIRED &&
+      !config.CUSTOMER_SHARED_DAILY_OUTBOUND_LIMIT_MINOR
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['CUSTOMER_SHARED_DAILY_OUTBOUND_LIMIT_MINOR'],
+        message:
+          'A positive synthetic/approved cap is required when the shared daily allowance is enabled',
+      });
+    }
+    if (config.NODE_ENV === 'production' && config.CUSTOMER_SHARED_DAILY_OUTBOUND_REQUIRED) {
+      context.addIssue({
+        code: 'custom',
+        path: ['CUSTOMER_SHARED_DAILY_OUTBOUND_REQUIRED'],
+        message:
+          'The shared customer daily outbound allowance is not approved for production rollout',
+      });
+    }
     if (
       config.A6_PARTNER_SANDBOX_BASE_URL &&
       config.A6_PARTNER_PRODUCTION_BASE_URL &&
