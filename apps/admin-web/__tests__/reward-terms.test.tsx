@@ -32,7 +32,29 @@ describe('RewardTerms', () => {
   it('says plainly when the stored product code is not in the catalogue', () => {
     render(<RewardTerms terms={{ ...terms, productCode: 'OLD_P2P' }} />);
     expect(screen.getByText(/OLD_P2P/)).toBeTruthy();
-    expect(screen.getByText(/no longer in the product catalogue/)).toBeTruthy();
+    expect(screen.getByText(/not in the product catalogue — shown as recorded/)).toBeTruthy();
+  });
+
+  it('names an inactive product and calls it inactive, never "not in the catalogue"', () => {
+    render(
+      <RewardTerms
+        terms={{ ...terms, productCode: 'CASH_TO_CASH' }}
+        productName="Cash to Cash"
+        productState="INACTIVE"
+      />,
+    );
+    expect(screen.getByText(/Cash to Cash \(CASH_TO_CASH\)/)).toBeTruthy();
+    expect(screen.getByText(/inactive in the catalogue/)).toBeTruthy();
+    expect(screen.queryByText(/not in the product catalogue/)).toBeNull();
+    // The numbers still read the same way on an inactive selection.
+    expect(screen.getByText('0.5%')).toBeTruthy();
+    expect(screen.getByText('₦200.00')).toBeTruthy();
+  });
+
+  it('leaves an active product unqualified', () => {
+    render(<RewardTerms terms={terms} productName="Wallet Transfer" productState="ACTIVE" />);
+    expect(screen.getByText('Wallet Transfer (WALLET_TRANSFER)')).toBeTruthy();
+    expect(screen.queryByText(/inactive/)).toBeNull();
   });
 
   it('renders the same numbers the stored contract holds (no rounding)', () => {

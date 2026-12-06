@@ -21,7 +21,7 @@ import {
 
 import { FeeTerms, feeRef, type FeeNames } from '../../components/FeeTerms';
 import { CommissionTerms, CommissionBoundary } from '../../components/CommissionTerms';
-import { RewardTerms } from '../../components/RewardTerms';
+import { RewardTerms, type ProductAvailability } from '../../components/RewardTerms';
 import { CommissionTargetField } from './CommissionTargetField';
 import {
   commissionDraft,
@@ -79,6 +79,34 @@ interface HistoryEntry {
  * approval inbox and enforces FINANCE_CONTROLLER + MFA. That keeps exactly one implementation of
  * the decision flow.
  */
+type ReviewedProduct = { name: string | null; state: ProductAvailability };
+
+/**
+ * What the catalogue says about the product being reviewed, read once when the operator asks for
+ * the read-back. An inactive product is still in the catalogue, so it is reported as INACTIVE and
+ * keeps the name it is listed under; only a code with no catalogue row is MISSING.
+ */
+async function resolveProduct(code: string, knownName: string | null): Promise<ReviewedProduct> {
+  const trimmed = code.trim().toUpperCase();
+  if (!trimmed) return { name: knownName, state: 'UNKNOWN' };
+  try {
+    const product = await ApiClient.get<{ name?: string; status?: string; enabled?: boolean }>(
+      `/internal/products/${encodeURIComponent(trimmed)}`,
+    );
+    const name =
+      typeof product?.name === 'string' && product.name.trim() ? product.name : knownName;
+    const active =
+      product?.enabled === true && String(product?.status ?? '').toUpperCase() === 'ACTIVE';
+    return { name, state: active ? 'ACTIVE' : 'INACTIVE' };
+  } catch (err) {
+    const status =
+      err && typeof err === 'object' && 'status' in err
+        ? (err as { status?: number }).status
+        : undefined;
+    return { name: knownName, state: status === 404 ? 'MISSING' : 'UNKNOWN' };
+  }
+}
+
 export const CommercialAuthoringDrawer: React.FC<{
   domain: AuthoringDomain;
   mode: 'create' | 'modify';
@@ -121,6 +149,11 @@ export const CommercialAuthoringDrawer: React.FC<{
   const [values, setValues] = useState<Record<string, unknown>>(prefill.data);
   const [zone, setZone] = useState<FeeTimeZone>(prefill.initialZone);
   const [review, setReview] = useState<Record<string, unknown> | null>(null);
+  // What the catalogue said about the product on the review screen. Captured once, when the
+  // operator asks to review, so the read-back keeps naming the product that was reviewed even
+  // after a refusal clears the draft (and so an inactive product is called inactive rather than
+  // "not in the catalogue").
+  const [reviewedProduct, setReviewedProduct] = useState<ReviewedProduct | null>(null);
   // Display labels come from the authorized selection, never from a guessed code and never in the signed-off payload.
   const [draftNames, setDraftNames] = useState<FeeNames & CommissionNames>(
     (record?.names as FeeNames) ?? {},
@@ -207,6 +240,15 @@ export const CommercialAuthoringDrawer: React.FC<{
       if (operatorReview && !review) {
         if (needsClassChoice)
           throw new Error('Choose a customer class or Any for the new institution.');
+        // Read the product's catalogue state first, so the read-back appears complete with the
+        // name and state it was reviewed under, never half-rendered while the API answers.
+        const product = reward
+          ? await resolveProduct(
+              String(values.productCode ?? ''),
+              draftNames.product ??
+                (typeof record?.productName === 'string' ? record.productName : null),
+            )
+          : null;
         setReview(
           commission
             ? reviewCommission(values, record)
@@ -214,6 +256,7 @@ export const CommercialAuthoringDrawer: React.FC<{
               ? reviewReward(values, record, version)
               : reviewFee(values, record),
         );
+        if (product) setReviewedProduct(product);
         return;
       }
       const checked = { ...values };
@@ -368,9 +411,11 @@ export const CommercialAuthoringDrawer: React.FC<{
               <RewardTerms
                 terms={{ ...record, ...review }}
                 productName={
+                  reviewedProduct?.name ??
                   draftNames.product ??
                   (typeof record?.productName === 'string' ? record.productName : null)
                 }
+                productState={reviewedProduct?.state ?? null}
               />
             ) : commission ? (
               <CommissionTerms terms={{ ...record, ...review }} names={draftNames} />
@@ -422,6 +467,7 @@ export const CommercialAuthoringDrawer: React.FC<{
                       setTargetRefused(false);
                     }
                     setReview(null);
+                    setReviewedProduct(null);
                     setError('');
                     setValidation('');
                   }}
@@ -628,7 +674,7 @@ export const CommercialAuthoringDrawer: React.FC<{
                           // is no longer in the catalogue instead of showing a bare string.
                           typeof record?.productName === 'string' && record.productName
                           ? `${record.productName} (${String(values.productCode)})`
-                          : `${String(values.productCode ?? '')} — no longer in the product catalogue`
+                          : `${String(values.productCode ?? '')} — not in the product catalogue (shown as recorded)`
                         : values[field.key]
                   }
                   disabled={disabled}

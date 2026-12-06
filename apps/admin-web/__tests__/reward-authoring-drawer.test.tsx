@@ -42,6 +42,15 @@ beforeEach(() => {
   jest.resetAllMocks();
   session(['reward_rule.create', 'reward_rule.modify', 'product.view', 'product_catalog.view']);
   (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    // A single-product read (used when the review screen names its product) must answer with one
+    // row, not a page envelope.
+    const single = /^\/internal\/products\/([A-Z0-9_]+)$/.exec(path);
+    if (single) {
+      const row = productPage.data.find((p) => p.code === single[1]);
+      return row
+        ? Promise.resolve(row)
+        : Promise.reject(Object.assign(new Error('Product not found.'), { status: 404 }));
+    }
     if (path.includes('/internal/products')) return Promise.resolve(productPage);
     return Promise.resolve({ entries: [] });
   });
@@ -99,7 +108,7 @@ describe('reward authoring in operator units', () => {
     );
 
     expect(
-      await screen.findByDisplayValue('OLD_P2P — no longer in the product catalogue'),
+      await screen.findByDisplayValue('OLD_P2P — not in the product catalogue (shown as recorded)'),
     ).toBeTruthy();
     expect((screen.getByLabelText(/Percentage \(%\)/) as HTMLInputElement).value).toBe('0.5');
     expect((screen.getByLabelText(/Maximum per reward \(NGN\)/) as HTMLInputElement).value).toBe(
@@ -216,11 +225,19 @@ describe('reward authoring in operator units', () => {
     // The review names the product that is about to be submitted…
     const readback = await screen.findByTestId('reward-terms');
     expect(readback.textContent).toContain('Cash to Cash (CASH_TO_CASH)');
+    // …and a product that is listed in the catalogue is never described as missing from it.
+    expect(readback.textContent).not.toContain('not in the product catalogue');
 
     fireEvent.click(screen.getByRole('button', { name: /^Submit for approval$/ }));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Product CASH_TO_CASH is not active');
     expect(alert.textContent).not.toContain('WALLET_TRANSFER');
+    // The refused read-back keeps naming the product it refused, and still does not claim the
+    // catalogue lost it.
+    expect(screen.getByTestId('reward-terms').textContent).toContain('Cash to Cash (CASH_TO_CASH)');
+    expect(screen.getByTestId('reward-terms').textContent).not.toContain(
+      'not in the product catalogue',
+    );
 
     // …and the same product is what the payload carried.
     const sent = (ApiClient.post as jest.Mock).mock.calls[0][1] as Record<string, unknown>;
