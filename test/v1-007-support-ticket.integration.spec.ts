@@ -11,7 +11,11 @@ import { CustomerFundingService } from '../src/customer-funding/customer-funding
 import { SupportService } from '../src/support/support.service';
 import { WalletService } from '../src/wallet/wallet.service';
 import { LedgerService } from '../src/ledger/ledger.service';
-import { createIntegrationDataSource, destroyIntegrationDataSource } from './support/pg-harness';
+import {
+  createIntegrationDataSource,
+  destroyIntegrationDataSource,
+  truncateAllTables,
+} from './support/pg-harness';
 
 function encodePbkdf2(password: string, saltStr = 'test-salt-v1-007'): string {
   const salt = Buffer.from(saltStr);
@@ -104,16 +108,34 @@ describe('V1-007 Support Ticket Lifecycle (real PostgreSQL)', () => {
   }, 60000);
 
   beforeEach(async () => {
-    const rows: Array<{ tablename: string }> = await dataSource.query(
-      `SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename NOT IN ('typeorm_migrations','ledger_accounts')`,
-    );
-    if (rows.length) {
-      const list = rows.map((r) => `"${r.tablename}"`).join(', ');
-      await dataSource.query(`TRUNCATE ${list} RESTART IDENTITY CASCADE`);
-      // Batch 2C: a wholesale TRUNCATE also empties the migration-seeded KYC singletons
-      // (tier policy head, provider configuration, synthetic provider lock).
-      await restoreKycSingletons(dataSource);
+    // A15: `truncateAllTables` also restores the bootstrap authorization catalogue, which the
+    // assignment rule now reads (an assignee must hold an ACTIVE customer.manage_support_case).
+    await truncateAllTables(dataSource);
+    // Batch 2C: a wholesale TRUNCATE also empties the migration-seeded KYC singletons
+    // (tier policy head, provider configuration, synthetic provider lock).
+    await restoreKycSingletons(dataSource);
+
+    // A15: assignment now requires a real, active support principal. Provision the workforce
+    // identities this suite assigns to. They carry no institution assignment, like the acting
+    // principals in this suite, so the resolver treats them as the same servicing cohort.
+    for (const principalId of [
+      'support-agent-007',
+      'support-agent-007-b',
+      'support-1',
+      'auditor-1',
+      'outbox-assignee',
+      'http-assignee-service',
+    ]) {
+      await dataSource.query(
+        `INSERT INTO a2_finance_role_assignments
+           (id, assignment_reference, assignment_version, principal_id, role_key, scopes, status,
+            interim, effective_from, effective_to, assigned_by, assigned_at, approval_ids, audit_references)
+         VALUES (gen_random_uuid(), $1, 1, $2, 'OPERATIONS', '[]', 'ACTIVE', true,
+                 now() - interval '1 hour', now() + interval '1 day', 'a15-suite', now(), '[]','[]')`,
+        [`a15-${principalId}`, principalId],
+      );
     }
+
     const settlement: Array<{ id: string }> = await dataSource.query(
       `SELECT id FROM ledger_accounts WHERE code='PAYMENT-SETTLEMENT_ASSET-NGN' LIMIT 1`,
     );
@@ -1218,7 +1240,8 @@ describe('V1-007 Support Ticket Lifecycle (real PostgreSQL)', () => {
     // do concurrent assignment + status to bump version
     await supportService.assignTicket({
       ticketId: ticket2.id,
-      assignedTo: 'x',
+      // A15: the assignee must be a real, active support principal (provisioned in beforeEach).
+      assignedTo: 'support-1',
       principal: supportMaker,
     });
     await expect(

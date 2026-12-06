@@ -18,6 +18,7 @@ import { AuthorizationService } from '../authorization/authorization.service';
 import { InstitutionWorkforceScopeService } from '../institution/institution-workforce-scope.service';
 import { ServicingTargetLookupService } from '../institution/servicing-target-lookup.service';
 import { SupportService } from './support.service';
+import { SupportAssigneeDirectoryService } from './support-assignees.service';
 import { SupportTicketStatus } from './support.enums';
 import { AssignSupportTicketDto } from './dto/assign-support-ticket.dto';
 import { UpdateSupportTicketStatusDto } from './dto/update-support-ticket-status.dto';
@@ -33,6 +34,7 @@ interface AuthenticatedRequest {
 export class SupportInternalController {
   constructor(
     private readonly supportService: SupportService,
+    private readonly assignees: SupportAssigneeDirectoryService,
     private readonly auth: AuthorizationService,
     private readonly targets: ServicingTargetLookupService,
     @Optional() private readonly institutionScope?: InstitutionWorkforceScopeService,
@@ -46,6 +48,29 @@ export class SupportInternalController {
     if (principal.readOnlyPrincipal)
       throw new ForbiddenException('Ticket creation permission required');
     return this.targets.search('agent', principal, search);
+  }
+
+  /**
+   * Staff picker for ticket assignment. Only principals that hold an active
+   * `customer.manage_support_case` grant inside the caller's institution scope are returned —
+   * the same rule `assign` enforces, so the picker cannot offer a choice the server would refuse.
+   */
+  @Get('assignable-staff')
+  @Header('Cache-Control', 'no-store')
+  async assignableStaff(
+    @Req() req: AuthenticatedRequest,
+    @Query('search') search?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const principal = this.requireWorkforce(req);
+    await this.requireFunction(req, 'customer.manage_support_case');
+    if (principal.readOnlyPrincipal) {
+      throw new ForbiddenException('Ticket assignment requires write access');
+    }
+    return this.assignees.list(principal, {
+      search: search || undefined,
+      limit: limit ? Number.parseInt(limit, 10) : undefined,
+    });
   }
 
   @Get('tickets')

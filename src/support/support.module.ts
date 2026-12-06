@@ -10,6 +10,7 @@ import { SupportService } from './support.service';
 import { SupportCustomerController } from './support-customer.controller';
 import { SupportAgentController } from './support-agent.controller';
 import { SupportInternalController } from './support-internal.controller';
+import { SupportAssigneeDirectoryService } from './support-assignees.service';
 
 @Module({
   imports: [
@@ -19,7 +20,7 @@ import { SupportInternalController } from './support-internal.controller';
     TypeOrmModule.forFeature([SupportTicket, SupportTicketMessage]),
   ],
   controllers: [SupportCustomerController, SupportAgentController, SupportInternalController],
-  providers: [SupportService],
+  providers: [SupportService, SupportAssigneeDirectoryService],
   exports: [SupportService],
 })
 export class SupportModule {}
