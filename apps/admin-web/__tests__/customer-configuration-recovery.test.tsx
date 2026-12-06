@@ -173,3 +173,112 @@ test('a malformed status payload reads as unavailable rather than as an empty, c
   expect(screen.queryByTestId('c360-config-recovery-complete')).toBeNull();
   expect(screen.queryByTestId('c360-config-recovery-recheck')).toBeNull();
 });
+
+test("after the hold is cleared it confirms the clear, and states the gate's own reason instead of a cause it cannot verify", async () => {
+  (ApiClient.get as jest.Mock).mockResolvedValue({
+    ...complete,
+    restrictionActive: false,
+    otherActiveRestrictions: [],
+  });
+  render(
+    <CustomerConfigurationRecoveryPanel
+      customerId={customerId}
+      canRecover
+      transactionAccess={{
+        outcome: 'BLOCKED',
+        reason: 'Customer is not eligible for financial access',
+      }}
+    />,
+  );
+  expect((await screen.findByTestId('c360-config-recovery-state')).textContent).toMatch(
+    /No configuration hold/i,
+  );
+  const blocked = await screen.findByTestId('c360-config-recovery-still-blocked');
+  // The clear is confirmed first, so the operator knows the recheck worked...
+  expect(blocked.textContent).toMatch(/configuration hold is cleared/i);
+  // ...then the gate's own words, quoted, not a diagnosis the card invented.
+  expect(blocked.textContent).toMatch(/Customer is not eligible for financial access/);
+  // It must not claim a restriction, activation, or commercial configuration is the cause: the
+  // card verified none of those, and in this case none of them is.
+  expect(blocked.textContent).not.toMatch(/CONFIGURATION_REVIEW restriction is in force/i);
+  expect(blocked.textContent).not.toMatch(/staff activation is (refused|incomplete|blocked)/i);
+  // With nothing outstanding it must not pretend to know a cause it cannot see.
+  expect(blocked.textContent).toMatch(/not shown on this page/i);
+});
+
+test('after the hold is cleared it names the readiness requirements that still keep the gate closed', async () => {
+  (ApiClient.get as jest.Mock).mockResolvedValue({
+    ...complete,
+    restrictionActive: false,
+    otherActiveRestrictions: [],
+  });
+  render(
+    <CustomerConfigurationRecoveryPanel
+      customerId={customerId}
+      canRecover
+      transactionAccess={{
+        outcome: 'BLOCKED',
+        reason: 'Customer is not eligible for financial access',
+      }}
+      outstandingRequirements={['Identity verified by an approved provider', 'Wallet provisioned']}
+    />,
+  );
+  const blocked = await screen.findByTestId('c360-config-recovery-still-blocked');
+  expect(blocked.textContent).toMatch(/configuration hold is cleared/i);
+  expect(blocked.textContent).toMatch(/Identity verified by an approved provider/);
+  expect(blocked.textContent).toMatch(/Wallet provisioned/);
+  expect(blocked.textContent).toMatch(/no control for those/i);
+  expect(blocked.textContent).not.toMatch(/not shown on this page/i);
+});
+
+test('after the hold is cleared, remaining restrictions are named as the reason transactions stay blocked', async () => {
+  (ApiClient.get as jest.Mock).mockResolvedValue({
+    ...complete,
+    restrictionActive: false,
+    otherActiveRestrictions: ['FROZEN'],
+  });
+  render(
+    <CustomerConfigurationRecoveryPanel
+      customerId={customerId}
+      canRecover
+      transactionAccess={{ outcome: 'BLOCKED', reason: 'Customer is frozen' }}
+    />,
+  );
+  const blocked = await screen.findByTestId('c360-config-recovery-still-blocked');
+  expect(blocked.textContent).toMatch(/configuration hold is cleared/i);
+  expect(blocked.textContent).toMatch(/a frozen restriction is also in force/i);
+  expect(blocked.textContent).toMatch(/not cleared here/i);
+  // The "outstanding requirement" explanation belongs only to the no-restriction case.
+  expect(screen.queryByText(/Activation readiness below/i)).toBeNull();
+});
+
+test('after the hold is cleared it says so plainly when the gate now admits the customer', async () => {
+  (ApiClient.get as jest.Mock).mockResolvedValue({
+    ...complete,
+    restrictionActive: false,
+    otherActiveRestrictions: [],
+  });
+  render(
+    <CustomerConfigurationRecoveryPanel
+      customerId={customerId}
+      canRecover
+      transactionAccess={{ outcome: 'ALLOWED', reason: null }}
+    />,
+  );
+  expect((await screen.findByTestId('c360-config-recovery-admits')).textContent).toMatch(
+    /live eligibility check now passes/i,
+  );
+  expect(screen.queryByTestId('c360-config-recovery-still-blocked')).toBeNull();
+});
+
+test('with no gate answer available it says nothing about admission at all', async () => {
+  (ApiClient.get as jest.Mock).mockResolvedValue({
+    ...complete,
+    restrictionActive: false,
+    otherActiveRestrictions: [],
+  });
+  render(<CustomerConfigurationRecoveryPanel customerId={customerId} canRecover />);
+  await screen.findByTestId('c360-config-recovery-state');
+  expect(screen.queryByTestId('c360-config-recovery-still-blocked')).toBeNull();
+  expect(screen.queryByTestId('c360-config-recovery-admits')).toBeNull();
+});

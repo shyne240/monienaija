@@ -82,9 +82,29 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
   customerId: string;
   /** The operator holds `customer.manage_classes` and is not a read-only principal. */
   canRecover: boolean;
+  /**
+   * The live transaction gate's answer for this customer, as the review panel already read it.
+   * Only ever displayed; it never turns into a claim the card made up. `null` means the page does
+   * not know yet, and the card then says nothing about admission at all.
+   */
+  transactionAccess?: {
+    outcome: 'ALLOWED' | 'BLOCKED' | 'UNDETERMINED';
+    reason: string | null;
+  } | null;
+  /**
+   * The readiness requirements the review panel still reports as not met, by their own labels.
+   * Listed, never interpreted: the card says which ones remain and that it cannot change them.
+   */
+  outstandingRequirements?: string[];
   /** Called after the server confirmed a clear, so the cards above re-read the same customer. */
   onRecovered?: () => void;
-}> = ({ customerId, canRecover, onRecovered }) => {
+}> = ({
+  customerId,
+  canRecover,
+  transactionAccess = null,
+  outstandingRequirements = [],
+  onRecovered,
+}) => {
   const [status, setStatus] = useState<ConfigurationRecoveryStatus | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
   const [error, setError] = useState('');
@@ -235,6 +255,56 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
         <p className="cm-muted" data-testid="c360-config-recovery-absent">
           No CONFIGURATION_REVIEW restriction is in force on this customer, so there is nothing to
           clear.
+        </p>
+      )}
+
+      {/*
+        After the hold is gone the operator is standing on a screen that still says "Transactions
+        blocked", which reads like the recheck failed. It may well not have: the gate re-checks
+        several things and this card only ever cleared one restriction. So the card says which
+        question it answered and, when the gate still refuses, quotes the gate's own reason instead
+        of implying a cause. The supported next action depends on where that reason lives:
+        a restriction this card cannot clear, or a requirement named in the review below.
+      */}
+      {!status.restrictionActive &&
+        transactionAccess?.outcome === 'BLOCKED' &&
+        others.length === 0 && (
+          <p className="cm-muted" data-testid="c360-config-recovery-still-blocked">
+            The configuration hold is cleared, but transactions are still blocked.{' '}
+            {transactionAccess.reason
+              ? `The live eligibility check still refuses this customer: “${transactionAccess.reason}”.`
+              : 'The live eligibility check still refuses this customer.'}{' '}
+            No restriction is in force, and this card cleared only the configuration one.
+            {outstandingRequirements.length > 0 ? (
+              <>
+                {' '}
+                Activation readiness below still reports {outstandingRequirements.join(' and ')} as
+                not met. This page has no control for those, and clearing a fee or limit will not
+                make them pass.
+              </>
+            ) : (
+              <>
+                {' '}
+                No readiness requirement is outstanding either, so the remaining cause is not shown
+                on this page — send this customer to support rather than retrying the recheck.
+              </>
+            )}
+          </p>
+        )}
+
+      {!status.restrictionActive &&
+        transactionAccess?.outcome === 'BLOCKED' &&
+        others.length > 0 && (
+          <p className="cm-muted" data-testid="c360-config-recovery-still-blocked">
+            The configuration hold is cleared, but transactions are still blocked. A{' '}
+            {others.map(restrictionLabel).join(' and ')} restriction is also in force and is not
+            cleared here — it belongs to the team that owns it, and this card never touches it.
+          </p>
+        )}
+
+      {!status.restrictionActive && transactionAccess?.outcome === 'ALLOWED' && (
+        <p className="cm-muted" data-testid="c360-config-recovery-admits">
+          The live eligibility check now passes for this customer.
         </p>
       )}
 

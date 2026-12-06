@@ -23,20 +23,20 @@
     },
     {
       "check": "A — INCOMPLETE CONFIGURATION: transactions stay blocked and the screen names the missing fee rules",
-      "evidence": "Removed the effective fee rules for WALLET_TRANSFER and WALLET_TO_CASH and reopened t1-tiertwo-e0117653 in a FRESH authorized session. GET .../configuration-recovery returned configurationComplete=false with issues [{\"code\":\"WALLET_TO_CASH:fee\",\"detail\":\"Wallet to Cash: no effective fee rule is configured\"},{\"code\":\"WALLET_TRANSFER:fee\",\"detail\":\"Wallet Transfer: no effective fee rule is configured\"}]. The card states \"This customer's commercial configuration is incomplete, which is what the CONFIGURATION_REVIEW restriction is holding for. Transactions stay blocked until every item below is configured.\" and lists the server's own items: \"Wallet to Cash: no effective fee rule is configured Wallet Transfer: no effective fee rule is configured\". It offers no recheck button and explains why: \"Next action: configure the missing fee or limit above, then use Reload status. The recheck is refused while the configuration is incomplete, so it cannot release this customer early.\". The registration review still reads \"TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer commercial configuration requires review before financial access Next action: open Configuration recovery below. If it reports a missing fee or limit, configure it there, then run the recheck. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem. Configuration recovery on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force. Technical details for support\" (gate NOT_ELIGIBLE). A direct POST to the recheck route — the card bypassed entirely — answered 409 CONFIGURATION_STILL_INCOMPLETE with issues [\"WALLET_TO_CASH:fee\",\"WALLET_TRANSFER:fee\"], and the restriction row is still active (version 1). The refused attempt is in the audit trail as RECHECK_EVALUATED outcome=REFUSED_INCOMPLETE.",
+      "evidence": "Removed the effective fee rules for WALLET_TRANSFER and WALLET_TO_CASH and reopened t1-tiertwo-e0117653 in a FRESH authorized session. GET .../configuration-recovery returned configurationComplete=false with issues [{\"code\":\"WALLET_TO_CASH:fee\",\"detail\":\"Wallet to Cash: no effective fee rule is configured\"},{\"code\":\"WALLET_TRANSFER:fee\",\"detail\":\"Wallet Transfer: no effective fee rule is configured\"}]. The card states \"This customer's commercial configuration is incomplete, which is what the CONFIGURATION_REVIEW restriction is holding for. Transactions stay blocked until every item below is configured.\" and lists the server's own items: \"Wallet to Cash: no effective fee rule is configured Wallet Transfer: no effective fee rule is configured\". It offers no recheck button and explains why: \"Next action: configure the missing fee or limit above, then use Reload status. The recheck is refused while the configuration is incomplete, so it cannot release this customer early.\". The registration review still reads \"TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer commercial configuration requires review before financial access Next action: open Configuration recovery below. If it reports a missing fee or limit, configure it there, then run the recheck. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem. Configuration recovery below on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force. Technical details for support\" (gate NOT_ELIGIBLE). A direct POST to the recheck route — the card bypassed entirely — answered 409 CONFIGURATION_STILL_INCOMPLETE with issues [\"WALLET_TO_CASH:fee\",\"WALLET_TRANSFER:fee\"], and the restriction row is still active (version 1). The refused attempt is in the audit trail as RECHECK_EVALUATED outcome=REFUSED_INCOMPLETE.",
       "data": {
         "screen": {
           "heading": "Synthetic tiertwo 7653",
-          "operatingDecision": "ELIGIBILITY Operating decision No decision recorded No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision. Technical details for support Separately, an active CONFIGURATION_REVIEW restriction is in force, and that is what blocks this customer's transactions — not an eligibility decision, and not staff activation, which is already complete. Next action: open Configuration recovery below. Run the recheck there once it reports the configuration is complete; it clears only this restriction. Configuration recovery on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force.",
+          "operatingDecision": "ELIGIBILITY Operating decision No decision recorded No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision. Technical details for support Separately, an active CONFIGURATION_REVIEW restriction is in force, and that is what blocks this customer's transactions — not an eligibility decision, and not staff activation, which is already complete. Next action: open Configuration recovery below. Run the recheck there once it reports the configuration is complete; it clears only this restriction. Configuration recovery below on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force.",
           "operatingBlock": "Separately, an active CONFIGURATION_REVIEW restriction is in force, and that is what blocks this customer's transactions — not an eligibility decision, and not staff activation, which is already complete.",
-          "gateAnswer": "TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer commercial configuration requires review before financial access Next action: open Configuration recovery below. If it reports a missing fee or limit, configure it there, then run the recheck. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem. Configuration recovery on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force. Technical details for support",
+          "gateAnswer": "TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer commercial configuration requires review before financial access Next action: open Configuration recovery below. If it reports a missing fee or limit, configure it there, then run the recheck. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem. Configuration recovery below on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force. Technical details for support",
           "gateOutcome": "BLOCKED",
           "gateReason": "Reason: Customer commercial configuration requires review before financial access",
-          "gateNext": "Next action: open Configuration recovery below. If it reports a missing fee or limit, configure it there, then run the recheck. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem. Configuration recovery on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force.",
+          "gateNext": "Next action: open Configuration recovery below. If it reports a missing fee or limit, configure it there, then run the recheck. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem. Configuration recovery below on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force.",
           "staffActivation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
           "staffActivationState": "cm-regreview__answer cm-regreview__answer--active",
           "readinessHeadline": "Staff activation complete",
-          "reviewCard": "REGISTRATION REVIEW · READ ONLY Activation readiness Activated STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE. TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer commercial configuration requires review before financial access Next action: open Configuration recovery below. If it reports a missing fee or limit, configure it there, then run the recheck. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem. Configuration recovery on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force. Technical details for support STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in. Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps. Reference t1-tiertwo-e0117653 Lifecycle status ACTIVE Customer type INDIVIDUAL Transaction access Transactions blocked — Customer commercial configuration requires review before financial access Customer class STANDARD — Standard (TIER_DEFAULT) · The approved tier default for this tier Verified tier LEVEL_2 KYC assessment LEVEL_2 · APPROVED (current: APPROVED) Onboarding workflow Not started · No eligibility Wallet None SHARED READINESS CHECKLIST Requirements 4 of 8 met Produced by the same readiness service as the customer's own activation view, so the two can never disagree. \"Cannot be determined\" means the platform could not read the evidence — it is neither a pass nor a rejection. Steps the customer completes themselves are listed separately below, so they are never mistaken for staff blockers. Phone verified Met Identity verified by an approved provider Outstanding No trusted, identity-bound identity evidence is on record KYC assessment approved Met No identity ownership conflict Met No active financial restriction Blocked CONFIGURATION_REVIEW Financial eligibility policy in force Cannot be determined Customer commercial configuration requires review before financial access Effective fees and limits configured for enabled products Outstanding WALLET_TO_CASH: fee not_configured; WALLET_TRANSFER: fee not_configured Next action: configure the missing fee or limit rule for this product and class, then re-open this review. Until then staff activation is refused for this customer. Account activated by MonieNaija Met DONE BY THE CUSTOMER, IN THEIR OWN APP The customer's own steps 0 of 1 done These are not staff tasks. Staff activation never creates the customer's wallet, passcode or transaction PIN. Wallet provisioned Outstanding MUST BE RESOLVED Blockers Active restriction CONFIGURATION_REVIEW RUNTIME COMMERCIAL CONFIGURATION Effective fees and limits Wallet to Cash (WALLET_TO_CASH) Fee: Missing configuration Limit Value Source rule Max amount per transaction NGN 10,000,000.00 fbee1a13-c9fc-46af-826c-32bdb0368352 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 58575f42-8b3f-4c2f-b11f-4da2851efa4f (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 706060c3-5a8c-4f49-b408-8918621fab0c (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 6ef31810-2c60-4108-b9e1-d8c2e331a1ec (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 26f9fd57-2241-49c9-9c4d-cf16845c569a (T1_COMMERCIAL_HIGH) · ASSIGNMENT Wallet Transfer (WALLET_TRANSFER) Fee: Missing configuration Limit Value Source rule Max amount per transaction NGN 10,000,000.00 26d659f9-90f3-4083-848c-0a770e0104e5 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 b05abc99-b9d8-41ba-ad73-26009061b65d (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 56cd2f20-6f51-4ef4-8c65-c7a64ae53518 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 7918209c-98e0-406e-ad3a-a63a4883ca19 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 40427f89-044c-4abb-a9a1-95b5fe2981d8 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Staff activation is complete. Wallet and claim setup remain the customer’s own steps on their activation surface. Evaluated 2026-12-06T07:54:10.938Z.",
+          "reviewCard": "REGISTRATION REVIEW · READ ONLY Activation readiness Activated STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE. TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer commercial configuration requires review before financial access Next action: open Configuration recovery below. If it reports a missing fee or limit, configure it there, then run the recheck. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem. Configuration recovery below on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force. Technical details for support STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in. Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps. Reference t1-tiertwo-e0117653 Lifecycle status ACTIVE Customer type INDIVIDUAL Transaction access Transactions blocked — Customer commercial configuration requires review before financial access Customer class STANDARD — Standard (TIER_DEFAULT) · The approved tier default for this tier Verified tier LEVEL_2 KYC assessment LEVEL_2 · APPROVED (current: APPROVED) Onboarding workflow Not started · No eligibility Wallet None SHARED READINESS CHECKLIST Requirements 4 of 8 met Produced by the same readiness service as the customer's own activation view, so the two can never disagree. \"Cannot be determined\" means the platform could not read the evidence — it is neither a pass nor a rejection. Steps the customer completes themselves are listed separately below, so they are never mistaken for staff blockers. Phone verified Met Identity verified by an approved provider Outstanding No trusted, identity-bound identity evidence is on record KYC assessment approved Met No identity ownership conflict Met No active financial restriction Blocked CONFIGURATION_REVIEW Financial eligibility policy in force Cannot be determined Customer commercial configuration requires review before financial access Effective fees and limits configured for enabled products Outstanding WALLET_TO_CASH: fee not_configured; WALLET_TRANSFER: fee not_configured Next action: configure the missing fee or limit rule for this product and class, then run the recheck in Configuration recovery below. Staff activation is already complete, so this is not an activation problem. Account activated by MonieNaija Met DONE BY THE CUSTOMER, IN THEIR OWN APP The customer's own steps 0 of 1 done These are not staff tasks. Staff activation never creates the customer's wallet, passcode or transaction PIN. Wallet provisioned Outstanding MUST BE RESOLVED Blockers Active restriction CONFIGURATION_REVIEW RUNTIME COMMERCIAL CONFIGURATION Effective fees and limits Wallet to Cash (WALLET_TO_CASH) Fee: Missing configuration Limit Value Source rule Max amount per transaction NGN 10,000,000.00 fbee1a13-c9fc-46af-826c-32bdb0368352 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 58575f42-8b3f-4c2f-b11f-4da2851efa4f (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 706060c3-5a8c-4f49-b408-8918621fab0c (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 6ef31810-2c60-4108-b9e1-d8c2e331a1ec (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 26f9fd57-2241-49c9-9c4d-cf16845c569a (T1_COMMERCIAL_HIGH) · ASSIGNMENT Wallet Transfer (WALLET_TRANSFER) Fee: Missing configuration Limit Value Source rule Max amount per transaction NGN 10,000,000.00 26d659f9-90f3-4083-848c-0a770e0104e5 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 b05abc99-b9d8-41ba-ad73-26009061b65d (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 56cd2f20-6f51-4ef4-8c65-c7a64ae53518 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 7918209c-98e0-406e-ad3a-a63a4883ca19 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 40427f89-044c-4abb-a9a1-95b5fe2981d8 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Staff activation is complete. Wallet and claim setup remain the customer’s own steps on their activation surface. Evaluated 2026-12-06T11:13:22.405Z.",
           "recoveryCard": "COMMERCIAL CONFIGURATION Configuration recovery Restriction in force This customer's commercial configuration is incomplete, which is what the CONFIGURATION_REVIEW restriction is holding for. Transactions stay blocked until every item below is configured. Wallet to Cash: no effective fee rule is configured Wallet Transfer: no effective fee rule is configured Next action: configure the missing fee or limit above, then use Reload status. The recheck is refused while the configuration is incomplete, so it cannot release this customer early. Reload status Technical details for support",
           "recoveryState": "Restriction in force",
           "recoveryIncomplete": "This customer's commercial configuration is incomplete, which is what the CONFIGURATION_REVIEW restriction is holding for. Transactions stay blocked until every item below is configured.",
@@ -47,7 +47,10 @@
           "recoveryUnauthorized": null,
           "recoveryOutcome": null,
           "recoveryError": null,
-          "recoveryDetails": "Technical details for supportConfiguration complete: noMissing items: WALLET_TO_CASH:fee, WALLET_TRANSFER:feeCONFIGURATION_REVIEW active: yesOther active restrictions: noneEvaluated at: 2026-12-06T07:54:10.894Z",
+          "recoveryDetails": "Technical details for supportConfiguration complete: noMissing items: WALLET_TO_CASH:fee, WALLET_TRANSFER:feeCONFIGURATION_REVIEW active: yesOther active restrictions: noneEvaluated at: 2026-12-06T11:13:22.370Z",
+          "recoveryStillBlocked": null,
+          "recoveryAdmits": null,
+          "requirementNextAction": "Next action: configure the missing fee or limit rule for this product and class, then run the recheck in Configuration recovery below. Staff activation is already complete, so this is not an activation problem.",
           "hasRecheck": false
         },
         "status": {
@@ -65,7 +68,7 @@
           ],
           "restrictionActive": true,
           "otherActiveRestrictions": [],
-          "evaluatedAt": "2026-12-06T07:54:11.113Z"
+          "evaluatedAt": "2026-12-06T11:13:22.571Z"
         },
         "post": {
           "status": 409,
@@ -103,7 +106,8 @@
           "otherActiveRestrictions": []
         },
         "shots": [
-          "docs/integration/evidence/issue-85-configuration-recovery/shots/02-a-incomplete-still-blocked.png"
+          "docs/integration/evidence/issue-85-configuration-recovery/shots/02-a-incomplete-still-blocked.png",
+          "docs/integration/evidence/issue-85-configuration-recovery/shots/03-a-incomplete-cards-together.png"
         ]
       }
     },
@@ -113,17 +117,17 @@
       "data": {
         "screen": {
           "heading": "Synthetic tiertwo 7653",
-          "operatingDecision": "ELIGIBILITY Operating decision No decision recorded No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision. Technical details for support Next action: none available to you. Lifting a restriction and recording a decision both need the customer.activate permission, which your role does not hold.",
+          "operatingDecision": "ELIGIBILITY Operating decision No decision recorded No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision. Technical details for support Next action: none available to you. No restriction is blocking this customer. If transactions are still blocked, the transaction card above holds the reason, and this read-only summary cannot change it.",
           "operatingBlock": null,
-          "gateAnswer": "TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer is not eligible for financial access Next action: none available to you. Resolving this needs the customer.activate permission, which your role does not hold — ask an operator who has it. Technical details for support",
+          "gateAnswer": "TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer is not eligible for financial access Next action: complete the unmet KYC requirement named below. Reloading this page only re-reads the result; it does not lift the block by itself. Technical details for support",
           "gateOutcome": "BLOCKED",
           "gateReason": "Reason: Customer is not eligible for financial access",
-          "gateNext": "Next action: none available to you. Resolving this needs the customer.activate permission, which your role does not hold — ask an operator who has it.",
+          "gateNext": "Next action: complete the unmet KYC requirement named below. Reloading this page only re-reads the result; it does not lift the block by itself.",
           "staffActivation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
           "staffActivationState": "cm-regreview__answer cm-regreview__answer--active",
           "readinessHeadline": "Staff activation complete",
-          "reviewCard": "REGISTRATION REVIEW · READ ONLY Activation readiness Activated STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE. TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer is not eligible for financial access Next action: none available to you. Resolving this needs the customer.activate permission, which your role does not hold — ask an operator who has it. Technical details for support STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in. Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps. Reference t1-tiertwo-e0117653 Lifecycle status ACTIVE Customer type INDIVIDUAL Transaction access Transactions blocked — Customer is not eligible for financial access Customer class STANDARD — Standard (TIER_DEFAULT) · The approved tier default for this tier Verified tier LEVEL_2 KYC assessment LEVEL_2 · APPROVED (current: APPROVED) Onboarding workflow Not started · No eligibility Wallet None SHARED READINESS CHECKLIST Requirements 6 of 8 met Produced by the same readiness service as the customer's own activation view, so the two can never disagree. \"Cannot be determined\" means the platform could not read the evidence — it is neither a pass nor a rejection. Steps the customer completes themselves are listed separately below, so they are never mistaken for staff blockers. Phone verified Met Identity verified by an approved provider Outstanding No trusted, identity-bound identity evidence is on record KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Outstanding Customer is not eligible for financial access Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met DONE BY THE CUSTOMER, IN THEIR OWN APP The customer's own steps 0 of 1 done These are not staff tasks. Staff activation never creates the customer's wallet, passcode or transaction PIN. Wallet provisioned Outstanding RUNTIME COMMERCIAL CONFIGURATION Effective fees and limits Wallet to Cash (WALLET_TO_CASH) Fee: Explicit zero fee (rule fbbacdd7-bf12-4964-a317-e18bed2a64fa) · Quote on NGN 1,000.00: fee NGN 0.00, VAT NGN 0.00, total NGN 1,000.00 Limit Value Source rule Max amount per transaction NGN 10,000,000.00 fbee1a13-c9fc-46af-826c-32bdb0368352 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 58575f42-8b3f-4c2f-b11f-4da2851efa4f (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 706060c3-5a8c-4f49-b408-8918621fab0c (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 6ef31810-2c60-4108-b9e1-d8c2e331a1ec (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 26f9fd57-2241-49c9-9c4d-cf16845c569a (T1_COMMERCIAL_HIGH) · ASSIGNMENT Wallet Transfer (WALLET_TRANSFER) Fee: Resolved (rule 4f2dfc8b-bd71-4488-9a32-eb4c1910dfad, v58, priority 100) · Quote on NGN 1,000.00: fee NGN 100.00, VAT NGN 0.00, total NGN 1,100.00 Limit Value Source rule Max amount per transaction NGN 10,000,000.00 26d659f9-90f3-4083-848c-0a770e0104e5 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 b05abc99-b9d8-41ba-ad73-26009061b65d (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 56cd2f20-6f51-4ef4-8c65-c7a64ae53518 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 7918209c-98e0-406e-ad3a-a63a4883ca19 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 40427f89-044c-4abb-a9a1-95b5fe2981d8 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Staff activation is complete. Wallet and claim setup remain the customer’s own steps on their activation surface. Evaluated 2026-12-06T07:54:15.644Z.",
-          "recoveryCard": "COMMERCIAL CONFIGURATION Configuration recovery No configuration hold No CONFIGURATION_REVIEW restriction is in force on this customer, so there is nothing to clear. Recheck passed. The CONFIGURATION_REVIEW restriction has been cleared, and the clear is recorded against your session. Reload status Technical details for support",
+          "reviewCard": "REGISTRATION REVIEW · READ ONLY Activation readiness Activated STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE. TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer is not eligible for financial access Next action: complete the unmet KYC requirement named below. Reloading this page only re-reads the result; it does not lift the block by itself. Technical details for support STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in. Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps. Reference t1-tiertwo-e0117653 Lifecycle status ACTIVE Customer type INDIVIDUAL Transaction access Transactions blocked — Customer is not eligible for financial access Customer class STANDARD — Standard (TIER_DEFAULT) · The approved tier default for this tier Verified tier LEVEL_2 KYC assessment LEVEL_2 · APPROVED (current: APPROVED) Onboarding workflow Not started · No eligibility Wallet None SHARED READINESS CHECKLIST Requirements 6 of 8 met Produced by the same readiness service as the customer's own activation view, so the two can never disagree. \"Cannot be determined\" means the platform could not read the evidence — it is neither a pass nor a rejection. Steps the customer completes themselves are listed separately below, so they are never mistaken for staff blockers. Phone verified Met Identity verified by an approved provider Outstanding No trusted, identity-bound identity evidence is on record KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Outstanding Customer is not eligible for financial access Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met DONE BY THE CUSTOMER, IN THEIR OWN APP The customer's own steps 0 of 1 done These are not staff tasks. Staff activation never creates the customer's wallet, passcode or transaction PIN. Wallet provisioned Outstanding RUNTIME COMMERCIAL CONFIGURATION Effective fees and limits Wallet to Cash (WALLET_TO_CASH) Fee: Explicit zero fee (rule fbbacdd7-bf12-4964-a317-e18bed2a64fa) · Quote on NGN 1,000.00: fee NGN 0.00, VAT NGN 0.00, total NGN 1,000.00 Limit Value Source rule Max amount per transaction NGN 10,000,000.00 fbee1a13-c9fc-46af-826c-32bdb0368352 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 58575f42-8b3f-4c2f-b11f-4da2851efa4f (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 706060c3-5a8c-4f49-b408-8918621fab0c (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 6ef31810-2c60-4108-b9e1-d8c2e331a1ec (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 26f9fd57-2241-49c9-9c4d-cf16845c569a (T1_COMMERCIAL_HIGH) · ASSIGNMENT Wallet Transfer (WALLET_TRANSFER) Fee: Resolved (rule 4f2dfc8b-bd71-4488-9a32-eb4c1910dfad, v139, priority 100) · Quote on NGN 1,000.00: fee NGN 100.00, VAT NGN 0.00, total NGN 1,100.00 Limit Value Source rule Max amount per transaction NGN 10,000,000.00 26d659f9-90f3-4083-848c-0a770e0104e5 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 b05abc99-b9d8-41ba-ad73-26009061b65d (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 56cd2f20-6f51-4ef4-8c65-c7a64ae53518 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 7918209c-98e0-406e-ad3a-a63a4883ca19 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 40427f89-044c-4abb-a9a1-95b5fe2981d8 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Staff activation is complete. Wallet and claim setup remain the customer’s own steps on their activation surface. Evaluated 2026-12-06T11:13:27.855Z.",
+          "recoveryCard": "COMMERCIAL CONFIGURATION Configuration recovery No configuration hold No CONFIGURATION_REVIEW restriction is in force on this customer, so there is nothing to clear. The configuration hold is cleared, but transactions are still blocked. The live eligibility check still refuses this customer: “Customer is not eligible for financial access”. No restriction is in force, and this card cleared only the configuration one. Activation readiness below still reports Identity verified by an approved provider and Financial eligibility policy in force and Wallet provisioned as not met. This page has no control for those, and clearing a fee or limit will not make them pass. Recheck passed. The CONFIGURATION_REVIEW restriction has been cleared, and the clear is recorded against your session. Reload status Technical details for support",
           "recoveryState": "No configuration hold",
           "recoveryIncomplete": null,
           "recoveryIssues": null,
@@ -133,7 +137,10 @@
           "recoveryUnauthorized": null,
           "recoveryOutcome": "Recheck passed. The CONFIGURATION_REVIEW restriction has been cleared, and the clear is recorded against your session.",
           "recoveryError": null,
-          "recoveryDetails": "Technical details for supportConfiguration complete: yesMissing items: noneCONFIGURATION_REVIEW active: noOther active restrictions: noneEvaluated at: 2026-12-06T07:54:15.545Z",
+          "recoveryDetails": "Technical details for supportConfiguration complete: yesMissing items: noneCONFIGURATION_REVIEW active: noOther active restrictions: noneEvaluated at: 2026-12-06T11:13:27.752Z",
+          "recoveryStillBlocked": "The configuration hold is cleared, but transactions are still blocked. The live eligibility check still refuses this customer: “Customer is not eligible for financial access”. No restriction is in force, and this card cleared only the configuration one. Activation readiness below still reports Identity verified by an approved provider and Financial eligibility policy in force and Wallet provisioned as not met. This page has no control for those, and clearing a fee or limit will not make them pass.",
+          "recoveryAdmits": null,
+          "requirementNextAction": null,
           "hasRecheck": false
         },
         "statusBefore": {
@@ -142,7 +149,7 @@
           "issues": [],
           "restrictionActive": true,
           "otherActiveRestrictions": [],
-          "evaluatedAt": "2026-12-06T07:54:15.483Z"
+          "evaluatedAt": "2026-12-06T11:13:27.669Z"
         },
         "restrictionRow": {
           "type": "CONFIGURATION_REVIEW",
@@ -150,27 +157,28 @@
           "version": 2
         },
         "shots": [
-          "docs/integration/evidence/issue-85-configuration-recovery/shots/03-b-cleared-by-authorized-operator.png"
+          "docs/integration/evidence/issue-85-configuration-recovery/shots/04-b-cleared-by-authorized-operator.png",
+          "docs/integration/evidence/issue-85-configuration-recovery/shots/05-b-cleared-cards-together.png"
         ]
       }
     },
     {
       "check": "C — AN UNAUTHORIZED OPERATOR CANNOT CLEAR IT: two distinct real denials, and the hold survives both",
-      "evidence": "With the hold restored, first opened the customer as an OPERATIONS operator who holds customer.activate but NOT customer.manage_classes. The recovery card offered no recheck and said \"Next action: none available to you. Clearing this restriction needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it to run the recheck here once the configuration above is complete.\"; the governance card said \"ELIGIBILITY Operating decision No decision recorded No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision. Technical details for support Separately, an active CONFIGURATION_REVIEW restriction is in force, and that is what blocks this customer's transactions — not an eligibility decision, and not staff activation, which is already complete. Next action: open Configuration recovery below. Running that recheck needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it. Configuration recovery on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force.\" and the review panel \"Next action: none available to you. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem. Configuration recovery on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force. Running that recheck needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it.\". A direct POST answered 403 with \"Authorization denied: FUNCTION_MISSING\". Then opened the same customer as a read-only FINANCE_AUDITOR; the card again offered no recheck and a direct POST answered 403 (\"Read-only principal may not perform this operation\"). After both attempts the CONFIGURATION_REVIEW row is still is_active=true at version 1, unchanged from 1: neither denial wrote anything.",
+      "evidence": "With the hold restored, first opened the customer as an OPERATIONS operator who holds customer.activate but NOT customer.manage_classes. The recovery card offered no recheck and said \"Next action: none available to you. Clearing this restriction needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it to run the recheck here once the configuration above is complete.\"; the governance card said \"ELIGIBILITY Operating decision No decision recorded No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision. Technical details for support Separately, an active CONFIGURATION_REVIEW restriction is in force, and that is what blocks this customer's transactions — not an eligibility decision, and not staff activation, which is already complete. Next action: open Configuration recovery below. Running that recheck needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it. Configuration recovery below on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force.\" and the review panel \"Next action: none available to you. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem. Configuration recovery below on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force. Running that recheck needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it.\". A direct POST answered 403 with \"Authorization denied: FUNCTION_MISSING\". Then opened the same customer as a read-only FINANCE_AUDITOR; the card again offered no recheck and a direct POST answered 403 (\"Read-only principal may not perform this operation\"). After both attempts the CONFIGURATION_REVIEW row is still is_active=true at version 1, unchanged from 1: neither denial wrote anything.",
       "data": {
         "operations": {
           "screen": {
             "heading": "Synthetic tiertwo 7653",
-            "operatingDecision": "ELIGIBILITY Operating decision No decision recorded No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision. Technical details for support Separately, an active CONFIGURATION_REVIEW restriction is in force, and that is what blocks this customer's transactions — not an eligibility decision, and not staff activation, which is already complete. Next action: open Configuration recovery below. Running that recheck needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it. Configuration recovery on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force.",
+            "operatingDecision": "ELIGIBILITY Operating decision No decision recorded No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision. Technical details for support Separately, an active CONFIGURATION_REVIEW restriction is in force, and that is what blocks this customer's transactions — not an eligibility decision, and not staff activation, which is already complete. Next action: open Configuration recovery below. Running that recheck needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it. Configuration recovery below on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force.",
             "operatingBlock": "Separately, an active CONFIGURATION_REVIEW restriction is in force, and that is what blocks this customer's transactions — not an eligibility decision, and not staff activation, which is already complete.",
-            "gateAnswer": "TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer commercial configuration requires review before financial access Next action: none available to you. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem. Configuration recovery on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force. Running that recheck needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it. Technical details for support",
+            "gateAnswer": "TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer commercial configuration requires review before financial access Next action: none available to you. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem. Configuration recovery below on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force. Running that recheck needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it. Technical details for support",
             "gateOutcome": "BLOCKED",
             "gateReason": "Reason: Customer commercial configuration requires review before financial access",
-            "gateNext": "Next action: none available to you. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem. Configuration recovery on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force. Running that recheck needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it.",
+            "gateNext": "Next action: none available to you. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem. Configuration recovery below on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force. Running that recheck needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it.",
             "staffActivation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
             "staffActivationState": "cm-regreview__answer cm-regreview__answer--active",
             "readinessHeadline": "Staff activation complete",
-            "reviewCard": "REGISTRATION REVIEW · READ ONLY Activation readiness Activated STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE. TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer commercial configuration requires review before financial access Next action: none available to you. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem. Configuration recovery on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force. Running that recheck needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it. Technical details for support STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in. Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps. Reference t1-tiertwo-e0117653 Lifecycle status ACTIVE Customer type INDIVIDUAL Transaction access Transactions blocked — Customer commercial configuration requires review before financial access Customer class STANDARD — Standard (TIER_DEFAULT) · The approved tier default for this tier Verified tier LEVEL_2 KYC assessment LEVEL_2 · APPROVED (current: APPROVED) Onboarding workflow Not started · No eligibility Wallet None SHARED READINESS CHECKLIST Requirements 5 of 8 met Produced by the same readiness service as the customer's own activation view, so the two can never disagree. \"Cannot be determined\" means the platform could not read the evidence — it is neither a pass nor a rejection. Steps the customer completes themselves are listed separately below, so they are never mistaken for staff blockers. Phone verified Met Identity verified by an approved provider Outstanding No trusted, identity-bound identity evidence is on record KYC assessment approved Met No identity ownership conflict Met No active financial restriction Blocked CONFIGURATION_REVIEW Financial eligibility policy in force Cannot be determined Customer commercial configuration requires review before financial access Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met DONE BY THE CUSTOMER, IN THEIR OWN APP The customer's own steps 0 of 1 done These are not staff tasks. Staff activation never creates the customer's wallet, passcode or transaction PIN. Wallet provisioned Outstanding MUST BE RESOLVED Blockers Active restriction CONFIGURATION_REVIEW RUNTIME COMMERCIAL CONFIGURATION Effective fees and limits Wallet to Cash (WALLET_TO_CASH) Fee: Explicit zero fee (rule fbbacdd7-bf12-4964-a317-e18bed2a64fa) · Quote on NGN 1,000.00: fee NGN 0.00, VAT NGN 0.00, total NGN 1,000.00 Limit Value Source rule Max amount per transaction NGN 10,000,000.00 fbee1a13-c9fc-46af-826c-32bdb0368352 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 58575f42-8b3f-4c2f-b11f-4da2851efa4f (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 706060c3-5a8c-4f49-b408-8918621fab0c (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 6ef31810-2c60-4108-b9e1-d8c2e331a1ec (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 26f9fd57-2241-49c9-9c4d-cf16845c569a (T1_COMMERCIAL_HIGH) · ASSIGNMENT Wallet Transfer (WALLET_TRANSFER) Fee: Resolved (rule 4f2dfc8b-bd71-4488-9a32-eb4c1910dfad, v58, priority 100) · Quote on NGN 1,000.00: fee NGN 100.00, VAT NGN 0.00, total NGN 1,100.00 Limit Value Source rule Max amount per transaction NGN 10,000,000.00 26d659f9-90f3-4083-848c-0a770e0104e5 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 b05abc99-b9d8-41ba-ad73-26009061b65d (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 56cd2f20-6f51-4ef4-8c65-c7a64ae53518 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 7918209c-98e0-406e-ad3a-a63a4883ca19 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 40427f89-044c-4abb-a9a1-95b5fe2981d8 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Staff activation is complete. Wallet and claim setup remain the customer’s own steps on their activation surface. Evaluated 2026-12-06T07:54:19.861Z.",
+            "reviewCard": "REGISTRATION REVIEW · READ ONLY Activation readiness Activated STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE. TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer commercial configuration requires review before financial access Next action: none available to you. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem. Configuration recovery below on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force. Running that recheck needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it. Technical details for support STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in. Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps. Reference t1-tiertwo-e0117653 Lifecycle status ACTIVE Customer type INDIVIDUAL Transaction access Transactions blocked — Customer commercial configuration requires review before financial access Customer class STANDARD — Standard (TIER_DEFAULT) · The approved tier default for this tier Verified tier LEVEL_2 KYC assessment LEVEL_2 · APPROVED (current: APPROVED) Onboarding workflow Not started · No eligibility Wallet None SHARED READINESS CHECKLIST Requirements 5 of 8 met Produced by the same readiness service as the customer's own activation view, so the two can never disagree. \"Cannot be determined\" means the platform could not read the evidence — it is neither a pass nor a rejection. Steps the customer completes themselves are listed separately below, so they are never mistaken for staff blockers. Phone verified Met Identity verified by an approved provider Outstanding No trusted, identity-bound identity evidence is on record KYC assessment approved Met No identity ownership conflict Met No active financial restriction Blocked CONFIGURATION_REVIEW Financial eligibility policy in force Cannot be determined Customer commercial configuration requires review before financial access Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met DONE BY THE CUSTOMER, IN THEIR OWN APP The customer's own steps 0 of 1 done These are not staff tasks. Staff activation never creates the customer's wallet, passcode or transaction PIN. Wallet provisioned Outstanding MUST BE RESOLVED Blockers Active restriction CONFIGURATION_REVIEW RUNTIME COMMERCIAL CONFIGURATION Effective fees and limits Wallet to Cash (WALLET_TO_CASH) Fee: Explicit zero fee (rule fbbacdd7-bf12-4964-a317-e18bed2a64fa) · Quote on NGN 1,000.00: fee NGN 0.00, VAT NGN 0.00, total NGN 1,000.00 Limit Value Source rule Max amount per transaction NGN 10,000,000.00 fbee1a13-c9fc-46af-826c-32bdb0368352 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 58575f42-8b3f-4c2f-b11f-4da2851efa4f (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 706060c3-5a8c-4f49-b408-8918621fab0c (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 6ef31810-2c60-4108-b9e1-d8c2e331a1ec (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 26f9fd57-2241-49c9-9c4d-cf16845c569a (T1_COMMERCIAL_HIGH) · ASSIGNMENT Wallet Transfer (WALLET_TRANSFER) Fee: Resolved (rule 4f2dfc8b-bd71-4488-9a32-eb4c1910dfad, v139, priority 100) · Quote on NGN 1,000.00: fee NGN 100.00, VAT NGN 0.00, total NGN 1,100.00 Limit Value Source rule Max amount per transaction NGN 10,000,000.00 26d659f9-90f3-4083-848c-0a770e0104e5 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 b05abc99-b9d8-41ba-ad73-26009061b65d (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 56cd2f20-6f51-4ef4-8c65-c7a64ae53518 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 7918209c-98e0-406e-ad3a-a63a4883ca19 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 40427f89-044c-4abb-a9a1-95b5fe2981d8 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Staff activation is complete. Wallet and claim setup remain the customer’s own steps on their activation surface. Evaluated 2026-12-06T11:13:32.637Z.",
             "recoveryCard": "COMMERCIAL CONFIGURATION Configuration recovery Restriction in force This customer's commercial configuration is complete: every enabled product has an effective fee rule and all five limits. A recheck now will clear the CONFIGURATION_REVIEW restriction. Next action: none available to you. Clearing this restriction needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it to run the recheck here once the configuration above is complete. Reload status Technical details for support",
             "recoveryState": "Restriction in force",
             "recoveryIncomplete": null,
@@ -181,7 +189,10 @@
             "recoveryUnauthorized": "Next action: none available to you. Clearing this restriction needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it to run the recheck here once the configuration above is complete.",
             "recoveryOutcome": null,
             "recoveryError": null,
-            "recoveryDetails": "Technical details for supportConfiguration complete: yesMissing items: noneCONFIGURATION_REVIEW active: yesOther active restrictions: noneEvaluated at: 2026-12-06T07:54:19.828Z",
+            "recoveryDetails": "Technical details for supportConfiguration complete: yesMissing items: noneCONFIGURATION_REVIEW active: yesOther active restrictions: noneEvaluated at: 2026-12-06T11:13:32.588Z",
+            "recoveryStillBlocked": null,
+            "recoveryAdmits": null,
+            "requirementNextAction": null,
             "hasRecheck": false
           },
           "post": {
@@ -209,7 +220,7 @@
           "version": 1
         },
         "shots": [
-          "docs/integration/evidence/issue-85-configuration-recovery/shots/04-c1-unauthorized-operator.png"
+          "docs/integration/evidence/issue-85-configuration-recovery/shots/06-c1-unauthorized-operator.png"
         ]
       }
     },
@@ -219,17 +230,17 @@
       "data": {
         "screen": {
           "heading": "Synthetic tiertwo 7653",
-          "operatingDecision": "ELIGIBILITY Operating decision FROZEN No eligibility decision is recorded, so this comes from a restriction or the customer's lifecycle state rather than from a governance decision. Technical details for support This is a restriction that blocks this customer's transactions. It is not staff activation, and it is not an eligibility decision. Next action: none available to you. Lifting a restriction needs the customer.activate permission, which your role does not hold.",
+          "operatingDecision": "ELIGIBILITY Operating decision FROZEN No eligibility decision is recorded, so this comes from a restriction or the customer's lifecycle state rather than from a governance decision. Technical details for support This is a restriction that blocks this customer's transactions. It is not staff activation, and it is not an eligibility decision. Next action: none on this card. A CONFIGURATION_REVIEW restriction is cleared by the Configuration recovery card below; any other restriction is lifted by the team that owns it, and this read-only summary stores no control that changes one.",
           "operatingBlock": "This is a restriction that blocks this customer's transactions. It is not staff activation, and it is not an eligibility decision.",
-          "gateAnswer": "TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer account is frozen — financial operations are blocked Next action: none available to you. Resolving this needs the customer.activate permission, which your role does not hold — ask an operator who has it. Technical details for support",
+          "gateAnswer": "TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer account is frozen — financial operations are blocked Next action: none here. The active FROZEN restriction must be lifted by risk/compliance, and this screen has no control to lift it. That team runs risk and fraud decisions; this page cannot hand the case to them. Technical details for support",
           "gateOutcome": "BLOCKED",
           "gateReason": "Reason: Customer account is frozen — financial operations are blocked",
-          "gateNext": "Next action: none available to you. Resolving this needs the customer.activate permission, which your role does not hold — ask an operator who has it.",
+          "gateNext": "Next action: none here. The active FROZEN restriction must be lifted by risk/compliance, and this screen has no control to lift it. That team runs risk and fraud decisions; this page cannot hand the case to them.",
           "staffActivation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
           "staffActivationState": "cm-regreview__answer cm-regreview__answer--active",
           "readinessHeadline": "Staff activation complete",
-          "reviewCard": "REGISTRATION REVIEW · READ ONLY Activation readiness Activated STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE. TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer account is frozen — financial operations are blocked Next action: none available to you. Resolving this needs the customer.activate permission, which your role does not hold — ask an operator who has it. Technical details for support STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in. Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps. Reference t1-tiertwo-e0117653 Lifecycle status ACTIVE Customer type INDIVIDUAL Transaction access Transactions blocked — Customer account is frozen — financial operations are blocked Customer class STANDARD — Standard (TIER_DEFAULT) · The approved tier default for this tier Verified tier LEVEL_2 KYC assessment LEVEL_2 · APPROVED (current: APPROVED) Onboarding workflow Not started · No eligibility Wallet None SHARED READINESS CHECKLIST Requirements 5 of 8 met Produced by the same readiness service as the customer's own activation view, so the two can never disagree. \"Cannot be determined\" means the platform could not read the evidence — it is neither a pass nor a rejection. Steps the customer completes themselves are listed separately below, so they are never mistaken for staff blockers. Phone verified Met Identity verified by an approved provider Outstanding No trusted, identity-bound identity evidence is on record KYC assessment approved Met No identity ownership conflict Met No active financial restriction Blocked FROZEN Financial eligibility policy in force Cannot be determined Customer account is frozen — financial operations are blocked Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met DONE BY THE CUSTOMER, IN THEIR OWN APP The customer's own steps 0 of 1 done These are not staff tasks. Staff activation never creates the customer's wallet, passcode or transaction PIN. Wallet provisioned Outstanding MUST BE RESOLVED Blockers Active restriction FROZEN RUNTIME COMMERCIAL CONFIGURATION Effective fees and limits Wallet to Cash (WALLET_TO_CASH) Fee: Explicit zero fee (rule fbbacdd7-bf12-4964-a317-e18bed2a64fa) · Quote on NGN 1,000.00: fee NGN 0.00, VAT NGN 0.00, total NGN 1,000.00 Limit Value Source rule Max amount per transaction NGN 10,000,000.00 fbee1a13-c9fc-46af-826c-32bdb0368352 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 58575f42-8b3f-4c2f-b11f-4da2851efa4f (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 706060c3-5a8c-4f49-b408-8918621fab0c (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 6ef31810-2c60-4108-b9e1-d8c2e331a1ec (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 26f9fd57-2241-49c9-9c4d-cf16845c569a (T1_COMMERCIAL_HIGH) · ASSIGNMENT Wallet Transfer (WALLET_TRANSFER) Fee: Resolved (rule 4f2dfc8b-bd71-4488-9a32-eb4c1910dfad, v58, priority 100) · Quote on NGN 1,000.00: fee NGN 100.00, VAT NGN 0.00, total NGN 1,100.00 Limit Value Source rule Max amount per transaction NGN 10,000,000.00 26d659f9-90f3-4083-848c-0a770e0104e5 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 b05abc99-b9d8-41ba-ad73-26009061b65d (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 56cd2f20-6f51-4ef4-8c65-c7a64ae53518 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 7918209c-98e0-406e-ad3a-a63a4883ca19 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 40427f89-044c-4abb-a9a1-95b5fe2981d8 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Staff activation is complete. Wallet and claim setup remain the customer’s own steps on their activation surface. Evaluated 2026-12-06T07:54:28.400Z.",
-          "recoveryCard": "COMMERCIAL CONFIGURATION Configuration recovery No configuration hold No CONFIGURATION_REVIEW restriction is in force on this customer, so there is nothing to clear. frozen is also in force on this customer. A recheck clears only the CONFIGURATION_REVIEW restriction, so that one keeps blocking transactions until the team that owns it lifts it. Recheck passed. The CONFIGURATION_REVIEW restriction has been cleared, and the clear is recorded against your session. Reload status Technical details for support",
+          "reviewCard": "REGISTRATION REVIEW · READ ONLY Activation readiness Activated STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE. TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer account is frozen — financial operations are blocked Next action: none here. The active FROZEN restriction must be lifted by risk/compliance, and this screen has no control to lift it. That team runs risk and fraud decisions; this page cannot hand the case to them. Technical details for support STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in. Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps. Reference t1-tiertwo-e0117653 Lifecycle status ACTIVE Customer type INDIVIDUAL Transaction access Transactions blocked — Customer account is frozen — financial operations are blocked Customer class STANDARD — Standard (TIER_DEFAULT) · The approved tier default for this tier Verified tier LEVEL_2 KYC assessment LEVEL_2 · APPROVED (current: APPROVED) Onboarding workflow Not started · No eligibility Wallet None SHARED READINESS CHECKLIST Requirements 5 of 8 met Produced by the same readiness service as the customer's own activation view, so the two can never disagree. \"Cannot be determined\" means the platform could not read the evidence — it is neither a pass nor a rejection. Steps the customer completes themselves are listed separately below, so they are never mistaken for staff blockers. Phone verified Met Identity verified by an approved provider Outstanding No trusted, identity-bound identity evidence is on record KYC assessment approved Met No identity ownership conflict Met No active financial restriction Blocked FROZEN Financial eligibility policy in force Cannot be determined Customer account is frozen — financial operations are blocked Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met DONE BY THE CUSTOMER, IN THEIR OWN APP The customer's own steps 0 of 1 done These are not staff tasks. Staff activation never creates the customer's wallet, passcode or transaction PIN. Wallet provisioned Outstanding MUST BE RESOLVED Blockers Active restriction FROZEN RUNTIME COMMERCIAL CONFIGURATION Effective fees and limits Wallet to Cash (WALLET_TO_CASH) Fee: Explicit zero fee (rule fbbacdd7-bf12-4964-a317-e18bed2a64fa) · Quote on NGN 1,000.00: fee NGN 0.00, VAT NGN 0.00, total NGN 1,000.00 Limit Value Source rule Max amount per transaction NGN 10,000,000.00 fbee1a13-c9fc-46af-826c-32bdb0368352 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 58575f42-8b3f-4c2f-b11f-4da2851efa4f (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 706060c3-5a8c-4f49-b408-8918621fab0c (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 6ef31810-2c60-4108-b9e1-d8c2e331a1ec (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 26f9fd57-2241-49c9-9c4d-cf16845c569a (T1_COMMERCIAL_HIGH) · ASSIGNMENT Wallet Transfer (WALLET_TRANSFER) Fee: Resolved (rule 4f2dfc8b-bd71-4488-9a32-eb4c1910dfad, v139, priority 100) · Quote on NGN 1,000.00: fee NGN 100.00, VAT NGN 0.00, total NGN 1,100.00 Limit Value Source rule Max amount per transaction NGN 10,000,000.00 26d659f9-90f3-4083-848c-0a770e0104e5 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 b05abc99-b9d8-41ba-ad73-26009061b65d (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 56cd2f20-6f51-4ef4-8c65-c7a64ae53518 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 7918209c-98e0-406e-ad3a-a63a4883ca19 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 40427f89-044c-4abb-a9a1-95b5fe2981d8 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Staff activation is complete. Wallet and claim setup remain the customer’s own steps on their activation surface. Evaluated 2026-12-06T11:13:41.455Z.",
+          "recoveryCard": "COMMERCIAL CONFIGURATION Configuration recovery No configuration hold No CONFIGURATION_REVIEW restriction is in force on this customer, so there is nothing to clear. The configuration hold is cleared, but transactions are still blocked. A frozen restriction is also in force and is not cleared here — it belongs to the team that owns it, and this card never touches it. frozen is also in force on this customer. A recheck clears only the CONFIGURATION_REVIEW restriction, so that one keeps blocking transactions until the team that owns it lifts it. Recheck passed. The CONFIGURATION_REVIEW restriction has been cleared, and the clear is recorded against your session. Reload status Technical details for support",
           "recoveryState": "No configuration hold",
           "recoveryIncomplete": null,
           "recoveryIssues": null,
@@ -239,7 +250,10 @@
           "recoveryUnauthorized": null,
           "recoveryOutcome": "Recheck passed. The CONFIGURATION_REVIEW restriction has been cleared, and the clear is recorded against your session.",
           "recoveryError": null,
-          "recoveryDetails": "Technical details for supportConfiguration complete: yesMissing items: noneCONFIGURATION_REVIEW active: noOther active restrictions: FROZENEvaluated at: 2026-12-06T07:54:28.308Z",
+          "recoveryDetails": "Technical details for supportConfiguration complete: yesMissing items: noneCONFIGURATION_REVIEW active: noOther active restrictions: FROZENEvaluated at: 2026-12-06T11:13:41.344Z",
+          "recoveryStillBlocked": "The configuration hold is cleared, but transactions are still blocked. A frozen restriction is also in force and is not cleared here — it belongs to the team that owns it, and this card never touches it.",
+          "recoveryAdmits": null,
+          "requirementNextAction": null,
           "hasRecheck": false
         },
         "status": {
@@ -250,7 +264,7 @@
           "otherActiveRestrictions": [
             "FROZEN"
           ],
-          "evaluatedAt": "2026-12-06T07:54:28.254Z"
+          "evaluatedAt": "2026-12-06T11:13:41.291Z"
         },
         "restrictionRows": [
           {
@@ -266,7 +280,8 @@
         ],
         "gate": "NOT_ELIGIBLE",
         "shots": [
-          "docs/integration/evidence/issue-85-configuration-recovery/shots/05-d-other-restriction-still-blocks.png"
+          "docs/integration/evidence/issue-85-configuration-recovery/shots/08-d-other-restriction-still-blocks.png",
+          "docs/integration/evidence/issue-85-configuration-recovery/shots/07-d-other-restriction-cards-together.png"
         ]
       }
     },
@@ -278,15 +293,15 @@
           "heading": "Synthetic tiertwo 7653",
           "operatingDecision": "ELIGIBILITY Operating decision No decision recorded No operator has recorded an eligibility decision for this customer. That is the normal state, and it is not a block: each transaction is checked on its own when it is attempted, and that check does not read a recorded decision. Technical details for support Next action: nothing is required. Recording an eligibility decision is optional, and this read-only card does not offer it.",
           "operatingBlock": null,
-          "gateAnswer": "TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer is not eligible for financial access Next action: complete the unmet KYC requirement named below, then re-open this review. Technical details for support",
+          "gateAnswer": "TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer is not eligible for financial access Next action: complete the unmet KYC requirement named below. Reloading this page only re-reads the result; it does not lift the block by itself. Technical details for support",
           "gateOutcome": "BLOCKED",
           "gateReason": "Reason: Customer is not eligible for financial access",
-          "gateNext": "Next action: complete the unmet KYC requirement named below, then re-open this review.",
+          "gateNext": "Next action: complete the unmet KYC requirement named below. Reloading this page only re-reads the result; it does not lift the block by itself.",
           "staffActivation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
           "staffActivationState": "cm-regreview__answer cm-regreview__answer--active",
           "readinessHeadline": "Staff activation complete",
-          "reviewCard": "REGISTRATION REVIEW · READ ONLY Activation readiness Activated STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE. TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer is not eligible for financial access Next action: complete the unmet KYC requirement named below, then re-open this review. Technical details for support STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in. Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps. Reference t1-tiertwo-e0117653 Lifecycle status ACTIVE Customer type INDIVIDUAL Transaction access Transactions blocked — Customer is not eligible for financial access Customer class STANDARD — Standard (TIER_DEFAULT) · The approved tier default for this tier Verified tier LEVEL_2 KYC assessment LEVEL_2 · APPROVED (current: APPROVED) Onboarding workflow Not started · No eligibility Wallet None SHARED READINESS CHECKLIST Requirements 6 of 8 met Produced by the same readiness service as the customer's own activation view, so the two can never disagree. \"Cannot be determined\" means the platform could not read the evidence — it is neither a pass nor a rejection. Steps the customer completes themselves are listed separately below, so they are never mistaken for staff blockers. Phone verified Met Identity verified by an approved provider Outstanding No trusted, identity-bound identity evidence is on record KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Outstanding Customer is not eligible for financial access Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met DONE BY THE CUSTOMER, IN THEIR OWN APP The customer's own steps 0 of 1 done These are not staff tasks. Staff activation never creates the customer's wallet, passcode or transaction PIN. Wallet provisioned Outstanding RUNTIME COMMERCIAL CONFIGURATION Effective fees and limits Wallet to Cash (WALLET_TO_CASH) Fee: Explicit zero fee (rule fbbacdd7-bf12-4964-a317-e18bed2a64fa) · Quote on NGN 1,000.00: fee NGN 0.00, VAT NGN 0.00, total NGN 1,000.00 Limit Value Source rule Max amount per transaction NGN 10,000,000.00 fbee1a13-c9fc-46af-826c-32bdb0368352 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 58575f42-8b3f-4c2f-b11f-4da2851efa4f (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 706060c3-5a8c-4f49-b408-8918621fab0c (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 6ef31810-2c60-4108-b9e1-d8c2e331a1ec (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 26f9fd57-2241-49c9-9c4d-cf16845c569a (T1_COMMERCIAL_HIGH) · ASSIGNMENT Wallet Transfer (WALLET_TRANSFER) Fee: Resolved (rule 4f2dfc8b-bd71-4488-9a32-eb4c1910dfad, v58, priority 100) · Quote on NGN 1,000.00: fee NGN 100.00, VAT NGN 0.00, total NGN 1,100.00 Limit Value Source rule Max amount per transaction NGN 10,000,000.00 26d659f9-90f3-4083-848c-0a770e0104e5 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 b05abc99-b9d8-41ba-ad73-26009061b65d (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 56cd2f20-6f51-4ef4-8c65-c7a64ae53518 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 7918209c-98e0-406e-ad3a-a63a4883ca19 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 40427f89-044c-4abb-a9a1-95b5fe2981d8 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Staff activation is complete. Wallet and claim setup remain the customer’s own steps on their activation surface. Evaluated 2026-12-06T07:54:33.017Z.",
-          "recoveryCard": "COMMERCIAL CONFIGURATION Configuration recovery No configuration hold No CONFIGURATION_REVIEW restriction is in force on this customer, so there is nothing to clear. Reload status Technical details for support",
+          "reviewCard": "REGISTRATION REVIEW · READ ONLY Activation readiness Activated STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE. TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer is not eligible for financial access Next action: complete the unmet KYC requirement named below. Reloading this page only re-reads the result; it does not lift the block by itself. Technical details for support STILL OWED BY THE CUSTOMER Wallet setup The customer does this in their own app. Staff activation never creates the wallet or the customer’s sign-in. Activation is handled on the customer's lifecycle This page only reports what it finds — viewing it changes nothing. To activate a customer, use the Activate action on their Overview tab, which is recorded in the audit trail and needs the lifecycle permission. This customer is already ACTIVE, so there is no activation left to take here. Claim and wallet setup are the customer's own steps. Reference t1-tiertwo-e0117653 Lifecycle status ACTIVE Customer type INDIVIDUAL Transaction access Transactions blocked — Customer is not eligible for financial access Customer class STANDARD — Standard (TIER_DEFAULT) · The approved tier default for this tier Verified tier LEVEL_2 KYC assessment LEVEL_2 · APPROVED (current: APPROVED) Onboarding workflow Not started · No eligibility Wallet None SHARED READINESS CHECKLIST Requirements 6 of 8 met Produced by the same readiness service as the customer's own activation view, so the two can never disagree. \"Cannot be determined\" means the platform could not read the evidence — it is neither a pass nor a rejection. Steps the customer completes themselves are listed separately below, so they are never mistaken for staff blockers. Phone verified Met Identity verified by an approved provider Outstanding No trusted, identity-bound identity evidence is on record KYC assessment approved Met No identity ownership conflict Met No active financial restriction Met Financial eligibility policy in force Outstanding Customer is not eligible for financial access Effective fees and limits configured for enabled products Met Account activated by MonieNaija Met DONE BY THE CUSTOMER, IN THEIR OWN APP The customer's own steps 0 of 1 done These are not staff tasks. Staff activation never creates the customer's wallet, passcode or transaction PIN. Wallet provisioned Outstanding RUNTIME COMMERCIAL CONFIGURATION Effective fees and limits Wallet to Cash (WALLET_TO_CASH) Fee: Explicit zero fee (rule fbbacdd7-bf12-4964-a317-e18bed2a64fa) · Quote on NGN 1,000.00: fee NGN 0.00, VAT NGN 0.00, total NGN 1,000.00 Limit Value Source rule Max amount per transaction NGN 10,000,000.00 fbee1a13-c9fc-46af-826c-32bdb0368352 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 58575f42-8b3f-4c2f-b11f-4da2851efa4f (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 706060c3-5a8c-4f49-b408-8918621fab0c (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 6ef31810-2c60-4108-b9e1-d8c2e331a1ec (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 26f9fd57-2241-49c9-9c4d-cf16845c569a (T1_COMMERCIAL_HIGH) · ASSIGNMENT Wallet Transfer (WALLET_TRANSFER) Fee: Resolved (rule 4f2dfc8b-bd71-4488-9a32-eb4c1910dfad, v139, priority 100) · Quote on NGN 1,000.00: fee NGN 100.00, VAT NGN 0.00, total NGN 1,100.00 Limit Value Source rule Max amount per transaction NGN 10,000,000.00 26d659f9-90f3-4083-848c-0a770e0104e5 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Daily limit NGN 9,000,000,000.00 b05abc99-b9d8-41ba-ad73-26009061b65d (T1_COMMERCIAL_HIGH) · ASSIGNMENT Weekly limit NGN 9,000,000,000.00 56cd2f20-6f51-4ef4-8c65-c7a64ae53518 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Monthly limit NGN 9,000,000,000.00 7918209c-98e0-406e-ad3a-a63a4883ca19 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Maximum wallet balance NGN 9,000,000,000.00 40427f89-044c-4abb-a9a1-95b5fe2981d8 (T1_COMMERCIAL_HIGH) · ASSIGNMENT Staff activation is complete. Wallet and claim setup remain the customer’s own steps on their activation surface. Evaluated 2026-12-06T11:13:46.532Z.",
+          "recoveryCard": "COMMERCIAL CONFIGURATION Configuration recovery No configuration hold No CONFIGURATION_REVIEW restriction is in force on this customer, so there is nothing to clear. The configuration hold is cleared, but transactions are still blocked. The live eligibility check still refuses this customer: “Customer is not eligible for financial access”. No restriction is in force, and this card cleared only the configuration one. Activation readiness below still reports Identity verified by an approved provider and Financial eligibility policy in force and Wallet provisioned as not met. This page has no control for those, and clearing a fee or limit will not make them pass. Reload status Technical details for support",
           "recoveryState": "No configuration hold",
           "recoveryIncomplete": null,
           "recoveryIssues": null,
@@ -296,7 +311,10 @@
           "recoveryUnauthorized": null,
           "recoveryOutcome": null,
           "recoveryError": null,
-          "recoveryDetails": "Technical details for supportConfiguration complete: yesMissing items: noneCONFIGURATION_REVIEW active: noOther active restrictions: noneEvaluated at: 2026-12-06T07:54:32.963Z",
+          "recoveryDetails": "Technical details for supportConfiguration complete: yesMissing items: noneCONFIGURATION_REVIEW active: noOther active restrictions: noneEvaluated at: 2026-12-06T11:13:46.486Z",
+          "recoveryStillBlocked": "The configuration hold is cleared, but transactions are still blocked. The live eligibility check still refuses this customer: “Customer is not eligible for financial access”. No restriction is in force, and this card cleared only the configuration one. Activation readiness below still reports Identity verified by an approved provider and Financial eligibility policy in force and Wallet provisioned as not met. This page has no control for those, and clearing a fee or limit will not make them pass.",
+          "recoveryAdmits": null,
+          "requirementNextAction": null,
           "hasRecheck": false
         },
         "status": {
@@ -305,7 +323,7 @@
           "issues": [],
           "restrictionActive": false,
           "otherActiveRestrictions": [],
-          "evaluatedAt": "2026-12-06T07:54:33.157Z"
+          "evaluatedAt": "2026-12-06T11:13:46.695Z"
         },
         "audit": {
           "action": "CLEARED",
@@ -321,7 +339,7 @@
           }
         },
         "shots": [
-          "docs/integration/evidence/issue-85-configuration-recovery/shots/06-e-fresh-session-cleared.png"
+          "docs/integration/evidence/issue-85-configuration-recovery/shots/09-e-fresh-session-cleared.png"
         ]
       }
     }
@@ -341,22 +359,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers?page=1&limit=1"
-      },
-      {
-        "method": "GET",
-        "status": 200,
         "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+        "url": "/api/v1/internal/customers?page=1&limit=1"
       },
       {
         "method": "GET",
@@ -366,7 +374,7 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
       },
       {
         "method": "GET",
@@ -376,12 +384,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+        "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
       },
       {
         "method": "GET",
@@ -391,7 +399,17 @@
       {
         "method": "GET",
         "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/reconciliation-status"
+      },
+      {
+        "method": "GET",
+        "status": 200,
         "url": "/api/v1/internal/a2/workforce/role-definitions/proposals"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
       },
       {
         "method": "GET",
@@ -426,7 +444,7 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/class/history"
+        "url": "/api/v1/internal/customers/:customerId/class"
       },
       {
         "method": "GET",
@@ -436,12 +454,7 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/class"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/customers/:customerId/onboarding-readiness"
+        "url": "/api/v1/internal/customers/:customerId/class/history"
       },
       {
         "method": "GET",
@@ -451,17 +464,17 @@
       {
         "method": "GET",
         "status": 200,
+        "url": "/api/v1/customers/:customerId/onboarding-readiness"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/wallets"
+      },
+      {
+        "method": "GET",
+        "status": 200,
         "url": "/api/v1/customers/:customerId/configuration-recovery"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/customers/:customerId/operating-status"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/transactions?page=1&limit=5"
       },
       {
         "method": "GET",
@@ -471,7 +484,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/wallets"
+        "url": "/api/v1/internal/customers/:customerId/transactions?page=1&limit=5"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/operating-status"
       },
       {
         "method": "GET",
@@ -513,12 +531,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customer-classes"
+        "url": "/api/v1/internal/customers/:customerId/class"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/class"
+        "url": "/api/v1/internal/customer-classes"
       },
       {
         "method": "GET",
@@ -538,22 +556,17 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/customers/:customerId/onboarding-readiness"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/customers/:customerId/restrictions"
-      },
-      {
-        "method": "GET",
-        "status": 200,
         "url": "/api/v1/customers/:customerId/operating-status"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/transactions?page=1&limit=5"
+        "url": "/api/v1/customers/:customerId/onboarding-readiness"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/wallets"
       },
       {
         "method": "GET",
@@ -563,7 +576,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/wallets"
+        "url": "/api/v1/customers/:customerId/restrictions"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/transactions?page=1&limit=5"
       },
       {
         "method": "GET",
@@ -583,17 +601,7 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/transactions?page=1&limit=5"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/customers/:customerId/restrictions"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/customers/:customerId/onboarding-readiness"
+        "url": "/api/v1/customers/:customerId/operating-status"
       },
       {
         "method": "GET",
@@ -603,12 +611,22 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/customers/:customerId/operating-status"
+        "url": "/api/v1/customers/:customerId/onboarding-readiness"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/transactions?page=1&limit=5"
       },
       {
         "method": "GET",
         "status": 200,
         "url": "/api/v1/internal/customers/:customerId/wallets"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/restrictions"
       },
       {
         "method": "GET",
@@ -630,27 +648,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers?page=1&limit=1"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
-      },
-      {
-        "method": "GET",
-        "status": 200,
         "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+        "url": "/api/v1/internal/customers?page=1&limit=1"
       },
       {
         "method": "GET",
@@ -660,12 +663,27 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/metrics"
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/support/tickets?page=1&limit=1&status=OPEN"
       },
       {
         "method": "GET",
         "status": 200,
         "url": "/api/v1/internal/support/tickets"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/metrics"
       },
       {
         "method": "GET",
@@ -695,12 +713,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/phone-verification"
+        "url": "/api/v1/internal/customers/:customerId/class"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/class"
+        "url": "/api/v1/internal/customers/:customerId/phone-verification"
       },
       {
         "method": "GET",
@@ -715,12 +733,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/wallets"
+        "url": "/api/v1/customers/:customerId/configuration-recovery"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/customers/:customerId/configuration-recovery"
+        "url": "/api/v1/customers/:customerId/restrictions"
       },
       {
         "method": "GET",
@@ -735,7 +753,7 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/customers/:customerId/restrictions"
+        "url": "/api/v1/internal/customers/:customerId/wallets"
       },
       {
         "method": "GET",
@@ -782,7 +800,7 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/class"
+        "url": "/api/v1/internal/customers/:customerId/phone-verification"
       },
       {
         "method": "GET",
@@ -792,12 +810,7 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/phone-verification"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/customers/:customerId/eligibility"
+        "url": "/api/v1/internal/customers/:customerId/class"
       },
       {
         "method": "GET",
@@ -807,12 +820,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/customers/:customerId/restrictions"
+        "url": "/api/v1/customers/:customerId/eligibility"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/customers/:customerId/operating-status"
+        "url": "/api/v1/customers/:customerId/restrictions"
       },
       {
         "method": "GET",
@@ -822,12 +835,17 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/customers/:customerId/configuration-recovery"
+        "url": "/api/v1/internal/customers/:customerId/wallets"
       },
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/wallets"
+        "url": "/api/v1/customers/:customerId/operating-status"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/configuration-recovery"
       },
       {
         "method": "GET",
@@ -847,6 +865,11 @@
       {
         "method": "GET",
         "status": 200,
+        "url": "/api/v1/customers/:customerId/eligibility"
+      },
+      {
+        "method": "GET",
+        "status": 200,
         "url": "/api/v1/internal/customers/:customerId/transactions?page=1&limit=5"
       },
       {
@@ -857,17 +880,12 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/customers/:customerId/restrictions"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/customers/:customerId/eligibility"
-      },
-      {
-        "method": "GET",
-        "status": 200,
         "url": "/api/v1/customers/:customerId/operating-status"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/restrictions"
       },
       {
         "method": "GET",
@@ -904,17 +922,22 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
-      },
-      {
-        "method": "GET",
-        "status": 200,
         "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-trend?period=30d"
       },
       {
         "method": "GET",
         "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/kyc-queue-summary"
+      },
+      {
+        "method": "GET",
+        "status": 200,
         "url": "/api/v1/internal/a2/workforce/dashboard/widgets/notification-delivery-exceptions?period=7d"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
       },
       {
         "method": "GET",
@@ -925,11 +948,6 @@
         "method": "GET",
         "status": 200,
         "url": "/api/v1/internal/a2/workforce/dashboard/widgets/audit-trail"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/internal/a2/workforce/dashboard/widgets/recent-transactions"
       },
       {
         "method": "GET",
@@ -949,17 +967,17 @@
       {
         "method": "GET",
         "status": 200,
+        "url": "/api/v1/internal/metrics"
+      },
+      {
+        "method": "GET",
+        "status": 200,
         "url": "/api/v1/internal/a2/workforce/dashboard/widgets/workforce-overview"
       },
       {
         "method": "GET",
         "status": 200,
         "url": "/api/v1/internal/a2/workforce/dashboard/widgets/transaction-summary?period=7d"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/internal/metrics"
       },
       {
         "method": "GET",
@@ -979,17 +997,7 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/phone-verification"
-      },
-      {
-        "method": "GET",
-        "status": 200,
         "url": "/api/v1/internal/customers/:customerId/class/history"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/customers/:customerId/onboarding-readiness"
       },
       {
         "method": "GET",
@@ -999,22 +1007,17 @@
       {
         "method": "GET",
         "status": 200,
-        "url": "/api/v1/customers/:customerId/eligibility"
+        "url": "/api/v1/internal/customers/:customerId/phone-verification"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/onboarding-readiness"
       },
       {
         "method": "GET",
         "status": 200,
         "url": "/api/v1/customers/:customerId/configuration-recovery"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/customers/:customerId/restrictions"
-      },
-      {
-        "method": "GET",
-        "status": 200,
-        "url": "/api/v1/internal/customers/:customerId/wallets"
       },
       {
         "method": "GET",
@@ -1029,10 +1032,25 @@
       {
         "method": "GET",
         "status": 200,
+        "url": "/api/v1/customers/:customerId/eligibility"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/customers/:customerId/restrictions"
+      },
+      {
+        "method": "GET",
+        "status": 200,
+        "url": "/api/v1/internal/customers/:customerId/wallets"
+      },
+      {
+        "method": "GET",
+        "status": 200,
         "url": "/api/v1/internal/customers/:customerId/registration-review"
       }
     ]
   },
   "consoleErrors": [],
-  "finishedAt": "2026-12-06T07:54:34.553Z"
+  "finishedAt": "2026-12-06T11:13:48.032Z"
 }

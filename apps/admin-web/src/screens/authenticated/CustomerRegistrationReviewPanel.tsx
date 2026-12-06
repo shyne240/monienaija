@@ -293,7 +293,7 @@ function limitLabel(dim: string): string {
  * required" is the actionable part; a bare `NOT_ELIGIBLE` is not. The message is already
  * operator-facing text produced by the gate, so it is safe to show on an authorized read.
  */
-function gateReason(review: RegistrationReview): string | null {
+export function gateReason(review: RegistrationReview): string | null {
   if (!/^(NOT_ELIGIBLE|BLOCKED|UNAVAILABLE|UNKNOWN)/.test(review.financialEligibility)) return null;
   const message = review.financialEligibilityMessage?.trim();
   if (message) return message;
@@ -369,7 +369,7 @@ export function transactionAccess(review: RegistrationReview): TransactionAccess
  * read from the recovery card, which says which fee or limit is still missing.
  */
 export const CONFIGURATION_REVIEW_REMEDY =
-  'Configuration recovery on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force.';
+  'Configuration recovery below on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force.';
 
 /**
  * What this operator can actually do about a block, or an explicit statement that the product
@@ -381,15 +381,19 @@ export function blockNextAction(
   canGovernActivation: boolean,
   canRecoverConfiguration = false,
 ): string {
-  if (!canGovernActivation) {
-    return 'Next action: none available to you. Resolving this needs the customer.activate permission, which your role does not hold — ask an operator who has it.';
-  }
   const detail = (gateReason(review) ?? '').toLowerCase();
   const restricted = review.restrictions.active.map((item) => item.toUpperCase());
   // Staff activation and transaction access are different questions. Once the customer is ACTIVE,
   // a restriction blocks transactions only, and saying activation is "still blocked" beside
   // "Staff activation: Complete" was the contradiction this run exists to remove.
   const activationAlreadyDone = review.customerStatus === 'ACTIVE';
+  // `customer.activate` governs the DRAFT -> ACTIVE transition. For a customer who is already
+  // ACTIVE that permission does nothing here, so sending the operator to find someone who holds it
+  // is a dead end dressed up as guidance. It is only named while activation is genuinely still
+  // outstanding.
+  if (!canGovernActivation && !activationAlreadyDone) {
+    return 'Next action: none available to you. Resolving this needs the customer.activate permission, which your role does not hold — ask an operator who has it.';
+  }
   if (restricted.includes('CONFIGURATION_REVIEW')) {
     const state = activationAlreadyDone
       ? 'A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem.'
@@ -409,16 +413,30 @@ export function blockNextAction(
     return 'Next action: none here. Commercial configuration must be corrected by the owner of that configuration; this review cannot change it.';
   }
   if (/kyc assessment|financial access/.test(detail)) {
-    return 'Next action: complete the unmet KYC requirement named below, then re-open this review.';
+    // Re-opening only re-reads the state: the requirement itself is completed elsewhere, so the
+    // card must not suggest that reloading is what lifts the block.
+    return 'Next action: complete the unmet KYC requirement named below. Reloading this page only re-reads the result; it does not lift the block by itself.';
   }
-  return 'Next action: none available on this screen. Resolve the unmet requirement named below with the team that owns it, then re-open this review.';
+  return 'Next action: none available on this screen. Resolve the unmet requirement named below with the team that owns it; reloading this page only re-reads the result.';
 }
 
-function nextActionFor(code: string, canGovernActivation: boolean): string | null {
+function nextActionFor(
+  code: string,
+  canGovernActivation: boolean,
+  canRecoverConfiguration: boolean,
+  activationAlreadyDone: boolean,
+): string | null {
   if (code !== 'commercial_configuration') return null;
-  return canGovernActivation
-    ? 'Next action: configure the missing fee or limit rule for this product and class, then re-open this review. Until then staff activation is refused for this customer.'
-    : 'Next action: none for you. Fixing this needs the customer.activate permission, which your role does not hold — ask an operator who has it to configure the missing fee or limit rule.';
+  // The configuration is incomplete, and the control that resolves this class of hold is the
+  // Configuration recovery card on this same page — not activation, and not a different team.
+  // The permission named is the one the recheck actually checks (`customer.manage_classes`).
+  const control = activationAlreadyDone
+    ? 'then run the recheck in Configuration recovery below. Staff activation is already complete, so this is not an activation problem.'
+    : 'then run the recheck in Configuration recovery below.';
+  if (canRecoverConfiguration) {
+    return `Next action: configure the missing fee or limit rule for this product and class, ${control}`;
+  }
+  return `Next action: configure the missing fee or limit rule, ${control} Running that recheck needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it.`;
 }
 
 export const CustomerRegistrationReviewPanel: React.FC<{
@@ -509,7 +527,7 @@ export const CustomerRegistrationReviewPanel: React.FC<{
                 ? 'Next action: open the Overview tab above, then choose Activate under Customer lifecycle actions and confirm the change.'
                 : activation.state === 'BLOCKED'
                   ? `Next action: resolve ${activation.outstanding.length === 1 ? 'the outstanding requirement' : `${activation.outstanding.length} outstanding requirements`} below.`
-                  : 'Next action: restore the unavailable evidence reads, then re-open this review.'}
+                  : 'Next action: restore the unavailable evidence reads, then reload this page to re-read the result.'}
           </p>
         </div>
         <div
@@ -729,12 +747,22 @@ export const CustomerRegistrationReviewPanel: React.FC<{
                 <small className="cm-regreview__requirement-detail">{requirement.detail}</small>
               ) : null}
               {requirement.state !== 'MET' &&
-              nextActionFor(requirement.code, canGovernActivation) ? (
+              nextActionFor(
+                requirement.code,
+                canGovernActivation,
+                canRecoverConfiguration,
+                review.customerStatus === 'ACTIVE',
+              ) ? (
                 <small
                   className="cm-regreview__requirement-detail"
                   data-testid={`b02-next-action-${requirement.code}`}
                 >
-                  {nextActionFor(requirement.code, canGovernActivation)}
+                  {nextActionFor(
+                    requirement.code,
+                    canGovernActivation,
+                    canRecoverConfiguration,
+                    review.customerStatus === 'ACTIVE',
+                  )}
                 </small>
               ) : null}
             </li>

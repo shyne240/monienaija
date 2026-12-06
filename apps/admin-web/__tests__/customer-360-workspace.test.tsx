@@ -1388,13 +1388,15 @@ describe('Operating decision — recorded decision vs admission gate', () => {
     // ISSUE #85: the supported action is on this page, so both cards name that control instead of
     // calling the block a platform limitation and instead of inventing a team to hand it to.
     expect(text).toMatch(/Next action: open Configuration recovery below\./i);
-    expect(text).toMatch(/clears this restriction once every enabled product has an effective fee/i);
+    expect(text).toMatch(
+      /clears this restriction once every enabled product has an effective fee/i,
+    );
     expect(text).not.toMatch(/No supported action lifts/i);
     expect(text).not.toMatch(/risk\/compliance|commercial configuration owner/i);
     // And the review panel below gives the same answer from the same constant, so the two cards
     // cannot name two different owners of one restriction.
     const review = await view.findByTestId('b02-financial-activity-next');
-    expect(review.textContent).toMatch(/Configuration recovery on this page/i);
+    expect(review.textContent).toMatch(/Configuration recovery below on this page/i);
     expect(review.textContent).not.toMatch(/No supported action lifts/i);
     expect(review.textContent).not.toMatch(/risk\/compliance|commercial configuration owner/i);
   });
@@ -1422,8 +1424,13 @@ describe('Operating decision — recorded decision vs admission gate', () => {
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
     await limited.findByTestId('c360-operating-decision');
-    expect(
-      (await limited.findByTestId('b02-next-action-commercial_configuration')).textContent,
-    ).toMatch(/Next action: none for you/i);
+    // An operator without `customer.manage_classes` is still pointed at the real control, and told
+    // exactly which permission it needs. It used to say "none for you … ask someone with
+    // customer.activate", which named a permission that cannot run the recheck at all.
+    const limitedAction = (await limited.findByTestId('b02-next-action-commercial_configuration'))
+      .textContent;
+    expect(limitedAction).toMatch(/Configuration recovery below/i);
+    expect(limitedAction).toMatch(/customer\.manage_classes permission/i);
+    expect(limitedAction).not.toMatch(/customer\.activate/i);
   });
 });

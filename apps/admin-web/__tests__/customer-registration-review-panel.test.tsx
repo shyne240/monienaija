@@ -435,6 +435,30 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     expect(next).not.toMatch(/already complete/i);
   });
 
+  it('never tells the operator to find an activation permission for a customer who is already ACTIVE', () => {
+    // `activated` is ACTIVE, so `customer.activate` governs a transition that already happened.
+    // Sending an operator to a colleague who holds it is a dead end; this panel used to do exactly
+    // that, and also claimed staff activation was "refused" by a configuration hold.
+    const configurationHold = {
+      ...activated,
+      financialEligibility: 'NOT_ELIGIBLE',
+      financialEligibilityMessage:
+        'Customer commercial configuration requires review before financial access',
+      restrictions: { active: ['CONFIGURATION_REVIEW'] },
+    };
+
+    // Neither permission held: the remedy still names the control that exists and the permission
+    // that control actually checks.
+    render(<CustomerRegistrationReviewPanel review={configurationHold} />);
+    const unsigned = screen.getByTestId('b02-financial-activity-next').textContent ?? '';
+    expect(unsigned).toMatch(/Configuration recovery below/i);
+    expect(unsigned).toMatch(/customer\.manage_classes permission/i);
+    expect(unsigned).not.toMatch(/customer\.activate/i);
+
+    // Requirement-level guidance must not resurrect the activation claim either.
+    expect(screen.queryByText(/staff activation is refused/i)).toBeNull();
+  });
+
   it('names the gate reason and the next action for a refusing gate, scoped to the permission', () => {
     const refusing = {
       ...activated,
@@ -459,10 +483,13 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     );
     authorized.unmount();
 
+    // The customer is already ACTIVE, so `customer.activate` is not what this operator is missing.
+    // The gate named a KYC requirement, which is a fact anyone with `customer.view` can act on, so
+    // the guidance is that requirement — not "go and find someone who can activate".
     render(<CustomerRegistrationReviewPanel review={refusing} />);
-    expect(screen.getByTestId('b02-financial-activity-next').textContent).toMatch(
-      /none available to you/i,
-    );
+    const withoutActivation = screen.getByTestId('b02-financial-activity-next').textContent ?? '';
+    expect(withoutActivation).toMatch(/complete the unmet KYC requirement/i);
+    expect(withoutActivation).not.toMatch(/customer\.activate permission/i);
   });
 
   it('separates the customer-owned claim and wallet step from activation blockers', () => {

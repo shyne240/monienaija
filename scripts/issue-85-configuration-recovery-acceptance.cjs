@@ -300,6 +300,12 @@ async function readScreen(page) {
     recoveryOutcome: await text(page, '[data-testid="c360-config-recovery-outcome"]'),
     recoveryError: await text(page, '[data-testid="c360-config-recovery-error"]'),
     recoveryDetails: await rawText(page, '[data-testid="c360-config-recovery-details"]'),
+    recoveryStillBlocked: await text(page, '[data-testid="c360-config-recovery-still-blocked"]'),
+    recoveryAdmits: await text(page, '[data-testid="c360-config-recovery-admits"]'),
+    requirementNextAction: await text(
+      page,
+      '[data-testid="b02-next-action-commercial_configuration"]',
+    ),
     hasRecheck: (await page.locator('[data-testid="c360-config-recovery-recheck"]').count()) > 0,
   };
 }
@@ -352,8 +358,49 @@ async function shot(page, name, selector) {
   return path.relative(process.cwd(), file);
 }
 
+/**
+ * Captures the cards that answer the same question together, framed from the profile heading down
+ * to the readiness review, so a reviewer can see the configuration card, the empty "no decision"
+ * governance card and the activation/transaction cards in one picture instead of trusting a crop.
+ *
+ * Without this, each capture showed one card in isolation and the contradictory sentences could
+ * only be found by opening several images side by side — which is how the wrong guidance survived
+ * the previous run.
+ */
+async function frameShot(page, name) {
+  shotIndex += 1;
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const file = path.join(SHOTS, `${String(shotIndex).padStart(2, '0')}-${name}.png`);
+  const box = await page.evaluate(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    const top = document.querySelector('.cm-profile-heading');
+    const bottom = document.querySelector('article.cm-regreview');
+    if (!top || !bottom) return null;
+    const topY = top.getBoundingClientRect().top + window.scrollY;
+    const bottomY = bottom.getBoundingClientRect().bottom + window.scrollY;
+    return {
+      x: 0,
+      y: Math.max(0, Math.floor(topY) - 24),
+      width: 1500,
+      height: Math.ceil(bottomY - topY) + 48,
+    };
+  });
+  assert(box, `cannot frame ${name}: the profile heading or readiness review is missing`);
+  await page.screenshot({ path: file, clip: box, fullPage: true });
+  return path.relative(process.cwd(), file);
+}
+
 let openBrowsers = new Set();
 
+/**
+ * Launches one browser, retrying a *launch* that died before it produced a page.
+ *
+ * `@sparticuz/chromium` runs with `--single-process`, and the bundled binary occasionally dies
+ * with SIGSEGV while starting. That is a harness fault, not a product answer: it says nothing about
+ * the customer under test, so it must not be allowed to fail an acceptance run that would otherwise
+ * pass — and, equally, it must never be confused with an assertion failure. Only the launch is
+ * retried; once a page exists, every failure is reported as the real one.
+ */
 async function newBrowser() {
   const { chromium } = require('playwright');
   const Chromium = require('@sparticuz/chromium').default;
@@ -361,13 +408,30 @@ async function newBrowser() {
     args: Chromium.args,
     executable: await Chromium.executablePath(),
   };
-  const instance = await chromium.launch({
-    executablePath: process.env.I85_CHROMIUM || chromiumArgs.executable,
-    args: chromiumArgs.args,
-    headless: true,
-  });
-  openBrowsers.add(instance);
-  return instance;
+  const attempts = 4;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      const instance = await chromium.launch({
+        executablePath: process.env.I85_CHROMIUM || chromiumArgs.executable,
+        args: chromiumArgs.args,
+        headless: true,
+      });
+      openBrowsers.add(instance);
+      return instance;
+    } catch (error) {
+      const message = String(error?.message ?? error);
+      const launchFault =
+        /Target page, context or browser has been closed|SIGSEGV|browser has been closed/i.test(
+          message,
+        );
+      if (!launchFault || attempt === attempts) throw error;
+      process.stderr.write(
+        `RETRY  chromium launch died before opening a page (attempt ${attempt}/${attempts}); retrying\n`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
+    }
+  }
+  throw new Error('unreachable: chromium launch retries exhausted');
 }
 
 async function closeBrowser(instance) {
@@ -678,11 +742,39 @@ async function main() {
       refused,
       `the refused recheck must be recorded in the audit trail, got ${refusalAudit.status} ${JSON.stringify(refusalEvents).slice(0, 400)}`,
     );
+    // ── the guidance an operator actually reads, on the incomplete screen ──────────────────
+    // This customer is already ACTIVE, so nothing here may send them after an activation
+    // permission, and the remedy must name the control that exists.
+    const guidanceA = [
+      a.screen.gateNext,
+      a.screen.reviewCard,
+      a.screen.requirementNextAction,
+      a.screen.recoveryBlockedAction,
+    ]
+      .filter(Boolean)
+      .join(' ');
+    assert(
+      !/customer\.activate/i.test(guidanceA),
+      `an already-active customer must not be sent to someone with activation permission, got "${guidanceA.slice(0, 400)}"`,
+    );
+    assert(
+      !/staff activation is refused/i.test(guidanceA),
+      `no card may say staff activation is refused for an active customer, got "${String(a.screen.requirementNextAction)}"`,
+    );
+    assert(
+      /Configuration recovery below/i.test(a.screen.gateNext || ''),
+      `the review panel must point at the recovery card, got "${a.screen.gateNext}"`,
+    );
+    assert(
+      /Configuration recovery below/i.test(a.screen.requirementNextAction || ''),
+      `the requirement-level remedy must point at the same control, got "${a.screen.requirementNextAction}"`,
+    );
     const shotA = await shot(
       a.page,
       'a-incomplete-still-blocked',
       '[data-testid="c360-config-recovery"]',
     );
+    const frameA = await frameShot(a.page, 'a-incomplete-cards-together');
     await assertAnchor(a.page, '[data-testid="b02-financial-activity"]');
     assertStaffActivationStaysComplete('A — INCOMPLETE', a.screen);
 
@@ -695,7 +787,7 @@ async function main() {
         post: { status: refusedPost.status, body: refusedPost.body },
         restrictionRow: configRowA,
         audit: refused ? refused.newValues : null,
-        shots: [shotA],
+        shots: [shotA, frameA],
       },
     );
     await a.close();
@@ -773,11 +865,47 @@ async function main() {
       !/stays blocked|still blocked|activation cannot/i.test(b.screen.reviewCard || ''),
       `no card may claim activation is blocked, got "${b.screen.reviewCard}"`,
     );
+    // After the clear the card must confirm it, and then account for what the operator can still
+    // see: the readiness card on this same screen still refuses. Either the gate now admits the
+    // customer, or the card states the gate's own reason and where the remaining requirement lives.
+    assert(
+      /cleared/i.test(outcomeB || '') || /has been cleared/i.test(b.screen.recoveryOutcome || ''),
+      `the card must confirm the clear, got "${outcomeB}"`,
+    );
+    const stillBlockedB = b.screen.recoveryStillBlocked || '';
+    const admitsB = b.screen.recoveryAdmits || '';
+    if (b.screen.gateOutcome === 'BLOCKED') {
+      assert(
+        stillBlockedB,
+        'the gate still refuses, so the card must say why transactions remain blocked',
+      );
+      assert(
+        /configuration hold is cleared/i.test(stillBlockedB),
+        `the still-blocked note must lead with the clear, got "${stillBlockedB}"`,
+      );
+      assert(
+        /not eligible for financial access/i.test(stillBlockedB),
+        `the still-blocked note must quote the gate's own reason, got "${stillBlockedB}"`,
+      );
+      // The verified cause is a named readiness requirement, not a vague pointer at another card.
+      assert(
+        /Identity verified by an approved provider/i.test(stillBlockedB),
+        `the still-blocked note must name the outstanding requirement, got "${stillBlockedB}"`,
+      );
+      // It must not blame a restriction that the server says is not in force.
+      assert(
+        !/CONFIGURATION_REVIEW restriction is in force/i.test(stillBlockedB),
+        `the still-blocked note must not invent a restriction, got "${stillBlockedB}"`,
+      );
+    } else {
+      assert(admitsB, 'the gate now passes, so the card must say so');
+    }
     const shotB = await shot(
       b.page,
       'b-cleared-by-authorized-operator',
       '[data-testid="c360-config-recovery"]',
     );
+    const frameB = await frameShot(b.page, 'b-cleared-cards-together');
     await assertAnchor(b.page, '[data-testid="c360-operating-decision"]');
     assertStaffActivationStaysComplete('B — AUTHORIZED CLEAR', b.screen);
 
@@ -788,7 +916,7 @@ async function main() {
         screen: b.screen,
         statusBefore: statusB.body,
         restrictionRow: configB,
-        shots: [shotB],
+        shots: [shotB, frameB],
       },
     );
 
@@ -926,6 +1054,17 @@ async function main() {
       /frozen is also in force/i.test(d.screen.recoveryOther || ''),
       `after the clear the card must still name the frozen hold, got "${d.screen.recoveryOther}"`,
     );
+    // With a second restriction genuinely in force, that restriction IS the verified reason a
+    // transaction is still refused — so the card must name it as the cause, and must not fall back
+    // on the "outstanding requirement" explanation that belongs to the no-restriction case.
+    assert(
+      /a frozen restriction is also in force/i.test(d.screen.recoveryStillBlocked || ''),
+      `the card must name the surviving restriction as the reason, got "${d.screen.recoveryStillBlocked}"`,
+    );
+    assert(
+      !/Activation readiness below/i.test(d.screen.recoveryStillBlocked || ''),
+      `the card must not blame outstanding requirements when a restriction is in force, got "${d.screen.recoveryStillBlocked}"`,
+    );
     const rowsD = await restrictionRows(client);
     assert(
       rowsD.find((row) => row.type === 'CONFIGURATION_REVIEW')?.is_active === false,
@@ -945,6 +1084,7 @@ async function main() {
       reviewD.body?.financialEligibility === 'NOT_ELIGIBLE',
       `the transaction gate must still refuse through the frozen hold, got ${reviewD.body?.financialEligibility}`,
     );
+    const frameD = await frameShot(d.page, 'd-other-restriction-cards-together');
     const shotD = await shot(
       d.page,
       'd-other-restriction-still-blocks',
@@ -960,7 +1100,7 @@ async function main() {
         status: statusD.body,
         restrictionRows: rowsD,
         gate: reviewD.body?.financialEligibility,
-        shots: [shotD],
+        shots: [shotD, frameD],
       },
     );
     await d.close();
@@ -1031,6 +1171,30 @@ async function main() {
       '[data-testid="c360-config-recovery"]',
     );
     assertStaffActivationStaysComplete('E — FRESH SESSION', e.screen);
+    // The gate card is the one the operator reads first, so in the cleared state it must not send
+    // them back to this same review to "re-open" it, and it must not hide the reason it reports.
+    assert(
+      !/re-open this review/i.test(e.screen.gateNext),
+      `the cleared screen must not tell the operator to re-open the review it is already on, got "${e.screen.gateNext}"`,
+    );
+    // And the governance card must not claim a restriction is still waiting to be cleared.
+    assert(
+      !/A CONFIGURATION_REVIEW restriction is cleared by/i.test(e.screen.operatingDecision),
+      `the cleared governance card must not read as if a restriction were still in force, got "${e.screen.operatingDecision}"`,
+    );
+    assert(
+      !/restriction is in force, and that is what blocks/i.test(e.screen.operatingDecision),
+      `the cleared governance card must not claim a restriction is still in force, got "${e.screen.operatingDecision}"`,
+    );
+    assert(
+      /only re-reads the result/i.test(e.screen.gateNext),
+      `the cleared screen must say that reloading only re-reads the result, got "${e.screen.gateNext}"`,
+    );
+    // The reason is printed on its own line of the same card, so it is the card that must carry it.
+    assert(
+      /not eligible for financial access/i.test(e.screen.gateAnswer),
+      `the cleared card must keep showing the gate's own reason, got "${e.screen.gateAnswer}"`,
+    );
 
     record(
       'E — A FRESH SESSION SHOWS THE RESULTING STATE, and the clear is in the audit trail',

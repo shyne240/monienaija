@@ -12,6 +12,8 @@ import {
   CONFIGURATION_REVIEW_REMEDY,
   CustomerRegistrationReviewPanel,
   deriveStaffActivationReadiness,
+  gateReason,
+  transactionAccess,
 } from './CustomerRegistrationReviewPanel';
 import type { RegistrationReview } from './CustomerRegistrationReviewPanel';
 import { CustomerClassAssignmentPanel } from '../../components/CustomerClassAssignmentPanel';
@@ -1240,9 +1242,15 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                     staff activation, and it is not an eligibility decision.
                   </p>
                   <p className="cm-muted">
-                    {hasFunction('customer.activate')
-                      ? 'Next action: none on this card. This read-only summary stores no control that changes a restriction.'
-                      : 'Next action: none available to you. Lifting a restriction needs the customer.activate permission, which your role does not hold.'}
+                    {/* `customer.activate` only governs DRAFT -> ACTIVE. For a customer who is
+                        already ACTIVE, pointing at that permission sends the operator to a
+                        colleague who cannot help either — so the card names what does resolve a
+                        restriction (the recovery card) instead. */}
+                    {customer.status === 'ACTIVE'
+                      ? 'Next action: none on this card. A CONFIGURATION_REVIEW restriction is cleared by the Configuration recovery card below; any other restriction is lifted by the team that owns it, and this read-only summary stores no control that changes one.'
+                      : hasFunction('customer.activate')
+                        ? 'Next action: none on this card. This read-only summary stores no control that changes a restriction.'
+                        : 'Next action: none available to you. Lifting a restriction needs the customer.activate permission, which your role does not hold.'}
                   </p>
                 </>
               ) : (
@@ -1291,7 +1299,23 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                             } ${CONFIGURATION_REVIEW_REMEDY}`
                           : 'Next action: none here. This card has no control to lift a restriction. Recording an eligibility decision is a separate governance act and is not offered from this read-only card.'
                         : 'Next action: nothing is required. Recording an eligibility decision is optional, and this read-only card does not offer it.'
-                      : 'Next action: none available to you. Lifting a restriction and recording a decision both need the customer.activate permission, which your role does not hold.'}
+                      : `Next action: none available to you. ${
+                          blockingRestrictions.includes('CONFIGURATION_REVIEW')
+                            ? // The operator cannot run the recheck, but the control exists and the
+                              // permission it needs is a specific, findable one. Saying only "none
+                              // available to you" would hide that this case has a supported route.
+                              'Configuration recovery below runs the recheck that clears this restriction; it needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it.'
+                            : blockingRestrictions.length > 0
+                              ? // Some other restriction is in force. Naming its owner is as far as
+                                // this read-only card can honestly go.
+                                `The active ${blockingRestrictions.join(' + ')} restriction is lifted by the team that owns it; this read-only summary stores no control that changes one.`
+                              : customer.status === 'ACTIVE'
+                                ? // No restriction is in force, so this card must not imply one is
+                                  // waiting to be cleared — but it must not deny the gate's block
+                                  // either, because the gate answers a different question.
+                                  'No restriction is blocking this customer. If transactions are still blocked, the transaction card above holds the reason, and this read-only summary cannot change it.'
+                                : 'Lifting a restriction and recording a decision both need the customer.activate permission, which your role does not hold.'
+                        }`}
                   </p>
                 </>
               )}
@@ -1314,6 +1338,22 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 // read-only principal. The card states the requirement when it is not held rather
                 // than hiding, so an operator can see there IS a supported action, and who can run it.
                 canRecover={hasFunction('customer.manage_classes') && !principal?.readOnlyPrincipal}
+                // The gate's own live answer, handed over as data. The card only displays it, so a
+                // post-clear "still blocked" sentence quotes the server instead of guessing a cause.
+                transactionAccess={
+                  registrationReview
+                    ? {
+                        outcome: transactionAccess(registrationReview).outcome,
+                        reason: gateReason(registrationReview),
+                      }
+                    : null
+                }
+                // Named, not interpreted: the same labels the readiness card below prints, so the
+                // post-clear note and that card cannot disagree about what is still missing.
+                outstandingRequirements={(registrationReview?.requirements ?? [])
+                  .filter((requirement) => requirement.state !== 'MET')
+                  .filter((requirement) => requirement.code !== 'commercial_configuration')
+                  .map((requirement) => requirement.label)}
                 // Clearing the restriction changes what the readiness review and the operating card
                 // report for this customer, so all three re-read together.
                 onRecovered={() => setOverviewReloadVersion((version) => version + 1)}
