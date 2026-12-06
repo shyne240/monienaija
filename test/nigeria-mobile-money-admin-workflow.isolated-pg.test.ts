@@ -390,8 +390,8 @@ async function assertCombinedMigrationTail(source: DataSource): Promise<void> {
        FROM typeorm_migrations
       ORDER BY timestamp ASC, name ASC`,
   );
-  expect(ledger).toHaveLength(184);
-  expect(ledger.slice(-9)).toEqual([
+  expect(ledger).toHaveLength(185);
+  expect(ledger.slice(-10)).toEqual([
     {
       timestamp: '1785753600813',
       name: 'CreatePlatformFundsBankComparisons1785753600813',
@@ -427,6 +427,10 @@ async function assertCombinedMigrationTail(source: DataSource): Promise<void> {
     {
       timestamp: '1785753601200',
       name: 'RevokeRuntimeAuditEventDelete1785753601200',
+    },
+    {
+      timestamp: '1785753601300',
+      name: 'SharedCustomerDailyOutboundAllowance1785753601300',
     },
   ]);
   const rewardTable = await source.query<Array<{ table_name: string | null }>>(
@@ -514,9 +518,10 @@ async function resetForSeededDeployment(): Promise<void> {
 
 async function readAcceptanceCounts(): Promise<Record<string, number>> {
   if (!dataSource) throw new Error('Disposable deployment database is not initialized');
+  // The shared-counter migration adds a system-owned profile; count only deployment profiles here.
   const rows = await dataSource.query<Array<Record<string, number>>>(
     `SELECT
-       (SELECT count(*)::int FROM limit_profiles) AS profiles,
+       (SELECT count(*)::int FROM limit_profiles WHERE kind <> 'SYSTEM') AS profiles,
        (SELECT count(*)::int FROM limit_rules) AS rules,
        (SELECT count(*)::int FROM limit_assignments) AS assignments,
        (SELECT count(*)::int FROM institution_kyc_limit_policy_heads) AS policy_heads,
@@ -781,7 +786,7 @@ describe('Arena 14 Admin Web reference-to-policy workflow (real browser + dispos
 
     const finalCounts = await dataSource.query<Array<Record<string, number>>>(
       `SELECT
-         (SELECT count(*)::int FROM limit_profiles) AS profiles,
+         (SELECT count(*)::int FROM limit_profiles WHERE kind <> 'SYSTEM') AS profiles,
          (SELECT count(*)::int FROM limit_rules) AS rules,
          (SELECT count(*)::int FROM limit_assignments) AS assignments,
          (SELECT count(*)::int FROM institution_kyc_limit_policy_heads) AS policy_heads,

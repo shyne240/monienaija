@@ -177,6 +177,47 @@ describe('validateEnvironment', () => {
     });
   });
 
+  it('keeps the shared customer outbound allowance dark by default and requires an explicit positive cap', () => {
+    const defaults = validateEnvironment(validEnvironment);
+    expect(defaults.CUSTOMER_SHARED_DAILY_OUTBOUND_REQUIRED).toBe(false);
+    expect(defaults.CUSTOMER_SHARED_DAILY_OUTBOUND_LIMIT_MINOR).toBeUndefined();
+    expect(
+      validateEnvironment({
+        ...validEnvironment,
+        CUSTOMER_SHARED_DAILY_OUTBOUND_REQUIRED: 'true',
+        CUSTOMER_SHARED_DAILY_OUTBOUND_LIMIT_MINOR: '250000',
+      }),
+    ).toMatchObject({
+      CUSTOMER_SHARED_DAILY_OUTBOUND_REQUIRED: true,
+      CUSTOMER_SHARED_DAILY_OUTBOUND_LIMIT_MINOR: '250000',
+    });
+    expect(() =>
+      validateEnvironment({
+        ...validEnvironment,
+        CUSTOMER_SHARED_DAILY_OUTBOUND_REQUIRED: 'true',
+      }),
+    ).toThrow(/CUSTOMER_SHARED_DAILY_OUTBOUND_LIMIT_MINOR/);
+    expect(() =>
+      validateEnvironment({
+        ...validEnvironment,
+        CUSTOMER_SHARED_DAILY_OUTBOUND_LIMIT_MINOR: '0',
+      }),
+    ).toThrow(/Invalid environment configuration/);
+  });
+
+  it('refuses production activation until shared outbound policy approvals are resolved', () => {
+    expect(() =>
+      validateEnvironment({
+        ...validEnvironment,
+        NODE_ENV: 'production',
+        NOTIFICATION_SMS_PROVIDER: 'robase',
+        ROBASE_API_KEY: `robe_${'a'.repeat(60)}`,
+        CUSTOMER_SHARED_DAILY_OUTBOUND_REQUIRED: 'true',
+        CUSTOMER_SHARED_DAILY_OUTBOUND_LIMIT_MINOR: '250000',
+      }),
+    ).toThrow(/not approved for production rollout/);
+  });
+
   it('still rejects a genuinely invalid (non-empty, out-of-enum) commercial-accounting treatment', () => {
     expect(() =>
       validateEnvironment({

@@ -49,6 +49,7 @@ export enum TransferFailureCode {
   LIMIT_RULE_INVALID = 'LIMIT_RULE_INVALID',
   LIMIT_CONFIGURATION_INVALID = 'LIMIT_CONFIGURATION_INVALID',
   LIMIT_RESERVATION_FAILED = 'LIMIT_RESERVATION_FAILED',
+  CUSTOMER_DAILY_OUTBOUND_LIMIT_EXCEEDED = 'CUSTOMER_DAILY_OUTBOUND_LIMIT_EXCEEDED',
 }
 
 /**
@@ -73,6 +74,7 @@ export function limitCodeToTransferFailureCode(code: string): TransferFailureCod
     TransferFailureCode.LIMIT_RULE_INVALID,
     TransferFailureCode.LIMIT_CONFIGURATION_INVALID,
     TransferFailureCode.LIMIT_RESERVATION_FAILED,
+    TransferFailureCode.CUSTOMER_DAILY_OUTBOUND_LIMIT_EXCEEDED,
   ]);
   return limitCodes.has(code) ? (code as TransferFailureCode) : null;
 }
