@@ -46,16 +46,19 @@ interface CommercialApprovalInboxProps {
   focusFeeId?: string;
   focusCommissionId?: string;
   /**
-   * Called after an approved proposal is successfully executed and consumed.
+   * Called after this card changes a proposal's status on the server: once when a decision is
+   * recorded (approve or reject) and once when an approved proposal is executed and consumed.
    *
-   * Apply changes the record's status on the server (APPROVED -> CONSUMED), which moves the
-   * proposal from "Awaiting decision"/"Approved — not applied" into "Decided or closed". This
-   * component re-reads its own inbox, but the evaluation inbox is a sibling, so the parent needs
-   * to re-read it too. Without this the operator sees a receipt saying Applied directly above a
-   * counter still claiming the same proposal is awaiting a decision, and only a manual
-   * "Refresh from server" reconciles the two.
+   * Both actions move the record between the groups the evaluation inbox counts —
+   * REQUESTED -> "Awaiting decision", APPROVED -> "Approved — not applied", CONSUMED ->
+   * "Decided or closed". This component re-reads its own inbox, but the evaluation inbox is a
+   * sibling, so the parent has to re-read it too. Without this the operator sees this card saying
+   * "Approved — not applied" while the counters beside it still count the same proposal under
+   * "Awaiting decision", and only a manual "Refresh from server" reconciles the two.
+   *
+   * Fired only after the server's response has been confirmed, never on a refusal (#92).
    */
-  onApplied?: () => void;
+  onDecided?: () => void;
 }
 
 interface ExecutionTarget {
@@ -163,7 +166,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
   scopes = [],
   focusFeeId,
   focusCommissionId,
-  onApplied,
+  onDecided,
 }) => {
   const focusId = focusFeeId ?? focusCommissionId;
   const loadVersion = useRef(0);
@@ -347,6 +350,10 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
           setOffset(0);
           setStatusFilter('APPROVED');
           if (statusFilter === 'APPROVED') await loadInbox();
+          // The approval is recorded: the evaluation inbox still counts this proposal under
+          // "Awaiting decision" until it re-reads (#92). Reached only after the guard above
+          // confirmed the response, so a refused approval never lands here.
+          onDecided?.();
           return;
         }
       }
@@ -358,6 +365,9 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
             : `Approval ${item.id} recorded as REJECTED.`,
       );
       await loadInbox();
+      // A rejection also moves the record to a decided group, and the generic branch records a
+      // real decision too, so both need the same re-read.
+      onDecided?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : `Failed to ${decision} proposal`);
     } finally {
@@ -403,7 +413,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
       // parent to re-read it. This runs only after a confirmed Apply, so a refusal above
       // (thrown before this line) never marks the proposal decided. The receipt and its saved-rule
       // link are component state and survive the re-read untouched.
-      onApplied?.();
+      onDecided?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to execute approved proposal');
     } finally {
