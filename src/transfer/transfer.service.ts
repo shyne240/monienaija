@@ -719,6 +719,7 @@ export class TransferService {
     };
     let limitIdempotencyKey: string | null = null;
     let recipientLimitIdempotencyKey: string | null = null;
+    const sharedDailyReservationKeys: string[] = [];
     let limitOutcome: EnforceResult | null = null;
     if (this.limitEnforcementService) {
       const amountMinorStr = command.amountMinor.toString();
@@ -748,6 +749,33 @@ export class TransferService {
               requireApplicableLimit: this.customerOutboundLimitsRequired(),
             }),
           );
+          // The shared policy applies only to customer-confirmed Wallet Transfer. Existing
+          // product/profile checks above continue to use principal amountMinor; the shared
+          // allowance uses the server-priced gross payer debit including fee and VAT.
+          if (confirmedQuote && sourceParticipant.type === 'CUSTOMER' && confirmedPricing) {
+            const shared =
+              await this.limitEnforcementService.reserveCustomerDailyOutboundWithManager(manager, {
+                principalId: sourceParticipant.id,
+                product: 'WALLET_TRANSFER',
+                currency: command.currency,
+                grossDebitMinor: confirmedPricing.totalDebitMinor,
+                idempotencyKey: command.idempotencyKey,
+                requestHash: command.requestHash,
+                correlationId: `transfer:${transfer.id}`,
+              });
+            if (shared) {
+              sharedDailyReservationKeys.push(shared.reservationKey);
+              limitOutcome = {
+                ...(limitOutcome ?? {
+                  allowed: true,
+                  limitProfileCode: null,
+                  evaluatedDimensions: [],
+                }),
+                reservationIds: [...(limitOutcome?.reservationIds ?? []), shared.reservationId],
+                usageIds: [...(limitOutcome?.usageIds ?? []), shared.usageId],
+              };
+            }
+          }
         }
         if (UUID_PATTERN.test(destinationWallet.customerId)) {
           recipientLimitIdempotencyKey = `transfer:${transfer.id}:incoming`;
@@ -776,7 +804,11 @@ export class TransferService {
           const rawCode = resp && (resp.error || resp.code);
           const limitCode = rawCode ? limitCodeToTransferFailureCode(String(rawCode)) : null;
           if (limitCode) {
-            for (const key of [limitIdempotencyKey, recipientLimitIdempotencyKey]) {
+            for (const key of [
+              limitIdempotencyKey,
+              recipientLimitIdempotencyKey,
+              ...sharedDailyReservationKeys,
+            ]) {
               if (key)
                 await this.limitEnforcementService.releaseReservationsWithManager(manager, key);
             }
@@ -829,7 +861,11 @@ export class TransferService {
       }
 
       if (this.limitEnforcementService) {
-        for (const key of [limitIdempotencyKey, recipientLimitIdempotencyKey]) {
+        for (const key of [
+          limitIdempotencyKey,
+          recipientLimitIdempotencyKey,
+          ...sharedDailyReservationKeys,
+        ]) {
           if (!key) continue;
           // A release failure must roll back the enclosing transaction, not persist a
           // failed transfer alongside stranded reservations.
@@ -845,7 +881,11 @@ export class TransferService {
     }
 
     if (this.limitEnforcementService) {
-      for (const key of [limitIdempotencyKey, recipientLimitIdempotencyKey]) {
+      for (const key of [
+        limitIdempotencyKey,
+        recipientLimitIdempotencyKey,
+        ...sharedDailyReservationKeys,
+      ]) {
         if (!key) continue;
         // Admission is part of the financial transaction. Swallowing this error would
         // commit the journal without committing limit usage.
@@ -856,9 +896,9 @@ export class TransferService {
     // — V1-COMMERCIAL-DECISION-02 (pilot): record the immutable commercial decision snapshot
     // INSIDE this same SERIALIZABLE transaction, after the ledger posted and limits committed,
     // and only for transfers that reach COMPLETED. It commits atomically with the financial
-    // state on success and rolls back with it on any downstream failure. NO fee is charged:
-    // the fee decision stays NOT_CONFIGURED (zero production rules; ruleRefs merely capture the
-    // resolved registry evidence when a rule exists).
+    // state on success and rolls back with it on any downstream failure. Confirmed transfer
+    // pricing is already bound to the quote; when commercial accounting is enabled, the same
+    // customer-borne fee and VAT are posted and included in the shared daily gross-debit reserve.
     await this.recordCommercialDecisionSnapshot(manager, {
       transfer,
       command,

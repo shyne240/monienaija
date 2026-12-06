@@ -19,11 +19,22 @@ interface Ticket {
   customerId?: string | null;
   agentId?: string | null;
   assignedTo?: string | null;
+  assignedToName?: string | null;
+  assigneeState?: 'UNASSIGNED' | 'KNOWN' | 'UNRESOLVED';
   fundingRequestId?: string | null;
   relatedTransferId?: string | null;
   createdAt: string;
   updatedAt: string;
   version?: number;
+}
+
+interface AssignableStaffMember {
+  principalId: string;
+  displayName: string;
+  roleKeys: string[];
+  scopeMode: 'PLATFORM' | 'INSTITUTIONS' | 'NONE';
+  institutionIds: string[];
+  scopeLabel: string;
 }
 
 interface TicketMessage {
@@ -151,6 +162,9 @@ const SupportWorkspace: React.FC<SupportProps> = ({
   const [isInternalNote, setIsInternalNote] = useState(false);
   const [msgRes, setMsgRes] = useState('');
   const [assignedToInput, setAssignedToInput] = useState('');
+  const [assignableStaff, setAssignableStaff] = useState<AssignableStaffMember[]>([]);
+  const [staffLoading, setStaffLoading] = useState(false);
+  const [staffErr, setStaffErr] = useState('');
   const [messages, setMessages] = useState<TicketMessage[]>([]);
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [messagesError, setMessagesError] = useState('');
@@ -346,7 +360,9 @@ const SupportWorkspace: React.FC<SupportProps> = ({
     } catch (err: any) {
       if (err?.status === 404 && linkAgent) {
         setAgentTarget(null);
-        setCreateTicketErr('A ticket target is no longer available. Check the customer link and select an authorized agent.');
+        setCreateTicketErr(
+          'A ticket target is no longer available. Check the customer link and select an authorized agent.',
+        );
       } else setCreateTicketErr(err?.message || 'Failed to create support ticket.');
     } finally {
       setCreatingTicket(false);
@@ -544,6 +560,37 @@ const SupportWorkspace: React.FC<SupportProps> = ({
     });
   };
 
+  const staffRequestId = useRef(0);
+  const loadAssignableStaff = async () => {
+    const requestId = ++staffRequestId.current;
+    setStaffLoading(true);
+    setStaffErr('');
+    try {
+      const response: any = await ApiClient.get('/internal/support/assignable-staff?limit=50');
+      const rows = Array.isArray(response) ? response : (response?.data ?? []);
+      if (requestId !== staffRequestId.current) return;
+      if (!Array.isArray(rows)) throw new Error('Staff picker returned an invalid response.');
+      setAssignableStaff(
+        rows.filter(
+          (row: any) =>
+            row && typeof row.principalId === 'string' && typeof row.displayName === 'string',
+        ) as AssignableStaffMember[],
+      );
+    } catch (err: any) {
+      if (requestId !== staffRequestId.current) return;
+      setAssignableStaff([]);
+      setStaffErr(err?.message || 'Eligible staff could not be loaded.');
+    } finally {
+      if (requestId === staffRequestId.current) setStaffLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!selected?.id) return;
+    void loadAssignableStaff();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected?.id]);
+
   const assignTicket = async (event: React.FormEvent) => {
     event.preventDefault();
     if (
@@ -555,11 +602,12 @@ const SupportWorkspace: React.FC<SupportProps> = ({
       return;
     const assignedTo = assignedToInput.trim();
     if (!assignedTo) {
-      setDetailErr('Assignee principal ID is required.');
+      setDetailErr('Choose an eligible operator before assigning.');
       return;
     }
     await runMutation(async (ticket, current) => {
       if (!Number.isInteger(ticket.version)) throw new Error('Ticket version is unavailable');
+      const previousStatus = ticket.status;
       const updated = await ApiClient.post<Ticket>(
         `/internal/support/tickets/${ticket.id}/assign`,
         { assignedTo, version: ticket.version },
@@ -575,7 +623,17 @@ const SupportWorkspace: React.FC<SupportProps> = ({
       if (!current()) return;
       setSelected(updated);
       setAssignedToInput(updated.assignedTo ?? '');
-      setMsgRes(`Ticket assigned to ${assignedTo}.`);
+      const assigneeLabel =
+        updated.assignedToName ||
+        assignableStaff.find((member) => member.principalId === assignedTo)?.displayName ||
+        (assignedTo === principal?.principalId ? 'you' : assignedTo);
+      // The existing workflow moves an OPEN ticket to IN_PROGRESS on first assignment.
+      // Say so in the confirmation instead of letting the status change appear silently.
+      setMsgRes(
+        previousStatus === 'OPEN' && updated.status === 'IN_PROGRESS'
+          ? `Ticket assigned to ${assigneeLabel}. Status moved to In progress.`
+          : `Ticket assigned to ${assigneeLabel}.`,
+      );
       void latestFetchList.current();
     });
   };
@@ -1006,6 +1064,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               <option value="">All</option>
               <option value="__UNASSIGNED__">Unassigned</option>
               <option value="__ME__">Assigned to me</option>
+              <option value="__UNRESOLVED__">Unknown assignee</option>
             </select>
           </label>
           <label>
@@ -1109,6 +1168,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                   <th>Status</th>
                   <th>Category</th>
                   <th>Customer/Agent</th>
+                  <th>Owner</th>
                   <th>Created</th>
                   <th></th>
                 </tr>
@@ -1132,6 +1192,17 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                         </span>
                       ) : (
                         '—'
+                      )}
+                    </td>
+                    <td data-testid="ticket-owner">
+                      {ticket.assigneeState === 'UNRESOLVED' ? (
+                        <span style={badge('CLOSED')} title={ticket.assignedTo ?? undefined}>
+                          Unknown assignee
+                        </span>
+                      ) : ticket.assignedTo ? (
+                        ticket.assignedToName || 'Assigned'
+                      ) : (
+                        'Unassigned'
                       )}
                     </td>
                     <td>{ticket.createdAt ? new Date(ticket.createdAt).toLocaleString() : '—'}</td>
@@ -1286,8 +1357,29 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               )}
             </div>
             <div>
-              <strong>Assigned:</strong> {selected.assignedTo || 'unassigned'}
+              <strong>Assigned:</strong>{' '}
+              {selected.assigneeState === 'UNRESOLVED' ? (
+                <>
+                  <span data-testid="assignee-unresolved">
+                    Unknown assignee — this ticket points at a principal that no longer resolves to
+                    an active operator
+                  </span>{' '}
+                  <code>{selected.assignedTo}</code>
+                </>
+              ) : selected.assignedTo ? (
+                <span data-testid="assignee-name">
+                  {selected.assignedToName || selected.assignedTo}
+                </span>
+              ) : (
+                'unassigned'
+              )}
             </div>
+            {selected.assigneeState === 'UNRESOLVED' && (
+              <div role="status" style={helpText}>
+                Reassign this case to an active operator below so it stops sitting with a principal
+                nobody can sign in as.
+              </div>
+            )}
             {selected.agentId &&
               (selected.category === 'PIN' || /pin/i.test(selected.subject ?? '')) && (
                 <AgentTransactionPinSupportPanel
@@ -1341,14 +1433,40 @@ const SupportWorkspace: React.FC<SupportProps> = ({
 
             <form onSubmit={assignTicket} style={formRow} aria-label="Assign support ticket">
               <label style={fieldLabel}>
-                Assignee principal ID
-                <input
-                  disabled={!canChange || saving || needsReload || Boolean(pendingExit)}
+                Assign to
+                <select
+                  aria-label="Assign to operator"
+                  disabled={
+                    !canChange ||
+                    saving ||
+                    needsReload ||
+                    Boolean(pendingExit) ||
+                    staffLoading ||
+                    assignableStaff.length === 0
+                  }
                   value={assignedToInput}
                   onChange={(event) => setAssignedToInput(event.target.value)}
-                  placeholder="Assignee principal ID"
                   style={input}
-                />
+                >
+                  <option value="">
+                    {staffLoading
+                      ? 'Loading eligible staff…'
+                      : assignableStaff.length === 0
+                        ? 'No eligible staff available'
+                        : 'Select an operator…'}
+                  </option>
+                  {principal?.principalId &&
+                    !assignableStaff.some(
+                      (member) => member.principalId === principal.principalId,
+                    ) && <option value={principal.principalId}>You (this session)</option>}
+                  {assignableStaff.map((member) => (
+                    <option key={member.principalId} value={member.principalId}>
+                      {member.displayName}
+                      {member.roleKeys.length ? ` — ${member.roleKeys.join(', ')}` : ''}
+                      {member.scopeLabel ? ` · ${member.scopeLabel}` : ''}
+                    </option>
+                  ))}
+                </select>
               </label>
               {canChange && principal?.principalId && (
                 <button
@@ -1385,9 +1503,17 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               </button>
             </form>
             <div style={helpText}>
-              Use Assign to me, or enter a known staff principal ID. No ticket-scoped staff picker
-              is available. Resolved and closed tickets cannot be reassigned.
+              Choose an eligible operator — only staff with an active support-case permission inside
+              your institution scope are listed. Assign to me takes the case yourself. The server
+              rejects unknown, inactive or out-of-scope operators and leaves the ticket unchanged.
+              Assigning an open ticket moves it to In progress. Resolved and closed tickets cannot
+              be reassigned.
             </div>
+            {staffErr && (
+              <div role="alert" style={errBox}>
+                {staffErr} Assign to me remains available.
+              </div>
+            )}
 
             <div style={actionRow}>
               <button

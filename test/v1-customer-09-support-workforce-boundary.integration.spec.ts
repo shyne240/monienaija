@@ -208,12 +208,15 @@ describe('V1-CUSTOMER-09 Part C — /internal/support workforce permission bound
 
   it.each(workforceTypes)('a real %s workforce session can assign a ticket', async (type) => {
     const ticketId = await createOperationalTicket();
+    // A15: assignment is server-validated, so the proof of "this workforce type may assign"
+    // uses self-assignment, which every principal holding customer.manage_support_case may do.
+    const self = `workforce-${type.toLowerCase()}-1`;
     const res = await request(app.getHttpServer())
       .post(`/api/v1/internal/support/tickets/${ticketId}/assign`)
       .set('Authorization', `Bearer ${workforceToken(type)}`)
-      .send({ assignedTo: `${type.toLowerCase()}-queue-1` })
+      .send({ assignedTo: self })
       .expect(201);
-    expect(res.body.assignedTo).toBe(`${type.toLowerCase()}-queue-1`);
+    expect(res.body.assignedTo).toBe(self);
   });
 
   it.each(nonWorkforceTypes)('%s cannot assign a ticket', async (type) => {

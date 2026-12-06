@@ -16,6 +16,8 @@ import { OutboxService } from '../operations/outbox.service';
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
 import type { CustomerRecordScopeResolution } from '../institution/institution-workforce-scope.service';
 import { SupportTicketCategory, SupportTicketPriority, SupportTicketStatus } from './support.enums';
+import type { AssigneeDescriptor } from './support-assignees.service';
+import { SupportAssigneeDirectoryService } from './support-assignees.service';
 import type { SupportTicket } from './support-ticket.entity';
 import type { SupportTicketMessage } from './support-ticket-message.entity';
 
@@ -104,6 +106,13 @@ export interface SupportTicketView {
   status: SupportTicketStatus;
   priority: SupportTicketPriority;
   assignedTo: string | null;
+  /** Resolved staff name for `assignedTo`; null when unassigned or the principal is unknown. */
+  assignedToName: string | null;
+  /**
+   * KNOWN = the assignee resolves to a current workforce principal; UNRESOLVED = the ticket points
+   * at a principal with no workforce evidence (older tickets, removed staff); UNASSIGNED = null.
+   */
+  assigneeState: 'UNASSIGNED' | 'KNOWN' | 'UNRESOLVED';
   fundingRequestId: string | null;
   relatedTransferId: string | null;
   createdAt: Date;
@@ -157,6 +166,7 @@ export class SupportService {
     private readonly auditService: AuditService,
     private readonly outboxService: OutboxService,
     private readonly idempotencyService: IdempotencyService,
+    private readonly assigneeDirectory: SupportAssigneeDirectoryService,
   ) {}
 
   // ──────────────────────────────────────────────
@@ -276,7 +286,7 @@ export class SupportService {
                   `SELECT * FROM support_tickets WHERE id=$1 LIMIT 1`,
                   [resourceId],
                 );
-                if (rows[0]) return this.toView(rows[0]);
+                if (rows[0]) return await this.toView(rows[0]);
                 // Fallback to body
                 return body as unknown as SupportTicketView;
               }
@@ -285,7 +295,7 @@ export class SupportService {
                   `SELECT * FROM support_tickets WHERE id=$1 LIMIT 1`,
                   [resourceId],
                 );
-                if (rows[0]) return this.toView(rows[0]);
+                if (rows[0]) return await this.toView(rows[0]);
               }
               // No resource yet but replay requested — return stored body if exists
               if (body && body.id) return body as unknown as SupportTicketView;
@@ -354,7 +364,7 @@ export class SupportService {
               `SELECT * FROM support_tickets WHERE id=$1 LIMIT 1`,
               [id],
             );
-            const view = this.toView(rows[0]!);
+            const view = await this.toView(rows[0]!);
             await this.idempotencyService.complete(manager, reservation.record.id, {
               statusCode: 201,
               responseBody: view as unknown as Record<string, unknown>,
@@ -439,7 +449,7 @@ export class SupportService {
             `SELECT * FROM support_tickets WHERE id=$1 LIMIT 1`,
             [id],
           );
-          return this.toView(rows[0]!);
+          return await this.toView(rows[0]!);
         });
         return view;
       } catch (error) {
@@ -643,6 +653,11 @@ export class SupportService {
     if (filters?.assignedTo) {
       if (filters.assignedTo === '__UNASSIGNED__') {
         where.push(`assigned_to IS NULL`);
+      } else if (filters.assignedTo === '__UNRESOLVED__') {
+        // Older tickets whose assignee principal no longer resolves to any workforce evidence.
+        where.push(
+          `assigned_to IS NOT NULL AND NOT (${this.knownPrincipalPredicate('assigned_to')})`,
+        );
       } else {
         where.push(`assigned_to=$${idx++}`);
         params.push(filters.assignedTo);
@@ -686,7 +701,7 @@ export class SupportService {
     const totalPages = total === 0 ? 0 : Math.ceil(total / normalizedLimit);
     const summary = summaryRows[0];
     return {
-      items: rows.map((r) => this.toView(r)),
+      items: await this.toViews(rows),
       counts: {
         total: Number(summary?.total ?? '0'),
         open: Number(summary?.open_count ?? '0'),
@@ -743,7 +758,7 @@ export class SupportService {
       [tid],
     );
     if (rows.length === 0) throw new NotFoundException('Support ticket not found');
-    return this.toView(rows[0]!);
+    return await this.toView(rows[0]!);
   }
 
   // ──────────────────────────────────────────────
@@ -776,11 +791,15 @@ export class SupportService {
           if (expectedVersion !== undefined && ticket.version !== expectedVersion) {
             throw new ConflictException('Support ticket version is stale');
           }
+          // Validate the assignee before the first write. A fabricated, inactive or out-of-scope
+          // principal therefore leaves the assignee, status, version, audit trail and outbox
+          // untouched; the ticket-state checks above keep their existing error precedence.
+          await this.assigneeDirectory.resolve(principal, assignedTo);
           const previousAssignee: string | null = ticket.assigned_to;
           const now = new Date();
           // If already assigned to same, idempotent success
           if (previousAssignee === assignedTo) {
-            return this.toView(ticket);
+            return await this.toView(ticket);
           }
           await manager.query(
             `UPDATE support_tickets SET assigned_to=$1, updated_at=$2, version=version+1 WHERE id=$3`,
@@ -836,7 +855,7 @@ export class SupportService {
             `SELECT * FROM support_tickets WHERE id=$1 LIMIT 1`,
             [ticketId],
           );
-          return this.toView(updated[0]!);
+          return await this.toView(updated[0]!);
         });
         return view;
       } catch (error) {
@@ -872,7 +891,7 @@ export class SupportService {
             throw new ConflictException('Support ticket version is stale');
           }
           if (currentStatus === newStatus) {
-            return this.toView(ticket);
+            return await this.toView(ticket);
           }
           this.assertStatusTransition(currentStatus, newStatus);
 
@@ -922,7 +941,7 @@ export class SupportService {
             `SELECT * FROM support_tickets WHERE id=$1 LIMIT 1`,
             [ticketId],
           );
-          return this.toView(updated[0]!);
+          return await this.toView(updated[0]!);
         });
         return view;
       } catch (error) {
@@ -1117,7 +1136,51 @@ export class SupportService {
   // Helpers: mapping
   // ──────────────────────────────────────────────
 
-  private toView(row: SupportTicketRow): SupportTicketView {
+  private static readonly ASSIGNEE_UNRESOLVED: AssigneeDescriptor = {
+    displayName: null,
+    known: false,
+    state: 'UNRESOLVED',
+  };
+
+  private static readonly ASSIGNEE_UNASSIGNED: AssigneeDescriptor = {
+    displayName: null,
+    known: false,
+    state: 'UNASSIGNED',
+  };
+
+  /** SQL predicate: the principal column resolves to a known workforce principal. */
+  private knownPrincipalPredicate(column: string): string {
+    return `EXISTS (
+      SELECT 1 FROM a2_finance_role_assignments k WHERE k.principal_id = ${column}
+      UNION ALL
+      SELECT 1 FROM workforce_institution_assignments k WHERE k.principal_id = ${column}
+      UNION ALL
+      SELECT 1 FROM support_workforce_users k
+       WHERE k.id::text = ${column} AND k.deleted_at IS NULL
+    )`;
+  }
+
+  /** Batch-resolves assignee names once per page; never a per-row query. */
+  private async toViews(rows: SupportTicketRow[]): Promise<SupportTicketView[]> {
+    const descriptors = await this.assigneeDirectory.describe(rows.map((row) => row.assigned_to));
+    return rows.map((row) => this.buildView(row, this.descriptorFor(row, descriptors)));
+  }
+
+  private async toView(row: SupportTicketRow): Promise<SupportTicketView> {
+    const [view] = await this.toViews([row]);
+    return view!;
+  }
+
+  private descriptorFor(
+    row: SupportTicketRow,
+    descriptors: Map<string, AssigneeDescriptor>,
+  ): AssigneeDescriptor {
+    if (!row.assigned_to) return SupportService.ASSIGNEE_UNASSIGNED;
+    return descriptors.get(row.assigned_to) ?? SupportService.ASSIGNEE_UNRESOLVED;
+  }
+
+  private buildView(row: SupportTicketRow, assignee?: AssigneeDescriptor): SupportTicketView {
+    const resolved = assignee ?? SupportService.ASSIGNEE_UNASSIGNED;
     return {
       id: row.id,
       reference: row.reference,
@@ -1131,6 +1194,8 @@ export class SupportService {
       status: row.status,
       priority: row.priority,
       assignedTo: row.assigned_to ?? null,
+      assignedToName: resolved.displayName,
+      assigneeState: row.assigned_to ? resolved.state : 'UNASSIGNED',
       fundingRequestId: row.funding_request_id ?? null,
       relatedTransferId: row.related_transfer_id ?? null,
       createdAt: row.created_at,

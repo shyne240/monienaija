@@ -287,12 +287,16 @@ export class AgentFinancialExecutionService {
           // internal/administrative path preserved from the accepted baseline and posts without
           // limit reservations.
           const limitIdempotencyKeys: string[] = [idempotencyKey];
+          let preparedCashOutFeeDecision:
+            | { decisionAt: Date; feeDecision: Record<string, unknown> }
+            | undefined;
           // A DECLARED limit scope is always enforced, and absent enforcement is a hard failure
           // (checked before the transaction opens). An execution that declares no scope is an
           // internal/administrative path preserved from the accepted baseline: it posts without
           // limit reservations rather than being refused.
           const declared = input.limit;
           let limitOutcome: EnforceResult | null = null;
+          let sharedDailyEvidence: { reservationId: string; usageId: string } | null = null;
           if (declared) {
             const customerLimitOutcome = await this.limitEnforcementService!.enforceWithManager(
               manager,
@@ -318,6 +322,59 @@ export class AgentFinancialExecutionService {
                 serviceClass: declared.serviceClass ?? null,
               },
             );
+            if (
+              ctx.canonicalService === AgentService.CASH_OUT &&
+              declared.principalType.trim().toUpperCase() === 'CUSTOMER' &&
+              declared.product.trim().toUpperCase() === 'WALLET_TO_CASH' &&
+              declared.direction.trim().toUpperCase() === 'OUTGOING' &&
+              this.limitEnforcementService!.isSharedCustomerDailyOutboundRequired()
+            ) {
+              let grossDebitMinor = String(declared.amountMinor);
+              // The existing commercial accounting boundary can debit a customer-borne fee and
+              // VAT after the principal journal. Price that same decision before admission and
+              // reuse it when the completion snapshot/accounting legs are written.
+              if (
+                this.commercialAccountingService?.isEnabled() &&
+                this.feeRuleResolverService &&
+                this.feeRuleCalculatorService
+              ) {
+                preparedCashOutFeeDecision = await this.resolveCommercialFeeDecisionWithManager(
+                  manager,
+                  { limitInput: declared, agentId, currency },
+                );
+                const feeDebit = this.commercialAccountingService.quoteFeeDebit(
+                  preparedCashOutFeeDecision.feeDecision,
+                );
+                grossDebitMinor = (
+                  BigInt(grossDebitMinor) + BigInt(feeDebit.debitMinor)
+                ).toString();
+              }
+              const shared =
+                await this.limitEnforcementService!.reserveCustomerDailyOutboundWithManager(
+                  manager,
+                  {
+                    principalId: declared.principalId,
+                    product: 'WALLET_TO_CASH',
+                    currency: declared.currency ?? currency,
+                    grossDebitMinor,
+                    // Agent execution idempotency is scoped per Agent; preserve that operation
+                    // identity when deriving the shared reservation key while the usage row stays
+                    // shared by customer/policy/currency/day.
+                    idempotencyKey: `agent-cash-out:${createHash('sha256')
+                      .update(`${agentId}:${idempotencyKey}`)
+                      .digest('hex')}`,
+                    requestHash,
+                    correlationId: input.correlationId ?? null,
+                  },
+                );
+              if (shared) {
+                limitIdempotencyKeys.push(shared.reservationKey);
+                sharedDailyEvidence = {
+                  reservationId: shared.reservationId,
+                  usageId: shared.usageId,
+                };
+              }
+            }
             const agentRows = await manager.query<Array<{ agent_class_id: string | null }>>(
               `SELECT agent_class_id FROM agents WHERE id=$1 AND deleted_at IS NULL FOR SHARE`,
               [agentId],
@@ -385,10 +442,12 @@ export class AgentFinancialExecutionService {
               reservationIds: [
                 ...(customerLimitOutcome.reservationIds ?? []),
                 ...(agentLimitOutcome.reservationIds ?? []),
+                ...(sharedDailyEvidence ? [sharedDailyEvidence.reservationId] : []),
               ],
               usageIds: [
                 ...(customerLimitOutcome.usageIds ?? []),
                 ...(agentLimitOutcome.usageIds ?? []),
+                ...(sharedDailyEvidence ? [sharedDailyEvidence.usageId] : []),
               ],
             };
           }
@@ -447,8 +506,8 @@ export class AgentFinancialExecutionService {
           // decision snapshot INSIDE this same SERIALIZABLE transaction, after the ledger posted
           // and limits committed, for CASH_TO_WALLET and WALLET_TO_CASH executions only
           // (WALLET_TRANSFER is wired in TransferService; all other flows stay untouched).
-          // Commits/rolls back atomically with the money movement. NO fee is charged: the fee
-          // decision stays NOT_CONFIGURED.
+          // Commits/rolls back atomically with the money movement. When commercial accounting is
+          // enabled, the customer-borne fee decision used for the shared allowance is reused here.
           await this.recordCommercialDecisionSnapshot(manager, {
             input,
             agentId,
@@ -456,6 +515,7 @@ export class AgentFinancialExecutionService {
             journalId,
             idempotencyKey,
             limitOutcome,
+            preparedFeeDecision: preparedCashOutFeeDecision,
           });
 
           // Simulate failure after journal for rollback test (inside same transaction, so both journal and idempotency will rollback)
@@ -570,29 +630,21 @@ export class AgentFinancialExecutionService {
     return rows[0]?.agent_class_id ?? null;
   }
 
-  private async recordCommercialDecisionSnapshot(
+  private async resolveCommercialFeeDecisionWithManager(
     manager: EntityManager,
-    ctx: {
-      input: AgentFinancialExecutionInput;
+    input: {
+      limitInput: NonNullable<AgentFinancialExecutionInput['limit']>;
       agentId: string;
       currency: string;
-      journalId: string;
-      idempotencyKey: string;
-      limitOutcome: EnforceResult | null;
+      decisionAt?: Date;
     },
-  ): Promise<void> {
-    const limitInput = ctx.input.limit;
-    // Pilot gate: ONLY CASH_TO_WALLET (03A) and WALLET_TO_CASH (03B) are wired here;
-    // every other flow keeps its existing behavior.
-    if (!limitInput || !['CASH_TO_WALLET', 'WALLET_TO_CASH'].includes(limitInput.product)) return;
-    if (!this.feeRuleResolverService || !this.commercialDecisionSnapshotService) return;
-    const principalType = limitInput.principalType?.trim().toUpperCase();
-    if (principalType !== 'CUSTOMER' && principalType !== 'AGENT') return;
-    if (!UUID_PATTERN.test(limitInput.principalId?.trim() ?? '')) return;
-
+  ): Promise<{ decisionAt: Date; feeDecision: Record<string, unknown> }> {
+    if (!this.feeRuleResolverService)
+      throw new ServiceUnavailableException('Commercial fee resolver is unavailable');
+    const limitInput = input.limitInput;
+    const principalType = limitInput.principalType.trim().toUpperCase();
     const productCode = limitInput.product as 'CASH_TO_WALLET' | 'WALLET_TO_CASH';
-    const isCashIn = productCode === 'CASH_TO_WALLET';
-    const decisionAt = new Date();
+    const decisionAt = input.decisionAt ?? new Date();
     const amountMinor = limitInput.amountMinor;
     const customerClassCode =
       principalType === 'CUSTOMER' && this.customerClassResolver
@@ -604,34 +656,26 @@ export class AgentFinancialExecutionService {
         : null;
     const principalAgentClassId =
       principalType === 'AGENT' ? (limitInput.agentClassId ?? null) : null;
-
     const resolution = await this.feeRuleResolverService.resolveWithManager(manager, {
       productCode,
-      currency: ctx.currency,
+      currency: input.currency,
       at: decisionAt,
       ...(customerClassCode ? { customerClassCode } : {}),
       ...(principalAgentClassId ? { agentClassId: principalAgentClassId } : {}),
     });
 
-    // V1-COMMERCIAL-IMPLEMENTATION-01 — authoritative fee computation (single calculator authority);
-    // legacy inline evidence retained only for calculator-absent (manual-construction) wiring.
     let feeDecision: Record<string, unknown>;
     if (this.feeRuleCalculatorService) {
       feeDecision = {
         ...this.feeRuleCalculatorService.compute({
           resolution,
           principalAmountMinor: amountMinor,
-          currency: ctx.currency,
+          currency: input.currency,
         }),
-        // flow context evidence (allowed by the snapshot's jsonb contract) — the acting Agent
-        agentId: ctx.agentId,
+        agentId: input.agentId,
       };
     } else {
-      feeDecision = {
-        ...feeNotConfigured(ctx.currency, amountMinor),
-        // flow context evidence (allowed by the snapshot's jsonb contract) — the acting Agent
-        agentId: ctx.agentId,
-      };
+      feeDecision = { ...feeNotConfigured(input.currency, amountMinor), agentId: input.agentId };
       if (resolution.status === 'RESOLVED' && resolution.rule) {
         feeDecision.ruleRefs = [
           {
@@ -655,6 +699,42 @@ export class AgentFinancialExecutionService {
         feeDecision.ambiguousRuleIds = resolution.ambiguousRuleIds ?? [];
       }
     }
+    return { decisionAt, feeDecision };
+  }
+
+  private async recordCommercialDecisionSnapshot(
+    manager: EntityManager,
+    ctx: {
+      input: AgentFinancialExecutionInput;
+      agentId: string;
+      currency: string;
+      journalId: string;
+      idempotencyKey: string;
+      limitOutcome: EnforceResult | null;
+      preparedFeeDecision?: { decisionAt: Date; feeDecision: Record<string, unknown> };
+    },
+  ): Promise<void> {
+    const limitInput = ctx.input.limit;
+    // Pilot gate: ONLY CASH_TO_WALLET (03A) and WALLET_TO_CASH (03B) are wired here;
+    // every other flow keeps its existing behavior.
+    if (!limitInput || !['CASH_TO_WALLET', 'WALLET_TO_CASH'].includes(limitInput.product)) return;
+    if (!this.feeRuleResolverService || !this.commercialDecisionSnapshotService) return;
+    const principalType = limitInput.principalType?.trim().toUpperCase();
+    if (principalType !== 'CUSTOMER' && principalType !== 'AGENT') return;
+    if (!UUID_PATTERN.test(limitInput.principalId?.trim() ?? '')) return;
+
+    const productCode = limitInput.product as 'CASH_TO_WALLET' | 'WALLET_TO_CASH';
+    const isCashIn = productCode === 'CASH_TO_WALLET';
+    const prepared =
+      ctx.preparedFeeDecision ??
+      (await this.resolveCommercialFeeDecisionWithManager(manager, {
+        limitInput,
+        agentId: ctx.agentId,
+        currency: ctx.currency,
+      }));
+    const decisionAt = prepared.decisionAt;
+    const amountMinor = limitInput.amountMinor;
+    let feeDecision: Record<string, unknown> = prepared.feeDecision;
     // V1-COMMERCIAL-IMPLEMENTATION-02 — authoritative commission decision from the single engine
     // authority, evaluated IN this same SERIALIZABLE transaction. For CASH_IN/CASH_OUT the acting
     // Agent IS the commission subject: the engine context carries the acting agentId + agentClassId

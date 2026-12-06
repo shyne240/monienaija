@@ -28,22 +28,14 @@ const bigintTransformer: ValueTransformer = {
 @Index('idx_limit_usages_window_key', ['windowKey'])
 @Index('idx_limit_usages_window_start', ['windowStart'])
 @Index('idx_limit_usages_profile_product', ['limitProfileCode', 'product'])
+// This legacy uniqueness index uses PostgreSQL COALESCE expressions for nullable direction/channel.
+// Its exact DDL (including the policy_scope IS NULL predicate) is owned by migrations; TypeORM's
+// property-only index metadata cannot represent the expression keys without drifting the schema.
+@Index('uq_limit_usages_window', { synchronize: false })
 @Index(
-  'uq_limit_usages_window',
-  [
-    'principalType',
-    'principalId',
-    'limitProfileCode',
-    'product',
-    'direction',
-    'channel',
-    'dimension',
-    'currency',
-    'windowKey',
-  ],
-  {
-    unique: true,
-  },
+  'uq_limit_usages_policy_scope_window',
+  ['principalType', 'principalId', 'policyScope', 'currency', 'windowKey'],
+  { unique: true, where: 'policy_scope IS NOT NULL' },
 )
 @Check('chk_limit_usages_window_type', "window_type IN ('DAILY','WEEKLY','MONTHLY','YEARLY')")
 @Check(
@@ -57,6 +49,10 @@ const bigintTransformer: ValueTransformer = {
 @Check('chk_limit_usages_reserved_amount', 'reserved_amount_minor >= 0')
 @Check('chk_limit_usages_reserved_count', 'reserved_count >= 0')
 @Check('chk_limit_usages_version', 'version > 0')
+@Check(
+  'chk_limit_usages_policy_scope_identity',
+  "policy_scope IS NULL OR (policy_scope = 'CUSTOMER_DAILY_OUTBOUND_V1' AND principal_type = 'CUSTOMER' AND limit_profile_code = 'CUSTOMER_SHARED_OUTBOUND' AND product = 'CUSTOMER_SHARED_OUTBOUND' AND direction = 'OUTGOING' AND channel IS NULL AND dimension = 'DAILY_AMOUNT')",
+)
 export class LimitUsage {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -69,6 +65,10 @@ export class LimitUsage {
 
   @Column({ name: 'limit_profile_code', type: 'varchar', length: 80 })
   limitProfileCode!: string;
+
+  /** Null for ordinary product/profile usage; stable, profile-independent shared policy identity. */
+  @Column({ name: 'policy_scope', type: 'varchar', length: 80, nullable: true })
+  policyScope!: string | null;
 
   @ManyToOne(() => LimitProfile, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'limit_profile_code', referencedColumnName: 'code' })

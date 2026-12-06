@@ -18,10 +18,11 @@ import {
 // return refunds) and 0910 (Arena 10 settlement-report reconciliation) after 0813, and Arena 12
 // appends 1000 (trusted address evidence + approved evidence lifetime). The newest published
 // identity is the expected head.
-// Arena 15 appends the reward-proposal outcome link; the pinned head moves with it and the
+// Arena 15 appends the reward-proposal outcome link (1100); #88 adds the runtime audit-delete
+// revocation at 1200, and the shared customer daily outbound allowance follows at 1300. The
 // inventory equality check below still refuses any skipped or unexpected migration.
-const EXPECTED_MIGRATION_TIMESTAMP = '1785753601100';
-const EXPECTED_MIGRATION_NAME = 'RewardRuleProposalLinks1785753601100';
+const EXPECTED_MIGRATION_TIMESTAMP = '1785753601300';
+const EXPECTED_MIGRATION_NAME = 'SharedCustomerDailyOutboundAllowance1785753601300';
 
 type Row = Record<string, unknown>;
 

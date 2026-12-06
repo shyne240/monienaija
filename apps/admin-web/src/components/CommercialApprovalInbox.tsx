@@ -8,6 +8,7 @@ import { FeeTerms, feeState, feeRef, isFeeAction, feeActionLabel, type FeeNames 
 import {
   commissionRef,
   isCommissionAction,
+  isRewardAction,
   type CommissionNames,
 } from '../screens/authenticated/commission-operator-form';
 import { CommissionTerms, CommissionBoundary } from './CommissionTerms';
@@ -44,6 +45,20 @@ interface CommercialApprovalInboxProps {
   /** An authenticated fee bookmark uses this same card/authority, not a second write flow. */
   focusFeeId?: string;
   focusCommissionId?: string;
+  /**
+   * Called after this card changes a proposal's status on the server: once when a decision is
+   * recorded (approve or reject) and once when an approved proposal is executed and consumed.
+   *
+   * Both actions move the record between the groups the evaluation inbox counts —
+   * REQUESTED -> "Awaiting decision", APPROVED -> "Approved — not applied", CONSUMED ->
+   * "Decided or closed". This component re-reads its own inbox, but the evaluation inbox is a
+   * sibling, so the parent has to re-read it too. Without this the operator sees this card saying
+   * "Approved — not applied" while the counters beside it still count the same proposal under
+   * "Awaiting decision", and only a manual "Refresh from server" reconciles the two.
+   *
+   * Fired only after the server's response has been confirmed, never on a refusal (#92).
+   */
+  onDecided?: () => void;
 }
 
 interface ExecutionTarget {
@@ -151,6 +166,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
   scopes = [],
   focusFeeId,
   focusCommissionId,
+  onDecided,
 }) => {
   const focusId = focusFeeId ?? focusCommissionId;
   const loadVersion = useRef(0);
@@ -305,7 +321,11 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
         comment: commentById[item.id]?.trim() || undefined,
         expectedVersion: item.version,
       });
-      if (isFeeAction(item.actionType) || isCommissionAction(item.actionType)) {
+      if (
+        isFeeAction(item.actionType) ||
+        isCommissionAction(item.actionType) ||
+        isRewardAction(item.actionType)
+      ) {
         if (
           result?.approved !== (decision === 'approve') ||
           result.reason !== (decision === 'approve' ? 'APPROVED' : 'REJECTED') ||
@@ -316,12 +336,24 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
             `Decision not confirmed: ${result?.reason ?? 'refresh this proposal before retrying'}`,
           );
         if (decision === 'approve') {
+          // All three rule registries execute through this same card, so all three must land on
+          // the approved-not-applied view. A reward used to fall through to the generic branch,
+          // which left the filter on REQUESTED: the card vanished and its execute control was
+          // unreachable until the operator changed the filter by hand.
           setNotice(
-            `Approved — not applied. Choose Apply approved ${isCommissionAction(item.actionType) ? 'commission' : 'fee'} to save the rule.`,
+            `Approved — not applied. Choose ${
+              isRewardAction(item.actionType)
+                ? 'Execute approved change'
+                : `Apply approved ${isCommissionAction(item.actionType) ? 'commission' : 'fee'}`
+            } to save the rule.`,
           );
           setOffset(0);
           setStatusFilter('APPROVED');
           if (statusFilter === 'APPROVED') await loadInbox();
+          // The approval is recorded: the evaluation inbox still counts this proposal under
+          // "Awaiting decision" until it re-reads (#92). Reached only after the guard above
+          // confirmed the response, so a refused approval never lands here.
+          onDecided?.();
           return;
         }
       }
@@ -333,6 +365,9 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
             : `Approval ${item.id} recorded as REJECTED.`,
       );
       await loadInbox();
+      // A rejection also moves the record to a decided group, and the generic branch records a
+      // real decision too, so both need the same re-read.
+      onDecided?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : `Failed to ${decision} proposal`);
     } finally {
@@ -374,6 +409,11 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
             : `Approved change ${item.id} executed and consumed.`,
       );
       await loadInbox();
+      // The execution consumed the approval, so the evaluation inbox is now stale: tell the
+      // parent to re-read it. This runs only after a confirmed Apply, so a refusal above
+      // (thrown before this line) never marks the proposal decided. The receipt and its saved-rule
+      // link are component state and survive the re-read untouched.
+      onDecided?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to execute approved proposal');
     } finally {
@@ -604,8 +644,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
             const requestDetails = item.policy?.requestDetails;
             const create = item.actionType === 'FEE_RULE_CREATE';
             const commission = isCommissionAction(item.actionType);
-            const reward =
-              item.actionType === 'REWARD_RULE_CREATE' || item.actionType === 'REWARD_RULE_MODIFY';
+            const reward = isRewardAction(item.actionType);
             const commissionCreate = item.actionType === 'COMMISSION_RULE_CREATE';
             // Applied-history rows lead to a fresh, authorized detail read; do not prefetch a list of result IDs.
             const historySummary = create && item.status === 'CONSUMED' && !focusId;
