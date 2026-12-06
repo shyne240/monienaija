@@ -386,6 +386,7 @@ const ApprovalsWorkspace: React.FC<{
         canApprove={canApprove && principal?.assuranceLevel === 'MFA'}
         canWrite={canWrite}
         scopes={principal?.scopes}
+        onApplied={() => setInboxRefreshToken((current) => current + 1)}
       />
       {canReviewFunding && (
         <section
