@@ -892,6 +892,13 @@ async function main() {
         /Identity verified by an approved provider/i.test(stillBlockedB),
         `the still-blocked note must name the outstanding requirement, got "${stillBlockedB}"`,
       );
+      // Three unmet requirements have to read as a sentence, not "A and B and C".
+      assert(
+        /Identity verified by an approved provider, Financial eligibility policy in force and Wallet provisioned/i.test(
+          stillBlockedB,
+        ),
+        `the still-blocked note must list the requirements, got "${stillBlockedB}"`,
+      );
       // It must not blame a restriction that the server says is not in force.
       assert(
         !/CONFIGURATION_REVIEW restriction is in force/i.test(stillBlockedB),

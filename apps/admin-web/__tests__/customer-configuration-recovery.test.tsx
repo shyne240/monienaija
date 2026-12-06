@@ -220,13 +220,21 @@ test('after the hold is cleared it names the readiness requirements that still k
         outcome: 'BLOCKED',
         reason: 'Customer is not eligible for financial access',
       }}
-      outstandingRequirements={['Identity verified by an approved provider', 'Wallet provisioned']}
+      outstandingRequirements={[
+        'Identity verified by an approved provider',
+        'Wallet provisioned',
+        'Staff activation complete',
+      ]}
     />,
   );
   const blocked = await screen.findByTestId('c360-config-recovery-still-blocked');
   expect(blocked.textContent).toMatch(/configuration hold is cleared/i);
   expect(blocked.textContent).toMatch(/Identity verified by an approved provider/);
   expect(blocked.textContent).toMatch(/Wallet provisioned/);
+  // Three labels must read as a list, not "A and B and C".
+  expect(blocked.textContent).toMatch(
+    /Identity verified by an approved provider, Wallet provisioned and Staff activation complete/i,
+  );
   expect(blocked.textContent).toMatch(/no control for those/i);
   expect(blocked.textContent).not.toMatch(/not shown on this page/i);
 });

@@ -78,6 +78,15 @@ function restrictionLabel(type: string): string {
   return RESTRICTION_LABELS[type] ?? type.toLowerCase().replace(/_/g, ' ');
 }
 
+/**
+ * Joins labels the way a sentence would: "A", "A and B", "A, B and C". Listing three unmet
+ * requirements as "A and B and C" reads like a defect in the screen itself.
+ */
+function listPhrase(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? '';
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
 export const CustomerConfigurationRecoveryPanel: React.FC<{
   customerId: string;
   /** The operator holds `customer.manage_classes` and is not a read-only principal. */
@@ -278,7 +287,7 @@ export const CustomerConfigurationRecoveryPanel: React.FC<{
             {outstandingRequirements.length > 0 ? (
               <>
                 {' '}
-                Activation readiness below still reports {outstandingRequirements.join(' and ')} as
+                Activation readiness below still reports {listPhrase(outstandingRequirements)} as
                 not met. This page has no control for those, and clearing a fee or limit will not
                 make them pass.
               </>
