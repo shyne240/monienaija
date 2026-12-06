@@ -83,6 +83,35 @@ export interface ImportPreviewResponse {
   internalPlatformFeeTotalMinor: string;
   internalCustomerCreditTotalMinor: string;
   predictedCounts: Record<string, number>;
+  /**
+   * Coverage the *report itself* states, derived from its own row timestamps.
+   *
+   * This is deliberately distinct from the requested window (`periodStart`/`periodEnd` on the import)
+   * and is never derived from it. `status: 'UNAVAILABLE'` means the supplied report carries no
+   * per-row timestamp, so its coverage cannot be established — the UI must say so rather than echo
+   * the request back as if it were coverage.
+   */
+  reportCoverage: {
+    status: 'SINGLE_INSTANT' | 'RANGE' | 'UNAVAILABLE';
+    start: string | null;
+    end: string | null;
+    observedRowCount: number;
+    reason: string | null;
+  };
+  /**
+   * Explicit statement of this endpoint's own paging limits, so the UI can tell staff where a
+   * "next page" will never contain anything. `sampleValidRows` and `rejectedRows` are capped
+   * server-side; the remainder is only reachable via the persisted import (`GET imports/:importId`,
+   * which caps at 500 rows per read).
+   */
+  previewLimits: {
+    sampleValidRowsReturned: number;
+    sampleValidRowsEvaluated: number;
+    sampleValidRowsCap: number;
+    rejectedRowsReturned: number;
+    rejectedRowsTotal: number;
+    rejectedRowsCap: number;
+  };
   sampleValidRows: Array<{
     rowNumber: number;
     direction: string;
@@ -105,6 +134,75 @@ export interface ImportPreviewResponse {
     explanation: string;
   }>;
   rejectedRows: RejectedSettlementReportRow[];
+}
+
+/**
+ * Paging limits this endpoint applies to its own payloads, named so they are stated rather than
+ * inferred. A caller that reaches one of these limits can say so explicitly instead of showing a
+ * truncated list as if it were complete.
+ *
+ * `sampleValidRows` returns every row this endpoint evaluates, up to this ceiling. The cap used to be
+ * 25 while 200 rows were evaluated, so a 30-row report silently listed 25 and the remainder was
+ * unreachable from the UI — the preview now lists what it evaluated and states the ceiling when it
+ * is reached. Beyond this ceiling the full row set is available after import through
+ * `GET imports/:importId` (capped at 500 rows per read).
+ */
+const PREVIEW_SAMPLE_VALID_ROWS_CAP = 200;
+
+/** Rejected rows returned by the preview. The persisted import exposes the rest, also up to 500. */
+const PREVIEW_REJECTED_ROWS_CAP = 100;
+
+/**
+ * Rows returned by the transaction-match read (matched and unmatched). The read has no pagination
+ * parameters, so this is a hard ceiling; the response reports `total`, `limit` and `truncated` so a
+ * consumer can say what it cannot show instead of presenting a capped list as complete.
+ */
+const MATCH_READ_LIMIT = 300;
+
+/**
+ * Derives the coverage period a report actually states, from its own per-row timestamps.
+ *
+ * Returns `UNAVAILABLE` when no row carries a timestamp. It never substitutes the requested window —
+ * a report that does not state its period must not appear to.
+ */
+function deriveReportCoverage(
+  rows: readonly {
+    occurredAt?: string | null;
+    settledAt?: string | null;
+  }[],
+): ImportPreviewResponse['reportCoverage'] {
+  let min: number | null = null;
+  let max: number | null = null;
+  let observed = 0;
+
+  for (const row of rows) {
+    const raw = row.occurredAt ?? row.settledAt ?? null;
+    const ms = raw ? Date.parse(raw) : NaN;
+    if (!Number.isFinite(ms)) continue;
+    observed += 1;
+    if (min === null || ms < min) min = ms;
+    if (max === null || ms > max) max = ms;
+  }
+
+  if (min === null || max === null || observed === 0) {
+    return {
+      status: 'UNAVAILABLE',
+      start: null,
+      end: null,
+      observedRowCount: 0,
+      reason:
+        'This report carries no per-row timestamp, so its coverage period cannot be established. ' +
+        'Check the provider portal for the file’s stated period before relying on this reconciliation.',
+    };
+  }
+
+  return {
+    status: min === max ? 'SINGLE_INSTANT' : 'RANGE',
+    start: new Date(min).toISOString(),
+    end: new Date(max).toISOString(),
+    observedRowCount: observed,
+    reason: null,
+  };
 }
 
 @Injectable()
@@ -290,7 +388,16 @@ export class SettlementReconciliationService {
       hasPlatformAuthority: boolean;
       assignedInstitutionIds: string[];
     };
-    selectableInstitutions: Array<{ id: string; code: string; displayName: string }>;
+    selectableInstitutions: Array<{
+      id: string;
+      code: string;
+      displayName: string;
+      /**
+       * Registered legal name, for when `displayName` is absent (it is optional at registration).
+       * Without it a legitimate institution rendered as a bare code in the scope selector.
+       */
+      legalName?: string | null;
+    }>;
     formatDescriptors: SettlementReportFormatDescriptor[];
     summary: {
       importsCount: number;
@@ -316,15 +423,29 @@ export class SettlementReconciliationService {
     await this.syncInternalReturnCandidates(this.dataSource, principal, query.institutionId);
 
     const institutionsRows = hasPlatformAuthority
-      ? await this.dataSource.query<Array<{ id: string; code: string; display_name: string }>>(
-          `SELECT id::text AS id, code, display_name
+      ? await this.dataSource.query<
+          Array<{
+            id: string;
+            code: string;
+            display_name: string | null;
+            legal_name: string | null;
+          }>
+        >(
+          `SELECT id::text AS id, code, display_name, legal_name
              FROM financial_institutions
             WHERE deleted_at IS NULL
             ORDER BY code ASC`,
         )
       : assignedInstitutionIds.length > 0
-        ? await this.dataSource.query<Array<{ id: string; code: string; display_name: string }>>(
-            `SELECT id::text AS id, code, display_name
+        ? await this.dataSource.query<
+            Array<{
+              id: string;
+              code: string;
+              display_name: string | null;
+              legal_name: string | null;
+            }>
+          >(
+            `SELECT id::text AS id, code, display_name, legal_name
                FROM financial_institutions
               WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL
               ORDER BY code ASC`,
@@ -419,7 +540,8 @@ export class SettlementReconciliationService {
       selectableInstitutions: institutionsRows.map((r) => ({
         id: r.id,
         code: r.code,
-        displayName: r.display_name,
+        displayName: r.display_name ?? '',
+        legalName: r.legal_name ?? null,
       })),
       formatDescriptors: this.adapters.listFormatDescriptors(),
       summary: {
@@ -526,6 +648,11 @@ export class SettlementReconciliationService {
     const feeTotal = freshRows.reduce((acc, r) => acc + BigInt(r.providerFeeMinor), 0n);
     const netTotal = freshRows.reduce((acc, r) => acc + BigInt(r.netAmountMinor), 0n);
 
+    // Coverage stated by the report itself, from its own row timestamps. Deliberately derived from
+    // every accepted row (not the displayed sample) and never from the requested window, so the UI
+    // can show what the file actually covers and say so when it covers nothing recognisable.
+    const reportCoverage = deriveReportCoverage(parsed.validRows);
+
     const caps = await detectOptionalSchemaCapabilities(this.dataSource);
     const predictedCounts: Record<string, number> = {};
     let financeReviewRowsCount = 0;
@@ -534,7 +661,7 @@ export class SettlementReconciliationService {
     let internalCustomerCreditTotal = 0n;
 
     const evaluatedPreviewRows: ImportPreviewResponse['sampleValidRows'] = [];
-    for (const [idx, row] of freshRows.slice(0, 200).entries()) {
+    for (const row of freshRows.slice(0, PREVIEW_SAMPLE_VALID_ROWS_CAP)) {
       const detail = await this.evaluatePreviewRow(
         this.dataSource,
         caps,
@@ -556,29 +683,27 @@ export class SettlementReconciliationService {
       if (detail.internalCustomerCreditMinor !== null) {
         internalCustomerCreditTotal += BigInt(detail.internalCustomerCreditMinor);
       }
-      if (idx < 25) {
-        evaluatedPreviewRows.push({
-          rowNumber: row.rowNumber,
-          direction: row.direction,
-          providerTransactionReference: row.providerTransactionReference,
-          platformReference: row.platformReference,
-          settlementReference: row.settlementReference,
-          nipSessionId: row.nipSessionId,
-          grossAmountMinor: row.grossAmountMinor,
-          providerFeeMinor: row.providerFeeMinor,
-          netAmountMinor: row.netAmountMinor,
-          providerStatus: row.providerStatus,
-          occurredAt: row.occurredAt,
-          maskedAccount: row.maskedDestinationAccount ?? rAccountFallback(row),
-          predictedStatus: detail.predictedStatus,
-          requiresFinanceReview: detail.requiresFinanceReview,
-          internalMerchantSettlementMinor: detail.internalMerchantSettlementMinor,
-          internalPlatformFeeMinor: detail.internalPlatformFeeMinor,
-          internalCustomerCreditMinor: detail.internalCustomerCreditMinor,
-          ambiguousCandidatesCount: detail.ambiguousCandidatesCount,
-          explanation: detail.explanation,
-        });
-      }
+      evaluatedPreviewRows.push({
+        rowNumber: row.rowNumber,
+        direction: row.direction,
+        providerTransactionReference: row.providerTransactionReference,
+        platformReference: row.platformReference,
+        settlementReference: row.settlementReference,
+        nipSessionId: row.nipSessionId,
+        grossAmountMinor: row.grossAmountMinor,
+        providerFeeMinor: row.providerFeeMinor,
+        netAmountMinor: row.netAmountMinor,
+        providerStatus: row.providerStatus,
+        occurredAt: row.occurredAt,
+        maskedAccount: row.maskedDestinationAccount ?? rAccountFallback(row),
+        predictedStatus: detail.predictedStatus,
+        requiresFinanceReview: detail.requiresFinanceReview,
+        internalMerchantSettlementMinor: detail.internalMerchantSettlementMinor,
+        internalPlatformFeeMinor: detail.internalPlatformFeeMinor,
+        internalCustomerCreditMinor: detail.internalCustomerCreditMinor,
+        ambiguousCandidatesCount: detail.ambiguousCandidatesCount,
+        explanation: detail.explanation,
+      });
     }
 
     return {
@@ -608,8 +733,17 @@ export class SettlementReconciliationService {
       internalPlatformFeeTotalMinor: internalPlatformFeeTotal.toString(),
       internalCustomerCreditTotalMinor: internalCustomerCreditTotal.toString(),
       predictedCounts,
+      reportCoverage,
+      previewLimits: {
+        sampleValidRowsReturned: evaluatedPreviewRows.length,
+        sampleValidRowsEvaluated: freshRows.length,
+        sampleValidRowsCap: PREVIEW_SAMPLE_VALID_ROWS_CAP,
+        rejectedRowsReturned: rejectedRows.slice(0, PREVIEW_REJECTED_ROWS_CAP).length,
+        rejectedRowsTotal: rejectedRows.length,
+        rejectedRowsCap: PREVIEW_REJECTED_ROWS_CAP,
+      },
       sampleValidRows: evaluatedPreviewRows,
-      rejectedRows: rejectedRows.slice(0, 100),
+      rejectedRows: rejectedRows.slice(0, PREVIEW_REJECTED_ROWS_CAP),
     };
   }
 
@@ -3418,11 +3552,33 @@ export class SettlementReconciliationService {
          LEFT JOIN financial_institutions fi ON fi.id = m.institution_id
         WHERE ${clauses.join(' AND ')}
         ORDER BY (m.match_status <> 'MATCHED') DESC, m.created_at DESC
-        LIMIT 300`,
+        LIMIT ${MATCH_READ_LIMIT + 1}`,
       params,
     );
 
-    return { items: rows.map((r) => this.mapTransactionMatchRow(r)) };
+    // One row over the limit is enough to know the read was capped. Only then pay for a count, so
+    // the ordinary case stays a single query. Without this the table silently stopped at the limit
+    // and a reviewer had no way to tell that unmatched rows existed beyond it.
+    const truncated = rows.length > MATCH_READ_LIMIT;
+    let total = rows.length;
+    if (truncated) {
+      const counting = await this.dataSource.query<Array<{ n: number }>>(
+        `SELECT COUNT(*)::int AS n
+           FROM settlement_transaction_matches m
+           LEFT JOIN settlement_report_rows r ON r.id = m.report_row_id
+           LEFT JOIN financial_institutions fi ON fi.id = m.institution_id
+          WHERE ${clauses.join(' AND ')}`,
+        params,
+      );
+      total = counting[0]?.n ?? rows.length;
+    }
+
+    return {
+      items: rows.slice(0, MATCH_READ_LIMIT).map((r) => this.mapTransactionMatchRow(r)),
+      total,
+      limit: MATCH_READ_LIMIT,
+      truncated,
+    };
   }
 
   private mapTransactionMatchRow(r: Record<string, unknown>) {
