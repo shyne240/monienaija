@@ -62,6 +62,16 @@ let dataSource: DataSource;
 let loginRole: string;
 let databaseName: string;
 
+/**
+ * The throwaway roles this suite logs in as need a password.
+ *
+ * Locally the cluster usually trusts loopback, but CI's PostgreSQL is configured with SCRAM and
+ * refuses a passwordless login with `SASL: client password must be a string`. Both roles are
+ * randomly named, created here, and dropped in `afterAll`, so the value is per-run and never
+ * leaves the disposable cluster.
+ */
+const TEST_ROLE_PASSWORD = `A81-${randomUUID()}`;
+
 function loginDataSource(role: string): DataSource {
   const options = dataSource.options as { host?: string; port?: number; database?: string };
   return new DataSource({
@@ -69,6 +79,7 @@ function loginDataSource(role: string): DataSource {
     host: options.host,
     port: options.port,
     username: role,
+    password: TEST_ROLE_PASSWORD,
     database: options.database,
     synchronize: false,
     migrationsRun: false,
@@ -143,7 +154,7 @@ describe('A81 — the runtime database role cannot delete audit evidence', () =>
 
     loginRole = `a81_rt_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
     await dataSource.query(
-      `CREATE ROLE "${loginRole}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
+      `CREATE ROLE "${loginRole}" LOGIN PASSWORD '${TEST_ROLE_PASSWORD}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
     );
     await dataSource.query(`GRANT ${RUNTIME_ROLE} TO "${loginRole}"`);
     await applyDeploymentGrants();
@@ -198,7 +209,7 @@ describe('A81 — the runtime database role cannot delete audit evidence', () =>
     const id = await seedAuditEvent();
     const controlRole = `a81_ctrl_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
     await dataSource.query(
-      `CREATE ROLE "${controlRole}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
+      `CREATE ROLE "${controlRole}" LOGIN PASSWORD '${TEST_ROLE_PASSWORD}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
     );
     await dataSource.query(`GRANT SELECT, DELETE ON public.audit_events TO "${controlRole}"`);
     try {
