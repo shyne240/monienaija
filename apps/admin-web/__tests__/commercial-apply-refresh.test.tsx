@@ -85,7 +85,7 @@ it.each([
   async (actionType, buttonName, linkName) => {
     mockInbox([proposal(actionType)]);
     (ApiClient.post as jest.Mock).mockResolvedValue({ id: RULE_ID, version: 1 });
-    const onApplied = jest.fn();
+    const onDecided = jest.fn();
 
     render(
       <CommercialApprovalInbox
@@ -93,7 +93,7 @@ it.each([
         canWrite
         currentPrincipalId={APPROVER}
         scopes={['privileged:execute']}
-        onApplied={onApplied}
+        onDecided={onDecided}
       />,
     );
 
@@ -101,7 +101,7 @@ it.each([
     await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(apply);
 
-    await waitFor(() => expect(onApplied).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onDecided).toHaveBeenCalledTimes(1));
     // The receipt is still on screen: the re-read must not trade away the saved-rule link.
     expect(await screen.findByText(/rule v1/)).toBeTruthy();
     expect(screen.getByRole('link', { name: linkName }).getAttribute('href')).toContain(RULE_ID);
@@ -113,7 +113,7 @@ it('a confirmed REWARD_RULE_CREATE notifies the evaluation inbox once', async ()
   // which is exactly the asymmetry the walkthrough recorded, not something this fix changes.
   mockInbox([proposal('REWARD_RULE_CREATE')]);
   (ApiClient.post as jest.Mock).mockResolvedValue({ id: RULE_ID, version: 1 });
-  const onApplied = jest.fn();
+  const onDecided = jest.fn();
 
   render(
     <CommercialApprovalInbox
@@ -121,7 +121,7 @@ it('a confirmed REWARD_RULE_CREATE notifies the evaluation inbox once', async ()
       canWrite
       currentPrincipalId={APPROVER}
       scopes={['privileged:execute']}
-      onApplied={onApplied}
+      onDecided={onDecided}
     />,
   );
 
@@ -129,7 +129,7 @@ it('a confirmed REWARD_RULE_CREATE notifies the evaluation inbox once', async ()
   await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(apply);
 
-  await waitFor(() => expect(onApplied).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(onDecided).toHaveBeenCalledTimes(1));
   expect(await screen.findByText(/executed and consumed/i)).toBeTruthy();
 });
 
@@ -137,7 +137,7 @@ it('a refused Apply notifies nobody, because the proposal was not consumed', asy
   mockInbox([proposal('FEE_RULE_CREATE')]);
   // Apply returns a body that does not identify a saved rule, so the receipt is refused.
   (ApiClient.post as jest.Mock).mockResolvedValue({ id: 'not-a-rule-id' });
-  const onApplied = jest.fn();
+  const onDecided = jest.fn();
 
   render(
     <CommercialApprovalInbox
@@ -145,7 +145,7 @@ it('a refused Apply notifies nobody, because the proposal was not consumed', asy
       canWrite
       currentPrincipalId={APPROVER}
       scopes={['privileged:execute']}
-      onApplied={onApplied}
+      onDecided={onDecided}
     />,
   );
 
@@ -154,17 +154,17 @@ it('a refused Apply notifies nobody, because the proposal was not consumed', asy
   fireEvent.click(apply);
 
   await screen.findByText(/Apply response did not identify the saved rule/i);
-  expect(onApplied).not.toHaveBeenCalled();
+  expect(onDecided).not.toHaveBeenCalled();
 });
 
-it('keeps the applied/approved distinction: approval alone does not notify', async () => {
+it('keeps the applied/approved distinction: approval notifies, but it does not claim application', async () => {
   mockInbox([proposal('FEE_RULE_CREATE', { status: 'REQUESTED', approvedBy: null })]);
   (ApiClient.post as jest.Mock).mockResolvedValue({
     approved: true,
     reason: 'APPROVED',
     approval: { id: PROPOSAL_ID, status: 'APPROVED' },
   });
-  const onApplied = jest.fn();
+  const onDecided = jest.fn();
 
   render(
     <CommercialApprovalInbox
@@ -172,16 +172,19 @@ it('keeps the applied/approved distinction: approval alone does not notify', asy
       canWrite
       currentPrincipalId={APPROVER}
       scopes={['privileged:execute']}
-      onApplied={onApplied}
+      onDecided={onDecided}
     />,
   );
 
   fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
 
-  // Approving is not applying. Marking the proposal "decided or closed" at approval time would be
-  // false, so Apply's callback stays silent and the existing approved-not-applied path owns this.
-  await screen.findByText(/Approved — not applied/i);
-  expect(onApplied).not.toHaveBeenCalled();
+  // Since #92 an approval does notify, so the evaluation inbox can move the proposal out of
+  // "Awaiting decision". Approving is still not applying: no receipt is produced, and the card
+  // states the remaining step rather than claiming the rule was saved.
+  await screen.findByText(/Approved — not applied\. Choose Apply approved fee/i);
+  expect(onDecided).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('region', { name: 'Applied fee receipt' })).toBeNull();
+  expect(screen.queryByText(/Applied · rule v/)).toBeNull();
 });
 
 it('a reward approval lands on the approved-not-applied view so its execute control is reachable', async () => {
@@ -219,7 +222,7 @@ it('a reward approval lands on the approved-not-applied view so its execute cont
 
 it('does not let a principal without execution authority apply', async () => {
   mockInbox([proposal('FEE_RULE_CREATE')]);
-  const onApplied = jest.fn();
+  const onDecided = jest.fn();
 
   render(
     <CommercialApprovalInbox
@@ -227,7 +230,7 @@ it('does not let a principal without execution authority apply', async () => {
       canWrite
       currentPrincipalId="someone-else"
       scopes={['fee_rule.create']}
-      onApplied={onApplied}
+      onDecided={onDecided}
     />,
   );
 
@@ -235,5 +238,5 @@ it('does not let a principal without execution authority apply', async () => {
   expect((apply as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(apply);
   expect(ApiClient.post).not.toHaveBeenCalled();
-  expect(onApplied).not.toHaveBeenCalled();
+  expect(onDecided).not.toHaveBeenCalled();
 });
