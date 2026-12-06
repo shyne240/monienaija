@@ -106,35 +106,35 @@ export class CustomerConfigurationRecoveryService {
     const actor = this.normalizeActor(command.actor);
     const reason = this.normalizeText(command.reason, 'reason', 500);
 
-    return this.dataSource.transaction(async (manager) => {
+    // The refusal is returned from inside the transaction rather than thrown in it, so the
+    // evaluation audit row COMMITS. Throwing here would roll the audit back and leave an operator's
+    // refused recheck completely unrecorded — the opposite of what an auditable recovery path is for.
+    const outcome = await this.dataSource.transaction(async (manager) => {
       await this.requireCustomer(manager, customerId);
       // The same lock the restriction write takes, so a concurrent restriction change cannot
       // interleave with this clear.
       await manager.query('UPDATE customers SET updated_at = NOW() WHERE id=$1', [customerId]);
       const status = await this.evaluate(manager, customerId);
 
+      const refused = !status.configurationComplete;
       await this.audit(manager, customerId, 'RECHECK_EVALUATED', actor, reason, {
         configurationComplete: status.configurationComplete,
         issues: status.issues.map((issue) => issue.code),
         restrictionActive: status.restrictionActive,
         otherActiveRestrictions: status.otherActiveRestrictions,
+        outcome: refused
+          ? 'REFUSED_INCOMPLETE'
+          : status.restrictionActive
+            ? 'CLEARED'
+            : 'NOTHING_TO_CLEAR',
       });
 
-      if (!status.configurationComplete) {
-        // Nothing is written except the evaluation audit row above: an incomplete configuration
-        // must leave the block exactly where it was.
-        throw new ConflictException({
-          statusCode: 409,
-          error: 'Conflict',
-          code: 'CONFIGURATION_STILL_INCOMPLETE',
-          message:
-            'The customer’s commercial configuration is still incomplete, so the CONFIGURATION_REVIEW restriction stays in force.',
-          issues: status.issues,
-        });
-      }
-
+      if (refused) return { refused: true as const, status };
       if (!status.restrictionActive) {
-        return { ...status, cleared: false, outcome: 'NOTHING_TO_CLEAR' as const };
+        return {
+          refused: false as const,
+          result: { ...status, cleared: false, outcome: 'NOTHING_TO_CLEAR' as const },
+        };
       }
 
       await this.eligibility.clearConfigurationReviewInManager(manager, customerId, {
@@ -143,8 +143,24 @@ export class CustomerConfigurationRecoveryService {
         configurationIssues: [],
       });
 
-      return { ...status, restrictionActive: false, cleared: true, outcome: 'CLEARED' as const };
+      return {
+        refused: false as const,
+        result: { ...status, restrictionActive: false, cleared: true, outcome: 'CLEARED' as const },
+      };
     });
+
+    if (outcome.refused) {
+      // Nothing else was written: an incomplete configuration leaves the block exactly where it was.
+      throw new ConflictException({
+        statusCode: 409,
+        error: 'Conflict',
+        code: 'CONFIGURATION_STILL_INCOMPLETE',
+        message:
+          'The customer’s commercial configuration is still incomplete, so the CONFIGURATION_REVIEW restriction stays in force.',
+        issues: outcome.status.issues,
+      });
+    }
+    return outcome.result;
   }
 
   /** The shared projection, read once and reported in the caller's own words. */

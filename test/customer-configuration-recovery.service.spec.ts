@@ -297,10 +297,16 @@ describe('CustomerConfigurationRecoveryService', () => {
     });
     expect(restriction?.isActive).toBe(true);
     expect(restriction?.version).toBe(1);
-    // The evaluation itself is still audited, so the refusal is visible to an auditor.
+    // The evaluation itself is still audited, so the refusal is visible to an auditor. The audit
+    // row is written inside the transaction and COMMITS — the refusal is returned, not thrown from
+    // within it — so a refused recheck can never disappear from the audit trail.
     expect(testFixture.audit.record).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ action: 'RECHECK_EVALUATED', entityId: CUSTOMER_ID }),
+      expect.objectContaining({
+        action: 'RECHECK_EVALUATED',
+        entityId: CUSTOMER_ID,
+        newValues: expect.objectContaining({ outcome: 'REFUSED_INCOMPLETE' }),
+      }),
     );
   });
 
