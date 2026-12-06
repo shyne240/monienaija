@@ -48,7 +48,8 @@ function initScriptGrantSql(runtimeUser: string): string {
   const source = readFileSync(INIT_SCRIPT, 'utf8');
   const start = source.indexOf('<<-SQL');
   const end = source.indexOf('\nSQL', start);
-  if (start < 0 || end < 0) throw new Error('could not locate the grant heredoc in the init script');
+  if (start < 0 || end < 0)
+    throw new Error('could not locate the grant heredoc in the init script');
   return source
     .slice(start + '<<-SQL'.length, end)
     .replace(/\\\$/g, '$')
@@ -183,7 +184,10 @@ describe('A81 — the runtime database role cannot delete audit evidence', () =>
       );
       expect(rows).toHaveLength(2);
       for (const row of rows) {
-        expect({ priv: row.priv, granted: row.granted }).toEqual({ priv: row.priv, granted: false });
+        expect({ priv: row.priv, granted: row.granted }).toEqual({
+          priv: row.priv,
+          granted: false,
+        });
       }
     });
   });
