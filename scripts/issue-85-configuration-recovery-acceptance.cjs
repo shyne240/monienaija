@@ -51,6 +51,9 @@ const BASE = process.env.I85_BASE_URL || 'http://127.0.0.1:4801';
 const API = process.env.I85_API_URL || 'http://127.0.0.1:4800';
 const BASELINE_BASE = process.env.I85_BASELINE_BASE_URL || 'http://127.0.0.1:4901';
 const BASELINE_API = process.env.I85_BASELINE_API_URL || 'http://127.0.0.1:4900';
+// The commit whose Admin Web bundle the baseline server is actually serving. Recorded rather than
+// hardcoded, so the run JSON can never claim a tip the browser was not looking at.
+const BASELINE_COMMIT = process.env.I85_BASELINE_COMMIT || '264e6ec3';
 const OUT = path.resolve(
   process.env.I85_OUT_DIR || 'docs/integration/evidence/issue-85-configuration-recovery',
 );
@@ -277,6 +280,13 @@ async function readScreen(page) {
     gateReason: await text(page, '[data-testid="b02-financial-activity-reason"]'),
     gateNext: await text(page, '[data-testid="b02-financial-activity-next"]'),
     staffActivation: await text(page, '[data-testid="b02-activation-state"]'),
+    // The activation chip carries its state as a `cm-regreview__answer--<state>` modifier, so
+    // "complete" is checked against that class and not only against prose containing the word.
+    staffActivationState: await page
+      .locator('[data-testid="b02-activation-state"]')
+      .first()
+      .getAttribute('class')
+      .catch(() => null),
     readinessHeadline: await text(page, '[data-testid="b02-readiness-headline"]'),
     reviewCard: await text(page, 'article.cm-regreview'),
     recoveryCard: await text(page, '[data-testid="c360-config-recovery"]'),
@@ -292,6 +302,25 @@ async function readScreen(page) {
     recoveryDetails: await rawText(page, '[data-testid="c360-config-recovery-details"]'),
     hasRecheck: (await page.locator('[data-testid="c360-config-recovery-recheck"]').count()) > 0,
   };
+}
+
+/**
+ * Staff activation must read "complete" on every screen in this run — the recheck clears a
+ * restriction and is never allowed to look like it activated, or de-activated, the customer.
+ */
+function assertStaffActivationStaysComplete(label, screen) {
+  assert(
+    /Complete/.test(screen.staffActivation || ''),
+    `${label}: staff activation must stay complete, got "${screen.staffActivation}"`,
+  );
+  assert(
+    /cm-regreview__answer--active\b/.test(screen.staffActivationState || ''),
+    `${label}: the activation chip must report the ACTIVE state, got ${screen.staffActivationState}`,
+  );
+  assert(
+    !/stays blocked|still blocked|activation cannot|not complete/i.test(screen.reviewCard || ''),
+    `${label}: no card may claim activation is incomplete, got "${screen.reviewCard}"`,
+  );
 }
 
 async function assertAnchor(page, selector) {
@@ -463,6 +492,22 @@ async function restrictionRows(client) {
   ).rows;
 }
 
+// Negative self-check: the activation assertion must actually fail on a screen where staff
+// activation is not complete, otherwise it proves nothing on the seven screens above.
+if (process.env.I85_SELF_CHECK_ACTIVATION === '1') {
+  try {
+    assertStaffActivationStaysComplete('SELF-CHECK', {
+      staffActivation: 'STAFF ACTIVATION Not yet done',
+      staffActivationState: 'cm-regreview__answer cm-regreview__answer--blocked',
+      reviewCard: 'Staff activation is still blocked.',
+    });
+    console.log('SELF-CHECK FAILED — the activation assertion accepted an incomplete screen');
+    process.exit(1);
+  } catch {
+    console.log('SELF-CHECK OK — the activation assertion rejects an incomplete screen');
+  }
+}
+
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   fs.rmSync(SHOTS, { recursive: true, force: true });
@@ -511,7 +556,7 @@ async function main() {
     );
     record(
       'BASELINE — on the integration tip the operator was told, correctly, that no supported action lifts this restriction',
-      `Served the integration tip's own Admin Web bundle (built from 8de7ccce) against this same disposable database and opened ${TARGET_REFERENCE} in a fresh session. The review panel said: "${baselineNext}". The governance card said: "${baselineDecision}". The tip's bundle has no recovery card at all — the card is absent from the DOM, which is asserted. That is the screen defect this change closes. (The API behind this baseline is this build's, since the harness loads dist/app.module; the baseline is evidence about the screen, not about the tip's route table.)`,
+      `Served the integration tip's own Admin Web bundle (built from ${BASELINE_COMMIT}) against this same disposable database and opened ${TARGET_REFERENCE} in a fresh session. The review panel said: "${baselineNext}". The governance card said: "${baselineDecision}". The tip's bundle has no recovery card at all — the card is absent from the DOM, which is asserted. That is the screen defect this change closes. (The API behind this baseline is this build's, since the harness loads dist/app.module; the baseline is evidence about the screen, not about the tip's route table.)`,
       {
         tipNextAction: baselineNext,
         tipGovernanceCard: baselineDecision,
@@ -520,6 +565,7 @@ async function main() {
         shots: [baselineShot],
       },
     );
+    assertStaffActivationStaysComplete('BASELINE', baseline.screen);
     await baseline.close();
 
     // ── A. INCOMPLETE CONFIGURATION: STILL BLOCKED, AND IT SAYS WHAT IS MISSING ───────────────
@@ -638,6 +684,8 @@ async function main() {
       '[data-testid="c360-config-recovery"]',
     );
     await assertAnchor(a.page, '[data-testid="b02-financial-activity"]');
+    assertStaffActivationStaysComplete('A — INCOMPLETE', a.screen);
+
     record(
       'A — INCOMPLETE CONFIGURATION: transactions stay blocked and the screen names the missing fee rules',
       `Removed the effective fee rules for ${AFFECTED_PRODUCTS.join(' and ')} and reopened ${TARGET_REFERENCE} in a FRESH authorized session. GET .../configuration-recovery returned configurationComplete=false with issues ${JSON.stringify(statusA.body?.issues)}. The card states "${a.screen.recoveryIncomplete}" and lists the server's own items: "${a.screen.recoveryIssues}". It offers no recheck button and explains why: "${a.screen.recoveryBlockedAction}". The registration review still reads "${a.screen.gateAnswer}" (gate ${reviewA.body?.financialEligibility}). A direct POST to the recheck route — the card bypassed entirely — answered ${refusedPost.status} ${refusedPost.body?.code} with issues ${JSON.stringify(refusedPost.body?.issues?.map((issue) => issue.code))}, and the restriction row is still active (version ${configRowA?.version}). The refused attempt is in the audit trail as RECHECK_EVALUATED outcome=${refused?.newValues?.outcome}.`,
@@ -731,6 +779,8 @@ async function main() {
       '[data-testid="c360-config-recovery"]',
     );
     await assertAnchor(b.page, '[data-testid="c360-operating-decision"]');
+    assertStaffActivationStaysComplete('B — AUTHORIZED CLEAR', b.screen);
+
     record(
       'B — COMPLETE CONFIGURATION: an authorized operator ran the recheck from Customer 360 and cleared only that restriction',
       `Restored the fee rules, then opened ${TARGET_REFERENCE} in a FRESH session signed in as a CUSTOMER_SERVICE operator holding customer.manage_classes (not customer.activate). The card said "${completeBeforeB}" and offered the recheck. The operator entered a reason and ran it; the card reported "${outcomeB}" and now shows "${stateAfterB}". The restriction row is is_active=false at version ${configB.version} (was ${configRowA?.version}), so exactly one clear was recorded. Staff activation is still "${b.screen.staffActivation}" and the readiness card still reads "${b.screen.readinessHeadline}" — the clear changed a restriction, not an activation.`,
@@ -804,6 +854,7 @@ async function main() {
       deniedC2.status === 403,
       `a read-only principal must be refused with 403, got ${deniedC2.status}`,
     );
+    assertStaffActivationStaysComplete('C2 — READ-ONLY AUDITOR', c2.screen);
     await c2.close();
 
     const rowsC = await restrictionRows(client);
@@ -816,6 +867,8 @@ async function main() {
       configC.version === versionBeforeC?.version,
       `a denied recheck must not write the row (version ${configC.version} vs ${versionBeforeC?.version})`,
     );
+    assertStaffActivationStaysComplete('C1 — OPERATIONS', c1.screen);
+
     record(
       'C — AN UNAUTHORIZED OPERATOR CANNOT CLEAR IT: two distinct real denials, and the hold survives both',
       `With the hold restored, first opened the customer as an OPERATIONS operator who holds customer.activate but NOT customer.manage_classes. The recovery card offered no recheck and said "${c1.screen.recoveryUnauthorized}"; the governance card said "${c1.screen.operatingDecision}" and the review panel "${c1.screen.gateNext}". A direct POST answered ${deniedC1.status} with "${deniedC1.body?.message}". Then opened the same customer as a read-only FINANCE_AUDITOR; the card again offered no recheck and a direct POST answered ${deniedC2.status} ("${deniedC2.body?.message}"). After both attempts the CONFIGURATION_REVIEW row is still is_active=true at version ${configC.version}, unchanged from ${versionBeforeC?.version}: neither denial wrote anything.`,
@@ -897,6 +950,8 @@ async function main() {
       'd-other-restriction-still-blocks',
       '[data-testid="c360-config-recovery"]',
     );
+    assertStaffActivationStaysComplete('D — OTHER RESTRICTION', d.screen);
+
     record(
       'D — ANOTHER RESTRICTION STILL BLOCKS: the recheck cleared ONLY the configuration hold',
       `Added a disposable FROZEN row beside the configuration hold. The card named the unrelated hold before the operator acted (\"${otherBeforeD}\") and still names it after the clear (\"${d.screen.recoveryOther}\"); the server reported otherActiveRestrictions=${JSON.stringify(statusD.body?.otherActiveRestrictions)}. After the recheck the rows are ${JSON.stringify(rowsD)} — CONFIGURATION_REVIEW inactive, FROZEN still active — and GET registration-review still refuses (${reviewD.body?.financialEligibility}): the unrelated restriction is untouched and keeps blocking transactions.`,
@@ -975,6 +1030,8 @@ async function main() {
       'e-fresh-session-cleared',
       '[data-testid="c360-config-recovery"]',
     );
+    assertStaffActivationStaysComplete('E — FRESH SESSION', e.screen);
+
     record(
       'E — A FRESH SESSION SHOWS THE RESULTING STATE, and the clear is in the audit trail',
       `Opened the customer in a brand-new browser context with a new sign-in. GET .../configuration-recovery returned restrictionActive=false, and the card reads "${e.screen.recoveryState}" with "No CONFIGURATION_REVIEW restriction is in force on this customer, so there is nothing to clear." It offers no recheck. GET audit events for the restriction row returns the CLEARED action, actor "${cleared.actor}", with the operator's own reason recorded (\"${cleared.newValues?.reason}\", version ${cleared.newValues?.version}) — so the change is attributable and not merely absent from the screen.`,
