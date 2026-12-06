@@ -8,9 +8,10 @@ const SETUP_ACTOR = 'arena14-nigeria-mmo-deployment-setup';
 type SetupProfile = { tier: string; code: string; name: string };
 
 async function counts(manager: EntityManager) {
+  // The shared-counter migration adds an internal SYSTEM profile, not an operator deployment profile.
   const rows = await manager.query<Array<Record<string, number>>>(
     `SELECT
-       (SELECT count(*)::int FROM limit_profiles) AS profiles,
+       (SELECT count(*)::int FROM limit_profiles WHERE kind <> 'SYSTEM') AS profiles,
        (SELECT count(*)::int FROM limit_rules) AS rules,
        (SELECT count(*)::int FROM limit_assignments) AS assignments,
        (SELECT count(*)::int FROM institution_kyc_limit_policy_heads) AS policy_heads,
