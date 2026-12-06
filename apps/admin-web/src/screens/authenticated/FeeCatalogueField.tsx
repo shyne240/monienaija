@@ -12,7 +12,11 @@ export const isFeeLookup = (key: string): key is FeeLookup =>
   Object.prototype.hasOwnProperty.call(specs, key);
 type Option = { value: string; label: string };
 type Row = Record<string, unknown>;
-async function choices(field: FeeLookup, active: () => boolean): Promise<Option[]> {
+async function choices(
+  field: FeeLookup,
+  active: () => boolean,
+  selectableOnly = false,
+): Promise<Option[]> {
   const path = specs[field][2];
   let rows: Row[] = [];
   if (field === 'productCode') {
@@ -33,7 +37,14 @@ async function choices(field: FeeLookup, active: () => boolean): Promise<Option[
   } else rows = await ApiClient.get<Row[]>(path);
   if (!Array.isArray(rows)) throw new Error('Invalid catalogue response.');
   return rows
-    .filter((r) => field !== 'agentClassId' || r.isActive === true)
+    .filter((r) => {
+      if (field === 'agentClassId') return r.isActive === true;
+      // A reward rule can only target a product that can run today; offering a disabled product
+      // would let staff author a rule that can never match.
+      if (field === 'productCode' && selectableOnly)
+        return r.enabled === true && r.status === 'ACTIVE';
+      return true;
+    })
     .map((r) => {
       const value = field === 'productCode' ? r.code : r.id;
       const name = field === 'institutionId' ? r.displayName || r.legalName : r.name;
@@ -49,12 +60,15 @@ export function FeeCatalogueField({
   disabled,
   onChange,
   onSelectName,
+  selectableOnly = false,
 }: {
   field: FeeLookup;
   value: string;
   disabled: boolean;
   onChange: (v: string) => void;
   onSelectName?: (name: string | null) => void;
+  /** Offer only entries a rule can actually use now (enabled, ACTIVE products). */
+  selectableOnly?: boolean;
 }) {
   const principal = useAuthStore((s) => s.principal);
   const [label, grant] = specs[field];
@@ -67,7 +81,7 @@ export function FeeCatalogueField({
     setOptions(null);
     setError('');
     if (entitled)
-      choices(field, () => active)
+      choices(field, () => active, selectableOnly)
         .then((result) => {
           if (active) setOptions(result);
         })
@@ -77,7 +91,7 @@ export function FeeCatalogueField({
     return () => {
       active = false;
     };
-  }, [field, entitled, principal?.sessionId, attempt, label]);
+  }, [field, entitled, principal?.sessionId, attempt, label, selectableOnly]);
   const id = `authoring-${field}`;
   const knownCode = !entitled && field === 'productCode';
   return (

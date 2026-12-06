@@ -16,6 +16,8 @@ export type RewardProposalLifecycle =
 
 export interface RewardProposalTerms {
   productCode: string | null;
+  /** Catalogue name resolved by the API; null when the stored code is not in the catalogue. */
+  productName: string | null;
   currency: string | null;
   beneficiaryType: string | null;
   rewardType: string | null;
@@ -149,7 +151,20 @@ export function formatMinor(minor: string | null, currency: string | null): stri
 const percent = (bps: number | null) =>
   bps === null ? null : `${(bps / 100).toFixed(2).replace(/\.?0+$/, '')}%`;
 
-/** One sentence describing what the configured rule would pay, in the units staff read. */
+/** "Wallet Transfer (WALLET_TRANSFER)" — the same product label every view uses. */
+export function productLabel(terms: RewardProposalTerms): string {
+  if (!terms.productCode) return 'product not recorded';
+  return terms.productName
+    ? `${terms.productName} (${terms.productCode})`
+    : `${terms.productCode} (not in the product catalogue)`;
+}
+
+/** The per-reward cap in the rule's currency, or null when the rule sets none. */
+export function describeMaximum(terms: RewardProposalTerms): string | null {
+  return formatMinor(terms.maximumRewardMinor, terms.currency);
+}
+
+/** One sentence describing what the configured rule would set, in the units staff read. */
 export function describeTerms(terms: RewardProposalTerms): string {
   const reward = terms.rewardType ?? 'Reward';
   const beneficiary = terms.beneficiaryType ?? 'beneficiary';
@@ -240,11 +255,19 @@ function parseTerms(value: unknown): RewardProposalTerms | null {
     'effectiveTo',
   ] as const;
   if (!fields.every((key) => optionalText(value[key]))) return null;
+  // Older API responses have no productName; absence is fine, a wrong type is not.
+  if (
+    value.productName !== undefined &&
+    value.productName !== null &&
+    typeof value.productName !== 'string'
+  )
+    return null;
   if (value.percentageBps !== null && int(value.percentageBps) === null) return null;
   if (value.priority !== null && int(value.priority) === null) return null;
   if (value.isActive !== null && bool(value.isActive) === null) return null;
   return {
     productCode: text(value.productCode),
+    productName: text(value.productName),
     currency: text(value.currency),
     beneficiaryType: text(value.beneficiaryType),
     rewardType: text(value.rewardType),

@@ -30,7 +30,10 @@ import type {
   RewardTier,
 } from './reward-rule.entity';
 import { RewardRuleProposalService } from './reward-rule-proposal.service';
-import { RewardRuleRegistryService } from './reward-rule-registry.service';
+import {
+  RewardRuleRegistryService,
+  type RewardRuleUpdateInput,
+} from './reward-rule-registry.service';
 
 interface AuthenticatedRequest {
   headers: Record<string, string | string[] | undefined>;
@@ -63,6 +66,8 @@ interface RewardRuleCreateBody {
 
 interface RewardRuleUpdateBody {
   reason?: string;
+  /** Echo of the loaded record only. A different product is refused, never silently ignored. */
+  productCode?: string;
   calculationBasis?: RewardCalculationBasis;
   flatRewardMinor?: string | number | null;
   percentageBps?: number | null;
@@ -149,6 +154,9 @@ export class RewardRuleRegistryController {
   ): Promise<GovernedChangeRequestView> {
     this.requireWorkforce(req);
     await this.requireFunction(req, 'reward_rule.create');
+    // Fail a bad product at the maker phase, not after a controller has approved it: an unknown or
+    // inactive product can never match a live flow, so no approval should ever exist for one.
+    await this.service.assertProductSelectable(this.buildCreateCommand(body).productCode);
     return this.governance.requestChange({
       principal: req.authorizationPrincipal!,
       action: 'REWARD_RULE_CREATE',
@@ -204,6 +212,15 @@ export class RewardRuleRegistryController {
   ): Promise<GovernedChangeRequestView> {
     this.requireWorkforce(req);
     await this.requireFunction(req, 'reward_rule.modify');
+    const requestedProduct =
+      typeof body.productCode === 'string' ? body.productCode.trim().toUpperCase() : undefined;
+    if (requestedProduct) {
+      const current = await this.service.getRule(id);
+      if (requestedProduct !== current.productCode)
+        throw new BadRequestException(
+          'A reward rule cannot move to another product — the product is part of the rule identity. Create a new rule for the other product.',
+        );
+    }
     return this.governance.requestChange({
       principal: req.authorizationPrincipal!,
       action: 'REWARD_RULE_MODIFY',
@@ -303,7 +320,7 @@ export class RewardRuleRegistryController {
     ) {
       throw new BadRequestException('version is required for updates (optimistic concurrency)');
     }
-    return {
+    const command: RewardRuleUpdateInput = {
       calculationBasis: body.calculationBasis,
       flatRewardMinor: body.flatRewardMinor,
       percentageBps: body.percentageBps,
@@ -315,6 +332,11 @@ export class RewardRuleRegistryController {
       isActive: body.isActive,
       version: body.version,
     };
+    // Only when the client echoed a product: an absent field must not change the request
+    // fingerprint of a modify authored before this field existed.
+    if (body.productCode !== undefined && body.productCode !== null)
+      command.productCode = body.productCode;
+    return command;
   }
 
   private buildUpdatePayload(body: RewardRuleUpdateBody) {

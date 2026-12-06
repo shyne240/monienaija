@@ -2,30 +2,30 @@
   "result": "PASS",
   "task": "Arena 3 / B11 — Wallet to Bank investigation workflow",
   "testedSha": "0f7cce698faa285cdf6890194e9e5ea15f31e6a5",
-  "executedAt": "2026-12-02T09:41:58.793Z",
+  "executedAt": "2026-12-05T20:10:28.852Z",
   "workingTree": {
-    "commit": "0f7cce698faa285cdf6890194e9e5ea15f31e6a5",
-    "clean": false
+    "commit": "e032770f46b3e1bdc56422b34ef281a8914e16a0",
+    "clean": true
   },
-  "browser": true,
-  "realWorkforceSignIn": true,
+  "browser": false,
+  "realWorkforceSignIn": false,
   "liveProviderExecution": "disabled — BANKING_ENABLED=false and no provider transport injected",
   "fixtureSetup": {
     "note": "Runs before any browser opens; reported separately from operator actions.",
-    "agent": "281beb6e-652e-405b-abd2-b87d043dc720",
-    "operatorInstitution": "03927b31-f4b9-4588-a383-94841ad76370",
-    "foreignInstitution": "2bf7e079-ab02-4a81-b73f-eb97fb4101f6",
-    "commitment": "0459c3e2-43c8-4859-b6ba-9e6897b308bc",
-    "reference": "0459c3e2-43c8-4859-b6ba-9e6897b308bc",
+    "agent": "60b2f0e7-bd1a-4953-95d2-e62d82907150",
+    "operatorInstitution": "df699935-3d39-49bf-8ee8-00697206fc92",
+    "foreignInstitution": "0199c3c4-89f9-4626-b90d-7998920180bd",
+    "commitment": "c1befd02-3615-4a74-8363-7f25918dfa39",
+    "reference": "c1befd02-3615-4a74-8363-7f25918dfa39",
     "state": "RESERVED",
     "withdrawalStatus": "PENDING",
-    "foreignCommitment": "19a3218c-e0a9-40ea-931b-1221178ef994"
+    "foreignCommitment": "e2e93376-d29b-430f-82e5-698260c6020c"
   },
   "pendingState": {
     "commitmentState": "RESERVED",
     "withdrawalStatus": "PENDING",
     "withdrawalJournal": null,
-    "reservationJournal": "35064a6b-eb21-45cf-bd05-3e29a255a663",
+    "reservationJournal": "1e07a511-594e-4b4a-aee3-3172c1ca8ad5",
     "resolutionJournal": null,
     "dispatchIntentRows": 0,
     "commissionSnapshots": 0,
@@ -38,24 +38,45 @@
     "currency": "NGN",
     "feeMinor": null,
     "journals": [
-      "35064a6b-eb21-45cf-bd05-3e29a255a663",
+      "1e07a511-594e-4b4a-aee3-3172c1ca8ad5",
       null
     ],
     "providerState": null,
     "operationsRoleWithoutAttributionView": 404,
     "attributionGate": "History exposes every row to a principal holding institution.attribution.view, and only institution-attributed rows otherwise. Because Wallet to Bank rows have institution_id NULL, they are visible only to platform-wide finance roles."
   },
+  "amountSubstantiation": {
+    "reservedWithoutFeeBinding": {
+      "commitment": "c1befd02-3615-4a74-8363-7f25918dfa39",
+      "feeMinor": null,
+      "totalDebitMinor": null,
+      "label": "Transfer amount",
+      "shownMinor": "250000",
+      "note": "No fee, tax or debit is recorded for this transfer, so the amount the customer was debited is not established. This is the transfer amount only."
+    },
+    "reservedWithPricedBinding": {
+      "commitment": "92cc2e0a-7512-43c4-8465-fb8a96314bf2",
+      "beneficiaryAmountMinor": "250000",
+      "serviceFeeMinor": "5000",
+      "taxMinor": "375",
+      "customerDebitMinor": "255375",
+      "label": "Total debited",
+      "shownMinor": "255375",
+      "chargesMinor": "5375"
+    },
+    "rule": "The headline is \"Total debited\" only when History publishes the binding's customer_debit_minor. Otherwise it is \"Transfer amount\", with a line stating that the debit is not established. An absent fee renders as \"Not recorded\"; a recorded zero renders as \"0\"; neither is treated as a debit."
+  },
   "returnLink": {
-    "journal": "35064a6b-eb21-45cf-bd05-3e29a255a663",
+    "journal": "1e07a511-594e-4b4a-aee3-3172c1ca8ad5",
     "source": {
       "type": "WALLET_TO_BANK",
-      "id": "0459c3e2-43c8-4859-b6ba-9e6897b308bc",
-      "reference": "0459c3e2-43c8-4859-b6ba-9e6897b308bc",
+      "id": "c1befd02-3615-4a74-8363-7f25918dfa39",
+      "reference": "c1befd02-3615-4a74-8363-7f25918dfa39",
       "status": "RESERVED",
       "linkedBy": "JOURNAL_ID",
       "navigable": true
     },
-    "historyHash": "#transaction-history/WALLET_TO_BANK/0459c3e2-43c8-4859-b6ba-9e6897b308bc",
+    "historyHash": "#transaction-history/WALLET_TO_BANK/c1befd02-3615-4a74-8363-7f25918dfa39",
     "note": "Both the reservation journal and the resolution journal resolve the same commitment; the resolution journal only exists once settlement writes it."
   },
   "defect": {
@@ -77,44 +98,27 @@
     "detailAfterWithdrawal": 404,
     "nonexistent": 404,
     "bodiesIdentical": true,
-    "foreignInstitution": "2bf7e079-ab02-4a81-b73f-eb97fb4101f6",
-    "foreignCommitment": "19a3218c-e0a9-40ea-931b-1221178ef994",
+    "foreignInstitution": "0199c3c4-89f9-4626-b90d-7998920180bd",
+    "foreignCommitment": "e2e93376-d29b-430f-82e5-698260c6020c",
     "note": "Wallet to Bank rows carry the reservation journal institution, which is null for every customer and agent wallet in this tree; the foreign case is therefore asserted at the History scope predicate rather than produced from an attributed wallet."
   },
   "browserChecks": [
-    "FINANCE_AUDITOR: Wallet to Bank found from the Transaction History menu by business reference; type \"Wallet to Bank\" and status RESERVED rendered",
-    "FINANCE_AUDITOR: detail opened with business reference, \"Wallet to Bank\", RESERVED and ₦2,500.00",
-    "FINANCE_AUDITOR: \"Open journal\" from the detail lands on the reservation journal, whose source row names the same Wallet to Bank reference and offers \"Open unified transaction detail\"",
-    "FINANCE_AUDITOR: the journal link returned to the same WALLET_TO_BANK record (same UUID and reference)",
-    "FINANCE_AUDITOR: reload of the saved URL restores the same record, status and amount",
-    "FINANCE_AUDITOR in an independent browser (own login, own session): same record, status, amount and journal",
-    "FINANCE_AUDITOR with institution.attribution.view withdrawn (fresh sign-in): the same Wallet to Bank is neither listed by reference nor openable by saved URL",
-    "Revoked grant: with transaction.view withdrawn and the operator signed in again, the Transfers destination disappears and the saved Wallet to Bank URL renders no record, no drawer and no reference"
+    "browser journey not requested (set B11_BROWSER=yes)"
   ],
-  "screenshots": [
-    "01-found-by-business-reference.png",
-    "02-detail-amount-status-and-journal.png",
-    "04-journal-links-back-to-transaction.png",
-    "05-returned-to-same-transaction.png",
-    "06-verified-after-reload.png",
-    "07-second-entitled-session.png",
-    "08-second-session-journal.png",
-    "09-attribution-withdrawn-not-found.png",
-    "10-attribution-withdrawn-detail-denied.png",
-    "11-revoked-menu-has-no-transfers.png",
-    "12-revoked-detail-not-rendered.png"
-  ],
+  "screenshots": [],
   "sourceSha256": {
     "src/admin/transaction-history.controller.ts": "df2a601a6843534e1668b85cc3fca43a90a3f14e67906afe708c105f86295acd",
     "src/finance-operations/finance-operations.service.ts": "0b43b2a19b76a79afb3d11585af830761a9cbed4a63cccf0413effa5f9836aa1",
     "src/finance-operations/finance-operations.types.ts": "84d409eaf0d3d09f9329ac7e196c57f1cca1833fa9cbc2e2ac8c849de47d6f09",
-    "apps/admin-web/src/screens/authenticated/TransactionHistoryScreen.tsx": "e210c0311a35583a2cb803aa494a22e1dfac46ebe3ddcae1e7e27e1d831c7802",
-    "apps/admin-web/src/screens/authenticated/LedgerOperationsScreen.tsx": "835cca9f385abc274ed9a3ab788bc115163153a7eb3541363cdf2207f7895476",
+    "apps/admin-web/src/screens/authenticated/TransactionHistoryScreen.tsx": "0ed395597b8476f0f8cc9ab0ad262fdcc7279a85ad8d25e6299ec43e5e383b07",
+    "apps/admin-web/src/screens/authenticated/LedgerOperationsScreen.tsx": "a1566204a8a988314bf22ca847d2321af4918a457474ecf7f07dc44a3d211ebb",
     "apps/admin-web/src/screens/authenticated/transaction-history-link.ts": "acc59d7c761b9fe89a26a9d37bdf08e7f212f9b52d3f7ebd85de70aee6b062fc",
-    "test/b11-wallet-to-bank-investigation.integration.spec.ts": "9e60e9badc5446c913bc6d4be47dc051c0a8730aa85c79842a3044c04c170ef3"
+    "apps/admin-web/src/screens/authenticated/wallet-to-bank-presentation.ts": "7400ff779419f3436261a89829ff0595902233ff62ce64569a7483746078cc1b",
+    "test/b11-wallet-to-bank-investigation.integration.spec.ts": "e678e644388455d20e598627bd80ec59027a1f9309695edec8913aeea0fc2e44"
   },
   "remainingCoverage": [
     "Wallet to Bank return link restored in this slice: financial_commitments branch in FinanceOperationsService.sourceFor() plus a WALLET_TO_BANK case in transaction-history-link.ts.",
+    "Amount labelling: \"Total debited\" is now used only where a fee binding publishes customer_debit_minor. A transfer with no binding is shown as \"Transfer amount\" with an explicit note that the debit is not established. The priced binding in this suite is fixture data written directly to banking_operation_fee_bindings under its own constraints, because no approved fee rule exists in this tree — it is not the output of a production pricing run.",
     "Posted / SETTLED Wallet to Bank in the browser: the state is unreachable from a deployed process (the exported status verifier is only bound to the Unavailable implementation). Covered here only over HTTP, through the lifecycle harness.",
     "Provider-confirmed outcome (provider reference / provider state) for Wallet to Bank.",
     "Wallet to Bank across the remaining transaction types and the operator export path. Exports are out of this slice."

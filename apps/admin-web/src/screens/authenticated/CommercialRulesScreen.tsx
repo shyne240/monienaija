@@ -41,6 +41,7 @@ import {
   type CommissionNames,
 } from './commission-operator-form';
 import { FeeClocks, FeeTerms, feeRef } from '../../components/FeeTerms';
+import { RewardTerms, RewardBoundary } from '../../components/RewardTerms';
 import { feeWallTimeToInstant } from '../../utils/fee-operator-time';
 import './operational-surfaces.css';
 import './commercial-catalogue.css';
@@ -810,6 +811,25 @@ const RegistrySection: React.FC<{
                 >
                   Open saved commission rule
                 </a>
+                <details>
+                  <summary>Stored rule fields</summary>
+                  <StructuredKeyValueList data={selected} />
+                </details>
+              </>
+            ) : authoringDomain === 'rewards' ? (
+              <>
+                <p>
+                  Saved reward rule · v{String(selected.version)}
+                  {typeof selected.productName === 'string' && selected.productName ? null : (
+                    <>
+                      {' '}
+                      · the stored product code is not in the catalogue any more, so it is shown
+                      exactly as recorded
+                    </>
+                  )}
+                </p>
+                <RewardTerms terms={selected} productName={selected.productName as string | null} />
+                <RewardBoundary />
                 <details>
                   <summary>Stored rule fields</summary>
                   <StructuredKeyValueList data={selected} />
