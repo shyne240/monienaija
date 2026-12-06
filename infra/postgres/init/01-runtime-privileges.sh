@@ -44,6 +44,35 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$DB" <<-SQL
 
   -- Revoke what the blanket grant above would otherwise imply, where it exists.
   REVOKE TRUNCATE ON ALL TABLES IN SCHEMA public FROM ${RUNTIME_USER};
+
+  -- Audit evidence is append-and-read only for the application identity (issue #81).
+  --
+  -- The immutability trigger exempts DELETE when the session sets
+  -- app.audit_retention_delete = 'on'. That variable is an ordinary, self-issuable GUC: it records
+  -- what the caller claims, it does not establish who may say it. So the exemption is only a
+  -- safety net under a privilege that must not exist in the first place, and a database privilege
+  -- cannot be closed from the application layer.
+  --
+  -- This runs before any migration creates audit_events, so on a genuine first initialisation the
+  -- REVOKE below matches nothing and is a no-op. That is expected, and it is why the durable fix is
+  -- the migration `RevokeRuntimeAuditEventDelete1785753601200`, which runs after the table exists and
+  -- revokes on that table specifically. This statement exists for the other provisioning path: a
+  -- data directory that already contains audit_events when this script runs (a restored volume, or a
+  -- re-provision) must not be left with the blanket grant intact.
+  --
+  -- Deliberately NOT an `ALTER DEFAULT PRIVILEGES ... REVOKE`: default privileges are schema-wide,
+  -- so that form would strip DELETE from every table a future migration creates — including the
+  -- finance and ledger tables that are expected to have it. Table-level, and only this table.
+  --
+  -- SELECT and INSERT stay: the application must keep writing evidence and reading it through
+  -- authorized endpoints. Removing either would break the product instead of securing it.
+  DO \$\$
+  BEGIN
+    IF to_regclass('public.audit_events') IS NOT NULL THEN
+      REVOKE DELETE, TRUNCATE ON TABLE public.audit_events FROM ${RUNTIME_USER};
+    END IF;
+  END
+  \$\$;
 SQL
 
 # The protected authority boundary is a separate identity. If that schema exists at init time (it is

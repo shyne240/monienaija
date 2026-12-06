@@ -87,8 +87,8 @@ describe('Stage 10 — recovery migration 0402 and historical upgrade (real Post
       expect(positions).toEqual([...positions].sort((left, right) => left - right));
       // The platform-funds migration is appended after the customer-class migration by PR #33.
       expect(rows.at(-1)).toEqual({
-        timestamp: '1785753601100',
-        name: 'RewardRuleProposalLinks1785753601100',
+        timestamp: '1785753601200',
+        name: 'RevokeRuntimeAuditEventDelete1785753601200',
       });
     });
 
@@ -206,14 +206,15 @@ describe('Stage 10 — recovery migration 0402 and historical upgrade (real Post
         const executed = await db.runMigrations({ transaction: 'all' });
         const applied = executed.map((migration) => String(migration.name));
         expect(applied).toContain('CreateCustomerCredentialRecoveryChallenges1785753600402');
-        expect(applied.at(-8)).toBe('CreatePlatformFundsBankComparisons1785753600813');
-        expect(applied.at(-7)).toBe('SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814');
-        expect(applied.at(-6)).toBe('BankToWalletMonnifyJourney1785753600900');
-        expect(applied.at(-5)).toBe('BankToWalletReturnRefunds1785753600901');
-        expect(applied.at(-4)).toBe('SettlementReportReconciliation1785753600910');
-        expect(applied.at(-3)).toBe('BankingCredentialProfiles1785753600920');
-        expect(applied.at(-2)).toBe('KycAddressEvidenceAndLifetime1785753601000');
-        expect(applied.at(-1)).toBe('RewardRuleProposalLinks1785753601100');
+        expect(applied.at(-9)).toBe('CreatePlatformFundsBankComparisons1785753600813');
+        expect(applied.at(-8)).toBe('SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814');
+        expect(applied.at(-7)).toBe('BankToWalletMonnifyJourney1785753600900');
+        expect(applied.at(-6)).toBe('BankToWalletReturnRefunds1785753600901');
+        expect(applied.at(-5)).toBe('SettlementReportReconciliation1785753600910');
+        expect(applied.at(-4)).toBe('BankingCredentialProfiles1785753600920');
+        expect(applied.at(-3)).toBe('KycAddressEvidenceAndLifetime1785753601000');
+        expect(applied.at(-2)).toBe('RewardRuleProposalLinks1785753601100');
+        expect(applied.at(-1)).toBe('RevokeRuntimeAuditEventDelete1785753601200');
         expect(
           applied.indexOf('CreateCustomerCredentialRecoveryChallenges1785753600402'),
         ).toBeLessThan(applied.indexOf('InstitutionGovernanceExecutionIntegrity1785753600500'));
@@ -395,7 +396,7 @@ describe('Stage 10 — recovery migration 0402 and historical upgrade (real Post
       expect(result.migrations.missing).toEqual([]);
       expect(result.migrations.unexpected).toEqual([]);
       // Tracks the readiness service's expected parity head.
-      expect(result.migrations.latestTimestamp).toBe('1785753601100');
+      expect(result.migrations.latestTimestamp).toBe('1785753601200');
       expect(result.status).toBe('error');
       expect(result.reason).toBe('financial_dependencies_not_ready');
     }, 120_000);
