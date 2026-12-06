@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { CommercialAuthoringDrawer } from '../src/screens/authenticated/CommercialAuthoringDrawer';
 import { CommercialPreviewPanel } from '../src/screens/authenticated/CommercialPreviewPanel';
@@ -81,6 +81,12 @@ function preview(overrides: Record<string, unknown> = {}) {
       rules: [],
       evaluatedDimensions: [],
       tierEnforcementInactive: true,
+      decision: {
+        outcome: 'MISSING_RULE',
+        code: 'LIMIT_PROFILE_MISSING',
+        requirementActive: true,
+        note: 'The governing profiles hold no rule for this product, direction and currency.',
+      },
     },
     fee: {
       status: 'AMBIGUOUS',
@@ -147,6 +153,132 @@ describe('effective-configuration preview panel', () => {
     expect(screen.getAllByText('NOT_APPLICABLE').length).toBeGreaterThan(0);
     // The conflicting rules are listed; the panel does not pick a winner.
     expect(screen.getByText('fee-a, fee-b')).toBeTruthy();
+  });
+
+  // Arena 12 — the panel must explain the ADMISSION decision, not just list rules.
+  function renderDecision(decision: Record<string, unknown>) {
+    session(['limit.view']);
+    const base = preview();
+    (ApiClient.get as jest.Mock).mockResolvedValue({
+      ...base,
+      limits: { ...base.limits, status: 'RESOLVED', decision },
+    });
+    render(<CommercialPreviewPanel />);
+    fireEvent.click(screen.getByRole('button', { name: /evaluate configuration/i }));
+  }
+
+  test('renders a would-refuse decision with the engine code, limit and observed total', async () => {
+    renderDecision({
+      outcome: 'WOULD_REFUSE',
+      code: 'LIMIT_MAX_AMOUNT_EXCEEDED',
+      dimension: 'MAX_AMOUNT_PER_TX',
+      limitMinor: '100000',
+      limitCount: null,
+      observedMinor: '250000',
+      observedCount: null,
+      note: 'Amount 250000 exceeds 100000. The operation would be refused (LIMIT_MAX_AMOUNT_EXCEEDED).',
+    });
+
+    expect(await screen.findByText('Would be refused')).toBeTruthy();
+    expect(screen.getByText('LIMIT_MAX_AMOUNT_EXCEEDED')).toBeTruthy();
+    expect(screen.getByText('MAX_AMOUNT_PER_TX')).toBeTruthy();
+    expect(screen.getByText('100000 minor')).toBeTruthy();
+    expect(screen.getByText(/250000 minor \(used \+ reserved \+ this payment\)/)).toBeTruthy();
+  });
+
+  test('renders a within-limit decision as an admission, naming the dimensions checked', async () => {
+    renderDecision({
+      outcome: 'WITHIN_LIMIT',
+      evaluatedDimensions: ['DAILY_AMOUNT'],
+      note: 'A payment of 250000 NGN is within every applicable limit for this product and direction.',
+    });
+
+    expect(await screen.findByText('Would be admitted')).toBeTruthy();
+    expect(screen.getByText('DAILY_AMOUNT')).toBeTruthy();
+  });
+
+  test('with the requirement active, distinguishes no-profile from no-applicable-rule, and never shows either as a pass', async () => {
+    renderDecision({
+      outcome: 'MISSING_PROFILE',
+      code: 'LIMIT_PROFILE_MISSING',
+      requirementActive: true,
+      note: 'No limit profile governs this operation.',
+    });
+    expect(await screen.findByText('Refused: no limit profile')).toBeTruthy();
+    expect(screen.getByText('LIMIT_PROFILE_MISSING')).toBeTruthy();
+    expect(screen.queryByText('Would be admitted')).toBeNull();
+    cleanup();
+
+    renderDecision({
+      outcome: 'MISSING_RULE',
+      code: 'LIMIT_PROFILE_MISSING',
+      requirementActive: true,
+      note: 'The governing profiles hold no rule for this product, direction and currency.',
+    });
+    expect(await screen.findByText('Refused: no applicable limit rule')).toBeTruthy();
+    expect(screen.queryByText('Refused: no limit profile')).toBeNull();
+  });
+
+  test('with the requirement off, a missing profile or rule is explained as not triggering it, with no refusal reason', async () => {
+    renderDecision({
+      outcome: 'MISSING_PROFILE',
+      code: null,
+      requirementActive: false,
+      note: 'No limit profile governs this operation. The configuration requirement for customer-initiated outbound payments is OFF (CUSTOMER_OUTBOUND_LIMITS_REQUIRED=false), so a missing profile does not trigger it and such a payment is not refused for missing configuration.',
+    });
+    expect(await screen.findByText('No limit profile: requirement off')).toBeTruthy();
+    expect(screen.getByText(/a missing profile does not trigger it/)).toBeTruthy();
+    expect(screen.queryByText('Refused: no limit profile')).toBeNull();
+    expect(screen.queryByText('LIMIT_PROFILE_MISSING')).toBeNull();
+    expect(screen.queryByText('Would be admitted')).toBeNull();
+    cleanup();
+
+    renderDecision({
+      outcome: 'MISSING_RULE',
+      code: null,
+      requirementActive: false,
+      note: 'The governing profiles hold no rule for this product, direction and currency. The configuration requirement for customer-initiated outbound payments is OFF (CUSTOMER_OUTBOUND_LIMITS_REQUIRED=false), so a missing rule does not trigger it and such a payment is not refused for missing configuration.',
+    });
+    expect(await screen.findByText('No applicable limit rule: requirement off')).toBeTruthy();
+    expect(screen.getByText(/a missing rule does not trigger it/)).toBeTruthy();
+    expect(screen.queryByText('Refused: no applicable limit rule')).toBeNull();
+    expect(screen.queryByText('LIMIT_PROFILE_MISSING')).toBeNull();
+  });
+
+  test('guards a RESTRICTED limits section before reading the decision', async () => {
+    session(['limit.view']);
+    const base = preview();
+    (ApiClient.get as jest.Mock).mockResolvedValue({
+      ...base,
+      limits: {
+        status: 'RESTRICTED',
+        requiredFunction: 'limit.view',
+        note: 'This section was not evaluated: reading effective limits configuration requires the limit.view function, which this session does not hold. Nothing about this configuration was disclosed.',
+      },
+    });
+    render(<CommercialPreviewPanel />);
+    fireEvent.click(screen.getByRole('button', { name: /evaluate configuration/i }));
+
+    expect(await screen.findByText('RESTRICTED')).toBeTruthy();
+    expect(screen.getByText(/was not evaluated for this session/)).toBeTruthy();
+    // No field of the withheld body was read: no decision heading, no profile rows, no rule table.
+    expect(screen.queryByText('Admission decision for this amount')).toBeNull();
+    expect(screen.queryByText('Assignment profile')).toBeNull();
+    expect(screen.queryByText('Governing profiles')).toBeNull();
+  });
+
+  test('renders an unevaluated decision as not evaluated rather than as a pass', async () => {
+    renderDecision({
+      outcome: 'NOT_EVALUATED',
+      code: null,
+      note: 'No amount was supplied, so no admission decision could be simulated.',
+    });
+
+    expect(await screen.findByText('Not evaluated')).toBeTruthy();
+    expect(
+      screen.getByText(/No amount was supplied, so no admission decision could be simulated/),
+    ).toBeTruthy();
+    expect(screen.queryByText('Would be admitted')).toBeNull();
   });
 
   test('states the advisory boundary and that nothing was written', async () => {

@@ -17,6 +17,22 @@ import {
   type StatementDestination,
   type WorkspaceOverviewResponse,
 } from '../../services/settlement-reconciliation-api';
+import {
+  compareCoverageToRequested,
+  formatCoveragePeriod,
+  formatPeriodInstant,
+} from '../../services/settlement-reconciliation/coverage-period';
+import {
+  institutionFallbackHint,
+  institutionLabel,
+  institutionOptionLabel,
+} from '../../services/settlement-reconciliation/institution-label';
+import {
+  DEFAULT_ROW_WINDOW,
+  describeRowWindow,
+  describeServerCap,
+  pageRows,
+} from '../../services/settlement-reconciliation/row-window';
 
 interface Props {
   initialInstitutionId?: string;
@@ -74,8 +90,10 @@ function fmtUtc(iso: string | null | undefined): string {
   return m ? `${m[1]} ${m[2]} UTC` : iso;
 }
 
-function statusBadgeClass(status: string): string {
-  const s = status.toUpperCase();
+function statusBadgeClass(status: string | null | undefined): string {
+  // A missing status must render a neutral badge, never throw: this runs inside a table map, so an
+  // exception here blanks the whole panel. An incomplete payload should degrade one cell only.
+  const s = (status ?? '').toUpperCase();
   if (s === 'MATCHED' || s === 'RECONCILED' || s === 'APPROVED' || s === 'VERIFIED_OFFICIAL_API_JSON') {
     return 'mn-sr__badge mn-sr__badge--ok';
   }
@@ -124,10 +142,23 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
   const [importsList, setImportsList] = useState<SettlementImportSummary[]>([]);
   const [selectedImport, setSelectedImport] = useState<SettlementImportDetail | null>(null);
 
+  // Row windows. Each long table keeps its own offset so moving between them never resets another,
+  // and every table can page past the first `DEFAULT_ROW_WINDOW` rows. `rowLimit` is shared because
+  // "how many rows do I want to see at once" is a reading preference, not a per-table decision.
+  const [rowLimit, setRowLimit] = useState<number>(DEFAULT_ROW_WINDOW);
+  const [previewRowOffset, setPreviewRowOffset] = useState(0);
+  const [rejectedRowOffset, setRejectedRowOffset] = useState(0);
+  const [importRowOffset, setImportRowOffset] = useState(0);
+
   // Workflow 2: Transaction matches
   const [txStatusFilter, setTxStatusFilter] = useState<string>('');
   const [txSearch, setTxSearch] = useState('');
   const [txItems, setTxItems] = useState<SettlementTransactionMatchItem[]>([]);
+  // What the match read returned versus what it holds, so a capped list is never presented as whole.
+  const [txReadCap, setTxReadCap] = useState<{ total: number; limit: number; truncated: boolean } | null>(
+    null,
+  );
+  const [txRowOffset, setTxRowOffset] = useState(0);
   const [selectedTx, setSelectedTx] = useState<SettlementTransactionMatchItem | null>(null);
   const [txDecision, setTxDecision] = useState('CONFIRM_TIMING_DIFFERENCE');
   const [txCandidateId, setTxCandidateId] = useState('');
@@ -194,6 +225,12 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
           search: txSearch.trim() || undefined,
         });
         setTxItems(list.items);
+        setTxRowOffset(0);
+        setTxReadCap(
+          typeof list.total === 'number' && list.total > list.items.length
+            ? { total: list.total, limit: list.limit ?? list.items.length, truncated: true }
+            : null,
+        );
       } else if (subTab === 'settlements') {
         const list = await SettlementReconciliationApi.listSettlementBatches({
           institutionId: effectiveInst,
@@ -299,6 +336,34 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
     overview?.capabilities.canReview && overview?.capabilities.mfaVerified,
   );
 
+  // The institution currently in scope, resolved to a readable name. Only institutions the server
+  // already returned for this principal are considered, so this cannot surface a scope the caller is
+  // not authorized to see.
+  const selectedInstitution = (overview?.selectableInstitutions ?? []).find(
+    (inst) => inst.id === institutionId,
+  );
+  const selectedInstitutionLabel = selectedInstitution
+    ? institutionLabel(selectedInstitution)
+    : null;
+  const selectedInstitutionFallbackHint = selectedInstitutionLabel
+    ? institutionFallbackHint(selectedInstitutionLabel)
+    : null;
+
+  // Row windows over data already held in memory. Nothing here re-reads or re-derives the payload.
+  const previewRowsPage = pageRows(previewResult?.sampleValidRows ?? [], {
+    offset: previewRowOffset,
+    limit: rowLimit,
+  });
+  const rejectedRowsPage = pageRows(previewResult?.rejectedRows ?? [], {
+    offset: rejectedRowOffset,
+    limit: rowLimit,
+  });
+  const importRowsPage = pageRows(selectedImport?.rows ?? [], {
+    offset: importRowOffset,
+    limit: rowLimit,
+  });
+  const matchRowsPage = pageRows(txItems, { offset: txRowOffset, limit: rowLimit });
+
   const renderJournalLinks = (ids: string[]) => {
     if (!ids.length) return <span>None recorded</span>;
     return (
@@ -320,6 +385,65 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
             </code>
           ),
         )}
+      </div>
+    );
+  };
+
+  /**
+   * Shared row-window control. Always states the window, so a truncated list is never silent, and
+   * lets staff raise the page size or step through every row the payload actually contains.
+   */
+  const renderRowWindowControl = (
+    page: { firstVisible: number; lastVisible: number; total: number; hasPrev: boolean; hasNext: boolean; offset: number },
+    setOffset: (next: number) => void,
+    testId: string,
+  ) => {
+    if (page.total === 0) return null;
+    return (
+      <div className="mn-sr__row-window" data-testid={testId}>
+        <span className="mn-sr__row-window-count" data-testid={`${testId}-count`}>
+          {describeRowWindow(page)}
+        </span>
+        <div className="mn-sr__row-window-actions">
+          <label className="mn-sr__row-window-size" htmlFor={`${testId}-size`}>
+            Rows at a time
+          </label>
+          <select
+            id={`${testId}-size`}
+            className="mn-sr__select"
+            data-testid={`${testId}-size`}
+            value={rowLimit}
+            onChange={(e) => {
+              setRowLimit(Number(e.target.value));
+              // Keep the first currently visible row visible after the window resizes.
+              setOffset(Math.floor(page.offset / Number(e.target.value)) * Number(e.target.value));
+            }}
+          >
+            {[12, 25, 50, 100].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="mn-sr__btn mn-sr__btn--secondary"
+            data-testid={`${testId}-prev`}
+            disabled={!page.hasPrev}
+            onClick={() => setOffset(Math.max(0, page.offset - rowLimit))}
+          >
+            Previous
+          </button>
+          <button
+            type="button"
+            className="mn-sr__btn mn-sr__btn--secondary"
+            data-testid={`${testId}-next`}
+            disabled={!page.hasNext}
+            onClick={() => setOffset(page.offset + rowLimit)}
+          >
+            Next
+          </button>
+        </div>
       </div>
     );
   };
@@ -349,7 +473,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
       </div>
 
       {/* Scope Bar */}
-      <div className="mn-sr__toolbar">
+      <div className="mn-sr__toolbar" data-testid="sr-scope-bar">
         <div className="mn-sr__toolbar-group">
           <label htmlFor="mn-sr-institution-select" style={{ fontSize: 13, fontWeight: 600 }}>
             Reconciliation Scope:
@@ -373,8 +497,13 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
               <option value="">Select Assigned Institution</option>
             )}
             {(overview?.selectableInstitutions ?? []).map((inst) => (
-              <option key={inst.id} value={inst.id}>
-                {inst.code} — {inst.displayName}
+              <option
+                key={inst.id}
+                value={inst.id}
+                data-testid={`sr-institution-option-${inst.id}`}
+                title={institutionOptionLabel(inst)}
+              >
+                {institutionOptionLabel(inst)}
               </option>
             ))}
           </select>
@@ -387,6 +516,25 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
             {loadingOverview ? 'Refreshing…' : 'Refresh'}
           </button>
         </div>
+
+        {/* Confirm which institution is in scope, in words, and explain any fallback label. */}
+        {selectedInstitutionLabel ? (
+          <div className="mn-sr__scope-summary" data-testid="sr-selected-institution">
+            <strong>Reconciling:</strong> {selectedInstitutionLabel.label}
+            {selectedInstitutionLabel.code && selectedInstitutionLabel.source !== 'CODE' ? (
+              <>
+                {' '}
+                · Code <code>{selectedInstitutionLabel.code}</code>
+              </>
+            ) : null}
+            {selectedInstitutionFallbackHint ? (
+              <span className="mn-sr__scope-summary-hint" data-testid="sr-institution-fallback-hint">
+                {' '}
+                {selectedInstitutionFallbackHint}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
 
         <WorkspaceFilterTabs
           label="Settlement reconciliation workflows"
@@ -664,6 +812,70 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                   </div>
                 ) : null}
 
+                {/* Report coverage vs. the window staff asked for — kept side by side so a mismatch
+                    is visible instead of implied. Coverage comes from the report; the window is the
+                    request. A report that states no period says so. */}
+                {(() => {
+                  const coverage = previewResult.reportCoverage ?? {
+                    status: 'UNAVAILABLE' as const,
+                    start: null,
+                    end: null,
+                    observedRowCount: 0,
+                    reason:
+                      'This response carries no coverage information, so the report’s period is unknown.',
+                  };
+                  const requestedLabel =
+                    periodStart || periodEnd
+                      ? `${periodStart ? formatPeriodInstant(new Date(periodStart).toISOString()) : 'open'} → ${
+                          periodEnd ? formatPeriodInstant(new Date(periodEnd).toISOString()) : 'open'
+                        }`
+                      : 'None requested';
+                  return (
+                    <div className="mn-sr__coverage" data-testid="sr-report-coverage">
+                      <table className="mn-sr__table">
+                        <tbody>
+                          <tr>
+                            <th>Report covers</th>
+                            <td data-testid="sr-report-coverage-value">
+                              {coverage.status === 'UNAVAILABLE' ? (
+                                <span className="mn-sr__badge mn-sr__badge--warn">
+                                  No period stated by the report
+                                </span>
+                              ) : (
+                                <strong>{formatCoveragePeriod(coverage)}</strong>
+                              )}
+                            </td>
+                            <th>Requested window</th>
+                            <td>
+                              <span data-testid="sr-requested-window">{requestedLabel}</span>
+                            </td>
+                          </tr>
+                          <tr>
+                            <th>Coverage source</th>
+                            <td colSpan={3} data-testid="sr-report-coverage-basis">
+                              {coverage.status === 'UNAVAILABLE'
+                                ? coverage.reason
+                                : `Derived from ${coverage.observedRowCount} dated row${
+                                    coverage.observedRowCount === 1 ? '' : 's'
+                                  } in this report.`}
+                            </td>
+                          </tr>
+                          <tr>
+                            <th>Comparison</th>
+                            <td colSpan={3} data-testid="sr-coverage-comparison">
+                              {compareCoverageToRequested(
+                                coverage,
+                                periodStart ? new Date(periodStart).toISOString() : null,
+                                periodEnd ? new Date(periodEnd).toISOString() : null,
+                              )}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })()}
+
                 <div className="mn-sr__table-wrap">
                   <table className="mn-sr__table">
                     <tbody>
@@ -714,11 +926,35 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                 </div>
 
                 {previewResult.sampleValidRows.length > 0 ? (
-                  <div style={{ marginTop: 10 }}>
+                  <div style={{ marginTop: 10 }} data-testid="sr-preview-valid-section">
                     <strong>
                       Preview Row Evaluation — Merchant Settlement vs Customer Wallet Credit (
                       {previewResult.sampleValidRows.length})
                     </strong>
+                    {previewResult.previewLimits &&
+                    previewResult.previewLimits.sampleValidRowsEvaluated >
+                      previewResult.previewLimits.sampleValidRowsReturned ? (
+                      <div
+                        className="mn-sr__banner mn-sr__banner--warn"
+                        data-testid="sr-preview-sample-cap"
+                        style={{ marginBottom: 8 }}
+                      >
+                        <strong>Preview sample limit</strong>
+                        <span>
+                          This endpoint returns at most{' '}
+                          {previewResult.previewLimits.sampleValidRowsCap} evaluated rows as a sample.
+                          All {previewResult.previewLimits.sampleValidRowsEvaluated} accepted rows were
+                          evaluated and are included in the totals above, but only{' '}
+                          {previewResult.previewLimits.sampleValidRowsReturned} can be listed here.
+                          Confirm the import to inspect the full row set (up to 500 rows per read).
+                        </span>
+                      </div>
+                    ) : null}
+                    {renderRowWindowControl(
+                      previewRowsPage,
+                      setPreviewRowOffset,
+                      'sr-preview-row-window',
+                    )}
                     <div className="mn-sr__table-wrap">
                       <table className="mn-sr__table" data-testid="sr-preview-rows-table">
                         <thead>
@@ -732,7 +968,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                           </tr>
                         </thead>
                         <tbody>
-                          {previewResult.sampleValidRows.map((pr) => (
+                          {previewRowsPage.rows.map((pr) => (
                             <tr key={`prev-${pr.rowNumber}`}>
                               <td>{pr.rowNumber}</td>
                               <td className="mn-sr__mono">
@@ -778,10 +1014,36 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                 ) : null}
 
                 {previewResult.rejectedRows.length > 0 ? (
-                  <div style={{ marginTop: 10 }}>
-                    <strong>Rejected / Duplicate Rows ({previewResult.rejectedRows.length})</strong>
+                  <div style={{ marginTop: 10 }} data-testid="sr-preview-rejected-section">
+                    <strong>
+                      Rejected / Duplicate Rows ({previewResult.rejectedRows.length})
+                    </strong>
+                    {previewResult.previewLimits &&
+                    previewResult.previewLimits.rejectedRowsTotal >
+                      previewResult.previewLimits.rejectedRowsReturned ? (
+                      <div
+                        className="mn-sr__banner mn-sr__banner--warn"
+                        data-testid="sr-rejected-cap"
+                        style={{ marginBottom: 8 }}
+                      >
+                        <strong>Rejected-row limit</strong>
+                        <span>
+                          This endpoint returns at most{' '}
+                          {previewResult.previewLimits.rejectedRowsCap} rejected rows.{' '}
+                          {previewResult.previewLimits.rejectedRowsTotal} were rejected in this file,
+                          so {previewResult.previewLimits.rejectedRowsReturned} are listed here. The
+                          remainder is retained with the imported file and can be read from the
+                          import detail (up to 500 rows per read).
+                        </span>
+                      </div>
+                    ) : null}
+                    {renderRowWindowControl(
+                      rejectedRowsPage,
+                      setRejectedRowOffset,
+                      'sr-rejected-row-window',
+                    )}
                     <div className="mn-sr__table-wrap">
-                      <table className="mn-sr__table">
+                      <table className="mn-sr__table" data-testid="sr-rejected-rows-table">
                         <thead>
                           <tr>
                             <th>Row #</th>
@@ -790,7 +1052,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                           </tr>
                         </thead>
                         <tbody>
-                          {previewResult.rejectedRows.map((rej) => (
+                          {rejectedRowsPage.rows.map((rej) => (
                             <tr key={`${rej.rowNumber}-${rej.reasonCode}`}>
                               <td>{rej.rowNumber}</td>
                               <td>
@@ -885,8 +1147,53 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                     </>
                   ) : null}
                 </div>
+
+                {/* The stored window this import was filed against. This is the request, recorded at
+                    import time — distinct from whatever period the file itself states. */}
+                <div
+                  style={{ fontSize: 12, color: '#475569', marginBottom: 8 }}
+                  data-testid="sr-import-requested-window"
+                >
+                  <strong>Recorded window:</strong>{' '}
+                  {selectedImport.periodStart || selectedImport.periodEnd ? (
+                    <>
+                      {selectedImport.periodStart
+                        ? formatPeriodInstant(selectedImport.periodStart)
+                        : 'open'}{' '}
+                      →{' '}
+                      {selectedImport.periodEnd ? formatPeriodInstant(selectedImport.periodEnd) : 'open'}
+                    </>
+                  ) : (
+                    <em>No window was recorded for this import.</em>
+                  )}
+                  <span style={{ marginLeft: 8, color: '#94a3b8' }}>
+                    (the window requested at import — not the report’s own coverage)
+                  </span>
+                </div>
+
+                {/* `validRows` is the count recorded at import; `rows` is what this read returned.
+                    When they differ, the read hit its server-side ceiling and no amount of paging
+                    can reach the rest — say so instead of implying another page exists. */}
+                {describeServerCap(selectedImport.validRows, selectedImport.rows.length) ? (
+                  <div
+                    className="mn-sr__banner mn-sr__banner--warn"
+                    data-testid="sr-import-rows-cap"
+                    style={{ marginBottom: 8 }}
+                  >
+                    <strong>Import row limit</strong>
+                    <span>
+                      {describeServerCap(selectedImport.validRows, selectedImport.rows.length)}
+                    </span>
+                  </div>
+                ) : null}
+
+                {renderRowWindowControl(
+                  importRowsPage,
+                  setImportRowOffset,
+                  'sr-import-row-window',
+                )}
                 <div className="mn-sr__table-wrap">
-                  <table className="mn-sr__table">
+                  <table className="mn-sr__table" data-testid="sr-import-rows-table">
                     <thead>
                       <tr>
                         <th>#</th>
@@ -899,7 +1206,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                       </tr>
                     </thead>
                     <tbody>
-                      {selectedImport.rows.slice(0, 20).map((r) => (
+                      {importRowsPage.rows.map((r) => (
                         <tr key={r.id}>
                           <td>{r.rowNumber}</td>
                           <td className="mn-sr__mono">
@@ -961,6 +1268,22 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
               </div>
             </div>
 
+            {txReadCap ? (
+              <div
+                className="mn-sr__banner mn-sr__banner--warn"
+                data-testid="sr-tx-read-cap"
+                style={{ marginBottom: 8 }}
+              >
+                <strong>Match read limit</strong>
+                <span>
+                  This read returns at most {txReadCap.limit} matches. {txReadCap.total} match this
+                  filter, so {txItems.length} are listed here and{' '}
+                  {txReadCap.total - txItems.length} cannot be shown. Narrow the status filter or
+                  search to reach the rest.
+                </span>
+              </div>
+            ) : null}
+            {renderRowWindowControl(matchRowsPage, setTxRowOffset, 'sr-tx-row-window')}
             {txItems.length === 0 ? (
               <p style={{ fontSize: 13, color: '#64748b' }}>
                 No transaction match records match the current filter.
@@ -980,7 +1303,7 @@ export const SettlementReportReconciliationPanel: React.FC<Props> = ({
                     </tr>
                   </thead>
                   <tbody>
-                    {txItems.map((m) => (
+                    {matchRowsPage.rows.map((m) => (
                       <tr key={m.id}>
                         <td>
                           <div className="mn-sr__mono">
