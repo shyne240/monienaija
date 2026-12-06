@@ -59,16 +59,18 @@ export function RewardTerms({
     // Three different facts, three different sentences: the catalogue has no such code, the code
     // exists but cannot run today, or (the normal case) the product is fine. Never claim a product
     // left the catalogue when it is still listed — an inactive product is still in the catalogue.
-    const note = product.legacy ? (
-      <>not in the product catalogue — shown as recorded</>
-    ) : productState === 'INACTIVE' ? (
-      <>inactive in the catalogue — a reward rule for it cannot be submitted</>
-    ) : null;
+    const note = product.legacy
+      ? 'Not in the product catalogue — shown as recorded.'
+      : productState === 'INACTIVE'
+        ? 'Inactive in the catalogue — a reward rule cannot be submitted for it.'
+        : null;
     rows.push([
       'Product',
       note ? (
         <>
-          {product.label} <small>({note})</small>
+          {product.label}
+          <br />
+          <small>{note}</small>
         </>
       ) : (
         product.label
