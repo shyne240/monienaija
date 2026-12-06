@@ -677,6 +677,9 @@ async function main() {
       /commercial configuration is complete/i.test(b.screen.recoveryComplete || ''),
       `the card must state the configuration is complete, got "${b.screen.recoveryComplete}"`,
     );
+    // Captured BEFORE the click: once the row is cleared the "complete" paragraph unmounts, so
+    // reading it afterwards would quote null instead of what the operator actually saw.
+    const completeBeforeB = b.screen.recoveryComplete;
     await b.page.fill(
       '[data-testid="c360-config-recovery-reason"]',
       'Fee rules restored for both products',
@@ -730,7 +733,7 @@ async function main() {
     await assertAnchor(b.page, '[data-testid="c360-operating-decision"]');
     record(
       'B — COMPLETE CONFIGURATION: an authorized operator ran the recheck from Customer 360 and cleared only that restriction',
-      `Restored the fee rules, then opened ${TARGET_REFERENCE} in a FRESH session signed in as a CUSTOMER_SERVICE operator holding customer.manage_classes (not customer.activate). The card read "${b.screen.recoveryComplete}" and offered the recheck. The operator entered a reason and ran it; the card reported "${outcomeB}" and now shows "${stateAfterB}". The restriction row is is_active=false at version ${configB.version} (was ${configRowA?.version}), so exactly one clear was recorded. Staff activation is still "${b.screen.staffActivation}" and the readiness card still reads "${b.screen.readinessHeadline}" — the clear changed a restriction, not an activation.`,
+      `Restored the fee rules, then opened ${TARGET_REFERENCE} in a FRESH session signed in as a CUSTOMER_SERVICE operator holding customer.manage_classes (not customer.activate). The card said "${completeBeforeB}" and offered the recheck. The operator entered a reason and ran it; the card reported "${outcomeB}" and now shows "${stateAfterB}". The restriction row is is_active=false at version ${configB.version} (was ${configRowA?.version}), so exactly one clear was recorded. Staff activation is still "${b.screen.staffActivation}" and the readiness card still reads "${b.screen.readinessHeadline}" — the clear changed a restriction, not an activation.`,
       {
         screen: b.screen,
         statusBefore: statusB.body,
@@ -851,6 +854,8 @@ async function main() {
       /clears only the CONFIGURATION_REVIEW restriction/i.test(d.screen.recoveryOther || ''),
       `the card must scope the recheck to one restriction, got "${d.screen.recoveryOther}"`,
     );
+    // Quoted before the click, because the clear re-reads the card and rewrites this paragraph.
+    const otherBeforeD = d.screen.recoveryOther;
     await d.page.fill(
       '[data-testid="c360-config-recovery-reason"]',
       'Fee rules restored; frozen hold is a separate decision',
@@ -894,7 +899,7 @@ async function main() {
     );
     record(
       'D — ANOTHER RESTRICTION STILL BLOCKS: the recheck cleared ONLY the configuration hold',
-      `Added a disposable FROZEN row beside the configuration hold. The card said "${d.screen.recoveryOther}" before the operator acted, and the server reported otherActiveRestrictions=${JSON.stringify(statusD.body?.otherActiveRestrictions)}. After the recheck the rows are ${JSON.stringify(rowsD)} — CONFIGURATION_REVIEW inactive, FROZEN still active — and GET registration-review still refuses (${reviewD.body?.financialEligibility}): the unrelated restriction is untouched and keeps blocking transactions.`,
+      `Added a disposable FROZEN row beside the configuration hold. The card named the unrelated hold before the operator acted (\"${otherBeforeD}\") and still names it after the clear (\"${d.screen.recoveryOther}\"); the server reported otherActiveRestrictions=${JSON.stringify(statusD.body?.otherActiveRestrictions)}. After the recheck the rows are ${JSON.stringify(rowsD)} — CONFIGURATION_REVIEW inactive, FROZEN still active — and GET registration-review still refuses (${reviewD.body?.financialEligibility}): the unrelated restriction is untouched and keeps blocking transactions.`,
       {
         screen: d.screen,
         status: statusD.body,
@@ -960,6 +965,11 @@ async function main() {
       /local-admin-credential/.test(String(cleared.actor ?? '')),
       `the audit row must name the operator's principal, got ${cleared.actor}`,
     );
+    // The reason the operator typed, not just "someone cleared it".
+    assert(
+      String(cleared.newValues?.reason ?? '').length > 0,
+      `the audit row must record the operator's reason, got ${JSON.stringify(cleared.newValues)}`,
+    );
     const shotE = await shot(
       e.page,
       'e-fresh-session-cleared',
@@ -967,7 +977,7 @@ async function main() {
     );
     record(
       'E — A FRESH SESSION SHOWS THE RESULTING STATE, and the clear is in the audit trail',
-      `Opened the customer in a brand-new browser context with a new sign-in. GET .../configuration-recovery returned restrictionActive=false, and the card reads "${e.screen.recoveryState}" with "No CONFIGURATION_REVIEW restriction is in force on this customer, so there is nothing to clear." It offers no recheck. GET audit events for the restriction row returns the CLEARED action, actor "${cleared.actor}", with the operator's reason recorded — so the change is attributable and not merely absent from the screen.`,
+      `Opened the customer in a brand-new browser context with a new sign-in. GET .../configuration-recovery returned restrictionActive=false, and the card reads "${e.screen.recoveryState}" with "No CONFIGURATION_REVIEW restriction is in force on this customer, so there is nothing to clear." It offers no recheck. GET audit events for the restriction row returns the CLEARED action, actor "${cleared.actor}", with the operator's own reason recorded (\"${cleared.newValues?.reason}\", version ${cleared.newValues?.version}) — so the change is attributable and not merely absent from the screen.`,
       {
         screen: e.screen,
         status: statusE.body,
