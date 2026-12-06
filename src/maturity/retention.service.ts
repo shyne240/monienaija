@@ -94,6 +94,51 @@ const HELD_TRANSFER_IDS = `
                    OR (t.reference IS NOT NULL AND d.transaction_reference = t.reference)))
 `;
 
+/**
+ * Evidence keyed by a funding request id, for financing an open complaint names.
+ *
+ * `HELD_TRANSFER_IDS` holds audit rows whose `entity_id` *is* a held transfer id. That covers
+ * `TRANSFER` rows and nothing else, so a complaint about a transfer released none of the evidence
+ * explaining how that transfer was funded.
+ *
+ * `support_tickets.funding_request_id` is a real foreign key to `customer_funding_requests(id)`
+ * (`fk_support_tickets_funding_request`), and `CUSTOMER_FUNDING_REQUEST` audit rows are written with
+ * `entity_id` equal to that funding request id. So an open ticket naming a funding request holds that
+ * request's evidence — a schema fact, not an inference.
+ *
+ * WHY THIS IS NARROW ON PURPOSE
+ *   The other audited types a reader might expect here cannot be linked to a complaint at all, and
+ *   holding them would be a guess:
+ *   - Cash-to-cash (`AGENT_CASH_TO_CASH`, `AGENT_CASH_TO_CASH_CLAIM`) is keyed on its own ledger
+ *     journal. `cash_to_cash_transfers` has no `transfer_id` and no path to `transfers`;
+ *     `support_tickets.related_transfer_id` may only reference `transfers(id)`; and a cash-to-cash
+ *     initiation does not write a `transfers` row. There is no foreign key from a complaint to that
+ *     evidence, so none is invented here. Covered separately as a schema gap.
+ *   - `AGENT_FUNDING_REQUEST` is keyed on `agent_funding_requests.id`, and no column on
+ *     `support_tickets` references it.
+ *
+ * Deliberately not used, because none is an authority: timestamps, `new_values->>'transferId'`
+ * (its writers are inconsistent about which id it names), and free-text reference text.
+ */
+const HELD_FUNDING_REQUEST_AUDIT_IDS = `
+  SELECT st.funding_request_id
+    FROM support_tickets st
+   WHERE st.funding_request_id IS NOT NULL
+     AND st.status IN ('OPEN', 'IN_PROGRESS')
+`;
+
+/**
+ * Every audit `entity_id` that must not be deleted because of an open complaint.
+ *
+ * Written once and interpolated into preview and execute so the candidate count an operator is shown
+ * and the rows actually deleted cannot drift apart.
+ */
+export const HELD_AUDIT_ENTITY_IDS = `
+  SELECT id FROM (${HELD_TRANSFER_IDS}) AS held_transfer(id)
+  UNION
+  SELECT funding_request_id FROM (${HELD_FUNDING_REQUEST_AUDIT_IDS}) AS held_funding(funding_request_id)
+`;
+
 @Injectable()
 export class RetentionService {
   constructor(
@@ -145,8 +190,8 @@ export class RetentionService {
         'audit_events',
         'created_at',
         auditPolicy.cutoff,
-        `entity_id NOT IN (${HELD_TRANSFER_IDS})`,
-        `entity_id IN (${HELD_TRANSFER_IDS})`,
+        `entity_id NOT IN (${HELD_AUDIT_ENTITY_IDS})`,
+        `entity_id IN (${HELD_AUDIT_ENTITY_IDS})`,
       ),
       this.countAndHeld('idempotency_records', 'expires_at', idempotencyPolicy.cutoff),
       this.countAndHeld(
@@ -264,13 +309,13 @@ export class RetentionService {
   ): Promise<{ candidates: number; held: number }> {
     const held = await this.heldCount(
       manager,
-      `FROM audit_events WHERE created_at < $1 AND entity_id IN (${HELD_TRANSFER_IDS})`,
+      `FROM audit_events WHERE created_at < $1 AND entity_id IN (${HELD_AUDIT_ENTITY_IDS})`,
       [policy.cutoff],
     );
     const result: unknown = await manager.query(
       `DELETE FROM audit_events
         WHERE created_at < $1
-          AND entity_id NOT IN (${HELD_TRANSFER_IDS})
+          AND entity_id NOT IN (${HELD_AUDIT_ENTITY_IDS})
         RETURNING id`,
       [policy.cutoff],
     );
