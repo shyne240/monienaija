@@ -21,6 +21,15 @@ Captures are framed from the profile heading down to the readiness review, so th
 
 No console errors were recorded in any of the six sessions.
 
+## Verified on the combined tree
+
+These captures were taken on the **merged** tree, not on the branch alone: commit `522bbda0`, tree `8abc3681`, whose parents are the branch head `139f8981` and the integration tip `5c2a9f93`. The tip had moved 20 commits ahead (PRs #88–#93) since the last run, so the six checks were re-run against a database migrated to the combined head rather than assumed still valid.
+
+Two things this run confirms beyond the earlier passes:
+
+- **The clear is surgical.** After the recheck, the restriction rows are `CONFIGURATION_REVIEW is_active=false version=2` and `FROZEN is_active=true version=1` — the configuration hold cleared once, and the unrelated hold untouched. Staff activation reads "Complete / Activated. Lifecycle status is ACTIVE." on every screen that shows it.
+- **The cleared screen names a section the operator can find.** The governance card used to say _"the transaction card above holds the reason"_ — there is no card above it that answers that question. It now says _"Transaction access in the registration review below holds the reason"_, which is the label printed on the section itself, and the acceptance driver fails if the relative phrasing returns.
+
 ## What the copy had to stop saying
 
 For a customer who is already **ACTIVE**, activation has nothing left to govern. Three sentences on this page broke that rule and are pinned by tests now:

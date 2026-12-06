@@ -899,6 +899,20 @@ async function main() {
         ),
         `the still-blocked note must list the requirements, got "${stillBlockedB}"`,
       );
+      // The cleared screen still says "transactions blocked", so the governance card has to send the
+      // operator somewhere they can actually find. "The transaction card above" is not a heading on
+      // this page; "Transaction access" is the label printed in the registration review below.
+      const operatingDecisionB = b.screen.operatingDecision || '';
+      assert(
+        /Transaction access in the registration review below holds the reason/i.test(
+          operatingDecisionB,
+        ),
+        `the governance card must name Transaction access, got "${operatingDecisionB}"`,
+      );
+      assert(
+        !/transaction card above/i.test(operatingDecisionB),
+        `the governance card must not point at an unfindable "transaction card above", got "${operatingDecisionB}"`,
+      );
       // It must not blame a restriction that the server says is not in force.
       assert(
         !/CONFIGURATION_REVIEW restriction is in force/i.test(stillBlockedB),
