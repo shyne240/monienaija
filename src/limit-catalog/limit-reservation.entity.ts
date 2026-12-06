@@ -33,6 +33,11 @@ export enum LimitReservationStatus {
 @Index('idx_limit_reservations_principal', ['principalType', 'principalId'])
 @Index('idx_limit_reservations_usage', ['limitUsageId'])
 @Index('idx_limit_reservations_status', ['status'])
+@Index(
+  'idx_limit_reservations_policy_scope',
+  ['policyScope', 'principalId', 'currency', 'windowKey'],
+  { where: 'policy_scope IS NOT NULL' },
+)
 @Index('uq_limit_reservations_idempotent', ['idempotencyKey', 'limitUsageId'], {
   unique: true,
   where: 'limit_usage_id IS NOT NULL',
@@ -44,6 +49,10 @@ export enum LimitReservationStatus {
 )
 @Check('chk_limit_reservations_currency', "currency ~ '^[A-Z]{3}$'")
 @Check('chk_limit_reservations_version', 'version > 0')
+@Check(
+  'chk_limit_reservations_policy_scope_identity',
+  "policy_scope IS NULL OR (policy_scope = 'CUSTOMER_DAILY_OUTBOUND_V1' AND principal_type = 'CUSTOMER' AND limit_profile_code = 'CUSTOMER_SHARED_OUTBOUND' AND product IN ('WALLET_TRANSFER', 'WALLET_TO_CASH') AND direction = 'OUTGOING' AND channel IS NULL AND dimension = 'DAILY_AMOUNT')",
+)
 export class LimitReservation {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -65,6 +74,10 @@ export class LimitReservation {
 
   @Column({ name: 'limit_profile_code', type: 'varchar', length: 80 })
   limitProfileCode!: string;
+
+  /** Null for ordinary product limits; populated on shared policy reservations. */
+  @Column({ name: 'policy_scope', type: 'varchar', length: 80, nullable: true })
+  policyScope!: string | null;
 
   @Column({ name: 'limit_rule_id', type: 'uuid', nullable: true })
   limitRuleId!: string | null;

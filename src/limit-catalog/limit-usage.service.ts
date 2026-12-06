@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
   Optional,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, QueryFailedError, Repository } from 'typeorm';
@@ -12,6 +13,7 @@ import { IdempotencyRecord } from '../operations/idempotency-record.entity';
 import { IdempotencyService } from '../operations/idempotency.service';
 import { LimitReservation, LimitReservationStatus } from './limit-reservation.entity';
 import { LimitUsage } from './limit-usage.entity';
+import { LimitFailureCode } from './limit-error.codes';
 import { getLagosWindow, getWindowForDimension, LimitWindowType } from './limit-window.util';
 
 const WINDOWED_DIMENSIONS = new Set([
@@ -59,6 +61,21 @@ export interface LimitUsageCommitInput {
   idempotencyKey: string;
 }
 
+export interface LimitPolicyAmountReserveInput {
+  principalType: 'CUSTOMER';
+  principalId: string;
+  policyScope: string;
+  /** Original financial route, retained on the reservation (never the canonical usage row). */
+  product: 'WALLET_TRANSFER' | 'WALLET_TO_CASH';
+  currency: string;
+  amountMinor: string;
+  limitMinor: string;
+  idempotencyKey: string;
+  requestHash: string;
+  correlationId?: string | null;
+  now: Date;
+}
+
 @Injectable()
 export class LimitUsageService {
   constructor(
@@ -69,6 +86,170 @@ export class LimitUsageService {
     private readonly dataSource: DataSource,
     @Optional() private readonly idempotencyService?: IdempotencyService,
   ) {}
+
+  /**
+   * Reserve one policy-scoped daily amount against the same usage/reservation lifecycle as
+   * product limits. The canonical usage row is keyed independently of route and profile; the
+   * reservation keeps the originating route in `product` for audit and recovery.
+   */
+  async reservePolicyAmountWithManager(
+    manager: EntityManager,
+    input: LimitPolicyAmountReserveInput,
+  ): Promise<{
+    kind: 'NEW' | 'REPLAY';
+    reservation: LimitReservation;
+    usage: LimitUsage;
+    windowKey: string;
+  }> {
+    const principalId = input.principalId.trim();
+    const policyScope = input.policyScope.trim().toUpperCase();
+    const product = input.product.trim().toUpperCase();
+    const currency = input.currency.trim().toUpperCase();
+    const amountMinor = input.amountMinor.trim();
+    const limitMinor = input.limitMinor.trim();
+    if (!/^[0-9a-f-]{36}$/i.test(principalId))
+      throw new BadRequestException('principalId must be a UUID');
+    if (!/^[A-Z0-9_]{3,80}$/.test(policyScope))
+      throw new BadRequestException('policyScope is invalid');
+    if (product !== 'WALLET_TRANSFER' && product !== 'WALLET_TO_CASH')
+      throw new BadRequestException('product is outside the shared daily outbound policy scope');
+    if (!/^[A-Z]{3}$/.test(currency)) throw new BadRequestException('currency must be 3-letter');
+    if (!/^\d+$/.test(amountMinor) || BigInt(amountMinor) <= 0n)
+      throw new BadRequestException('amountMinor must be a positive numeric string');
+    if (!/^\d+$/.test(limitMinor) || BigInt(limitMinor) <= 0n)
+      throw new BadRequestException('limitMinor must be a positive numeric string');
+    if (!input.idempotencyKey.trim() || input.idempotencyKey.length > 255)
+      throw new BadRequestException(
+        'idempotencyKey is required and must be at most 255 characters',
+      );
+    if (!/^[a-f0-9]{64}$/i.test(input.requestHash))
+      throw new BadRequestException('requestHash must be a SHA-256 hex digest');
+
+    const window = getWindowForDimension(input.now, 'DAILY_AMOUNT');
+    if (!window) throw new BadRequestException('No local daily window is available');
+    const amount = BigInt(amountMinor);
+    const limit = BigInt(limitMinor);
+    const limitError = (projected: bigint): UnprocessableEntityException => {
+      const code = LimitFailureCode.CUSTOMER_DAILY_OUTBOUND_LIMIT_EXCEEDED;
+      const message =
+        `Customer daily outbound limit exceeded: projected gross wallet debit ${projected} ` +
+        `minor units exceeds ${limit} for ${window.windowKey}`;
+      return new UnprocessableEntityException({ message, error: code, code });
+    };
+    // Avoid creating an empty usage row for an operation that individually exceeds the cap.
+    if (amount > limit) throw limitError(amount);
+
+    const existingRows: Array<{
+      id: string;
+      request_hash: string;
+      principal_id: string;
+      product: string;
+      currency: string;
+      amount_minor: string;
+      status: string;
+      limit_usage_id: string | null;
+      window_key: string;
+    }> = await manager.query(
+      `SELECT id, request_hash, principal_id::text AS principal_id, product, currency,
+              amount_minor::text AS amount_minor, status, limit_usage_id, window_key
+         FROM limit_reservations
+        WHERE idempotency_key=$1 AND policy_scope=$2
+        ORDER BY created_at ASC, id ASC LIMIT 1`,
+      [input.idempotencyKey, policyScope],
+    );
+    const existing = existingRows[0];
+    if (existing) {
+      if (
+        existing.request_hash !== input.requestHash ||
+        existing.principal_id.toLowerCase() !== principalId.toLowerCase() ||
+        existing.product !== product ||
+        existing.currency !== currency ||
+        existing.amount_minor !== amountMinor
+      ) {
+        throw new ConflictException('The shared daily allowance idempotency key was reused');
+      }
+      if (existing.status === 'RELEASED')
+        throw new ConflictException('The shared daily allowance reservation was already released');
+      if (!existing.limit_usage_id)
+        throw new ConflictException('The shared daily allowance usage record is unavailable');
+      const reservation = await manager.getRepository(LimitReservation).findOne({
+        where: { id: existing.id } as never,
+      });
+      const usage = await manager.getRepository(LimitUsage).findOne({
+        where: { id: existing.limit_usage_id } as never,
+      });
+      if (!reservation || !usage)
+        throw new ConflictException('The shared daily allowance replay evidence is unavailable');
+      return { kind: 'REPLAY', reservation, usage, windowKey: existing.window_key };
+    }
+
+    // The only mutable identity columns on this usage row are customer, currency, policy scope,
+    // and the Africa/Lagos window. Profile, product-route, direction/channel detail is canonical.
+    await manager.query(
+      `INSERT INTO limit_usages (
+        principal_type, principal_id, limit_profile_code, policy_scope, limit_rule_id, product,
+        direction, channel, dimension, currency, window_type, window_key, window_start, window_end,
+        used_amount_minor, used_count, reserved_amount_minor, reserved_count
+      ) VALUES (
+        'CUSTOMER',$1,'CUSTOMER_SHARED_OUTBOUND',$2,NULL,'CUSTOMER_SHARED_OUTBOUND',
+        'OUTGOING',NULL,'DAILY_AMOUNT',$3,'DAILY',$4,$5,$6,0,0,0,0
+      ) ON CONFLICT (principal_type, principal_id, policy_scope, currency, window_key)
+        WHERE policy_scope IS NOT NULL DO NOTHING`,
+      [principalId, policyScope, currency, window.windowKey, window.windowStart, window.windowEnd],
+    );
+
+    const usage = await manager
+      .getRepository(LimitUsage)
+      .createQueryBuilder('u')
+      .where(
+        'u.principalType = :principalType AND u.principalId = :principalId AND u.policyScope = :scope AND u.currency = :currency AND u.windowKey = :windowKey',
+        {
+          principalType: 'CUSTOMER',
+          principalId,
+          scope: policyScope,
+          currency,
+          windowKey: window.windowKey,
+        },
+      )
+      .setLock('pessimistic_write')
+      .getOne();
+    if (!usage)
+      throw new ConflictException('Shared daily allowance usage row not found after insert');
+
+    const projected = BigInt(usage.usedAmountMinor) + BigInt(usage.reservedAmountMinor) + amount;
+    if (projected > limit) throw limitError(projected);
+
+    usage.reservedAmountMinor = (BigInt(usage.reservedAmountMinor) + amount).toString();
+    await manager.getRepository(LimitUsage).save(usage);
+
+    const reservation = manager.getRepository(LimitReservation).create({
+      idempotencyKey: input.idempotencyKey,
+      requestHash: input.requestHash,
+      correlationId: input.correlationId ?? null,
+      principalType: 'CUSTOMER',
+      principalId,
+      limitProfileCode: 'CUSTOMER_SHARED_OUTBOUND',
+      policyScope,
+      limitRuleId: null,
+      product,
+      direction: 'OUTGOING',
+      channel: null,
+      dimension: 'DAILY_AMOUNT',
+      currency,
+      windowType: window.windowType,
+      windowKey: window.windowKey,
+      windowStart: window.windowStart,
+      windowEnd: window.windowEnd,
+      amountMinor,
+      count: null,
+      status: LimitReservationStatus.RESERVED,
+      limitUsageId: usage.id,
+    } as never);
+    const savedReservation = (await manager
+      .getRepository(LimitReservation)
+      .save(reservation as never)) as unknown as LimitReservation;
+    return { kind: 'NEW', reservation: savedReservation, usage, windowKey: window.windowKey };
+  }
 
   // ── Window helpers exposed for tests ──
   getLagosWindow(now: Date, windowType: LimitWindowType) {
@@ -178,7 +359,8 @@ export class LimitUsageService {
       await manager.query(
         `INSERT INTO limit_usages (principal_type, principal_id, limit_profile_code, limit_rule_id, product, direction, channel, dimension, currency, window_type, window_key, window_start, window_end, used_amount_minor, used_count, reserved_amount_minor, reserved_count)
                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,0,0,0,0)
-               ON CONFLICT (principal_type, principal_id, limit_profile_code, product, COALESCE(direction,''), COALESCE(channel,''), dimension, currency, window_key) DO NOTHING`,
+               ON CONFLICT (principal_type, principal_id, limit_profile_code, product, COALESCE(direction,''), COALESCE(channel,''), dimension, currency, window_key)
+                 WHERE policy_scope IS NULL DO NOTHING`,
         [
           principalType,
           principalId,

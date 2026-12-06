@@ -32,6 +32,7 @@ import { LimitRule } from './limit-rule.entity';
 import { LimitUsage } from './limit-usage.entity';
 import { LimitUsageService } from './limit-usage.service';
 import { LimitRuleGovernanceService } from './limit-rule-governance.service';
+import { LIMIT_POLICY_CLOCK, systemLimitPolicyClock } from './limit-policy-clock';
 
 @Module({
   imports: [
@@ -56,6 +57,7 @@ import { LimitRuleGovernanceService } from './limit-rule-governance.service';
     InstitutionKycLimitPolicyController,
   ],
   providers: [
+    { provide: LIMIT_POLICY_CLOCK, useValue: systemLimitPolicyClock },
     LimitCatalogService,
     LimitRuleGovernanceService,
     LimitAssignmentService,
