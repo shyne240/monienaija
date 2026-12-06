@@ -11,11 +11,11 @@
     {
       "direction": "FUND",
       "before": {
-        "id": "ac7e845f-27d0-4e7c-9044-509063ded3e8",
+        "id": "8e551a62-3efc-4789-9fb6-4192fc424d36",
         "type": "AGENT_FUNDING",
         "status": "PENDING",
-        "reference": "FUND-scope-de527a77-9393-4d2f-9592-ac71df9445c1",
-        "createdAt": "2026-12-01T11:40:39.401Z",
+        "reference": "FUND-scope-9bd0d3b3-2b88-475a-82e5-64ae41e0c4e3",
+        "createdAt": "2026-12-05T21:57:02.738Z",
         "completedAt": null,
         "amountMinor": "1000",
         "feeMinor": null,
@@ -23,10 +23,10 @@
         "currency": "NGN",
         "institutionId": null,
         "investigation": {
-          "agentId": "58824295-541e-45bf-b419-c0b31f98d3f1",
+          "agentId": "94378c38-9d51-4ad8-839e-e406d9b16025",
           "makerId": "test-agent-network-manager",
           "checkerId": null,
-          "approvalId": "ac7e845f-27d0-4e7c-9044-509063ded3e8",
+          "approvalId": "8e551a62-3efc-4789-9fb6-4192fc424d36",
           "rejectionReason": null
         },
         "journals": [
@@ -34,38 +34,38 @@
         ]
       },
       "after": {
-        "id": "ac7e845f-27d0-4e7c-9044-509063ded3e8",
+        "id": "8e551a62-3efc-4789-9fb6-4192fc424d36",
         "type": "AGENT_FUNDING",
         "status": "EXECUTED",
-        "reference": "FUND-scope-de527a77-9393-4d2f-9592-ac71df9445c1",
-        "createdAt": "2026-12-01T11:40:39.401Z",
-        "completedAt": "2026-12-01T11:40:39.668Z",
+        "reference": "FUND-scope-9bd0d3b3-2b88-475a-82e5-64ae41e0c4e3",
+        "createdAt": "2026-12-05T21:57:02.738Z",
+        "completedAt": "2026-12-05T21:57:02.960Z",
         "amountMinor": "1000",
         "feeMinor": null,
         "vatMinor": null,
         "currency": "NGN",
         "institutionId": null,
         "investigation": {
-          "agentId": "58824295-541e-45bf-b419-c0b31f98d3f1",
+          "agentId": "94378c38-9d51-4ad8-839e-e406d9b16025",
           "makerId": "test-agent-network-manager",
           "checkerId": "test-finance-controller",
-          "approvalId": "ac7e845f-27d0-4e7c-9044-509063ded3e8",
+          "approvalId": "8e551a62-3efc-4789-9fb6-4192fc424d36",
           "rejectionReason": null
         },
         "journals": [
-          "cdc9067c-2b39-417d-8998-dee685f5d25c"
+          "ac59e29a-0bd0-4ece-8bb7-8804ab8592ee"
         ]
       },
-      "rejectedId": "49938ba5-c32d-423c-a674-774e8f3b5f8b"
+      "rejectedId": "978d1c30-1b4d-4a46-bb5f-7ec5fa18fe7d"
     },
     {
       "direction": "DEFUND",
       "before": {
-        "id": "62354f48-da5a-49a4-aada-792053b72870",
+        "id": "8cf4ba97-d06c-4d25-9381-007add68ff7a",
         "type": "AGENT_DEFUNDING",
         "status": "PENDING",
-        "reference": "DEFUND-scope-0ca2054e-43d8-4664-80b2-439c73741cc1",
-        "createdAt": "2026-12-01T11:40:39.857Z",
+        "reference": "DEFUND-scope-bd42f2a7-25fb-4312-85ee-8a8954ee151d",
+        "createdAt": "2026-12-05T21:57:03.090Z",
         "completedAt": null,
         "amountMinor": "1000",
         "feeMinor": null,
@@ -73,10 +73,10 @@
         "currency": "NGN",
         "institutionId": null,
         "investigation": {
-          "agentId": "58824295-541e-45bf-b419-c0b31f98d3f1",
+          "agentId": "94378c38-9d51-4ad8-839e-e406d9b16025",
           "makerId": "test-agent-network-manager",
           "checkerId": null,
-          "approvalId": "62354f48-da5a-49a4-aada-792053b72870",
+          "approvalId": "8cf4ba97-d06c-4d25-9381-007add68ff7a",
           "rejectionReason": null
         },
         "journals": [
@@ -84,29 +84,29 @@
         ]
       },
       "after": {
-        "id": "62354f48-da5a-49a4-aada-792053b72870",
+        "id": "8cf4ba97-d06c-4d25-9381-007add68ff7a",
         "type": "AGENT_DEFUNDING",
         "status": "EXECUTED",
-        "reference": "DEFUND-scope-0ca2054e-43d8-4664-80b2-439c73741cc1",
-        "createdAt": "2026-12-01T11:40:39.857Z",
-        "completedAt": "2026-12-01T11:40:40.000Z",
+        "reference": "DEFUND-scope-bd42f2a7-25fb-4312-85ee-8a8954ee151d",
+        "createdAt": "2026-12-05T21:57:03.090Z",
+        "completedAt": "2026-12-05T21:57:03.206Z",
         "amountMinor": "1000",
         "feeMinor": null,
         "vatMinor": null,
         "currency": "NGN",
         "institutionId": null,
         "investigation": {
-          "agentId": "58824295-541e-45bf-b419-c0b31f98d3f1",
+          "agentId": "94378c38-9d51-4ad8-839e-e406d9b16025",
           "makerId": "test-agent-network-manager",
           "checkerId": "test-finance-controller",
-          "approvalId": "62354f48-da5a-49a4-aada-792053b72870",
+          "approvalId": "8cf4ba97-d06c-4d25-9381-007add68ff7a",
           "rejectionReason": null
         },
         "journals": [
-          "b5332b0c-6d60-4444-b683-f5beb2869f0d"
+          "e44e61d8-9d7c-4b3f-aeb8-0863e2c57e85"
         ]
       },
-      "rejectedId": "780c1b85-4cb1-4770-813f-32bdab9def1a"
+      "rejectedId": "3d0dcd3d-49dc-47fc-a5ae-d7717a5282d8"
     }
   ]
 }

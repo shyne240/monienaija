@@ -5,10 +5,12 @@ import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 
 import {
+  describeMaximum,
   describeTerms,
   describeWindow,
   isOpenProposal,
   parseProposalList,
+  productLabel,
   proposalStatusCopy,
   type RewardProposal,
 } from './reward-proposal-contract';
@@ -88,7 +90,7 @@ const ProposalCard: React.FC<{
       <header className="reward-proposal__card-head">
         <div>
           <p className="commercial-kicker">
-            REWARD RULE {proposal.change} · {proposal.terms.productCode ?? 'product not recorded'}
+            REWARD RULE {proposal.change} · {productLabel(proposal.terms)}
           </p>
           <h4>{proposal.reason || 'Proposal'}</h4>
         </div>
@@ -101,9 +103,15 @@ const ProposalCard: React.FC<{
 
       <dl className="reward-proposal__terms">
         <div>
-          <dt>What it would pay</dt>
+          <dt>What it would configure</dt>
           <dd>{describeTerms(proposal.terms)}</dd>
         </div>
+        {describeMaximum(proposal.terms) && (
+          <div>
+            <dt>Maximum per reward</dt>
+            <dd>{describeMaximum(proposal.terms)}</dd>
+          </div>
+        )}
         <div>
           <dt>When it applies</dt>
           <dd>{describeWindow(proposal.terms)}</dd>

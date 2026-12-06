@@ -1157,4 +1157,64 @@ describe('V1-REWARD-01 Reward Engine foundation (real PG)', () => {
     // engine separation: no commission rule was created, no commission machinery consulted
     expect(await rowCount('commission_rules')).toBe(0);
   });
+
+  it('17. a product is validated before an approval exists, and a stored legacy rule stays readable and modifiable', async () => {
+    // (a) Maker phase: a typo is refused before any approval record exists.
+    const typo = await request(app.getHttpServer())
+      .post('/api/v1/internal/reward-rules')
+      .set('Authorization', auth('operator'))
+      .send({ ...baseRule({ productCode: 'WALLET_TRNSFER' }), reason: 'typo product code' })
+      .expect(404);
+    expect(typo.body.message).toMatch(/not in the product catalogue/i);
+    expect(await rowCount('privileged_action_approvals')).toBe(0);
+
+    // (b) A catalogue product that is disabled can never match a live flow: refused, not stored.
+    const disabled = await request(app.getHttpServer())
+      .post('/api/v1/internal/reward-rules')
+      .set('Authorization', auth('operator'))
+      .send({ ...baseRule({ productCode: 'BANK_TO_WALLET' }), reason: 'disabled product' })
+      .expect(400);
+    expect(disabled.body.message).toMatch(/not active/i);
+    expect(await rowCount('privileged_action_approvals')).toBe(0);
+
+    // (c) A rule stored while its product was still selectable must keep working afterwards.
+    const rule = await registry.createRule(baseRule(), 'legacy-test');
+    await dataSource.query(
+      `UPDATE products SET enabled = false, status = 'DISABLED' WHERE code = 'WALLET_TRANSFER'`,
+    );
+    const read = await request(app.getHttpServer())
+      .get(`/api/v1/internal/reward-rules/${rule.id}`)
+      .set('Authorization', auth('operator'))
+      .expect(200);
+    expect(read.body.productCode).toBe('WALLET_TRANSFER');
+    expect(read.body.productName).toBe('Wallet Transfer'); // the name still resolves
+    const list = await request(app.getHttpServer())
+      .get('/api/v1/internal/reward-rules?productCode=WALLET_TRANSFER')
+      .set('Authorization', auth('operator'))
+      .expect(200);
+    expect(list.body.total).toBe(1);
+
+    // The same code cannot be used for a NEW rule while the product is disabled.
+    await request(app.getHttpServer())
+      .post('/api/v1/internal/reward-rules')
+      .set('Authorization', auth('operator'))
+      .send({ ...baseRule(), reason: 'disabled product again' })
+      .expect(400);
+
+    // Modifying the stored rule is still allowed: its product never changes, so no re-validation.
+    const updated = await registry.updateRule(rule.id, { flatRewardMinor: '11', version: 1 }, 't');
+    expect(updated.version).toBe(2);
+    expect(updated.productCode).toBe('WALLET_TRANSFER');
+
+    // A product CHANGE is refused explicitly rather than silently ignored.
+    await expect(
+      registry.updateRule(rule.id, { productCode: 'CASH_TO_WALLET', version: 2 } as any, 't'),
+    ).rejects.toThrow(/cannot move to another product/i);
+    // …and refusing it wrote nothing.
+    const after = await request(app.getHttpServer())
+      .get(`/api/v1/internal/reward-rules/${rule.id}`)
+      .set('Authorization', auth('operator'))
+      .expect(200);
+    expect(after.body.version).toBe(2);
+  });
 });

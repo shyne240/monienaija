@@ -232,7 +232,14 @@ export const LIMIT_COUNT_DIMENSIONS = [
   'YEARLY_COUNT',
 ] as const;
 export const LIMIT_DIRECTIONS = ['INCOMING', 'OUTGOING', 'BOTH'] as const;
-export const PRODUCT_DOMAINS = ['CUSTOMER', 'AGENT', 'AGGREGATOR', 'FINANCE', 'SUPPORT', 'PLATFORM'] as const;
+export const PRODUCT_DOMAINS = [
+  'CUSTOMER',
+  'AGENT',
+  'AGGREGATOR',
+  'FINANCE',
+  'SUPPORT',
+  'PLATFORM',
+] as const;
 export const PRODUCT_SCOPES = ['V1', 'V2'] as const;
 export const PRODUCT_STATUSES = ['ACTIVE', 'DISABLED', 'DEPRECATED'] as const;
 export const PRODUCT_CONFIG_STATUSES = ['CONFIGURED', 'NOT_CONFIGURED', 'DISABLED'] as const;
@@ -436,7 +443,9 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
     {
       key: 'productCode',
       uppercase: true,
-      label: 'Product code',
+      // Rendered as a catalogue picker by the drawer: an operator chooses an authorized product by
+      // name. The pattern stays as a last-resort shape check for the non-entitled fallback input.
+      label: 'Product',
       type: 'text',
       required: true,
       pattern: '[A-Za-z0-9_.-]{2,80}',
@@ -478,24 +487,32 @@ export const AUTHORING_FIELDS: Readonly<Record<AuthoringDomain, AuthoringFieldSp
       required: true,
       options: REWARD_BASES,
     },
+    // Percent and amounts are entered the way an operator reads them; reward-operator-form.ts
+    // converts to the stored integers (basis points / minor units) exactly, never via floats.
     {
       key: 'flatRewardMinor',
-      label: 'Flat reward (minor units)',
+      label: 'Flat reward',
       type: 'text',
-      pattern: '\\d{1,18}',
+      pattern: '\\d{1,16}(\\.\\d{1,2})?',
     },
-    { key: 'percentageBps', label: 'Rate (basis points)', type: 'number' },
+    {
+      key: 'percentageBps',
+      label: 'Percentage (%)',
+      type: 'text',
+      pattern: '\\d{1,3}(\\.\\d{1,2})?',
+      hint: 'Enter a percentage (for example 0.5). Stored exactly as basis points.',
+    },
     {
       key: 'minimumRewardMinor',
-      label: 'Minimum reward (minor units)',
+      label: 'Minimum per reward',
       type: 'text',
-      pattern: '\\d{1,18}',
+      pattern: '\\d{1,16}(\\.\\d{1,2})?',
     },
     {
       key: 'maximumRewardMinor',
-      label: 'Maximum reward (minor units)',
+      label: 'Maximum per reward',
       type: 'text',
-      pattern: '\\d{1,18}',
+      pattern: '\\d{1,16}(\\.\\d{1,2})?',
     },
     {
       key: 'customerKycLevel',
@@ -928,7 +945,9 @@ export function authoringPath(
         ? record.code
         : null;
   if (!id)
-    throw new Error('This record has no readable identifier, so a governed change cannot be bound to it.');
+    throw new Error(
+      'This record has no readable identifier, so a governed change cannot be bound to it.',
+    );
   return template.replace('{id}', encodeURIComponent(id));
 }
 

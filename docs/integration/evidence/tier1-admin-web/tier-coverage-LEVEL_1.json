@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-01T16:37:29.653Z",
-  "database": "monienaija",
+  "generatedAt": "2026-12-05T20:59:21.801Z",
+  "database": "postgres",
   "tier": "LEVEL_1",
   "tierCapMinor": "500000000",
   "commercialCapMinor": "5000000000",

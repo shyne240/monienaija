@@ -21,6 +21,7 @@ import {
 
 import { FeeTerms, feeRef, type FeeNames } from '../../components/FeeTerms';
 import { CommissionTerms, CommissionBoundary } from '../../components/CommissionTerms';
+import { RewardTerms, type ProductAvailability } from '../../components/RewardTerms';
 import { CommissionTargetField } from './CommissionTargetField';
 import {
   commissionDraft,
@@ -36,6 +37,7 @@ import {
 import { FeeClassTargetField } from './FeeClassTargetField';
 import { FeeCatalogueField, isFeeLookup } from './FeeCatalogueField';
 import { feeDraft, feeField, reviewFee } from './fee-operator-form';
+import { reviewReward, rewardDraft, rewardField, rewardWire } from './reward-operator-form';
 import {
   feeWallTimeToInstant,
   instantToFeeWallTime,
@@ -77,6 +79,34 @@ interface HistoryEntry {
  * approval inbox and enforces FINANCE_CONTROLLER + MFA. That keeps exactly one implementation of
  * the decision flow.
  */
+type ReviewedProduct = { name: string | null; state: ProductAvailability };
+
+/**
+ * What the catalogue says about the product being reviewed, read once when the operator asks for
+ * the read-back. An inactive product is still in the catalogue, so it is reported as INACTIVE and
+ * keeps the name it is listed under; only a code with no catalogue row is MISSING.
+ */
+async function resolveProduct(code: string, knownName: string | null): Promise<ReviewedProduct> {
+  const trimmed = code.trim().toUpperCase();
+  if (!trimmed) return { name: knownName, state: 'UNKNOWN' };
+  try {
+    const product = await ApiClient.get<{ name?: string; status?: string; enabled?: boolean }>(
+      `/internal/products/${encodeURIComponent(trimmed)}`,
+    );
+    const name =
+      typeof product?.name === 'string' && product.name.trim() ? product.name : knownName;
+    const active =
+      product?.enabled === true && String(product?.status ?? '').toUpperCase() === 'ACTIVE';
+    return { name, state: active ? 'ACTIVE' : 'INACTIVE' };
+  } catch (err) {
+    const status =
+      err && typeof err === 'object' && 'status' in err
+        ? (err as { status?: number }).status
+        : undefined;
+    return { name: knownName, state: status === 404 ? 'MISSING' : 'UNKNOWN' };
+  }
+}
+
 export const CommercialAuthoringDrawer: React.FC<{
   domain: AuthoringDomain;
   mode: 'create' | 'modify';
@@ -88,8 +118,9 @@ export const CommercialAuthoringDrawer: React.FC<{
 }> = ({ domain, mode, record, onClose, onRequested, onOpenApprovals }) => {
   const contract = AUTHORING_CONTRACTS[domain];
   const commission = domain === 'commissions';
-  const operatorReview = domain === 'fees' || commission;
-  const ruleKind = commission ? 'commission' : 'fee';
+  const reward = domain === 'rewards';
+  const operatorReview = domain === 'fees' || commission || reward;
+  const ruleKind = commission ? 'commission' : reward ? 'reward' : 'fee';
   const principal = useAuthStore((state) => state.principal);
   const [prefill] = useState(() => {
     try {
@@ -118,11 +149,19 @@ export const CommercialAuthoringDrawer: React.FC<{
   const [values, setValues] = useState<Record<string, unknown>>(prefill.data);
   const [zone, setZone] = useState<FeeTimeZone>(prefill.initialZone);
   const [review, setReview] = useState<Record<string, unknown> | null>(null);
+  // What the catalogue said about the product on the review screen. Captured once, when the
+  // operator asks to review, so the read-back keeps naming the product that was reviewed even
+  // after a refusal clears the draft (and so an inactive product is called inactive rather than
+  // "not in the catalogue").
+  const [reviewedProduct, setReviewedProduct] = useState<ReviewedProduct | null>(null);
   // Display labels come from the authorized selection, never from a guessed code and never in the signed-off payload.
   const [draftNames, setDraftNames] = useState<FeeNames & CommissionNames>(
     (record?.names as FeeNames) ?? {},
   );
   const [targetRefused, setTargetRefused] = useState(false);
+  // Bumped when the catalogue may have moved under the operator (a product refusal, or returning
+  // to editing after one) so the picker reloads instead of offering a product that just died.
+  const [catalogueEpoch, setCatalogueEpoch] = useState(0);
   const [needsClassChoice, setNeedsClassChoice] = useState(false);
   const [unitNotice, setUnitNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -201,7 +240,23 @@ export const CommercialAuthoringDrawer: React.FC<{
       if (operatorReview && !review) {
         if (needsClassChoice)
           throw new Error('Choose a customer class or Any for the new institution.');
-        setReview(commission ? reviewCommission(values, record) : reviewFee(values, record));
+        // Read the product's catalogue state first, so the read-back appears complete with the
+        // name and state it was reviewed under, never half-rendered while the API answers.
+        const product = reward
+          ? await resolveProduct(
+              String(values.productCode ?? ''),
+              draftNames.product ??
+                (typeof record?.productName === 'string' ? record.productName : null),
+            )
+          : null;
+        setReview(
+          commission
+            ? reviewCommission(values, record)
+            : reward
+              ? reviewReward(values, record, version)
+              : reviewFee(values, record),
+        );
+        if (product) setReviewedProduct(product);
         return;
       }
       const checked = { ...values };
@@ -209,11 +264,14 @@ export const CommercialAuthoringDrawer: React.FC<{
         for (const f of fields)
           if (f.type === 'number' && typeof checked[f.key] === 'string')
             checked[f.key] = integerInput(checked[f.key] as string);
-      const payload =
-        review ??
-        (mode === 'create'
-          ? buildAuthoringPayload(domain, checked)
-          : buildModifyPayload(domain, checked, version as number));
+      // Rewards are authored in operator units (percent text, currency amounts); the governed
+      // payload always carries the stored contract (basis points, minor-unit strings).
+      const wireValues = reward ? rewardWire(checked) : checked;
+      const payload = review
+        ? review
+        : mode === 'create'
+          ? buildAuthoringPayload(domain, wireValues)
+          : buildModifyPayload(domain, wireValues, version as number);
       const path = authoringPath(domain, mode, record, values);
       const result =
         mode === 'create'
@@ -238,6 +296,9 @@ export const CommercialAuthoringDrawer: React.FC<{
         operatorReview &&
         mode === 'create' &&
         review &&
+        // Fees and commissions refuse a target they cannot resolve. A reward's product is
+        // validated by the API, so its refusal text is the one the operator must read.
+        !reward &&
         err &&
         typeof err === 'object' &&
         'status' in err &&
@@ -248,6 +309,13 @@ export const CommercialAuthoringDrawer: React.FC<{
           `This ${ruleKind} target is unavailable in your current scope. No proposal was recorded. Go back to editing and choose a target again.`,
         );
         return;
+      }
+      if (reward && mode === 'create') {
+        // The product may have been withdrawn while this proposal was on screen. Reload the
+        // picker and drop the withdrawn selection, so going back cannot silently resubmit it.
+        setCatalogueEpoch((n) => n + 1);
+        setValues((prev) => ({ ...prev, productCode: '' }));
+        setDraftNames((prev) => ({ ...prev, product: null }));
       }
       const text = messageOf(err);
       // Format problems the operator can fix are separated from backend refusals.
@@ -337,7 +405,19 @@ export const CommercialAuthoringDrawer: React.FC<{
                 ? 'Proposal recorded. Waiting for an independent Finance Controller. The live rule has not changed.'
                 : 'Check these terms before sending them to an independent reviewer. Nothing has been applied.'}
             </p>
-            {commission ? (
+            {reward ? (
+              // The same read-back the checker and the saved rule show, formatted from the stored
+              // contract (basis points, minor units) rather than from the operator's text.
+              <RewardTerms
+                terms={{ ...record, ...review }}
+                productName={
+                  reviewedProduct?.name ??
+                  draftNames.product ??
+                  (typeof record?.productName === 'string' ? record.productName : null)
+                }
+                productState={reviewedProduct?.state ?? null}
+              />
+            ) : commission ? (
               <CommissionTerms terms={{ ...record, ...review }} names={draftNames} />
             ) : (
               <FeeTerms terms={{ ...record, ...review }} names={draftNames} />
@@ -387,6 +467,7 @@ export const CommercialAuthoringDrawer: React.FC<{
                       setTargetRefused(false);
                     }
                     setReview(null);
+                    setReviewedProduct(null);
                     setError('');
                     setValidation('');
                   }}
@@ -472,7 +553,9 @@ export const CommercialAuthoringDrawer: React.FC<{
                   ? feeField(spec, values)
                   : commission
                     ? commissionField(spec, values)
-                    : spec;
+                    : reward
+                      ? rewardField(spec, values)
+                      : spec;
               if (!field) return null;
               const disabled =
                 blocked ||
@@ -523,14 +606,15 @@ export const CommercialAuthoringDrawer: React.FC<{
                   />
                 );
               if (
-                (domain === 'fees' || (commission && field.key === 'productCode')) &&
+                (domain === 'fees' || ((commission || reward) && field.key === 'productCode')) &&
                 mode === 'create' &&
                 isFeeLookup(field.key)
               )
                 return (
                   <FeeCatalogueField
-                    key={field.key}
+                    key={reward ? `${field.key}:${catalogueEpoch}` : field.key}
                     field={field.key}
+                    selectableOnly={reward}
                     onSelectName={(name) =>
                       setDraftNames((prev) => ({
                         ...prev,
@@ -545,6 +629,12 @@ export const CommercialAuthoringDrawer: React.FC<{
                     disabled={disabled}
                     value={String(values[field.key] ?? '')}
                     onChange={(v) => {
+                      // A refusal names the product that was submitted; picking another one makes
+                      // that message stale, so it cannot sit above a different selection.
+                      if (field.key === 'productCode') {
+                        setError('');
+                        setValidation('');
+                      }
                       if (
                         field.key === 'institutionId' &&
                         v !== values.institutionId &&
@@ -569,12 +659,23 @@ export const CommercialAuthoringDrawer: React.FC<{
                         }
                       : commission && field.key === 'productCode' && mode === 'modify'
                         ? { ...field, label: 'Product' }
-                        : field
+                        : reward && field.key === 'productCode' && mode === 'modify'
+                          ? {
+                              ...field,
+                              hint: 'The product is fixed on a saved rule — create a new rule to target a different product.',
+                            }
+                          : field
                   }
                   value={
                     commission && field.key === 'productCode' && mode === 'modify'
                       ? (draftNames.product ?? values.productCode)
-                      : values[field.key]
+                      : reward && field.key === 'productCode' && mode === 'modify'
+                        ? // Reopened rule: name the stored product, and say plainly when the code
+                          // is no longer in the catalogue instead of showing a bare string.
+                          typeof record?.productName === 'string' && record.productName
+                          ? `${record.productName} (${String(values.productCode)})`
+                          : `${String(values.productCode ?? '')} — not in the product catalogue (shown as recorded)`
+                        : values[field.key]
                   }
                   disabled={disabled}
                   suffix={
@@ -598,7 +699,13 @@ export const CommercialAuthoringDrawer: React.FC<{
                       ...(unitChange
                         ? commission
                           ? Object.fromEntries(amountKeys.map((k) => [k, '']))
-                          : { flatFeeMinor: '', minimumFeeMinor: '', maximumFeeMinor: '' }
+                          : reward
+                            ? {
+                                flatRewardMinor: '',
+                                minimumRewardMinor: '',
+                                maximumRewardMinor: '',
+                              }
+                            : { flatFeeMinor: '', minimumFeeMinor: '', maximumFeeMinor: '' }
                         : {}),
                       ...(commission && field.key === 'calculationModel'
                         ? Object.fromEntries(scaledFields.map((k) => [k, '']))
@@ -798,6 +905,9 @@ function seedValues(
 ): Record<string, unknown> {
   if (domain === 'commissions') return commissionDraft(mode === 'modify' ? record : null);
   if (domain === 'fees') return feeDraft(mode === 'modify' ? record : null);
+  // Rewards open in operator units: percent text and currency amounts, converted back exactly on
+  // save. A stored rule therefore re-opens with the same integers it was saved with.
+  if (domain === 'rewards') return rewardDraft(mode === 'modify' ? record : null);
   if (mode === 'create' || !record) return { isActive: true };
   const values: Record<string, unknown> = {};
   for (const field of AUTHORING_FIELDS[domain]) {
