@@ -1,17 +1,17 @@
 /**
  * Migration resolution on real disposable PostgreSQL for the live integration tip plus PR #83.
  *
- * The integration branch tip has 182 timestamped identities through Rewards 1100 and no Nigeria
- * reference migration. PR #83 contributes 0814. Their verified union must have 183 distinct
- * timestamp/name identities, sorted by timestamp:
+ * The integration branch tip has 183 timestamped identities through the shared outbound
+ * allowance (1200) and no Nigeria reference migration. PR #83 contributes 0814. Their verified
+ * union must have 184 distinct timestamp/name identities, sorted by timestamp:
  *
- *   ... 0810, 0811, 0812, 0813, 0814, 0900, 0901, 0910, 0920, 1000, 1100
+ *   ... 0810, 0811, 0812, 0813, 0814, 0900, 0901, 0910, 0920, 1000, 1100, 1200
  *
  * This suite proves that a fresh install executes that whole chain in order, that the current
  * integration-tip schema needs only the missing 0814 migration, and that the older pre-#50 0813
- * fixture still upgrades without renumbering any recorded identity. Rewards 1100 is the last
- * migration on the combined tree, even though the PR's 0814 timestamp is applied on top of it when
- * upgrading a database whose integration tip already recorded Rewards.
+ * fixture still upgrades without renumbering any recorded identity. The shared outbound
+ * allowance (1200) is the last identity on the combined tree, even though the PR's 0814 timestamp
+ * is applied on top of it when upgrading a database that already recorded the later migrations.
  */
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,7 +35,8 @@ const RECONCILIATION = 'SettlementReportReconciliation1785753600910';
 const CREDENTIAL_PROFILES = 'BankingCredentialProfiles1785753600920';
 const ADDRESS_EVIDENCE = 'KycAddressEvidenceAndLifetime1785753601000';
 const REWARD_PROPOSAL_LINKS = 'RewardRuleProposalLinks1785753601100';
-const LIVE_INTEGRATION_HEAD = REWARD_PROPOSAL_LINKS;
+const SHARED_DAILY_OUTBOUND = 'SharedCustomerDailyOutboundAllowance1785753601200';
+const LIVE_INTEGRATION_HEAD = SHARED_DAILY_OUTBOUND;
 const LEGACY_INTEGRATION_HEAD = PLATFORM_FUNDS;
 const BANKING_AND_RECONCILIATION = [
   BANKING,
@@ -48,12 +49,13 @@ const AFTER_0813 = [
   ...BANKING_AND_RECONCILIATION,
   ADDRESS_EVIDENCE,
   REWARD_PROPOSAL_LINKS,
+  SHARED_DAILY_OUTBOUND,
 ] as const;
 const PRE_50_APPENDED = [...TIER_DEFAULTS, ...AFTER_0813] as const;
 
-const LIVE_INTEGRATION_SCHEMA_SIZE = 182;
+const LIVE_INTEGRATION_SCHEMA_SIZE = 183;
 const PRE_50_SCHEMA_SIZE = 173;
-const COMBINED_SCHEMA_SIZE = 183;
+const COMBINED_SCHEMA_SIZE = 184;
 
 interface MigrationFile {
   timestamp: number;
@@ -89,7 +91,7 @@ function withoutMigrations(ds: DataSource, excluded: readonly string[]): void {
 }
 
 describe('combined integration + Nigeria policy + Rewards migration chain (real PostgreSQL)', () => {
-  it('contains all identities once in timestamp order, with 0814 before Banking and Rewards at the head', () => {
+  it('contains all identities once in timestamp order, with 0814 before Banking and the shared allowance at the head', () => {
     const onDisk = filesystemMigrations();
     const byName = new Map(onDisk.map((migration) => [migration.name, migration.timestamp]));
     expect(onDisk).toHaveLength(COMBINED_SCHEMA_SIZE);
@@ -104,6 +106,7 @@ describe('combined integration + Nigeria policy + Rewards migration chain (real 
     expect(byName.get(CREDENTIAL_PROFILES)).toBe(1785753600920);
     expect(byName.get(ADDRESS_EVIDENCE)).toBe(1785753601000);
     expect(byName.get(REWARD_PROPOSAL_LINKS)).toBe(1785753601100);
+    expect(byName.get(SHARED_DAILY_OUTBOUND)).toBe(1785753601200);
 
     const platformFundsTimestamp = byName.get(PLATFORM_FUNDS)!;
     const referenceTimestamp = byName.get(NIGERIA_MMO_REFERENCE)!;
@@ -118,18 +121,19 @@ describe('combined integration + Nigeria policy + Rewards migration chain (real 
     expect(new Set(onDisk.map((migration) => migration.timestamp)).size).toBe(onDisk.length);
     expect(new Set(onDisk.map((migration) => migration.name)).size).toBe(onDisk.length);
 
-    // Exact descending tail: 1100, 1000, 0920, 0910, 0901, 0900, 0814, 0813.
-    expect(onDisk.at(-1)!.name).toBe(REWARD_PROPOSAL_LINKS);
-    expect(onDisk.at(-2)!.name).toBe(ADDRESS_EVIDENCE);
-    expect(onDisk.at(-3)!.name).toBe(CREDENTIAL_PROFILES);
-    expect(onDisk.at(-4)!.name).toBe(RECONCILIATION);
-    expect(onDisk.at(-5)!.name).toBe(RETURN_REFUNDS);
-    expect(onDisk.at(-6)!.name).toBe(BANKING);
-    expect(onDisk.at(-7)!.name).toBe(NIGERIA_MMO_REFERENCE);
-    expect(onDisk.at(-8)!.name).toBe(PLATFORM_FUNDS);
+    // Exact descending tail: 1200, 1100, 1000, 0920, 0910, 0901, 0900, 0814, 0813.
+    expect(onDisk.at(-1)!.name).toBe(SHARED_DAILY_OUTBOUND);
+    expect(onDisk.at(-2)!.name).toBe(REWARD_PROPOSAL_LINKS);
+    expect(onDisk.at(-3)!.name).toBe(ADDRESS_EVIDENCE);
+    expect(onDisk.at(-4)!.name).toBe(CREDENTIAL_PROFILES);
+    expect(onDisk.at(-5)!.name).toBe(RECONCILIATION);
+    expect(onDisk.at(-6)!.name).toBe(RETURN_REFUNDS);
+    expect(onDisk.at(-7)!.name).toBe(BANKING);
+    expect(onDisk.at(-8)!.name).toBe(NIGERIA_MMO_REFERENCE);
+    expect(onDisk.at(-9)!.name).toBe(PLATFORM_FUNDS);
   });
 
-  it('fresh PostgreSQL applies all 183 identities in order, including Nigeria 0814 and Rewards 1100; replay is a no-op', async () => {
+  it('fresh PostgreSQL applies all 184 identities in order, including Rewards 1100 and shared allowance 1200; replay is a no-op', async () => {
     const onDisk = filesystemMigrations();
     const ds = await createEmptyIntegrationDataSource('bankreconfresh');
     try {
@@ -140,11 +144,11 @@ describe('combined integration + Nigeria policy + Rewards migration chain (real 
       );
       const applied = await appliedLedger(ds);
       expect(applied).toEqual(onDisk);
-      expect(applied.at(-8)!.name).toBe(PLATFORM_FUNDS);
-      expect(applied.at(-7)!.name).toBe(NIGERIA_MMO_REFERENCE);
-      expect(applied.at(-6)!.name).toBe(BANKING);
-      expect(applied.at(-1)!.timestamp).toBe(1785753601100);
-      expect(applied.at(-1)!.name).toBe(REWARD_PROPOSAL_LINKS);
+      expect(applied.at(-9)!.name).toBe(PLATFORM_FUNDS);
+      expect(applied.at(-8)!.name).toBe(NIGERIA_MMO_REFERENCE);
+      expect(applied.at(-7)!.name).toBe(BANKING);
+      expect(applied.at(-1)!.timestamp).toBe(1785753601200);
+      expect(applied.at(-1)!.name).toBe(SHARED_DAILY_OUTBOUND);
 
       const tables = await ds.query<Array<{ table_name: string }>>(
         `SELECT table_name FROM information_schema.tables
@@ -163,7 +167,7 @@ describe('combined integration + Nigeria policy + Rewards migration chain (real 
     }
   }, 300_000);
 
-  it('upgrades the live integration tip (182 identities through Rewards 1100) by applying only Nigeria 0814', async () => {
+  it('upgrades the live integration tip (183 identities through shared allowance 1200) by applying only Nigeria 0814', async () => {
     const ds = await createEmptyIntegrationDataSource('bankreconlive');
     try {
       await ds.initialize();
@@ -178,7 +182,7 @@ describe('combined integration + Nigeria policy + Rewards migration chain (real 
         filesystemMigrations().filter((migration) => migration.name !== NIGERIA_MMO_REFERENCE),
       );
 
-      // Applying a timestamp that belongs before 0900/1100 to this existing ledger is intentional:
+      // Applying a timestamp that belongs before 0900/1100/1200 to this existing ledger is intentional:
       // TypeORM recognizes the new identity by name; the persisted ledger remains chronologically
       // ordered, and every previously applied migration is preserved unchanged.
       ds.migrations.splice(0, ds.migrations.length, ...full);
@@ -227,9 +231,9 @@ describe('combined integration + Nigeria policy + Rewards migration chain (real 
         expect(after.filter((row) => row.name === migration.name)).toEqual([migration]);
       }
       expect(after).toEqual(filesystemMigrations());
-      expect(after.at(-8)!.name).toBe(PLATFORM_FUNDS);
-      expect(after.at(-7)!.name).toBe(NIGERIA_MMO_REFERENCE);
-      expect(after.at(-1)!.name).toBe(REWARD_PROPOSAL_LINKS);
+      expect(after.at(-9)!.name).toBe(PLATFORM_FUNDS);
+      expect(after.at(-8)!.name).toBe(NIGERIA_MMO_REFERENCE);
+      expect(after.at(-1)!.name).toBe(SHARED_DAILY_OUTBOUND);
       await expect(ds.showMigrations()).resolves.toBe(false);
       await expect(ds.runMigrations({ transaction: 'all' })).resolves.toEqual([]);
     } finally {
