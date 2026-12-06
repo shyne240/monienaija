@@ -1180,6 +1180,37 @@ describe('Operating decision — recorded decision vs admission gate', () => {
     expect(within(card).queryByTestId('c360-operating-decision-block')).toBeNull();
   });
 
+  test('points an ACTIVE operator at Transaction access by name, not at an unfindable card', async () => {
+    // The customer-service role holds `customer.view` but neither `customer.activate` nor
+    // `customer.manage_classes`, so this card takes its earliest next-action branch. With no
+    // restriction in force it must send the operator to the section that holds the gate's reason,
+    // and it has to name that section the way it is printed on screen ("Transaction access").
+    setPrincipal(['customer.view', 'customer.view_transactions', 'customer.view_wallets']);
+    mockCustomerReads();
+    overrideEligibility(
+      () => Promise.resolve({ status: null, statusChangedAt: null, decisionRecorded: false }),
+      {
+        status: 'NO_DECISION_RECORDED',
+        canOperate: false,
+        eligibilityStatus: null,
+        decisionRecorded: false,
+      },
+    );
+    const view = render(
+      <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    const card = await view.findByTestId('c360-operating-decision');
+    await waitFor(() =>
+      expect(within(card).getByTestId('c360-operating-decision-status').textContent).toMatch(
+        /No decision recorded/i,
+      ),
+    );
+    const text = card.textContent ?? '';
+    expect(text).toMatch(/Transaction access in the registration review below holds the reason/i);
+    // Relative directions the operator cannot resolve from this card must never come back.
+    expect(text).not.toMatch(/transaction card above/i);
+  });
+
   test('keeps the raw operating status in support details, not in the plain outcome', async () => {
     setPrincipal([
       'customer.view',

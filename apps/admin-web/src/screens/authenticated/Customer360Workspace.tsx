@@ -1312,8 +1312,10 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                               : customer.status === 'ACTIVE'
                                 ? // No restriction is in force, so this card must not imply one is
                                   // waiting to be cleared — but it must not deny the gate's block
-                                  // either, because the gate answers a different question.
-                                  'No restriction is blocking this customer. If transactions are still blocked, the transaction card above holds the reason, and this read-only summary cannot change it.'
+                                  // either, because the gate answers a different question. Point at
+                                  // the section by the name it carries on screen: "the transaction
+                                  // card above" is not a heading the operator can find.
+                                  'No restriction is blocking this customer. If transactions are still blocked, Transaction access in the registration review below holds the reason, and this read-only summary cannot change it.'
                                 : 'Lifting a restriction and recording a decision both need the customer.activate permission, which your role does not hold.'
                         }`}
                   </p>
