@@ -548,9 +548,18 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     expect(customerList.textContent).toMatch(/Wallet provisioned/);
     expect(customerList.textContent).not.toMatch(/Account activated by MonieNaija/);
 
+    // Neither the lifecycle step nor the wallet is staff work, and both used to be counted inside
+    // the staff denominator while only one of them was listed. Neither is in the staff list now.
     const staffList = screen.getByTestId('b02-staff-requirements');
-    expect(staffList.textContent).toMatch(/Account activated by MonieNaija/);
+    expect(staffList.textContent).not.toMatch(/Account activated by MonieNaija/);
     expect(staffList.textContent).not.toMatch(/Wallet provisioned/);
+
+    // The header must count exactly the list under it, not a wider set.
+    const header = screen.getByTestId('b02-staff-requirements-count').textContent ?? '';
+    const claimed = header.match(/(\d+) of (\d+)/);
+    expect(claimed).toBeTruthy();
+    const listed = staffList.querySelectorAll('li').length;
+    expect(Number(claimed?.[2])).toBe(listed);
 
     // And the customer's answer strip repeats that separation.
     expect(screen.getByTestId('b02-customer-outstanding').textContent).not.toMatch(

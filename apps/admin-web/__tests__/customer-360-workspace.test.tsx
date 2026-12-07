@@ -419,6 +419,59 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     expect(view.queryByText(/Customer status updated to/)).toBeNull();
   });
 
+  test('a customer with no recorded name is identified by their reference, not by an absence', async () => {
+    // A directory record can exist with no profile row at all. The old fallback rendered the words
+    // "Name not recorded" as the page title, which reads as the customer's name.
+    const unnamed: DirectoryCustomer = { ...customer, displayName: null, legalName: null };
+    const view = render(
+      <Customer360Workspace customer={unnamed} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+
+    const heading = await view.findByRole('heading', { level: 1 });
+    expect(heading.textContent).not.toMatch(/name not recorded/i);
+    // The reference staff already quote on the phone is what identifies them.
+    expect(heading.textContent).toMatch(/Customer/);
+    expect(heading.textContent).toMatch(/••••/);
+    expect(view.getByTestId('c360-name-not-recorded').textContent).toMatch(/no name recorded/i);
+  });
+
+  test('a customer who does have a name is still titled by that name', async () => {
+    const view = render(
+      <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    await view.findByRole('heading', { level: 1, name: 'Synthetic Customer 360' });
+    expect(view.queryByTestId('c360-name-not-recorded')).toBeNull();
+  });
+
+  test('the activation confirmation names an unnamed customer by their reference', async () => {
+    // The confirmation is the second place the customer is named. On an unnamed record it must open
+    // with the same identifier as the page title and explain the absence, rather than putting the
+    // words "Name not recorded" where a name belongs.
+    const unnamed: DirectoryCustomer = {
+      ...customer,
+      status: 'DRAFT',
+      displayName: null,
+      legalName: null,
+    };
+    (ApiClient.patch as jest.Mock).mockResolvedValue({ ...unnamed, status: 'ACTIVE' });
+    const view = render(
+      <Customer360Workspace customer={unnamed} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+
+    const heading = await view.findByRole('heading', { level: 1 });
+    const title = (heading.textContent ?? '').trim();
+    expect(title).toMatch(/^Customer /);
+
+    fireEvent.click(view.getByRole('button', { name: 'Activate' }));
+    fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
+
+    const confirmation = await view.findByText(/is now ACTIVE/);
+    const sentence = confirmation.textContent ?? '';
+    expect(sentence.startsWith(title)).toBe(true);
+    expect(sentence).toMatch(/no recorded name, so the reference above identifies them/i);
+    expect(sentence).not.toMatch(/name not recorded/i);
+  });
+
   test('the transaction deep link carries the selected customer context without a UUID form', async () => {
     const onNavigate = jest.fn();
     const view = render(
@@ -1042,11 +1095,14 @@ describe('B02 — activation refusals and post-activation refresh', () => {
     // The sentence must come from the readiness result, not a hard-coded string per customer.
     expect(detail.textContent).not.toMatch(/onboarding workflow is complete/);
 
-    // Every remaining count says whose steps it is counting.
+    // Every count says which list it covers. "Outstanding staff step" used to sit here counting
+    // workflow tasks while the review below counted readiness requirements, so two correct numbers
+    // read as a contradiction.
     const card = detail.closest('article') as HTMLElement;
-    expect(card.textContent).toMatch(/outstanding staff step/);
-    expect(card.textContent).toMatch(/outstanding customer step/);
-    expect(card.textContent).not.toMatch(/outstanding onboarding step/);
+    expect(card.textContent).toMatch(/outstanding onboarding task/);
+    expect(card.textContent).not.toMatch(/outstanding staff step/);
+    // On an ACTIVE customer activation is done, so the readiness half must not claim a staff blocker.
+    expect(card.textContent).toMatch(/activation is complete/);
   });
 
   test("the readiness card does not make the customer's wallet a condition of staff activation", async () => {
