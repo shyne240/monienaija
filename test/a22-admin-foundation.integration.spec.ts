@@ -455,6 +455,128 @@ describe('A22 Admin Backend Foundation (real PostgreSQL + real HTTP)', () => {
     expect(unchanged.body).toEqual(detail.body);
   });
 
+  it('shows the recorded business name and finds Agents by a partial name, keeping reference and exact-ID search', async () => {
+    const token = workforceToken('PRIVILEGED');
+    const auth = `Bearer ${token}`;
+    const base = '/api/v1/internal/agents';
+    // Two Agents really named "Zuru Kaduna Feeds" — the duplication is the point: staff must be
+    // able to tell them apart, so neither may be hidden and neither may lose its reference.
+    const first = await createActiveAgent();
+    const second = await createActiveAgent();
+    await dataSource.query(
+      `UPDATE agent_applications SET business_name = 'Zuru Kaduna Feeds'
+        WHERE id = (SELECT origin_application_id FROM agents WHERE id = $1)`,
+      [first],
+    );
+    await dataSource.query(
+      `UPDATE agent_applications SET business_name = 'Zuru Kaduna Feeds'
+        WHERE id = (SELECT origin_application_id FROM agents WHERE id = $1)`,
+      [second],
+    );
+    // An Agent that never recorded a name must stay in the directory with a null name.
+    const unnamed = await createActiveAgent();
+    await dataSource.query(
+      `UPDATE agent_applications SET business_name = NULL
+        WHERE id = (SELECT origin_application_id FROM agents WHERE id = $1)`,
+      [unnamed],
+    );
+    // A decoy whose name only matches the LIKE wildcards, never the business name itself.
+    const decoy = await createActiveAgent();
+    await dataSource.query(
+      `UPDATE agent_applications SET business_name = 'Zurb Kxduna Feeds'
+        WHERE id = (SELECT origin_application_id FROM agents WHERE id = $1)`,
+      [decoy],
+    );
+
+    interface DirectoryRow {
+      id: string;
+      reference: string;
+      businessName: string | null;
+    }
+    interface DirectoryPage {
+      data: DirectoryRow[];
+      total: number;
+    }
+    const byPartialName: { body: DirectoryPage } = await request(app.getHttpServer())
+      .get(base)
+      .query({ search: 'zuru kad' })
+      .set('Authorization', auth)
+      .expect(200);
+    expect(new Set(byPartialName.body.data.map((row) => row.id))).toEqual(new Set([first, second]));
+    expect(byPartialName.body.total).toBe(2);
+    for (const row of byPartialName.body.data) {
+      expect(row.businessName).toBe('Zuru Kaduna Feeds');
+      expect(row.reference).toBeTruthy();
+    }
+    // The two same-named rows are distinguishable: distinct ids and distinct references.
+    expect(new Set(byPartialName.body.data.map((row) => row.reference)).size).toBe(2);
+
+    // Reference search is unchanged (case-insensitive substring, as the pre-existing filter).
+    const secondReferenceRows: Array<{ reference: string }> = await dataSource.query(
+      'SELECT reference FROM agents WHERE id = $1',
+      [second],
+    );
+    const secondReference = secondReferenceRows[0]!.reference;
+    const byReference: { body: DirectoryPage } = await request(app.getHttpServer())
+      .get(base)
+      .query({ search: secondReference.slice(0, 6).toLowerCase() })
+      .set('Authorization', auth)
+      .expect(200);
+    expect(byReference.body.data.map((row) => row.id)).toContain(second);
+    expect(byReference.body.total).toBe(byReference.body.data.length);
+
+    // Exact-ID search is unchanged.
+    const byId: { body: DirectoryPage } = await request(app.getHttpServer())
+      .get(base)
+      .query({ search: unnamed })
+      .set('Authorization', auth)
+      .expect(200);
+    expect(byId.body).toMatchObject({ data: [{ id: unnamed, businessName: null }], total: 1 });
+
+    // A name that was never recorded is reported as null, not borrowed from another row.
+    expect(byId.body.data[0]!.businessName).toBeNull();
+    // Single-Agent read projects the same recorded name.
+    const detail = await request(app.getHttpServer())
+      .get(`${base}/${first}`)
+      .set('Authorization', auth)
+      .expect(200);
+    expect(detail.body).toMatchObject({ id: first, businessName: 'Zuru Kaduna Feeds' });
+    expect(detail.body).toEqual(byPartialName.body.data.find((row) => row.id === first));
+
+    // Wildcards typed by staff stay literal. `%` must never behave as "match everything": the
+    // two Zuru rows contain no literal `%`, so they cannot come back for it, and the wildcard
+    // total stays below the unfiltered directory total.
+    const unfiltered: { body: DirectoryPage } = await request(app.getHttpServer())
+      .get(base)
+      .query({ limit: 100 })
+      .set('Authorization', auth)
+      .expect(200);
+    expect(unfiltered.body.total).toBeGreaterThan(2);
+    const wildcard: { body: DirectoryPage } = await request(app.getHttpServer())
+      .get(base)
+      .query({ search: '%' })
+      .set('Authorization', auth)
+      .expect(200);
+    expect(wildcard.body.total).toBeLessThan(unfiltered.body.total);
+    expect(wildcard.body.data.map((row) => row.id)).not.toContain(first);
+    expect(wildcard.body.data.map((row) => row.id)).not.toContain(second);
+    // `_` and `%` inside a typed business name are escaped, not treated as single/many wildcards.
+    const underscore: { body: DirectoryPage } = await request(app.getHttpServer())
+      .get(base)
+      .query({ search: 'Zuru_Kaduna%' })
+      .set('Authorization', auth)
+      .expect(200);
+    expect(underscore.body.total).toBe(0);
+
+    // The name is only visible to a principal that may already read the directory: the name
+    // column adds no new authority, so a role without `agent.view` is still denied.
+    await request(app.getHttpServer())
+      .get(base)
+      .query({ search: 'zuru kad' })
+      .set('Authorization', `Bearer ${workforceToken('OPERATOR', 'CUSTOMER_SERVICE')}`)
+      .expect(403);
+  });
+
   it('projects the linked Agent status independently of the application approval status', async () => {
     const agentId = await createActiveAgent();
     const auth = `Bearer ${workforceToken('PRIVILEGED')}`;

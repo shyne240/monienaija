@@ -12,6 +12,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
 
 import { Agent } from '../agent/agent.entity';
+import { AgentApplication } from '../agent/agent-application.entity';
 import { AgentStatus } from '../agent/agent.enums';
 import { AggregatorAgentAssignment } from '../aggregator/aggregator-agent-relationship.entity';
 import { AggregatorAgentRelationshipStatus } from '../aggregator/aggregator.enums';
@@ -81,11 +82,21 @@ export class AdminAgentController {
     }
     const term = search?.trim();
     if (term) {
+      const contains = `%${this.escapeLikeTerm(term)}%`;
       query.andWhere(
         new Brackets((match) => {
-          match.where("agent.reference ILIKE :reference ESCAPE '!'", {
-            reference: `%${term.replace(/[!%_]/g, '!$&')}%`,
-          });
+          match.where("agent.reference ILIKE :reference ESCAPE '!'", { reference: contains });
+          // Staff identify an Agent in the funding workflow by its recorded business name, not by
+          // its internal identifier. The name lives on the origin application, so it is matched
+          // through EXISTS: directory membership and the total count stay one row per Agent.
+          const origin = query
+            .subQuery()
+            .select('1')
+            .from(AgentApplication, 'origin')
+            .where('origin.id = agent.originApplicationId')
+            .andWhere("origin.businessName ILIKE :businessName ESCAPE '!'")
+            .getQuery();
+          match.orWhere(`EXISTS ${origin}`, { businessName: contains });
           if (this.isUuid(term)) match.orWhere('agent.id = :id', { id: term });
         }),
       );
@@ -96,7 +107,13 @@ export class AdminAgentController {
       .skip((page - 1) * limit)
       .take(limit)
       .getManyAndCount();
-    return { data: rows.map((agent) => this.toSafeAgent(agent)), total, page, limit };
+    const names = await this.recordedBusinessNames(rows.map((agent) => agent.id));
+    return {
+      data: rows.map((agent) => this.toSafeAgent(agent, names.get(agent.id) ?? null)),
+      total,
+      page,
+      limit,
+    };
   }
 
   @Get(':id')
@@ -106,7 +123,8 @@ export class AdminAgentController {
     this.assertUuid(id, 'id');
     const agent = await this.repo.findOne({ where: { id } as never });
     if (!agent) throw new NotFoundException('Agent not found');
-    return this.toSafeAgent(agent);
+    const names = await this.recordedBusinessNames([agent.id]);
+    return this.toSafeAgent(agent, names.get(agent.id) ?? null);
   }
 
   /** Workforce can identify legacy agents needing self-service phone proof, without exposing the number. */
@@ -239,7 +257,35 @@ export class AdminAgentController {
     ]);
   }
 
-  private toSafeAgent(agent: Agent) {
+  /**
+   * Recorded business names for the given Agents, read from the origin application named by
+   * `agents.origin_application_id`.
+   *
+   * A name is display/search context only — it is never an identifier. Agents whose origin
+   * application is missing (or carries no name) simply map to no entry, and the caller projects
+   * `null` so the directory keeps showing the reference that must stay authoritative.
+   */
+  private async recordedBusinessNames(agentIds: string[]): Promise<Map<string, string | null>> {
+    const names = new Map<string, string | null>();
+    if (agentIds.length === 0) return names;
+    const rows: Array<{ agent_id: string; business_name: string | null }> =
+      await this.repo.manager.query(
+        `SELECT agent.id AS agent_id, origin.business_name AS business_name
+           FROM agents agent
+           JOIN agent_applications origin ON origin.id = agent.origin_application_id
+          WHERE agent.id = ANY($1::uuid[])`,
+        [agentIds],
+      );
+    for (const row of rows) names.set(row.agent_id, row.business_name ?? null);
+    return names;
+  }
+
+  private escapeLikeTerm(term: string): string {
+    // `!` is the ESCAPE character, so it must be escaped before the LIKE wildcards.
+    return term.replace(/[!%_]/g, '!$&');
+  }
+
+  private toSafeAgent(agent: Agent, businessName: string | null = null) {
     // Safe projection — hide internal fields, expose identity only (no credential hashes)
     // Agent entity: id, reference, status, agentClassId, originApplicationId, version, createdAt, updatedAt, deletedAt
     const {
@@ -259,6 +305,8 @@ export class AdminAgentController {
       status,
       agentClassId,
       originApplicationId,
+      /** Recorded business name from the origin application; null when none was recorded. */
+      businessName,
       version,
       createdAt,
       updatedAt,
