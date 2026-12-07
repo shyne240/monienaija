@@ -144,8 +144,26 @@ const CUSTOMER_STATUSES: Record<string, string> = {
   CLOSED: 'Closed',
 };
 
-function displayName(customer: DirectoryCustomer): string {
-  return customer.displayName?.trim() || customer.legalName?.trim() || 'Name not recorded';
+/**
+ * The customer's recorded name, or `null` when there is none.
+ *
+ * "Name not recorded" used to be returned from here, which put that sentence where a NAME belongs:
+ * the page title, the activation confirmation and the directory row all read as though the customer
+ * were called that. Absence is now signalled by `null` and every surface decides how to identify the
+ * customer without one.
+ */
+function recordedName(customer: DirectoryCustomer): string | null {
+  return customer.displayName?.trim() || customer.legalName?.trim() || null;
+}
+
+/**
+ * How staff identify a customer who has no recorded name: by the reference they already use to find
+ * them (search by "Name, reference or authorized contact", rows show it, the profile shows it).
+ * Masked exactly like everywhere else so the full value never appears in a heading.
+ */
+function identifyWhenUnnamed(customer: DirectoryCustomer): string {
+  const reference = maskCustomerReference(customer.reference);
+  return reference ? `Customer ${reference}` : 'Customer reference unavailable';
 }
 
 function formatDate(value: string | Date | null | undefined): string {
@@ -532,7 +550,10 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
     };
   }, [customer.id, scopesKey, overviewReloadVersion]);
 
-  const customerName = displayName(customer);
+  // A recorded name, or the staff-visible reference staff already use to find this customer. Never
+  // the sentence "Name not recorded", which reads as if it were the name.
+  const recorded = recordedName(customer);
+  const customerName = recorded ?? identifyWhenUnnamed(customer);
   const visibleOverview = overview?.customerId === customer.id ? overview : null;
   const phoneData = visibleOverview?.phone.value;
   const phone =
@@ -600,6 +621,18 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
       registrationReview ? deriveStaffActivationReadiness(registrationReview).afterActivation : [],
     [registrationReview],
   );
+  /**
+   * The other half of that same list: what still blocks STAFF activation. It comes from one call to
+   * `deriveStaffActivationReadiness` so this number and the review's "resolve N outstanding
+   * requirements" can never disagree — they are the same array read twice.
+   */
+  const staffBlockingCount = useMemo(
+    () =>
+      registrationReview
+        ? deriveStaffActivationReadiness(registrationReview).outstanding.length
+        : 0,
+    [registrationReview],
+  );
   /** `"set up their wallet"` — reads after "The customer still needs to …". */
   const customerStepSummary = useMemo(() => {
     const phrases = customerSteps.map((step) =>
@@ -620,8 +653,10 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
     if (customer.status === 'ACTIVE') {
       return 'Neither count blocks the activation already recorded. The customer step is the customer’s own wallet setup, taken in their app.';
     }
-    const staffSteps = readiness?.missing.length ?? 0;
-    const staff = `${staffSteps} staff step${staffSteps === 1 ? '' : 's'}`;
+    // `readiness.missing` is the onboarding-workflow list, not the readiness blockers. Reading it
+    // here is what put "resolve 2 outstanding requirements" beside "only the 1 staff step".
+    const staffSteps = staffBlockingCount;
+    const staff = `${staffSteps} staff requirement${staffSteps === 1 ? '' : 's'}`;
     if (customerSteps.length > 0) {
       return `Only the ${staff} must be clear before staff can activate this customer. The customer step is the customer’s own wallet setup, taken in their app — it does not block staff activation and it is not something staff can do for them.`;
     }
@@ -629,7 +664,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
       return 'Both counts are zero: every staff requirement is met, and the customer has no step recorded. Activation itself is taken on the Overview tab.';
     }
     return `Only the ${staff} must be clear before staff can activate this customer. The customer has no step recorded.`;
-  }, [customer.status, customerSteps.length, readiness?.missing.length]);
+  }, [customer.status, customerSteps.length, staffBlockingCount]);
 
   const tabs = ['overview', 'personal', 'proof'] as const;
   const tabIds = ['customer-overview-tab', 'customer-personal-tab', 'customer-proof-address-tab'];
@@ -716,7 +751,11 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
       onCustomerUpdated({ ...customer, ...updated });
       setActionMessage(
         pendingStatus === 'ACTIVE'
-          ? `${customerName} is now ACTIVE. Staff activation is complete. Their wallet and claim setup stay with the customer, and this step created neither.`
+          ? `${customerName} is now ACTIVE. Staff activation is complete. Their wallet and claim setup stay with the customer, and this step created neither.${
+              recorded
+                ? ''
+                : ' This customer has no recorded name, so the reference above identifies them.'
+            }`
           : `Customer status updated to ${pendingStatus}.`,
       );
       setPendingStatus(null);
@@ -826,11 +865,16 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
 
       <header className="cm-profile-header">
         <div className="cm-avatar" aria-hidden="true">
-          {customerName.slice(0, 1).toUpperCase()}
+          {(recorded ?? '#').slice(0, 1).toUpperCase()}
         </div>
         <div className="cm-profile-heading">
           <p className="cm-eyebrow">CUSTOMER PROFILE</p>
           <h1>{customerName}</h1>
+          {!recorded && (
+            <p className="cm-subtitle" data-testid="c360-name-not-recorded">
+              No name recorded for this customer; identified by their reference.
+            </p>
+          )}
           {customer.legalName &&
             customer.displayName &&
             customer.legalName !== customer.displayName && (
@@ -1153,13 +1197,36 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                         ? 'Every staff requirement is met. Activation itself is taken on the Overview tab.'
                         : 'The staff requirements below must be met before the customer can be activated.'}
                   </p>
+                  {/*
+                    One card, three numbers that used to look like the same number.
+
+                    "1 outstanding staff step · 1 outstanding customer step" (this note) sat beside
+                    "resolve 2 outstanding requirements" (the review's activation list) and inside a
+                    section headed "5 of 8 met" (which counts the wallet, a customer step, as well).
+                    All three were correct and each counted a different population, but a bare number
+                    beside another bare number reads as a contradiction.
+
+                    They are now labelled by what they actually cover: the workflow tasks in the
+                    onboarding workflow, and the readiness requirements split by who owns them. The
+                    two readiness numbers come from the same list, so they add up.
+                  */}
                   <p className="cm-supporting-text" data-testid="b02-readiness-counts">
                     Onboarding workflow ({readiness.onboardingStatus ?? 'Not started'}):{' '}
-                    {readiness.missing.length} outstanding staff step
-                    {readiness.missing.length === 1 ? '' : 's'}
+                    <strong>
+                      {readiness.missing.length} outstanding onboarding task
+                      {readiness.missing.length === 1 ? '' : 's'}
+                    </strong>
                     {' · '}
-                    {customerSteps.length} outstanding customer step
-                    {customerSteps.length === 1 ? '' : 's'}
+                    Readiness requirements:{' '}
+                    <strong>
+                      {readiness.missing.length === 0 && customerSteps.length === 0
+                        ? 'all met'
+                        : `${customerSteps.length === 0 ? (customer.status === 'ACTIVE' ? 'none outstanding' : 'none open') : `${customerSteps.length} open in the customer's own app`}, ${
+                            customer.status === 'ACTIVE'
+                              ? 'activation is complete'
+                              : `${staffBlockingCount} blocking staff activation`
+                          }`}
+                    </strong>
                   </p>
                   <p className="cm-muted" data-testid="b02-readiness-owned">
                     {readinessOwnedCopy}

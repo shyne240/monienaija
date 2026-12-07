@@ -487,9 +487,12 @@ export const CustomerRegistrationReviewPanel: React.FC<{
   // Three outcomes, not two: a check that never ran must not be shown as a pass or a block.
   const access = transactionAccess(review);
   // Keep the shared readiness list as one source of truth, but never show staff the customer's own
-  // steps as if they were staff work, or vice versa.
+  // steps as if they were staff work, or vice versa. The split has to be exhaustive: the wallet was
+  // excluded from the staff LIST but still counted in the staff DENOMINATOR, so the header read
+  // "5 of 8" above a list of seven items while the eighth sat under "The customer's own steps".
   const staffItems = review.requirements.filter(
-    (requirement) => !CUSTOMER_OWED_CODES.has(requirement.code),
+    (requirement) =>
+      !CUSTOMER_OWED_CODES.has(requirement.code) && !POST_ACTIVATION_CODES.has(requirement.code),
   );
   const customerItems = review.requirements.filter((requirement) =>
     CUSTOMER_OWED_CODES.has(requirement.code),
@@ -722,16 +725,25 @@ export const CustomerRegistrationReviewPanel: React.FC<{
             <p className="cm-regreview__eyebrow">SHARED READINESS CHECKLIST</p>
             <h3 id="cm-regreview-requirements-title">Requirements</h3>
           </div>
-          <span>
+          {/*
+            This header used to read "5 of 8 met" while the list under it held seven items: the
+            denominator counted the wallet, which is a customer step, and `account_active`, which
+            is the lifecycle transition itself. Neither is staff work. Both now sit where they are
+            actually reported, and the count covers exactly the list below it.
+          */}
+          <span data-testid="b02-staff-requirements-count">
             {staffItems.filter((requirement) => requirement.state === 'MET').length} of{' '}
-            {staffItems.length} met
+            {staffItems.length} staff requirements met
           </span>
         </div>
         <p className="cm-regreview__description">
           Produced by the same readiness service as the customer&apos;s own activation view, so the
           two can never disagree. &quot;Cannot be determined&quot; means the platform could not read
-          the evidence — it is neither a pass nor a rejection. Steps the customer completes
-          themselves are listed separately below, so they are never mistaken for staff blockers.
+          the evidence — it is neither a pass nor a rejection. Two items are deliberately not
+          counted here and are listed where they belong instead:{' '}
+          <em>Account activated by MonieNaija</em> is the lifecycle step, reported by Staff
+          activation above, and <em>Wallet provisioned</em> is the customer&apos;s own step,
+          reported below.
         </p>
         <ul className="cm-regreview__requirements" data-testid="b02-staff-requirements">
           {staffItems.map((requirement) => (

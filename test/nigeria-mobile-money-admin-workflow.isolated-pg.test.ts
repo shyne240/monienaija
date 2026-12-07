@@ -128,6 +128,9 @@ function normalizeNodeOptionsForWorkspace(options: string | undefined): string {
 }
 
 async function startAdminWeb(port: number): Promise<void> {
+  // `resetForSeededDeployment` restarts Vite between browser scenarios. Do not let a prior
+  // process's readiness line satisfy this invocation before the new listener is actually ready.
+  viteOutput = '';
   if (!fs.existsSync(VITE_CLI))
     throw new Error('Admin Web Vite CLI is missing from the installed workspace');
   const childEnvironment = {
