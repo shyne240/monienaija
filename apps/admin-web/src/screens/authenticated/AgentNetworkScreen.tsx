@@ -41,6 +41,12 @@ interface Agent {
   status: string;
   agentClassId: string | null;
   originApplicationId?: string | null;
+  /**
+   * Recorded business name from the origin onboarding application, when one was recorded.
+   * Display and search context only: the reference stays the Agent's identifier, and rows with
+   * the same (or no) name are told apart by it.
+   */
+  businessName?: string | null;
   createdAt: string;
   updatedAt: string;
   /**
@@ -628,6 +634,17 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [fundingTargetAgentId, setFundingTargetAgentId] = useState('');
+  /**
+   * Read-back identity for the funding target. Staff pick the Agent by its recorded business name,
+   * so the panel echoes the name plus the Agent reference — never only the internal UUID, which is
+   * exactly the value nobody should have to recognise or copy to confirm the right Agent.
+   */
+  const [fundingTargetIdentity, setFundingTargetIdentity] = useState<{
+    reference: string | null;
+    businessName: string | null;
+  }>({ reference: null, businessName: null });
+  const fundingTargetName = fundingTargetIdentity.businessName?.trim() || '';
+  const fundingTargetReference = fundingTargetIdentity.reference || '';
 
   // Selected agent drawer state
   const [selected, setSelected] = useState<Agent | null>(null);
@@ -2875,12 +2892,25 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         <div>
           {fundingTargetAgentId && (
             <div style={noteBox}>
-              Funding panel targeted to Agent <code>{fundingTargetAgentId}</code>.{' '}
+              Funding panel targeted to Agent{' '}
+              {fundingTargetName ? (
+                <>
+                  <strong>{fundingTargetName}</strong> (
+                  <code>{fundingTargetReference || fundingTargetAgentId}</code>).{' '}
+                </>
+              ) : (
+                <>
+                  <code>{fundingTargetReference || fundingTargetAgentId}</code>.{' '}
+                </>
+              )}
               <button
                 type="button"
                 style={smallBtn}
                 onClick={() => {
-                  if (mayChangeFundingTarget()) setFundingTargetAgentId('');
+                  if (mayChangeFundingTarget()) {
+                    setFundingTargetAgentId('');
+                    setFundingTargetIdentity({ reference: null, businessName: null });
+                  }
                 }}
               >
                 Clear target
@@ -3720,9 +3750,10 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         }}
       >
         <label>
-          Agent reference or ID{' '}
+          Agent business name, reference or ID{' '}
           <input
             maxLength={160}
+            placeholder="Business name, reference or exact Agent ID"
             value={directoryDraft.search}
             onChange={(event) =>
               setDirectoryDraft({ ...directoryDraft, search: event.target.value })
@@ -3814,6 +3845,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
             <thead>
               <tr>
                 <th>Reference</th>
+                <th>Business name</th>
                 <th>Status</th>
                 <th>Class</th>
                 <th>Created</th>
@@ -3824,6 +3856,14 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               {agents.map((a) => (
                 <tr key={a.id}>
                   <td style={cell}>{a.reference}</td>
+                  <td style={cell} data-testid={`agent-business-name-${a.id}`}>
+                    {a.businessName?.trim() ? (
+                      a.businessName
+                    ) : (
+                      /* Not recorded is stated, never guessed or borrowed from a similar row. */
+                      <span style={muted}>Not recorded</span>
+                    )}
+                  </td>
                   <td style={cell}>
                     <span style={badge(a.status)}>{a.status}</span>
                   </td>
@@ -3889,6 +3929,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         >
           <div className="agent-network-drawer__header" style={drawerHead}>
             <div>
+              {selected.businessName?.trim() ? (
+                <div data-testid="agent-drawer-business-name">
+                  <strong>{selected.businessName}</strong>
+                </div>
+              ) : null}
               <strong>{selected.reference}</strong> —{' '}
               <span style={badge(selected.status)}>{selected.status}</span>
             </div>
@@ -3908,8 +3953,13 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                   type="button"
                   style={smallBtn}
                   onClick={() => {
-                    if (fundingTargetAgentId !== selected.id && mayChangeFundingTarget())
+                    if (fundingTargetAgentId !== selected.id && mayChangeFundingTarget()) {
                       setFundingTargetAgentId(selected.id);
+                      setFundingTargetIdentity({
+                        reference: selected.reference,
+                        businessName: selected.businessName?.trim() ? selected.businessName : null,
+                      });
+                    }
                   }}
                 >
                   Target in funding
@@ -6010,6 +6060,10 @@ const empty: React.CSSProperties = {
   background: '#fff',
   borderRadius: 8,
   border: '1px dashed var(--mn-border-subtle, #dde7e2)',
+};
+const muted: React.CSSProperties = {
+  color: 'var(--mn-text-secondary, #52655f)',
+  fontStyle: 'italic',
 };
 const pager: React.CSSProperties = {
   marginTop: 12,

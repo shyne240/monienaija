@@ -95,7 +95,7 @@ test('search composes encoded server filters, resets the page, and ignores a sta
   render(<AgentNetworkScreen />);
   await screen.findByText(onPage.reference);
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  fireEvent.change(screen.getByLabelText('Agent reference or ID'), {
+  fireEvent.change(screen.getByLabelText('Agent business name, reference or ID'), {
     target: { value: ' an & _agent ' },
   });
   fireEvent.change(screen.getByLabelText('Agent class ID'), { target: { value: classId } });
@@ -111,6 +111,47 @@ test('search composes encoded server filters, resets the page, and ignores a sta
   await act(async () => pageTwo.resolve(list(2)));
   expect(screen.queryByText(onPage.reference)).toBeNull();
   expect((screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+test('directory rows show the recorded business name and keep same-named rows apart by reference', async () => {
+  const first = {
+    ...agent('10234567-89ab-4def-8555-123456789abc', 'AGENT-ZURU-1'),
+    businessName: 'Zuru Kaduna Feeds',
+  };
+  const second = {
+    ...agent('10234567-89ab-4def-8666-123456789abc', 'AGENT-ZURU-2'),
+    businessName: 'Zuru Kaduna Feeds',
+  };
+  const unnamed = {
+    ...agent('10234567-89ab-4def-8777-123456789abc', 'AGENT-LEGACY-1'),
+    businessName: null,
+  };
+  get.mockImplementation(async () => list(1, [first, second, unnamed], 3));
+  render(<AgentNetworkScreen />);
+
+  const names = await screen.findAllByText('Zuru Kaduna Feeds');
+  expect(names).toHaveLength(2);
+  // Neither duplicate is silently merged: the reference column still tells the two rows apart.
+  expect(screen.getByText('AGENT-ZURU-1')).toBeTruthy();
+  expect(screen.getByText('AGENT-ZURU-2')).toBeTruthy();
+  // An Agent with no recorded name is labelled, not given another row's name.
+  expect(screen.getByTestId(`agent-business-name-${unnamed.id}`).textContent).toBe('Not recorded');
+  expect(
+    within(screen.getByTestId(`agent-business-name-${first.id}`)).getByText('Zuru Kaduna Feeds'),
+  ).toBeTruthy();
+});
+
+test('business-name search sends the term the staff typed, unmodified, as the directory search', async () => {
+  get.mockImplementation(async () => list(1, [], 0));
+  render(<AgentNetworkScreen />);
+  await screen.findByText('No agents found for this filter.');
+  fireEvent.change(screen.getByLabelText('Agent business name, reference or ID'), {
+    target: { value: '  Zuru Kad' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Search agents' }));
+  await waitFor(() =>
+    expect(get).toHaveBeenCalledWith('/internal/agents?page=1&limit=20&search=Zuru+Kad'),
+  );
 });
 
 test('review queue opens an off-page Agent and only offers activation for a confirmed pending link', async () => {
