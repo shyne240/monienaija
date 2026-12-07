@@ -1,0 +1,149 @@
+{
+  "task": "Customer 360 activation counts and no-name fallback",
+  "kind": "browser-acceptance",
+  "baseUrl": "http://127.0.0.1:4621",
+  "runner": "HeadlessChrome via Playwright",
+  "scenarios": [
+    {
+      "key": "draft-no-wallet",
+      "title": "Draft customer with no wallet",
+      "reference": "t1-sender-807de2f6",
+      "id": "807de2f6-0356-4b13-9bc8-e72dd926ebd8"
+    },
+    {
+      "key": "draft-staff-unmet",
+      "title": "Draft customer missing a staff activation requirement",
+      "reference": "t1-unconfigured-a4098d2e",
+      "id": "a4098d2e-2bfd-4fb2-a890-364d6e2370a2"
+    },
+    {
+      "key": "active-restricted",
+      "title": "Active customer with a transaction restriction",
+      "reference": "t1-tiertwo-e0117653",
+      "id": "e0117653-edf8-433a-a3ba-ae6d725f2544"
+    },
+    {
+      "key": "no-recorded-name",
+      "title": "Customer with no recorded name",
+      "reference": "t3-noname-c0fde",
+      "id": "5e11a0c1-0000-4000-8000-0000000c0fde"
+    }
+  ],
+  "screens": {
+    "draft-no-wallet": {
+      "title": "Synthetic sender e2f6",
+      "nameNote": "",
+      "status": "Draft",
+      "reference": "",
+      "headline": "Not activated yet",
+      "detail": "The staff requirements below must be met before the customer can be activated.",
+      "counts": "Onboarding workflow (Not started): 1 outstanding onboarding task · Readiness requirements: 1 open in the customer's own app, 5 blocking staff activation",
+      "owned": "Only the 5 staff requirements must be clear before staff can activate this customer. The customer step is the customer’s own wallet setup, taken in their app — it does not block staff activation and it is not something staff can do for them.",
+      "activation": "STAFF ACTIVATION Not possible yet Next action: resolve 5 outstanding requirements below.",
+      "transaction": "TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer is not eligible for financial access Next action: complete the unmet KYC requirement named below. Reloading this page only re-reads the result; it does not lift the block by itself. Technical details for support",
+      "staffCount": "2 of 7 staff requirements met",
+      "staffList": "Phone verified Outstanding A single verified primary phone number is required | Identity verified by an approved provider Outstanding No trusted, identity-bound identity evidence is on record | KYC assessment approved Outstanding No KYC assessment has been recorded | No identity ownership conflict Met | No active financial restriction Met | Financial eligibility policy in force Outstanding Customer is not eligible for financial access | Effective fees and limits configured for enabled products Outstanding No effective customer class assigned for verified tier Next action: configure the missing fee or limit rule for this product and class, then run the recheck in Configuration recovery below.",
+      "staffRowCount": 7,
+      "customerList": "Wallet provisioned Outstanding",
+      "frame": "docs/integration/evidence/customer-360-counts/pr98-refresh-combined-tree/shots/01-draft-no-wallet.png",
+      "api": {
+        "blocking": 5,
+        "customerOwed": 2
+      }
+    },
+    "draft-staff-unmet": {
+      "title": "Synthetic unconfigured 8d2e",
+      "nameNote": "",
+      "status": "Draft",
+      "reference": "",
+      "headline": "Not activated yet",
+      "detail": "The staff requirements below must be met before the customer can be activated.",
+      "counts": "Onboarding workflow (Not started): 1 outstanding onboarding task · Readiness requirements: 1 open in the customer's own app, 5 blocking staff activation",
+      "owned": "Only the 5 staff requirements must be clear before staff can activate this customer. The customer step is the customer’s own wallet setup, taken in their app — it does not block staff activation and it is not something staff can do for them.",
+      "activation": "STAFF ACTIVATION Not possible yet Next action: resolve 5 outstanding requirements below.",
+      "transaction": "TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer is not eligible for financial access Next action: complete the unmet KYC requirement named below. Reloading this page only re-reads the result; it does not lift the block by itself. Technical details for support",
+      "staffCount": "2 of 7 staff requirements met",
+      "staffList": "Phone verified Outstanding A single verified primary phone number is required | Identity verified by an approved provider Outstanding No trusted, identity-bound identity evidence is on record | KYC assessment approved Outstanding No KYC assessment has been recorded | No identity ownership conflict Met | No active financial restriction Met | Financial eligibility policy in force Outstanding Customer is not eligible for financial access | Effective fees and limits configured for enabled products Outstanding No effective customer class assigned for verified tier Next action: configure the missing fee or limit rule for this product and class, then run the recheck in Configuration recovery below.",
+      "staffRowCount": 7,
+      "customerList": "Wallet provisioned Outstanding",
+      "frame": "docs/integration/evidence/customer-360-counts/pr98-refresh-combined-tree/shots/02-draft-staff-unmet.png",
+      "api": {
+        "blocking": 5,
+        "customerOwed": 2
+      }
+    },
+    "active-restricted": {
+      "title": "Synthetic tiertwo 7653",
+      "nameNote": "",
+      "status": "Active",
+      "reference": "",
+      "headline": "Staff activation complete",
+      "detail": "Staff activation complete. The customer still needs to set up their wallet.",
+      "counts": "Onboarding workflow (Not started): 1 outstanding onboarding task · Readiness requirements: 1 open in the customer's own app, activation is complete",
+      "owned": "Neither count blocks the activation already recorded. The customer step is the customer’s own wallet setup, taken in their app.",
+      "activation": "STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.",
+      "transaction": "TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer commercial configuration requires review before financial access Next action: open Configuration recovery below. If it reports a missing fee or limit, configure it there, then run the recheck. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem. Configuration recovery below on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force. Technical details for support",
+      "staffCount": "1 of 7 staff requirements met",
+      "staffList": "Phone verified Outstanding A single verified primary phone number is required | Identity verified by an approved provider Outstanding No trusted, identity-bound identity evidence is on record | KYC assessment approved Outstanding No KYC assessment has been recorded | No identity ownership conflict Met | No active financial restriction Blocked CONFIGURATION_REVIEW | Financial eligibility policy in force Cannot be determined Customer commercial configuration requires review before financial access | Effective fees and limits configured for enabled products Outstanding No effective customer class assigned for verified tier Next action: configure the missing fee or limit rule for this product and class, then run the recheck in Configuration recovery below. Staff activation is already complete, so this is not an activation problem.",
+      "staffRowCount": 7,
+      "customerList": "Wallet provisioned Outstanding",
+      "frame": "docs/integration/evidence/customer-360-counts/pr98-refresh-combined-tree/shots/03-active-restricted.png",
+      "api": {
+        "blocking": 6,
+        "customerOwed": 1
+      }
+    },
+    "no-recorded-name": {
+      "title": "Customer t3-noname-c0fde",
+      "nameNote": "No name recorded for this customer; identified by their reference.",
+      "status": "Draft",
+      "reference": "",
+      "headline": "Not activated yet",
+      "detail": "The staff requirements below must be met before the customer can be activated.",
+      "counts": "Onboarding workflow (Not started): 1 outstanding onboarding task · Readiness requirements: 1 open in the customer's own app, 5 blocking staff activation",
+      "owned": "Only the 5 staff requirements must be clear before staff can activate this customer. The customer step is the customer’s own wallet setup, taken in their app — it does not block staff activation and it is not something staff can do for them.",
+      "activation": "STAFF ACTIVATION Not possible yet Next action: resolve 5 outstanding requirements below.",
+      "transaction": "TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer is not eligible for financial access Next action: complete the unmet KYC requirement named below. Reloading this page only re-reads the result; it does not lift the block by itself. Technical details for support",
+      "staffCount": "2 of 7 staff requirements met",
+      "staffList": "Phone verified Outstanding A single verified primary phone number is required | Identity verified by an approved provider Outstanding No trusted, identity-bound identity evidence is on record | KYC assessment approved Outstanding No KYC assessment has been recorded | No identity ownership conflict Met | No active financial restriction Met | Financial eligibility policy in force Outstanding Customer is not eligible for financial access | Effective fees and limits configured for enabled products Outstanding No effective customer class assigned for verified tier Next action: configure the missing fee or limit rule for this product and class, then run the recheck in Configuration recovery below.",
+      "staffRowCount": 7,
+      "customerList": "Wallet provisioned Outstanding",
+      "frame": "docs/integration/evidence/customer-360-counts/pr98-refresh-combined-tree/shots/04-no-recorded-name.png",
+      "api": {
+        "blocking": 5,
+        "customerOwed": 2
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "A customer with no recorded name is identified by the reference staff already use, not by the words \"Name not recorded\"",
+      "evidence": "The page title reads \"Customer t3-noname-c0fde\" and carries the note \"No name recorded for this customer; identified by their reference.\". The mask is the same one the directory and the profile use, so the full reference never appears in a heading. Before this change the title was the literal string \"Name not recorded\", which reads as the customer's name."
+    },
+    {
+      "check": "A customer who does have a name is still shown by that name",
+      "evidence": "t1-sender-807de2f6 -> \"Synthetic sender e2f6\"; t1-unconfigured-a4098d2e -> \"Synthetic unconfigured 8d2e\"; t1-tiertwo-e0117653 -> \"Synthetic tiertwo 7653\". The fallback only applies where there is no name to show."
+    },
+    {
+      "check": "Every count on the screen now says which list it counts, and none of them is a bare number beside another bare number",
+      "evidence": "On the draft customer the card reads \"Onboarding workflow (Not started): 1 outstanding onboarding task · Readiness requirements: 1 open in the customer's own app, 5 blocking staff activation\" and the requirements header reads \"2 of 7 staff requirements met\". Previously the same block read \"Onboarding workflow (Not started): 1 outstanding staff step · 1 outstanding customer step\" beside a requirements header of \"5 of 8 met\" and an activation next action of \"resolve 2 outstanding requirements below\" - three correct numbers over three different populations, with nothing on screen saying so."
+    },
+    {
+      "check": "The staff count on the card and the review’s own activation list come from one array, so they cannot disagree",
+      "evidence": "draft-no-wallet: 9 requirements, 7 not met -> 5 blocking staff activation [phone_verified, identity_evidence, kyc_assessment, financial_policy, commercial_configuration], 2 owed after activation [account_active, wallet]; draft-staff-unmet: 9 requirements, 7 not met -> 5 blocking staff activation [phone_verified, identity_evidence, kyc_assessment, financial_policy, commercial_configuration], 2 owed after activation [account_active, wallet]; active-restricted: 9 requirements, 7 not met -> 6 blocking staff activation [phone_verified, identity_evidence, kyc_assessment, account_restriction, financial_policy, commercial_configuration], 1 owed after activation [wallet]; no-recorded-name: 9 requirements, 7 not met -> 5 blocking staff activation [phone_verified, identity_evidence, kyc_assessment, financial_policy, commercial_configuration], 2 owed after activation [account_active, wallet]. The card derives its blocking count from the same deriveStaffActivationReadiness call the review renders, and the wallet is counted with the customer’s own steps instead of inside the staff denominator."
+    },
+    {
+      "check": "The customer’s wallet is listed once, under their own steps, and never inside the staff requirement list",
+      "evidence": "draft-no-wallet: staff list wallet=false, customer list wallet=true, 7 staff rows; draft-staff-unmet: staff list wallet=false, customer list wallet=true, 7 staff rows; active-restricted: staff list wallet=false, customer list wallet=true, 7 staff rows; no-recorded-name: staff list wallet=false, customer list wallet=true, 7 staff rows. The header no longer counts a customer step toward \"staff requirements met\"."
+    },
+    {
+      "check": "Activation and admission behave exactly as before: the ACTIVE customer stays activated and stays refused for transactions",
+      "evidence": "The active customer reads \"Staff activation complete / STAFF ACTIVATION Complete Activated. Lifecycle status is ACTIVE.\" while transaction access reads \"TRANSACTION ACCESS Transactions blocked The current eligibility check does not pass for this customer. This is the live check, not a recorded eligibility decision — no operator has necessarily refused anything. Each transaction is checked again when attempted. Reason: Customer commercial configuration requires review before financial access Next action: open Configuration recovery below. If it reports a missing fee or limit, configure it there, then run the recheck. A CONFIGURATION_REVIEW restriction is set on this customer and blocks their transactions. Staff activation is already complete, so this is not an activation problem. Configuration recovery below on this page re-runs the same configuration check and clears this restriction once every enabled product has an effective fee rule and all five limits. It clears nothing else, and transactions stay blocked while it is in force. Technical details for support\". Staff activation complete. The customer still needs to set up their wallet."
+    },
+    {
+      "check": "The activation confirmation would name an unnamed customer by their reference, and the gates that stop it are unchanged",
+      "evidence": "A super admin opened t3-noname-c0fde and pressed Activate. The page title read \"Customer t3-noname-c0fde\" and carried the note \"No name recorded for this customer; identified by their reference.\"; the API refused the transition with HTTP 409, so the record stayed DRAFT. The confirmation sentence is rendered by the same helper as the title and is asserted in the component test, because it only appears after a transition these gates currently refuse."
+    }
+  ],
+  "finishedAt": "2026-12-07T13:18:23.453Z"
+}

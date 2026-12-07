@@ -3,12 +3,16 @@
 Evidence for the fix that makes every count on the Customer 360 screen say which list it counts,
 and that identifies a customer with no recorded name by the reference staff already use.
 
-Run with `node scripts/customer-360-counts-acceptance.cjs` (needs the Tier-1 harness on
-`:4801`/`:4800` and the disposable database). The JSON produced by the run is
-`counts-browser-result.json`; the screenshots are in `shots/`.
+The original PR #96 baseline run is recorded in `counts-browser-result.json` and `shots/`. A fresh
+review-tree run that composes PR #98 with the merged PR #96 base is preserved separately in
+[`pr98-refresh-combined-tree/`](pr98-refresh-combined-tree/), so the earlier numeric baseline remains
+intact. That refresh includes an additional full-page capture showing activation counts, configuration
+recovery and the customer allowance together on one Customer 360 screen.
 
-Everything below was read out of headless Chromium through the real login and the real customers
-directory. Nothing is asserted against a rendered string that the product does not print.
+For the original run, use `node scripts/customer-360-counts-acceptance.cjs` (needs the Tier-1 harness
+on `:4801`/`:4800` and the disposable database). Everything in the baseline section below was read
+out of headless Chromium through the real login and the real customers directory. Nothing is asserted
+against a rendered string that the product does not print.
 
 ## What was wrong
 

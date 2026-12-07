@@ -1944,6 +1944,29 @@ export class RoutePolicyRegistry {
       };
     }
 
+    // Staff customer allowance read — workforce-only, catalogue-gated, and institution-scoped
+    // again in LimitOperationsController via assertCanAccessCustomerRecord. The customer id is a
+    // path resource, never a filter that can widen the broad diagnostics list.
+    if (
+      lookedUpMethod === 'GET' &&
+      /^\/api\/v1\/internal\/limit-allowances\/customer\/[0-9a-f-]{36}$/i.test(path)
+    ) {
+      return {
+        public: false,
+        authenticationMode: 'WORKFORCE_SESSION',
+        resourceType: 'customer-limit-allowance',
+        policy: {
+          resourceType: 'customer-limit-allowance',
+          action: `${method}:${path}`,
+          requiredFunctions: ['limit.view'],
+          allowedPrincipalTypes: ['OPERATOR', 'SERVICE', 'PRIVILEGED'],
+          customerAccess: 'NONE',
+          agentAccess: 'NONE',
+          aggregatorAccess: 'NONE',
+        },
+      };
+    }
+
     // V1-LIMIT-05 + audit F-03/P0-03 (docs/audit/20261028): limit DIAGNOSTICS reads are gated by
     // the catalogue function `limit.view` (FINANCE domain, READ sensitivity), AND-combined with the
     // workforce principal-type allowlist — the same function the Admin Web LimitAssignmentScreen

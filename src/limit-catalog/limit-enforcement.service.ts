@@ -169,6 +169,16 @@ export class LimitEnforcementService {
     return configured ?? process.env.CUSTOMER_SHARED_DAILY_OUTBOUND_REQUIRED === 'true';
   }
 
+  /** Read the separately configured shared cap for a read-only staff projection. */
+  getSharedCustomerDailyOutboundLimitMinor(): string | null {
+    const raw =
+      this.config?.get('CUSTOMER_SHARED_DAILY_OUTBOUND_LIMIT_MINOR', { infer: true }) ??
+      process.env.CUSTOMER_SHARED_DAILY_OUTBOUND_LIMIT_MINOR;
+    if (!raw || !/^[1-9][0-9]{0,18}$/.test(raw)) return null;
+    const value = BigInt(raw);
+    return value <= 9_223_372_036_854_775_807n ? value.toString() : null;
+  }
+
   /**
    * Reserve gross outbound debit under a stable customer/currency/policy/Lagos-day identity.
    * The caller commits or releases the returned reservation key through the ordinary limit

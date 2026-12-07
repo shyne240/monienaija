@@ -107,7 +107,7 @@ describe('Phase 4 Configurable Administration — Customer Class & Runtime Polic
     } as unknown as LimitProfileResolverService;
     const manager = {} as unknown as EntityManager;
     const dataSource = {
-      manager,
+      transaction: jest.fn((work: (manager: EntityManager) => Promise<unknown>) => work(manager)),
     } as unknown as DataSource;
 
     const viewService = new CustomerLimitViewService(dataSource, profileResolver, resolver);
