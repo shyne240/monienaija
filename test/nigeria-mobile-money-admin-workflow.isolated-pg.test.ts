@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID, pbkdf2Sync } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, pbkdf2Sync } from 'node:crypto';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { createRequire } from 'node:module';
 import * as fs from 'node:fs';
@@ -15,6 +15,11 @@ import { A2FinanceRoleAssignment } from '../src/authorization/workforce-authenti
 import { financeRoleAssignmentReference } from '../src/authorization/finance-role-administration.service';
 import { workforceConfiguration } from '../src/authorization/workforce-configuration';
 import { LocalAdminCredential } from '../src/local-admin-authentication/local-admin-credential.entity';
+import { LimitAssignmentService } from '../src/limit-catalog/limit-assignment.service';
+import type { StaffCustomerAllowanceView } from '../src/limit-catalog/staff-customer-limit-view.service';
+import { LIMIT_POLICY_CLOCK, type LimitPolicyClock } from '../src/limit-catalog/limit-policy-clock';
+import { LimitUsageService } from '../src/limit-catalog/limit-usage.service';
+import { getWindowForDimension } from '../src/limit-catalog/limit-window.util';
 import { assertIsolatedKycCluster, isolatedKycCluster } from './support/kyc-isolated-cluster';
 import { GovernedFinancialFixture } from './support/governed-financial-fixture';
 import { seedNigeriaMobileMoneyDeploymentProfiles } from './support/nigeria-mobile-money-deployment-setup';
@@ -65,6 +70,7 @@ let webPort = 0;
 let apiPort = 0;
 let institutionId = '';
 let institutionName = '';
+let institutionalFixture: GovernedFinancialFixture | undefined;
 let deploymentProfiles:
   | Awaited<ReturnType<typeof seedNigeriaMobileMoneyDeploymentProfiles>>
   | undefined;
@@ -75,6 +81,22 @@ const apiMutations: Array<{ method: string; path: string }> = [];
 const proposalRequests: Array<{ path: string; body: unknown }> = [];
 const proposalResponses: Array<{ path: string; status: number; body: string }> = [];
 const browserErrors: string[] = [];
+
+class MutablePolicyClock implements LimitPolicyClock {
+  private value: Date;
+
+  constructor(value: Date) {
+    this.value = new Date(value.getTime());
+  }
+
+  now(): Date {
+    return new Date(this.value.getTime());
+  }
+
+  set(value: Date): void {
+    this.value = new Date(value.getTime());
+  }
+}
 
 function hashLocalPassword(password: string): string {
   const salt = randomBytes(16);
@@ -106,6 +128,9 @@ function normalizeNodeOptionsForWorkspace(options: string | undefined): string {
 }
 
 async function startAdminWeb(port: number): Promise<void> {
+  // `resetForSeededDeployment` restarts Vite between browser scenarios. Do not let a prior
+  // process's readiness line satisfy this invocation before the new listener is actually ready.
+  viteOutput = '';
   if (!fs.existsSync(VITE_CLI))
     throw new Error('Admin Web Vite CLI is missing from the installed workspace');
   const childEnvironment = {
@@ -204,7 +229,7 @@ function resolveChromiumExecutable(): { executablePath: string; args: string[] }
 }
 
 async function createLocalWorkforceLogin(
-  roleKey: 'FINANCE_PREPARER' | 'FINANCE_CONTROLLER',
+  roleKey: 'FINANCE_PREPARER' | 'FINANCE_CONTROLLER' | 'FINANCE_AUDITOR',
 ): Promise<{ email: string; password: string; principalId: string }> {
   if (!dataSource) throw new Error('Disposable database is not initialized');
   const workforce = workforceConfiguration(process.env);
@@ -439,7 +464,10 @@ async function assertCombinedMigrationTail(source: DataSource): Promise<void> {
   expect(rewardTable).toEqual([{ table_name: 'reward_rule_proposal_links' }]);
 }
 
-async function startTestDeployment(seedProfiles: boolean): Promise<void> {
+async function startTestDeployment(
+  seedProfiles: boolean,
+  policyClock?: LimitPolicyClock,
+): Promise<void> {
   if (!adminDb.isInitialized) {
     await adminDb.initialize();
     await assertIsolatedKycCluster(adminDb, cluster);
@@ -448,7 +476,11 @@ async function startTestDeployment(seedProfiles: boolean): Promise<void> {
   process.env.DB_NAME = databaseName;
 
   const { AppModule } = await import('../src/app.module');
-  const testingModule = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const testingModuleBuilder = Test.createTestingModule({ imports: [AppModule] });
+  if (policyClock) {
+    testingModuleBuilder.overrideProvider(LIMIT_POLICY_CLOCK).useValue(policyClock);
+  }
+  const testingModule = await testingModuleBuilder.compile();
   moduleRef = testingModule;
   const applicationDataSource = testingModule.get<DataSource>(DataSource);
   dataSource = applicationDataSource;
@@ -489,6 +521,7 @@ async function createStaffAndInstitution(label: string): Promise<void> {
   preparer = await createLocalWorkforceLogin('FINANCE_PREPARER');
   controller = await createLocalWorkforceLogin('FINANCE_CONTROLLER');
   const fixture = new GovernedFinancialFixture({ app, dataSource, label });
+  institutionalFixture = fixture;
   const institution = await fixture.createInstitution({
     institutionType: 'MMO',
     legalName: 'Arena 14 Synthetic Mobile Money Operator',
@@ -498,17 +531,18 @@ async function createStaffAndInstitution(label: string): Promise<void> {
   institutionName = institution.legalName;
 }
 
-async function resetForSeededDeployment(): Promise<void> {
+async function resetForSeededDeployment(policyClock?: LimitPolicyClock): Promise<void> {
   await stopAdminWeb();
   if (app) await app.close().catch(() => undefined);
   else if (moduleRef) await moduleRef.close().catch(() => undefined);
   app = undefined;
   moduleRef = undefined;
   dataSource = undefined;
+  institutionalFixture = undefined;
   if (databaseName) {
     await adminDb.query(`DROP DATABASE IF EXISTS "${databaseName}" WITH (FORCE)`);
   }
-  await startTestDeployment(true);
+  await startTestDeployment(true, policyClock);
   process.env.ADMIN_WEB_API_BASE_URL = '';
   process.env.ADMIN_WEB_DEV_AUTH_MOCK = 'false';
   process.env.ADMIN_WEB_DEV_PROXY_TARGET = `http://127.0.0.1:${apiPort}`;
@@ -542,6 +576,8 @@ beforeAll(async () => {
       'NIGERIA_MMO_PROPOSED_DEFAULTS_SEED_ENABLED',
       'ARENA14_NIGERIA_MMO_PROFILE_SEED_ENABLED',
       'KYC_TIER_LIMIT_ENFORCEMENT_ENABLED',
+      'CUSTOMER_SHARED_DAILY_OUTBOUND_REQUIRED',
+      'CUSTOMER_SHARED_DAILY_OUTBOUND_LIMIT_MINOR',
     ].map((key) => [key, process.env[key]]),
   );
   // This isolated acceptance explicitly opts into only its marker-guarded deployment fixtures.
@@ -549,6 +585,8 @@ beforeAll(async () => {
   process.env.NIGERIA_MMO_PROPOSED_DEFAULTS_SEED_ENABLED = 'true';
   process.env.ARENA14_NIGERIA_MMO_PROFILE_SEED_ENABLED = 'true';
   process.env.KYC_TIER_LIMIT_ENFORCEMENT_ENABLED = 'false';
+  process.env.CUSTOMER_SHARED_DAILY_OUTBOUND_REQUIRED = 'false';
+  delete process.env.CUSTOMER_SHARED_DAILY_OUTBOUND_LIMIT_MINOR;
 
   configureDisposableWorkforce();
   fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
@@ -1266,6 +1304,466 @@ describe('Arena 14 Admin Web reference-to-policy workflow (real browser + dispos
             finalCounts: await readAcceptanceCounts(),
             screenshots: fs.readdirSync(EVIDENCE_DIR).filter((file) => file.endsWith('.png')),
           },
+        },
+        null,
+        2,
+      )}\n`,
+    );
+  }, 240_000);
+
+  it('shows assigned allowances and live usage in Customer 360, resets at Lagos midnight, and refuses another institution customer', async () => {
+    if (!browser || !app || !dataSource || !preparer || !controller) {
+      throw new Error('Arena 14 browser fixture did not initialize');
+    }
+
+    const currentWindow = getWindowForDimension(new Date(), 'DAILY_AMOUNT');
+    if (!currentWindow) throw new Error('A daily amount window is required for this acceptance');
+    const resetBoundary = currentWindow.windowEnd;
+    const beforeReset = new Date(resetBoundary.getTime() - 60_000);
+    const afterReset = new Date(resetBoundary.getTime() + 60_000);
+    const policyClock = new MutablePolicyClock(beforeReset);
+
+    // Recreate a marker-guarded disposable database with only the deployment-set synthetic
+    // profiles. The custom clock is injected only into this test AppModule, never production.
+    await resetForSeededDeployment(policyClock);
+    if (
+      !browser ||
+      !app ||
+      !dataSource ||
+      !deploymentProfiles ||
+      !preparer ||
+      !controller ||
+      !institutionalFixture
+    ) {
+      throw new Error('Seeded allowance deployment did not initialize');
+    }
+    const allowanceFixture = institutionalFixture;
+    expect(process.env.CUSTOMER_SHARED_DAILY_OUTBOUND_REQUIRED).toBe('false');
+    expect(await readAcceptanceCounts()).toEqual({
+      profiles: 3,
+      rules: 6,
+      assignments: 0,
+      policy_heads: 0,
+      proposals: 0,
+      versions: 0,
+      reference_templates: 1,
+    });
+
+    const allowanceDataSource = dataSource;
+    // FINANCE_AUDITOR is explicitly platform-wide in the seeded catalogue. In this disposable
+    // database only, remove that one marker so this real read-only role exercises the request-time
+    // institution-scoped branch; production role grants and runtime settings are untouched.
+    const platformGrantRows = await dataSource.query<[Array<{ function_code: string }>, number]>(
+      `UPDATE authorization_role_functions grant_row
+          SET is_active=false
+         FROM authorization_roles role_row
+        WHERE grant_row.role_id=role_row.id
+          AND role_row.role_key='FINANCE_AUDITOR'
+          AND grant_row.function_code='institution.attribution.view'
+          AND grant_row.is_active=true
+       RETURNING grant_row.function_code`,
+    );
+    expect(platformGrantRows).toEqual([[{ function_code: 'institution.attribution.view' }], 1]);
+
+    const auditor = await createLocalWorkforceLogin('FINANCE_AUDITOR');
+    await allowanceFixture.grantWorkforceScope(institutionId, auditor.principalId);
+
+    const insertCustomer = async (displayName: string): Promise<string> => {
+      const reference = `arena14-allowance-${randomUUID()}`;
+      const rows = await allowanceDataSource.query<Array<{ id: string }>>(
+        `INSERT INTO customers (reference,customer_type,status,kyc_level,kyc_status)
+         VALUES ($1,'INDIVIDUAL','ACTIVE','LEVEL_1','APPROVED') RETURNING id`,
+        [reference],
+      );
+      const customerId = rows[0]?.id;
+      if (!customerId) throw new Error('Disposable allowance customer was not created');
+      await allowanceDataSource.query(
+        `INSERT INTO customer_profiles (customer_id,display_name,is_active)
+         VALUES ($1,$2,true)`,
+        [customerId, displayName],
+      );
+      return customerId;
+    };
+
+    const displayName = 'Arena 14 Allowance Test Customer';
+    const customerId = await insertCustomer(displayName);
+    await allowanceFixture.enrolCustomer(customerId, institutionId);
+
+    // The second customer is genuinely enrolled in a different governed institution. The auditor
+    // is scoped only to the first institution, so the allowance route must hide this customer's
+    // existence with the same 404 response used for a missing record.
+    const outsideInstitution = await allowanceFixture.createInstitution({
+      institutionType: 'MMO',
+      legalName: `Arena 14 Out-of-Scope Synthetic MMO ${randomUUID().slice(0, 8)}`,
+    });
+    const outOfScopeCustomerId = await insertCustomer('Arena 14 Out-of-Scope Test Customer');
+    await allowanceFixture.enrolCustomer(outOfScopeCustomerId, outsideInstitution.id);
+
+    const profileCode = deploymentProfiles.profiles[0]!.code;
+    const fixtureActor = 'arena14-disposable-allowance-fixture';
+    const countRuleRows = await dataSource.query<Array<{ id: string }>>(
+      `INSERT INTO limit_rules
+        (limit_profile_code,product,direction,channel,currency,dimension,limit_value_minor,
+         limit_value_count,is_unlimited,version,effective_from,effective_to,is_active,priority,
+         created_by,updated_by)
+       VALUES($1,'WALLET_TRANSFER','OUTGOING',NULL,'NGN','DAILY_COUNT',NULL,10,false,1,$2,
+              NULL,true,0,$3,$3)
+       RETURNING id`,
+      [profileCode, deploymentProfiles.ruleEffectiveFrom, fixtureActor],
+    );
+    const countRuleId = countRuleRows[0]?.id;
+    if (!countRuleId) throw new Error('Disposable daily count rule was not created');
+
+    const assignment = await app.get(LimitAssignmentService).createAssignment(
+      {
+        limitProfileCode: profileCode,
+        subjectType: 'CUSTOMER',
+        subjectId: customerId,
+        precedence: 0,
+        effectiveFrom: new Date(beforeReset.getTime() - 24 * 60 * 60 * 1000).toISOString(),
+        effectiveTo: null,
+        isActive: true,
+        createdBy: fixtureActor,
+      },
+      fixtureActor,
+    );
+    expect(assignment.subjectId).toBe(customerId);
+    expect(assignment.limitProfileCode).toBe(profileCode);
+    expect(await readAcceptanceCounts()).toEqual({
+      profiles: 3,
+      rules: 7,
+      assignments: 1,
+      policy_heads: 0,
+      proposals: 0,
+      versions: 0,
+      reference_templates: 1,
+    });
+
+    const context: BrowserContext = await browser.newContext({
+      viewport: { width: 1600, height: 1200 },
+      deviceScaleFactor: 1,
+    });
+    const page = await context.newPage();
+    monitorBrowserPage(page);
+    const session = await signIn(page, auditor);
+    expect(session.principal?.roles).toContain('FINANCE_AUDITOR');
+    expect(session.principal?.scopes).toEqual(
+      expect.arrayContaining(['customer.view', 'limit.view', 'institution.view']),
+    );
+    expect(session.principal?.scopes).not.toContain('institution.attribution.view');
+
+    const navigation = page.getByTestId('desktop-nav');
+    await navigation.getByRole('button', { name: 'Open Customers & agents navigation' }).click();
+    await navigation.getByTestId('nav-customers').click();
+    await page.getByRole('heading', { name: 'Customer directory', level: 1 }).waitFor();
+    await page.getByLabel('Search customers').fill(displayName);
+    const customerRow = page.locator('tr').filter({ hasText: displayName });
+    await customerRow.waitFor({ state: 'visible', timeout: 30_000 });
+    await customerRow.locator('.mn-dir-table__reference').evaluate((reference) => {
+      reference.textContent = 'Reference withheld for sanitized evidence';
+    });
+    await customerRow.screenshot({
+      path: path.join(EVIDENCE_DIR, 'sanitized-00-staff-directory-customer-row.png'),
+    });
+
+    const allowancePath = `/api/v1/internal/limit-allowances/customer/${customerId}`;
+    const waitForAllowance = () =>
+      page.waitForResponse((response) => new URL(response.url()).pathname === allowancePath, {
+        timeout: 30_000,
+      });
+    const initialAllowanceResponsePromise = waitForAllowance();
+    await customerRow
+      .getByRole('button', { name: `Open Customer 360° for ${displayName}` })
+      .click();
+    await page.getByRole('heading', { name: displayName, level: 1 }).waitFor();
+    const initialAllowanceResponse = await initialAllowanceResponsePromise;
+    expect(initialAllowanceResponse.status()).toBe(200);
+    const initialAllowance = (await initialAllowanceResponse.json()) as StaffCustomerAllowanceView;
+    const allowancePanel = page.getByTestId('customer-allowance-panel');
+    const recoveryPanel = page.getByTestId('c360-config-recovery');
+    await allowancePanel.getByRole('heading', { name: 'Current customer allowance' }).waitFor();
+    await recoveryPanel.getByRole('heading', { name: 'Configuration recovery' }).waitFor();
+    await recoveryPanel.getByTestId('c360-config-recovery-state').waitFor({ state: 'visible' });
+    expect(await allowancePanel.getByRole('button').allTextContents()).toEqual(['Refresh']);
+    await allowancePanel.getByText('Not enforced — this policy is off.').waitFor();
+    const initialTransfer = initialAllowance.products.find(
+      (product) => product.product === 'WALLET_TRANSFER' && product.direction === 'OUTGOING',
+    );
+    const initialDailyAmount = initialTransfer?.windows.find(
+      (window) => window.dimension === 'DAILY_AMOUNT',
+    );
+    const initialDailyCount = initialTransfer?.windows.find(
+      (window) => window.dimension === 'DAILY_COUNT',
+    );
+    expect(initialAllowance.profileResolution).toEqual({
+      assignmentProfileResolved: true,
+      tierPolicyStatus: 'TIER_POLICY_DISABLED',
+    });
+    expect(initialTransfer?.configured).toBe(true);
+    expect(initialDailyAmount).toMatchObject({
+      limitMinor: '5000000',
+      usedMinor: '0',
+      reservedMinor: '0',
+      remainingMinor: '5000000',
+      windowResetsAt: resetBoundary.toISOString(),
+    });
+    expect(initialDailyCount).toMatchObject({
+      limitCount: 10,
+      usedCount: 0,
+      reservedCount: 0,
+      remainingCount: 10,
+      windowResetsAt: resetBoundary.toISOString(),
+    });
+    expect(
+      initialAllowance.products.find((product) => product.product === 'CASH_TO_WALLET'),
+    ).toMatchObject({ configured: false, windows: [] });
+    expect(initialAllowance.sharedDailyOutbound).toEqual({
+      status: 'NOT_ENFORCED',
+      currency: 'NGN',
+      limitMinor: null,
+      usedMinor: null,
+      reservedMinor: null,
+      remainingMinor: null,
+      windowResetsAt: null,
+    });
+    await allowancePanel.screenshot({
+      path: path.join(EVIDENCE_DIR, 'sanitized-01-allowance-before-usage.png'),
+    });
+
+    const usageService = app.get(LimitUsageService);
+    const dailyAmountRule = await dataSource.query<Array<{ id: string }>>(
+      `SELECT id FROM limit_rules
+        WHERE limit_profile_code=$1 AND product='WALLET_TRANSFER'
+          AND direction='OUTGOING' AND dimension='DAILY_AMOUNT'
+          AND currency='NGN' AND is_active=true AND deleted_at IS NULL
+        ORDER BY priority ASC,effective_from DESC,id DESC LIMIT 1`,
+      [profileCode],
+    );
+    const amountRuleId = dailyAmountRule[0]?.id;
+    if (!amountRuleId) throw new Error('Disposable daily amount rule is unavailable');
+    const reserveBatch = (idempotencyKey: string, amountMinor: string) => ({
+      principalType: 'CUSTOMER',
+      principalId: customerId,
+      limitProfileCode: profileCode,
+      product: 'WALLET_TRANSFER',
+      currency: 'NGN',
+      direction: 'OUTGOING',
+      channel: null,
+      reservations: [
+        {
+          dimension: 'DAILY_AMOUNT',
+          product: 'WALLET_TRANSFER',
+          currency: 'NGN',
+          amountMinor,
+          limitRuleId: amountRuleId,
+          direction: 'OUTGOING',
+          channel: null,
+        },
+        {
+          dimension: 'DAILY_COUNT',
+          product: 'WALLET_TRANSFER',
+          currency: 'NGN',
+          count: 1,
+          limitRuleId: countRuleId,
+          direction: 'OUTGOING',
+          channel: null,
+        },
+      ],
+      idempotencyKey,
+      requestHash: createHash('sha256').update(idempotencyKey).digest('hex'),
+      now: policyClock.now(),
+    });
+
+    const committedKey = `arena14-allowance-committed-${randomUUID()}`;
+    const reservedKey = `arena14-allowance-reserved-${randomUUID()}`;
+    await usageService.reserveBatch(reserveBatch(committedKey, '1234500'));
+    await usageService.commit({ idempotencyKey: committedKey });
+    await usageService.reserveBatch(reserveBatch(reservedKey, '2345600'));
+
+    const beforeWindow = getWindowForDimension(policyClock.now(), 'DAILY_AMOUNT')!;
+    const usageRows = await dataSource.query<
+      Array<{
+        dimension: string;
+        used_amount_minor: string;
+        used_count: number;
+        reserved_amount_minor: string;
+        reserved_count: number;
+      }>
+    >(
+      `SELECT dimension,used_amount_minor::text AS used_amount_minor,used_count,
+              reserved_amount_minor::text AS reserved_amount_minor,reserved_count
+         FROM limit_usages
+        WHERE principal_type='CUSTOMER' AND principal_id=$1 AND limit_profile_code=$2
+          AND product='WALLET_TRANSFER' AND currency='NGN' AND window_key=$3
+        ORDER BY dimension`,
+      [customerId, profileCode, beforeWindow.windowKey],
+    );
+    expect(usageRows).toEqual([
+      {
+        dimension: 'DAILY_AMOUNT',
+        used_amount_minor: '1234500',
+        used_count: 0,
+        reserved_amount_minor: '2345600',
+        reserved_count: 0,
+      },
+      {
+        dimension: 'DAILY_COUNT',
+        used_amount_minor: '0',
+        used_count: 1,
+        reserved_amount_minor: '0',
+        reserved_count: 1,
+      },
+    ]);
+
+    const updatedAllowanceResponsePromise = waitForAllowance();
+    await allowancePanel.getByRole('button', { name: 'Refresh' }).click();
+    const updatedAllowanceResponse = await updatedAllowanceResponsePromise;
+    expect(updatedAllowanceResponse.status()).toBe(200);
+    const updatedAllowance = (await updatedAllowanceResponse.json()) as StaffCustomerAllowanceView;
+    const updatedTransfer = updatedAllowance.products.find(
+      (product) => product.product === 'WALLET_TRANSFER' && product.direction === 'OUTGOING',
+    );
+    expect(
+      updatedTransfer?.windows.find((window) => window.dimension === 'DAILY_AMOUNT'),
+    ).toMatchObject({
+      limitMinor: '5000000',
+      usedMinor: '1234500',
+      reservedMinor: '2345600',
+      remainingMinor: '1419900',
+      windowResetsAt: resetBoundary.toISOString(),
+    });
+    expect(
+      updatedTransfer?.windows.find((window) => window.dimension === 'DAILY_COUNT'),
+    ).toMatchObject({
+      limitCount: 10,
+      usedCount: 1,
+      reservedCount: 1,
+      remainingCount: 8,
+      windowResetsAt: resetBoundary.toISOString(),
+    });
+    await allowancePanel.getByText(/₦12,345\.00 used · ₦23,456\.00 reserved/).waitFor({
+      state: 'visible',
+    });
+    await allowancePanel.getByText('8 transactions').waitFor({ state: 'visible' });
+    await allowancePanel.screenshot({
+      path: path.join(EVIDENCE_DIR, 'sanitized-02-allowance-used-and-reserved.png'),
+    });
+
+    policyClock.set(afterReset);
+    const nextWindow = getWindowForDimension(policyClock.now(), 'DAILY_AMOUNT');
+    if (!nextWindow) throw new Error('The next Lagos daily window was not available');
+    expect(nextWindow.windowKey).not.toBe(beforeWindow.windowKey);
+    const afterResetResponsePromise = waitForAllowance();
+    await allowancePanel.getByRole('button', { name: 'Refresh' }).click();
+    const afterResetResponse = await afterResetResponsePromise;
+    expect(afterResetResponse.status()).toBe(200);
+    const afterResetAllowance = (await afterResetResponse.json()) as StaffCustomerAllowanceView;
+    expect(afterResetAllowance.asOf).toBe(afterReset.toISOString());
+    const afterResetTransfer = afterResetAllowance.products.find(
+      (product) => product.product === 'WALLET_TRANSFER' && product.direction === 'OUTGOING',
+    );
+    expect(
+      afterResetTransfer?.windows.find((window) => window.dimension === 'DAILY_AMOUNT'),
+    ).toMatchObject({
+      limitMinor: '5000000',
+      usedMinor: '0',
+      reservedMinor: '0',
+      remainingMinor: '5000000',
+      windowResetsAt: nextWindow.windowEnd.toISOString(),
+    });
+    expect(
+      afterResetTransfer?.windows.find((window) => window.dimension === 'DAILY_COUNT'),
+    ).toMatchObject({
+      limitCount: 10,
+      usedCount: 0,
+      reservedCount: 0,
+      remainingCount: 10,
+      windowResetsAt: nextWindow.windowEnd.toISOString(),
+    });
+    await allowancePanel.getByText('Not enforced — this policy is off.').waitFor();
+    await allowancePanel.screenshot({
+      path: path.join(EVIDENCE_DIR, 'sanitized-03-allowance-after-lagos-reset.png'),
+    });
+    const currentWindowRows = await dataSource.query<Array<{ count: number }>>(
+      `SELECT count(*)::int AS count FROM limit_usages
+        WHERE principal_type='CUSTOMER' AND principal_id=$1 AND limit_profile_code=$2
+          AND product='WALLET_TRANSFER' AND currency='NGN' AND window_key=$3`,
+      [customerId, profileCode, nextWindow.windowKey],
+    );
+    expect(currentWindowRows).toEqual([{ count: 0 }]);
+    const priorWindowRowsAfterReset = await dataSource.query<
+      Array<{
+        dimension: string;
+        used_amount_minor: string;
+        used_count: number;
+        reserved_amount_minor: string;
+        reserved_count: number;
+      }>
+    >(
+      `SELECT dimension,used_amount_minor::text AS used_amount_minor,used_count,
+              reserved_amount_minor::text AS reserved_amount_minor,reserved_count
+         FROM limit_usages
+        WHERE principal_type='CUSTOMER' AND principal_id=$1 AND limit_profile_code=$2
+          AND product='WALLET_TRANSFER' AND currency='NGN' AND window_key=$3
+        ORDER BY dimension`,
+      [customerId, profileCode, beforeWindow.windowKey],
+    );
+    expect(priorWindowRowsAfterReset).toEqual(usageRows);
+
+    const token = await page.evaluate(() => localStorage.getItem('admin_workforce_token'));
+    if (!token) throw new Error('The read-only staff session token was not available');
+    const outOfScopeResponse = await context.request.get(
+      `${previewUrl}/api/v1/internal/limit-allowances/customer/${outOfScopeCustomerId}?currency=NGN`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    expect(outOfScopeResponse.status()).toBe(404);
+    const outOfScopeBody = await outOfScopeResponse.text();
+    expect(outOfScopeBody).not.toContain(outOfScopeCustomerId);
+    expect(
+      apiMutations.filter((mutation) =>
+        mutation.path.startsWith('/api/v1/internal/limit-allowances'),
+      ),
+    ).toEqual([]);
+
+    expect(browserErrors).toEqual([]);
+    process.stdout.write(
+      `${JSON.stringify(
+        {
+          acceptance: 'STAFF_CUSTOMER_ALLOWANCE_LIVE_USAGE_AND_LAGOS_RESET_VERIFIED',
+          testedEnvironment:
+            'real Admin Web session and API on marker-guarded socket-only disposable PostgreSQL',
+          staffRole: 'FINANCE_AUDITOR · read-only customer.view + limit.view',
+          navigation: 'Admin Web → Customers & agents → Customers → Open Customer 360°',
+          resolvedProductLimit: {
+            product: 'WALLET_TRANSFER · OUTGOING',
+            profileResolved: true,
+            dailyAmountLimitMinor: '5000000',
+            dailyCountLimit: 10,
+            missingProductConfigurationVisible: true,
+          },
+          usageLifecycle: {
+            committedAmountMinor: '1234500',
+            reservedAmountMinor: '2345600',
+            committedCount: 1,
+            reservedCount: 1,
+            remainingAmountMinor: '1419900',
+            remainingCount: 8,
+            sharedDailyOutbound: 'NOT_ENFORCED (separate from active product rule)',
+          },
+          resetBoundary: {
+            timezone: 'Africa/Lagos',
+            resetAt: resetBoundary.toISOString(),
+            beforeWindow: beforeWindow.windowKey,
+            afterWindow: nextWindow.windowKey,
+            priorUsageRetainedButNotCounted: true,
+          },
+          outOfScopeCustomerRefused: { status: outOfScopeResponse.status(), bodyRedacted: true },
+          screenshots: [
+            'sanitized-00-staff-directory-customer-row.png',
+            'sanitized-01-allowance-before-usage.png',
+            'sanitized-02-allowance-used-and-reserved.png',
+            'sanitized-03-allowance-after-lagos-reset.png',
+          ],
         },
         null,
         2,

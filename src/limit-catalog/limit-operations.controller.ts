@@ -5,14 +5,17 @@ import {
   ForbiddenException,
   Get,
   Post,
+  Param,
   Query,
   Req,
   UnauthorizedException,
 } from '@nestjs/common';
 
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
+import { InstitutionWorkforceScopeService } from '../institution/institution-workforce-scope.service';
 
 import { LimitDiagnosticsService } from './limit-diagnostics.service';
+import { StaffCustomerLimitViewService } from './staff-customer-limit-view.service';
 import { LimitReservationRecoveryService } from './limit-reservation-recovery.service';
 
 interface AuthenticatedRequest {
@@ -24,6 +27,7 @@ interface AuthenticatedRequest {
  * V1-LIMIT-05 — Limit diagnostics & manual reservation recovery boundary.
  *
  * Routes:
+ *   GET  /api/v1/internal/limit-allowances/customer/:id    (OPERATOR/SERVICE/PRIVILEGED + limit.view + institution scope)
  *   GET  /api/v1/internal/limit-usages                     (OPERATOR/SERVICE/PRIVILEGED + limit.view — read-only)
  *   GET  /api/v1/internal/limit-reservations               (OPERATOR/SERVICE/PRIVILEGED + limit.view — read-only)
  *   POST /api/v1/internal/limit-reservation-recovery/release (PRIVILEGED only — explicit manual release)
@@ -52,7 +56,28 @@ export class LimitOperationsController {
   constructor(
     private readonly diagnostics: LimitDiagnosticsService,
     private readonly recovery: LimitReservationRecoveryService,
+    private readonly institutionScope: InstitutionWorkforceScopeService,
+    private readonly staffCustomerLimits: StaffCustomerLimitViewService,
   ) {}
+
+  /**
+   * Customer allowance reads are not covered by the broad diagnostics permission alone. Resolve
+   * the customer's current institution relationship on every request; the scope service returns
+   * 404 for an out-of-scope customer so the endpoint cannot be used as an existence probe.
+   */
+  @Get('limit-allowances/customer/:customerId')
+  async getCustomerAllowance(
+    @Param('customerId') customerId: string,
+    @Req() req: AuthenticatedRequest,
+    @Query('currency') currency?: string,
+  ) {
+    this.requireWorkforce(req);
+    await this.institutionScope.assertCanAccessCustomerRecord(
+      req.authorizationPrincipal,
+      customerId,
+    );
+    return this.staffCustomerLimits.getCustomerAllowance(customerId, currency);
+  }
 
   @Get('limit-usages')
   async listUsages(

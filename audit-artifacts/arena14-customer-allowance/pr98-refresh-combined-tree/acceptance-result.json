@@ -1,0 +1,51 @@
+{
+  "acceptance": "STAFF_CUSTOMER_ALLOWANCE_LIVE_USAGE_AND_LAGOS_RESET_VERIFIED",
+  "testedSources": {
+    "pr98Head": "0b2ac29fffcd91235e7065e442034d728ccf99ce",
+    "baseTipAfterPr96Merge": "9bd9a9ea6a5cb2071c298fc62f01c1dfba8ba6c6"
+  },
+  "testedEnvironment": "real Admin Web session and real Nest AppModule API on marker-guarded socket-only disposable PostgreSQL",
+  "browser": "Real HeadlessChrome 153 via Playwright",
+  "isolatedSuite": {
+    "suitesPassed": 1,
+    "testsPassed": 3,
+    "testsFailed": 0,
+    "testsSkipped": 0,
+    "durationSeconds": 114.531
+  },
+  "staffRole": "FINANCE_AUDITOR · read-only customer.view + limit.view",
+  "navigation": "Admin Web → Customers & agents → Customers → Open Customer 360°",
+  "resolvedProductLimit": {
+    "product": "WALLET_TRANSFER · OUTGOING",
+    "profileResolved": true,
+    "dailyAmountLimitMinor": "5000000",
+    "dailyCountLimit": 10,
+    "missingProductConfigurationVisible": true
+  },
+  "usageLifecycle": {
+    "committedAmountMinor": "1234500",
+    "reservedAmountMinor": "2345600",
+    "committedCount": 1,
+    "reservedCount": 1,
+    "remainingAmountMinor": "1419900",
+    "remainingCount": 8,
+    "sharedDailyOutbound": "NOT_ENFORCED (separate from active product rule)"
+  },
+  "resetBoundary": {
+    "timezone": "Africa/Lagos",
+    "resetAt": "2026-12-07T23:00:00.000Z",
+    "beforeWindow": "2026-12-07:DAILY:Africa/Lagos",
+    "afterWindow": "2026-12-08:DAILY:Africa/Lagos",
+    "priorUsageRetainedButNotCounted": true
+  },
+  "outOfScopeCustomerRefused": {
+    "status": 404,
+    "bodyRedacted": true
+  },
+  "screenshots": [
+    "00-staff-directory-customer-row.png",
+    "01-allowance-before-usage.png",
+    "02-allowance-used-and-reserved.png",
+    "03-allowance-after-lagos-reset.png"
+  ]
+}

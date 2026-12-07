@@ -19,6 +19,7 @@ import { LimitAssignment } from './limit-assignment.entity';
 import { LimitCatalogController } from './limit-catalog.controller';
 import { LimitCatalogService } from './limit-catalog.service';
 import { CustomerLimitViewService } from './customer-limit-view.service';
+import { StaffCustomerLimitViewService } from './staff-customer-limit-view.service';
 import { LimitDiagnosticsService } from './limit-diagnostics.service';
 import { LimitEnforcementService } from './limit-enforcement.service';
 import { InstitutionKycLimitPolicyController } from './institution-kyc-limit-policy.controller';
@@ -77,6 +78,7 @@ import { LIMIT_POLICY_CLOCK, systemLimitPolicyClock } from './limit-policy-clock
     LimitDiagnosticsService,
     LimitReservationRecoveryService,
     CustomerLimitViewService,
+    StaffCustomerLimitViewService,
   ],
   exports: [
     LimitCatalogService,

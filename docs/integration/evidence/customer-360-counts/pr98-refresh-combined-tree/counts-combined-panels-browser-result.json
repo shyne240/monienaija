@@ -1,0 +1,28 @@
+{
+  "kind": "combined real-browser Customer 360 acceptance",
+  "runner": "HeadlessChrome via Playwright",
+  "testedBundle": "production Admin Web bundle from the PR #98 + PR #96 merge review tree",
+  "testedApi": "real Nest AppModule backed by marker-guarded disposable PostgreSQL",
+  "baseUrl": "http://127.0.0.1:4621",
+  "customer": {
+    "id": "e0117653-edf8-433a-a3ba-ae6d725f2544",
+    "reference": "t1-tiertwo-e0117653",
+    "title": "Synthetic tiertwo 7653"
+  },
+  "assertionCount": 9,
+  "assertions": {
+    "correctedActivationCountsVisible": true,
+    "configurationRecoveryPanelVisible": true,
+    "configurationReviewRestrictionVisible": "Restriction in force",
+    "customerAllowancePanelLoaded": true,
+    "sharedDailyOutboundState": "SEPARATE CROSS-PRODUCT POLICY Shared daily outbound allowance One gross-debit cap across wallet transfers and wallet-to-cash withdrawals. It is separate from each product's configured limits. Not enforced — this policy is off.",
+    "pageErrors": 0
+  },
+  "visibleText": {
+    "counts": "Onboarding workflow (Not started): 1 outstanding onboarding task · Readiness requirements: 1 open in the customer's own app, activation is complete",
+    "recoveryState": "Restriction in force",
+    "allowanceExcerpt": "READ-ONLY FINANCIAL CONTROLS Current customer allowance Resolved from active server-side limit profiles and rules. Usage includes committed amounts and in-flight reservations. Refresh KYC tier-limit enforcement is off in this environment; figures reflect active customer assignment rules. OUTBOUND Wallet Transfer No active rule No active product rule is resolved for this customer and currency. INBOUND Cash To Wallet No active rule No active product rule is resolved for this customer and currency. OUTBOUND Wallet To Cash No active rule No active product rule is resolved for this customer and currency. INBOUND Cash To Cash No active rule No active product rule is resolved for this customer and currency. INBOUND Customer Funding No active rule No active product rule is resolved for this customer and currency. OUTBOUND Wallet To Bank No active rule No active product rule is resolved for this customer and currency. INBOUND Bank To Wallet No active rule No active product rule is resolved for this customer and currency. SEPARATE CROSS-PRODUCT POLICY Shared daily outbound allowance One gross-debit cap across wallet transfers and wallet-to-cash withdrawals. It is separate from each product's configured limits. Not enforced — this policy is off. Resolved 7 Dec 2026, 14:21 (Lagos time). Read-only; enforcement remains server-authoritative."
+  },
+  "screenshot": "docs/integration/evidence/customer-360-counts/pr98-refresh-combined-tree/shots/06-combined-counts-recovery-allowance.png",
+  "finishedAt": "2026-12-07T13:21:26.501Z"
+}
