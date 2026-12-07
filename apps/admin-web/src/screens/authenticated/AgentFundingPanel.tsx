@@ -176,6 +176,12 @@ interface AgentFundingPanelProps {
   onCheckerOutcome?: (outcome: AgentFundingCheckerOutcome) => void;
   onFundingGuardChange?: (guarded: boolean, busy: boolean, reviewRequired: boolean) => void;
   externalMutationBlocked?: boolean;
+  /**
+   * Opens the posted journal in the existing Ledger workspace. Supplied only when the ledger
+   * workspace is reachable for this session; the ledger's own `ledger.view` check remains the
+   * authority, so this never grants access it would not already have.
+   */
+  onOpenJournal?: (journalId: string) => void;
 }
 
 export function AgentFundingPanel(props: AgentFundingPanelProps) {
@@ -203,6 +209,7 @@ function AgentFundingWorkspace({
   onCheckerOutcome,
   onFundingGuardChange,
   externalMutationBlocked = false,
+  onOpenJournal,
 }: AgentFundingPanelProps) {
   const { principal } = useAuthStore();
   const mounted = useRef(true);
@@ -272,6 +279,13 @@ function AgentFundingWorkspace({
   const isChecker = principal?.roles.includes('FINANCE_CONTROLLER') === true;
   const hasFunction = (value: 'FUND' | 'DEFUND') =>
     principal?.scopes.includes(value === 'FUND' ? 'agent.fund' : 'agent.defund') === true;
+  /**
+   * Reading a journal is `ledger.view`, exactly as the ledger workspace and the
+   * `/finance-operations/ledger/journals/:id` route already require. A funding maker
+   * (AGENT_NETWORK_MANAGER) typically holds `agent.fund` without `ledger.view`, so this read must
+   * never be inferred from the funding grant.
+   */
+  const canReadJournal = principal?.scopes.includes('ledger.view') === true;
   const mfa = principal?.assuranceLevel === 'MFA';
   const canWrite = !principal?.readOnlyPrincipal;
 
@@ -1108,7 +1122,41 @@ function AgentFundingWorkspace({
               Recover posted result
             </button>
           )}
-          {selected.journalId && <p>Journal reference: {selected.journalId}</p>}
+          {selected.journalId ? (
+            <div data-testid="funding-journal-receipt">
+              <p>Journal reference: {selected.journalId}</p>
+              {canReadJournal && onOpenJournal ? (
+                <button
+                  type="button"
+                  data-testid="open-funding-journal"
+                  onClick={() => onOpenJournal(selected.journalId as string)}
+                >
+                  Open journal in ledger
+                </button>
+              ) : (
+                /* No journal details beyond the reference already shown, and no claim about what
+                   the ledger contains: only the capability that is missing and the safe next step. */
+                <p role="note">
+                  Opening the ledger record needs the <code>ledger.view</code> function, which this
+                  session does not hold. Ask a Finance colleague who has it to open this journal, or
+                  have your access reviewed.
+                </p>
+              )}
+            </div>
+          ) : (
+            /* An executed instruction whose journal reference is not returned to this session: the
+               server resolves a completed journal only for the checker recorded on the posting, so a
+               maker (or any other reader) is told how to finish the trail instead of being shown an
+               empty or invented reference. Nothing about the ledger is disclosed here. */
+            selected.status === 'EXECUTED' &&
+            selected.approvalStatus === 'CONSUMED' && (
+              <p role="note" data-testid="funding-journal-not-returned">
+                This instruction is executed. The posted journal reference is returned only to the
+                Finance checker who executed it; ask that checker — or a colleague holding{' '}
+                <code>ledger.view</code> — to open the posting for the instruction listed above.
+              </p>
+            )
+          )}
         </div>
       )}
       {!canWrite && (

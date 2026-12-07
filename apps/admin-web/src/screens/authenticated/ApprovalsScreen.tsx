@@ -15,7 +15,9 @@ import { ApprovalRecord, evaluateApproval, formatInstant } from '../../utils/app
 
 export const ApprovalsScreen: React.FC<{
   onApprovalGuardChange?: (guarded: boolean, busy: boolean) => void;
-}> = ({ onApprovalGuardChange }) => {
+  /** Opens a posted funding journal in the existing Ledger workspace. */
+  onOpenJournal?: (journalId: string) => void;
+}> = ({ onApprovalGuardChange, onOpenJournal }) => {
   const { principal, sessionId } = useAuthStore();
   const canApprove =
     principal?.roles.includes('FINANCE_CONTROLLER') === true &&
@@ -49,6 +51,7 @@ export const ApprovalsScreen: React.FC<{
     <ApprovalsWorkspace
       key={key}
       onApprovalGuardChange={onApprovalGuardChange}
+      onOpenJournal={onOpenJournal}
       principal={principal}
       canApprove={canApprove}
       canReviewFunding={canReviewFunding}
@@ -63,12 +66,14 @@ const ApprovalsWorkspace: React.FC<{
   canReviewFunding: boolean;
   canAccessGlobalFundingInbox: boolean;
   onApprovalGuardChange?: (guarded: boolean, busy: boolean) => void;
+  onOpenJournal?: (journalId: string) => void;
 }> = ({
   principal,
   canApprove,
   canReviewFunding,
   canAccessGlobalFundingInbox,
   onApprovalGuardChange,
+  onOpenJournal,
 }) => {
   const canWrite = !principal?.readOnlyPrincipal;
   const [unconfirmedIds, setUnconfirmedIds] = useState<Record<string, boolean>>({});
@@ -456,6 +461,7 @@ const ApprovalsWorkspace: React.FC<{
               isLoading || Boolean(pendingDecision) || Object.keys(unconfirmedIds).length > 0
             }
             onCheckerOutcome={() => setInboxRefreshTrigger((n) => n + 1)}
+            onOpenJournal={onOpenJournal}
           />
         </section>
       )}

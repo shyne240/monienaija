@@ -704,6 +704,11 @@ export const Layout: React.FC = () => {
                 ? (agentId: string) => handleNav('support', { agentId })
                 : undefined
             }
+            onOpenJournal={
+              isVisible('ledgerExplorer')
+                ? (journalId: string) => handleNav('ledgerExplorer', { journalId })
+                : undefined
+            }
           />
         );
       case 'agentClasses':
@@ -946,7 +951,16 @@ export const Layout: React.FC = () => {
           />
         );
       case 'approvalsInbox':
-        return <ApprovalsScreen onApprovalGuardChange={reportApprovalGuard} />;
+        return (
+          <ApprovalsScreen
+            onApprovalGuardChange={reportApprovalGuard}
+            onOpenJournal={
+              isVisible('ledgerExplorer')
+                ? (journalId: string) => handleNav('ledgerExplorer', { journalId })
+                : undefined
+            }
+          />
+        );
       case 'superAdminRecovery':
         return <SuperAdminRecoveryScreen onRecoveryGuardChange={reportRecoveryGuard} />;
       case 'notifications':
