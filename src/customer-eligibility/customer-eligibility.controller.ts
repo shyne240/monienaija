@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Param,
   Patch,
@@ -16,10 +17,12 @@ import { CreateCustomerLimitProfileDto } from './dto/create-customer-limit-profi
 import { CreateCustomerOperatingPermissionDto } from './dto/create-customer-operating-permission.dto';
 import { CreateCustomerProductEnrollmentDto } from './dto/create-customer-product-enrollment.dto';
 import { CreateCustomerRestrictionDto } from './dto/create-customer-restriction.dto';
+import { RecheckCustomerConfigurationDto } from './dto/recheck-customer-configuration.dto';
 import { UpdateCustomerEligibilityDto } from './dto/update-customer-eligibility.dto';
 import { UpdateCustomerLimitProfileDto } from './dto/update-customer-limit-profile.dto';
 import { UpdateCustomerProductEnrollmentDto } from './dto/update-customer-product-enrollment.dto';
 import { CustomerEligibilityService } from './customer-eligibility.service';
+import { CustomerConfigurationRecoveryService } from './customer-configuration-recovery.service';
 
 interface AuthenticatedRequest {
   authorizationPrincipal?: AuthorizationPrincipal;
@@ -29,6 +32,7 @@ interface AuthenticatedRequest {
 export class CustomerEligibilityController {
   constructor(
     private readonly eligibilityService: CustomerEligibilityService,
+    private readonly configurationRecovery: CustomerConfigurationRecoveryService,
     private readonly auth: AuthorizationService,
   ) {}
 
@@ -166,6 +170,37 @@ export class CustomerEligibilityController {
     return this.eligibilityService.createRestriction(id, dto);
   }
 
+  /**
+   * ISSUE #85 — the supported recovery path for a `CONFIGURATION_REVIEW` block.
+   *
+   * Read-only: answers whether a recheck would release the customer and, if not, exactly which fee
+   * or limit is missing. Authorized for anyone who can already view the customer, so the screen can
+   * show the next step before the operator acts.
+   */
+  @Get(':id/configuration-recovery')
+  async getConfigurationRecovery(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    await this.requireCustomerView(req);
+    return this.configurationRecovery.status(id);
+  }
+
+  /**
+   * Re-runs the effective-configuration evaluation and clears ONLY the `CONFIGURATION_REVIEW`
+   * restriction when it passes. Guarded by `customer.manage_classes`: that is the function the
+   * catalogue already defines as owning customer class-of-service and commercial configuration, and
+   * the reason the block exists is a gap in exactly that configuration. Every other restriction stays
+   * in force, and admission is untouched — the transaction gate still re-checks each attempt.
+   */
+  @Post(':id/configuration-recovery/recheck')
+  async recheckConfigurationRecovery(
+    @Param('id') id: string,
+    @Body() dto: RecheckCustomerConfigurationDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const actor = await this.requireConfigurationGovernance(req);
+    // The audit row names the principal the authorization decision approved, never a body value.
+    return this.configurationRecovery.recheck(id, { actor, reason: dto.reason });
+  }
+
   @Get(':id/restrictions')
   async listRestrictions(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     await this.requireCustomerView(req);
@@ -195,6 +230,32 @@ export class CustomerEligibilityController {
       'SERVICE',
       'PRIVILEGED',
     ]);
+  }
+
+  /**
+   * The authority to release a `CONFIGURATION_REVIEW` block, returning the actor to record.
+   *
+   * `customer.manage_classes` is the existing catalogue function for commercial configuration; the
+   * restriction exists because that configuration was incomplete, so the operator who may fix it is
+   * the operator who may confirm the fix and release the hold. This is the same function the class
+   * assignment panel already requires — no new function, no widened role.
+   *
+   * A read-only principal is refused explicitly, matching the class-assignment controller: holding
+   * the function is not the same as being allowed to write.
+   */
+  private async requireConfigurationGovernance(req: AuthenticatedRequest): Promise<string> {
+    const principal = req.authorizationPrincipal;
+    if (!principal) throw new UnauthorizedException('Authentication required');
+    const actor = await this.auth.requireFunction(
+      principal,
+      'customer.manage_classes',
+      'customer',
+      ['OPERATOR', 'PRIVILEGED'],
+    );
+    if (principal.readOnlyPrincipal) {
+      throw new ForbiddenException('Read-only principal cannot clear a configuration restriction');
+    }
+    return actor;
   }
 
   private async requireCustomerView(req: AuthenticatedRequest): Promise<void> {

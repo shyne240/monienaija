@@ -32,6 +32,27 @@ const customer: DirectoryCustomer = {
 /** Active restriction rows the mocked `GET /customers/:id/restrictions` answers with. */
 let restrictionRows: Array<{ id: string; type: string; isActive: boolean }> = [];
 
+/**
+ * What the mocked `GET /customers/:id/configuration-recovery` answers with. Defaults to the state of
+ * a customer whose configuration is complete and whose hold is still in force, which is the case
+ * ISSUE #85 exists for: the fix has landed and the operator is about to run the recheck.
+ */
+let recoveryStatus: {
+  customerId: string;
+  configurationComplete: boolean;
+  issues: Array<{ code: string; detail: string }>;
+  restrictionActive: boolean;
+  otherActiveRestrictions: string[];
+  evaluatedAt: string;
+} = {
+  customerId: 'cust-360-test',
+  configurationComplete: true,
+  issues: [],
+  restrictionActive: true,
+  otherActiveRestrictions: [],
+  evaluatedAt: '2026-11-30T10:00:00.000Z',
+};
+
 const fullPhone = '+2340000004321';
 const fullEmail = 'synthetic.customer@example.test';
 
@@ -79,6 +100,9 @@ function mockCustomerReads() {
     if (path.endsWith('/restrictions')) {
       const rows = restrictionRows;
       return Promise.resolve(rows);
+    }
+    if (path.endsWith('/configuration-recovery')) {
+      return Promise.resolve(recoveryStatus);
     }
     if (path.endsWith('/operating-status')) {
       return Promise.resolve({
@@ -1156,6 +1180,37 @@ describe('Operating decision — recorded decision vs admission gate', () => {
     expect(within(card).queryByTestId('c360-operating-decision-block')).toBeNull();
   });
 
+  test('points an ACTIVE operator at Transaction access by name, not at an unfindable card', async () => {
+    // The customer-service role holds `customer.view` but neither `customer.activate` nor
+    // `customer.manage_classes`, so this card takes its earliest next-action branch. With no
+    // restriction in force it must send the operator to the section that holds the gate's reason,
+    // and it has to name that section the way it is printed on screen ("Transaction access").
+    setPrincipal(['customer.view', 'customer.view_transactions', 'customer.view_wallets']);
+    mockCustomerReads();
+    overrideEligibility(
+      () => Promise.resolve({ status: null, statusChangedAt: null, decisionRecorded: false }),
+      {
+        status: 'NO_DECISION_RECORDED',
+        canOperate: false,
+        eligibilityStatus: null,
+        decisionRecorded: false,
+      },
+    );
+    const view = render(
+      <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    const card = await view.findByTestId('c360-operating-decision');
+    await waitFor(() =>
+      expect(within(card).getByTestId('c360-operating-decision-status').textContent).toMatch(
+        /No decision recorded/i,
+      ),
+    );
+    const text = card.textContent ?? '';
+    expect(text).toMatch(/Transaction access in the registration review below holds the reason/i);
+    // Relative directions the operator cannot resolve from this card must never come back.
+    expect(text).not.toMatch(/transaction card above/i);
+  });
+
   test('keeps the raw operating status in support details, not in the plain outcome', async () => {
     setPrincipal([
       'customer.view',
@@ -1361,17 +1416,19 @@ describe('Operating decision — recorded decision vs admission gate', () => {
     expect(text).toMatch(/CONFIGURATION_REVIEW restriction/i);
     // ...and the one that does not is not presented as a block.
     expect(text).not.toMatch(/LIMITED/);
-    // Both Customer 360 cards must give the same answer for the same restriction. This one names
-    // no handoff at all: nothing in the product clears a CONFIGURATION_REVIEW row.
-    expect(text).toMatch(/Next action: none here\./i);
-    expect(text).toMatch(/No supported action lifts a CONFIGURATION_REVIEW restriction today/i);
+    // ISSUE #85: the supported action is on this page, so both cards name that control instead of
+    // calling the block a platform limitation and instead of inventing a team to hand it to.
+    expect(text).toMatch(/Next action: open Configuration recovery below\./i);
+    expect(text).toMatch(
+      /clears this restriction once every enabled product has an effective fee/i,
+    );
+    expect(text).not.toMatch(/No supported action lifts/i);
     expect(text).not.toMatch(/risk\/compliance|commercial configuration owner/i);
     // And the review panel below gives the same answer from the same constant, so the two cards
     // cannot name two different owners of one restriction.
     const review = await view.findByTestId('b02-financial-activity-next');
-    expect(review.textContent).toMatch(
-      /No supported action lifts a CONFIGURATION_REVIEW restriction today/i,
-    );
+    expect(review.textContent).toMatch(/Configuration recovery below on this page/i);
+    expect(review.textContent).not.toMatch(/No supported action lifts/i);
     expect(review.textContent).not.toMatch(/risk\/compliance|commercial configuration owner/i);
   });
 
@@ -1398,8 +1455,13 @@ describe('Operating decision — recorded decision vs admission gate', () => {
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
     await limited.findByTestId('c360-operating-decision');
-    expect(
-      (await limited.findByTestId('b02-next-action-commercial_configuration')).textContent,
-    ).toMatch(/Next action: none for you/i);
+    // An operator without `customer.manage_classes` is still pointed at the real control, and told
+    // exactly which permission it needs. It used to say "none for you … ask someone with
+    // customer.activate", which named a permission that cannot run the recheck at all.
+    const limitedAction = (await limited.findByTestId('b02-next-action-commercial_configuration'))
+      .textContent;
+    expect(limitedAction).toMatch(/Configuration recovery below/i);
+    expect(limitedAction).toMatch(/customer\.manage_classes permission/i);
+    expect(limitedAction).not.toMatch(/customer\.activate/i);
   });
 });

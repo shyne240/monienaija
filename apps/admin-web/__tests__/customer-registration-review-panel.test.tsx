@@ -309,15 +309,24 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
         'Customer commercial configuration requires review before financial access',
       restrictions: { active: ['CONFIGURATION_REVIEW'] },
     };
+    // ISSUE #85: a supported control now exists on the same page, so an authorized operator is
+    // sent to it rather than told the product offers nothing. It still must not claim the
+    // configuration has been fixed — that is the recovery card's answer, not this one's.
     const authorized = render(
-      <CustomerRegistrationReviewPanel review={restricted} canGovernActivation />,
+      <CustomerRegistrationReviewPanel
+        review={restricted}
+        canGovernActivation
+        canRecoverConfiguration
+      />,
     );
     const next = screen.getByTestId('b02-financial-activity-next').textContent ?? '';
-    // The product offers no control to lift it, and the screen says exactly that.
-    expect(next).toMatch(/Next action: none here/i);
-    // Neither a named handoff nor an action: the screen states that nothing supports it. The
-    // governance card beside this one used to name "risk/compliance" for the same restriction.
-    expect(next).toMatch(/No supported action lifts a CONFIGURATION_REVIEW restriction today/i);
+    expect(next).toMatch(/Next action: open Configuration recovery below/i);
+    expect(next).toMatch(
+      /clears this restriction once every enabled product has an effective fee/i,
+    );
+    // Never a named owner: no team can be handed this case, and the governance card beside this
+    // one used to name "risk/compliance" for the same restriction.
+    expect(next).not.toMatch(/No supported action lifts/i);
     expect(next).not.toMatch(/risk\/compliance|commercial configuration owner/i);
     // The customer is ACTIVE, so the restriction cannot be an activation problem. Saying
     // activation was still blocked beside "Staff activation: Complete" was the contradiction.
@@ -325,10 +334,13 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     expect(next).not.toMatch(/stays blocked|still blocked|activation cannot/i);
     authorized.unmount();
 
-    render(<CustomerRegistrationReviewPanel review={restricted} />);
-    expect(screen.getByTestId('b02-financial-activity-next').textContent).toMatch(
-      /none available to you/i,
-    );
+    // An operator who may govern activation but not commercial configuration is told the action
+    // exists and whose permission it needs — never that the action does not exist.
+    render(<CustomerRegistrationReviewPanel review={restricted} canGovernActivation />);
+    const withoutRecovery = screen.getByTestId('b02-financial-activity-next').textContent ?? '';
+    expect(withoutRecovery).toMatch(/customer.manage_classes permission/i);
+    expect(withoutRecovery).toMatch(/Next action: none available to you/i);
+    expect(withoutRecovery).not.toMatch(/No supported action lifts/i);
   });
 
   it('keeps the raw status codes available for support without leading with them', () => {
@@ -423,6 +435,30 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     expect(next).not.toMatch(/already complete/i);
   });
 
+  it('never tells the operator to find an activation permission for a customer who is already ACTIVE', () => {
+    // `activated` is ACTIVE, so `customer.activate` governs a transition that already happened.
+    // Sending an operator to a colleague who holds it is a dead end; this panel used to do exactly
+    // that, and also claimed staff activation was "refused" by a configuration hold.
+    const configurationHold = {
+      ...activated,
+      financialEligibility: 'NOT_ELIGIBLE',
+      financialEligibilityMessage:
+        'Customer commercial configuration requires review before financial access',
+      restrictions: { active: ['CONFIGURATION_REVIEW'] },
+    };
+
+    // Neither permission held: the remedy still names the control that exists and the permission
+    // that control actually checks.
+    render(<CustomerRegistrationReviewPanel review={configurationHold} />);
+    const unsigned = screen.getByTestId('b02-financial-activity-next').textContent ?? '';
+    expect(unsigned).toMatch(/Configuration recovery below/i);
+    expect(unsigned).toMatch(/customer\.manage_classes permission/i);
+    expect(unsigned).not.toMatch(/customer\.activate/i);
+
+    // Requirement-level guidance must not resurrect the activation claim either.
+    expect(screen.queryByText(/staff activation is refused/i)).toBeNull();
+  });
+
   it('names the gate reason and the next action for a refusing gate, scoped to the permission', () => {
     const refusing = {
       ...activated,
@@ -447,10 +483,13 @@ describe('CustomerRegistrationReviewPanel — staff activation state (B02)', () 
     );
     authorized.unmount();
 
+    // The customer is already ACTIVE, so `customer.activate` is not what this operator is missing.
+    // The gate named a KYC requirement, which is a fact anyone with `customer.view` can act on, so
+    // the guidance is that requirement — not "go and find someone who can activate".
     render(<CustomerRegistrationReviewPanel review={refusing} />);
-    expect(screen.getByTestId('b02-financial-activity-next').textContent).toMatch(
-      /none available to you/i,
-    );
+    const withoutActivation = screen.getByTestId('b02-financial-activity-next').textContent ?? '';
+    expect(withoutActivation).toMatch(/complete the unmet KYC requirement/i);
+    expect(withoutActivation).not.toMatch(/customer\.activate permission/i);
   });
 
   it('separates the customer-owned claim and wallet step from activation blockers', () => {

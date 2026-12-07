@@ -539,6 +539,43 @@ export class CustomerEligibilityService {
     }
   }
 
+  /**
+   * Clears the `CONFIGURATION_REVIEW` restriction, and only that one.
+   *
+   * Deliberately narrow: the type is fixed here rather than taken from the caller, so no caller can
+   * aim this at `FROZEN`/`BLACKLISTED` (risk decisions owned elsewhere) and no other active row is
+   * touched. The caller has already re-run the effective-configuration evaluation; this method does
+   * not re-decide completeness, it records the clear with the same lock and audit contract as
+   * `createRestriction`, so both writes are visible in the same audit stream.
+   *
+   * Returns the cleared row, or null when there was nothing left to clear.
+   */
+  async clearConfigurationReviewInManager(
+    manager: EntityManager,
+    customerId: string,
+    command: { actor: string; reason: string; configurationIssues: string[] },
+  ): Promise<CustomerRestriction | null> {
+    this.assertUuid(customerId, 'customerId');
+    const actor = this.normalizeActor(command.actor);
+    const reason = this.normalizeOptionalText(command.reason, 'reason', 500);
+    const repository = manager.getRepository(CustomerRestriction);
+    const existing = await repository.findOne({
+      where: { customerId, type: CustomerRestrictionType.CONFIGURATION_REVIEW },
+    });
+    if (!existing || !this.isNotDeleted(existing.deletedAt) || !existing.isActive) return null;
+    const previous = this.restrictionValues(existing);
+    existing.isActive = false;
+    existing.reason = reason ?? 'Commercial configuration completed and rechecked';
+    existing.version = existing.version + 1;
+    const cleared = await repository.save(existing);
+    await this.audit(manager, 'CUSTOMER_RESTRICTION', cleared.id, 'CLEARED', actor, previous, {
+      ...this.restrictionValues(cleared),
+      clearedReason: reason ?? null,
+      configurationIssues: command.configurationIssues,
+    });
+    return cleared;
+  }
+
   async listRestrictions(customerId: string): Promise<CustomerRestriction[]> {
     this.assertUuid(customerId, 'customerId');
     await this.requireCustomer(this.customerRepository, customerId);
