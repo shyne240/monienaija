@@ -146,3 +146,58 @@ test('a failed background re-check keeps the last good counts and says they may 
   expect(counts()).toEqual({ pending: 1, approved: 0, decided: 0 });
   expect(screen.getByText(/latest automatic re-check failed, counts may be stale/)).toBeTruthy();
 });
+
+/**
+ * Ordering: a background read must never be issued on top of an in-flight foreground read.
+ *
+ * Generation is claimed when a read is ISSUED, so a poll started before the operator acted can
+ * never beat the foreground read that started after it — that direction was already safe. The
+ * reachable defect is the other one: a poll ticking while the operator's own decision is loading
+ * stacks a second, redundant read on top of it and steals the generation, discarding the
+ * decision-aware response and clobbering the foreground's loading state.
+ *
+ * This asserts the discriminating fact directly: while a foreground read is in flight, no
+ * background read may be issued.
+ */
+test('a background read is not issued while a foreground read is in flight', async () => {
+  jest.useFakeTimers();
+
+  let resolveForeground!: (value: unknown) => void;
+  const foreground = new Promise((r) => {
+    resolveForeground = r;
+  });
+
+  approvals.mockResolvedValueOnce(page([record('a-1', 'REQUESTED')]));
+  const { rerender } = render(
+    <ApprovalEvaluationInbox canDecide onSelect={() => {}} pollIntervalMs={1000} refreshToken={0} />,
+  );
+  await act(async () => {
+    jest.advanceTimersByTime(0);
+  });
+  expect(counts()).toEqual({ pending: 1, approved: 0, decided: 0 });
+
+  // The operator acts: the parent bumps refreshToken, so a foreground read is issued and hangs.
+  approvals.mockReturnValueOnce(foreground);
+  await act(async () => {
+    rerender(
+      <ApprovalEvaluationInbox canDecide onSelect={() => {}} pollIntervalMs={1000} refreshToken={1} />,
+    );
+  });
+  const issuedWithForegroundInFlight = approvals.mock.calls.length;
+
+  // Poll ticks land while that foreground read is still unresolved.
+  await act(async () => {
+    jest.advanceTimersByTime(3000);
+    await Promise.resolve();
+  });
+
+  // No background read was issued on top of it. (A poll would have added a call here.)
+  expect(approvals.mock.calls.length).toBe(issuedWithForegroundInFlight);
+
+  // And the decision-aware foreground response is the one that stands.
+  await act(async () => {
+    resolveForeground(page([record('a-1', 'APPROVED')]));
+    await Promise.resolve();
+  });
+  expect(counts()).toEqual({ pending: 0, approved: 1, decided: 0 });
+});

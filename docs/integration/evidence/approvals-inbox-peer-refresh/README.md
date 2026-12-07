@@ -14,7 +14,7 @@ Worked locally. Nothing pushed, no hosted CI started.
 | Base tree at tip | `c78f24ddb24c09ccc3402e2a7b0466465d908173` |
 | Working tree | tip + this fix, uncommitted (`git diff` blob `f9943e36591bf209c38f22fc13a2da961908501e`) |
 | Database | fresh disposable, **185 migrations** by the normal chain |
-| Admin Web build | `index-Bn__xHG5.js`, `ADMIN_WEB_API_BASE_URL=/api/v1` |
+| Admin Web build | `index-BPMdBAiA.js`, `ADMIN_WEB_API_BASE_URL=/api/v1` |
 | Browser | real headless Chromium (Playwright), **two concurrent sessions** |
 
 The working branch fast-forwarded onto the tip (`ea73edde` was an ancestor), so no merge was needed
@@ -62,6 +62,32 @@ One file: `apps/admin-web/src/components/ApprovalEvaluationInbox.tsx` (+69 / −
   and `APPROVED` → *Approved — not applied*, so a peer's **approval** lands in the second bucket and
   is not counted as applied. The verification below asserts exactly that.
 
+## Ordering: a background read cannot overwrite a newer result
+
+The first cut of this fix had a real defect, found while answering exactly this question. Every
+read — background or foreground — claimed a new generation at issue time, and a poll tick was not
+blocked while a foreground read was in flight. So a tick landing while the operator's own decision
+was loading claimed the **higher** generation, applied its result, and the decision-aware foreground
+response was then discarded because its generation was stale.
+
+The corrected rule is that **only a foreground read claims a generation**:
+
+```ts
+const request = silent ? generation.current : ++generation.current;
+```
+
+A background read is the least authoritative read on screen, so it holds the generation it was
+issued under and may be invalidated by any newer foreground load — it can never invalidate one.
+Ticks are additionally skipped while *any* read is in flight (`loadingRef`), which is a distinct
+guard: it is what stops a background read being stacked on top of a foreground one at all.
+
+The regression test is `a background read is not issued while a foreground read is in flight`. It
+was **verified to fail on the defective version** (`Expected: 9, Received: 10` — the extra
+background read) and pass on the fix, so it is a real discriminator rather than a test that happens
+to be green. Note that the *harmful* "older data overwrites newer" shape was never reachable,
+because generations are claimed at issue time; the defect was the redundant, generation-stealing
+read issued on top of an in-flight foreground load.
+
 ## Verification — two real Chromium sessions, disposable PostgreSQL
 
 `scripts/approval-inbox-peer-refresh-verify.cjs` opens **two live browsers** with two distinct
@@ -90,15 +116,16 @@ would pass vacuously on a screen whose poll had silently stopped.
 
 ### Unit tests
 
-`apps/admin-web/__tests__/approval-inbox-peer-refresh.test.tsx` — 4 tests, fake timers:
+`apps/admin-web/__tests__/approval-inbox-peer-refresh.test.tsx` — **5 tests**, fake timers:
 
 1. a peer's decision reaches an open inbox without a manual refresh, and lands in
    *Approved — not applied*, not *Awaiting decision*;
 2. a refused peer action leaves the counts unchanged across three cycles;
 3. `pollIntervalMs={0}` disables the poll entirely;
-4. a failed re-check keeps the last good counts and flags them as possibly stale.
+4. a failed re-check keeps the last good counts and flags them as possibly stale;
+5. a background read is never issued while a foreground read is in flight (the ordering guard).
 
-Full Admin Web suite after the change: **138 suites / 1435 tests passed, 0 failed**.
+Full Admin Web suite after the change: **138 suites / 1436 tests passed, 0 failed**.
 `tsc --noEmit`: clean.
 
 ## Overlap with draft PR #99

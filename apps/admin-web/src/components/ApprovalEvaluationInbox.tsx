@@ -107,6 +107,11 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
   const [pollFailed, setPollFailed] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const generation = useRef(0);
+  // Mirrors `loading` for the interval callback, which cannot read state without re-subscribing.
+  const loadingRef = useRef(false);
+  useEffect(() => {
+    loadingRef.current = loading;
+  }, [loading]);
   useEffect(
     () => () => {
       generation.current += 1;
@@ -116,7 +121,16 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
 
   const load = useCallback(async (options?: { silent?: boolean }) => {
     const silent = options?.silent === true;
-    const request = ++generation.current;
+    // Only a FOREGROUND load claims a new generation. A background read deliberately does not
+    // supersede anything: it is the least authoritative read on the screen, so it may never
+    // invalidate a foreground result that is already in flight.
+    //
+    // Without this a poll ticking while the operator's own decision was loading would take the
+    // higher generation, apply its pre-decision data when it resolved, and cause the newer
+    // decision-aware foreground response to be discarded — the background read would overwrite a
+    // newer result. Tying the background read to the generation it was issued under means any
+    // foreground load started after it correctly invalidates it instead.
+    const request = silent ? generation.current : ++generation.current;
     // A background poll must not flash "Refreshing…", and must not hide records that are already
     // on screen: the operator may be reading them. Foreground loads keep the existing behaviour.
     if (!silent) setLoading(true);
@@ -173,6 +187,10 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
     const tick = () => {
       if (stopped || running) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      // One background read at a time. `loading` covers the case the local flag cannot see: a
+      // FOREGROUND load may be in flight (the operator just acted), and stacking a background read
+      // on top of it is exactly the overlap that makes ordering ambiguous.
+      if (loadingRef.current) return;
       running = true;
       setPollFailed(false);
       void load({ silent: true }).finally(() => {

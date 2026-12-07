@@ -42,9 +42,10 @@
       <div class="banner">
         <span><b>Integration tip</b> <code>0f99d3b0</code></span>
         <span><b>Base tree</b> <code>c78f24dd</code></span>
-        <span><b>Change</b> 1 file · +69 / −12</span>
+        <span><b>Change</b> 1 file · +86 / −12</span>
         <span><b>Poll</b> 15&nbsp;s</span>
         <span><b>Verdict</b> <span class="tag pass">pass</span></span>
+        <span><b>Tests</b> 5 new</span>
       </div>
 
       <p class="note">
@@ -103,6 +104,30 @@
         </figcaption>
       </figure>
 
+      <h2>Ordering — a background read cannot overwrite a newer result</h2>
+      <p class="note warn">
+        <b>Found while checking this, and fixed.</b> The first cut had every read claim a new
+        generation at issue time, and a poll tick was not blocked while a foreground read was in
+        flight. A tick landing while the operator's own decision was loading took the <i>higher</i>
+        generation, applied its result, and the decision-aware foreground response was then discarded
+        as stale.
+      </p>
+      <p class="note">
+        <b>The rule now:</b> only a foreground read claims a generation —
+        <code>silent ? generation.current : ++generation.current</code>. A background read holds the
+        generation it was issued under, so any newer foreground load invalidates it and it can never
+        invalidate one. Ticks are also skipped while any read is in flight (<code>loadingRef</code>),
+        which stops a background read being stacked on a foreground one at all.
+      </p>
+      <p class="note">
+        The regression test is
+        <code>a background read is not issued while a foreground read is in flight</code>, and it was
+        <b>verified to fail on the defective version</b> (<code>Expected: 9, Received: 10</code> — the
+        extra read) before passing on the fix. The <i>harmful</i> older-overwrites-newer shape was
+        never reachable, because generations are claimed at issue time; the defect was the redundant,
+        generation-stealing read on top of an in-flight foreground load.
+      </p>
+
       <h2>The diff — one file</h2>
       <pre>apps/admin-web/src/components/ApprovalEvaluationInbox.tsx   +69 / −12</pre>
       <p class="note">
@@ -121,11 +146,11 @@
 
       <h2>Tests</h2>
       <p class="note">
-        <code>apps/admin-web/__tests__/approval-inbox-peer-refresh.test.tsx</code> — 4 tests:
+        <code>apps/admin-web/__tests__/approval-inbox-peer-refresh.test.tsx</code> — 5 tests:
         a peer's decision arrives and lands in <i>Approved — not applied</i>; a refused peer action
         leaves counts unchanged across three cycles; <code>pollIntervalMs={0}</code> disables the
         poll; a failed re-check keeps the last good counts and says they may be stale.
-        Full Admin Web suite: <b>138 suites / 1435 tests passed, 0 failed</b>. <code>tsc --noEmit</code> clean.
+        Full Admin Web suite: <b>138 suites / 1436 tests passed, 0 failed</b>. <code>tsc --noEmit</code> clean.
       </p>
 
       <h2>Overlap with draft PR #99</h2>
