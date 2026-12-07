@@ -1,0 +1,81 @@
+{
+  "kind": "approval-inbox-peer-refresh-verification",
+  "at": "2026-12-07T22:16:26.860Z",
+  "pollIntervalMs": 15000,
+  "scenarios": {
+    "peerApproval": {
+      "proposalReason": "Peer refresh probe A — 2026-12-07T22:16:26.860Z",
+      "checkerBApproved": true,
+      "checkerBIsOwnSession": true,
+      "observerBefore": {
+        "pending": 1,
+        "approved": 0,
+        "decided": 0,
+        "all": 1,
+        "readAt": "2026-12-07 22:16:31.647Z"
+      },
+      "checkerBOwnCounts": {
+        "pending": 0,
+        "approved": 1,
+        "decided": 0,
+        "all": 1,
+        "readAt": "2026-12-07 22:16:36.851Z"
+      },
+      "observerAfter": {
+        "pending": 0,
+        "approved": 1,
+        "decided": 0,
+        "all": 1,
+        "readAt": "2026-12-07 22:16:46.588Z"
+      },
+      "movedOnItsOwn": true,
+      "elapsedMs": 6039,
+      "withinPollInterval": true
+    },
+    "refusedAction": {
+      "httpStatus": 403,
+      "message": "Governed change request denied: ROLE_MISSING",
+      "observerBefore": {
+        "pending": 1,
+        "approved": 1,
+        "decided": 0,
+        "all": 2,
+        "readAt": "2026-12-07 22:16:52.226Z"
+      },
+      "observerAfter": {
+        "pending": 1,
+        "approved": 1,
+        "decided": 0,
+        "all": 2,
+        "readAt": "2026-12-07 22:17:22.171Z"
+      },
+      "countsUnchanged": true,
+      "reReadHappenedDuringWindow": true,
+      "observerBeforeReadAt": "2026-12-07 22:16:52.226Z",
+      "observerAfterReadAt": "2026-12-07 22:17:22.171Z",
+      "approvalsBefore": 2,
+      "approvalsAfter": 2,
+      "approvalRowsUnchanged": true
+    },
+    "ownAction": {
+      "approved": true,
+      "before": {
+        "pending": 2,
+        "approved": 1,
+        "decided": 0,
+        "all": 3,
+        "readAt": "2026-12-07 22:17:36.793Z"
+      },
+      "after": {
+        "pending": 1,
+        "approved": 2,
+        "decided": 0,
+        "all": 3,
+        "readAt": "2026-12-07 22:17:39.314Z"
+      },
+      "movedImmediately": true,
+      "elapsedMs": 504,
+      "fasterThanPollInterval": true
+    }
+  }
+}
