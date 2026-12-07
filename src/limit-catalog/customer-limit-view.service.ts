@@ -1,31 +1,30 @@
 import { Injectable, Optional } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 
 import { CustomerClassResolverService } from '../customer-class/customer-class-resolver.service';
 import { LimitProfileResolverService } from './limit-profile-resolver.service';
 import { BANK_TO_WALLET, WALLET_TO_BANK } from '../product-catalog/banking-product-identities';
-import { limitProductKeysFor } from './limit-rule-applicability';
+import {
+  fetchApplicableLimitRuleCandidates,
+  limitProductKeysFor,
+  narrowApplicableLimitRules,
+  type ApplicableLimitRuleCandidateRow,
+} from './limit-rule-applicability';
 import { getWindowForDimension } from './limit-window.util';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * V1-CUSTOMER-08 — customer-safe projection of the authoritative V1 limit-catalog
- * architecture (LimitProfileResolverService + LimitEnforcementService, see
- * limit-enforcement.service.ts). This service is READ-ONLY: it never writes
- * limit_usages/limit_reservations and is never part of the transaction-authorization
- * path. Backend authority for *enforcement* remains exclusively in
- * LimitEnforcementService.enforceWithManager(), called inside the same SERIALIZABLE
- * ledger transaction as each financial operation. This view exists only to let a
- * customer see, informationally, what already governs their own transactions.
+ * V1-CUSTOMER-08 — read-only projection of the authoritative limit-catalog architecture.
  *
- * Deliberately narrow (Part B of V1-CUSTOMER-08 — "do not leak internal policy"):
- * only the five product/direction combinations that are actually wired to
- * enforceWithManager with principalType CUSTOMER are reported (see call sites in
- * transfer.service.ts, agent-cash-in.service.ts, agent-cash-out.service.ts,
- * agent-cash-to-cash-claim.service.ts, customer-funding.service.ts). Never exposes
- * limitProfileCode, assignmentId, subjectType/segmentCode, limitRuleId, priority,
- * channel, created/updated-by audit metadata, or ledger account ids.
+ * Enforcement remains exclusively in LimitEnforcementService.enforceWithManager(). This service
+ * only projects the active rules, their current usage/reservations and Lagos reset windows. Rule
+ * candidate selection and direction/channel narrowing use the same shared applicability functions
+ * as enforcement; this is not a parallel limit engine.
+ *
+ * Deliberately narrow: only the customer product/direction pairs wired to financial admission are
+ * reported. No profile, assignment, rule, priority, channel, audit or ledger identifiers are
+ * returned.
  */
 
 export interface CustomerLimitWindowView {
@@ -59,6 +58,8 @@ export interface CustomerLimitProductView {
   perTransactionMinMinor: string | null;
   perTransactionMaxMinor: string | null;
   walletBalanceMaxMinor: string | null;
+  /** Active rule dimensions explicitly configured as unlimited (not an absent rule). */
+  unlimitedDimensions: string[];
   windows: CustomerLimitWindowView[];
 }
 
@@ -69,39 +70,20 @@ export interface CustomerLimitsView {
   products: CustomerLimitProductView[];
 }
 
-interface RuleRow {
-  id: string;
-  product: string;
-  direction: string | null;
-  channel: string | null;
-  currency: string;
-  dimension: string;
-  limit_value_minor: string | null;
-  limit_value_count: number | null;
-}
+type RuleRow = ApplicableLimitRuleCandidateRow;
 
-// The only customer-facing product/direction pairs actually wired to
-// LimitEnforcementService.enforceWithManager with principalType CUSTOMER.
-// Keep in sync with the call sites documented above if a new customer money
-// movement is added in a future task.
-const CUSTOMER_PRODUCTS: Array<{ product: string; direction: 'INCOMING' | 'OUTGOING' }> = [
-  { product: 'WALLET_TRANSFER', direction: 'OUTGOING' }, // transfer.service.ts (W2W send)
-  { product: 'CASH_TO_WALLET', direction: 'INCOMING' }, // agent-cash-in.service.ts (agent gives cash, customer wallet credited)
-  { product: 'WALLET_TO_CASH', direction: 'OUTGOING' }, // agent-cash-out.service.ts (customer wallet debited for cash withdrawal)
-  { product: 'CASH_TO_CASH', direction: 'INCOMING' }, // agent-cash-to-cash-claim.service.ts (customer claims C2C cash)
-  { product: 'CUSTOMER_FUNDING', direction: 'INCOMING' }, // customer-funding.service.ts (approved wallet funding)
-  // PR #27 — the two bank directions. They were absent from this projection even though the
-  // outbound one is a live customer money movement: financial-commitment.service.ts enforces a
-  // limit for a customer wallet→bank transfer, so a customer could be refused by a limit they
-  // could not see. Both are reported under the canonical catalogue product, and the applicable
-  // rules are matched through `limit-rule-applicability.ts`, which also honours the legacy
-  // `WITHDRAWAL` limit alias those rules were authored against.
-  { product: WALLET_TO_BANK.productCode, direction: 'OUTGOING' }, // financial-commitment.service.ts (wallet→bank)
-  // Bank→wallet credits have a real product and a real limit rule set, but no live credit path yet
-  // (production binds UnavailableA7InboundExecutionAuthority). Reporting the product with
-  // `configured: false` when no rule matches is honest about both halves: what would govern a
-  // credit, and that none is configured.
-  { product: BANK_TO_WALLET.productCode, direction: 'INCOMING' }, // inbound-funding.service.ts / a7-product-persistence.service.ts
+/** The only customer product/direction pairs wired to customer-principal financial admission. */
+export const CUSTOMER_LIMIT_PRODUCTS: ReadonlyArray<{
+  product: string;
+  direction: 'INCOMING' | 'OUTGOING';
+}> = [
+  { product: 'WALLET_TRANSFER', direction: 'OUTGOING' },
+  { product: 'CASH_TO_WALLET', direction: 'INCOMING' },
+  { product: 'WALLET_TO_CASH', direction: 'OUTGOING' },
+  { product: 'CASH_TO_CASH', direction: 'INCOMING' },
+  { product: 'CUSTOMER_FUNDING', direction: 'INCOMING' },
+  { product: WALLET_TO_BANK.productCode, direction: 'OUTGOING' },
+  { product: BANK_TO_WALLET.productCode, direction: 'INCOMING' },
 ];
 
 @Injectable()
@@ -117,55 +99,94 @@ export class CustomerLimitViewService {
     currency = 'NGN',
     now: Date = new Date(),
   ): Promise<CustomerLimitsView> {
+    const normalizedCustomerId = customerId.trim();
     const upperCurrency = currency.trim().toUpperCase();
-    const resolvedClassCode =
-      this.customerClassResolver && UUID_PATTERN.test(customerId.trim())
-        ? await this.customerClassResolver.resolveClassCodeInManager(
-            this.dataSource.manager,
-            customerId.trim(),
-            now,
-          )
-        : null;
-    const resolved = await this.profileResolver.resolve(this.dataSource.manager, {
-      principalType: 'CUSTOMER',
-      principalId: customerId,
-      segmentCodes: resolvedClassCode ? [resolvedClassCode] : [],
-      now,
+    return this.dataSource.transaction(async (manager) => {
+      const resolvedClassCode =
+        this.customerClassResolver && UUID_PATTERN.test(normalizedCustomerId)
+          ? await this.customerClassResolver.resolveClassCodeInManager(
+              manager,
+              normalizedCustomerId,
+              now,
+            )
+          : null;
+      const resolved = await this.profileResolver.resolve(manager, {
+        principalType: 'CUSTOMER',
+        principalId: normalizedCustomerId,
+        segmentCodes: resolvedClassCode ? [resolvedClassCode] : [],
+        now,
+      });
+      return this.getLimitsForProfileCodesWithManager(
+        manager,
+        normalizedCustomerId,
+        upperCurrency,
+        resolved ? [resolved.limitProfileCode] : [],
+        now,
+      );
     });
+  }
 
-    if (!resolved) {
+  /**
+   * Build the customer-safe projection for profiles already resolved by a trusted server caller.
+   * Staff reads use this after resolving both the ordinary customer assignment and, when active,
+   * the institution-approved KYC-tier profile. No caller-supplied profile code reaches this API.
+   */
+  async getLimitsForProfileCodesWithManager(
+    manager: EntityManager,
+    customerId: string,
+    currency: string,
+    resolvedProfileCodes: readonly string[],
+    now: Date,
+    additionalProfileCodesByProduct: ReadonlyMap<string, readonly string[]> = new Map(),
+  ): Promise<CustomerLimitsView> {
+    const upperCurrency = currency.trim().toUpperCase();
+    const baseProfileCodes = [
+      ...new Set(resolvedProfileCodes.map((code) => code.trim()).filter(Boolean)),
+    ];
+    const hasAnyProfile =
+      baseProfileCodes.length > 0 ||
+      [...additionalProfileCodesByProduct.values()].some((codes) =>
+        codes.some((code) => code.trim().length > 0),
+      );
+    if (!hasAnyProfile) {
       return {
         customerId,
         currency: upperCurrency,
         asOf: now.toISOString(),
-        products: CUSTOMER_PRODUCTS.map((p) =>
-          this.unconfigured(p.product, p.direction, upperCurrency),
+        products: CUSTOMER_LIMIT_PRODUCTS.map((product) =>
+          this.unconfigured(product.product, product.direction, upperCurrency),
         ),
       };
     }
 
-    const profileCode = resolved.limitProfileCode;
-    const ruleRows: RuleRow[] = await this.dataSource.query(
-      `SELECT id, product, direction, channel, currency, dimension,
-              limit_value_minor::text AS limit_value_minor, limit_value_count
-         FROM limit_rules
-        WHERE limit_profile_code = $1
-          AND upper(currency) = upper($2)
-          AND is_active = true
-          AND deleted_at IS NULL
-          AND effective_from <= $3
-          AND (effective_to IS NULL OR $3 < effective_to)
-          AND channel IS NULL
-        ORDER BY priority DESC, created_at ASC`,
-      [profileCode, upperCurrency, now],
-    );
+    const candidatesByProduct = new Map<string, RuleRow[]>();
+    for (const product of [...new Set(CUSTOMER_LIMIT_PRODUCTS.map((entry) => entry.product))]) {
+      const profileCodes = [
+        ...new Set([
+          ...baseProfileCodes,
+          ...(additionalProfileCodesByProduct.get(product) ?? [])
+            .map((code) => code.trim())
+            .filter(Boolean),
+        ]),
+      ];
+      candidatesByProduct.set(
+        product,
+        await fetchApplicableLimitRuleCandidates(manager, {
+          profileCodes,
+          product,
+          currency: upperCurrency,
+          now,
+        }),
+      );
+    }
 
     const products: CustomerLimitProductView[] = [];
-    for (const entry of CUSTOMER_PRODUCTS) {
-      const matching = ruleRows.filter((r) => {
-        if (r.product.trim().toUpperCase() !== entry.product.toUpperCase()) return false;
-        const rd = r.direction ? r.direction.trim().toUpperCase() : null;
-        return rd === null || rd === 'BOTH' || rd === entry.direction;
+    for (const entry of CUSTOMER_LIMIT_PRODUCTS) {
+      // Customer financial operations have no channel. A channel-bound rule is therefore not
+      // applicable, just as it is not applicable in LimitEnforcementService.
+      const matching = narrowApplicableLimitRules(candidatesByProduct.get(entry.product) ?? [], {
+        direction: entry.direction,
+        channel: null,
       });
       if (matching.length === 0) {
         products.push(this.unconfigured(entry.product, entry.direction, upperCurrency));
@@ -173,11 +194,11 @@ export class CustomerLimitViewService {
       }
       products.push(
         await this.buildProductView(
+          manager,
           entry.product,
           entry.direction,
           upperCurrency,
           matching,
-          profileCode,
           customerId,
           now,
         ),
@@ -200,16 +221,17 @@ export class CustomerLimitViewService {
       perTransactionMinMinor: null,
       perTransactionMaxMinor: null,
       walletBalanceMaxMinor: null,
+      unlimitedDimensions: [],
       windows: [],
     };
   }
 
   private async buildProductView(
+    manager: EntityManager,
     product: string,
     direction: 'INCOMING' | 'OUTGOING',
     currency: string,
     rules: RuleRow[],
-    profileCode: string,
     customerId: string,
     now: Date,
   ): Promise<CustomerLimitProductView> {
@@ -217,44 +239,58 @@ export class CustomerLimitViewService {
     let perTransactionMaxMinor: bigint | null = null;
     let walletBalanceMaxMinor: bigint | null = null;
     const windows: CustomerLimitWindowView[] = [];
+    const unlimitedDimensions = new Set<string>();
+    const finiteDimensions = new Set<string>();
 
     for (const rule of rules) {
       const dim = rule.dimension.trim().toUpperCase();
+      if (rule.is_unlimited) {
+        // WALLET_BALANCE_MAX is not enforced for outbound debits. Do not present it as an active
+        // outbound allowance dimension, even if an old/universal rule row exists.
+        if (dim !== 'WALLET_BALANCE_MAX' || direction === 'INCOMING') {
+          unlimitedDimensions.add(dim);
+        }
+        continue;
+      }
+
       if (dim === 'MIN_AMOUNT_PER_TX') {
         if (rule.limit_value_minor !== null) {
-          const v = BigInt(rule.limit_value_minor);
-          // Most restrictive MIN is the HIGHEST floor (matches enforcement: any
-          // matching MIN rule can reject, so the binding one is the largest).
+          finiteDimensions.add(dim);
+          const value = BigInt(rule.limit_value_minor);
           perTransactionMinMinor =
-            perTransactionMinMinor === null || v > perTransactionMinMinor
-              ? v
+            perTransactionMinMinor === null || value > perTransactionMinMinor
+              ? value
               : perTransactionMinMinor;
         }
       } else if (dim === 'MAX_AMOUNT_PER_TX') {
         if (rule.limit_value_minor !== null) {
-          const v = BigInt(rule.limit_value_minor);
-          // Most restrictive MAX is the LOWEST ceiling.
+          finiteDimensions.add(dim);
+          const value = BigInt(rule.limit_value_minor);
           perTransactionMaxMinor =
-            perTransactionMaxMinor === null || v < perTransactionMaxMinor
-              ? v
+            perTransactionMaxMinor === null || value < perTransactionMaxMinor
+              ? value
               : perTransactionMaxMinor;
         }
       } else if (dim === 'WALLET_BALANCE_MAX') {
-        // Mirrors LimitEnforcementService: WALLET_BALANCE_MAX is never enforced on
-        // OUTGOING (balance only decreases), so it is not meaningful to display there.
         if (direction === 'INCOMING' && rule.limit_value_minor !== null) {
-          const v = BigInt(rule.limit_value_minor);
+          finiteDimensions.add(dim);
+          const value = BigInt(rule.limit_value_minor);
           walletBalanceMaxMinor =
-            walletBalanceMaxMinor === null || v < walletBalanceMaxMinor ? v : walletBalanceMaxMinor;
+            walletBalanceMaxMinor === null || value < walletBalanceMaxMinor
+              ? value
+              : walletBalanceMaxMinor;
         }
       } else {
         const window = getWindowForDimension(now, dim);
         if (!window) continue;
+        finiteDimensions.add(dim);
         const isCount = dim.endsWith('_COUNT');
         const usage = await this.lookupUsage(
+          manager,
           customerId,
-          profileCode,
+          rule.limit_profile_code,
           product,
+          rule.product,
           rule.direction,
           rule.channel,
           dim,
@@ -276,10 +312,10 @@ export class CustomerLimitViewService {
         const remainingCount =
           limitCount !== null ? Math.max(0, limitCount - usedCount - reservedCount) : null;
 
-        // If a rule of the same dimension already exists for this product (edge
-        // case: overlapping configuration), keep the most restrictive remaining
-        // value rather than silently overwriting — never overstate capacity.
-        const existingIndex = windows.findIndex((w) => w.dimension === dim);
+        // A product can be constrained by more than one resolved profile. Every profile records
+        // its own usage; show the binding rule (lowest remaining capacity) rather than summing
+        // duplicate consumption or overstating what is available.
+        const existingIndex = windows.findIndex((item) => item.dimension === dim);
         const candidate: CustomerLimitWindowView = {
           dimension: dim as CustomerLimitWindowView['dimension'],
           period: window.windowType,
@@ -300,20 +336,18 @@ export class CustomerLimitViewService {
           const current = windows[existingIndex]!;
           const currentRemaining = isCount
             ? current.remainingCount
-            : current.remainingMinor
+            : current.remainingMinor !== null
               ? BigInt(current.remainingMinor)
               : null;
           const candidateRemaining = isCount
             ? candidate.remainingCount
-            : candidate.remainingMinor
+            : candidate.remainingMinor !== null
               ? BigInt(candidate.remainingMinor)
               : null;
           const candidateIsMoreRestrictive =
             currentRemaining === null ||
             (candidateRemaining !== null && candidateRemaining < currentRemaining);
-          if (candidateIsMoreRestrictive) {
-            windows[existingIndex] = candidate;
-          }
+          if (candidateIsMoreRestrictive) windows[existingIndex] = candidate;
         }
       }
     }
@@ -329,18 +363,23 @@ export class CustomerLimitViewService {
         perTransactionMaxMinor !== null ? perTransactionMaxMinor.toString() : null,
       walletBalanceMaxMinor:
         walletBalanceMaxMinor !== null ? walletBalanceMaxMinor.toString() : null,
+      unlimitedDimensions: [...unlimitedDimensions].filter(
+        (dimension) => !finiteDimensions.has(dimension),
+      ),
       windows,
     };
   }
 
-  private clampNonNegative(v: bigint): bigint {
-    return v < 0n ? 0n : v;
+  private clampNonNegative(value: bigint): bigint {
+    return value < 0n ? 0n : value;
   }
 
   private async lookupUsage(
+    manager: EntityManager,
     customerId: string,
     profileCode: string,
-    product: string,
+    routeProduct: string,
+    ruleProduct: string,
     ruleDirection: string | null,
     ruleChannel: string | null,
     dimension: string,
@@ -357,12 +396,7 @@ export class CustomerLimitViewService {
       used_count: number;
       reserved_amount_minor: string;
       reserved_count: number;
-    }> = await this.dataSource.query(
-      // PR #27: see the identical note in agent-limit-view.service.ts. A usage row is keyed by the
-      // product spelling on the rule that created it, so a bank route whose rules were authored
-      // against the legacy `WITHDRAWAL` alias must still report its consumption under
-      // `WALLET_TO_BANK`. Every key of the route is included and the rows are summed: two spellings
-      // of one route are one allowance, never two.
+    }> = await manager.query(
       `SELECT COALESCE(SUM(used_amount_minor),0)::text AS used_amount_minor,
                 COALESCE(SUM(used_count),0)::int AS used_count,
                 COALESCE(SUM(reserved_amount_minor),0)::text AS reserved_amount_minor,
@@ -371,6 +405,7 @@ export class CustomerLimitViewService {
           WHERE principal_type = 'CUSTOMER'
             AND principal_id = $1
             AND limit_profile_code = $2
+            AND policy_scope IS NULL
             AND upper(product) = ANY($3::varchar[])
             AND COALESCE(direction, '') = COALESCE($4, '')
             AND COALESCE(channel, '') = COALESCE($5, '')
@@ -380,7 +415,9 @@ export class CustomerLimitViewService {
       [
         customerId,
         profileCode,
-        limitProductKeysFor(product),
+        limitProductKeysFor(routeProduct).filter((key) =>
+          limitProductKeysFor(ruleProduct).includes(key),
+        ),
         ruleDirection,
         ruleChannel,
         dimension,

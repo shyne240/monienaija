@@ -14,6 +14,7 @@ import {
 
 import { AuthorizationService } from '../authorization/authorization.service';
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
+import { InstitutionWorkforceScopeService } from '../institution/institution-workforce-scope.service';
 
 import { CreateLimitAssignmentDto } from './dto/create-limit-assignment.dto';
 import { UpdateLimitAssignmentDto } from './dto/update-limit-assignment.dto';
@@ -30,6 +31,7 @@ export class LimitAssignmentController {
   constructor(
     private readonly service: LimitAssignmentService,
     private readonly authorizationService: AuthorizationService,
+    private readonly institutionScope: InstitutionWorkforceScopeService,
   ) {}
 
   @Post('limit-assignments')
@@ -83,6 +85,17 @@ export class LimitAssignmentController {
       else if (isActive === 'false') isActiveBool = false;
       else throw new BadRequestException('isActive must be true or false');
     }
+    const normalizedSubjectType = this.clean(subjectType);
+    const normalizedSubjectId = subjectId?.trim();
+    if (normalizedSubjectType === 'CUSTOMER') {
+      if (!normalizedSubjectId) {
+        throw new BadRequestException('subjectId is required for customer limit assignments');
+      }
+      await this.institutionScope.assertCanAccessCustomerRecord(
+        req.authorizationPrincipal,
+        normalizedSubjectId,
+      );
+    }
     return this.service.listAssignments({
       subjectType: this.clean(subjectType),
       subjectId: subjectId ? subjectId.trim() : undefined,
@@ -125,6 +138,10 @@ export class LimitAssignmentController {
     await this.requireLimitFunction(req, 'limit.view');
     if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id.trim()))
       throw new BadRequestException('id must be UUID');
+    await this.institutionScope.assertCanAccessCustomerRecord(
+      req.authorizationPrincipal,
+      id.trim(),
+    );
     const p = page ? Number.parseInt(page, 10) : undefined;
     const l = limit ? Number.parseInt(limit, 10) : undefined;
     if (page !== undefined && (isNaN(p!) || !Number.isSafeInteger(p!)))

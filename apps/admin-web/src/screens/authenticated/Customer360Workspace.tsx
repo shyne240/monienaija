@@ -7,6 +7,7 @@ import { useDialogFocus } from '../../utils/use-dialog-focus';
 import { useAuthStore } from '../../store/auth-store';
 import { CustomerPersonalInformationPanel } from './CustomerPersonalInformationPanel';
 import { CustomerProofOfAddressPanel } from './CustomerProofOfAddressPanel';
+import { CustomerAllowancePanel } from './CustomerAllowancePanel';
 import { CustomerTier3ReadinessPanel } from './CustomerTier3ReadinessPanel';
 import {
   CONFIGURATION_REVIEW_REMEDY,
@@ -1447,6 +1448,8 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 </div>
               )}
             </article>
+
+            {hasFunction('limit.view') && <CustomerAllowancePanel customerId={customer.id} />}
 
             <article className="cm-card cm-card-wide">
               <div className="cm-card-heading">
