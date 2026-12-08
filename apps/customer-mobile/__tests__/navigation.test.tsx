@@ -57,11 +57,11 @@ describe('Navigation flow tests', () => {
   test('WelcomeScreen routes Log In to Login and Create New Wallet to Registration', () => {
     const { getByText } = render(<WelcomeScreen />);
 
-    fireEvent.press(getByText('Log In to Account'));
+    fireEvent.press(getByText('Sign in'));
     expect(mockNavigate).toHaveBeenCalledWith('Login');
 
     mockNavigate.mockClear();
-    fireEvent.press(getByText('Create New Wallet'));
+    fireEvent.press(getByText('Create account'));
     expect(mockNavigate).toHaveBeenCalledWith('Registration');
   });
   test('should render SplashScreen when auth store isLoading is true', () => {

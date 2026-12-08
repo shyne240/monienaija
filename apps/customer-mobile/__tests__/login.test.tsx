@@ -47,9 +47,9 @@ describe('LoginScreen', () => {
   });
 
   test('validates locally before contacting the backend', async () => {
-    const { getByText } = render(<LoginScreen />);
+    const { getByText, getByTestId } = render(<LoginScreen />);
 
-    fireEvent.press(getByText('Log In'));
+    fireEvent.press(getByTestId('login-submit'));
 
     await waitFor(() => expect(getByText('Check your details')).toBeTruthy());
     expect(getByText('Phone number or Customer ID is required')).toBeTruthy();
@@ -58,15 +58,27 @@ describe('LoginScreen', () => {
 
   test('submits credentials and surfaces a real backend refusal', async () => {
     mockLogin.mockRejectedValueOnce(new ApiError('Customer is not eligible', 409));
-    const { getByText, getByPlaceholderText } = render(<LoginScreen />);
+    const { getByText, getByPlaceholderText, getByTestId } = render(<LoginScreen />);
 
     fireEvent.changeText(getByPlaceholderText('e.g. 08012345678'), '08031234567');
     fireEvent.changeText(getByPlaceholderText('••••••••'), 'secret-password');
-    fireEvent.press(getByText('Log In'));
+    fireEvent.press(getByTestId('login-submit'));
 
     await waitFor(() => expect(getByText('Financial access not yet available')).toBeTruthy());
     expect(mockLogin).toHaveBeenCalledWith('08031234567', 'secret-password');
     expect(getByText(/not yet eligible for financial services/)).toBeTruthy();
+  });
+
+  test('can reveal and hide the password without changing it', () => {
+    const screen = render(<LoginScreen />);
+    const input = screen.getByPlaceholderText('••••••••');
+    fireEvent.changeText(input, 'example-secret');
+    expect(input.props.secureTextEntry).toBe(true);
+    fireEvent.press(screen.getByLabelText('Show password'));
+    expect(screen.getByPlaceholderText('••••••••').props.secureTextEntry).toBe(false);
+    expect(screen.getByPlaceholderText('••••••••').props.value).toBe('example-secret');
+    fireEvent.press(screen.getByLabelText('Hide password'));
+    expect(screen.getByPlaceholderText('••••••••').props.secureTextEntry).toBe(true);
   });
 
   test('explains a temporary password that must be rotated before a session exists', () => {
