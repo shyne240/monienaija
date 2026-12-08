@@ -222,6 +222,15 @@ export const HomeScreen: React.FC = () => {
           </View>
           <TouchableOpacity
             accessibilityRole="button"
+            accessibilityLabel="Open Help and Support"
+            onPress={() => navigation.navigate('Support')}
+            style={[styles.profileButton, styles.helpButton]}
+            hitSlop={8}
+          >
+            <Text style={styles.profileButtonText}>Help</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
             accessibilityLabel="Open profile and security"
             onPress={() => navigation.navigate('Profile')}
             style={styles.profileButton}
@@ -536,6 +545,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.surface.hairline,
     backgroundColor: theme.colors.surface.white,
   },
+  helpButton: { marginRight: theme.spacing.sm },
   profileButtonText: {
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.semibold,
