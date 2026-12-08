@@ -85,7 +85,7 @@ export const TransactionDetailScreen: React.FC = () => {
 
   const reference = detail?.paymentReference ?? detail?.reference ?? preview?.reference ?? null;
   const copyReference = useCallback(async () => {
-    if (!reference) return;
+    if (!detail || !reference) return;
     try {
       await Clipboard.setStringAsync(reference);
       setCopied(true);
@@ -93,7 +93,7 @@ export const TransactionDetailScreen: React.FC = () => {
     } catch {
       setCopied(false);
     }
-  }, [reference]);
+  }, [detail, reference]);
 
   if (isLoading) {
     return (
@@ -156,8 +156,10 @@ export const TransactionDetailScreen: React.FC = () => {
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel="Copy reference"
+                accessibilityState={{ disabled: !detail }}
+                disabled={!detail}
                 onPress={copyReference}
-                style={styles.copyButton}
+                style={[styles.copyButton, !detail && styles.copyButtonDisabled]}
               >
                 <Text style={styles.copyText}>{copied ? 'Copied' : 'Copy'}</Text>
               </TouchableOpacity>
@@ -188,14 +190,32 @@ export const TransactionDetailScreen: React.FC = () => {
           <View style={styles.errorCard} accessibilityRole="alert">
             <Text style={styles.noteTitle}>Receipt unavailable</Text>
             <Text style={styles.noteBody}>
-              {error} Agent cash operations and wallet funding do not all expose a receipt here yet.
-              Your transaction history still shows the recorded status.
+              {error} Your transaction history still shows the recorded status.
             </Text>
             <Button label="Try again" variant="outline" onPress={load} />
           </View>
         )}
 
         <View style={styles.actions}>
+          <Button
+            label="Receipt"
+            testID="open-transaction-receipt"
+            disabled={!detail}
+            onPress={() =>
+              navigation.navigate('TransactionReceipt', {
+                transactionId,
+                preview: {
+                  type,
+                  narration,
+                  reference,
+                  amountMinor,
+                  currency,
+                  status,
+                  createdAt,
+                },
+              })
+            }
+          />
           <Button
             label="Get help with this transaction"
             variant="outline"
@@ -311,6 +331,7 @@ const styles = StyleSheet.create({
     color: theme.colors.primary.main,
     fontWeight: theme.typography.weights.semibold,
   },
+  copyButtonDisabled: { opacity: 0.45 },
   noteCard: {
     backgroundColor: theme.colors.surface.white,
     borderRadius: 14,
