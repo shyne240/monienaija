@@ -440,6 +440,8 @@ export interface AgentNetworkScreenProps {
   initialOpenApplications?: boolean;
   onNavigateToSupportTickets?: (agentId: string) => void;
   onAgentGuardChange?: (guarded: boolean, busy: boolean) => void;
+  /** Opens a posted funding journal in the existing Ledger workspace. */
+  onOpenJournal?: (journalId: string) => void;
 }
 
 function formatMinor(minorRaw: string | undefined | null, currency?: string): string {
@@ -554,6 +556,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
   initialOpenApplications,
   onNavigateToSupportTickets,
   onAgentGuardChange,
+  onOpenJournal,
 }) => {
   const { principal } = useAuthStore();
   const mountedRef = useRef(true);
@@ -2920,6 +2923,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
           <AgentFundingPanel
             agentId={fundingTargetAgentId || undefined}
             onFundingGuardChange={reportFundingGuard}
+            onOpenJournal={onOpenJournal}
           />
         </div>
       )}

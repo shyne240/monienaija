@@ -176,6 +176,12 @@ describe('Agent funding maker-checker panel', () => {
     );
     await view.findByRole('button', { name: 'Recover posted result' });
     expect(view.getByText(`Journal reference: ${JOURNAL_ID}`)).toBeTruthy();
+    // The reviewer holds `agent.fund` but no `ledger.view`, and this panel is rendered without a
+    // journal handler, so the receipt must stay inert rather than offer a dead button.
+    expect(view.queryByTestId('open-funding-journal')).toBeNull();
+    expect(
+      view.getByTestId('funding-journal-receipt').textContent,
+    ).toContain('needs the ledger.view function');
     const recoveryReview = view.getByLabelText(
       'I reviewed this Agent, amount, direction and business reason',
     );
@@ -597,5 +603,85 @@ describe('Agent funding maker-checker panel', () => {
     expect(ApiClient.post).not.toHaveBeenCalled();
     expect(localStorage.length).toBe(0);
     expect((view.getByLabelText('Funding amount in kobo') as HTMLInputElement).value).toBe('12500');
+  });
+
+  test('an authorized reader opens the posted journal from the execution receipt', async () => {
+    setPrincipal('FINANCE_CONTROLLER', 'checker-1', ['agent.fund', 'ledger.view']);
+    (ApiClient.get as jest.Mock).mockResolvedValue([fundingRequest('CONSUMED', 'EXECUTED')]);
+    const openJournal = jest.fn();
+    const view = render(<AgentFundingPanel agentId="agent-1" onOpenJournal={openJournal} />);
+
+    fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
+    fireEvent.click(
+      await view.findByRole('button', { name: new RegExp(`${REQUEST_ID}.*EXECUTED`) }),
+    );
+
+    const receipt = await view.findByTestId('funding-journal-receipt');
+    expect(receipt.textContent).toContain(`Journal reference: ${JOURNAL_ID}`);
+    const open = view.getByTestId('open-funding-journal') as HTMLButtonElement;
+    expect(open.textContent).toBe('Open journal in ledger');
+    expect(receipt.textContent).not.toContain('needs the ledger.view function');
+    fireEvent.click(open);
+    expect(openJournal).toHaveBeenCalledTimes(1);
+    expect(openJournal).toHaveBeenCalledWith(JOURNAL_ID);
+  });
+
+  test('a reader without ledger.view gets guidance instead of a journal handoff', async () => {
+    setPrincipal('FINANCE_CONTROLLER', 'checker-1', ['agent.fund']);
+    (ApiClient.get as jest.Mock).mockResolvedValue([fundingRequest('CONSUMED', 'EXECUTED')]);
+    const openJournal = jest.fn();
+    const view = render(<AgentFundingPanel agentId="agent-1" onOpenJournal={openJournal} />);
+
+    fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
+    fireEvent.click(
+      await view.findByRole('button', { name: new RegExp(`${REQUEST_ID}.*EXECUTED`) }),
+    );
+
+    const receipt = await view.findByTestId('funding-journal-receipt');
+    expect(view.queryByTestId('open-funding-journal')).toBeNull();
+    expect(openJournal).not.toHaveBeenCalled();
+    const note = view.getByRole('note');
+    expect(note.textContent).toContain('needs the ledger.view function');
+    expect(note.textContent).toContain('Ask a Finance colleague');
+    // The reference the receipt already owns stays, and nothing more of the journal is revealed.
+    expect(receipt.textContent).toContain(`Journal reference: ${JOURNAL_ID}`);
+  });
+
+  test('an executed instruction with no returned journal reference explains the next step', async () => {
+    // The server withholds the posting reference from everyone except the checker recorded on it,
+    // so a maker's executed row arrives with journalId=null. That must read as guidance, never as
+    // an empty or guessed reference.
+    setPrincipal('AGENT_NETWORK_MANAGER', 'maker-1', ['agent.fund', 'agent.defund']);
+    const executedWithoutJournal = { ...fundingRequest('CONSUMED', 'EXECUTED'), journalId: null };
+    (ApiClient.get as jest.Mock).mockResolvedValue([executedWithoutJournal]);
+    const openJournal = jest.fn();
+    const view = render(<AgentFundingPanel agentId="agent-1" onOpenJournal={openJournal} />);
+
+    fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
+    fireEvent.click(
+      await view.findByRole('button', { name: new RegExp(`${REQUEST_ID}.*EXECUTED`) }),
+    );
+
+    const note = await view.findByTestId('funding-journal-not-returned');
+    expect(view.queryByTestId('funding-journal-receipt')).toBeNull();
+    expect(note.textContent).toContain('returned only to the');
+    expect(note.textContent).not.toContain(JOURNAL_ID);
+    expect(openJournal).not.toHaveBeenCalled();
+  });
+
+  test('a funding grant alone never produces the journal handoff', async () => {
+    setPrincipal('AGENT_NETWORK_MANAGER', 'maker-1', ['agent.fund', 'agent.defund']);
+    (ApiClient.get as jest.Mock).mockResolvedValue([fundingRequest('CONSUMED', 'EXECUTED')]);
+    const openJournal = jest.fn();
+    const view = render(<AgentFundingPanel agentId="agent-1" onOpenJournal={openJournal} />);
+
+    fireEvent.click(view.getByRole('button', { name: 'Load funding instructions' }));
+    fireEvent.click(
+      await view.findByRole('button', { name: new RegExp(`${REQUEST_ID}.*EXECUTED`) }),
+    );
+
+    await view.findByTestId('funding-journal-receipt');
+    expect(view.queryByTestId('open-funding-journal')).toBeNull();
+    expect(openJournal).not.toHaveBeenCalled();
   });
 });
