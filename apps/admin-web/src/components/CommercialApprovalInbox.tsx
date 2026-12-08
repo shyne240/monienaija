@@ -3,6 +3,8 @@ import { ApiClient } from '../services/api-client';
 import { Button } from '../design-system/primitives';
 
 import { AppliedFeeCard, type AppliedFeeItem } from './AppliedFeeCard';
+import { CommercialProposalCard } from './CommercialProposalCard';
+import { applyActionLabel, proposalKind, proposalState } from './commercial-proposal-state';
 import { FeeProposalPresentation } from './FeeProposalPresentation';
 import { FeeTerms, feeState, feeRef, isFeeAction, feeActionLabel, type FeeNames } from './FeeTerms';
 import {
@@ -180,7 +182,9 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<string>('REQUESTED');
+  // Open work = waiting on a checker, waiting on an apply, or lapsed before either happened.
+  // Defaulting to REQUESTED alone hid expired proposals until someone changed the filter.
+  const [statusFilter, setStatusFilter] = useState<string>('OPEN');
   const [actionFilter, setActionFilter] = useState<string>('');
   const [resourceFilter, setResourceFilter] = useState<string>('');
   const [institutionFilter, setInstitutionFilter] = useState<string>('');
@@ -241,7 +245,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
       }
       const params = new URLSearchParams();
       if (offset) params.set('offset', String(offset));
-      if (statusFilter) params.set('status', statusFilter);
+      if (statusFilter && statusFilter !== 'OPEN') params.set('status', statusFilter);
       if (actionFilter.trim()) params.set('actionType', actionFilter.trim());
       if (resourceFilter.trim()) params.set('resourceType', resourceFilter.trim());
       if (institutionFilter.trim()) params.set('institutionId', institutionFilter.trim());
@@ -250,7 +254,19 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
         `/internal/a2/workforce/approvals${qs ? `?${qs}` : ''}`,
       );
       if (seq !== loadVersion.current) return;
-      setItems(Array.isArray(res?.items) ? res.items : []);
+      const page = Array.isArray(res?.items) ? res.items : [];
+      // The list endpoint filters by a single status, so the "Open" lens is applied here: open
+      // means still waiting on a checker, still waiting on an apply, or lapsed before either
+      // happened. Expired proposals must stay visible — hiding them is what made a lapsed
+      // decision look like a vanished control.
+      const visible =
+        statusFilter === 'OPEN'
+          ? page.filter((it) => {
+              const st = proposalState(it);
+              return st === 'awaiting_checker' || st === 'awaiting_apply' || st === 'expired';
+            })
+          : page;
+      setItems(visible);
       setTotal(typeof res?.total === 'number' ? res.total : 0);
     } catch (err) {
       if (seq === loadVersion.current) {
@@ -518,7 +534,8 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
               setStatusFilter(e.target.value);
             }}
           >
-            <option value="REQUESTED">Awaiting review</option>
+            <option value="OPEN">Open (awaiting checker, apply, or expired)</option>
+            <option value="REQUESTED">Awaiting checker</option>
             <option value="APPROVED">Approved — not yet applied</option>
             <option value="REJECTED">Rejected proposals</option>
             <option value="CONSUMED">Applied / completed</option>
@@ -632,6 +649,16 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
             const isPending = item.status === 'REQUESTED';
             const isApproved = item.status === 'APPROVED' && !item.consumedAt;
             const disabled = !canWrite || !isPending || isSelf || busyId === item.id;
+            const requestDetails = item.policy?.requestDetails;
+            const create = item.actionType === 'FEE_RULE_CREATE';
+            const commission = isCommissionAction(item.actionType);
+            const reward = isRewardAction(item.actionType);
+            const commissionCreate = item.actionType === 'COMMISSION_RULE_CREATE';
+            // Applied-history rows lead to a fresh, authorized detail read; do not prefetch a list of result IDs.
+            const historySummary = create && item.status === 'CONSUMED' && !focusId;
+            // Which action this operator may take, and why they may not. The authority rule is the
+            // server's: a checker who proposed the change cannot decide it, and applying needs the
+            // approving checker or a privileged:execute session with the workflow's own function.
             const executionTarget = isApproved ? resolveCommercialExecutionTarget(item) : null;
             const canExecuteItem =
               Boolean(executionTarget) &&
@@ -641,291 +668,69 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
                 scopes.includes(executionTarget!.requiredFunction) ||
                 scopes.includes('privileged:execute')) &&
               (item.approvedBy === currentPrincipalId || scopes.includes('privileged:execute'));
-            const requestDetails = item.policy?.requestDetails;
-            const create = item.actionType === 'FEE_RULE_CREATE';
-            const commission = isCommissionAction(item.actionType);
-            const reward = isRewardAction(item.actionType);
-            const commissionCreate = item.actionType === 'COMMISSION_RULE_CREATE';
-            // Applied-history rows lead to a fresh, authorized detail read; do not prefetch a list of result IDs.
-            const historySummary = create && item.status === 'CONSUMED' && !focusId;
+            const applyBlockedReason = !isApproved || canExecuteItem
+              ? null
+              : isSelf
+                ? 'You proposed this change, so a second person must apply it.'
+                : !canWrite
+                  ? 'This session is read-only.'
+                  : `Execution requires the approving checker or a privileged:execute session with ${executionTarget?.requiredFunction}.`;
+            const kind = proposalKind(item.actionType);
+            const state = proposalState(item);
+            const appliedState = state === 'applied';
             const renderCard = (
               info?: { names: FeeNames & CommissionNames; result: string; ruleId?: string },
               message?: string,
             ) => (
-              <div
-                key={item.id}
-                data-approval-id={item.id}
-                style={{
-                  border: '1px solid var(--mn-border-subtle, #dde7e2)',
-                  borderRadius: '8px',
-                  padding: '14px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '8px',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    gap: '12px',
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <strong>
-                    {isFeeAction(item.actionType)
-                      ? feeActionLabel(item.actionType)
-                      : commission
-                        ? commissionCreate
-                          ? 'Create commission rule'
-                          : 'Change commission rule'
-                        : `${item.actionType} · ${item.resourceType}${item.resourceId ? ` (${item.resourceId})` : ''}`}
-                  </strong>
-                  <span style={{ fontSize: '12px', fontWeight: 600 }}>
-                    {isFeeAction(item.actionType) || commission
-                      ? feeState(item.status)
-                      : statusStateLabel(item.status, item.consumedAt)}{' '}
-                    · {isFeeAction(item.actionType) || commission ? 'proposal v' : 'v'}
-                    {item.version}
-                  </span>
-                </div>
-                {item.reason && <div style={{ fontSize: '13px', opacity: 0.9 }}>{item.reason}</div>}
-                {message && <p role="status">{message}</p>}
-                {isFeeAction(item.actionType) && requestDetails && (!create || info) && (
-                  <FeeTerms
-                    terms={requestDetails}
-                    names={info?.names}
-                    partial={item.actionType === 'FEE_RULE_MODIFY'}
-                  />
+              <div key={item.id} data-approval-id={item.id}>
+                <CommercialProposalCard
+                  item={item}
+                  currentPrincipalId={currentPrincipalId}
+                  scopes={scopes}
+                  names={info?.names ?? productNames}
+                  applying={busyId === item.id}
+                  deciding={busyId === item.id}
+                  applyBlockedReason={applyBlockedReason}
+                  showReference
+                  savedRuleNote={
+                    // Only a created-and-applied fee proposal can have a saved rule to point at.
+                    // When the presentation did not confirm one, say so instead of showing nothing.
+                    info && appliedState && create && info.result !== 'AVAILABLE'
+                      ? info.result === 'RESTRICTED'
+                        ? 'Your account cannot open the saved fee rule.'
+                        : 'No verified saved-rule link is available for this proposal.'
+                      : null
+                  }
+                  // No expired message here: the card's own deadline note already says the server
+                  // refuses late decisions and late applies, and saying it twice reads as two
+                  // separate refusals.
+                  message={message}
+                  onApprove={
+                    isPending && !disabled && (!(isFeeAction(item.actionType) || commission) || Boolean(requestDetails))
+                      ? () => void handleDecision(item, 'approve')
+                      : undefined
+                  }
+                  onReject={
+                    isPending && !disabled && (!(isFeeAction(item.actionType) || commission) || Boolean(requestDetails))
+                      ? () => void handleDecision(item, 'reject')
+                      : undefined
+                  }
+                  onApply={
+                    isApproved && executionTarget
+                      ? () => void handleExecute(item)
+                      : undefined
+                  }
+                />
+                {isApproved && !executionTarget && (
+                  <p style={{ fontSize: 12, margin: '4px 0 0', color: '#475569' }}>
+                    No execution route is available to this session for a {kind} proposal, so it
+                    cannot be applied here. Nothing has been applied.
+                  </p>
                 )}
-                {isFeeAction(item.actionType) && !requestDetails && (
-                  <p>Fee terms are unavailable for review in this session.</p>
-                )}
-                {item.actionType === 'FEE_RULE_MODIFY' &&
-                  item.resourceId &&
-                  scopes.includes('fee_rule.view') && (
-                    <a href={feeRef('rule', item.resourceId)} target="_blank" rel="noreferrer">
-                      Open current fee rule
-                    </a>
-                  )}
-                {commission && requestDetails && (!commissionCreate || info) && (
-                  <CommissionTerms
-                    terms={requestDetails}
-                    names={info?.names}
-                    partial={!commissionCreate}
-                  />
-                )}
-                {commission && !requestDetails && (
-                  <p>Commission terms are unavailable for review in this session.</p>
-                )}
-                {reward && requestDetails && (
-                  <RewardTerms
-                    terms={requestDetails}
-                    productName={
-                      typeof requestDetails.productCode === 'string'
-                        ? productNames[requestDetails.productCode]
-                        : undefined
-                    }
-                    partial={item.actionType === 'REWARD_RULE_MODIFY'}
-                  />
-                )}
-                {!commission &&
-                  !reward &&
-                  !isFeeAction(item.actionType) &&
-                  requestDetails &&
-                  Object.keys(requestDetails).length > 0 && (
-                    <div
-                      style={{
-                        fontSize: '12px',
-                        background: 'var(--mn-surface-muted, #f6f9f7)',
-                        padding: '8px 10px',
-                        borderRadius: '6px',
-                      }}
-                    >
-                      <strong>Proposed parameters:</strong>{' '}
-                      {Object.entries(requestDetails)
-                        .filter(([k, v]) => k !== 'reason' && v !== null && v !== undefined)
-                        .map(
-                          ([k, v]) =>
-                            `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`,
-                        )
-                        .join(' · ')}
-                    </div>
-                  )}
-                {commission ? (
-                  <>
-                    {!focusId && (
-                      <a href={commissionRef('proposal', item.id)} target="_blank" rel="noreferrer">
-                        Open commission proposal
-                      </a>
-                    )}
-                    {commissionCreate &&
-                      item.status === 'CONSUMED' &&
-                      info &&
-                      (info.result === 'AVAILABLE' && info.ruleId ? (
-                        <a href={commissionRef('rule', info.ruleId)}>Open saved commission rule</a>
-                      ) : (
-                        <p>No verified saved-rule link available with your current access.</p>
-                      ))}
-                    {!commissionCreate &&
-                      item.resourceId &&
-                      scopes.includes('commission_rule.view') && (
-                        <a href={commissionRef('rule', item.resourceId)}>
-                          Open current commission rule
-                        </a>
-                      )}
-                    <details className="fee-technical">
-                      <summary>Approval reference</summary>
-                      <code>{item.id}</code>
-                    </details>
-                  </>
-                ) : isFeeAction(item.actionType) ? (
-                  <>
-                    {!focusId && (
-                      <a href={feeRef('proposal', item.id)} target="_blank" rel="noreferrer">
-                        Open fee proposal
-                      </a>
-                    )}
-                    {create &&
-                      focusFeeId &&
-                      item.status === 'CONSUMED' &&
-                      info &&
-                      (info.result === 'AVAILABLE' && info.ruleId ? (
-                        <p>
-                          <a href={feeRef('rule', info.ruleId)}>Open saved fee rule</a>
-                        </p>
-                      ) : (
-                        <p>
-                          {info.result === 'RESTRICTED'
-                            ? 'Your account cannot open the saved fee rule.'
-                            : 'No verified saved-rule link is available for this proposal.'}
-                        </p>
-                      ))}
-                    <small>
-                      Submitted {new Date(item.requestedAt).toLocaleString()}
-                      {item.consumedAt &&
-                        ` · Applied ${new Date(item.consumedAt).toLocaleString()}`}
-                    </small>
-                    <details className="fee-technical">
-                      <summary>Approval references</summary>
-                      <p>
-                        Approval ID <code>{item.id}</code> · <code>{item.actionType}</code>
-                        {item.resourceId && (
-                          <>
-                            {' '}
-                            · Rule ID <code>{item.resourceId}</code>
-                          </>
-                        )}
-                      </p>
-                    </details>
-                  </>
-                ) : (
-                  <>
-                    <div style={{ fontSize: '12px', opacity: 0.72 }}>
-                      Approval ID <code>{item.id}</code> · Requested by{' '}
-                      <code>{item.requesterPrincipalId}</code> · Created{' '}
-                      {new Date(item.requestedAt).toLocaleString()} · Expires{' '}
-                      {new Date(item.expiresAt).toLocaleString()}
-                    </div>
-                    {(item.approvedBy || item.approvedAt || item.rejectedAt || item.consumedAt) && (
-                      <div style={{ fontSize: '12px', opacity: 0.78 }}>
-                        {item.approvedBy && (
-                          <>
-                            Decided by <code>{item.approvedBy}</code>{' '}
-                          </>
-                        )}
-                        {item.approvedAt && (
-                          <>· Approved {new Date(item.approvedAt).toLocaleString()} </>
-                        )}
-                        {item.rejectedAt && (
-                          <>· Rejected {new Date(item.rejectedAt).toLocaleString()} </>
-                        )}
-                        {item.consumedAt && (
-                          <>· Executed {new Date(item.consumedAt).toLocaleString()}</>
-                        )}
-                      </div>
-                    )}
-                  </>
-                )}
-                {isPending && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      gap: '8px',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      marginTop: '4px',
-                    }}
-                  >
-                    <input
-                      type="text"
-                      placeholder="Reviewer comment / rejection reason"
-                      value={commentById[item.id] ?? ''}
-                      onChange={(e) =>
-                        setCommentById((prev) => ({ ...prev, [item.id]: e.target.value }))
-                      }
-                      style={{ flex: '1 1 220px', minWidth: '180px' }}
-                    />
-                    <Button
-                      type="button"
-                      disabled={
-                        disabled ||
-                        ((isFeeAction(item.actionType) || commission) && !requestDetails) ||
-                        ((create || commissionCreate) && !info)
-                      }
-                      onClick={() => void handleDecision(item, 'approve')}
-                    >
-                      Approve
-                    </Button>
-                    <Button
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => void handleDecision(item, 'reject')}
-                    >
-                      Reject
-                    </Button>
-                    {isSelf && (
-                      <span style={{ fontSize: '12px', color: '#991B1B' }}>
-                        Self-approval forbidden
-                      </span>
-                    )}
-                  </div>
-                )}
-                {isApproved && executionTarget && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      gap: '8px',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      marginTop: '4px',
-                    }}
-                  >
-                    <Button
-                      type="button"
-                      disabled={
-                        !canExecuteItem ||
-                        busyId === item.id ||
-                        ((create || commissionCreate) && !info)
-                      }
-                      onClick={() => void handleExecute(item)}
-                    >
-                      {busyId === item.id
-                        ? 'Applying…'
-                        : isFeeAction(item.actionType)
-                          ? 'Apply approved fee'
-                          : commission
-                            ? 'Apply approved commission'
-                            : 'Execute approved change'}
-                    </Button>
-                    {!canExecuteItem && (
-                      <span style={{ fontSize: '12px', opacity: 0.78 }}>
-                        Execution requires the approving checker or a{' '}
-                        <code>privileged:execute</code> session with{' '}
-                        <code>{executionTarget.requiredFunction}</code>.
-                      </span>
-                    )}
-                  </div>
+                {isApproved && executionTarget && !canExecuteItem && (
+                  <p style={{ fontSize: 12, margin: '4px 0 0', color: '#475569' }}>
+                    {applyBlockedReason ?? `Execution requires ${applyActionLabel(kind)} authority.`}
+                  </p>
                 )}
               </div>
             );

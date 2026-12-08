@@ -319,7 +319,7 @@ test('CommercialApprovalInbox displays proposed parameters and executes an APPRO
               },
               status: 'APPROVED',
               requestedAt: '2026-01-01T00:00:00.000Z',
-              expiresAt: '2026-01-02T00:00:00.000Z',
+              expiresAt: FUTURE_ISO(),
               approvedAt: '2026-01-01T01:00:00.000Z',
               rejectedAt: null,
               consumedAt: null,
@@ -358,6 +358,9 @@ test('CommercialApprovalInbox displays proposed parameters and executes an APPRO
 /* ------------------------------------------------------------------------------------------
  * Arena B9 — approval evaluation inbox and authoritative re-read of an unconfirmed decision.
  * ---------------------------------------------------------------------------------------- */
+
+const FUTURE_ISO = (minutes = 60) =>
+  new Date(Date.now() + minutes * 60_000).toISOString();
 
 const INBOX_ID = '00000000-0000-4000-8000-0000000000b9';
 

@@ -946,7 +946,15 @@ export const Layout: React.FC = () => {
           />
         );
       case 'approvalsInbox':
-        return <ApprovalsScreen onApprovalGuardChange={reportApprovalGuard} />;
+        return (
+          <ApprovalsScreen
+            onApprovalGuardChange={reportApprovalGuard}
+            // Offered only when this session can actually open the notification workspace.
+            onOpenNotifications={
+              isVisible('notifications') ? () => handleNav('notifications') : undefined
+            }
+          />
+        );
       case 'superAdminRecovery':
         return <SuperAdminRecoveryScreen onRecoveryGuardChange={reportRecoveryGuard} />;
       case 'notifications':

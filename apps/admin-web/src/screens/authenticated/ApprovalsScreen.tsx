@@ -8,14 +8,19 @@ import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import { PendingFundingApprovalsQueue } from '../../components/PendingFundingApprovalsQueue';
 import { CommercialApprovalInbox } from '../../components/CommercialApprovalInbox';
-import { AgentFundingPanel, SelectedFundingInboxTarget } from './AgentFundingPanel';
 import { ApprovalEvaluationInbox } from '../../components/ApprovalEvaluationInbox';
+import { AgentFundingPanel, SelectedFundingInboxTarget } from './AgentFundingPanel';
 import { Arena4OperationsApi, describeHttpError } from '../../services/arena4-operations-api';
 import { ApprovalRecord, evaluateApproval, formatInstant } from '../../utils/approval-evaluation';
 
 export const ApprovalsScreen: React.FC<{
   onApprovalGuardChange?: (guarded: boolean, busy: boolean) => void;
-}> = ({ onApprovalGuardChange }) => {
+  /**
+   * Opens Notifications → Approvals & Governance. Layout supplies it only when the notification
+   * view is visible to this session, so the route is offered exactly when it can be taken.
+   */
+  onOpenNotifications?: () => void;
+}> = ({ onApprovalGuardChange, onOpenNotifications }) => {
   const { principal, sessionId } = useAuthStore();
   const canApprove =
     principal?.roles.includes('FINANCE_CONTROLLER') === true &&
@@ -53,6 +58,7 @@ export const ApprovalsScreen: React.FC<{
       canApprove={canApprove}
       canReviewFunding={canReviewFunding}
       canAccessGlobalFundingInbox={canAccessGlobalFundingInbox}
+      onOpenNotifications={onOpenNotifications}
     />
   );
 };
@@ -63,12 +69,14 @@ const ApprovalsWorkspace: React.FC<{
   canReviewFunding: boolean;
   canAccessGlobalFundingInbox: boolean;
   onApprovalGuardChange?: (guarded: boolean, busy: boolean) => void;
+  onOpenNotifications?: () => void;
 }> = ({
   principal,
   canApprove,
   canReviewFunding,
   canAccessGlobalFundingInbox,
   onApprovalGuardChange,
+  onOpenNotifications,
 }) => {
   const canWrite = !principal?.readOnlyPrincipal;
   const [unconfirmedIds, setUnconfirmedIds] = useState<Record<string, boolean>>({});
@@ -342,43 +350,24 @@ const ApprovalsWorkspace: React.FC<{
     <div className="mn-operational mn-approvals approvals-redesign" style={styles.container}>
       <PageHeader
         eyebrow="Workforce and governance"
-        title="Privileged Approvals (Maker-Checker)"
-        description="Review funding requests and record authorized checker decisions."
+        title="Approvals"
+        description="Commercial rule changes awaiting a decision. Newest first."
       />
 
+      {/*
+        Commercial work is the page. Funding, governance and recovery are separate decision
+        workflows with their own authority rules, and each keeps a labelled route below rather than
+        appearing as a second set of controls that a person could mistake for a commercial action.
+      */}
       <div className="approvals-redesign__boundary" role="note">
-        <strong>Separate checker workflows</strong>
+        <strong>What this page decides</strong>
         <span>
-          Funding requests have a dedicated decision flow. For other privileged approvals, select an
-          inbox record, open Full evaluation and choose Load into checker decision, or enter a known
-          approval ID.
+          Fee, commission and reward rule changes only. Approving one does not change a live rule —
+          a second, separate step applies it. Agent funding and notification governance are handled
+          in their own queues, linked below.
         </span>
       </div>
-      <nav className="approvals-redesign__nav" aria-label="Approval workspace sections">
-        {canReviewFunding && <a href="#funding-checker-workspace">Funding checker</a>}
-        {canApprove && <a href="#generic-checker-workspace">Generic checker decision</a>}
-      </nav>
-      <div style={styles.gapWarning}>
-        <span style={styles.gapTitle}>Approval Discovery Scope</span>
-        <p style={styles.gapText}>
-          Agent funding and defunding requests use the Global Funding Inbox when your session meets
-          its access rules (<code>GET /internal/agents/funding-requests</code>). Commercial approval
-          visibility is filtered by checker authorization.
-        </p>
-      </div>
-      <div style={styles.fundingNote}>
-        Agent funding requests use their dedicated rejection workflow so approval and request state
-        change atomically. This generic rejection action intentionally rejects funding approval IDs;
-        it does not replace that workflow.
-      </div>
-      <div style={styles.fundingNote} data-testid="notification-two-step-approval-note">
-        <strong>Two-Step Notification Governance Note:</strong> Approving a governed notification
-        template, trigger, or provider-configuration proposal ID here transitions its workforce
-        approval to <code>APPROVED</code> (Step 1). Complete Step 2 execution in{' '}
-        <strong>Notifications → Approvals &amp; Governance</strong> (
-        <code>POST /internal/notifications/changes/:approvalId/execute</code>) or{' '}
-        <strong>Provider Configuration</strong> so the approved proposal is applied.
-      </div>
+
 
       <CommercialApprovalInbox
         key={principal?.principalId}
@@ -388,6 +377,76 @@ const ApprovalsWorkspace: React.FC<{
         scopes={principal?.scopes}
         onDecided={() => setInboxRefreshToken((current) => current + 1)}
       />
+      {/*
+        Everything that is not a commercial rule change, as a labelled route rather than a second
+        set of controls on this page. Each keeps its own queue and its own authority rules, so a
+        checker cannot approve money movement while intending to change a fee. The routes are
+        rendered for exactly the roles that could reach these surfaces before this change.
+      */}
+      <nav className="approvals-redesign__routes" aria-label="Other approval workflows">
+        {/* A real heading, not a styled paragraph: this is a labelled region people navigate by. */}
+        <h2 className="approvals-redesign__eyebrow">Elsewhere in approvals</h2>
+        <p className="approvals-redesign__intro">
+          These are separate workflows with their own authority rules. Nothing here can act on a
+          commercial proposal.
+        </p>
+        <ul>
+          {canReviewFunding && (
+            <li>
+              <a href="#funding-checker-workspace">Agent funding &amp; defunding</a>
+              <span>
+                Requests to move money into or out of an agent position. Applied from the funding
+                inbox, not from a commercial card.
+              </span>
+            </li>
+          )}
+          {canApprove && onOpenNotifications && (
+            <li>
+              <a
+                href="#notifications"
+                data-approval-route="notifications"
+                onClick={(event) => {
+                  event.preventDefault();
+                  onOpenNotifications();
+                }}
+              >
+                Notification governance
+              </a>
+              <span>
+                Template, trigger and provider-configuration approvals. Decided and applied in
+                Notifications &rarr; Approvals &amp; Governance.
+              </span>
+            </li>
+          )}
+          {canApprove && !onOpenNotifications && (
+            <li data-approval-route="notifications-unavailable">
+              <span>
+                Notification governance is handled in Notifications &rarr; Approvals &amp;
+                Governance, which this session cannot open.
+              </span>
+            </li>
+          )}
+          {canApprove && (
+            <li>
+              <a href="#generic-checker-workspace">Known approval reference</a>
+              <span>
+                Advanced: decide a privileged action when you already hold its reference and it is
+                not listed in a queue above.
+              </span>
+            </li>
+          )}
+          {(principal?.roles.includes('SUPER_ADMIN') ?? false) && (
+            <li data-approval-route="recovery">
+              <span>
+                Emergency access and recovery runs from its own screen, restricted to this role. It
+                is never decided from a commercial card.
+              </span>
+            </li>
+          )}
+        </ul>
+      </nav>
+
+
       {canReviewFunding && (
         <section
           id="funding-checker-workspace"
@@ -460,11 +519,19 @@ const ApprovalsWorkspace: React.FC<{
         </section>
       )}
 
+
+      {/*
+        Every other privileged action — ledger reversals, governance and funding approvals — keeps
+        this inbox, scoped so a commercial proposal can never appear here as well as in the queue
+        above. It was never a duplicate of the commercial queue for those records; it is their only
+        surface. Scoping it removes the duplicate commercial decision only.
+      */}
       <ApprovalEvaluationInbox
         currentPrincipalId={principal?.principalId}
         selectedId={approvalId.trim()}
         canDecide={canApprove && canWrite && principal?.assuranceLevel === 'MFA'}
         refreshToken={inboxRefreshToken}
+        excludeCommercialProposals
         onSelect={(record) => {
           setApprovalId(record.id);
           setComment('');

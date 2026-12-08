@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { feeRef, feeActionLabel } from './FeeTerms';
+import { isCommercialProposal as isCommercialActionType } from './commercial-proposal-state';
 import { Arena4OperationsApi, describeHttpError } from '../services/arena4-operations-api';
 import {
   ApprovalRecord,
@@ -77,6 +78,16 @@ export const APPROVAL_INBOX_POLL_INTERVAL_MS = 15_000;
 
 export interface ApprovalEvaluationInboxProps {
   currentPrincipalId?: string;
+  /**
+   * Limit the inbox to records that are NOT commercial rule proposals.
+   *
+   * The commercial queue (CommercialApprovalInbox) is the single place a fee, commission or reward
+   * proposal is decided and applied. This inbox stays as the one surface for every OTHER privileged
+   * action — ledger reversals, governance and funding approvals — which previously had no queue of
+   * their own. When set, a commercial proposal is never offered here, so the same record can no
+   * longer appear twice with different controls.
+   */
+  excludeCommercialProposals?: boolean;
   selectedId?: string;
   canDecide: boolean;
   /** Bumped by the parent after a decision so the list re-reads authoritative state. */
@@ -92,6 +103,7 @@ export interface ApprovalEvaluationInboxProps {
 
 export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = ({
   currentPrincipalId,
+  excludeCommercialProposals = false,
   selectedId,
   canDecide,
   refreshToken = 0,
@@ -146,8 +158,11 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
         );
         return;
       }
-      setRecords(page.items);
-      setTotal(typeof page.total === 'number' ? page.total : page.items.length);
+      const items = excludeCommercialProposals
+        ? page.items.filter((record) => !isCommercialActionType(record.actionType))
+        : page.items;
+      setRecords(items);
+      setTotal(typeof page.total === 'number' ? page.total : items.length);
       setLoadedAt(new Date());
     } catch (loadFailure) {
       if (request !== generation.current) return;

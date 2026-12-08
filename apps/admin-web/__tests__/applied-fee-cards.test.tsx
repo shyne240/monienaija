@@ -30,7 +30,9 @@ it('distinguishes similar proposals by their terms without reading saved rules o
   let refuse = false;
   const get = ApiClient.get as jest.Mock;
   get.mockImplementation(async (url: string) => {
-    if (url === '/internal/a2/workforce/approvals?status=REQUESTED') return { items: [], total: 0 };
+    // The default lens is "open" (checker + apply + expired), which the list endpoint cannot
+    // express as a single status, so the screen asks for the unfiltered list and narrows it here.
+    if (url === '/internal/a2/workforce/approvals') return { items: [], total: 0 };
     if (url !== history || refuse) throw Error('Cannot read applied fees.');
     return { items: [namedFee, globalFee], total: 2 };
   });
@@ -60,7 +62,7 @@ it('distinguishes similar proposals by their terms without reading saved rules o
   }
   expect(screen.queryByRole('link', { name: 'Open saved fee rule' })).toBeNull();
   expect(get.mock.calls.map(([url]) => url)).toEqual([
-    '/internal/a2/workforce/approvals?status=REQUESTED',
+    '/internal/a2/workforce/approvals',
     history,
   ]);
   refuse = true;

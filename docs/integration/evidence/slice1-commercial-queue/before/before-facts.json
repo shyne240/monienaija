@@ -1,0 +1,51 @@
+{
+  "landing": {
+    "heading": "Privileged Approvals (Maker-Checker)",
+    "banners": [
+      "Separate checker workflows",
+      "Approval Discovery Scope",
+      "Two-Step Notification Governance Note"
+    ],
+    "apiPathsInPageText": [
+      "GET /internal/agents/funding-requests",
+      "POST /internal/notifications/changes/:approvalId/execute"
+    ],
+    "surfaces": {
+      "commercialQueue": true,
+      "funding": true,
+      "evaluation": true,
+      "generic": true
+    },
+    "documentHeight": 3134
+  },
+  "card": {
+    "stateLine": "Commercial & Governance Approval Inbox Permission-filtered maker-checker proposals (1 matching) Refresh Applied fee rules Find the saved rule, even after you close its receipt. Awaiting review Approved — not yet applied Rejected proposals Applied / completed Expired proposals All statuses Technical ",
+    "buttons": [
+      "Refresh",
+      "Applied fee rules",
+      "Approve",
+      "Reject"
+    ],
+    "found": true
+  },
+  "evaluationInbox": {
+    "text": "EVALUATE A REQUEST Approval evaluation inbox Requests your session is authorized to see. Each entry shows the proposed change, the records it affects, the authority a decision requires, what has already happened, and whether the change has been applied. Approved is not applied: the owning workflow performs the execution. Awaiting decision (1) Approved — not applied (0) Decided or closed (4) All visible (5) Refresh from server Create fee rule Awaiting decision Slice 1 — refused decision probe Sub",
+    "counters": [
+      "Awaiting decision (1)",
+      "Approved — not applied (0)",
+      "Decided or closed (4)",
+      "All visible (5)"
+    ]
+  },
+  "defaultLens": {
+    "label": "REQUESTED",
+    "expiredCardVisibleByDefault": false,
+    "expiredOptionsAvailable": [
+      "Expired proposals"
+    ],
+    "cardsRendered": 1
+  },
+  "applyControlsOffered": [
+    "Apply handoff & load"
+  ]
+}

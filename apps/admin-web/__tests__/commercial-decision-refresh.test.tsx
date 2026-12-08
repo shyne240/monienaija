@@ -41,7 +41,8 @@ function proposal(actionType: string, overrides: Record<string, unknown> = {}) {
     policy: { requestDetails: { product: 'CUSTOMER_FUNDING', currency: 'NGN' } },
     status: 'REQUESTED',
     requestedAt: '2026-12-06T08:00:00.000Z',
-    expiresAt: '2026-12-07T08:00:00.000Z',
+    // Relative, not a fixed date: a hard-coded future deadline silently becomes a past one.
+    expiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
     approvedAt: null,
     rejectedAt: null,
     consumedAt: null,
