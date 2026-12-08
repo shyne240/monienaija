@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   RefreshControl,
   SafeAreaView,
   ScrollView,
@@ -14,6 +13,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
 
 import { theme } from '../../theme';
+import { LoadingState } from '../../components/LoadingState';
 import { Button } from '../../components/Button';
 import { StatusBadge } from '../../components/StatusBadge';
 import { TransactionRow } from '../../components/TransactionRow';
@@ -191,12 +191,7 @@ export const HomeScreen: React.FC = () => {
   );
 
   if (isLoading && !dashboard) {
-    return (
-      <View style={styles.loading} accessibilityRole="progressbar">
-        <ActivityIndicator size="large" color={theme.colors.primary.main} />
-        <Text style={styles.loadingText}>Loading your MonieNaija account…</Text>
-      </View>
-    );
+    return <LoadingState message="Loading your MonieNaija account…" />;
   }
 
   return (
