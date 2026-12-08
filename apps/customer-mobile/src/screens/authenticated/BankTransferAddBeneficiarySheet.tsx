@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { theme } from '../../theme';
@@ -20,8 +20,36 @@ export const BankTransferAddBeneficiarySheet: React.FC<{
   const [accountNumber, setAccountNumber] = useState('');
   const [nickname, setNickname] = useState('');
   const [enquiry, setEnquiry] = useState<AccountEnquiryResult | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const enquiryRequestId = useRef(0);
+  const latestDetails = useRef({ bankCode: '', accountNumber: '' });
+  const busy = verifying || saving;
+
+  const invalidateEnquiry = () => {
+    enquiryRequestId.current += 1;
+    setEnquiry(null);
+    setError('');
+    setVerifying(false);
+  };
+
+  const changeBankCode = (value: string) => {
+    const next = value.toUpperCase();
+    latestDetails.current.bankCode = next;
+    invalidateEnquiry();
+    setBankCode(next);
+  };
+
+  const changeAccountNumber = (value: string) => {
+    latestDetails.current.accountNumber = value;
+    invalidateEnquiry();
+    setAccountNumber(value);
+  };
+
+  const matchesCurrentDetails = (bankCode: string, accountNumber: string) =>
+    latestDetails.current.bankCode.trim().toUpperCase() === bankCode &&
+    latestDetails.current.accountNumber.trim() === accountNumber;
 
   const load = useCallback(async (q?: string) => {
     try { setBanks(await BankDirectoryApi.list(q)); } catch { /* ignore */ }
@@ -31,27 +59,57 @@ export const BankTransferAddBeneficiarySheet: React.FC<{
   useEffect(() => { const t = setTimeout(() => void load(search || undefined), 350); return () => clearTimeout(t); }, [search, load]);
 
   const enquire = async () => {
+    const bankCode = latestDetails.current.bankCode.trim().toUpperCase();
+    const accountNumber = latestDetails.current.accountNumber.trim();
+    const requestId = ++enquiryRequestId.current;
     setError(''); setEnquiry(null);
-    if (!bankCode.trim() || !/^\d{10}$/.test(accountNumber.trim())) { setError('Enter bank and 10-digit account number.'); return; }
-    setBusy(true);
+    if (!bankCode || !/^\d{10}$/.test(accountNumber)) {
+      setVerifying(false);
+      setError('Enter bank and 10-digit account number.');
+      return;
+    }
+    setVerifying(true);
     try {
-      const r = await BankDirectoryApi.enquire({ bankCode: bankCode.trim().toUpperCase(), accountNumber: accountNumber.trim(), walletId });
+      const r = await BankDirectoryApi.enquire({ bankCode, accountNumber, walletId });
+      if (requestId !== enquiryRequestId.current || !matchesCurrentDetails(bankCode, accountNumber)) return;
+      if (r.bankCode !== bankCode || r.accountNumber !== accountNumber) return;
       setEnquiry(r);
       if (r.outcome === 'NOT_FOUND') setError('Account not found at that bank.');
       if (r.outcome === 'UNAVAILABLE') setError('Verification temporarily unavailable. Try again.');
-    } catch (e) { setError(e instanceof Error ? e.message : 'Enquiry failed.'); }
-    finally { setBusy(false); }
+    } catch (e) {
+      if (requestId === enquiryRequestId.current) {
+        setError(e instanceof Error ? e.message : 'Enquiry failed.');
+      }
+    } finally {
+      if (requestId === enquiryRequestId.current) setVerifying(false);
+    }
   };
 
   const save = async () => {
-    if (!enquiry || enquiry.outcome !== 'RESOLVED') { setError('Verify the account first.'); return; }
-    setBusy(true); setError('');
+    const bankCode = latestDetails.current.bankCode.trim().toUpperCase();
+    const accountNumber = latestDetails.current.accountNumber.trim();
+    if (
+      !enquiry ||
+      enquiry.outcome !== 'RESOLVED' ||
+      enquiry.bankCode !== bankCode ||
+      enquiry.accountNumber !== accountNumber
+    ) {
+      invalidateEnquiry();
+      setError('Verify the current bank and account number first.');
+      return;
+    }
+    setSaving(true); setError('');
     try {
-      const created = await create({ bankCode: enquiry.bankCode, accountNumber: enquiry.accountNumber, nickname: nickname.trim() || undefined, walletId });
-      onCreated({ id: created.id, accountName: created.accountName, bankCode: enquiry.bankCode, accountNumber: enquiry.accountNumber });
+      const created = await create({ bankCode, accountNumber, nickname: nickname.trim() || undefined, walletId });
+      onCreated({ id: created.id, accountName: created.accountName, bankCode, accountNumber });
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not save beneficiary.'); }
-    finally { setBusy(false); }
+    finally { setSaving(false); }
   };
+
+  const verifiedForCurrentDetails =
+    enquiry?.outcome === 'RESOLVED' &&
+    enquiry.bankCode === latestDetails.current.bankCode.trim().toUpperCase() &&
+    enquiry.accountNumber === latestDetails.current.accountNumber.trim();
 
   return (
     <Card style={styles.card}>
@@ -61,19 +119,19 @@ export const BankTransferAddBeneficiarySheet: React.FC<{
         data={banks.slice(0, 8)}
         keyExtractor={(b) => b.bankCode}
         renderItem={({ item }) => (
-          <Text onPress={() => setBankCode(item.bankCode)} style={[styles.bankLine, item.bankCode === bankCode && styles.bankActive]} testID={`bank-${item.bankCode}`}>{item.bankName} · {item.bankCode}</Text>
+          <Text onPress={() => changeBankCode(item.bankCode)} style={[styles.bankLine, item.bankCode === bankCode && styles.bankActive]} testID={`bank-${item.bankCode}`}>{item.bankName} · {item.bankCode}</Text>
         )}
         style={{ maxHeight: 160 }}
       />
-      <TextInput placeholder="Bank code" value={bankCode} onChangeText={(v) => setBankCode(v.toUpperCase())} style={styles.input} testID="add-bank-code" autoCapitalize="characters" />
-      <TextInput placeholder="10-digit account number" value={accountNumber} onChangeText={setAccountNumber} style={styles.input} testID="add-account-number" keyboardType="number-pad" maxLength={10} />
+      <TextInput placeholder="Bank code" value={bankCode} onChangeText={changeBankCode} style={styles.input} testID="add-bank-code" autoCapitalize="characters" />
+      <TextInput placeholder="10-digit account number" value={accountNumber} onChangeText={changeAccountNumber} style={styles.input} testID="add-account-number" keyboardType="number-pad" maxLength={10} />
       <TextInput placeholder="Nickname (optional)" value={nickname} onChangeText={setNickname} style={styles.input} testID="add-nickname" />
-      <Button label={busy ? 'Checking…' : 'Verify account'} onPress={enquire} disabled={busy} testID="add-enquire" />
-      {enquiry && enquiry.outcome === 'RESOLVED' && <Text style={styles.ok} testID="enquiry-account-name">{enquiry.accountName} · {enquiry.bankCode} · {enquiry.accountNumber}</Text>}
+      <Button label={verifying ? 'Checking…' : 'Verify account'} onPress={enquire} disabled={busy} testID="add-enquire" />
+      {verifiedForCurrentDetails && <Text style={styles.ok} testID="enquiry-account-name">{enquiry.accountName} · {enquiry.bankCode} · {enquiry.accountNumber}</Text>}
       {!!error && <Text style={styles.err} testID="add-error">{error}</Text>}
       <View style={styles.row}>
         <Button label="Cancel" variant="outline" onPress={onCancel} />
-        <Button label="Save" onPress={save} disabled={busy || enquiry?.outcome !== 'RESOLVED'} testID="add-save" />
+        <Button label="Save" onPress={save} disabled={busy || !verifiedForCurrentDetails} testID="add-save" />
       </View>
       <Text style={styles.hint}>Only a resolved account can be saved. The verified account name is shown as confirmation.</Text>
     </Card>
