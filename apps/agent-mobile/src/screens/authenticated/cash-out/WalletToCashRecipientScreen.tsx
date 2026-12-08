@@ -159,6 +159,11 @@ function describeCustomerLookupError(error: unknown): string {
     if (status === 404) {
       return 'Customer not found. Wallet→Cash requires an active customer wallet.';
     }
+    // Resolution requires a unique ACTIVE NGN wallet, so an inactive or duplicated wallet is a
+    // definitive answer about this customer. Retrying cannot change it, so do not offer a retry.
+    if (status === 409) {
+      return 'This customer has no single active NGN wallet available for cash-out. Confirm the number or ask the customer to contact support.';
+    }
   }
   return describeApiError(error);
 }
