@@ -356,6 +356,11 @@ function describeBeneficiaryLookupError(error: unknown): string {
     if (status === 404) {
       return 'Beneficiary customer not found. An active customer account is required to claim.';
     }
+    // Same definitive outcome as cash-out: no unique ACTIVE NGN wallet means this beneficiary
+    // cannot be paid into right now. Retrying the lookup will not change it.
+    if (status === 409) {
+      return 'This beneficiary has no single active NGN wallet available. Confirm the number or ask the customer to contact support.';
+    }
   }
   return describeApiError(error);
 }
