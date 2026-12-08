@@ -122,6 +122,8 @@ describe('TransactionDetailScreen — receipt backed by /customers/me/transactio
     expect(getAllByText('Wallet funding').length).toBeGreaterThan(0);
     expect(getAllByText('FUND-1').length).toBeGreaterThan(0);
     expect(getByText(/do not all expose a receipt here yet/)).toBeTruthy();
+    expect(getByText('Transaction details')).toBeTruthy();
+    expect(ApiClient.get).not.toHaveBeenCalled();
   });
 
   test('prefills a support ticket from the receipt without fabricating an identifier', async () => {

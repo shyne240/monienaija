@@ -57,6 +57,20 @@ describe('Transactions Screen History Tests', () => {
     });
   });
 
+  test('opens the selected history row with its exact id and type', async () => {
+    (ApiClient.get as jest.Mock).mockResolvedValueOnce({ items: [{
+      id: 'synthetic-payment-2', type: 'WALLET_TRANSFER', narration: 'Synthetic transfer',
+      reference: 'TEST-REF-2', amountMinor: '4500', currency: 'NGN', direction: 'SENT',
+      status: 'COMPLETED', createdAt: '2026-01-01T00:00:00.000Z',
+    }] });
+    const { findByLabelText } = render(<TransactionsScreen />);
+    fireEvent.press(await findByLabelText(/Synthetic transfer · Completed/));
+    expect(mockNavigate).toHaveBeenCalledWith('TransactionDetail', expect.objectContaining({
+      transactionId: 'synthetic-payment-2',
+      preview: expect.objectContaining({ type: 'WALLET_TRANSFER', reference: 'TEST-REF-2' }),
+    }));
+  });
+
   test('renders every V1 flow type with correct direction, label, and status', async () => {
     const mockTxResponse = {
       items: [
