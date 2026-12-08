@@ -15,7 +15,11 @@ import { BrandWordmark } from '../../components/BrandWordmark';
 import { Input } from '../../components/Input';
 import { useAuthStore } from '../../store/auth-store';
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/**
+ * The backend's credential is a UUID (`@IsUUID()` on AgentLoginDto). The pattern is kept, but the
+ * name no longer leaks the term into copy, and the copy never says "UUID".
+ */
+const AGENT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const { brand } = theme;
 
@@ -26,16 +30,35 @@ const { brand } = theme;
  * pending-rotation state and the navigator gates the app onto the rotation
  * screen — the UI never establishes a session in that branch.
  *
- * Visual redesign (approved board 01 "Agent sign in"): official wordmark, a single primary action
- * in brand green, and the temporary-password notice demoted to supporting copy instead of a
+ * Visual design follows the approved board 01 "Agent sign in": official wordmark, one primary
+ * action in brand green, and the temporary-password notice as supporting copy rather than a
  * full-width card, so the form leads.
  *
- * DELIBERATE DEVIATION FROM THE BOARD: the board labels the first field "Phone number", but this
- * app and its API authenticate with the Agent ID (a UUID) — `/agents/sessions` takes `agentId`,
- * and the store/validation enforce UUID shape. Following the board literally would relabel a field
- * the backend cannot accept and mislead the Agent about what to type, so the label, the UUID
- * validation and the error copy are all kept exactly as they were. Raised in the PR for design
- * confirmation rather than silently "fixed" in either direction.
+ * ---------------------------------------------------------------------------------------------
+ * PENDING — PHONE-NUMBER SIGN IN (Arena 3 correction). The approved board labels the first field
+ * "Phone number". This screen cannot honestly do that yet, and the trace of the existing contract
+ * is unambiguous:
+ *
+ *   client   POST api/v1/agents/sessions  { agentId, password }
+ *   DTO      src/agent-authentication/dto/agent-login.dto.ts  @IsUUID() agentId
+ *   service  AgentAuthenticationExecutionService.authenticate({ agentId, ... })
+ *   entity   src/agent/agent.entity.ts  — agents table has NO phone column at all
+ *
+ * So an Agent ID is the only credential shape the backend accepts, and there is no column on the
+ * agent to look a phone number up against. The only number the platform holds for an agent is the
+ * `agent_receiving_numbers.receiving_number` — a 10-digit merchant collection number assigned by
+ * the platform, not the agent's own phone, so it is not a substitute.
+ *
+ * Phone sign-in therefore needs backend work before this screen can change (see PR #105 body for
+ * the full list). Until that exists, this keeps the WORKING flow and the UUID validation, and does
+ * not relabel a field the API would reject — a phone number typed into a UUID field can only fail
+ * with "invalid credentials", which is exactly the confusing dead end the design is trying to
+ * remove.
+ *
+ * What we CAN and do fix here, per the correction: every user-facing mention of "UUID", the raw
+ * `agentId` field name and other internal terminology is gone. The label is "Agent ID", the
+ * placeholder is a plain example, and the validation errors speak in plain language.
+ * ---------------------------------------------------------------------------------------------
  */
 export const LoginScreen: React.FC = () => {
   const [agentId, setAgentId] = useState('');
@@ -46,11 +69,14 @@ export const LoginScreen: React.FC = () => {
 
   const handleLogin = async () => {
     if (!agentId.trim()) {
-      setValidationError('Agent ID is required');
+      setValidationError('Enter your Agent ID to continue');
       return;
     }
-    if (!UUID_PATTERN.test(agentId.trim())) {
-      setValidationError('Agent ID must be a valid UUID');
+    // Format check stays: it turns a doomed round-trip into an immediate, specific message.
+    // The wording deliberately avoids "UUID" — that is our internal identifier format, not
+    // something the agent should have to know about.
+    if (!AGENT_ID_PATTERN.test(agentId.trim())) {
+      setValidationError('That Agent ID does not look right. It is the long ID from your welcome message.');
       return;
     }
     if (!password) {
@@ -96,7 +122,7 @@ export const LoginScreen: React.FC = () => {
             autoCapitalize="none"
             autoCorrect={false}
             label="Agent ID"
-            placeholder="Agent UUID"
+            placeholder="Your Agent ID"
             value={agentId}
             testID="agent-id-input"
             onChangeText={(text) => {

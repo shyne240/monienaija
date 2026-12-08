@@ -47,14 +47,20 @@ describe('BrandLoader', () => {
     await waitFor(() => expect(getByTestId('loader-animated')).toBeTruthy());
   });
 
-  test('startup screen shows the wordmark, the loader and the status line', async () => {
+  test('startup screen shows the loader once, centred, with the status line', async () => {
     AccessibilityInfo.isReduceMotionEnabled = jest.fn().mockResolvedValue(false);
 
-    const { getByTestId, getByText } = render(<SplashScreen />);
+    const { getByTestId, getByText, queryByTestId } = render(<SplashScreen />);
 
-    expect(getByTestId('startup-wordmark')).toBeTruthy();
     expect(getByTestId('startup-loader')).toBeTruthy();
     expect(getByText('Opening MonieNaija Agent')).toBeTruthy();
+
+    // Arena 3 correction: the supplied animation already IS the brand mark (monogram + wordmark in
+    // one artwork), so a separate wordmark here drew the brand twice. It must not come back.
+    expect(queryByTestId('startup-wordmark')).toBeNull();
+
+    // Exactly one loader on screen — the board shows a single centred mark.
+    expect(getByTestId('startup-loader-animated')).toBeTruthy();
   });
 
   test('full-screen loading reuses the same loader and honours Reduce Motion', async () => {

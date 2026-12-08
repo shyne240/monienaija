@@ -144,7 +144,9 @@ describe('HomeScreen (real Agent operating context)', () => {
     await waitFor(() => expect(getByTestId('agent-reference')).toBeTruthy());
     expect(getByText('agent-ref-42')).toBeTruthy();
     expect(getByText('ACTIVE')).toBeTruthy();
-    expect(getByText('Silver Agent · Class SILVER')).toBeTruthy();
+    // Arena 3 correction: the card shows the class name once. Printing "Class SILVER" underneath
+    // repeated the same fact and read like a rendering bug; the code remains in the a11y label.
+    expect(getByText('Silver Agent')).toBeTruthy();
     // Server value 250000 kobo formatted for display only (no client business math).
     expect(getByText('₦2,500.00')).toBeTruthy();
     expect(getByText('2348000001')).toBeTruthy();
@@ -266,8 +268,12 @@ describe('HomeScreen (real Agent operating context)', () => {
     mockApi.getAgentCapabilities.mockResolvedValue(capabilitiesFixture);
     mockApi.getAgentReceivingNumber.mockResolvedValue(receivingFixture);
 
-    const { getByText, queryByText } = wrap(<HomeScreen />);
-    await waitFor(() => expect(getByText('Transaction History')).toBeTruthy());
+    const { getByText, queryByText, getByTestId } = wrap(<HomeScreen />);
+    // History is now reached through the Recent activity section's compact "See all" link
+    // (Arena 3 correction), not a full-width button.
+    await waitFor(() => expect(getByText('Recent activity')).toBeTruthy());
+    expect(getByText('See all')).toBeTruthy();
+    expect(getByTestId('nav-transactions')).toBeTruthy();
     expect(queryByText('Execute')).toBeNull();
   });
 });

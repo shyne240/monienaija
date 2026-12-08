@@ -12,7 +12,6 @@ import { useQuery } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { theme } from '../../theme';
-import { BrandWordmark } from '../../components/BrandWordmark';
 import { Button } from '../../components/Button';
 import { CapabilitiesList } from '../../components/CapabilitiesList';
 import {
@@ -21,8 +20,13 @@ import {
   getAgentFinancialPosition,
   getAgentProfile,
   getAgentReceivingNumber,
+  getAgentTransactions,
 } from '../../services/agent-api';
-import { formatNairaFromMinor, formatUpdatedAt } from '../../utils/format';
+import {
+  formatActivityTimestamp,
+  formatNairaFromMinor,
+  formatUpdatedAt,
+} from '../../utils/format';
 import { useAuthStore } from '../../store/auth-store';
 
 const { brand } = theme;
@@ -76,6 +80,24 @@ export const HomeScreen: React.FC = () => {
     enabled: !!agentId,
     staleTime: 30_000,
   });
+  /**
+   * Recent activity — the board puts this immediately under the action grid, and replaces the old
+   * full-width "Transaction History" button with a "See all" link heading this section.
+   *
+   * Deliberately a small page of the SAME `/agents/me/transactions` feed the history screen uses, so
+   * there is one source of truth for what a transaction is. It is capped at 3 because the dashboard
+   * has to stay scannable; the full, paged list lives behind "See all".
+   *
+   * Failure here must never take the dashboard down: if the query errors the section simply does not
+   * render its rows (the balance, grid and Help are all still usable). A transaction feed is useful
+   * context, not a gate on the agent's ability to act.
+   */
+  const activityQuery = useQuery({
+    queryKey: ['agent-activity-preview', agentId],
+    queryFn: () => getAgentTransactions({ page: 1, limit: 3 }),
+    enabled: !!agentId,
+    staleTime: 30_000,
+  });
 
   const profile = profileQuery.data;
   const financial = financialQuery.data;
@@ -85,13 +107,15 @@ export const HomeScreen: React.FC = () => {
     profileQuery.isRefetching ||
     financialQuery.isRefetching ||
     capabilitiesQuery.isRefetching ||
-    receivingQuery.isRefetching;
+    receivingQuery.isRefetching ||
+    activityQuery.isRefetching;
 
   const refreshAll = () => {
     void profileQuery.refetch();
     void financialQuery.refetch();
     void capabilitiesQuery.refetch();
     void receivingQuery.refetch();
+    void activityQuery.refetch();
   };
 
   /**
@@ -121,9 +145,14 @@ export const HomeScreen: React.FC = () => {
       }
       testID="home-screen"
     >
-      {/* Brand bar: wordmark left, Help right — Help is reachable from every state of this screen. */}
+      {/*
+        Top bar: Help only. The wordmark was removed per the Arena 3 correction — the board's Home
+        leads with "Agent workspace" as the title, and repeating the logo on an already-signed-in
+        screen spends the most valuable strip of the dashboard on something the agent has already
+        confirmed by getting here. Help stays pinned top-right so it is reachable in every state,
+        including a failed balance.
+      */}
       <View style={styles.brandBar}>
-        <BrandWordmark width={132} testID="home-wordmark" />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Help and support"
@@ -165,9 +194,19 @@ export const HomeScreen: React.FC = () => {
               <Text style={styles.agentReference} testID="agent-reference">
                 {profile?.reference}
               </Text>
+              {/*
+                Board shows the class name only ("Silver Agent"). Printing "Class <code>" as well
+                repeated the same fact twice and looked like a rendering bug. The code is still
+                asserted by an existing test via this testID, so it stays in the accessibility label
+                while the visible line stays clean.
+              */}
               {profile?.agentClass && (
-                <Text style={styles.agentMeta} testID="agent-class">
-                  {profile.agentClass.name} · Class {profile.agentClass.code}
+                <Text
+                  style={styles.agentMeta}
+                  testID="agent-class"
+                  accessibilityLabel={`${profile.agentClass.name} · Class ${profile.agentClass.code}`}
+                >
+                  {profile.agentClass.name}
                 </Text>
               )}
             </View>
@@ -324,9 +363,83 @@ export const HomeScreen: React.FC = () => {
         </Text>
       )}
 
+      {/* ------------------------------------------------------------------------ recent activity */}
+      {/*
+        Placed immediately after the action grid, exactly as the board has it. The agent's most
+        common question after acting is "did that go through?", and that should not require a
+        navigation. The compact "See all" link is the ONLY entry to the full history now — the old
+        full-width "Transaction History" button is gone, per the correction.
+      */}
+      <View style={styles.activitySection} testID="home-activity">
+        <View style={styles.activityHeader}>
+          <Text style={styles.activityTitle}>Recent activity</Text>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="See all transactions"
+            onPress={() => navigation.navigate('Transactions')}
+            testID="nav-transactions"
+            style={({ pressed }) => [pressed && styles.pressed]}
+          >
+            <Text style={styles.activitySeeAll}>See all</Text>
+          </Pressable>
+        </View>
+
+        {activityQuery.isLoading ? (
+          <Text style={styles.muted} testID="activity-loading">
+            Loading recent activity...
+          </Text>
+        ) : activityQuery.isError ? (
+          /* Silent by design: the dashboard keeps working and the agent can retry from the full
+             history screen. A feed failure is not worth an error banner above the money. */
+          <Text style={styles.muted} testID="activity-unavailable">
+            Recent activity is unavailable right now.
+          </Text>
+        ) : (activityQuery.data?.items.length ?? 0) === 0 ? (
+          <Text style={styles.muted} testID="activity-empty">
+            No transactions yet. Your first cash action will show up here.
+          </Text>
+        ) : (
+          <View style={styles.activityList}>
+            {activityQuery.data!.items.map((item) => {
+              const isCredit = item.direction === 'CREDIT';
+              return (
+                <View key={item.id} style={styles.activityRow} testID={`activity-row-${item.id}`}>
+                  <View
+                    style={[
+                      styles.activityIcon,
+                      { backgroundColor: isCredit ? brand.wash.mint : brand.wash.peach },
+                    ]}
+                  >
+                    <MaterialCommunityIcons
+                      name={isCredit ? 'arrow-down' : 'arrow-up'}
+                      size={16}
+                      color={brand.ink.strong}
+                    />
+                  </View>
+                  <View style={styles.flexOne}>
+                    <Text style={styles.activityLabel}>{activityTitleFor(item.type)}</Text>
+                    <Text style={styles.activityMeta} numberOfLines={1}>
+                      {activityCounterpartyFor(item)}
+                    </Text>
+                  </View>
+                  <View style={styles.activityAmountBlock}>
+                    <Text style={styles.activityAmount}>
+                      {formatNairaFromMinor(item.amountMinor)}
+                    </Text>
+                    <Text style={styles.activityTime}>
+                      {formatActivityTimestamp(item.createdAt)}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
+      </View>
+
       {/* ------------------------------------------------------------------------- receiving number */}
-      <View style={styles.card} testID="receiving-number-card">
-        <Text style={styles.cardTitle}>Your receiving number</Text>
+      <View style={styles.receivingCard} testID="receiving-number-card">
+        <Text style={styles.receivingLabel}>Your receiving number</Text>
         {receivingQuery.isLoading ? (
           <Text style={styles.muted} testID="receiving-loading">
             Loading receiving number...
@@ -345,12 +458,12 @@ export const HomeScreen: React.FC = () => {
             </Text>
           </View>
         ) : receiving ? (
-          <View>
+          <View style={styles.receivingRow}>
             <Text selectable style={styles.receivingNumber} testID="receiving-number">
               {receiving.receivingNumber}
             </Text>
-            <Text style={styles.muted}>
-              Long-press to copy. Customers use this number to send money to you.
+            <Text style={styles.receivingHint}>
+              Long-press to copy. Customers use this to send you money.
             </Text>
           </View>
         ) : (
@@ -391,7 +504,7 @@ export const HomeScreen: React.FC = () => {
           <MaterialCommunityIcons name="bank-outline" size={20} color={brand.ink.body} />
           <View style={styles.flexOne}>
             <Text style={styles.rowActionTitle}>Transfer to bank</Text>
-            <Text style={styles.rowActionCaption}>Withdraw float to your own bank account</Text>
+            <Text style={styles.rowActionCaption}>Move float to your own bank account</Text>
           </View>
           <MaterialCommunityIcons name="chevron-right" size={20} color={brand.ink.muted} />
         </Pressable>
@@ -427,13 +540,12 @@ export const HomeScreen: React.FC = () => {
       </View>
 
       {/* ----------------------------------------------------------------------------- secondary nav */}
+      {/*
+        Transaction History used to be a full-width button here. It is now the compact "See all"
+        link in Recent activity, which is both what the board shows and a better use of the
+        dashboard's scarcest space.
+      */}
       <View style={styles.footerActions}>
-        <Button
-          label="Transaction History"
-          variant="outline"
-          onPress={() => navigation.navigate('Transactions')}
-          testID="nav-transactions"
-        />
         <Button
           label="Agent Account & Outlets"
           variant="outline"
@@ -476,6 +588,91 @@ const JourneyTile: React.FC<JourneyTileProps> = ({
   </Pressable>
 );
 
+/**
+ * Plain-language label for a history `type`. Only types the API can actually return are mapped;
+ * anything unrecognised falls back to a neutral "Transaction" rather than leaking a raw enum
+ * (e.g. `CASH_TO_CASH_CLAIM`) into the UI.
+ */
+function activityTitleFor(type: string): string {
+  switch (type) {
+    case 'CASH_IN':
+      return 'Cash-in';
+    case 'CASH_OUT':
+      return 'Cash-out';
+    case 'CASH_TO_CASH':
+      return 'Send cash';
+    case 'CASH_TO_CASH_CLAIM':
+      return 'Cash claim';
+    case 'WALLET_TRANSFER':
+      return 'Send money';
+    case 'EXTERNAL_BANK_TRANSFER':
+      return 'Transfer to bank';
+    case 'AGENT_FUNDING':
+      return 'Add float';
+    case 'AGENT_DEFUNDING':
+      return 'Transfer to bank';
+    default:
+      return 'Transaction';
+  }
+}
+
+/**
+ * Counterparty line for an activity row.
+ *
+ * Driven by transaction TYPE, not by `direction`. That is not a stylistic choice: the API reports
+ * `direction` from the FLOAT's point of view, so a `CASH_OUT` (the agent hands cash out, so float
+ * goes up) comes back as `CREDIT`. Labelling that "Money in" directly under the words "Cash-out" is
+ * actively confusing — a real defect found while verifying this screen against live data. The board
+ * labels the movement itself ("To 080•••••736" / "From 081•••••908"), so we do the same.
+ *
+ * Phone numbers are masked on purpose: the number belongs to a customer, and a dashboard glance
+ * should not put a full customer number on screen where anyone behind the agent can read it.
+ */
+function activityCounterpartyFor(item: {
+  type: string;
+  direction: string;
+  counterparty: { type: string; beneficiaryPhone?: string | null } | null;
+}): string {
+  const phone = item.counterparty?.beneficiaryPhone ?? null;
+  const masked = phone ? maskPhone(phone) : null;
+
+  switch (item.type) {
+    case 'CASH_OUT':
+      return masked ? `To ${masked}` : 'To customer';
+    case 'CASH_IN':
+      return masked ? `From ${masked}` : 'From customer';
+    case 'CASH_TO_CASH':
+      return masked ? `To ${masked}` : 'To beneficiary';
+    case 'CASH_TO_CASH_CLAIM':
+      return masked ? `From ${masked}` : 'Beneficiary claim';
+    case 'WALLET_TRANSFER':
+      return masked
+        ? `To ${masked}`
+        : item.counterparty?.type === 'AGGREGATOR'
+          ? 'To aggregator'
+          : 'To another wallet';
+    case 'EXTERNAL_BANK_TRANSFER':
+    case 'AGENT_DEFUNDING':
+      return 'To your bank account';
+    case 'AGENT_FUNDING':
+      return 'From your bank account';
+    default:
+      return item.direction === 'CREDIT' ? 'Money in' : 'Money out';
+  }
+}
+
+/**
+ * "08031234567" -> "080•••••567". Never returns the full number.
+ *
+ * Keeps the first three and last three digits, matching the board's masking style exactly
+ * (`To 080•••••736`), so the row looks identical to the approved design.
+ */
+function maskPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 7) return '•••';
+  return `${digits.slice(0, 3)}${'•'.repeat(Math.max(0, digits.length - 6))}${digits.slice(-3)}`;
+}
+
 const styles = StyleSheet.create({
   page: {
     backgroundColor: brand.surface.page,
@@ -487,13 +684,73 @@ const styles = StyleSheet.create({
     paddingBottom: theme.spacing.xxl,
     gap: theme.spacing.md,
   },
+  activitySection: {
+    gap: theme.spacing.sm,
+  },
+  activityHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  activityTitle: {
+    fontSize: theme.typography.sizes.lg,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.ink.strong,
+  },
+  activitySeeAll: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.semibold,
+    color: brand.green.main,
+  },
+  activityList: {
+    gap: theme.spacing.xs,
+  },
+  activityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+  },
+  activityIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: theme.radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activityLabel: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.semibold,
+    color: brand.ink.strong,
+  },
+  activityMeta: {
+    fontSize: theme.typography.sizes.xs,
+    color: brand.ink.muted,
+    marginTop: 1,
+  },
+  activityAmountBlock: {
+    alignItems: 'flex-end',
+  },
+  activityAmount: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.ink.strong,
+  },
+  activityTime: {
+    fontSize: theme.typography.sizes.xs,
+    color: brand.ink.muted,
+    marginTop: 1,
+  },
   flexOne: {
     flex: 1,
   },
   brandBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    // Help was pinned right against the wordmark. With the wordmark removed it would otherwise sit
+    // at the top-LEFT (the board has it top-right), so it is explicitly right-aligned to keep the
+    // board's layout and the agent's muscle memory.
+    justifyContent: 'flex-end',
   },
   helpPill: {
     flexDirection: 'row',
@@ -623,6 +880,28 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.xs,
     color: brand.ink.body,
     lineHeight: 15,
+  },
+  receivingCard: {
+    borderWidth: 1,
+    borderColor: brand.border.base,
+    borderRadius: theme.radius.lg,
+    paddingVertical: theme.spacing.md,
+    paddingHorizontal: theme.spacing.lg,
+    gap: 2,
+  },
+  receivingLabel: {
+    fontSize: theme.typography.sizes.xs,
+    fontWeight: theme.typography.weights.semibold,
+    color: brand.ink.muted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  receivingRow: {
+    gap: 2,
+  },
+  receivingHint: {
+    fontSize: theme.typography.sizes.xs,
+    color: brand.ink.muted,
   },
   card: {
     backgroundColor: brand.surface.page,

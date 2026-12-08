@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { HomeScreen } from '../src/screens/authenticated/HomeScreen';
@@ -23,6 +23,7 @@ jest.mock('../src/services/agent-api', () => ({
   getAgentFinancialPosition: jest.fn(),
   getAgentCapabilities: jest.fn(),
   getAgentReceivingNumber: jest.fn(),
+  getAgentTransactions: jest.fn(),
   describeApiError: jest.requireActual('../src/services/agent-api').describeApiError,
 }));
 
@@ -35,6 +36,52 @@ const mockApi = jest.requireMock('../src/services/agent-api') as {
   getAgentFinancialPosition: jest.Mock;
   getAgentCapabilities: jest.Mock;
   getAgentReceivingNumber: jest.Mock;
+  getAgentTransactions: jest.Mock;
+};
+
+const activityFixture = {
+  items: [
+    {
+      id: 'txn-1',
+      type: 'CASH_OUT',
+      status: 'COMPLETED',
+      amountMinor: '2000000',
+      currency: 'NGN',
+      direction: 'DEBIT',
+      createdAt: new Date().toISOString(),
+      completedAt: new Date().toISOString(),
+      reference: 'ref-1',
+      narration: null,
+      feeMinor: '0',
+      counterparty: { type: 'CUSTOMER', beneficiaryPhone: '08031234567' },
+      commission: null,
+      failureCode: null,
+      failureMessage: null,
+    },
+    {
+      id: 'txn-2',
+      type: 'CASH_IN',
+      status: 'COMPLETED',
+      amountMinor: '5000000',
+      currency: 'NGN',
+      direction: 'CREDIT',
+      createdAt: new Date().toISOString(),
+      completedAt: new Date().toISOString(),
+      reference: 'ref-2',
+      narration: null,
+      feeMinor: '0',
+      counterparty: { type: 'CUSTOMER', beneficiaryPhone: '0813999908' },
+      commission: null,
+      failureCode: null,
+      failureMessage: null,
+    },
+  ],
+  pagination: { page: 1, limit: 3, total: 2, totalPages: 1, hasNextPage: false },
+};
+
+const emptyActivityFixture = {
+  items: [],
+  pagination: { page: 1, limit: 3, total: 0, totalPages: 0, hasNextPage: false },
 };
 
 const profileFixture = {
@@ -124,6 +171,7 @@ function primeMocks(capabilities: unknown) {
   mockApi.getAgentFinancialPosition.mockResolvedValue(financialFixture);
   mockApi.getAgentCapabilities.mockResolvedValue(capabilities);
   mockApi.getAgentReceivingNumber.mockResolvedValue(receivingFixture);
+  mockApi.getAgentTransactions.mockResolvedValue(activityFixture);
 }
 
 describe('Agent Home redesign', () => {
@@ -150,9 +198,12 @@ describe('Agent Home redesign', () => {
     const { getByTestId, getByText } = wrap();
 
     await waitFor(() => expect(getByTestId('nav-cash-to-wallet')).toBeTruthy());
-    expect(getByText('Cash-in')).toBeTruthy();
+    // Scoped to the grid: activity rows reuse the same journey words, so a bare getByText would be
+    // ambiguous. What this test is actually about is that all four TILES exist.
+    const grid = within(getByTestId('home-tiles'));
+    expect(grid.getByText('Cash-in')).toBeTruthy();
     expect(getByTestId('nav-wallet-to-cash')).toBeTruthy();
-    expect(getByText('Cash-out')).toBeTruthy();
+    expect(grid.getByText('Cash-out')).toBeTruthy();
     expect(getByTestId('nav-cash-to-cash')).toBeTruthy();
     expect(getByText('Send cash')).toBeTruthy();
     expect(getByTestId('nav-cash-to-cash-claim')).toBeTruthy();
@@ -274,6 +325,93 @@ describe('Agent Home redesign', () => {
     // The underlying data is untouched — unhiding restores the same server value.
     fireEvent.press(getByTestId('float-visibility-toggle'));
     expect(getByText('₦185,000.00')).toBeTruthy();
+  });
+
+  test('Home no longer repeats the wordmark (Arena 3 correction)', async () => {
+    primeMocks(allAllowed);
+    const { getByTestId, queryByTestId, getByText } = wrap();
+
+    await waitFor(() => expect(getByTestId('financial-balance')).toBeTruthy());
+    // The board leads with the "Agent workspace" title instead of the logo.
+    expect(queryByTestId('home-wordmark')).toBeNull();
+    expect(getByText('Agent workspace')).toBeTruthy();
+    // Help must still be reachable with the wordmark gone.
+    expect(getByTestId('nav-support-home')).toBeTruthy();
+  });
+
+  test('Recent activity sits directly after the action grid and owns the "See all" entry point', async () => {
+    primeMocks(allAllowed);
+    const { getByTestId, getByText, queryByText } = wrap();
+
+    // Wait for a ROW, not just the section: the container mounts immediately while the feed resolves.
+    await waitFor(() => expect(getByTestId('activity-row-txn-1')).toBeTruthy());
+
+    // The section exists, is populated, and its "See all" link reaches the full history.
+    expect(getByTestId('home-activity')).toBeTruthy();
+    expect(getByText('Recent activity')).toBeTruthy();
+    fireEvent.press(getByText('See all'));
+    expect(mockNavigate).toHaveBeenCalledWith('Transactions');
+
+    // The old full-width control is gone — "See all" is now the only history entry point.
+    expect(queryByText('Transaction History')).toBeNull();
+  });
+
+  test('activity rows never render an unmasked customer phone number', async () => {
+    primeMocks(allAllowed);
+    const { getByTestId, queryByText } = wrap();
+
+    await waitFor(() => expect(getByTestId('activity-row-txn-1')).toBeTruthy());
+
+    // Fixture holds 08031234567; the dashboard must show a masked form only.
+    expect(queryByText(/08031234567/)).toBeNull();
+    expect(queryByText(/080•••••567/)).toBeTruthy();
+  });
+
+  test('activity labels follow the transaction type, not the float-side direction', async () => {
+    /*
+      Regression guard for a real defect found against live data: the API reports `direction` from
+      the FLOAT's point of view, so a CASH_OUT arrives as CREDIT. Driving the subtitle off direction
+      printed "Money in" under the words "Cash-out". The row must read "To <customer>".
+    */
+    primeMocks(allAllowed);
+    const { getByTestId } = wrap();
+
+    await waitFor(() => expect(getByTestId('activity-row-txn-1')).toBeTruthy());
+
+    // txn-1 is CASH_OUT with direction CREDIT — the exact combination that used to mislabel.
+    const row = within(getByTestId('activity-row-txn-1'));
+    expect(row.getByText('Cash-out')).toBeTruthy();
+    expect(row.getByText(/^To 080/)).toBeTruthy();
+    expect(row.queryByText('Money in')).toBeNull();
+  });
+
+  test('a failed activity feed does not take the dashboard down', async () => {
+    primeMocks(allAllowed);
+    mockApi.getAgentTransactions.mockRejectedValue(new Error('feed down'));
+    const { getByTestId, getByText } = wrap();
+
+    await waitFor(() => expect(getByTestId('activity-unavailable')).toBeTruthy());
+    // Money, grid and Help all still render.
+    expect(getByTestId('financial-balance')).toBeTruthy();
+    expect(getByTestId('nav-cash-to-wallet')).toBeTruthy();
+    expect(getByText('Help')).toBeTruthy();
+  });
+
+  test('an empty feed says so instead of showing a blank block', async () => {
+    primeMocks(allAllowed);
+    mockApi.getAgentTransactions.mockResolvedValue(emptyActivityFixture);
+    const { getByTestId } = wrap();
+
+    await waitFor(() => expect(getByTestId('activity-empty')).toBeTruthy());
+  });
+
+  test('Transfer to bank copy never says "withdraw"', async () => {
+    primeMocks(allAllowed);
+    const { getByTestId, queryByText } = wrap();
+
+    await waitFor(() => expect(getByTestId('nav-bank-withdrawal')).toBeTruthy());
+    // Arena 3 correction: "withdraw" was removed from user-facing copy.
+    expect(queryByText(/withdraw/i)).toBeNull();
   });
 
   test('the redesigned Home never renders internal wallet or ledger identifiers', async () => {
