@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Approvals inbox — peer refresh fix</title>
+    <style>
+      :root { --ink:#16211c; --muted:#5b6b63; --line:#d9e2dd; --bg:#f7faf8;
+        --pass:#1a7f4b; --pass-bg:#e6f4ec; }
+      * { box-sizing: border-box; }
+      body { margin:0; padding:32px 28px 64px; background:var(--bg); color:var(--ink);
+        font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+      main { max-width:1080px; margin:0 auto; }
+      h1 { margin:0 0 6px; font-size:26px; letter-spacing:-0.01em; }
+      .sub { margin:0 0 24px; color:var(--muted); }
+      .banner { display:flex; flex-wrap:wrap; gap:10px 22px; padding:14px 18px; margin-bottom:26px;
+        background:#fff; border:1px solid var(--line); border-radius:10px; font-size:13px; color:var(--muted); }
+      .banner b { color:var(--ink); font-weight:600; }
+      table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+      th,td { padding:11px 13px; text-align:left; vertical-align:top; border-bottom:1px solid var(--line); font-size:13.5px; }
+      th { background:#eef4f0; font-size:12px; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted); }
+      tr:last-child td { border-bottom:0; }
+      td.id { font-weight:600; white-space:nowrap; }
+      .tag { display:inline-block; padding:1px 8px; border-radius:999px; font-weight:600; font-size:12px; }
+      .tag.pass { background:var(--pass-bg); color:var(--pass); }
+      h2 { margin:40px 0 12px; font-size:18px; }
+      figure { margin:0 0 26px; background:#fff; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+      figure img { display:block; width:100%; height:auto; border-bottom:1px solid var(--line); }
+      figcaption { padding:10px 14px; font-size:13px; color:var(--muted); }
+      figcaption b { color:var(--ink); }
+      .note { padding:14px 18px; background:#fff; border:1px solid var(--line); border-radius:10px; font-size:13.5px; margin-bottom:12px; }
+      .note.warn { background:#fffdf3; border-color:#efe3b8; }
+      code { background:#eef4f0; padding:1px 5px; border-radius:4px; font-size:12.5px; }
+      pre { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; overflow:auto; font-size:12.5px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Approvals inbox — counts now follow a peer's decision</h1>
+      <p class="sub">Chat 1 · worked locally only · nothing pushed, no hosted CI started.</p>
+
+      <div class="banner">
+        <span><b>Integration tip</b> <code>0f99d3b0</code></span>
+        <span><b>Base tree</b> <code>c78f24dd</code></span>
+        <span><b>Change</b> 1 file · +86 / −12</span>
+        <span><b>Poll</b> 15&nbsp;s</span>
+        <span><b>Verdict</b> <span class="tag pass">pass</span></span>
+        <span><b>Tests</b> 5 new</span>
+      </div>
+
+      <p class="note">
+        <b>The defect.</b> The inbox loaded on <code>[load, refreshToken]</code>, and
+        <code>refreshToken</code> only moves when <i>this</i> session acts. A peer's decision fired no
+        event the open page was listening for, and there was no timer at all — <code>setInterval</code>
+        appeared <b>0 times</b> in <code>apps/admin-web/src</code> and <b>0 times</b> in the bundle. So a
+        checker could sit on <i>Awaiting decision (1)</i> for a proposal already decided.
+      </p>
+
+      <h2>Verification — two real Chromium sessions</h2>
+      <table>
+        <thead><tr><th>#</th><th>Scenario</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td class="id">A</td><td>Checker B approves in its own session; A's open inbox is untouched</td>
+              <td>moved on its own in <b>6.0&nbsp;s</b> (poll 15&nbsp;s) · <code>pending 1→0</code>, <code>approved 0→1</code></td></tr>
+          <tr><td class="id">B</td><td>Checker B's authoring attempt is refused (403)</td>
+              <td>counters <b>unchanged</b> <code>{pending 1, approved 1, decided 0, all 2}</code>, and the re-read <b>did</b> run (<code>readAt</code> advanced 30&nbsp;s)</td></tr>
+          <tr><td class="id">C</td><td>Checker A approves with its own click</td>
+              <td>moved in <b>0.5&nbsp;s</b> — far under the poll, so it is the action, not a timer</td></tr>
+        </tbody>
+      </table>
+
+      <p class="note" style="margin-top:16px">
+        Scenario B is run across two poll cycles and only passes when the counters are unchanged
+        <b>and</b> <code>readAt</code> advanced. Without that second condition it would pass vacuously
+        on a screen whose poll had silently died.
+      </p>
+
+      <h2>Evidence</h2>
+
+      <figure>
+        <img src="shots/01-peer-approval-arrives.png" alt="The observer's inbox after the peer approved, with nothing pressed" />
+        <figcaption>
+          <b>A — the peer's approval arrives by itself.</b> The observer pressed nothing:
+          <i>Awaiting decision (0)</i> and <i>Approved — not applied (1)</i>. The approval is counted
+          where it belongs and is <b>not</b> shown as applied. The caption carries the new
+          <i>re-checked automatically</i> note and a stamp 15&nbsp;s after the previous read.
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="shots/02-refused-action-counts-hold.png" alt="The observer's inbox after the peer's refused attempt" />
+        <figcaption>
+          <b>B — a refusal changes nothing.</b> Two poll cycles after the peer's 403, the counters are
+          identical to before. The <code>readAt</code> stamp has advanced, which is what proves the
+          poll actually ran while the numbers held, rather than the screen having gone quiet.
+        </figcaption>
+      </figure>
+
+      <figure>
+        <img src="shots/03-own-action-immediate.png" alt="The observer's inbox after its own approval" />
+        <figcaption>
+          <b>C — the operator's own action is still immediate.</b> Reflected in half a second, well
+          inside the poll interval, so the pre-existing behaviour is intact.
+        </figcaption>
+      </figure>
+
+      <h2>Ordering — a background read cannot overwrite a newer result</h2>
+      <p class="note warn">
+        <b>Found while checking this, and fixed.</b> The first cut had every read claim a new
+        generation at issue time, and a poll tick was not blocked while a foreground read was in
+        flight. A tick landing while the operator's own decision was loading took the <i>higher</i>
+        generation, applied its result, and the decision-aware foreground response was then discarded
+        as stale.
+      </p>
+      <p class="note">
+        <b>The rule now:</b> only a foreground read claims a generation —
+        <code>silent ? generation.current : ++generation.current</code>. A background read holds the
+        generation it was issued under, so any newer foreground load invalidates it and it can never
+        invalidate one. Ticks are also skipped while any read is in flight (<code>loadingRef</code>),
+        which stops a background read being stacked on a foreground one at all.
+      </p>
+      <p class="note">
+        The regression test is
+        <code>a background read is not issued while a foreground read is in flight</code>, and it was
+        <b>verified to fail on the defective version</b> (<code>Expected: 9, Received: 10</code> — the
+        extra read) before passing on the fix. The <i>harmful</i> older-overwrites-newer shape was
+        never reachable, because generations are claimed at issue time; the defect was the redundant,
+        generation-stealing read on top of an in-flight foreground load.
+      </p>
+
+      <h2>The diff — one file</h2>
+      <pre>apps/admin-web/src/components/ApprovalEvaluationInbox.tsx   +69 / −12</pre>
+      <p class="note">
+        <b>Preserved deliberately:</b> the immediate refresh after this session's own actions
+        (<code>refreshToken</code> still forces a foreground load, and every load bumps the same
+        generation ref so the last request wins); every permission check (visibility is still
+        server-scoped by approval scope, role and assurance — no filtering moved into the client);
+        and the approved-versus-applied split (<code>REQUESTED</code> and <code>APPROVED</code> stay in
+        separate buckets).
+      </p>
+      <p class="note">
+        <b>Also handled:</b> polls never overlap; hidden tabs are skipped; a failed poll keeps the last
+        good counts but flags them <i>“counts may be stale”</i> instead of passing stale numbers off as
+        current; <code>pollIntervalMs={0}</code> disables polling entirely.
+      </p>
+
+      <h2>Tests</h2>
+      <p class="note">
+        <code>apps/admin-web/__tests__/approval-inbox-peer-refresh.test.tsx</code> — 5 tests:
+        a peer's decision arrives and lands in <i>Approved — not applied</i>; a refused peer action
+        leaves counts unchanged across three cycles; <code>pollIntervalMs={0}</code> disables the
+        poll; a failed re-check keeps the last good counts and says they may be stale.
+        Full Admin Web suite: <b>138 suites / 1436 tests passed, 0 failed</b>. <code>tsc --noEmit</code> clean.
+      </p>
+
+      <h2>Overlap with draft PR #99</h2>
+      <p class="note">
+        #99 touches <code>ApprovalsScreen.tsx</code>, but only to thread an <code>onOpenJournal</code>
+        callback to the funding receipt. It does not touch
+        <code>ApprovalEvaluationInbox.tsx</code> and does not alter the refresh wiring — <b>no overlap</b>,
+        and the two can land in either order.
+      </p>
+
+      <h2>Limitations, stated plainly</h2>
+      <p class="note warn">
+        Crossing sub-pages: if a poll lands mid-decision the list re-renders under the operator; the
+        decision form is keyed on the selected approval id and is not reset, but a row can shift. Lag is
+        up to one interval (≤15&nbsp;s) by design — if near-real-time is needed the right answer is a
+        server-pushed change feed, not a shorter timer. The poll costs one list read per open inbox per
+        15&nbsp;s.
+      </p>
+      <p class="note">
+        Sanitised: no sign-in identities, harness ports or database names are in this bundle.
+        Machine-readable detail: <a href="verification-result.json">verification-result.json</a>.
+        Full narrative: <a href="README.md">README.md</a>.
+      </p>
+    </main>
+  </body>
+</html>

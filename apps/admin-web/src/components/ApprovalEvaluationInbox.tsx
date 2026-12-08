@@ -64,12 +64,29 @@ const toneBackground: Record<string, string> = {
 const Id: React.FC<{ value: string | null }> = ({ value }) =>
   value ? <code>{value}</code> : <span className="a4-ops__muted">—</span>;
 
+/**
+ * How often an open inbox re-reads so that a decision recorded by a DIFFERENT checker session
+ * becomes visible without the operator pressing anything.
+ *
+ * The `refreshToken` prop only moves when THIS session changes something, so without a poll a
+ * shared queue's second operator is invisible: the screen keeps counting a proposal as awaiting a
+ * decision that has already been made. The poll is deliberately unhurried — counts on a shared
+ * queue tolerate a few seconds of lag far better than they tolerate a screen that is never right.
+ */
+export const APPROVAL_INBOX_POLL_INTERVAL_MS = 15_000;
+
 export interface ApprovalEvaluationInboxProps {
   currentPrincipalId?: string;
   selectedId?: string;
   canDecide: boolean;
   /** Bumped by the parent after a decision so the list re-reads authoritative state. */
   refreshToken?: number;
+  /**
+   * Cadence for re-reading an open inbox in the background. `0` disables the poll. A poll never
+   * runs while the tab is hidden, and never replaces the immediate refresh after this session's
+   * own actions.
+   */
+  pollIntervalMs?: number;
   onSelect: (record: ApprovalRecord) => void;
 }
 
@@ -78,6 +95,7 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
   selectedId,
   canDecide,
   refreshToken = 0,
+  pollIntervalMs = APPROVAL_INBOX_POLL_INTERVAL_MS,
   onSelect,
 }) => {
   const [records, setRecords] = useState<ApprovalRecord[]>([]);
@@ -86,8 +104,14 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
+  const [pollFailed, setPollFailed] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const generation = useRef(0);
+  // Mirrors `loading` for the interval callback, which cannot read state without re-subscribing.
+  const loadingRef = useRef(false);
+  useEffect(() => {
+    loadingRef.current = loading;
+  }, [loading]);
   useEffect(
     () => () => {
       generation.current += 1;
@@ -95,9 +119,21 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
     [],
   );
 
-  const load = useCallback(async () => {
-    const request = ++generation.current;
-    setLoading(true);
+  const load = useCallback(async (options?: { silent?: boolean }) => {
+    const silent = options?.silent === true;
+    // Only a FOREGROUND load claims a new generation. A background read deliberately does not
+    // supersede anything: it is the least authoritative read on the screen, so it may never
+    // invalidate a foreground result that is already in flight.
+    //
+    // Without this a poll ticking while the operator's own decision was loading would take the
+    // higher generation, apply its pre-decision data when it resolved, and cause the newer
+    // decision-aware foreground response to be discarded — the background read would overwrite a
+    // newer result. Tying the background read to the generation it was issued under means any
+    // foreground load started after it correctly invalidates it instead.
+    const request = silent ? generation.current : ++generation.current;
+    // A background poll must not flash "Refreshing…", and must not hide records that are already
+    // on screen: the operator may be reading them. Foreground loads keep the existing behaviour.
+    if (!silent) setLoading(true);
     setError('');
     try {
       const page = await Arena4OperationsApi.approvals({ limit: 50, offset: 0 });
@@ -115,14 +151,20 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
       setLoadedAt(new Date());
     } catch (loadFailure) {
       if (request !== generation.current) return;
-      setRecords([]);
-      setTotal(0);
-      setError(
-        describeHttpError(
-          loadFailure,
-          'The approval inbox could not be loaded. Existing decisions are unaffected.',
-        ),
-      );
+      // A failed background poll leaves the last good read untouched but says so, rather than
+      // silently presenting stale counts as current.
+      if (!silent) {
+        setRecords([]);
+        setTotal(0);
+        setError(
+          describeHttpError(
+            loadFailure,
+            'The approval inbox could not be loaded. Existing decisions are unaffected.',
+          ),
+        );
+      } else {
+        setPollFailed(true);
+      }
     } finally {
       if (request === generation.current) setLoading(false);
     }
@@ -131,6 +173,37 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
   useEffect(() => {
     void load();
   }, [load, refreshToken]);
+
+  // Background re-read so a decision made by ANOTHER checker session shows up without a manual
+  // refresh. Sequential (never overlapping), skipped while the tab is hidden, and skipped while a
+  // request is already in flight. A foreground load — including the one triggered by
+  // `refreshToken` after this session's own decision — always wins, because it is issued later.
+  useEffect(() => {
+    if (!pollIntervalMs || pollIntervalMs <= 0) return undefined;
+    let stopped = false;
+    let running = false;
+    let timer: ReturnType<typeof setInterval> | null = null;
+
+    const tick = () => {
+      if (stopped || running) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      // One background read at a time. `loading` covers the case the local flag cannot see: a
+      // FOREGROUND load may be in flight (the operator just acted), and stacking a background read
+      // on top of it is exactly the overlap that makes ordering ambiguous.
+      if (loadingRef.current) return;
+      running = true;
+      setPollFailed(false);
+      void load({ silent: true }).finally(() => {
+        running = false;
+      });
+    };
+
+    timer = setInterval(tick, pollIntervalMs);
+    return () => {
+      stopped = true;
+      if (timer !== null) clearInterval(timer);
+    };
+  }, [load, pollIntervalMs]);
 
   const visible = useMemo(
     () => (group === 'all' ? records : records.filter((record) => groupOf(record) === group)),
@@ -417,8 +490,10 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
       {loadedAt && !error ? (
         <p style={styles.muted} data-testid="approval-inbox-caption">
           Showing {visible.length} of {total} approval{total === 1 ? '' : 's'} visible to this
-          session · read at {formatInstant(loadedAt.toISOString())} · server-scoped by approval
-          scope, role and assurance.
+          session · read at {formatInstant(loadedAt.toISOString())}
+          {pollIntervalMs > 0 && !pollFailed ? ' · re-checked automatically' : ''}
+          {pollFailed ? ' · latest automatic re-check failed, counts may be stale' : ''} ·
+          server-scoped by approval scope, role and assurance.
         </p>
       ) : null}
     </section>
