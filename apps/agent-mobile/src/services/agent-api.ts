@@ -296,15 +296,59 @@ export async function requestAgentMfaChallenge(
 }
 
 /* ---------------------------------------------------------------------------
- * Recipient / Customer Resolution (GET /recipients/resolve)
+ * Recipient / Customer Resolution (GET /agents/me/transfer-recipient)
  * ------------------------------------------------------------------------- */
 
-/** Recipient identity as resolved by GET /recipients/resolve (agent-facing). */
+/**
+ * The Agent's own scoped resolution endpoint.
+ *
+ * The three Agent money journeys previously used the generic `GET /recipients/resolve`, which an
+ * Agent principal cannot call: the route declares `agentAccess: 'ANY'` while
+ * `AuthorizationService.checkAgentScope` treats `'ANY'` as a denial, so every lookup came back
+ * `403 Authorization denied` and cash-in, cash-out and cash-to-cash claim all died at their first
+ * step.
+ *
+ * `GET /agents/me/transfer-recipient` is the route the Agent app is meant to use. It is scoped to
+ * the authenticated Agent (`agents/me`), it is already exercised by the backend suite
+ * (test/a23-customer-app.integration.spec.ts) for BOTH recipient kinds — CUSTOMER and AGENT — and
+ * it returns exactly what these screens need, including the `ownerId` they carry internally as
+ * `customerId`.
+ *
+ * One behavioural difference is handled explicitly by each caller: this endpoint resolves to a
+ * unique ACTIVE wallet, so it answers `409` instead of `200` when the recipient has no unambiguous
+ * NGN wallet. That is a real, displayable look-up outcome, not an outage.
+ */
+export const RECIPIENT_RESOLUTION_PATH = 'api/v1/agents/me/transfer-recipient';
+
+/** Recipient identity as resolved for the authenticated Agent. */
 export interface ResolvedRecipientView {
   ownerType: 'CUSTOMER' | 'AGENT';
   receivingNumber: string;
   display: string;
   status: string;
+}
+
+interface AgentRecipientResolutionBody {
+  ownerType: 'CUSTOMER' | 'AGENT';
+  ownerId: string;
+  receivingNumber: string;
+  display: string;
+  status: string;
+  /** Present for both recipient kinds: resolution requires a unique ACTIVE NGN wallet. */
+  walletId: string;
+  currency: string;
+}
+
+/**
+ * The single wire call behind both resolvers. Currency is required by the endpoint and the Agent
+ * app is NGN-only, so it is fixed here rather than threaded through every screen.
+ */
+function resolveRecipientForAgent(identifier: string): Promise<AgentRecipientResolutionBody> {
+  return ApiClient.get<AgentRecipientResolutionBody>(
+    `${RECIPIENT_RESOLUTION_PATH}?identifier=${encodeURIComponent(
+      identifier.trim(),
+    )}&currency=NGN`,
+  );
 }
 
 /**
@@ -317,18 +361,12 @@ export interface ResolvedCustomerRecipientView extends ResolvedRecipientView {
 }
 
 /**
- * GET /recipients/resolve?identifier=... — identity needed to credit/debit.
- * The backend internal `ownerId` is stripped for generic views, or assigned
- * to `customerId` internally for authorized financial commands.
+ * Identity needed to credit/debit a recipient, for CUSTOMER and AGENT recipients alike.
+ * The backend internal `ownerId` is stripped for generic views, or assigned to `customerId`
+ * internally for authorized financial commands.
  */
 export async function resolveAgentRecipient(identifier: string): Promise<ResolvedRecipientView> {
-  const raw = await ApiClient.get<{
-    ownerType: 'CUSTOMER' | 'AGENT';
-    ownerId: string;
-    receivingNumber: string;
-    display: string;
-    status: string;
-  }>(`api/v1/recipients/resolve?identifier=${encodeURIComponent(identifier.trim())}`);
+  const raw = await resolveRecipientForAgent(identifier);
   return {
     ownerType: raw.ownerType,
     receivingNumber: raw.receivingNumber,
@@ -340,13 +378,7 @@ export async function resolveAgentRecipient(identifier: string): Promise<Resolve
 export async function resolveCustomerRecipient(
   identifier: string,
 ): Promise<ResolvedCustomerRecipientView> {
-  const raw = await ApiClient.get<{
-    ownerType: 'CUSTOMER' | 'AGENT';
-    ownerId: string;
-    receivingNumber: string;
-    display: string;
-    status: string;
-  }>(`api/v1/recipients/resolve?identifier=${encodeURIComponent(identifier.trim())}`);
+  const raw = await resolveRecipientForAgent(identifier);
   return {
     ownerType: raw.ownerType,
     customerId: raw.ownerId,

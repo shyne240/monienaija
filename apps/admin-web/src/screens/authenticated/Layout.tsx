@@ -704,6 +704,11 @@ export const Layout: React.FC = () => {
                 ? (agentId: string) => handleNav('support', { agentId })
                 : undefined
             }
+            onOpenJournal={
+              isVisible('ledgerExplorer')
+                ? (journalId: string) => handleNav('ledgerExplorer', { journalId })
+                : undefined
+            }
           />
         );
       case 'agentClasses':
@@ -952,6 +957,11 @@ export const Layout: React.FC = () => {
             // Offered only when this session can actually open the notification workspace.
             onOpenNotifications={
               isVisible('notifications') ? () => handleNav('notifications') : undefined
+            }
+            onOpenJournal={
+              isVisible('ledgerExplorer')
+                ? (journalId: string) => handleNav('ledgerExplorer', { journalId })
+                : undefined
             }
           />
         );

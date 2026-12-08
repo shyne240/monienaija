@@ -24,6 +24,7 @@ import {
   verifyAgentTransactionPin,
   requestAgentMfaChallenge,
   resolveAgentRecipient,
+  resolveCustomerRecipient,
   setPendingTransferCode,
   consumePendingTransferCode,
   clearPendingTransferCode,
@@ -122,21 +123,31 @@ describe('Agent operating-context API bindings', () => {
     });
   });
 
-  describe('GET /recipients/resolve binding (Cash→Wallet recipient identity)', () => {
-    test('resolves identity and STRIPS the internal ownerId before returning', async () => {
-      mockClient.get.mockResolvedValue({
-        ownerType: 'CUSTOMER',
-        ownerId: 'internal-customer-id',
-        receivingNumber: '8000000001',
-        display: 'Ada N.',
-        status: 'ACTIVE',
-      });
+  describe('Agent-scoped recipient resolution (Cash→Wallet, Wallet→Cash, Cash→Cash claim)', () => {
+    /** Wire shape returned by GET /agents/me/transfer-recipient. */
+    const resolutionBody = {
+      ownerType: 'CUSTOMER',
+      ownerId: 'internal-customer-id',
+      receivingNumber: '8000000001',
+      display: 'Ada N.',
+      status: 'ACTIVE',
+      walletId: 'wallet-uuid',
+      currency: 'NGN',
+    };
+
+    test('cash→wallet resolves through the agent-scoped endpoint, not the forbidden generic one', async () => {
+      mockClient.get.mockResolvedValue(resolutionBody);
 
       const view = await resolveAgentRecipient(' 8000000001 ');
 
-      // Binding trims before transport:
+      // The generic `api/v1/recipients/resolve` is NOT callable by an Agent principal: the route
+      // declares agentAccess 'ANY' and checkAgentScope denies 'ANY', so every lookup 403'd and all
+      // three journeys died on their first step. Pin the endpoint that actually resolves.
       expect(mockClient.get).toHaveBeenCalledWith(
-        'api/v1/recipients/resolve?identifier=8000000001',
+        'api/v1/agents/me/transfer-recipient?identifier=8000000001&currency=NGN',
+      );
+      expect(mockClient.get).not.toHaveBeenCalledWith(
+        expect.stringContaining('recipients/resolve'),
       );
       expect(view).toEqual({
         ownerType: 'CUSTOMER',
@@ -145,6 +156,30 @@ describe('Agent operating-context API bindings', () => {
         status: 'ACTIVE',
       });
       expect('ownerId' in view).toBe(false); // internal ids never leak into the app
+    });
+
+    test('cash-out and claim carry ownerId through as customerId', async () => {
+      mockClient.get.mockResolvedValue(resolutionBody);
+
+      const view = await resolveCustomerRecipient('8000000001');
+
+      // The amount/confirm screens send `customer.customerId` to the backend; resolution returns
+      // it as `ownerId`, so this mapping is what makes cash-out and claim payable at all.
+      expect(view.customerId).toBe('internal-customer-id');
+      expect(view.ownerType).toBe('CUSTOMER');
+      expect(view.status).toBe('ACTIVE');
+    });
+
+    test('currency is always requested explicitly — the endpoint rejects a missing one', async () => {
+      mockClient.get.mockResolvedValue(resolutionBody);
+
+      await resolveCustomerRecipient('8000000001');
+
+      // resolveForWalletTransfer throws BadRequest when currency is absent, so it must never be
+      // omitted from the query string.
+      expect(mockClient.get).toHaveBeenCalledWith(
+        'api/v1/agents/me/transfer-recipient?identifier=8000000001&currency=NGN',
+      );
     });
   });
 
