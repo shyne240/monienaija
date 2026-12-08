@@ -83,7 +83,9 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="Home"
             component={HomeScreen}
-            options={{ title: 'MonieNaija Agent' }}
+            // The approved Home board carries its own brand bar (wordmark + Help), so the native
+            // stack header is suppressed to avoid a second, conflicting title bar.
+            options={{ headerShown: false }}
           />
           <Stack.Screen
             name="SendMoney"

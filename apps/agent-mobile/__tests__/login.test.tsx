@@ -21,7 +21,10 @@ describe('LoginScreen', () => {
     const { getByTestId, getByText } = render(<LoginScreen />);
     expect(getByTestId('agent-id-input')).toBeTruthy();
     expect(getByTestId('password-input')).toBeTruthy();
-    expect(getByText('MonieNaija Agent')).toBeTruthy();
+    // Redesign: the screen is titled "Agent sign in" and carries the official wordmark image
+    // (asserted by testID, because a PNG has no text node).
+    expect(getByText('Agent sign in')).toBeTruthy();
+    expect(getByTestId('login-wordmark')).toBeTruthy();
   });
 
   test('validates required fields', () => {

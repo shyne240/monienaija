@@ -160,7 +160,9 @@ describe('HomeScreen (real Agent operating context)', () => {
 
     const { getByTestId, getByText, queryByText } = wrap(<HomeScreen />);
     await waitFor(() => expect(getByTestId('nav-cash-to-cash-claim')).toBeTruthy());
-    expect(getByText('Cash→Cash — assist beneficiary claim')).toBeTruthy();
+    // Redesign: the action is presented as the "Claim cash" tile; the label is still asserted so
+    // the entry point cannot silently disappear.
+    expect(getByText('Claim cash')).toBeTruthy();
     expect(getByTestId('c2c-redemption-method-note').props.children).toMatch(
       /Customer wallet or the claiming Agent.*NGN float for cash payout/,
     );
