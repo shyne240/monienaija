@@ -30,3 +30,6 @@ junit.xml
 
 data/private-poa/
 data/
+
+# Slice-1 walk crash-recovery breadcrumb — written on every row, not evidence in its own right.
+docs/integration/evidence/slice1-commercial-queue/slice1-rows.partial.json

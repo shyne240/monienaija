@@ -1,0 +1,153 @@
+{
+  "startedAt": "2026-12-09T04:45:55.395Z",
+  "base": "http://127.0.0.1:4881",
+  "api": "http://127.0.0.1:4880",
+  "database": "slice1_queue",
+  "sliceTip": "339cabdaee30f8843779fe7e6dec255f7b501dd6",
+  "sliceTree": "f3cf34e28a0075e21b8532963e02a7a13ebf4365",
+  "finishedAt": "2026-12-09T04:47:23.684Z",
+  "domainsApplied": [
+    {
+      "domain": "fee",
+      "approvalId": "396ef072-a119-47db-a68d-935be0523f08",
+      "ok": true
+    },
+    {
+      "domain": "commission",
+      "approvalId": "bdbaab99-a605-48fa-aab3-5e07848f2968",
+      "ok": true
+    },
+    {
+      "domain": "reward",
+      "approvalId": "d22e9e91-7393-4c1f-8bea-82585f1af267",
+      "ok": true
+    }
+  ],
+  "ruleCountsAtEnd": {
+    "fee_rules": 1,
+    "commission_rules": 1,
+    "reward_rules": 1
+  },
+  "problems": [],
+  "shots": [
+    "shots/01-awaiting-checker.png",
+    "shots/01-card-awaiting-checker.png",
+    "shots/02-awaiting-apply-fee.png",
+    "shots/02-card-awaiting-apply-fee.png",
+    "shots/02-applied-fee.png",
+    "shots/02-receipt-fee.png",
+    "shots/03-awaiting-apply-commission.png",
+    "shots/03-card-awaiting-apply-commission.png",
+    "shots/03-applied-commission.png",
+    "shots/03-receipt-commission.png",
+    "shots/04-awaiting-apply-reward.png",
+    "shots/04-card-awaiting-apply-reward.png",
+    "shots/04-applied-reward.png",
+    "shots/05-expired.png",
+    "shots/05-card-expired.png",
+    "shots/06-refused-decision.png",
+    "shots/06-card-refused-decision.png",
+    "shots/07-other-routes.png"
+  ],
+  "rows": [
+    {
+      "id": "Q1",
+      "area": "One card per commercial proposal",
+      "role": "FINANCE_CONTROLLER",
+      "action": "Open Approvals with a fee proposal awaiting a checker",
+      "expected": "Exactly one card for the proposal, naming what changes, its state, its deadline, who acts next, and offering Approve only",
+      "observed": "cards=1 state=awaiting_checker actions=[\"Approve\",\"Reject\"]; card text: FEE CHANGE Fee change · proposal v1 Requested 12/9/2026, 4:45:55 AM Awaiting checker Why: Slice 1 — fee application WHAT CHANGES Flat fee: NGN 17.30 VAT: 7.50% Customer class: STANDARD Effective from: 2026-12-10T04:45:55.000Z Priority: Not set (lowest) Active:",
+      "persists": "Proposal 396ef072-a119-47db-a68d-935be0523f08 written by the maker through POST /internal/fee-rules on slice1_queue.",
+      "outcome": "pass",
+      "frame": "shots/01-card-awaiting-checker.png",
+      "checks": {
+        "oneCard": true,
+        "namesWhatChanges": true,
+        "namesState": true,
+        "namesDeadline": true,
+        "namesNextActor": true,
+        "offersApprove": true,
+        "applyNotOfferedYet": true,
+        "otherWorkflowsStillReachable": true,
+        "noApiQuotingBanners": true
+      }
+    },
+    {
+      "id": "Q2",
+      "area": "Page shape",
+      "role": "FINANCE_CONTROLLER",
+      "action": "Read the Approvals page around the commercial queue",
+      "expected": "The commercial queue is the page; funding, notification governance and recovery remain reachable as labelled routes; no screen quotes API paths",
+      "observed": "{\"docHeight\":2673,\"heading1\":\"Approvals\",\"queueAt\":497,\"routesHeading\":\"Elsewhere in approvals\",\"competing\":{\"evaluationInbox\":true,\"genericChecker\":true,\"fundingWorkspace\":true},\"apiQuotingBanners\":[],\"approveButtons\":1,\"applyButtons\":0}",
+      "persists": "Counted from the rendered DOM of the built bundle served by the harness.",
+      "outcome": "pass",
+      "frame": "shots/01-awaiting-checker.png"
+    },
+    {
+      "id": "Q3",
+      "area": "Fee rule: submitted → approved → applied on one card",
+      "role": "FINANCE_CONTROLLER",
+      "action": "Approve the fee proposal, then press \"Apply approved fee\" on the same card",
+      "expected": "After Approve the same card says the change is approved but not applied and offers only Apply; after Apply it says the rule is live; the server records the approval as consumed and exactly one rule exists",
+      "observed": "{\"stoppedAt\":null,\"before\":{\"state\":\"awaiting_checker\",\"actions\":[\"Approve\",\"Reject\"]},\"afterApprove\":{\"state\":\"awaiting_apply\",\"actions\":[\"Apply approved fee\"],\"text\":\"FEE CHANGE Fee change · proposal v2 Requested 12/9/2026, 4:45:55 AM · approved by the independent checker Approved · not yet applied Why: Slice 1 — fee application WHAT CHANGES Flat fee: NGN 17.30 VAT: 7.50% Customer class: STANDARD Effective from: 2026-12-10T\"},\"afterApply\":{\"state\":null,\"receiptCaptured\":true,\"confirmation\":null,\"pageText\":\"Skip to main content ▦ ♙ ◈ ◫ ▤ ⚙ MonieNaija One Workforce console ‹ Overview Customers & agents Institutions Finance Products & pricing Administration Role governance Approvals Notifications Workforce directory ⌕ 2 FINANCE CONTROLLER ⌄ WORKFORCE AND GOVERNANCE Approvals Commercial rule changes awaiting a decision. Newest first. What this page decides Fee, commission and reward rule changes only. A\"},\"approvalRow\":{\"status\":\"CONSUMED\",\"version\":3,\"consumedAt\":\"2026-12-09T04:46:14.123Z\",\"resourceId\":null},\"rulesCreatedForProposal\":1,\"ruleId\":\"e2d985dc-fbe1-4443-bae6-c9fc85bee058\",\"steps\":{\"sameCardAfterApprove\":true,\"approveControlRemoved\":true,\"applyControlOffered\":true,\"applyControlEnabled\":true,\"confirmationShown\":true,\"serverConsumedApproval\":true,\"consumedAtRecorded\":true,\"exactlyOneRuleCreated\":true}}",
+      "persists": "Proposal 396ef072-a119-47db-a68d-935be0523f08 → row status CONSUMED on slice1_queue; evidence screenshots kept.",
+      "outcome": "pass",
+      "frame": "shots/02-card-applied-fee.png"
+    },
+    {
+      "id": "Q4",
+      "area": "Commission rule: submitted → approved → applied on one card",
+      "role": "FINANCE_CONTROLLER",
+      "action": "Approve the commission proposal, then press \"Apply approved commission\" on the same card",
+      "expected": "After Approve the same card says the change is approved but not applied and offers only Apply; after Apply it says the rule is live; the server records the approval as consumed and exactly one rule exists",
+      "observed": "{\"stoppedAt\":null,\"before\":{\"state\":\"awaiting_checker\",\"actions\":[\"Approve\",\"Reject\"]},\"afterApprove\":{\"state\":\"awaiting_apply\",\"actions\":[\"Apply approved commission\"],\"text\":\"COMMISSION CHANGE Commission change · proposal v2 Requested 12/9/2026, 4:46:21 AM · approved by the independent checker Approved · not yet applied Why: Slice 1 — commission application WHAT CHANGES Amount: NGN 12.10 Paid to: AGENT Calculated as: FIXED Basis: P\"},\"afterApply\":{\"state\":null,\"receiptCaptured\":true,\"confirmation\":null,\"pageText\":\"Skip to main content ▦ ♙ ◈ ◫ ▤ ⚙ MonieNaija One Workforce console ‹ Overview Customers & agents Institutions Finance Products & pricing Administration Role governance Approvals Notifications Workforce directory ⌕ 2 FINANCE CONTROLLER ⌄ WORKFORCE AND GOVERNANCE Approvals Commercial rule changes awaiting a decision. Newest first. What this page decides Fee, commission and reward rule changes only. A\"},\"approvalRow\":{\"status\":\"CONSUMED\",\"version\":3,\"consumedAt\":\"2026-12-09T04:46:32.737Z\",\"resourceId\":null},\"rulesCreatedForProposal\":1,\"ruleId\":\"1573c5cd-19ef-4572-9eb3-1ff0af609d33\",\"steps\":{\"sameCardAfterApprove\":true,\"approveControlRemoved\":true,\"applyControlOffered\":true,\"applyControlEnabled\":true,\"confirmationShown\":true,\"serverConsumedApproval\":true,\"consumedAtRecorded\":true,\"exactlyOneRuleCreated\":true}}",
+      "persists": "Proposal bdbaab99-a605-48fa-aab3-5e07848f2968 → row status CONSUMED on slice1_queue; evidence screenshots kept.",
+      "outcome": "pass",
+      "frame": "shots/03-card-applied-commission.png"
+    },
+    {
+      "id": "Q5",
+      "area": "Reward rule: submitted → approved → applied on one card",
+      "role": "FINANCE_CONTROLLER",
+      "action": "Approve the reward proposal, then press \"Execute approved change\" on the same card",
+      "expected": "After Approve the same card says the change is approved but not applied and offers only Apply; after Apply it says the rule is live; the server records the approval as consumed and exactly one rule exists",
+      "observed": "{\"stoppedAt\":null,\"before\":{\"state\":\"awaiting_checker\",\"actions\":[\"Approve\",\"Reject\"]},\"afterApprove\":{\"state\":\"awaiting_apply\",\"actions\":[\"Execute approved change\"],\"text\":\"REWARD CHANGE Reward change · proposal v2 Requested 12/9/2026, 4:46:40 AM · approved by the independent checker Approved · not yet applied Why: Slice 1 — reward application WHAT CHANGES Reward: NGN 5.10 Paid to: CUSTOMER Reward type: CASHBACK Calculated as: FI\"},\"afterApply\":{\"state\":null,\"receiptCaptured\":false,\"confirmation\":\"Approved change d22e9e91-7393-4c1f-8bea-82585f1af267 executed and consumed.\",\"pageText\":\"Skip to main content ▦ ♙ ◈ ◫ ▤ ⚙ MonieNaija One Workforce console ‹ Overview Customers & agents Institutions Finance Products & pricing Administration Role governance Approvals Notifications Workforce directory ⌕ 2 FINANCE CONTROLLER ⌄ WORKFORCE AND GOVERNANCE Approvals Commercial rule changes awaiting a decision. Newest first. What this page decides Fee, commission and reward rule changes only. A\"},\"approvalRow\":{\"status\":\"CONSUMED\",\"version\":3,\"consumedAt\":\"2026-12-09T04:46:51.234Z\",\"resourceId\":null},\"rulesCreatedForProposal\":1,\"ruleId\":\"6dc0b25e-7714-440d-a5f5-0f8bb7ec4602\",\"steps\":{\"sameCardAfterApprove\":true,\"approveControlRemoved\":true,\"applyControlOffered\":true,\"applyControlEnabled\":true,\"confirmationShown\":true,\"serverConsumedApproval\":true,\"consumedAtRecorded\":true,\"exactlyOneRuleCreated\":true}}",
+      "persists": "Proposal d22e9e91-7393-4c1f-8bea-82585f1af267 → row status CONSUMED on slice1_queue; evidence screenshots kept.",
+      "outcome": "pass",
+      "frame": "shots/04-card-applied-reward.png"
+    },
+    {
+      "id": "Q6",
+      "area": "Expired proposal: shown, explained, refused",
+      "role": "FINANCE_CONTROLLER",
+      "action": "Open Approvals with a proposal whose deadline has passed, then attempt the decision the UI no longer offers",
+      "expected": "The lapsed proposal stays visible as expired with a next step, offers no Approve or Apply, the server refuses the late decision itself, and the record and rule tables are unchanged",
+      "observed": "{\"checks\":{\"stillVisible\":true,\"saysExpired\":true,\"saysWhyItMatters\":true,\"saysNextStep\":true,\"noApprove\":true,\"noApply\":true,\"serverRefusedLateDecision\":true,\"neverApproved\":true,\"neverConsumed\":true,\"noApproverRecorded\":true,\"ruleCountUnchanged\":true,\"nothingCreated\":true},\"cardText\":\"FEE CHANGE Fee change · proposal v2 Requested 12/9/2026, 4:46:58 AM Expired Why: Slice 1 — expiry probe WHAT CHANGES Flat fee: NGN 17.30 VAT: 7.50% Customer class: STANDARD Effective from: 2026-12-10T04:46:58.000Z Priority: Not set (lowest) Active: Yes Fee terms The maker must resubmit Submit a new \",\"actions\":[],\"lateDecisionHttp\":201,\"lateDecisionBody\":{\"approved\":false,\"approval\":{\"id\":\"1da14efd-bef3-46be-a18a-99daeefbf00c\",\"actionType\":\"FEE_RULE_CREATE\",\"resourceType\":\"FEE_RULE\",\"resourceId\":null,\"customerId\":null,\"actionFingerprint\":\"0da88803a189db8df66cc4c36a66c530395cb645ddce811385688c3e581eb4f5\",\"requesterPrincipalId\":\"https://idp.example.com:local-admin-credential:cc12037b2b90869722d01e356f81e857\",\"approvedBy\":null,\"reason\":\"Slice 1 — expiry probe\",\"approvalScope\":\"fee_rule.create\",\"requiredAssurance\":\"MFA\",\"policy\":{\"action\":\"FEE_RULE_CREATE\",\"resourceType\":\"FEE_RULE\",\"requiredRoles\":[\"FINANCE_PREPARER\"],\"customerAccess\":\"NONE\",\"requestDetails\":{\"reason\":\"Slice 1 — expiry probe\",\"vatBps\":750,\"currency\":\"NGN\",\"isActive\":true,\"productCode\":\"CUSTOMER_FUNDING\",\"flatFeeMinor\":\"1730\",\"effectiveFrom\":\"2026-12-10T04:46:58.000Z\",\"percentageBps\":0,\"customerClassCode\":\"STANDARD\"},\"requiredAnyRole\":[\"FINANCE_PREPARER\"],\"minimumAssurance\":\"MFA\",\"requiredFunctions\":[\"fee_rule.create\"],\"allowedPrincipalTypes\":[\"OPERATOR\",\"SERVICE\",\"PRIVILEGED\"]},\"status\":\"EXPIRED\",\"isEmergency\":false,\"requestedAt\":\"2026-12-09T04:46:58.209Z\",\"expiresAt\":\"2026-12-09T04:44:58.217Z\",\"approvedAt\":null,\"rejectedAt\":null,\"cancelledAt\":null,\"consumedAt\":null,\"version\":2},\"reason\":\"EXPIRED\"},\"rowBefore\":{\"status\":\"REQUESTED\",\"version\":1},\"rowAfter\":{\"status\":\"EXPIRED\",\"version\":2},\"rulesBefore\":{\"fee_rules\":1,\"commission_rules\":1,\"reward_rules\":1},\"rulesAfter\":{\"fee_rules\":1,\"commission_rules\":1,\"reward_rules\":1}}",
+      "persists": "expires_at moved into the past for 1da14efd-bef3-46be-a18a-99daeefbf00c; the refusal itself came from the running service.",
+      "outcome": "pass",
+      "frame": "shots/05-card-expired.png"
+    },
+    {
+      "id": "Q7",
+      "area": "Refused approval: record unchanged",
+      "role": "FINANCE_CONTROLLER",
+      "action": "Attempt a decision that the server refuses (the maker deciding its own proposal, and the checker approving a stale version)",
+      "expected": "The service refuses, the card stays awaiting a checker, says why, still offers Approve, and no rule is created",
+      "observed": "{\"checks\":{\"approverCannotSelfDecide\":true,\"cardStaysAwaitingChecker\":true,\"refusalExplained\":true,\"stillOffersApprove\":true,\"noApply\":true,\"recordNotApplied\":true,\"nothingCreated\":true},\"selfDecisionHttp\":403,\"selfDecisionBody\":{\"message\":\"Approval authorization denied: ROLE_MISSING\",\"error\":\"Forbidden\",\"statusCode\":403},\"alert\":[\"Decision not confirmed: STALE_VERSION\"],\"cardStateAfter\":\"awaiting_checker\",\"rowBefore\":{\"status\":\"REQUESTED\",\"version\":1},\"rowAfter\":{\"status\":\"REQUESTED\",\"version\":2},\"rulesBefore\":{\"fee_rules\":1,\"commission_rules\":1,\"reward_rules\":1},\"rulesAfter\":{\"fee_rules\":1,\"commission_rules\":1,\"reward_rules\":1}}",
+      "persists": "Proposal 8972f30c-9f16-47bf-83c1-3fbd1ce8599e left in status REQUESTED on slice1_queue.",
+      "outcome": "pass",
+      "frame": "shots/06-card-refused-decision.png"
+    },
+    {
+      "id": "Q8",
+      "area": "Funding, governance and recovery stay reachable",
+      "role": "FINANCE_CONTROLLER",
+      "action": "Read the Approvals page for the non-commercial workflows that used to sit beside the queue",
+      "expected": "Funding, notification governance, the advanced known-reference path and the inbox for other privileged actions all remain reachable with the same roles",
+      "observed": "{\"fundingRoute\":true,\"fundingWorkspace\":true,\"notificationRoute\":true,\"knownReference\":true,\"genericChecker\":true,\"evaluationInbox\":true,\"notificationsNav\":1}",
+      "persists": "Rendered DOM only; nothing was decided.",
+      "outcome": "pass",
+      "frame": "shots/07-other-routes.png"
+    }
+  ]
+}

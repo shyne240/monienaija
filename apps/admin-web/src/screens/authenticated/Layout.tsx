@@ -954,6 +954,10 @@ export const Layout: React.FC = () => {
         return (
           <ApprovalsScreen
             onApprovalGuardChange={reportApprovalGuard}
+            // Offered only when this session can actually open the notification workspace.
+            onOpenNotifications={
+              isVisible('notifications') ? () => handleNav('notifications') : undefined
+            }
             onOpenJournal={
               isVisible('ledgerExplorer')
                 ? (journalId: string) => handleNav('ledgerExplorer', { journalId })

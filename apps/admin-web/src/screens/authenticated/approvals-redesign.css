@@ -23,3 +23,47 @@
 @media(max-width:480px){.approvals-redesign__nav a{flex:1 1 140px;justify-content:center;text-align:center}.approvals-redesign__dialog{padding:18px}.approvals-redesign__dialog-actions button{flex:1 1 100%}.approvals-redesign__generic form button{width:100%}}
 
 .approvals-redesign__boundary button{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+
+/*
+ * "Elsewhere in approvals" — the labelled routes to funding, governance, the advanced reference
+ * lookup and recovery. Each is a link, never a second set of decision controls, so a checker
+ * cannot act on money movement while intending to change a commercial rule.
+ */
+.approvals-redesign__routes {
+  border: 1px solid var(--mn-border-subtle, #dde7e2);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-top: 20px;
+  background: var(--mn-surface-muted, #f8faf9);
+}
+.approvals-redesign__routes ul {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.approvals-redesign__routes li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.approvals-redesign__routes li > a {
+  font-weight: 600;
+  min-width: 220px;
+}
+.approvals-redesign__routes li > span {
+  color: var(--mn-text-muted, #64748b);
+  font-size: 12px;
+  flex: 1 1 320px;
+}
+
+/* The routes panel heading is a real <h2>; keep the eyebrow's look without its default scale. */
+.approvals-redesign__routes h2.approvals-redesign__eyebrow {
+  font-size: 11px;
+  letter-spacing: .1em;
+  margin: 0;
+  color: var(--mn-text-muted, #64748b);
+}

@@ -28,9 +28,13 @@ const RULE_ID = 'bb220000-0000-4000-9000-000000000001';
 function countRefreshes(calls: string[]) {
   // The manual refresh button and the automatic re-read both call the same list endpoint, so the
   // assertion is on how many times the screen asked for the list, not on which control caused it.
-  return calls.filter((url) => url.startsWith('/internal/a2/workforce/approvals?')).length;
+  // The default "open" lens sends no status parameter (the list endpoint takes one status only),
+  // so this matches the bare endpoint as well as a query string.
+  return calls.filter((url) => url.startsWith('/internal/a2/workforce/approvals')).length;
 }
 
+// The deadline is generated from the clock: a fixed date silently becomes past and the
+// card would (correctly) stop offering Approve.
 function record(status: string) {
   return {
     id: PROPOSAL_ID,
@@ -43,7 +47,7 @@ function record(status: string) {
     policy: { requestDetails: { product: 'CUSTOMER_FUNDING', currency: 'NGN' } },
     status,
     requestedAt: '2026-12-06T08:00:00.000Z',
-    expiresAt: '2026-12-07T08:00:00.000Z',
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
     approvedAt: '2026-12-06T08:10:00.000Z',
     rejectedAt: null,
     consumedAt: status === 'CONSUMED' ? '2026-12-06T08:20:00.000Z' : null,
@@ -73,7 +77,7 @@ beforeEach(() => {
 function mockService(calls: string[]) {
   (ApiClient.get as jest.Mock).mockImplementation(async (url: string) => {
     calls.push(url);
-    if (url.startsWith('/internal/a2/workforce/approvals?')) {
+    if (url.startsWith('/internal/a2/workforce/approvals')) {
       // Return the record with whatever status the server currently holds. The evaluation inbox
       // groups it client-side from that status, which is what the counters are derived from.
       return { items: [record(serverStatus)], total: 1 };
@@ -100,44 +104,35 @@ function mockService(calls: string[]) {
   });
 }
 
-test('a successful Apply updates the evaluation counters and groups the proposal as decided, with no manual refresh', async () => {
+test('a successful Apply shows the saved rule and stops offering either action, with no manual refresh', async () => {
   const calls: string[] = [];
   mockService(calls);
   render(<ApprovalsScreen />);
 
-  // Before: the proposal is approved and waiting to be applied.
-  fireEvent.click(await screen.findByRole('button', { name: /Approved — not applied/i }));
+  // Before: the proposal is approved and waiting to be applied, on the same card.
   const apply = await screen.findByRole('button', { name: 'Apply approved fee' });
   await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
   const listReadsBeforeApply = countRefreshes(calls);
 
   fireEvent.click(apply);
 
-  // The receipt is on screen...
-  expect(await screen.findByText(/rule v1/)).toBeTruthy();
+  // The receipt is on screen, naming the saved rule this Apply actually created...
+  expect(await screen.findByText(/rule v1/i)).toBeTruthy();
   expect(screen.getByRole('link', { name: /Open saved fee rule/i }).getAttribute('href')).toContain(
     RULE_ID,
   );
 
-  // ...the counters have already moved, because the screen re-read the list itself.
-  await waitFor(() => {
-    expect(screen.getByRole('button', { name: /Awaiting decision \(0\)/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Approved — not applied \(0\)/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Decided or closed \(1\)/i })).toBeTruthy();
-  });
+  // ...and the proposal has left the open queue by itself: an applied rule is no longer open work,
+  // so nothing here still offers Approve or Apply for it.
+  await waitFor(() =>
+    expect(screen.queryByTestId('commercial-proposal-card')).toBeNull(),
+  );
 
-  // The re-read was automatic: no refresh control was used to get here.
+  // ...and the inbox re-read itself rather than waiting for the operator to press Refresh.
   expect(countRefreshes(calls)).toBeGreaterThan(listReadsBeforeApply);
-
-  // And the proposal really is filed under "Decided or closed", not merely counted there.
-  fireEvent.click(screen.getByRole('button', { name: /Decided or closed \(1\)/i }));
-  const decided = await screen.findByRole('list', { name: 'Visible approvals' });
-  expect(within(decided).getByTestId(`approval-row-${PROPOSAL_ID}`)).toBeTruthy();
-  // The row itself now reflects application, which only holds once the server really consumed it.
-  expect(
-    within(decided).getByRole('link', { name: /Review fee proposal and find saved rule/i }),
-  ).toBeTruthy();
-  expect(screen.queryByText(/No approvals in "Decided or closed"/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Apply approved fee' })).toBeNull();
+  expect(screen.queryByText(/No decision possible/i)).toBeNull();
 });
 
 test('a refused Apply leaves the proposal exactly where it was', async () => {
@@ -151,13 +146,17 @@ test('a refused Apply leaves the proposal exactly where it was', async () => {
   });
   render(<ApprovalsScreen />);
 
-  fireEvent.click(await screen.findByRole('button', { name: /Approved — not applied/i }));
   const apply = await screen.findByRole('button', { name: 'Apply approved fee' });
   await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(apply);
 
   expect(await screen.findByText(/Apply response did not identify the saved rule/i)).toBeTruthy();
-  // Still approved-not-applied, because that is the truth: nothing was written.
-  expect(screen.getByRole('button', { name: /Approved — not applied \(1\)/i })).toBeTruthy();
-  expect(screen.getByRole('button', { name: /Decided or closed \(0\)/i })).toBeTruthy();
+  // Still approved-not-applied, because that is the truth: nothing was written. The Apply control
+  // is still there, so a refusal does not strand the proposal.
+  expect(
+    screen.getByTestId('commercial-proposal-card').getAttribute('data-proposal-state'),
+  ).toBe('awaiting_apply');
+  expect(screen.getByRole('button', { name: 'Apply approved fee' })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: /Open saved fee rule/i })).toBeNull();
+  expect(serverStatus).toBe('APPROVED');
 });

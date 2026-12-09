@@ -536,7 +536,9 @@ const SCREEN_MARKERS: Record<NavKey, RegExp> = {
   fraudCases: /Fraud Case Lookup/i,
   workforceAccess: /Workforce Overview & Support Provisioning/i,
   roleGovernance: /Role (Assignments|Governance)/i,
-  approvalsInbox: /Privileged Approvals/i,
+  // The approvals screen now says what it decides in its own words; "Approvals" alone is also
+  // the navigation label, so it would not prove the screen rendered.
+  approvalsInbox: /Commercial rule changes awaiting a decision/i,
   superAdminRecovery: /Super-Admin Recovery/i,
   notifications: /SMS & Email Notification Management/i,
   systemHealth: /System Health/i,

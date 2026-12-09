@@ -24,6 +24,8 @@ const APPROVER = 'checker-1';
 const PROPOSAL_ID = 'cc330000-0000-4000-9000-000000000010';
 const RULE_ID = 'dd440000-0000-4000-9000-000000000001';
 
+// The deadline is generated from the clock: a fixed date silently becomes past and the
+// card would (correctly) stop offering Approve.
 function record(status: string) {
   return {
     id: PROPOSAL_ID,
@@ -36,7 +38,7 @@ function record(status: string) {
     policy: { requestDetails: { product: 'CUSTOMER_FUNDING', currency: 'NGN' } },
     status,
     requestedAt: '2026-12-06T08:00:00.000Z',
-    expiresAt: '2026-12-07T08:00:00.000Z',
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
     approvedAt: status === 'REQUESTED' ? null : '2026-12-06T08:10:00.000Z',
     rejectedAt: null,
     consumedAt: status === 'CONSUMED' ? '2026-12-06T08:20:00.000Z' : null,
@@ -92,58 +94,51 @@ function mockService() {
   });
 }
 
-test('approving moves the proposal out of "Awaiting decision" with no manual refresh', async () => {
+test('approving in the queue moves the card to approved-not-applied with no manual refresh', async () => {
   mockService();
   render(<ApprovalsScreen />);
-
-  // Before: the proposal is waiting for a decision.
-  await waitFor(() => {
-    expect(screen.getByRole('button', { name: /Awaiting decision \(1\)/i })).toBeTruthy();
-  });
 
   const approve = await screen.findByRole('button', { name: 'Approve' });
   await waitFor(() => expect((approve as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(approve);
 
-  // The card switches to approved-not-applied...
-  expect(
-    await screen.findByText(/Approved — not applied\. Choose Apply approved fee/i),
-  ).toBeTruthy();
+  // The same card states the new truth, and offers the separate Apply step...
+  const card = await screen.findByTestId('commercial-proposal-card');
+  await waitFor(() =>
+    expect(card.getAttribute('data-proposal-state')).toBe('awaiting_apply'),
+  );
+  expect(await screen.findByRole('button', { name: 'Apply approved fee' })).toBeTruthy();
 
-  // ...and the counters follow on their own, no refresh control touched.
-  await waitFor(() => {
-    expect(screen.getByRole('button', { name: /Awaiting decision \(0\)/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Approved — not applied \(1\)/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Decided or closed \(0\)/i })).toBeTruthy();
-  });
-
-  // Approved is still not applied, and the proposal is not claimed as decided.
-  fireEvent.click(screen.getByRole('button', { name: /Decided or closed \(0\)/i }));
-  expect(await screen.findByText(/No approvals in "Decided or closed"/i)).toBeTruthy();
+  // ...and nothing else on the page still claims the proposal is awaiting a decision. The
+  // evaluation inbox used to keep counting it there until a manual refresh (#92); a commercial
+  // proposal now has exactly one decision surface, so there is nothing left to disagree with.
+  expect(screen.queryByRole('button', { name: /Awaiting decision \(1\)/i })).toBeNull();
+  expect(screen.queryByText(/No decision possible/i)).toBeNull();
 });
 
-test('the approved proposal stays available for Apply, and only application files it as decided', async () => {
+test('the approved proposal stays available for Apply, and only application files it as live', async () => {
   mockService();
   render(<ApprovalsScreen />);
 
   const approve = await screen.findByRole('button', { name: 'Approve' });
   await waitFor(() => expect((approve as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(approve);
-  await screen.findByText(/Approved — not applied/i);
-
   const apply = await screen.findByRole('button', { name: 'Apply approved fee' });
   await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(apply);
 
-  expect(await screen.findByText(/rule v1/)).toBeTruthy();
-  await waitFor(() => {
-    expect(screen.getByRole('button', { name: /Decided or closed \(1\)/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Approved — not applied \(0\)/i })).toBeTruthy();
-  });
-
-  fireEvent.click(screen.getByRole('button', { name: /Decided or closed \(1\)/i }));
-  const decided = await screen.findByRole('list', { name: 'Visible approvals' });
-  expect(within(decided).getByTestId(`approval-row-${PROPOSAL_ID}`)).toBeTruthy();
+  // Applied is terminal for this proposal: the card says the rule is live and stops offering
+  // either action, so the same proposal can never be approved or applied twice from one card.
+  // Re-query inside waitFor: the card element is replaced when its state changes, so holding the
+  // node from before the request would assert on a detached copy.
+  await waitFor(() =>
+    expect(
+      screen.getByTestId('commercial-proposal-card').getAttribute('data-proposal-state'),
+    ).toBe('applied'),
+  );
+  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Apply approved fee' })).toBeNull();
+  expect(await screen.findByText(/rule v1/i)).toBeTruthy();
 });
 
 test('a refused approval leaves the proposal and the counts unchanged', async () => {
@@ -162,8 +157,9 @@ test('a refused approval leaves the proposal and the counts unchanged', async ()
   fireEvent.click(approve);
 
   expect(await screen.findByText(/Decision not confirmed: SELF_APPROVAL_FORBIDDEN/i)).toBeTruthy();
-  // Counts stay exactly where they were: the proposal is still awaiting a decision.
-  expect(screen.getByRole('button', { name: /Awaiting decision \(1\)/i })).toBeTruthy();
-  expect(screen.getByRole('button', { name: /Approved — not applied \(0\)/i })).toBeTruthy();
-  expect(screen.getByRole('button', { name: /Decided or closed \(0\)/i })).toBeTruthy();
+  // The record did not move: still awaiting a checker, no Apply offered, no rule created.
+  const card = await screen.findByTestId('commercial-proposal-card');
+  expect(card.getAttribute('data-proposal-state')).toBe('awaiting_checker');
+  expect(screen.queryByRole('button', { name: 'Apply approved fee' })).toBeNull();
+  expect(serverStatus).toBe('REQUESTED');
 });
