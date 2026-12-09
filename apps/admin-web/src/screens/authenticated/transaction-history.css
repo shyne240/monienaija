@@ -119,6 +119,33 @@
   background: #fdece9;
   color: #ab392d;
 }
+/*
+ * N7 — a reversal is a second marker beside the business status, never a status of its own.
+ * Deliberately violet/neutral rather than the red used by failures: the transfer did not fail,
+ * its ledger effect was undone. The margin keeps the pair readable as two separate facts.
+ */
+.th-status--reversed {
+  background: #efe9fb;
+  color: #5b3fa8;
+  margin-left: 6px;
+}
+.th-reversal {
+  border: 1px solid #d9d0ee;
+  border-radius: 8px;
+  background: #faf8ff;
+  padding: 12px 14px;
+  margin: 16px 0;
+}
+.th-reversal h3 {
+  margin: 0 0 6px;
+  color: #5b3fa8;
+}
+.th-reversal p {
+  margin: 6px 0;
+}
+.th-reversal button {
+  margin-left: 8px;
+}
 .th-empty {
   padding: 45px;
   text-align: center;
