@@ -53,11 +53,14 @@ anything, which of them was authoritative.
 
 ## CI on the same tree
 
-Both workflow runs for `339cabda` completed green, all eight jobs each:
+Both workflow runs for `339cabda` completed green, all eight jobs each; the evidence-only
+commit `b91334cf` on top re-ran them twice and both are green too:
 
 ```
-run 48203749695   CI   success   01:18Z → 03:58Z
-run 48203742242   CI   success   01:18Z → 04:06Z
+339cabda  run 48203749695   success   01:18Z → 03:58Z
+339cabda  run 48203742242   success   01:18Z → 04:06Z
+b91334cf  run 48231343139   success   04:49Z → 07:42Z   (evidence-only commit on top)
+b91334cf  run 48231335026   success   04:49Z → 07:49Z   (duplicate push trigger, same tree)
 
 Classify changes · Admin Web (types, tests, build) · Agent Mobile (types, tests)
 Customer Mobile (types, tests) · Backend (lint, format, build, unit tests)
