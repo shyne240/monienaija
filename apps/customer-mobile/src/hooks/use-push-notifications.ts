@@ -74,7 +74,8 @@ export function usePushNotifications(): PushBootstrapState {
       }
       if (!isNotificationTap(response)) return;
 
-      const data = (response.notification?.request?.content?.data ?? null) as PushDataPayload | null;
+      const data = (response.notification?.request?.content?.data ??
+        null) as PushDataPayload | null;
       const decision = decidePushNavigation(data, {
         isAuthenticated: useAuthStore.getState().isAuthenticated,
         currentRegistrationLink: await pushNotifications.currentRegistrationLink(),
@@ -155,28 +156,48 @@ export function usePushNotifications(): PushBootstrapState {
     void pushNotifications.redeemPendingRevocation().catch(() => undefined);
   }, [isAuthenticated, customerId]);
 
-  // Registration is tied to the signed-in customer. Re-runs on sign-in and on account switch.
+  // Every registration and token refresh is gated by the server-saved account preference.
+  // Never request OS permission or inspect a device token merely because a session was restored.
   useEffect(() => {
-    if (!isAuthenticated || !customerId) return;
     let cancelled = false;
     let stopRefresh: (() => void) | null = null;
-
-    void (async () => {
-      const result = await pushNotifications.register(customerId, { requestPermission: true });
+    const stopTokenRefresh = () => {
+      stopRefresh?.();
+      stopRefresh = null;
+    };
+    const registerIfConsented = async (id: string) => {
+      const result = await pushNotifications.register(id, { requestPermission: false });
       if (cancelled) return;
       lastResult.current = result;
-
-      // Only keep a token-refresh listener when a token actually exists for this install.
       if (result.outcome === 'REGISTERED' || result.outcome === 'ALREADY_REGISTERED') {
+        stopTokenRefresh();
         stopRefresh = await pushNotifications.startTokenRefreshListener(
           () => useAuthStore.getState().customerId,
         );
       }
-    })();
+    };
+
+    if (!isAuthenticated || !customerId) {
+      stopTokenRefresh();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const unsubscribeConsent = pushNotifications.subscribeToConsentChanges((changedId, enabled) => {
+      if (changedId !== customerId) return;
+      if (!enabled) {
+        stopTokenRefresh();
+        return;
+      }
+      void registerIfConsented(customerId);
+    });
+    void registerIfConsented(customerId);
 
     return () => {
       cancelled = true;
-      stopRefresh?.();
+      unsubscribeConsent();
+      stopTokenRefresh();
     };
   }, [isAuthenticated, customerId]);
 

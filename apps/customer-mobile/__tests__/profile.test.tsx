@@ -2,10 +2,12 @@ import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { ProfileScreen } from '../src/screens/authenticated/ProfileScreen';
 import { ApiClient, ApiError } from '../src/services/api-client';
+import { pushNotifications } from '../src/services/push-notifications';
 
 jest.mock('../src/services/api-client', () => ({
   ApiClient: {
     get: jest.fn(),
+    patch: jest.fn(),
   },
   ApiError: class extends Error {
     status: number;
@@ -15,6 +17,22 @@ jest.mock('../src/services/api-client', () => ({
     }
   },
 }));
+
+jest.mock('../src/services/push-notifications', () => ({
+  pushNotifications: {
+    register: jest.fn(async () => ({ outcome: 'REGISTERED' })),
+    notifyConsentChanged: jest.fn(),
+  },
+}));
+
+jest.mock('expo-notifications', () => ({
+  getPermissionsAsync: jest.fn(async () => ({ status: 'undetermined' })),
+  requestPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
+}));
+
+const mockNotifications = jest.requireMock('expo-notifications') as {
+  getPermissionsAsync: jest.Mock;
+};
 
 jest.mock('../src/store/auth-store', () => ({
   useAuthStore: () => ({
@@ -39,6 +57,75 @@ jest.mock('@react-navigation/native', () => ({
 describe('Profile Screen Account Tests', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    (pushNotifications.register as jest.Mock).mockClear();
+    (pushNotifications.notifyConsentChanged as jest.Mock).mockClear();
+  });
+
+  test('saves explicit push consent before registering the device', async () => {
+    const mockIdentity = {
+      id: 'cust-uuid-888',
+      reference: 'MN-08012345678',
+      type: 'INDIVIDUAL',
+      status: 'ACTIVE',
+      createdAt: new Date().toISOString(),
+    };
+    (ApiClient.get as jest.Mock).mockImplementation((url: string) => {
+      if (url === '/customers/me') return Promise.resolve(mockIdentity);
+      if (url === '/customers/cust-uuid-888/preferences')
+        return Promise.resolve({ notifications: { push: false } });
+      if (url === '/customers/me/profile')
+        return Promise.resolve({ profile: { displayName: 'Femi Kuti' } });
+      if (url === '/customers/me/limits') return Promise.resolve({ products: [] });
+      return Promise.reject(new Error('unexpected url'));
+    });
+    (ApiClient.patch as jest.Mock).mockResolvedValue({ notifications: { push: true } });
+
+    const { getByTestId } = render(<ProfileScreen />);
+    const pushSwitch = await waitFor(() => getByTestId('profile-push-preference-switch'));
+    expect(mockNotifications.getPermissionsAsync).not.toHaveBeenCalled();
+    fireEvent(pushSwitch, 'valueChange', true);
+
+    await waitFor(() => {
+      expect(ApiClient.patch).toHaveBeenCalledWith('/customers/cust-uuid-888/preferences', {
+        notifications: { push: true },
+      });
+      expect(pushNotifications.register).toHaveBeenCalledWith('cust-uuid-888', {
+        requestPermission: true,
+      });
+      expect(pushNotifications.notifyConsentChanged).toHaveBeenCalledWith('cust-uuid-888', true);
+    });
+  });
+
+  test('does not register a device when consent is switched off', async () => {
+    const mockIdentity = {
+      id: 'cust-uuid-888',
+      reference: 'MN-08012345678',
+      type: 'INDIVIDUAL',
+      status: 'ACTIVE',
+      createdAt: new Date().toISOString(),
+    };
+    (ApiClient.get as jest.Mock).mockImplementation((url: string) => {
+      if (url === '/customers/me') return Promise.resolve(mockIdentity);
+      if (url === '/customers/cust-uuid-888/preferences')
+        return Promise.resolve({ notifications: { push: true } });
+      if (url === '/customers/me/profile')
+        return Promise.resolve({ profile: { displayName: 'Femi Kuti' } });
+      if (url === '/customers/me/limits') return Promise.resolve({ products: [] });
+      return Promise.reject(new Error('unexpected url'));
+    });
+    (ApiClient.patch as jest.Mock).mockResolvedValue({ notifications: { push: false } });
+
+    const { getByTestId } = render(<ProfileScreen />);
+    const pushSwitch = await waitFor(() => getByTestId('profile-push-preference-switch'));
+    fireEvent(pushSwitch, 'valueChange', false);
+
+    await waitFor(() => {
+      expect(ApiClient.patch).toHaveBeenCalledWith('/customers/cust-uuid-888/preferences', {
+        notifications: { push: false },
+      });
+      expect(pushNotifications.notifyConsentChanged).toHaveBeenCalledWith('cust-uuid-888', false);
+    });
+    expect(pushNotifications.register).not.toHaveBeenCalled();
   });
 
   test('should load and display customer identity information correctly', async () => {

@@ -26,6 +26,16 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://REPLACE_WITH_PRODUCTION_API_URL.example.invalid"
       }
+    },
+    "staging": {
+      "distribution": "internal",
+      "environment": "staging",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://REPLACE_WITH_APPROVED_STAGING_API_HOST"
+      }
     }
   }
 }

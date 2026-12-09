@@ -1,5 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  AppState,
+  Linking,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -11,10 +21,13 @@ import { LoadingState } from '../../components/LoadingState';
 import { Feather } from '@expo/vector-icons';
 import { useAuthStore } from '../../store/auth-store';
 import { ApiClient } from '../../services/api-client';
+import { pushNotifications } from '../../services/push-notifications';
 import { KYC_LEVEL_LABELS, KYC_STATUS_LABELS } from '../../services/presentation';
 import { RootStackParamList } from '../../navigation/types';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Profile'>;
+
+const PUSH_DISABLED = process.env.EXPO_PUBLIC_PUSH_DISABLED === '1';
 
 interface CustomerIdentity {
   id: string;
@@ -51,6 +64,235 @@ interface LimitProductView {
 
 interface CustomerLimitsResponse {
   products: LimitProductView[];
+}
+
+interface CustomerPreferencesResponse {
+  notifications?: { push?: boolean };
+}
+
+type OsPermission = 'granted' | 'denied' | 'undetermined' | 'unavailable';
+
+function getNotificationPermissions() {
+  // Keep native permission APIs lazy so non-Android runtimes stay inert.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('expo-notifications') as typeof import('expo-notifications');
+}
+
+function permissionState(status: string): OsPermission {
+  if (status === 'granted') return 'granted';
+  if (status === 'denied') return 'denied';
+  return 'undetermined';
+}
+
+function PushPreferencesCard({ customerId }: { customerId: string | null }) {
+  const [preference, setPreference] = React.useState<{
+    customerId: string;
+    enabled: boolean;
+  } | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState('');
+  const [failedValue, setFailedValue] = React.useState<boolean | null>(null);
+  const [permission, setPermission] = React.useState<OsPermission>('unavailable');
+  const [permissionBusy, setPermissionBusy] = React.useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setPreference(null);
+    setLoading(true);
+    setError('');
+    setFailedValue(null);
+    if (!customerId) {
+      setLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    void (async () => {
+      let consentEnabled = false;
+      try {
+        const me = await ApiClient.get<CustomerIdentity>('/customers/me');
+        if (me.id !== customerId) throw new Error('Authenticated customer identity mismatch');
+        const response = await ApiClient.get<CustomerPreferencesResponse>(
+          `/customers/${encodeURIComponent(me.id)}/preferences`,
+        );
+        consentEnabled = response.notifications?.push === true;
+        if (active) setPreference({ customerId: me.id, enabled: consentEnabled });
+      } catch {
+        if (active) setError('Could not load your saved notification preference. Try again later.');
+      } finally {
+        if (active) setLoading(false);
+      }
+
+      // Do not touch Android permission APIs until the account's saved opt-in is confirmed.
+      if (!consentEnabled) {
+        if (active) setPermission('unavailable');
+        return;
+      }
+      try {
+        const notifications = getNotificationPermissions();
+        const status = await notifications.getPermissionsAsync();
+        if (active) setPermission(permissionState(status.status));
+      } catch {
+        if (active) setPermission('unavailable');
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [customerId]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', async (state) => {
+      if (
+        state !== 'active' ||
+        !customerId ||
+        preference?.customerId !== customerId ||
+        !preference.enabled
+      )
+        return;
+      try {
+        const notifications = getNotificationPermissions();
+        const status = await notifications.getPermissionsAsync();
+        const nextPermission = permissionState(status.status);
+        setPermission(nextPermission);
+        if (
+          nextPermission === 'granted' &&
+          preference?.customerId === customerId &&
+          preference.enabled &&
+          customerId
+        ) {
+          await pushNotifications.register(customerId, { requestPermission: false });
+          pushNotifications.notifyConsentChanged(customerId, true);
+        }
+      } catch {
+        setPermission('unavailable');
+      }
+    });
+    return () => subscription.remove();
+  }, [customerId, preference]);
+
+  const savePreference = async (enabled: boolean) => {
+    if (!customerId || preference?.customerId !== customerId || saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      const response = await ApiClient.patch<CustomerPreferencesResponse>(
+        `/customers/${encodeURIComponent(customerId)}/preferences`,
+        { notifications: { push: enabled } },
+      );
+      const saved = response.notifications?.push === true;
+      setPreference({ customerId, enabled: saved });
+      setFailedValue(null);
+      if (saved) await pushNotifications.register(customerId, { requestPermission: true });
+      pushNotifications.notifyConsentChanged(customerId, saved);
+    } catch {
+      setFailedValue(enabled);
+      setError(
+        'Could not save this notification preference. Your saved setting is unchanged; retry when you are back online.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const requestPermission = async () => {
+    if (!customerId || preference?.customerId !== customerId || !preference.enabled) return;
+    setPermissionBusy(true);
+    try {
+      if (permission === 'denied') {
+        await Linking.openSettings();
+        return;
+      }
+      const notifications = getNotificationPermissions();
+      const result = await notifications.requestPermissionsAsync();
+      const nextPermission = permissionState(result.status);
+      setPermission(nextPermission);
+      if (nextPermission === 'granted') {
+        await pushNotifications.register(customerId, { requestPermission: false });
+        pushNotifications.notifyConsentChanged(customerId, true);
+      }
+    } catch {
+      setPermission('unavailable');
+    } finally {
+      setPermissionBusy(false);
+    }
+  };
+
+  const savedForCustomer = preference?.customerId === customerId;
+  return (
+    <Card variant="elevated" style={styles.detailsCard}>
+      <Text style={styles.sectionTitle}>Push notifications</Text>
+      <View style={styles.preferenceRow}>
+        <View style={styles.preferenceCopy}>
+          <Text style={styles.label}>Account preference</Text>
+          <Text accessibilityLiveRegion="polite" style={styles.value}>
+            {loading
+              ? 'Loading saved preference…'
+              : !savedForCustomer
+                ? 'Unavailable'
+                : preference.enabled
+                  ? 'On'
+                  : 'Off'}
+          </Text>
+        </View>
+        <Switch
+          accessibilityLabel="Push notifications for this account"
+          accessibilityHint="Saves your account notification preference. Device permission is managed separately."
+          value={savedForCustomer && preference.enabled}
+          disabled={loading || saving || !savedForCustomer}
+          onValueChange={savePreference}
+          testID="profile-push-preference-switch"
+        />
+      </View>
+      {!!error && (
+        <Text accessibilityRole="alert" style={styles.preferenceError}>
+          {error}
+        </Text>
+      )}
+      {failedValue !== null && (
+        <Button
+          label="Retry saving preference"
+          variant="outline"
+          onPress={() => savePreference(failedValue)}
+        />
+      )}
+      <View style={styles.divider} />
+      <View style={styles.preferenceCopy}>
+        <Text style={styles.label}>Android notification permission</Text>
+        <Text accessibilityLiveRegion="polite" style={styles.value}>
+          {permission === 'granted'
+            ? 'Allowed'
+            : permission === 'denied'
+              ? 'Denied'
+              : permission === 'unavailable'
+                ? 'Unavailable'
+                : 'Not granted'}
+        </Text>
+        <Text style={styles.permissionHelp}>
+          Account preference and device permission are separate. Both must be enabled for this
+          device to receive pushes.
+        </Text>
+      </View>
+      {permission !== 'granted' && (
+        <Button
+          label={
+            permissionBusy
+              ? 'Checking permission…'
+              : permission === 'denied'
+                ? 'Open Android notification settings'
+                : 'Allow notifications on this device'
+          }
+          variant="outline"
+          loading={permissionBusy}
+          disabled={permissionBusy || loading || !savedForCustomer || !preference?.enabled}
+          onPress={requestPermission}
+        />
+      )}
+    </Card>
+  );
 }
 
 // V1-CUSTOMER-08 — friendly, customer-facing labels for the product codes returned by
@@ -143,7 +385,7 @@ function verificationStatusLabel(status: string | undefined): string {
  */
 export const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
-  const { logout } = useAuthStore();
+  const { customerId, logout } = useAuthStore();
   const [identity, setIdentity] = useState<CustomerIdentity | null>(null);
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [limits, setLimits] = useState<LimitProductView[] | null>(null);
@@ -193,6 +435,8 @@ export const ProfileScreen: React.FC = () => {
           </View>
           <Text style={styles.name}>{displayName || 'MonieNaija Customer'}</Text>
         </View>
+
+        {!PUSH_DISABLED && <PushPreferencesCard customerId={customerId ?? null} />}
 
         {identity?.kycStatus === 'APPROVED' ? (
           <View style={styles.verifiedBanner}>
@@ -519,6 +763,19 @@ const styles = StyleSheet.create({
   detailsCard: {
     width: '100%',
     marginBottom: theme.spacing.xl,
+  },
+  preferenceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing.md,
+  },
+  preferenceCopy: { flex: 1 },
+  preferenceError: { color: theme.colors.feedback.error, marginTop: theme.spacing.sm },
+  permissionHelp: {
+    color: theme.colors.neutral.slate,
+    fontSize: theme.typography.sizes.xs,
+    marginTop: theme.spacing.xs,
   },
   sectionTitle: {
     fontSize: theme.typography.sizes.base,

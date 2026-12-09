@@ -20,6 +20,40 @@ const fs = require('fs');
 const net = require('net');
 const path = require('path');
 
+function validateStagingEnvironment(config) {
+  if (process.env.EAS_BUILD_PROFILE !== 'staging') return false;
+
+  const raw = (process.env.EXPO_PUBLIC_API_URL || '').trim();
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error('EAS staging requires an approved isolated HTTPS API origin.');
+  }
+  const host = url.hostname.toLowerCase().replace(/\.$/, '');
+  if (
+    url.protocol !== 'https:' ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    (url.pathname !== '/' && url.pathname !== '') ||
+    !host.includes('.') ||
+    net.isIP(host) ||
+    /(^|\.)(localhost|invalid|example|test)$/.test(host) ||
+    /(^|\.)example\.(com|net|org)$/.test(host)
+  ) {
+    throw new Error('EAS staging requires an approved non-placeholder HTTPS API origin.');
+  }
+
+  const file = (process.env.GOOGLE_SERVICES_JSON || '').trim();
+  if (!file || !fs.existsSync(path.resolve(file))) {
+    throw new Error('EAS staging requires the protected GOOGLE_SERVICES_JSON file variable.');
+  }
+  config.android = { ...(config.android || {}), googleServicesFile: file };
+  return true;
+}
+
 function validatePreviewEnvironment() {
   if (process.env.EAS_BUILD_PROFILE !== 'preview') return;
   if (
@@ -63,6 +97,7 @@ function validatePreviewEnvironment() {
 }
 
 module.exports = ({ config }) => {
+  if (validateStagingEnvironment(config)) return config;
   validatePreviewEnvironment();
   const PUSH_DISABLED = process.env.EXPO_PUSH_TEST_DISABLED === '1';
   const declared = config.android && config.android.googleServicesFile;

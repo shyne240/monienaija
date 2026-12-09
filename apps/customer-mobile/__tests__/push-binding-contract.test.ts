@@ -94,6 +94,7 @@ describe('ARENA 22 Customer Android — installation binding contract', () => {
     storage.__store.clear();
     jest.clearAllMocks();
     (Platform as { OS: string }).OS = 'android';
+    jest.spyOn(ApiClient, 'get').mockResolvedValue({ notifications: { push: true } } as never);
   });
 
   afterEach(() => {

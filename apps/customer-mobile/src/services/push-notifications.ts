@@ -40,6 +40,9 @@ export type PushSetupOutcome =
   | 'NOT_SUPPORTED_ON_PLATFORM'
   | 'TOKEN_UNAVAILABLE'
   | 'NOT_AUTHENTICATED'
+  | 'DISABLED_BY_BUILD'
+  | 'CONSENT_REQUIRED'
+  | 'CONSENT_UNAVAILABLE'
   | 'BACKEND_REJECTED'
   | 'NETWORK_FAILED'
   /**
@@ -101,6 +104,10 @@ export type PushRevocationReason = 'USER_LOGOUT' | 'ACCOUNT_SWITCH' | 'SESSION_E
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+function isPushDisabledByBuild(): boolean {
+  return process.env.EXPO_PUBLIC_PUSH_DISABLED === '1';
+}
+
 /**
  * Injectable seams. Production wiring uses expo-notifications / expo-device; tests inject fakes so
  * no native module is loaded in the Jest environment and no result is fabricated in production.
@@ -116,6 +123,7 @@ export interface PushPlatformGateway {
 }
 
 export type PushTokenListener = (token: string) => void;
+export type PushConsentListener = (customerId: string, enabled: boolean) => void;
 
 export interface PushClientOptions {
   gateway?: PushPlatformGateway;
@@ -196,6 +204,7 @@ export class PushNotificationClient {
   private readonly mintInstallationId: () => Promise<string>;
   private tokenListener: PushTokenListener | null = null;
   private tokenSubscription: { remove: () => void } | null = null;
+  private readonly consentListeners = new Set<PushConsentListener>();
 
   constructor(options: PushClientOptions = {}) {
     this.injectedGateway = options.gateway ?? null;
@@ -210,6 +219,26 @@ export class PushNotificationClient {
     return this.gateway;
   }
 
+  private async hasSavedConsent(customerId: string): Promise<boolean | null> {
+    try {
+      const preferences = await ApiClient.get<{ notifications?: { push?: boolean } }>(
+        `/customers/${encodeURIComponent(customerId)}/preferences`,
+      );
+      return preferences.notifications?.push === true;
+    } catch {
+      return null;
+    }
+  }
+
+  subscribeToConsentChanges(listener: PushConsentListener): () => void {
+    this.consentListeners.add(listener);
+    return () => this.consentListeners.delete(listener);
+  }
+
+  notifyConsentChanged(customerId: string, enabled: boolean): void {
+    for (const listener of this.consentListeners) listener(customerId, enabled);
+  }
+
   /**
    * Ensures this installation has a registered destination for `customerId`.
    *
@@ -221,10 +250,26 @@ export class PushNotificationClient {
     customerId: string,
     options: { requestPermission?: boolean } = {},
   ): Promise<PushSetupResult> {
+    if (isPushDisabledByBuild()) {
+      return { outcome: 'DISABLED_BY_BUILD', detail: 'Push is disabled for this build.' };
+    }
+
     // Platform gate FIRST: on iOS (and in the Jest/web environments) nothing native is loaded and
     // no permission is requested, so an out-of-scope platform is inert rather than half-wired.
     if (!isAndroid()) {
       return { outcome: 'NOT_SUPPORTED_ON_PLATFORM' };
+    }
+
+    const consent = await this.hasSavedConsent(customerId);
+    if (consent !== true) {
+      return this.record('register', {
+        outcome: consent === false ? 'CONSENT_REQUIRED' : 'CONSENT_UNAVAILABLE',
+        detail:
+          consent === false
+            ? 'Enable push notifications in your account preferences before registering this device.'
+            : 'Could not confirm your saved notification preference. Try again when you are online.',
+        retryable: consent === null,
+      });
     }
 
     const gateway = this.resolveGateway();
@@ -544,9 +589,10 @@ export class PushNotificationClient {
     // no cast is needed (a type assertion directly after an arrow body is a syntax error).
     this.tokenListener = async (freshToken: string) => {
       const customerId = getCurrentCustomerId();
-      if (!customerId) return;
+      if (!customerId || isPushDisabledByBuild()) return;
       const installationId = await SecureStorage.get(PUSH_INSTALLATION_ID_KEY);
       if (!installationId) return;
+      if ((await this.hasSavedConsent(customerId)) !== true) return;
       try {
         await ApiClient.post('/customers/me/push-tokens', {
           installationId,
@@ -589,9 +635,17 @@ export class PushNotificationClient {
 
   /** Test seam + internal dispatch used by the token-refresh listener. */
   async handleTokenRefresh(customerId: string | null, token: string): Promise<PushSetupResult> {
+    if (isPushDisabledByBuild()) return { outcome: 'DISABLED_BY_BUILD' };
     const installationId = await SecureStorage.get(PUSH_INSTALLATION_ID_KEY);
     if (!customerId || !installationId) {
       return { outcome: 'NOT_AUTHENTICATED', retryable: true };
+    }
+    const consent = await this.hasSavedConsent(customerId);
+    if (consent !== true) {
+      return {
+        outcome: consent === false ? 'CONSENT_REQUIRED' : 'CONSENT_UNAVAILABLE',
+        retryable: consent === null,
+      };
     }
     try {
       await ApiClient.post('/customers/me/push-tokens', {
