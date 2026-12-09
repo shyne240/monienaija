@@ -10,12 +10,28 @@ running Nest service and a disposable PostgreSQL database (`slice1_queue`, insta
 migration chain — 185 migrations).
 
 ```
-bundle under test   built from this branch with ADMIN_WEB_API_BASE_URL=/api/v1
+slice tip           339cabda  (live PR #104 head)
+slice tree          f3cf34e2  (recorded in slice1-result.json)
+bundle under test   built from that tree with ADMIN_WEB_API_BASE_URL=/api/v1
+                    sha256 d88e2830…  — rebuilds byte-for-byte from 339cabda
 service             scripts/tier1-admin-web-server.cjs (real AppModule, real HTTP)
-database            slice1_queue (disposable, created for this run)
+database            slice1_queue (disposable, recreated empty, 185 migrations)
 driver              scripts/slice1-single-commercial-queue-verify.cjs
 result              slice1-result.json   (8 checks, 8 pass, 0 open)
+run window          2026-12-09T04:45:55Z → 04:47:23Z
 ```
+
+**Which tree this evidence covers.** The walk ran against the application code of `339cabda`, the
+current head of PR #104. Its Admin Web bundle rebuilds byte-for-byte from that tree
+(sha256 `d88e283066f4…`), so the browser evidence and the CI runs on `339cabda` describe the same
+code rather than two nearby ones. `ed6d3e49`, `fa0ad21e` and `339cabda` differ in **no application
+file** — only in evidence artefacts (screenshots, the result JSON, this README and the PDF). The
+earlier `ed6d3e49` walk is therefore superseded, not contradicted; it was re-taken so the record
+carries its own provenance instead of inheriting it.
+
+The rule tables were empty at the start of the re-run, so `ruleCountsAtEnd` is 1/1/1 — one rule per
+domain, created by the Apply under test. A re-run against a database that still held the previous
+run's rules reports 2/2/2 for the same walk; that number describes the database, not the code.
 
 ## What changed, in staff terms
 
@@ -34,6 +50,24 @@ anything, which of them was authoritative.
 | Apply after approval | a different surface; the card that was approved offered nothing | the same card, once the server has recorded the approval |
 | Expired proposals | invisible under the default filter | stay in the queue with a next step, and no action |
 | Duplicate commercial decision | the same proposal counted in the evaluation inbox too | evaluation inbox is scoped to non-commercial actions only |
+
+## CI on the same tree
+
+Both workflow runs for `339cabda` completed green, all eight jobs each:
+
+```
+run 48203749695   CI   success   01:18Z → 03:58Z
+run 48203742242   CI   success   01:18Z → 04:06Z
+
+Classify changes · Admin Web (types, tests, build) · Agent Mobile (types, tests)
+Customer Mobile (types, tests) · Backend (lint, format, build, unit tests)
+Backend (isolated PostgreSQL suites) · Backend (real PostgreSQL integration)
+Backend (container image builds)                                   — all success
+```
+
+The browser walk is not a substitute for CI and CI is not a substitute for it: CI builds and tests
+the tree, the walk drives that same tree's bundle in a browser against a real service and a real
+database. Because the bundle rebuilds byte-for-byte from `339cabda`, the two describe one artefact.
 
 ## The steps that used to confuse staff
 
@@ -139,21 +173,37 @@ by agreement. The "Applied fee rules" route that already existed is untouched.
 ## Reproducing
 
 ```bash
-# disposable database
-createdb slice1_queue
+# disposable database — really empty, or ruleCountsAtEnd will count the last run's rules
+dropdb --if-exists slice1_queue && createdb slice1_queue
 DB_NAME=slice1_queue AUDIT_RETENTION_SECONDS=220752000 OUTBOX_RETENTION_SECONDS=220752000 \
   METRICS_RETENTION_SECONDS=31536000 npm run migration:run:compiled
 
-# service + built bundle
+# built bundle
 (cd apps/admin-web && ADMIN_WEB_API_BASE_URL=/api/v1 npx vite build --outDir /tmp/slice1/dist)
+
+# service — it seeds the authorization catalogue at bootstrap, so it must start AFTER the
+# database exists. If you recreate the database, restart the service or every governed write
+# comes back 403 FUNCTION_MISSING.
 DB_NAME=slice1_queue AUDIT_RETENTION_SECONDS=220752000 OUTBOX_RETENTION_SECONDS=220752000 \
   METRICS_RETENTION_SECONDS=31536000 T1_API_PORT=4880 T1_PREVIEW_PORT=4881 \
   node scripts/tier1-admin-web-server.cjs /tmp/slice1/dist
 
-# the walk
+# the walk — record which tree it covers, or the result cannot be tied to a commit
 SLICE1_DB=slice1_queue SLICE1_BASE=http://127.0.0.1:4881 SLICE1_API=http://127.0.0.1:4880 \
+  SLICE1_TIP=$(git rev-parse HEAD) SLICE1_TREE=$(git rev-parse HEAD^{tree}) \
   node scripts/slice1-single-commercial-queue-verify.cjs
 ```
+
+Two things that silently produce a misleading record, both hit while re-taking this evidence:
+
+- **A database that was not recreated.** The walk is idempotent per proposal, but `ruleCountsAtEnd`
+  counts whole tables. Run it twice against one database and the second run honestly reports
+  `2/2/2` — which reads like a bug and is not one.
+- **`SLICE1_TIP` / `SLICE1_TREE` unset.** The driver writes `null` and the result JSON can then only
+  be matched to a commit by guesswork. Always pass them.
+
+The `06-evaluation-inbox-no-commercial.png` shot comes from a separate one-shot probe, not the
+driver, because it shows the *other* surface staying intact; re-take it against the same server.
 
 The driver writes only what the walk needs: three disposable accounts (a maker and two independent
 checkers), the proposals themselves through the real governed write path, and one deadline moved
