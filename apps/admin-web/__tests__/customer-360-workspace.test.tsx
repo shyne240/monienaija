@@ -251,6 +251,21 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     mockCustomerReads();
   });
 
+  test('does not request notification history without its dedicated view permission', async () => {
+    const view = render(
+      <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+
+    expect(
+      await view.findByText(
+        'Notification availability and history are restricted to authorized roles.',
+      ),
+    ).toBeTruthy();
+    expect(ApiClient.get).not.toHaveBeenCalledWith(
+      `/internal/customers/${customer.id}/notifications`,
+    );
+  });
+
   test('shows ledger-backed balances, masked phone, readiness, eligibility and recent transactions', async () => {
     const view = render(
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,

@@ -1572,7 +1572,10 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 </div>
               )}
             </article>
-            <CustomerNotificationPanel customer={customer} />
+            <CustomerNotificationPanel
+              customer={customer}
+              canViewHistory={hasFunction('notification.view_deliveries')}
+            />
           </div>
         </section>
       ) : activeTab === 'personal' ? (
@@ -1865,7 +1868,10 @@ const notificationOutcomeLabel = (outcome: string): string => {
   return labels[outcome] ?? outcome.replace(/_/g, ' ');
 };
 
-const CustomerNotificationPanel: React.FC<{ customer: DirectoryCustomer }> = ({ customer }) => {
+const CustomerNotificationPanel: React.FC<{
+  customer: DirectoryCustomer;
+  canViewHistory: boolean;
+}> = ({ customer, canViewHistory }) => {
   const [workspace, setWorkspace] = useState<CustomerNotificationWorkspaceData | null>(null);
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState<string | null>(null);
@@ -1882,6 +1888,12 @@ const CustomerNotificationPanel: React.FC<{ customer: DirectoryCustomer }> = ({ 
     customer.displayName?.trim() || customer.legalName?.trim() || 'Selected customer';
 
   const loadWorkspace = useCallback(async () => {
+    if (!canViewHistory) {
+      setLoading(false);
+      setPageError(null);
+      setWorkspace(null);
+      return;
+    }
     setLoading(true);
     setPageError(null);
     try {
@@ -1896,7 +1908,7 @@ const CustomerNotificationPanel: React.FC<{ customer: DirectoryCustomer }> = ({ 
     } finally {
       setLoading(false);
     }
-  }, [customer.id, endpoint]);
+  }, [canViewHistory, customer.id, endpoint]);
 
   useEffect(() => {
     void loadWorkspace();
@@ -1979,13 +1991,20 @@ const CustomerNotificationPanel: React.FC<{ customer: DirectoryCustomer }> = ({ 
         ) : null}
       </div>
 
-      {loading ? <p className="cm-muted">Loading notification availability…</p> : null}
-      {pageError ? (
+      {!canViewHistory ? (
+        <p className="cm-notification-permission-note" role="note">
+          Notification availability and history are restricted to authorized roles.
+        </p>
+      ) : null}
+      {canViewHistory && loading ? (
+        <p className="cm-muted">Loading notification availability…</p>
+      ) : null}
+      {canViewHistory && pageError ? (
         <p className="cm-notification-error" role="alert">
           {pageError}
         </p>
       ) : null}
-      {workspace ? (
+      {canViewHistory && workspace ? (
         <>
           <div className="cm-notification-channels" aria-label="Available notification channels">
             <div className="cm-notification-channel">

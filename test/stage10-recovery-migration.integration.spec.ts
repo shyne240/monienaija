@@ -70,7 +70,7 @@ describe('Stage 10 — recovery migration 0402 and historical upgrade (real Post
       expect(Number(rows[0]!.count)).toBe(files.length);
     });
 
-    it('4. places 0402 in timestamp order and keeps the shared outbound allowance as the published head', async () => {
+    it('4. places 0402 in timestamp order and keeps the Customer 360 notification migration as the published head', async () => {
       const rows: Array<{ timestamp: string; name: string }> = await db.query(
         `SELECT timestamp::text AS timestamp, name FROM typeorm_migrations ORDER BY timestamp ASC`,
       );
@@ -85,10 +85,10 @@ describe('Stage 10 — recovery migration 0402 and historical upgrade (real Post
       const positions = ordered.map((id) => position.get(id)!);
       expect(positions.every((value) => value !== undefined)).toBe(true);
       expect(positions).toEqual([...positions].sort((left, right) => left - right));
-      // The shared outbound allowance follows Rewards as the newest published migration.
+      // Customer 360 notifications follow the shared outbound allowance as the newest migration.
       expect(rows.at(-1)).toEqual({
-        timestamp: '1785753601300',
-        name: 'SharedCustomerDailyOutboundAllowance1785753601300',
+        timestamp: '1785753601301',
+        name: 'CustomerOneToOneNotifications1785753601301',
       });
     });
 
@@ -215,7 +215,7 @@ describe('Stage 10 — recovery migration 0402 and historical upgrade (real Post
         expect(applied.at(-4)).toBe('KycAddressEvidenceAndLifetime1785753601000');
         expect(applied.at(-3)).toBe('RewardRuleProposalLinks1785753601100');
         expect(applied.at(-2)).toBe('RevokeRuntimeAuditEventDelete1785753601200');
-        expect(applied.at(-1)).toBe('SharedCustomerDailyOutboundAllowance1785753601300');
+        expect(applied.at(-1)).toBe('CustomerOneToOneNotifications1785753601301');
         expect(
           applied.indexOf('CreateCustomerCredentialRecoveryChallenges1785753600402'),
         ).toBeLessThan(applied.indexOf('InstitutionGovernanceExecutionIntegrity1785753600500'));
@@ -397,7 +397,7 @@ describe('Stage 10 — recovery migration 0402 and historical upgrade (real Post
       expect(result.migrations.missing).toEqual([]);
       expect(result.migrations.unexpected).toEqual([]);
       // Tracks the readiness service's expected parity head.
-      expect(result.migrations.latestTimestamp).toBe('1785753601300');
+      expect(result.migrations.latestTimestamp).toBe('1785753601301');
       expect(result.status).toBe('error');
       expect(result.reason).toBe('financial_dependencies_not_ready');
     }, 120_000);
