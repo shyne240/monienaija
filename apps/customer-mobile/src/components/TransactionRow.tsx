@@ -42,6 +42,8 @@ interface TransactionRowProps {
   onGetHelp?: () => void;
   /** ARENA 4 — opens the receipt/transaction detail. Renders the row as a button when present. */
   onPress?: () => void;
+  /** Board 02: Home's compact recent-activity rows omit the status pill; history keeps it. */
+  showStatus?: boolean;
 }
 
 /**
@@ -57,6 +59,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({
   createdAt,
   onGetHelp,
   onPress,
+  showStatus = true,
 }) => {
   const displayAmount = (amountMinor / 100).toLocaleString('en-NG', {
     minimumFractionDigits: 2,
@@ -112,9 +115,11 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({
         <Text style={[styles.amount, amountStyle]}>
           {amountPrefix}₦{displayAmount}
         </Text>
-        <View style={styles.badgeWrapper}>
-          <StatusBadge status={status} />
-        </View>
+        {showStatus ? (
+          <View style={styles.badgeWrapper}>
+            <StatusBadge status={status} />
+          </View>
+        ) : null}
         {!!onGetHelp && (
           <TouchableOpacity
             onPress={onGetHelp}

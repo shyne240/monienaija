@@ -14,6 +14,7 @@ import { CredentialRecoveryScreen } from '../screens/unauthenticated/CredentialR
 import { CredentialRotationScreen } from '../screens/unauthenticated/CredentialRotationScreen';
 
 import { HomeScreen } from '../screens/authenticated/HomeScreen';
+import { CardsScreen } from '../screens/authenticated/CardsScreen';
 import { QuotedSendMoneyScreen as SendMoneyScreen } from '../screens/authenticated/QuotedSendMoneyScreen';
 import { TransactionsScreen } from '../screens/authenticated/TransactionsScreen';
 import { ProfileScreen } from '../screens/authenticated/ProfileScreen';
@@ -82,7 +83,8 @@ export const AppNavigator: React.FC = () => {
       ) : (
         // Authenticated Stack
         <>
-          <Stack.Screen name="Home" component={HomeScreen} options={{ title: 'MonieNaija' }} />
+          <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="Cards" component={CardsScreen} options={{ title: 'Cards' }} />
           <Stack.Screen
             name="SendMoney"
             component={SendMoneyScreen}

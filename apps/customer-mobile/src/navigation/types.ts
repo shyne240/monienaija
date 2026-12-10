@@ -78,6 +78,12 @@ export type RootStackParamList = {
    */
   TransferStatus: { operationReference: string };
   Profile: undefined;
+  /**
+   * ARENA 20 — Board 02 shows a Cards tile on Home. No card product exists anywhere in the
+   * customer backend, so this screen is an honest, themed empty state rather than a fabricated
+   * card wallet: it says cards are not issued yet and offers the real support path.
+   */
+  Cards: undefined;
   TransactionPin: undefined;
   Support: undefined;
   CreateSupportTicket:

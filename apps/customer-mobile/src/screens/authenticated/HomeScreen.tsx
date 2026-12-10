@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
@@ -38,7 +39,6 @@ import {
   kycPathwayCopy,
   KYC_LEVEL_LABELS,
   KYC_STATUS_LABELS,
-  statusTone,
 } from '../../services/presentation';
 import { RootStackParamList } from '../../navigation/types';
 
@@ -204,8 +204,8 @@ export const HomeScreen: React.FC = () => {
           <RefreshControl
             refreshing={isRefreshing}
             onRefresh={onRefresh}
-            colors={[theme.colors.primary.main]}
-            tintColor={theme.colors.primary.main}
+            colors={[theme.colors.board.green]}
+            tintColor={theme.colors.board.green}
           />
         }
         keyboardShouldPersistTaps="handled"
@@ -218,19 +218,20 @@ export const HomeScreen: React.FC = () => {
             accessibilityRole="button"
             accessibilityLabel="Open Help and Support"
             onPress={() => navigation.navigate('Support')}
-            style={[styles.profileButton, styles.helpButton]}
+            style={styles.helpButton}
             hitSlop={8}
           >
+            <Feather name="help-circle" size={18} color={theme.colors.board.greenDeep} />
             <Text style={styles.profileButtonText}>Help</Text>
           </TouchableOpacity>
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Open profile and security"
             onPress={() => navigation.navigate('Profile')}
-            style={styles.profileButton}
+            style={styles.avatarButton}
             hitSlop={8}
           >
-            <Text style={styles.profileButtonText}>Profile</Text>
+            <Feather name="user" size={20} color={theme.colors.board.green} />
           </TouchableOpacity>
         </View>
 
@@ -251,54 +252,64 @@ export const HomeScreen: React.FC = () => {
         )}
 
         {primaryWallet ? (
-          <View style={styles.balanceCard}>
-            <View style={styles.balanceHeader}>
-              <Text style={styles.balanceLabel}>Available balance</Text>
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel={balanceVisible ? 'Hide balance' : 'Show balance'}
-                onPress={() => setBalanceVisible((visible) => !visible)}
-                hitSlop={10}
-                style={styles.eyeButton}
-              >
-                <Text style={styles.eyeText}>{balanceVisible ? 'Hide' : 'Show'}</Text>
-              </TouchableOpacity>
-            </View>
-            <Text style={styles.balanceValue} accessibilityLabel="Balance">
-              {balanceVisible ? formatMinor(primaryWallet.balanceMinor) : HIDDEN_BALANCE}
-            </Text>
-            <View style={styles.balanceMeta}>
-              <Text style={styles.balanceMetaText}>{primaryWallet.currency} wallet</Text>
-              <StatusBadge status={statusTone(primaryWallet.status)} />
-            </View>
-
-            <View style={styles.goldRule} />
-
-            <View style={styles.receivingRow}>
-              <View style={styles.receivingCopy}>
-                <Text style={styles.receivingLabel}>Your receiving number</Text>
-                <Text style={styles.receivingValue} selectable>
-                  {receivingNumber ?? 'Not issued yet'}
-                </Text>
-              </View>
-              {receivingNumber ? (
+          <>
+            <View style={styles.balanceCard}>
+              <View pointerEvents="none" style={styles.blobPeach} />
+              <View pointerEvents="none" style={styles.blobCream} />
+              <View style={styles.balanceHeader}>
+                <Text style={styles.balanceLabel}>Available balance</Text>
                 <TouchableOpacity
                   accessibilityRole="button"
-                  accessibilityLabel="Copy receiving number"
-                  onPress={copyReceivingNumber}
-                  style={styles.copyButton}
+                  accessibilityLabel={balanceVisible ? 'Hide balance' : 'Show balance'}
+                  onPress={() => setBalanceVisible((visible) => !visible)}
+                  hitSlop={10}
+                  style={styles.eyeButton}
                 >
-                  <Text style={styles.copyText}>{copied ? 'Copied' : 'Copy'}</Text>
+                  <Feather
+                    name={balanceVisible ? 'eye' : 'eye-off'}
+                    size={14}
+                    color={theme.colors.board.ink}
+                  />
+                  <Text style={styles.eyeText}>{balanceVisible ? 'Hide' : 'Show'}</Text>
                 </TouchableOpacity>
+              </View>
+              <Text style={styles.balanceValue} accessibilityLabel="Balance">
+                {balanceVisible ? formatMinor(primaryWallet.balanceMinor) : HIDDEN_BALANCE}
+              </Text>
+            </View>
+
+            <View style={styles.receivingCard}>
+              <View style={styles.receivingRow}>
+                <View style={styles.receivingCopy}>
+                  <Text style={styles.receivingLabel}>Your receiving number</Text>
+                  <Text style={styles.receivingValue} selectable>
+                    {receivingNumber ?? 'Not issued yet'}
+                  </Text>
+                </View>
+                {receivingNumber ? (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Copy receiving number"
+                    onPress={copyReceivingNumber}
+                    style={styles.copyButton}
+                  >
+                    <Feather
+                      name={copied ? 'check' : 'copy'}
+                      size={16}
+                      color={copied ? theme.colors.board.green : theme.colors.board.greenDeep}
+                    />
+                    <Text style={styles.copyText}>{copied ? 'Copied' : 'Copy'}</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+              {!receivingNumber ? (
+                <Text style={styles.receivingHint}>
+                  Your phone-based receiving number has not been issued for this account yet.
+                  Cash-in and transfers to you stay unavailable until it exists.
+                </Text>
               ) : null}
             </View>
-            {!receivingNumber ? (
-              <Text style={styles.receivingHint}>
-                Your phone-based receiving number has not been issued for this account yet. Cash-in
-                and transfers to you stay unavailable until it exists.
-              </Text>
-            ) : null}
-          </View>
+          </>
         ) : (
           <View style={styles.noWalletCard}>
             <Text style={styles.noWalletTitle}>No wallet provisioned yet</Text>
@@ -345,39 +356,65 @@ export const HomeScreen: React.FC = () => {
         )}
 
         <View style={styles.actionsRow}>
-          <TouchableOpacity
-            accessibilityRole="button"
-            style={[styles.actionTile, styles.primaryAction]}
+          <Button
+            label="Send money"
+            icon="send"
+            style={styles.primaryAction}
             onPress={() => navigation.navigate('SendMoney')}
-          >
-            <Text style={[styles.actionGlyph, styles.primaryActionText]}>↑</Text>
-            <Text style={[styles.actionLabel, styles.primaryActionText]}>Send money</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityRole="button"
-            style={styles.actionTile}
+          />
+          <Button
+            label="Add money"
+            icon="plus"
+            variant="mint"
+            style={styles.secondaryAction}
             onPress={() => navigation.navigate('AddMoney')}
-          >
-            <Text style={styles.actionGlyph}>↓</Text>
-            <Text style={styles.actionLabel}>Add money</Text>
-          </TouchableOpacity>
+          />
         </View>
-        <View style={styles.actionsRow}>
+
+        <View style={styles.tileRow}>
           <TouchableOpacity
             accessibilityRole="button"
-            style={styles.actionTile}
-            onPress={() => navigation.navigate('BankWithdrawal')}
-          >
-            <Text style={styles.actionGlyph}>⇄</Text>
-            <Text style={styles.actionLabel}>To bank</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityRole="button"
-            style={styles.actionTile}
+            accessibilityLabel="Open transaction history"
+            style={[styles.quickTile, styles.tileCream]}
             onPress={() => navigation.navigate('Transactions')}
           >
-            <Text style={styles.actionGlyph}>≡</Text>
-            <Text style={styles.actionLabel}>History</Text>
+            <View style={[styles.quickIcon, styles.quickIconCream]}>
+              <Feather name="clock" size={18} color={theme.colors.board.orange} />
+            </View>
+            <Text style={styles.quickLabel}>History</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Open recipients"
+            style={[styles.quickTile, styles.tileMint]}
+            onPress={() => navigation.navigate('BankWithdrawal')}
+          >
+            <View style={[styles.quickIcon, styles.quickIconMint]}>
+              <Feather name="user" size={18} color={theme.colors.board.green} />
+            </View>
+            <Text style={styles.quickLabel}>Recipients</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Open cards"
+            style={[styles.quickTile, styles.tileCream]}
+            onPress={() => navigation.navigate('Cards')}
+          >
+            <View style={[styles.quickIcon, styles.quickIconCream]}>
+              <Feather name="credit-card" size={18} color={theme.colors.board.orange} />
+            </View>
+            <Text style={styles.quickLabel}>Cards</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Open settings"
+            style={[styles.quickTile, styles.tileWarm]}
+            onPress={() => navigation.navigate('Profile')}
+          >
+            <View style={[styles.quickIcon, styles.quickIconWarm]}>
+              <Feather name="settings" size={18} color={theme.colors.neutral.slate} />
+            </View>
+            <Text style={styles.quickLabel}>Settings</Text>
           </TouchableOpacity>
         </View>
 
@@ -388,7 +425,7 @@ export const HomeScreen: React.FC = () => {
             onPress={() => navigation.navigate('Transactions')}
             hitSlop={8}
           >
-            <Text style={styles.sectionLink}>See all</Text>
+            <Text style={styles.sectionLink}>View all</Text>
           </TouchableOpacity>
         </View>
 
@@ -401,37 +438,40 @@ export const HomeScreen: React.FC = () => {
             </Text>
           </View>
         ) : (
-          recent.map((item) => {
-            const row = mapTransactionToRow(item);
-            return (
-              <View key={item.id} style={styles.rowPressable}>
-                <TransactionRow
-                  amountMinor={row.amountMinor}
-                  createdAt={row.createdAt}
-                  currency={row.currency}
-                  id={row.id}
-                  narration={row.narration}
-                  onPress={() =>
-                    navigation.navigate('TransactionDetail', {
-                      transactionId: item.id,
-                      preview: {
-                        type: item.type,
-                        narration: row.narration,
-                        reference: row.reference,
-                        amountMinor: row.amountMinor,
-                        currency: row.currency,
-                        status: item.status,
-                        createdAt: row.createdAt,
-                      },
-                    })
-                  }
-                  reference={row.reference}
-                  sign={row.sign}
-                  status={row.status}
-                />
-              </View>
-            );
-          })
+          <View style={styles.activityCard}>
+            {recent.map((item) => {
+              const row = mapTransactionToRow(item);
+              return (
+                <View key={item.id}>
+                  <TransactionRow
+                    amountMinor={row.amountMinor}
+                    createdAt={row.createdAt}
+                    currency={row.currency}
+                    id={row.id}
+                    narration={row.narration}
+                    showStatus={false}
+                    onPress={() =>
+                      navigation.navigate('TransactionDetail', {
+                        transactionId: item.id,
+                        preview: {
+                          type: item.type,
+                          narration: row.narration,
+                          reference: row.reference,
+                          amountMinor: row.amountMinor,
+                          currency: row.currency,
+                          status: item.status,
+                          createdAt: row.createdAt,
+                        },
+                      })
+                    }
+                    reference={row.reference}
+                    sign={row.sign}
+                    status={row.status}
+                  />
+                </View>
+              );
+            })}
+          </View>
         )}
 
         <TouchableOpacity
@@ -541,19 +581,28 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weights.bold,
     color: theme.colors.primary.dark,
   },
-  profileButton: {
+  helpButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.xs,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.sm,
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: theme.colors.surface.hairline,
-    backgroundColor: theme.colors.surface.white,
+    backgroundColor: theme.colors.board.mintChip,
+    marginRight: theme.spacing.sm,
   },
-  helpButton: { marginRight: theme.spacing.sm },
+  avatarButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: theme.colors.board.mintSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   profileButtonText: {
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.main,
+    color: theme.colors.board.greenDeep,
   },
   errorBanner: {
     flexDirection: 'row',
@@ -576,36 +625,65 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.xs,
   },
   balanceCard: {
-    backgroundColor: '#E2F6EB',
+    backgroundColor: theme.colors.board.mint,
     borderRadius: 20,
     padding: theme.spacing.xl,
-    marginBottom: theme.spacing.lg,
+    marginBottom: theme.spacing.md,
+    overflow: 'hidden',
+  },
+  blobPeach: {
+    position: 'absolute',
+    right: -30,
+    bottom: -46,
+    width: 130,
+    height: 130,
+    borderRadius: 65,
+    backgroundColor: theme.colors.board.peach,
+    opacity: 0.9,
+  },
+  blobCream: {
+    position: 'absolute',
+    right: 54,
+    bottom: -58,
+    width: 110,
+    height: 110,
+    borderRadius: 55,
+    backgroundColor: theme.colors.board.cream,
+    opacity: 0.85,
   },
   balanceHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   balanceLabel: {
-    color: theme.colors.neutral.charcoal,
+    color: theme.colors.board.ink,
     fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.medium,
   },
-  eyeButton: { paddingHorizontal: theme.spacing.sm },
+  eyeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.xs,
+    backgroundColor: theme.colors.neutral.white,
+    borderRadius: 999,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.xs + 1,
+  },
   eyeText: {
-    color: '#006D3B',
+    color: theme.colors.board.ink,
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.semibold,
   },
   balanceValue: {
-    color: theme.colors.neutral.black,
+    color: theme.colors.board.ink,
     fontSize: 34,
     fontWeight: theme.typography.weights.bold,
     marginTop: theme.spacing.sm,
-    marginBottom: theme.spacing.md,
   },
-  balanceMeta: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
-  balanceMetaText: { color: theme.colors.neutral.slate, fontSize: theme.typography.sizes.xs },
-  goldRule: {
-    height: 1,
-    backgroundColor: '#A8D7BC',
-    opacity: 0.5,
-    marginVertical: theme.spacing.lg,
+  receivingCard: {
+    backgroundColor: theme.colors.surface.white,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: theme.colors.board.hairline,
+    padding: theme.spacing.lg,
+    marginBottom: theme.spacing.lg,
   },
   receivingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   receivingCopy: { flex: 1 },
@@ -624,15 +702,19 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   copyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.xs,
     borderWidth: 1,
-    borderColor: theme.colors.surface.gold,
+    borderColor: theme.colors.board.mintLine,
+    backgroundColor: theme.colors.board.mintChip,
     borderRadius: 999,
     paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.xs,
+    paddingVertical: theme.spacing.xs + 1,
     marginLeft: theme.spacing.md,
   },
   copyText: {
-    color: '#006D3B',
+    color: theme.colors.board.greenDeep,
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.semibold,
   },
@@ -662,28 +744,35 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: theme.spacing.sm,
   },
-  actionsRow: { flexDirection: 'row', gap: theme.spacing.sm, marginBottom: theme.spacing.lg },
-  actionTile: {
+  actionsRow: { flexDirection: 'row', gap: theme.spacing.sm, marginBottom: theme.spacing.md },
+  primaryAction: { flex: 1, paddingVertical: theme.spacing.md + 2 },
+  secondaryAction: { flex: 1, paddingVertical: theme.spacing.md + 2 },
+  tileRow: { flexDirection: 'row', gap: theme.spacing.sm, marginBottom: theme.spacing.lg },
+  quickTile: {
     flex: 1,
-    backgroundColor: '#E2F6EB',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#E2F6EB',
+    borderRadius: 16,
     paddingVertical: theme.spacing.md,
     alignItems: 'center',
-    gap: theme.spacing.xs,
+    gap: theme.spacing.sm,
   },
-  primaryAction: { backgroundColor: '#008447', borderColor: '#008447' },
-  primaryActionText: { color: '#FFFFFF' },
-  actionGlyph: {
-    fontSize: theme.typography.sizes.lg,
-    color: theme.colors.primary.main,
-    fontWeight: theme.typography.weights.bold,
+  tileCream: { backgroundColor: theme.colors.board.creamTile },
+  tileMint: { backgroundColor: theme.colors.board.tileMint },
+  tileWarm: { backgroundColor: theme.colors.board.tileWarm },
+  quickIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  actionLabel: {
+  quickIconCream: { backgroundColor: theme.colors.neutral.white },
+  quickIconMint: { backgroundColor: theme.colors.neutral.white },
+  quickIconWarm: { backgroundColor: theme.colors.neutral.white },
+  quickLabel: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.charcoal,
+    color: theme.colors.board.ink,
     fontWeight: theme.typography.weights.medium,
+    textAlign: 'center',
   },
   kycCard: {
     backgroundColor: theme.colors.surface.white,
@@ -721,7 +810,7 @@ const styles = StyleSheet.create({
   kycLink: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.main,
+    color: theme.colors.board.green,
     marginTop: theme.spacing.sm,
   },
   sectionHeader: {
@@ -733,12 +822,12 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.dark,
+    color: theme.colors.board.ink,
   },
   sectionLink: {
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.main,
+    color: theme.colors.board.green,
   },
   emptyState: {
     backgroundColor: theme.colors.surface.white,
@@ -758,12 +847,12 @@ const styles = StyleSheet.create({
     color: theme.colors.neutral.slate,
     lineHeight: 18,
   },
-  rowPressable: {
+  activityCard: {
     backgroundColor: theme.colors.surface.white,
-    borderRadius: 12,
-    marginBottom: theme.spacing.sm,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: theme.colors.surface.hairline,
+    borderColor: theme.colors.board.hairline,
+    overflow: 'hidden',
   },
   footer: {
     flexDirection: 'row',
@@ -776,7 +865,7 @@ const styles = StyleSheet.create({
   footerLink: { paddingVertical: theme.spacing.sm },
   footerLinkText: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.primary.main,
+    color: theme.colors.board.green,
     fontWeight: theme.typography.weights.medium,
   },
 });
