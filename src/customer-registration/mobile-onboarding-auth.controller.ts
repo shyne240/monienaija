@@ -1,5 +1,7 @@
 import {
+  BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Header,
   HttpCode,
@@ -8,12 +10,13 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { IsIn, IsUUID, Matches } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
 import type { FastifyRequest } from 'fastify';
 import { KycFoundationError } from '../kyc-verification/kyc.types';
 import { MobileAccountClaimService } from './mobile-account-claim.service';
 import { MobileOnboardingAuthService } from './mobile-onboarding-auth.service';
 import { MobileOnboardingStateService } from './mobile-onboarding-state.service';
+import { MobileSelfRegistrationService } from './mobile-self-registration.service';
 class RouteDto {
   @IsUUID() sessionId!: string;
 }
@@ -27,6 +30,19 @@ class SetupDto extends RouteDto {
   @Matches(/^\d{6}$/) pin!: string;
   @Matches(/^\d{6}$/) pinConfirmation!: string;
 }
+class SelfRegisterDto extends SetupDto {
+  @IsString() @MaxLength(100) firstName!: string;
+  @IsOptional() @IsString() @MaxLength(100) middleName?: string;
+  @IsString() @MaxLength(100) lastName!: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) dateOfBirth!: string;
+  @IsOptional() @IsEmail() @MaxLength(254) email?: string;
+  @IsString() @MaxLength(200) addressLineOne!: string;
+  @IsOptional() @IsString() @MaxLength(200) addressLineTwo?: string;
+  @IsString() @MaxLength(100) city!: string;
+  @IsString() @MaxLength(100) state!: string;
+  @IsOptional() @IsString() @MaxLength(3) country?: string;
+  @IsOptional() @IsString() @MaxLength(20) postalCode?: string;
+}
 class LoginDto {
   @IsUUID() sessionId!: string;
   @Matches(/^\d{6}$/) passcode!: string;
@@ -37,6 +53,7 @@ export class MobileOnboardingAuthController {
     private readonly auth: MobileOnboardingAuthService,
     private readonly claims: MobileAccountClaimService,
     private readonly onboardingState: MobileOnboardingStateService,
+    private readonly selfRegistration: MobileSelfRegistrationService,
   ) {}
   private token(req: FastifyRequest): string {
     const token =
@@ -52,6 +69,20 @@ export class MobileOnboardingAuthController {
     } catch (e) {
       if (e instanceof KycFoundationError) throw new UnauthorizedException('Authentication failed');
       throw new ServiceUnavailableException('Authentication unavailable');
+    }
+  }
+  private async runSelfRegister<T>(fn: () => Promise<T>): Promise<T> {
+    try {
+      return await fn();
+    } catch (e) {
+      if (e instanceof KycFoundationError) {
+        if (e.code === 'CONFLICT')
+          throw new ConflictException('An account or contact record already exists');
+        if (e.code === 'INVALID')
+          throw new BadRequestException('Check the profile, address, and credential details');
+        throw new UnauthorizedException('Registration authorization invalid');
+      }
+      throw new ServiceUnavailableException('Registration service unavailable');
     }
   }
   @Header('Cache-Control', 'no-store')
@@ -82,6 +113,14 @@ export class MobileOnboardingAuthController {
   @HttpCode(200)
   setup(@Body() b: SetupDto, @Req() req: FastifyRequest) {
     return this.run(() => this.claims.setup({ ...b, authorization: this.token(req) }));
+  }
+  @Header('Cache-Control', 'no-store')
+  @Post('self-register')
+  @HttpCode(200)
+  selfRegister(@Body() b: SelfRegisterDto, @Req() req: FastifyRequest) {
+    return this.runSelfRegister(() =>
+      this.selfRegistration.register({ ...b, authorization: this.token(req) }),
+    );
   }
   @Header('Cache-Control', 'no-store')
   @Post('onboarding-login')

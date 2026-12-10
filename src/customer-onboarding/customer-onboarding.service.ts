@@ -180,6 +180,8 @@ export class CustomerOnboardingService {
     const documentCount = await manager.getRepository(CustomerIdentityDocument).count({
       where: { customerId: customer.id, deletedAt: IsNull() },
     });
+    const verifiedIdentityEvidence =
+      documentCount > 0 ? true : await this.hasTrustedKycIdentityEvidence(manager, customer.id);
     const consents = await manager.query<Array<{ notice_version: string; granted_at: Date }>>(
       `SELECT c.notice_version, c.granted_at
          FROM kyc_consents c
@@ -208,7 +210,13 @@ export class CustomerOnboardingService {
 
     const consent = consents[0];
     const assessment = assessments[0];
-    if (profileCount < 1 || addressCount < 1 || documentCount < 1 || !consent || !assessment) {
+    if (
+      profileCount < 1 ||
+      addressCount < 1 ||
+      !verifiedIdentityEvidence ||
+      !consent ||
+      !assessment
+    ) {
       return null;
     }
 
@@ -730,9 +738,9 @@ export class CustomerOnboardingService {
       (profile) => profile.isActive && this.isNotDeleted(profile.deletedAt),
     );
     const addressPresent = addressRecords.some((address) => this.isNotDeleted(address.deletedAt));
-    const identityDocumentPresent = identityRecords.some((document) =>
-      this.isNotDeleted(document.deletedAt),
-    );
+    const identityDocumentPresent =
+      identityRecords.some((document) => this.isNotDeleted(document.deletedAt)) ||
+      (await this.hasTrustedKycIdentityEvidence(manager, customer.id));
     const requiredAgreements = agreementRecords.filter(
       (agreement) => agreement.isRequired && this.isNotDeleted(agreement.deletedAt),
     );
@@ -810,6 +818,39 @@ export class CustomerOnboardingService {
       },
       evaluatedAt: new Date().toISOString(),
     };
+  }
+
+  private async hasTrustedKycIdentityEvidence(
+    manager: EntityManager,
+    customerId: string,
+  ): Promise<boolean> {
+    const rows = await manager.query<Array<{ verified: boolean }>>(
+      `SELECT EXISTS(
+         SELECT 1
+           FROM kyc_identity_claims i
+           JOIN kyc_verification_attempts a
+             ON a.id = i.attempt_id AND a.customer_id = i.customer_id AND a.kind = i.kind
+           JOIN kyc_consents c
+             ON c.id = a.consent_id AND c.customer_id = i.customer_id AND c.kind = i.kind
+            AND c.identity_revision = a.identity_revision
+            AND c.provider = a.provider AND c.route_version = a.provider_route_version
+           JOIN kyc_customer_identity_revisions r
+             ON r.customer_id = i.customer_id
+            AND r.revision = a.identity_revision
+          WHERE i.customer_id = $1
+            AND i.status = 'VERIFIED'
+            AND a.outcome = 'MATCH'
+            AND a.provider IN ('MONNIFY', 'DOJAH', 'PREMBLY')
+            AND a.provider_route_version IS NOT NULL
+            AND a.completed_at IS NOT NULL
+            AND a.expires_at > clock_timestamp()
+            AND c.withdrawn_at IS NULL
+            AND c.expires_at > clock_timestamp()
+            AND NOT EXISTS (SELECT 1 FROM kyc_identity_conflicts x WHERE x.claim_id = i.id)
+       ) AS verified`,
+      [customerId],
+    );
+    return rows[0]?.verified === true;
   }
 
   private async requireActiveOnboarding(

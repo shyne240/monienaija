@@ -74,10 +74,13 @@ function deterministicAddressConnector() {
 }
 const PREMBLY_TRANSPORT = 'PREMBLY_TRANSPORT';
 
-// Resolved once at startup: undefined in production and when no synthetic registry is configured.
-const deterministicPrembly = deterministicPremblyTransportFromEnvironment();
-const deterministicPremblyEnabled = deterministicPrembly !== undefined;
-const premblyTransport: PremblyTransport = deterministicPrembly ?? premblyHttpsTransport;
+function resolvePremblyTransport(): { transport: PremblyTransport; deterministic: boolean } {
+  const deterministic = deterministicPremblyTransportFromEnvironment();
+  return {
+    transport: deterministic ?? premblyHttpsTransport,
+    deterministic: deterministic !== undefined,
+  };
+}
 // Shape-valid placeholder for the deterministic adapter only; it authorises no remote call.
 const DETERMINISTIC_PREMBLY_API_KEY = 'deterministic-acceptance-adapter-key';
 const PREMBLY_VERIFICATION_ADAPTER = 'PREMBLY_VERIFICATION_ADAPTER';
@@ -191,7 +194,10 @@ function providerRuntimeFromConfig(
     // The HTTPS transport is the production path. A deterministic in-process adapter may replace it
     // only for a governed acceptance run, and only when the environment names a synthetic registry
     // (see `deterministicPremblyTransportFromEnvironment`, which also refuses NODE_ENV=production).
-    { provide: PREMBLY_TRANSPORT, useValue: premblyTransport },
+    {
+      provide: PREMBLY_TRANSPORT,
+      useFactory: () => resolvePremblyTransport().transport,
+    },
     {
       provide: KycProviderSecretEncryptionService,
       inject: [ConfigService],
@@ -230,19 +236,24 @@ function providerRuntimeFromConfig(
     {
       provide: PREMBLY_VERIFICATION_ADAPTER,
       inject: [PremblyCredentialGovernanceService, PREMBLY_TRANSPORT],
-      useFactory: (credentials: PremblyCredentialGovernanceService, transport: PremblyTransport) =>
-        new PremblyVerificationProvider({
+      useFactory: (
+        credentials: PremblyCredentialGovernanceService,
+        transport: PremblyTransport,
+      ) => {
+        const deterministic = transport !== premblyHttpsTransport;
+        return new PremblyVerificationProvider({
           credentialResolver: {
             // The deterministic acceptance adapter validates the key's shape itself but authenticates
             // nothing, so it does not need a managed provider credential. Production never selects
             // that adapter, so the credential-governed path is unchanged there.
             getApiKey: () =>
-              deterministicPremblyEnabled
+              deterministic
                 ? Promise.resolve(DETERMINISTIC_PREMBLY_API_KEY)
                 : credentials.getRuntimeApiKey(),
           },
           transport,
-        }),
+        });
+      },
     },
 
     {
@@ -286,12 +297,24 @@ function providerRuntimeFromConfig(
     },
     {
       provide: KYC_PROVIDER_RUNTIME,
-      inject: [ConfigService, PremblyCredentialGovernanceService, PREMBLY_VERIFICATION_ADAPTER],
+      inject: [
+        ConfigService,
+        PremblyCredentialGovernanceService,
+        PREMBLY_VERIFICATION_ADAPTER,
+        PREMBLY_TRANSPORT,
+      ],
       useFactory: (
         config: ConfigService<Environment, true>,
         credentials: PremblyCredentialGovernanceService,
         adapter: PremblyVerificationProvider,
-      ) => providerRuntimeFromConfig(config, credentials, adapter, deterministicPremblyEnabled),
+        transport: PremblyTransport,
+      ) =>
+        providerRuntimeFromConfig(
+          config,
+          credentials,
+          adapter,
+          transport !== premblyHttpsTransport,
+        ),
     },
     {
       provide: KycProviderGovernanceService,

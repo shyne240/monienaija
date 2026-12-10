@@ -247,6 +247,16 @@ export const environmentSchema = z
     // switches are independent of route approval and default closed.
     PREMBLY_SANDBOX_CALLS_ENABLED: booleanFromEnvironment.default(false),
     PREMBLY_PRODUCTION_RELEASE_ENABLED: booleanFromEnvironment.default(false),
+    // Staging/test-only deterministic identity and address fixture registries. Both are refused at
+    // startup and at transport resolution when NODE_ENV=production.
+    PREMBLY_DETERMINISTIC_FIXTURES: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().trim().min(1).max(2048).optional(),
+    ),
+    KYC_ADDRESS_DETERMINISTIC_FIXTURES: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().trim().min(1).max(2048).optional(),
+    ),
     KYC_PROVIDER_ENCRYPTION_KEYRING_JSON: optionalEnvironmentJson,
     KYC_PROVIDER_ENCRYPTION_ACTIVE_KEY_VERSION: z
       .string()
@@ -373,6 +383,13 @@ export const environmentSchema = z
     // Provider selection: 'console' (default, keeps dev/test provider-neutral), 'robase'
     // (env-supplied key), or 'managed' (governed DB-encrypted runtime configuration).
     NOTIFICATION_SMS_PROVIDER: z.enum(['console', 'robase', 'managed']).default('console'),
+    // Optional comma-separated recipient allowlist (Nigerian mobile numbers in E.164 or local form).
+    // When set, NormalizingSmsNotificationProvider rejects any SMS recipient not on this list
+    // before calling the external SMS provider — isolating staging test delivery to owner numbers.
+    NOTIFICATION_SMS_ALLOWED_RECIPIENTS: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().trim().min(1).max(4096).optional(),
+    ),
     // Robase verified contract: POST {base}/v1/sms/send with Bearer robe_* key (docs.robase.dev).
     ROBASE_API_BASE_URL: z.string().trim().url().max(2048).default('https://api.robase.dev'),
     ROBASE_API_KEY: optionalEnvironmentSecret,
@@ -575,6 +592,35 @@ export const environmentSchema = z
         path: ['PREMBLY_PRODUCTION_RELEASE_ENABLED'],
         message: 'Prembly production release requires NODE_ENV=production',
       });
+    }
+    if (config.NODE_ENV === 'production' && config.PREMBLY_DETERMINISTIC_FIXTURES) {
+      context.addIssue({
+        code: 'custom',
+        path: ['PREMBLY_DETERMINISTIC_FIXTURES'],
+        message:
+          'PREMBLY_DETERMINISTIC_FIXTURES is restricted to non-production environments and is refused when NODE_ENV=production',
+      });
+    }
+    if (config.NODE_ENV === 'production' && config.KYC_ADDRESS_DETERMINISTIC_FIXTURES) {
+      context.addIssue({
+        code: 'custom',
+        path: ['KYC_ADDRESS_DETERMINISTIC_FIXTURES'],
+        message:
+          'KYC_ADDRESS_DETERMINISTIC_FIXTURES is restricted to non-production environments and is refused when NODE_ENV=production',
+      });
+    }
+    if (config.NOTIFICATION_SMS_ALLOWED_RECIPIENTS) {
+      const entries = config.NOTIFICATION_SMS_ALLOWED_RECIPIENTS.split(',')
+        .map((entry) => entry.trim())
+        .filter(Boolean);
+      if (entries.length === 0) {
+        context.addIssue({
+          code: 'custom',
+          path: ['NOTIFICATION_SMS_ALLOWED_RECIPIENTS'],
+          message:
+            'NOTIFICATION_SMS_ALLOWED_RECIPIENTS must contain at least one valid Nigerian mobile number when set',
+        });
+      }
     }
 
     // Validate optional server-side AES-256-GCM keyring/key for governed provider secrets.

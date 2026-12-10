@@ -27,6 +27,7 @@ type Step =
   | 'PHONE'
   | 'OTP'
   | 'PROFILE'
+  | 'SELF_REGISTER'
   | 'IDENTITY'
   | 'RESULT'
   | 'CREDENTIALS'
@@ -144,9 +145,11 @@ async function resolveWithFallback(options: {
             ? 'CLAIM'
             : route.next === 'NEW' && options.simulate
               ? 'PROFILE'
-              : route.next === 'RESUME' && options.draftCreated
-                ? 'CREDENTIALS'
-                : 'PENDING_REVIEW';
+              : route.next === 'NEW'
+                ? 'NEW'
+                : route.next === 'RESUME' && options.draftCreated
+                  ? 'CREDENTIALS'
+                  : 'PENDING_REVIEW';
     return { stage, state: null, degraded: true };
   }
 }
@@ -170,8 +173,7 @@ const RemainingRequirements: React.FC<RemainingRequirementsProps> = ({ rows }) =
         key={row.label}
         style={[styles.checklistRow, row.done ? styles.checklistDone : styles.checklistPending]}
       >
-        {row.done ? '✓' : '○'} {row.label}
-        {row.done ? '' : ' — outstanding'}
+        {`${row.done ? '✓' : '○'} ${row.label}${row.done ? '' : ' — outstanding'}`}
       </Text>
     ))}
   </View>
@@ -187,9 +189,15 @@ export const RegistrationScreen: React.FC = () => {
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [firstName, setFirstName] = useState('');
+  const [middleName, setMiddleName] = useState('');
   const [lastName, setLastName] = useState('');
   const [dob, setDob] = useState('');
   const [email, setEmail] = useState('');
+  const [addressLineOne, setAddressLineOne] = useState('');
+  const [addressLineTwo, setAddressLineTwo] = useState('');
+  const [city, setCity] = useState('');
+  const [stateRegion, setStateRegion] = useState('');
+  const [postalCode, setPostalCode] = useState('');
   const [kind, setKind] = useState<Kind>('BVN');
   const [identifier, setIdentifier] = useState('');
   const [accepted, setAccepted] = useState(false);
@@ -263,7 +271,7 @@ export const RegistrationScreen: React.FC = () => {
       setOnboardingStateError('');
       const resolved = resolveStage(state, __DEV__ && simulation);
       setClaimFlow(resolved === 'CLAIM' || resolved === 'CREDENTIALS');
-      setStep(resolved === 'NEW' ? 'ONBOARDING_PENDING' : resolved);
+      setStep(resolved === 'NEW' ? 'SELF_REGISTER' : resolved);
     } catch (e) {
       setOnboardingStateError(
         e instanceof ApiError && e.status === 401
@@ -376,7 +384,8 @@ export const RegistrationScreen: React.FC = () => {
           simulate: canSimulate,
           draftCreated: !!saved.draftCreated,
           readState: () => mobileOnboardingStateApi.read(saved.id, saved.token),
-          readRoute: () => post<{ next: string }>('onboarding-route', { sessionId: saved.id }, saved.token),
+          readRoute: () =>
+            post<{ next: string }>('onboarding-route', { sessionId: saved.id }, saved.token),
         });
         if (!live) return;
         setOnboardingState(resolvedOutcome.state);
@@ -413,7 +422,7 @@ export const RegistrationScreen: React.FC = () => {
           return;
         }
         if (resolved === 'NEW' && !canSimulate) {
-          setStep('ONBOARDING_PENDING');
+          setStep('SELF_REGISTER');
           return;
         }
         const profile = await post<{
@@ -487,7 +496,10 @@ export const RegistrationScreen: React.FC = () => {
         setError('Too many requests. Please wait before trying again.');
       else if (e instanceof ApiError && e.status === 401)
         setError('The code or session is invalid or expired. If needed, start again.');
-      else if (e instanceof ApiError && e.status === 409) {
+      else if (e instanceof ApiError && e.status === 400) {
+        setVerification({ state: 'ADDITIONAL_INFO', detail: 'VALIDATION' });
+        setError('Check the details you entered; something is missing or malformed.');
+      } else if (e instanceof ApiError && e.status === 409) {
         setVerification({ state: 'ADDITIONAL_INFO', detail: 'CONFLICT' });
         setError('MonieNaija needs an additional detail before this step can complete.');
       } else if (e instanceof ApiError && e.status === 422) {
@@ -545,11 +557,73 @@ export const RegistrationScreen: React.FC = () => {
           ? 'We could not load your registration status. Nothing was approved or rejected by this screen.'
           : '',
       );
-      // `NEW` is not a renderable step here: the caller verified its phone moments ago and identity
-      // simulation is off, so the flow is reported as pending review rather than a blank screen.
-      const resolved = outcome.stage === 'NEW' ? 'ONBOARDING_PENDING' : outcome.stage;
+      const resolved = outcome.stage === 'NEW' ? 'SELF_REGISTER' : outcome.stage;
       setClaimFlow(resolved === 'CLAIM' || resolved === 'CREDENTIALS');
       setStep(resolved);
+    });
+  const submitSelfRegistration = () =>
+    withError(async () => {
+      if (
+        !session ||
+        !firstName.trim() ||
+        !lastName.trim() ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(dob.trim()) ||
+        !addressLineOne.trim() ||
+        !city.trim() ||
+        !stateRegion.trim() ||
+        !/^\d{6}$/.test(passcode) ||
+        passcode !== passcodeConfirmation ||
+        !/^\d{6}$/.test(pin) ||
+        pin !== pinConfirmation ||
+        pin === passcode
+      ) {
+        throw new Error('invalid self-registration');
+      }
+      try {
+        const created = await post<{
+          customerId: string;
+          referenceMasked: string;
+          status: 'DRAFT';
+          accessToken: string;
+          sessionId: string;
+          audience: string;
+          expiresAt: string;
+        }>(
+          'self-register',
+          {
+            sessionId: session.id,
+            firstName: firstName.trim(),
+            ...(middleName.trim() ? { middleName: middleName.trim() } : {}),
+            lastName: lastName.trim(),
+            dateOfBirth: dob.trim(),
+            ...(email.trim() ? { email: email.trim() } : {}),
+            addressLineOne: addressLineOne.trim(),
+            ...(addressLineTwo.trim() ? { addressLineTwo: addressLineTwo.trim() } : {}),
+            city: city.trim(),
+            state: stateRegion.trim(),
+            country: 'NG',
+            ...(postalCode.trim() ? { postalCode: postalCode.trim() } : {}),
+            passcode,
+            passcodeConfirmation,
+            pin,
+            pinConfirmation,
+          },
+          session.token,
+        );
+        if (created.audience !== 'customer-onboarding') {
+          throw new Error('unexpected scope');
+        }
+        await SecureStorage.set(ONBOARDING_TOKEN_KEY, created.accessToken);
+        await SecureStorage.remove(STORAGE_KEY);
+        setSession(null);
+        setOnboardingToken(created.accessToken);
+        setStep('ONBOARDING_AUTHENTICATED');
+      } finally {
+        setPasscode('');
+        setPasscodeConfirmation('');
+        setPin('');
+        setPinConfirmation('');
+      }
     });
   const saveProfile = () =>
     withError(async () => {
@@ -847,6 +921,116 @@ export const RegistrationScreen: React.FC = () => {
           <Button label="Continue" loading={busy} onPress={saveProfile} />
         </View>
       )}
+      {step === 'SELF_REGISTER' && (
+        <View>
+          <Text>Step 3 of 4: Personal details, address &amp; credentials</Text>
+          <Text style={styles.message}>
+            Create your onboarding profile and choose a six-digit login passcode and separate
+            transaction PIN. Next, you will review the KYC consent notice and submit your BVN or NIN
+            for verification.
+          </Text>
+          <Input
+            testID="self-first-name"
+            label="First name"
+            value={firstName}
+            onChangeText={setFirstName}
+          />
+          <Input
+            testID="self-middle-name"
+            label="Middle name (optional)"
+            value={middleName}
+            onChangeText={setMiddleName}
+          />
+          <Input
+            testID="self-last-name"
+            label="Last name"
+            value={lastName}
+            onChangeText={setLastName}
+          />
+          <Input
+            testID="self-date-of-birth"
+            label="Date of birth"
+            placeholder="YYYY-MM-DD"
+            value={dob}
+            onChangeText={setDob}
+          />
+          <Input
+            testID="self-email"
+            label="Email (optional)"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
+          <Input
+            testID="self-address-line-one"
+            label="Residential address line 1"
+            value={addressLineOne}
+            onChangeText={setAddressLineOne}
+          />
+          <Input
+            testID="self-address-line-two"
+            label="Address line 2 (optional)"
+            value={addressLineTwo}
+            onChangeText={setAddressLineTwo}
+          />
+          <Input testID="self-city" label="City / LGA" value={city} onChangeText={setCity} />
+          <Input
+            testID="self-state"
+            label="State"
+            value={stateRegion}
+            onChangeText={setStateRegion}
+          />
+          <Input
+            testID="self-postal-code"
+            label="Postal code (optional)"
+            value={postalCode}
+            onChangeText={setPostalCode}
+          />
+          <Input
+            testID="self-passcode"
+            label="Login passcode (6 digits)"
+            secureTextEntry
+            keyboardType="number-pad"
+            maxLength={6}
+            value={passcode}
+            onChangeText={setPasscode}
+          />
+          <Input
+            testID="self-passcode-confirm"
+            label="Confirm login passcode"
+            secureTextEntry
+            keyboardType="number-pad"
+            maxLength={6}
+            value={passcodeConfirmation}
+            onChangeText={setPasscodeConfirmation}
+          />
+          <Input
+            testID="self-pin"
+            label="Transaction PIN (6 digits, different from passcode)"
+            secureTextEntry
+            keyboardType="number-pad"
+            maxLength={6}
+            value={pin}
+            onChangeText={setPin}
+          />
+          <Input
+            testID="self-pin-confirm"
+            label="Confirm transaction PIN"
+            secureTextEntry
+            keyboardType="number-pad"
+            maxLength={6}
+            value={pinConfirmation}
+            onChangeText={setPinConfirmation}
+          />
+          <Button
+            label="Create onboarding profile"
+            loading={busy}
+            onPress={submitSelfRegistration}
+          />
+          <Button label="Start again" variant="text" onPress={() => void reset()} />
+        </View>
+      )}
       {step === 'IDENTITY' && (
         <View>
           <Text>Step 4 of 4: Synthetic identity</Text>
@@ -1108,11 +1292,26 @@ export const RegistrationScreen: React.FC = () => {
               { label: 'Login passcode set', done: true },
               { label: 'Transaction PIN set', done: true },
               {
+                label: 'Verification consent recorded',
+                done: (onboardingKyc?.consents?.length ?? 0) > 0,
+              },
+              {
+                label: 'Identity (BVN/NIN) verified',
+                done: onboardingKyc?.history?.some((item) => item.status === 'MATCH') ?? false,
+              },
+              {
                 label: 'KYC assessment approved (financial access)',
-                done: false,
+                done: onboardingKyc?.customer?.kycStatus === 'APPROVED',
               },
             ]}
           />
+          {onboardingKyc?.history?.some((item) => item.status === 'MATCH') &&
+          onboardingKyc?.customer?.kycStatus !== 'APPROVED' ? (
+            <Text style={styles.message}>
+              Identity match recorded. Your registration is queued for compliance KYC review and
+              account activation before wallet creation is unlocked.
+            </Text>
+          ) : null}
           {onboardingKycLoading ? <Text>Loading verification status…</Text> : null}
           {onboardingKycError ? <Text style={styles.error}>{onboardingKycError}</Text> : null}
           {onboardingToken ? (

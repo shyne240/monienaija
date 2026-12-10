@@ -37,7 +37,7 @@ function providerLabel(provider: CustomerKycAvailability['provider']): string {
 }
 
 function workflowLock(workflow: CustomerKycWorkflowStatus | null, kind: CustomerKycKind) {
-  const latest = workflow?.history.find((item) => item.kind === kind);
+  const latest = workflow?.history?.find((item) => item.kind === kind);
   if (!latest) return { latest: null, reason: null as string | null };
   if (['DISPATCHING', 'UNKNOWN', 'CONSENT_WITHDRAWN'].includes(latest.status)) {
     return {

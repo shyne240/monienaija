@@ -155,27 +155,55 @@ export function createPremblyHttpsTransport(
 export const premblyHttpsTransport = createPremblyHttpsTransport();
 
 /**
- * Deterministic in-process identity-provider adapter for governed acceptance runs.
+ * Deterministic in-process identity-provider adapter for governed staging/test acceptance runs.
  *
- * The BVN/NIN registry is a caller-supplied map of synthetic identifiers to the identity fields the
- * provider would return. It performs the same input validation as the HTTPS transport, accepts no
- * network dependency, and fails closed for any identifier that is not in the registry, so a
- * verification can only MATCH against an identity an operator explicitly declared in advance.
+ * The BVN/NIN registry is a caller-supplied map of synthetic identifiers to either:
+ *   - exact identity attributes (`firstName`, `lastName`, `dateOfBirth`), or
+ *   - an explicit staging outcome (`match`, `mismatch`, `invalid-input`, `provider-unavailable`)
+ *     for governed self-registration and failure-mode verification.
  *
- * Selection is deliberately narrow: `PREMBLY_DETERMINISTIC_FIXTURES` must name a readable JSON
- * registry AND `NODE_ENV` must not be `production`. It is a test adapter, never a production path.
+ * It performs the same input validation as the HTTPS transport, accepts no network dependency,
+ * and fails closed for any identifier that is not in the registry.
+ *
+ * Selection is strictly isolated to non-production: if `PREMBLY_DETERMINISTIC_FIXTURES` is set
+ * when `NODE_ENV=production`, both environment validation and `deterministicPremblyTransportFromEnvironment`
+ * throw immediately.
  */
-export type PremblyDeterministicRecord = {
-  firstName: string;
-  lastName: string;
-  dateOfBirth: string;
-};
+export type PremblyDeterministicOutcome =
+  | 'match'
+  | 'mismatch'
+  | 'invalid-input'
+  | 'provider-unavailable';
+
+export type PremblyDeterministicRecord =
+  | {
+      outcome?: 'match';
+      firstName: string;
+      lastName: string;
+      dateOfBirth: string;
+      kind?: 'BVN' | 'NIN';
+    }
+  | {
+      outcome: 'match';
+      matchSubmittedProfile: true;
+      kind?: 'BVN' | 'NIN';
+    }
+  | {
+      outcome: 'mismatch' | 'invalid-input' | 'provider-unavailable';
+      firstName?: string;
+      lastName?: string;
+      dateOfBirth?: string;
+      kind?: 'BVN' | 'NIN';
+    };
 
 export function createDeterministicPremblyTransport(
   registry: ReadonlyMap<string, PremblyDeterministicRecord>,
 ): PremblyTransport {
   return (path, options) =>
     Promise.resolve().then(() => {
+      if (process.env.NODE_ENV === 'production') {
+        throw new Error('PREMBLY_DETERMINISTIC_FIXTURES is refused when NODE_ENV=production');
+      }
       if (
         !['/verification/bvn_validation', '/verification/vnin-basic'].includes(path) ||
         typeof options.apiKey !== 'string' ||
@@ -191,16 +219,58 @@ export function createDeterministicPremblyTransport(
         throw new Error('Prembly transport blocked');
       }
       const record = registry.get(options.number);
-      // Unknown identifier: report the provider's own "no record" envelope so the governed flow
-      // resolves to REVIEW instead of inventing evidence.
-      if (!record) return { status: 200, body: { status: true, response_code: '00', data: null } };
+      const requestedKind = path === '/verification/vnin-basic' ? 'NIN' : 'BVN';
+      // Unknown identifier or wrong document kind: report the provider's own "no record" envelope
+      // so the governed flow fails closed instead of inventing evidence.
+      if (!record || (record.kind && record.kind !== requestedKind)) {
+        return { status: 200, body: { status: true, response_code: '00', data: null } };
+      }
+      if (record.outcome === 'provider-unavailable') {
+        return { status: 503, body: { status: false, response_code: '99' } };
+      }
+      if (record.outcome === 'invalid-input') {
+        return { status: 400, body: { status: false, response_code: 'INVALID_INPUT' } };
+      }
+      if (record.outcome === 'mismatch') {
+        return {
+          status: 200,
+          body: {
+            status: true,
+            response_code: '00',
+            data: {
+              [requestedKind === 'NIN' ? 'nin' : 'bvn']: options.number,
+              firstName: record.firstName?.trim() || 'MismatchedFixture',
+              lastName: record.lastName?.trim() || 'SyntheticRecord',
+              dateOfBirth:
+                record.dateOfBirth && /^\d{4}-\d{2}-\d{2}$/.test(record.dateOfBirth)
+                  ? record.dateOfBirth
+                  : '1901-01-01',
+            },
+          },
+        };
+      }
+      if ('matchSubmittedProfile' in record) {
+        return {
+          status: 200,
+          body: {
+            status: true,
+            response_code: '00',
+            data: {
+              [requestedKind === 'NIN' ? 'nin' : 'bvn']: options.number,
+              firstName: '__DETERMINISTIC_SUBMITTED_PROFILE__',
+              lastName: '__DETERMINISTIC_SUBMITTED_PROFILE__',
+              dateOfBirth: '1970-01-01',
+            },
+          },
+        };
+      }
       return {
         status: 200,
         body: {
           status: true,
           response_code: '00',
           data: {
-            [path === '/verification/vnin-basic' ? 'nin' : 'bvn']: options.number,
+            [requestedKind === 'NIN' ? 'nin' : 'bvn']: options.number,
             firstName: record.firstName,
             lastName: record.lastName,
             dateOfBirth: record.dateOfBirth,
@@ -210,19 +280,93 @@ export function createDeterministicPremblyTransport(
     });
 }
 
+export function isPremblyInvalidInputIdentifier(identifier: string): boolean {
+  const registryPath = process.env.PREMBLY_DETERMINISTIC_FIXTURES?.trim();
+  if (!registryPath || process.env.NODE_ENV === 'production' || !IDENTITY_NUMBER.test(identifier)) {
+    return false;
+  }
+  try {
+    const parsed = JSON.parse(readFileSync(registryPath, 'utf8')) as Record<string, unknown>;
+    const record = parsed[identifier];
+    return (
+      !!record &&
+      typeof record === 'object' &&
+      (record as Record<string, unknown>).outcome === 'invalid-input'
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function isPremblySubmittedProfileMatchIdentifier(
+  identifier: string,
+  kind: 'BVN' | 'NIN',
+): boolean {
+  const registryPath = process.env.PREMBLY_DETERMINISTIC_FIXTURES?.trim();
+  if (!registryPath || process.env.NODE_ENV === 'production' || !IDENTITY_NUMBER.test(identifier)) {
+    return false;
+  }
+  try {
+    const parsed = JSON.parse(readFileSync(registryPath, 'utf8')) as Record<string, unknown>;
+    const raw = parsed[identifier];
+    if (!raw || typeof raw !== 'object') return false;
+    const record = raw as Record<string, unknown>;
+    if (record.kind && record.kind !== kind) return false;
+    return record.outcome === 'match' && record.matchSubmittedProfile === true;
+  } catch {
+    return false;
+  }
+}
+
 export function deterministicPremblyTransportFromEnvironment(): PremblyTransport | undefined {
-  const registryPath = process.env.PREMBLY_DETERMINISTIC_FIXTURES;
-  if (!registryPath || process.env.NODE_ENV === 'production') return undefined;
+  const registryPath = process.env.PREMBLY_DETERMINISTIC_FIXTURES?.trim();
+  if (!registryPath) return undefined;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('PREMBLY_DETERMINISTIC_FIXTURES is refused when NODE_ENV=production');
+  }
   const parsed = JSON.parse(readFileSync(registryPath, 'utf8')) as Record<string, unknown>;
   const registry = new Map<string, PremblyDeterministicRecord>();
   for (const [identifier, value] of Object.entries(parsed)) {
     if (!IDENTITY_NUMBER.test(identifier) || !value || typeof value !== 'object') continue;
     const record = value as Record<string, unknown>;
+    const kind = record.kind === 'BVN' || record.kind === 'NIN' ? record.kind : undefined;
+    const outcome = record.outcome;
+    if (
+      outcome === 'mismatch' ||
+      outcome === 'invalid-input' ||
+      outcome === 'provider-unavailable'
+    ) {
+      registry.set(identifier, {
+        outcome,
+        ...(typeof record.firstName === 'string' ? { firstName: record.firstName.trim() } : {}),
+        ...(typeof record.lastName === 'string' ? { lastName: record.lastName.trim() } : {}),
+        ...(typeof record.dateOfBirth === 'string'
+          ? { dateOfBirth: record.dateOfBirth.trim() }
+          : {}),
+        ...(kind ? { kind } : {}),
+      });
+      continue;
+    }
+    if (outcome !== undefined && outcome !== 'match') continue;
+    if (outcome === 'match' && record.matchSubmittedProfile === true) {
+      registry.set(identifier, {
+        outcome: 'match',
+        matchSubmittedProfile: true,
+        ...(kind ? { kind } : {}),
+      });
+      continue;
+    }
     const firstName = typeof record.firstName === 'string' ? record.firstName.trim() : '';
     const lastName = typeof record.lastName === 'string' ? record.lastName.trim() : '';
     const dateOfBirth = typeof record.dateOfBirth === 'string' ? record.dateOfBirth.trim() : '';
     if (!firstName || !lastName || !/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) continue;
-    registry.set(identifier, { firstName, lastName, dateOfBirth });
+    registry.set(identifier, {
+      ...(outcome === 'match' ? { outcome } : {}),
+      firstName,
+      lastName,
+      dateOfBirth,
+      ...(kind ? { kind } : {}),
+    });
   }
   return createDeterministicPremblyTransport(registry);
 }

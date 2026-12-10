@@ -677,3 +677,93 @@ test('lets an activated mobile-claimed customer sign back in with phone OTP + 6-
   useAuthStore.setState({ isAuthenticated: false, session: null, customerId: null });
 });
 
+test('completes governed non-synthetic self-registration and enters onboarding KYC consent/verification without storing raw secrets', async () => {
+  post.mockImplementation(async (path: string) => {
+    if (path.endsWith('/simulation-availability')) return { available: false };
+    if (path.endsWith('/start')) return { id: 'session-id', token: 'pending-token' };
+    if (path.endsWith('/customer-kyc/status')) {
+      return {
+        customer: { status: 'DRAFT', kycLevel: 'NONE', kycStatus: 'NOT_STARTED' },
+        policy: { configured: true, version: '2026-10' },
+        requirements: {
+          level: 'LEVEL_1',
+          regulatory: { all: [], any: [['BVN'], ['NIN']] },
+          operator: { all: [], any: [] },
+        },
+        candidateAssessment: { status: 'PENDING', level: 'LEVEL_1', reason: 'EVIDENCE_REQUIRED' },
+        consentNotice: {
+          version: '2026-10-ndpr-v1',
+          text: 'I authorize MonieNaija to verify my BVN or NIN against licensed Nigerian identity registries.',
+        },
+        verificationEnabled: true,
+        consents: [],
+        history: [],
+      };
+    }
+    if (path.endsWith('/status')) return { status: 'PENDING', expiresAt: future };
+    if (path.endsWith('/otp/verify')) return { authorization: 'verified-token' };
+    if (path.endsWith('/onboarding-state'))
+      return onboardingState('NEW', {
+        customer: null,
+        requirements: [{ code: 'phone_verified', label: 'Phone verified', state: 'MET' }],
+        outstanding: ['identity_evidence', 'kyc_assessment', 'account_active', 'wallet'],
+      });
+    if (path.endsWith('/self-register')) {
+      return {
+        customerId: '11111111-1111-4111-8111-111111111188',
+        referenceMasked: 'mn-••••5678',
+        status: 'DRAFT',
+        accessToken: 'governed-onboarding-token',
+        sessionId: 'onboarding-session-id',
+        audience: 'customer-onboarding',
+        expiresAt: future,
+      };
+    }
+    if (path.endsWith('/customer-kyc/availability')) {
+      return {
+        status: 'AVAILABLE',
+        provider: 'PREMBLY',
+        routeVersion: 1,
+        consentNotice: {
+          version: '2026-10-ndpr-v1',
+          text: 'I authorize MonieNaija to verify my BVN or NIN against licensed Nigerian identity registries.',
+        },
+      };
+    }
+    return {};
+  });
+
+  const v = render(<RegistrationScreen />);
+  fireEvent.changeText(await v.findByPlaceholderText('e.g. 08012345678'), '08012345678');
+  fireEvent.press(v.getByText('Send Verification Code'));
+  fireEvent.changeText(await v.findByPlaceholderText('123456'), '123456');
+  fireEvent.press(v.getByText('Verify Code'));
+
+  expect(await v.findByText(/Step 3 of 4: Personal details, address & credentials/i)).toBeTruthy();
+  fireEvent.changeText(v.getByTestId('self-first-name'), 'Adaeze');
+  fireEvent.changeText(v.getByTestId('self-last-name'), 'Nwosu');
+  fireEvent.changeText(v.getByTestId('self-date-of-birth'), '1994-06-15');
+  fireEvent.changeText(v.getByTestId('self-address-line-one'), '14 Adetokunbo Ademola Crescent');
+  fireEvent.changeText(v.getByTestId('self-city'), 'Abuja');
+  fireEvent.changeText(v.getByTestId('self-state'), 'FCT');
+  fireEvent.changeText(v.getByTestId('self-passcode'), '112233');
+  fireEvent.changeText(v.getByTestId('self-passcode-confirm'), '112233');
+  fireEvent.changeText(v.getByTestId('self-pin'), '445566');
+  fireEvent.changeText(v.getByTestId('self-pin-confirm'), '445566');
+  fireEvent.press(v.getByText('Create onboarding profile'));
+
+  expect(
+    await v.findByText(
+      'You are signed in to onboarding only. Financial services remain unavailable because onboarding eligibility is separate from financial eligibility.',
+    ),
+  ).toBeTruthy();
+  fireEvent.press(await v.findByText('Check BVN verification availability'));
+  expect(await v.findByText(/authorize MonieNaija to verify my BVN or NIN/i)).toBeTruthy();
+  const saved = JSON.stringify((SecureStorage.set as jest.Mock).mock.calls);
+  expect(saved).not.toContain('112233');
+  expect(saved).not.toContain('445566');
+  expect(SecureStorage.set).toHaveBeenCalledWith(
+    'synthetic_onboarding_token_v1',
+    'governed-onboarding-token',
+  );
+});
