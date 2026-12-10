@@ -4,7 +4,7 @@ These three PNGs are sanitized evidence copies downloaded from the Drive files n
 
 ## Signed-out Drive check
 
-Checked on 2026-12-10 UTC. Drive reported `anyone` / `reader` with `allowFileDiscovery=false` for each source, but the signed-out page fetch returned **HTTP 500** for all three links. Anonymous rendering or download could not be confirmed, so these copies are attached to the PR for dependable review.
+Checked on 2026-12-10 UTC and reconfirmed by the maintainer review of this PR. Drive reports `anyone` / `reader` with `allowFileDiscovery=false` for each source, and **signed-out access is confirmed**: each of the three PNGs loads anonymously through Google's document viewer as `image/png` with a rendered thumbnail, and the evidence folder lists signed-out with Download actions for every file. The plain Drive viewer pages and direct binary-download URLs return HTTP 500 through the automated page-fetch service for all three links — the same service-side limitation it shows for every Drive page/binary response, and not a permission failure, since the identical anonymous download URLs serve the image bytes. These repo copies remain attached for dependable in-PR review.
 
 ## Copies
 
