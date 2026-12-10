@@ -53,7 +53,7 @@ function proposal(actionType: string, overrides: Record<string, unknown> = {}) {
  * asked-for status. The mock returns the fixture for any status, which keeps these tests on the
  * callback wiring rather than on filter plumbing that has its own coverage.
  */
-function mockInbox(items: PrivilegedApprovalItem[]) {
+function mockInbox(items: PrivilegedApprovalItem[], presentationDelayMs = 0) {
   (ApiClient.get as jest.Mock).mockImplementation(async (url: string) => {
     if (url.startsWith('/internal/a2/workforce/approvals')) {
       return { items, total: items.length };
@@ -61,6 +61,8 @@ function mockInbox(items: PrivilegedApprovalItem[]) {
     // Fee/commission create cards gate their Apply button on this read-only presentation.
     const presentation = /\/changes\/([^/]+)\/presentation$/.exec(url);
     if (presentation) {
+      if (presentationDelayMs)
+        await new Promise((resolve) => setTimeout(resolve, presentationDelayMs));
       const item = items.find((i) => i.id === presentation[1]);
       return {
         approvalId: item?.id,
@@ -157,35 +159,46 @@ it('a refused Apply notifies nobody, because the proposal was not consumed', asy
   expect(onDecided).not.toHaveBeenCalled();
 });
 
-it('keeps the applied/approved distinction: approval notifies, but it does not claim application', async () => {
-  mockInbox([proposal('FEE_RULE_CREATE', { status: 'REQUESTED', approvedBy: null })]);
-  (ApiClient.post as jest.Mock).mockResolvedValue({
-    approved: true,
-    reason: 'APPROVED',
-    approval: { id: PROPOSAL_ID, status: 'APPROVED' },
-  });
-  const onDecided = jest.fn();
+it.each([0, 50])(
+  'keeps the applied/approved distinction with a %i ms presentation read: approval notifies, but it does not claim application',
+  async (presentationDelayMs) => {
+    mockInbox(
+      [proposal('FEE_RULE_CREATE', { status: 'REQUESTED', approvedBy: null })],
+      presentationDelayMs,
+    );
+    (ApiClient.post as jest.Mock).mockResolvedValue({
+      approved: true,
+      reason: 'APPROVED',
+      approval: { id: PROPOSAL_ID, status: 'APPROVED' },
+    });
+    const onDecided = jest.fn();
 
-  render(
-    <CommercialApprovalInbox
-      canApprove
-      canWrite
-      currentPrincipalId={APPROVER}
-      scopes={['privileged:execute']}
-      onDecided={onDecided}
-    />,
-  );
+    render(
+      <CommercialApprovalInbox
+        canApprove
+        canWrite
+        currentPrincipalId={APPROVER}
+        scopes={['privileged:execute']}
+        onDecided={onDecided}
+      />,
+    );
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+    // The card exists before its separate fee-presentation read has completed. Wait for the
+    // guarded decision control to be actionable; clicking a disabled button is intentionally inert.
+    const approve = await screen.findByRole('button', { name: 'Approve' });
+    await waitFor(() => expect((approve as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(approve);
+    await waitFor(() => expect(ApiClient.post).toHaveBeenCalledTimes(1));
 
-  // Since #92 an approval does notify, so the evaluation inbox can move the proposal out of
-  // "Awaiting decision". Approving is still not applying: no receipt is produced, and the card
-  // states the remaining step rather than claiming the rule was saved.
-  await screen.findByText(/Approved — not applied\. Choose Apply approved fee/i);
-  expect(onDecided).toHaveBeenCalledTimes(1);
-  expect(screen.queryByRole('region', { name: 'Applied fee receipt' })).toBeNull();
-  expect(screen.queryByText(/Applied · rule v/)).toBeNull();
-});
+    // Since #92 an approval does notify, so the evaluation inbox can move the proposal out of
+    // "Awaiting decision". Approving is still not applying: no receipt is produced, and the card
+    // states the remaining step rather than claiming the rule was saved.
+    await screen.findByText(/Approved — not applied\. Choose Apply approved fee/i);
+    expect(onDecided).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('region', { name: 'Applied fee receipt' })).toBeNull();
+    expect(screen.queryByText(/Applied · rule v/)).toBeNull();
+  },
+);
 
 it('a reward approval lands on the approved-not-applied view so its execute control is reachable', async () => {
   // Regression: the reward branch used to fall through to the generic notice, leaving the status
