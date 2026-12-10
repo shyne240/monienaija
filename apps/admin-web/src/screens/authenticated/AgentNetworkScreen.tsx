@@ -2846,7 +2846,9 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
             <code>agent.view</code>. Your roles: {principal?.roles.join(', ')}
           </div>
         )}
-        {canManageFunding && <AgentFundingPanel onFundingGuardChange={reportFundingGuard} />}
+        {canManageFunding && (
+          <AgentFundingPanel onFundingGuardChange={reportFundingGuard} onOpenJournal={onOpenJournal} />
+        )}
       </div>
     );
   }
