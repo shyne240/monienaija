@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
 import type {
@@ -17,7 +18,9 @@ import type { PostJournalCommand } from '../src/ledger/ledger.types';
 import { WalletAccount } from '../src/wallet/wallet-account.entity';
 import { WalletOwnerClass, WalletStatus } from '../src/wallet/wallet.enums';
 import { Transfer } from '../src/transfer/transfer.entity';
+import { PaymentQuoteStatus } from '../src/quote/quote.enums';
 import { TransferDirection, TransferStatus } from '../src/transfer/transfer.enums';
+import type { LockedTransferQuote } from '../src/transfer/transfer-quote.service';
 import type { LedgerService } from '../src/ledger/ledger.service';
 import { TransferService } from '../src/transfer/transfer.service';
 import type { CreateTransferCommand } from '../src/transfer/transfer.types';
@@ -434,6 +437,77 @@ describe('TransferService', () => {
     expect([...fixture.transfers.records.values()][0]).toMatchObject({
       status: TransferStatus.FAILED,
     });
+  });
+
+  it('resolves the authoritative result for the owner-scoped original confirmation key', async () => {
+    const fixture = makeFixture();
+    const quote: LockedTransferQuote = {
+      quoteId: '00000000-0000-4000-8000-000000000003',
+      sourceWalletId: SOURCE_WALLET_ID,
+      destinationWalletId: DESTINATION_WALLET_ID,
+      recipientType: 'CUSTOMER',
+      recipientId: '00000000-0000-4000-8000-000000000101',
+      amountMinor: '50000',
+      currency: 'NGN',
+      feeMinor: '0',
+      vatMinor: '0',
+      totalDebitMinor: '50000',
+      expiresAt: new Date('2099-01-01T00:00:00.000Z'),
+      status: PaymentQuoteStatus.ACTIVE,
+      principalType: 'CUSTOMER',
+      principalId: '00000000-0000-4000-8000-000000000100',
+      sessionId: '00000000-0000-4000-8000-000000000102',
+      sourceLedgerId: SOURCE_LEDGER_ACCOUNT_ID,
+      destinationLedgerId: DESTINATION_LEDGER_ACCOUNT_ID,
+      institutionId: null,
+      pricingHash: 'pricing-hash',
+      transferId: null,
+    };
+    const key = 'confirm:quote-3';
+    const scopedKey = `self-transfer:${createHash('sha256')
+      .update(`CUSTOMER:${quote.principalId}:${key}`)
+      .digest('hex')}`;
+    const requestHash = createHash('sha256')
+      .update(
+        JSON.stringify({
+          amountMinor: quote.amountMinor,
+          currency: quote.currency,
+          destinationWalletId: quote.destinationWalletId,
+          narration: null,
+          quoteId: quote.quoteId,
+          reference: null,
+          sourceWalletId: quote.sourceWalletId,
+        }),
+      )
+      .digest('hex');
+
+    expect(await fixture.service.getConfirmationOutcomeForQuote(quote, key)).toEqual({
+      state: 'NOT_FOUND',
+    });
+
+    fixture.transfers.records.set(
+      '00000000-0000-4000-8000-000000000103',
+      Object.assign(new Transfer(), {
+        id: '00000000-0000-4000-8000-000000000103',
+        status: TransferStatus.FAILED,
+        idempotencyKey: scopedKey,
+        requestHash,
+        failureCode: 'INSUFFICIENT_FUNDS',
+        failureStatusCode: 422,
+      }),
+    );
+
+    expect(await fixture.service.getConfirmationOutcomeForQuote(quote, key)).toEqual({
+      state: 'FAILED',
+      failureCode: 'INSUFFICIENT_FUNDS',
+      failureStatusCode: 422,
+    });
+    expect(await fixture.service.getConfirmationOutcomeForQuote(quote, 'another-key')).toEqual({
+      state: 'NOT_FOUND',
+    });
+    expect(
+      await fixture.service.getConfirmationOutcomeForQuote({ ...quote, amountMinor: '50001' }, key),
+    ).toEqual({ state: 'KEY_CONFLICT' });
   });
 
   it('returns the original result for an identical idempotent request', async () => {

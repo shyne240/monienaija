@@ -29,6 +29,7 @@ import { PaymentQuoteStatus } from '../quote/quote.enums';
 import {
   TransferQuoteService,
   requireAgentWalletTransferCapability,
+  type LockedTransferQuote,
 } from './transfer-quote.service';
 import { TransferPricingService, type TransferPricing } from './transfer-pricing.service';
 import { TransferPinAuthorizationService } from './transfer-pin-authorization.service';
@@ -99,6 +100,25 @@ const MAX_HISTORY_LIMIT = 100;
 type TransferNotificationRecipients = AuditedTransferRecipientIdentity & {
   typed?: TypedTransferRecipients;
 };
+
+export type TransferConfirmationOutcome =
+  | { state: 'NOT_FOUND' }
+  | { state: 'KEY_CONFLICT' }
+  | {
+      state: 'FAILED';
+      failureCode: string | null;
+      failureStatusCode: number | null;
+    }
+  | {
+      state: 'COMPLETED';
+      receipt: {
+        id: string;
+        status: TransferStatus;
+        paymentReference: string | null;
+        completedAt: Date | null;
+      };
+    }
+  | { state: 'IN_PROGRESS' };
 
 type NormalizedTransfer = Omit<
   CreateTransferCommand,
@@ -181,7 +201,7 @@ export class TransferService {
     const key = idempotencyKey?.trim();
     if (!key || key.length > 255) throw new BadRequestException('Idempotency key is required');
     const quote = await this.transferQuoteService.readForSession(principal, quoteId);
-    const scopedKey = `self-transfer:${createHash('sha256').update(`${quote.principalType}:${quote.principalId}:${key}`).digest('hex')}`;
+    const scopedKey = this.scopedConfirmationKey(quote.principalType, quote.principalId, key);
     const pinAuditId = await this.transferPinAuthorizationService.authorize(
       principal,
       quote.quoteId,
@@ -196,6 +216,71 @@ export class TransferService {
       idempotencyKey: scopedKey,
       ownership: walletOwnershipBinding(principal),
       confirmation: { quoteId: quote.quoteId, principal, pinAuditId },
+    });
+  }
+
+  /**
+   * Resolve the committed result for the original confirmation key without posting again.
+   * An ACTIVE quote alone is not authoritative: a failed confirmation (including 422
+   * INSUFFICIENT_FUNDS) intentionally leaves the quote active while its failed transfer is
+   * durably recorded under the idempotency key.
+   */
+  async getConfirmationOutcomeForQuote(
+    quote: LockedTransferQuote,
+    idempotencyKey: string,
+  ): Promise<TransferConfirmationOutcome> {
+    const key = idempotencyKey?.trim();
+    if (!key || key.length > 255) throw new BadRequestException('Idempotency key is required');
+
+    const transfer = await this.transferRepository.findOne({
+      where: {
+        idempotencyKey: this.scopedConfirmationKey(quote.principalType, quote.principalId, key),
+      },
+    });
+    if (!transfer) return { state: 'NOT_FOUND' };
+
+    const expectedRequestHash = this.confirmationRequestHash(quote);
+    if (transfer.requestHash !== expectedRequestHash) return { state: 'KEY_CONFLICT' };
+
+    if (transfer.status === TransferStatus.COMPLETED) {
+      return {
+        state: 'COMPLETED',
+        receipt: {
+          id: transfer.id,
+          status: transfer.status,
+          paymentReference: transfer.paymentReference,
+          completedAt: transfer.completedAt,
+        },
+      };
+    }
+    if (transfer.status === TransferStatus.FAILED || transfer.status === TransferStatus.CANCELLED) {
+      return {
+        state: 'FAILED',
+        failureCode: transfer.failureCode,
+        failureStatusCode: transfer.failureStatusCode,
+      };
+    }
+    return { state: 'IN_PROGRESS' };
+  }
+
+  private scopedConfirmationKey(
+    principalType: 'CUSTOMER' | 'AGENT',
+    principalId: string,
+    key: string,
+  ): string {
+    const digest = createHash('sha256')
+      .update(`${principalType}:${principalId}:${key}`)
+      .digest('hex');
+    return `self-transfer:${digest}`;
+  }
+
+  private confirmationRequestHash(quote: LockedTransferQuote): string {
+    return this.transferRequestHash({
+      sourceWalletId: quote.sourceWalletId.trim().toLowerCase(),
+      destinationWalletId: quote.destinationWalletId.trim().toLowerCase(),
+      amountMinor: BigInt(quote.amountMinor),
+      currency: normalizeCurrency(quote.currency),
+      quoteId: quote.quoteId.toLowerCase(),
     });
   }
 
@@ -1277,19 +1362,15 @@ export class TransferService {
     const currency = normalizeCurrency(command.currency);
     const reference = this.optionalText(command.reference, 'reference');
     const narration = this.optionalText(command.narration, 'narration');
-    const requestHash = createHash('sha256')
-      .update(
-        this.canonicalJson({
-          sourceWalletId,
-          destinationWalletId,
-          amountMinor: amountMinor.toString(),
-          currency,
-          reference: reference ?? null,
-          narration: narration ?? null,
-          ...(command.confirmation ? { quoteId: command.confirmation.quoteId } : {}),
-        }),
-      )
-      .digest('hex');
+    const requestHash = this.transferRequestHash({
+      sourceWalletId,
+      destinationWalletId,
+      amountMinor,
+      currency,
+      reference,
+      narration,
+      ...(command.confirmation ? { quoteId: command.confirmation.quoteId } : {}),
+    });
 
     return {
       sourceWalletId,
@@ -1303,6 +1384,30 @@ export class TransferService {
       narration,
       requestHash,
     };
+  }
+
+  private transferRequestHash(input: {
+    sourceWalletId: string;
+    destinationWalletId: string;
+    amountMinor: bigint;
+    currency: string;
+    reference?: string;
+    narration?: string;
+    quoteId?: string;
+  }): string {
+    return createHash('sha256')
+      .update(
+        this.canonicalJson({
+          sourceWalletId: input.sourceWalletId,
+          destinationWalletId: input.destinationWalletId,
+          amountMinor: input.amountMinor.toString(),
+          currency: input.currency,
+          reference: input.reference ?? null,
+          narration: input.narration ?? null,
+          ...(input.quoteId ? { quoteId: input.quoteId } : {}),
+        }),
+      )
+      .digest('hex');
   }
 
   private optionalText(value: string | undefined, fieldName: string): string | undefined {

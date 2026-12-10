@@ -128,8 +128,9 @@ export async function request<T>(endpoint: string, options: ApiClientOptions = {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  // Inject explicit financial idempotency keys for write operations (POST, PATCH, PUT)
-  if (options.idempotencyKey && ['POST', 'PATCH', 'PUT'].includes(options.method || '')) {
+  // Financial writes use this key, and quote-status recovery may send it on GET to
+  // resolve the durable result of that exact confirmation attempt.
+  if (options.idempotencyKey) {
     headers['idempotency-key'] = options.idempotencyKey;
   }
 

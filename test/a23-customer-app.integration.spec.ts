@@ -2022,6 +2022,16 @@ describe('A23 Customer App Backend Foundation (real PostgreSQL)', () => {
     expect((await wallets.getWalletBalance(source.id)).balanceMinor).toBe('0');
 
     const confirmationKey = `zero-confirm-${randomUUID()}`;
+    const beforeConfirmation = await request(app.getHttpServer())
+      .get(`/api/v1/customers/me/transfer-quotes/${quote.body.quoteId as string}`)
+      .set('Authorization', `Bearer ${sender.token}`)
+      .set('Idempotency-Key', confirmationKey)
+      .expect(200);
+    expect(beforeConfirmation.body).toMatchObject({
+      status: 'ACTIVE',
+      confirmationOutcome: { state: 'NOT_FOUND' },
+    });
+
     const rejected = await request(app.getHttpServer())
       .post(`/api/v1/customers/me/transfer-quotes/${quote.body.quoteId as string}/confirm`)
       .set('Authorization', `Bearer ${sender.token}`)
@@ -2036,6 +2046,20 @@ describe('A23 Customer App Backend Foundation (real PostgreSQL)', () => {
     expect(await dataSource.query(`SELECT id,status,failure_code FROM transfers`)).toEqual([
       expect.objectContaining({ status: 'FAILED', failure_code: 'INSUFFICIENT_FUNDS' }),
     ]);
+
+    const afterRejection = await request(app.getHttpServer())
+      .get(`/api/v1/customers/me/transfer-quotes/${quote.body.quoteId as string}`)
+      .set('Authorization', `Bearer ${sender.token}`)
+      .set('Idempotency-Key', confirmationKey)
+      .expect(200);
+    expect(afterRejection.body).toMatchObject({
+      status: 'ACTIVE',
+      confirmationOutcome: {
+        state: 'FAILED',
+        failureCode: 'INSUFFICIENT_FUNDS',
+        failureStatusCode: 422,
+      },
+    });
   });
 
   it('authenticates quote and PIN confirmation over HTTP and refuses unconfigured agent limits', async () => {

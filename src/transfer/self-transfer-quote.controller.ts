@@ -37,6 +37,16 @@ function key(req: SelfRequest): string {
   return value.trim();
 }
 
+function optionalIdempotencyKey(req: SelfRequest): string | undefined {
+  const value = req.headers['idempotency-key'];
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || !value.trim() || value.trim().length > 255)
+    throw new BadRequestException(
+      'Idempotency-Key header must be a non-empty string of at most 255 characters',
+    );
+  return value.trim();
+}
+
 function object(body: unknown, allowed: string[]): Record<string, unknown> {
   if (!body || typeof body !== 'object' || Array.isArray(body))
     throw new BadRequestException('Invalid request body');
@@ -57,9 +67,13 @@ async function quoteStatus(
   transfers: TransferService,
   principal: AuthorizationPrincipal,
   quoteId: string,
+  confirmationKey?: string,
 ) {
   const quote = await quotes.readStatusForOwner(principal, quoteId);
   const transfer = quote.transferId ? await transfers.getTransfer(quote.transferId) : null;
+  const confirmationOutcome = confirmationKey
+    ? await transfers.getConfirmationOutcomeForQuote(quote, confirmationKey)
+    : undefined;
   return {
     quoteId: quote.quoteId,
     status: quote.status,
@@ -82,6 +96,7 @@ async function quoteStatus(
           completedAt: transfer.completedAt,
         }
       : null,
+    ...(confirmationOutcome ? { confirmationOutcome } : {}),
   };
 }
 
@@ -118,7 +133,13 @@ export class CustomerSelfTransferQuoteController {
 
   @Get(':quoteId')
   status(@Req() req: SelfRequest, @Param('quoteId') quoteId: string) {
-    return quoteStatus(this.quotes, this.transfers, requirePrincipal(req, 'CUSTOMER'), quoteId);
+    return quoteStatus(
+      this.quotes,
+      this.transfers,
+      requirePrincipal(req, 'CUSTOMER'),
+      quoteId,
+      optionalIdempotencyKey(req),
+    );
   }
 
   @Post(':quoteId/confirm')
@@ -160,7 +181,13 @@ export class AgentSelfTransferQuoteController {
 
   @Get(':quoteId')
   status(@Req() req: SelfRequest, @Param('quoteId') quoteId: string) {
-    return quoteStatus(this.quotes, this.transfers, requirePrincipal(req, 'AGENT'), quoteId);
+    return quoteStatus(
+      this.quotes,
+      this.transfers,
+      requirePrincipal(req, 'AGENT'),
+      quoteId,
+      optionalIdempotencyKey(req),
+    );
   }
 
   @Post(':quoteId/confirm')
