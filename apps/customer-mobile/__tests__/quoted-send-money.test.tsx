@@ -46,6 +46,10 @@ const receipt = {
 const base = '/customers/me';
 const key = 'p2p.confirm.owner-test';
 
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
 beforeEach(async () => {
   jest.clearAllMocks();
   mockOwnerId = 'owner-test';
@@ -164,6 +168,90 @@ test('an explicit insufficient-funds rejection clears recovery and requires a fr
       ([, , options]: [string, unknown, { idempotencyKey: string }]) => options.idempotencyKey,
     ),
   ).toEqual(['confirm:quote-1', 'confirm:quote-2']);
+});
+
+test('a rejected quote stays non-retryable after cleanup failure, ACTIVE status, and durable restoration', async () => {
+  const screen = render(<QuotedSendMoneyScreen />);
+  await prepare(screen);
+
+  const removeFailure = jest
+    .spyOn(SecureStorage, 'removeDurable')
+    .mockRejectedValue(new Error('delete failed'));
+  const writeDurable = SecureStorage.setDurable.bind(SecureStorage);
+  const rejectedMarkerWrite = jest
+    .spyOn(SecureStorage, 'setDurable')
+    .mockImplementationOnce(writeDurable)
+    .mockRejectedValueOnce(new Error('temporary write failure'));
+  (ApiClient.post as jest.Mock).mockRejectedValueOnce(
+    new ApiError(
+      'Ledger account does not have sufficient balance for this journal',
+      422,
+      'BUSINESS_RULE_VIOLATION',
+      undefined,
+      'INSUFFICIENT_FUNDS',
+    ),
+  );
+
+  fireEvent.changeText(screen.getByTestId('send-pin'), '1234');
+  fireEvent.press(screen.getByText('Confirm transfer'));
+  await waitFor(() => expect(screen.getByTestId('rejected-confirmation')).toBeTruthy());
+  expect(screen.queryByText('Retry same confirmation')).toBeNull();
+
+  const persistedAfterRejection = JSON.parse((await SecureStorage.getDurable(key)) ?? 'null');
+  expect(persistedAfterRejection).toEqual(
+    expect.objectContaining({
+      key: 'confirm:quote-1',
+      definitiveRejection: 'INSUFFICIENT_FUNDS',
+    }),
+  );
+  expect(rejectedMarkerWrite).toHaveBeenCalledTimes(3);
+
+  (ApiClient.get as jest.Mock).mockImplementation(async (path: string) => {
+    if (path === '/customers/me/wallets')
+      return [{ id: 'source', currency: 'NGN', status: 'ACTIVE' }];
+    if (path === '/customers/me/beneficiaries') return { items: [] };
+    if (path.includes('transfer-quotes/'))
+      return { ...quote, status: 'ACTIVE', sessionMatches: true, receipt: null };
+    if (path.includes('transfer-recipient')) return recipient;
+    throw new Error('unexpected');
+  });
+
+  fireEvent.press(screen.getByText('Check transfer status'));
+  await waitFor(() =>
+    expect(screen.getByTestId('send-error').props.children).toMatch(/cannot be retried/i),
+  );
+  expect(screen.getByTestId('rejected-confirmation')).toBeTruthy();
+  expect(screen.queryByText('Retry same confirmation')).toBeNull();
+  expect(
+    (ApiClient.post as jest.Mock).mock.calls.filter(([path]: [string]) =>
+      path.endsWith('/confirm'),
+    ),
+  ).toHaveLength(1);
+  expect(JSON.parse((await SecureStorage.getDurable(key)) ?? 'null').definitiveRejection).toBe(
+    'INSUFFICIENT_FUNDS',
+  );
+
+  screen.unmount();
+  const reopened = render(<QuotedSendMoneyScreen />);
+  await waitFor(() => expect(reopened.getByTestId('pending-notice')).toBeTruthy());
+  expect(reopened.queryByTestId('send-pin')).toBeNull();
+  expect(reopened.queryByText('Retry same confirmation')).toBeNull();
+  expect(JSON.parse((await SecureStorage.getDurable(key)) ?? 'null').definitiveRejection).toBe(
+    'INSUFFICIENT_FUNDS',
+  );
+
+  fireEvent.press(reopened.getByText('Check transfer status'));
+  await waitFor(() =>
+    expect(reopened.getByTestId('send-error').props.children).toMatch(/cannot be retried/i),
+  );
+  expect(reopened.queryByText('Retry same confirmation')).toBeNull();
+  expect(
+    (ApiClient.post as jest.Mock).mock.calls.filter(([path]: [string]) =>
+      path.endsWith('/confirm'),
+    ),
+  ).toHaveLength(1);
+
+  removeFailure.mockRestore();
 });
 
 test('unavailable durable storage blocks sending', async () => {

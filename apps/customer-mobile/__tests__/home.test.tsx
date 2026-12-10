@@ -136,6 +136,16 @@ describe('HomeScreen banking dashboard', () => {
     expect(getByText('Your receiving number')).toBeTruthy();
   });
 
+  test('opens the customer send flow from the dashboard action', async () => {
+    routeGet({ dashboard: dashboardFixture(), kyc: kycFixture() });
+    const { getByText } = render(<HomeScreen />);
+
+    await waitFor(() => expect(getByText('Send money')).toBeTruthy());
+    fireEvent.press(getByText('Send money'));
+
+    expect(mockNavigate).toHaveBeenCalledWith('SendMoney');
+  });
+
   test('hides the balance on request without changing the underlying value', async () => {
     routeGet({ dashboard: dashboardFixture(), kyc: kycFixture() });
     const { getByText, queryByText, getByLabelText } = render(<HomeScreen />);

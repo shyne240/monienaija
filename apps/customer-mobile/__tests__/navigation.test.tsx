@@ -2,7 +2,10 @@ import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import { AppNavigator } from '../src/navigation/AppNavigator';
 import { WelcomeScreen } from '../src/screens/unauthenticated/WelcomeScreen';
+import { QuotedSendMoneyScreen } from '../src/screens/authenticated/QuotedSendMoneyScreen';
 import { useAuthStore } from '../src/store/auth-store';
+
+let mockRegisteredScreens: Array<{ name: string; component: React.ComponentType }> = [];
 
 // Mock navigation components to make it safe to run in node jest tests
 jest.mock('@react-navigation/native-stack', () => {
@@ -22,7 +25,14 @@ jest.mock('@react-navigation/native-stack', () => {
           });
           return result;
         };
-        return mockReact.createElement(mockReact.Fragment, null, flatten(children));
+        const routes = flatten(children);
+        mockRegisteredScreens = routes
+          .filter((route: any) => route.type === Screen)
+          .map((route: any) => ({
+            name: route.props.name,
+            component: route.props.component,
+          }));
+        return mockReact.createElement(mockReact.Fragment, null, routes);
       };
       const Screen = ({ name, component: Component }: any) => {
         // Return a mock element with custom fields for assertions
@@ -52,6 +62,7 @@ jest.mock('@react-navigation/native', () => {
 describe('Navigation flow tests', () => {
   beforeEach(() => {
     mockNavigate.mockClear();
+    mockRegisteredScreens = [];
   });
 
   test('WelcomeScreen routes Log In to Login and Create New Wallet to Registration', () => {
@@ -101,5 +112,17 @@ describe('Navigation flow tests', () => {
 
     expect(screens.length).toBeGreaterThanOrEqual(1);
     expect(screens[0].props.name).toBe('Home');
+  });
+
+  test('SendMoney uses the quoted customer recovery flow', () => {
+    useAuthStore.setState({
+      isLoading: false,
+      isAuthenticated: true,
+    });
+
+    render(<AppNavigator />);
+    const sendMoney = mockRegisteredScreens.find((screen) => screen.name === 'SendMoney');
+
+    expect(sendMoney?.component).toBe(QuotedSendMoneyScreen);
   });
 });
