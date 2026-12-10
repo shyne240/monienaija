@@ -1,12 +1,15 @@
 import React from 'react';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import { QuotedSendMoneyScreen } from '../src/screens/authenticated/QuotedSendMoneyScreen';
-import { ApiClient } from '../src/services/api-client';
+import { ApiClient, ApiError, NetworkError } from '../src/services/api-client';
 import { SecureStorage } from '../src/services/secure-storage';
 
 jest.setTimeout(30000);
 
-jest.mock('../src/services/api-client', () => ({ ApiClient: { get: jest.fn(), post: jest.fn() } }));
+jest.mock('../src/services/api-client', () => {
+  const actual = jest.requireActual('../src/services/api-client');
+  return { ...actual, ApiClient: { get: jest.fn(), post: jest.fn() } };
+});
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }) }));
 let mockOwnerId = 'owner-test';
 jest.mock('../src/store/auth-store', () => ({
@@ -96,7 +99,7 @@ test('resolves phone, displays server fees, confirms with PIN and shows receipt'
 
 test('ambiguous response persists quote and key but not PIN, then recovers after remount', async () => {
   (ApiClient.post as jest.Mock).mockImplementation(async (path: string) => {
-    if (path.endsWith('/confirm')) throw new Error('lost response');
+    if (path.endsWith('/confirm')) throw new NetworkError('fetch failed');
     return quote;
   });
   const first = render(<QuotedSendMoneyScreen />);
@@ -114,6 +117,53 @@ test('ambiguous response persists quote and key but not PIN, then recovers after
   fireEvent.press(second.getByText('Check transfer status'));
   await waitFor(() => expect(second.getByTestId('transfer-receipt')).toBeTruthy());
   expect(await SecureStorage.getDurable(key)).toBeNull();
+});
+
+test('an explicit insufficient-funds rejection clears recovery and requires a fresh quote before sending again', async () => {
+  const screen = render(<QuotedSendMoneyScreen />);
+  await prepare(screen);
+  (ApiClient.post as jest.Mock).mockRejectedValueOnce(
+    new ApiError(
+      'Ledger account does not have sufficient balance for this journal',
+      422,
+      'BUSINESS_RULE_VIOLATION',
+      undefined,
+      'INSUFFICIENT_FUNDS',
+    ),
+  );
+
+  fireEvent.changeText(screen.getByTestId('send-pin'), '1234');
+  fireEvent.press(screen.getByText('Confirm transfer'));
+  await waitFor(() =>
+    expect(screen.getByTestId('send-error').props.children).toMatch(/Insufficient funds/),
+  );
+
+  expect(screen.getByTestId('send-error').props.children).toBe(
+    'Insufficient funds. Add money to your wallet or lower the amount, then request a new quote.',
+  );
+  expect(screen.queryByTestId('pending-notice')).toBeNull();
+  expect(screen.queryByTestId('quote-summary')).toBeNull();
+  expect(screen.getByText('Review fees')).toBeTruthy();
+  expect(screen.queryByText('Check transfer status')).toBeNull();
+  expect(await SecureStorage.getDurable(key)).toBeNull();
+
+  // A follow-up is possible only after reviewing a new quote; its confirmation key is distinct.
+  const nextQuote = { ...quote, quoteId: 'quote-2' };
+  (ApiClient.post as jest.Mock).mockResolvedValueOnce(nextQuote);
+  fireEvent.press(screen.getByText('Review fees'));
+  await waitFor(() => expect(screen.getByTestId('quote-summary')).toBeTruthy());
+  fireEvent.changeText(screen.getByTestId('send-pin'), '4321');
+  fireEvent.press(screen.getByText('Confirm transfer'));
+  await waitFor(() => expect(screen.getByTestId('transfer-receipt')).toBeTruthy());
+
+  const confirmations = (ApiClient.post as jest.Mock).mock.calls.filter(([path]: [string]) =>
+    path.endsWith('/confirm'),
+  );
+  expect(
+    confirmations.map(
+      ([, , options]: [string, unknown, { idempotencyKey: string }]) => options.idempotencyKey,
+    ),
+  ).toEqual(['confirm:quote-1', 'confirm:quote-2']);
 });
 
 test('unavailable durable storage blocks sending', async () => {

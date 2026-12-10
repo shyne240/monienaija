@@ -22,6 +22,8 @@ export class ApiError extends Error {
     public readonly status: number,
     public readonly code?: string,
     public readonly validationErrors?: Record<string, string[]>,
+    /** Original API `error` field; `code` may be a generic HTTP classification instead. */
+    public readonly responseError?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -161,6 +163,7 @@ export async function request<T>(endpoint: string, options: ApiClientOptions = {
       const message = data?.message || `Request failed with status ${status}`;
       const code = data?.code || data?.error || 'UNKNOWN_ERROR';
       const validationErrors = data?.validationErrors || data?.errors || undefined;
+      const responseError = typeof data?.error === 'string' ? data.error : undefined;
 
       const normalizedMessage = Array.isArray(message) ? message.join(', ') : String(message);
 
@@ -176,7 +179,7 @@ export async function request<T>(endpoint: string, options: ApiClientOptions = {
         await purgeExpiredCustomerSession(true);
       }
 
-      throw new ApiError(normalizedMessage, status, code, validationErrors);
+      throw new ApiError(normalizedMessage, status, code, validationErrors, responseError);
     }
 
     return data as T;

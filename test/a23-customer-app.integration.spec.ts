@@ -1983,6 +1983,61 @@ describe('A23 Customer App Backend Foundation (real PostgreSQL)', () => {
     );
   });
 
+  it('returns a definitive insufficient-funds error for an unfunded quoted customer transfer', async () => {
+    const sender = await createCustomerWithCredential();
+    const receiver = await createCustomerWithCredential();
+    const { WalletService } = await import('../src/wallet/wallet.service');
+    const { CustomerTransactionPinService } = await import(
+      '../src/customer/customer-transaction-pin.service'
+    );
+    const wallets = app.get(WalletService);
+    const source = await wallets.createWallet({
+      customerId: sender.customerId,
+      currency: 'NGN',
+      idempotencyKey: `zero-source-${randomUUID()}`,
+    });
+    const destination = await wallets.createWallet({
+      customerId: receiver.customerId,
+      currency: 'NGN',
+      idempotencyKey: `zero-destination-${randomUUID()}`,
+    });
+    await app.get(CustomerTransactionPinService).setTransactionPin(sender.customerId, {
+      pinHash: encodePbkdf2('1234'),
+      hashAlgorithm: 'PBKDF2',
+      pinVersion: 1,
+      actor: sender.customerId,
+    });
+
+    const quote = await request(app.getHttpServer())
+      .post('/api/v1/customers/me/transfer-quotes')
+      .set('Authorization', `Bearer ${sender.token}`)
+      .set('Idempotency-Key', `zero-quote-${randomUUID()}`)
+      .send({
+        sourceWalletId: source.id,
+        destinationWalletId: destination.id,
+        amountMinor: '500000',
+        currency: 'NGN',
+      })
+      .expect(201);
+    expect((await wallets.getWalletBalance(source.id)).balanceMinor).toBe('0');
+
+    const confirmationKey = `zero-confirm-${randomUUID()}`;
+    const rejected = await request(app.getHttpServer())
+      .post(`/api/v1/customers/me/transfer-quotes/${quote.body.quoteId as string}/confirm`)
+      .set('Authorization', `Bearer ${sender.token}`)
+      .set('Idempotency-Key', confirmationKey)
+      .send({ pin: '1234' })
+      .expect(422);
+    expect(rejected.body.error).toBe('INSUFFICIENT_FUNDS');
+    expect(rejected.body.message).toMatch(/sufficient balance/i);
+    expect((await wallets.getWalletBalance(source.id)).balanceMinor).toBe('0');
+    expect(await dataSource.query(`SELECT id FROM ledger_journals`)).toHaveLength(0);
+    // This revision records a FAILED attempt for audit/idempotency; no ledger journal posts.
+    expect(await dataSource.query(`SELECT id,status,failure_code FROM transfers`)).toEqual([
+      expect.objectContaining({ status: 'FAILED', failure_code: 'INSUFFICIENT_FUNDS' }),
+    ]);
+  });
+
   it('authenticates quote and PIN confirmation over HTTP and refuses unconfigured agent limits', async () => {
     const sender = await createCustomerWithCredential();
     const receiver = await createCustomerWithCredential();

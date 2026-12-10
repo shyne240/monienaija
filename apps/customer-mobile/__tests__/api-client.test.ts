@@ -156,6 +156,28 @@ describe('ApiClient tests', () => {
     );
   });
 
+  test('preserves a specific API error beside its generic HTTP classification', async () => {
+    globalFetchMock.mockResolvedValue({
+      ok: false,
+      status: 422,
+      headers: { get: () => 'application/json' },
+      json: async () => ({
+        statusCode: 422,
+        code: 'BUSINESS_RULE_VIOLATION',
+        message: 'Ledger account does not have sufficient balance for this journal',
+        error: 'INSUFFICIENT_FUNDS',
+      }),
+    });
+
+    await expect(
+      ApiClient.post('/customers/me/transfer-quotes/quote/confirm', { pin: '1234' }),
+    ).rejects.toMatchObject({
+      status: 422,
+      code: 'BUSINESS_RULE_VIOLATION',
+      responseError: 'INSUFFICIENT_FUNDS',
+    });
+  });
+
   test('normalizes /api/v1 prefix across bare origins and pre-prefixed base URLs without double-prefixing', () => {
     expect(resolveCustomerApiUrl('http://10.0.2.2:3000', '/customers/sessions')).toBe(
       'http://10.0.2.2:3000/api/v1/customers/sessions',

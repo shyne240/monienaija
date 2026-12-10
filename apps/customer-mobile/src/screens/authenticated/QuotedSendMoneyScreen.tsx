@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { ApiClient } from '../../services/api-client';
+import { ApiClient, ApiError } from '../../services/api-client';
 import { SecureStorage } from '../../services/secure-storage';
 import { useAuthStore } from '../../store/auth-store';
 import { Button } from '../../components/Button';
@@ -78,6 +78,17 @@ function validPending(value: unknown, ownerId: string): value is Pending {
     typeof p.quote.vatMinor === 'string' &&
     !!p.recipient &&
     typeof p.recipient.display === 'string'
+  );
+}
+
+const INSUFFICIENT_FUNDS_MESSAGE =
+  'Insufficient funds. Add money to your wallet or lower the amount, then request a new quote.';
+
+function isDefinitiveInsufficientFunds(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 422 &&
+    (error.responseError === 'INSUFFICIENT_FUNDS' || error.code === 'INSUFFICIENT_FUNDS')
   );
 }
 
@@ -288,10 +299,28 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
         { idempotencyKey: record.key, preserveSessionOn401: true },
       );
       await finish(record, result);
-    } catch {
-      setError(
-        'The outcome may be unknown. Check status or retry this exact confirmation; do not start a new transfer.',
-      );
+    } catch (error) {
+      if (isDefinitiveInsufficientFunds(error)) {
+        try {
+          // A 422 INSUFFICIENT_FUNDS is an explicit rejection, not an uncertain posting.
+          // Discard this quote/key so any later attempt must get a fresh quote.
+          await SecureStorage.removeDurable(storageKey);
+          setPending(null);
+          setQuote(null);
+          setCanRetry(true);
+          setError(INSUFFICIENT_FUNDS_MESSAGE);
+        } catch {
+          // Keep the pending record and status recovery controls if durable cleanup fails.
+          setCanRetry(false);
+          setError(
+            `${INSUFFICIENT_FUNDS_MESSAGE} Recovery storage could not be cleared; check transfer status before trying again.`,
+          );
+        }
+      } else {
+        setError(
+          'The outcome may be unknown. Check status or retry this exact confirmation; do not start a new transfer.',
+        );
+      }
     } finally {
       setBusy(false);
       inFlight.current = false;
