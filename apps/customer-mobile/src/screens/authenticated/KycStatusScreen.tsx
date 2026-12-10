@@ -1,16 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  RefreshControl,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Feather } from '@expo/vector-icons';
 import { theme } from '../../theme';
 import { Button } from '../../components/Button';
+import { LoadingState } from '../../components/LoadingState';
 import { StatusBadge } from '../../components/StatusBadge';
 import { CustomerKycVerificationPanel } from '../../components/CustomerKycVerificationPanel';
 import {
@@ -117,12 +111,7 @@ export const KycStatusScreen: React.FC = () => {
   }, [load]);
 
   if (isLoading) {
-    return (
-      <View style={styles.loading} accessibilityRole="progressbar">
-        <ActivityIndicator size="large" color={theme.colors.primary.main} />
-        <Text style={styles.loadingText}>Loading your verification…</Text>
-      </View>
-    );
+    return <LoadingState message="Loading your verification…" />;
   }
 
   const tierLabel = KYC_LEVEL_LABELS[kyc?.kycLevel ?? ''] ?? 'Tier unavailable';
@@ -151,13 +140,24 @@ export const KycStatusScreen: React.FC = () => {
           <RefreshControl
             refreshing={isRefreshing}
             onRefresh={onRefresh}
-            colors={[theme.colors.primary.main]}
-            tintColor={theme.colors.primary.main}
+            colors={[theme.colors.board.green]}
+            tintColor={theme.colors.board.green}
           />
         }
       >
         <Text style={styles.eyebrow}>Verification</Text>
         <Text style={styles.title}>{tierLabel}</Text>
+
+        {/* Board 04 level banner — the only level/status claim on the screen. */}
+        <View style={styles.levelBanner}>
+          <View style={styles.levelIcon}>
+            <Feather name="shield" size={20} color={theme.colors.board.green} />
+          </View>
+          <View style={styles.levelCopy}>
+            <Text style={styles.levelTitle}>Current level: {tierLabel}</Text>
+            <Text style={styles.levelBody}>Your current wallet tier</Text>
+          </View>
+        </View>
 
         {!!error && (
           <View style={styles.errorBanner} accessibilityRole="alert">
@@ -359,13 +359,13 @@ const LimitProduct: React.FC<{ product: CustomerLimitProduct }> = ({ product }) 
 );
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.surface.cream },
+  container: { flex: 1, backgroundColor: theme.colors.neutral.white },
   content: { padding: theme.spacing.lg, paddingBottom: theme.spacing.huge },
   loading: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: theme.colors.surface.cream,
+    backgroundColor: theme.colors.neutral.white,
   },
   loadingText: {
     marginTop: theme.spacing.md,
@@ -376,14 +376,42 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 1.4,
     textTransform: 'uppercase',
-    color: theme.colors.surface.goldInk,
+    color: theme.colors.board.greenDeep,
     marginBottom: theme.spacing.xxs,
   },
   title: {
     fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.dark,
+    color: theme.colors.board.ink,
+    marginBottom: theme.spacing.md,
+  },
+  levelBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+    backgroundColor: theme.colors.board.mint,
+    borderRadius: 14,
+    padding: theme.spacing.md,
     marginBottom: theme.spacing.lg,
+  },
+  levelIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: theme.colors.board.mintStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  levelCopy: { flex: 1 },
+  levelTitle: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.board.ink,
+  },
+  levelBody: {
+    fontSize: theme.typography.sizes.xs,
+    color: theme.colors.board.greenDeep,
+    marginTop: 2,
   },
   errorBanner: {
     backgroundColor: theme.colors.feedback.errorLight,
@@ -396,7 +424,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface.white,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: theme.colors.surface.hairline,
+    borderColor: theme.colors.board.hairline,
     padding: theme.spacing.lg,
     marginBottom: theme.spacing.md,
   },
@@ -409,7 +437,7 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.dark,
+    color: theme.colors.board.ink,
     marginBottom: theme.spacing.xs,
     flexShrink: 1,
   },
@@ -428,7 +456,7 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.md,
     paddingTop: theme.spacing.md,
     borderTopWidth: 1,
-    borderTopColor: theme.colors.surface.hairline,
+    borderTopColor: theme.colors.board.hairline,
   },
   assessmentLine: {
     fontSize: theme.typography.sizes.sm,
@@ -454,8 +482,8 @@ const styles = StyleSheet.create({
   },
   evidenceBlock: {
     marginTop: theme.spacing.md,
-    backgroundColor: theme.colors.surface.cream,
-    borderRadius: 10,
+    backgroundColor: theme.colors.board.mintSoft,
+    borderRadius: 12,
     padding: theme.spacing.md,
   },
   evidenceTitle: {
@@ -467,28 +495,29 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.xs,
     fontSize: 10,
     letterSpacing: 0.6,
-    color: theme.colors.surface.goldInk,
+    color: theme.colors.neutral.slate,
   },
   requirementsBlock: { marginTop: theme.spacing.md },
   group: { marginTop: theme.spacing.sm },
   groupLayer: {
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: theme.colors.board.greenDeep,
     textTransform: 'uppercase',
     letterSpacing: 0.8,
     marginBottom: theme.spacing.xxs,
   },
   requirementRow: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.charcoal,
-    lineHeight: 20,
+    color: theme.colors.board.ink,
+    lineHeight: 22,
+    paddingVertical: 2,
   },
   productBlock: {
     marginTop: theme.spacing.md,
     paddingTop: theme.spacing.md,
     borderTopWidth: 1,
-    borderTopColor: theme.colors.surface.hairline,
+    borderTopColor: theme.colors.board.hairline,
   },
   productHeader: {
     flexDirection: 'row',

@@ -31,7 +31,10 @@ import {
   matchesPendingIntent,
   savePendingBankWithdrawalIntent,
 } from '../../services/pending-bank-withdrawal';
-import { BankTransferPricingApi, type BankTransferPricing } from '../../services/bank-transfer-pricing';
+import {
+  BankTransferPricingApi,
+  type BankTransferPricing,
+} from '../../services/bank-transfer-pricing';
 import { formatMinor } from '../../services/presentation';
 import { RootStackParamList } from '../../navigation/types';
 import { BankTransferAddBeneficiarySheet } from './BankTransferAddBeneficiarySheet';
@@ -76,34 +79,47 @@ export const BankWithdrawalScreen: React.FC = () => {
   const [pricing, setPricing] = useState<BankTransferPricing | null>(null);
   const [pricingBusy, setPricingBusy] = useState(false);
 
-  const [idempotencyKey, setIdempotencyKey] = useState<string>(() => `bank-withdrawal-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
-  const [staleIntent, setStaleIntent] = useState<import('../../services/pending-bank-withdrawal').PendingBankWithdrawalIntent | null>(null);
-  const [restoredIntent, setRestoredIntent] = useState<import('../../services/pending-bank-withdrawal').PendingBankWithdrawalIntent | null>(null);
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(
+    () => `bank-withdrawal-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+  );
+  const [staleIntent, setStaleIntent] = useState<
+    import('../../services/pending-bank-withdrawal').PendingBankWithdrawalIntent | null
+  >(null);
+  const [restoredIntent, setRestoredIntent] = useState<
+    import('../../services/pending-bank-withdrawal').PendingBankWithdrawalIntent | null
+  >(null);
 
   // Restore durable pending intent on mount — verifies owner switching & session replacement
   const customerIdForRecovery = useMemo(() => {
     try {
-      const raw = (ApiClient as unknown as { getCustomerId?: () => string | null }).getCustomerId?.() as unknown;
+      const raw = (
+        ApiClient as unknown as { getCustomerId?: () => string | null }
+      ).getCustomerId?.() as unknown;
       return typeof raw === 'string' ? raw : 'customer-recovery';
-    } catch { return 'customer-recovery'; }
+    } catch {
+      return 'customer-recovery';
+    }
   }, []);
 
   // Authoritative server check: verify the exact outstanding intent via its immutable idempotency identity.
   // Uses the durable commitment lookup — not a paginated history heuristic that could mistake an
   // incomplete page for terminal confirmation. Failed/incomplete/ambiguous lookup fails closed.
-  const isExactPendingUnresolvedOnServer = useCallback(async (idempotencyKey: string): Promise<boolean> => {
-    try {
-      const res = await ApiClient.get<{ state: string }>(
-        `/customers/me/withdrawal-commitments/by-idempotency/${encodeURIComponent(idempotencyKey)}`,
-      );
-      // RESERVED is the server's unresolved state (maps to PENDING in history); SETTLED/RELEASED are terminal.
-      return res?.state === 'RESERVED';
-    } catch (e: unknown) {
-      const status = (e as { status?: number })?.status;
-      if (status === 404) return false; // No commitment ever created for this key — no duplicate risk, safe to proceed.
-      return true; // Fail closed on network/500/401/etc — must not discard recoverable identity.
-    }
-  }, []);
+  const isExactPendingUnresolvedOnServer = useCallback(
+    async (idempotencyKey: string): Promise<boolean> => {
+      try {
+        const res = await ApiClient.get<{ state: string }>(
+          `/customers/me/withdrawal-commitments/by-idempotency/${encodeURIComponent(idempotencyKey)}`,
+        );
+        // RESERVED is the server's unresolved state (maps to PENDING in history); SETTLED/RELEASED are terminal.
+        return res?.state === 'RESERVED';
+      } catch (e: unknown) {
+        const status = (e as { status?: number })?.status;
+        if (status === 404) return false; // No commitment ever created for this key — no duplicate risk, safe to proceed.
+        return true; // Fail closed on network/500/401/etc — must not discard recoverable identity.
+      }
+    },
+    [],
+  );
 
   const handleClearStale = useCallback(async () => {
     setError('');
@@ -113,7 +129,9 @@ export const BankWithdrawalScreen: React.FC = () => {
     if (anchor) {
       const unresolved = await isExactPendingUnresolvedOnServer(anchor.idempotencyKey);
       if (unresolved) {
-        setError('This withdrawal is still pending confirmation on the server. Check history or transfer status before clearing. Nothing was discarded.');
+        setError(
+          'This withdrawal is still pending confirmation on the server. Check history or transfer status before clearing. Nothing was discarded.',
+        );
         return;
       }
     }
@@ -176,9 +194,16 @@ export const BankWithdrawalScreen: React.FC = () => {
 
   useEffect(() => {
     const parsed = minor(amountStr);
-    if (!parsed || !selected || !primaryWallet) { setPricing(null); return; }
+    if (!parsed || !selected || !primaryWallet) {
+      setPricing(null);
+      return;
+    }
     setPricingBusy(true);
-    BankTransferPricingApi.preview({ beneficiaryId: selected.id, amountMinor: parsed, walletId: primaryWallet.id })
+    BankTransferPricingApi.preview({
+      beneficiaryId: selected.id,
+      amountMinor: parsed,
+      walletId: primaryWallet.id,
+    })
       .then(setPricing)
       .catch(() => setPricing(null))
       .finally(() => setPricingBusy(false));
@@ -222,10 +247,16 @@ export const BankWithdrawalScreen: React.FC = () => {
     // Recovery safeguard: stale/unresolved intent must not be silently overwritten by a different logical withdrawal.
     // Different params => check authoritative server state; if unresolved, block and keep recoverable identity.
     let effectiveIdempotencyKey = idempotencyKey;
-    let effectiveCreatedAt = restoredIntent?.createdAt ?? (staleIntent ? staleIntent.createdAt : null);
+    let effectiveCreatedAt =
+      restoredIntent?.createdAt ?? (staleIntent ? staleIntent.createdAt : null);
     if (staleIntent || restoredIntent) {
       const anchor = staleIntent ?? restoredIntent!;
-      const candidate = { walletAccountId: primaryWallet.id, beneficiaryId: selected.id, amountMinor: parsed, currency: 'NGN' as const };
+      const candidate = {
+        walletAccountId: primaryWallet.id,
+        beneficiaryId: selected.id,
+        amountMinor: parsed,
+        currency: 'NGN' as const,
+      };
       let matches = true;
       try {
         matches = matchesPendingIntent(anchor, candidate);
@@ -234,7 +265,9 @@ export const BankWithdrawalScreen: React.FC = () => {
         // Different logical attempt — must not destroy the recoverable identity of the earlier unresolved withdrawal.
         const unresolved = await isExactPendingUnresolvedOnServer(anchor.idempotencyKey);
         if (unresolved) {
-          setError('A previous withdrawal is still pending confirmation. Check your history or transfer status before starting a new one. Nothing was sent.');
+          setError(
+            'A previous withdrawal is still pending confirmation. Check your history or transfer status before starting a new one. Nothing was sent.',
+          );
           return;
         }
         // Server confirms prior is terminal (no PENDING) — safe to mint a fresh identity for the distinct attempt.
@@ -266,7 +299,9 @@ export const BankWithdrawalScreen: React.FC = () => {
         createdAt: effectiveCreatedAt ?? new Date().toISOString(),
       });
     } catch (e) {
-      setError('Could not save recovery information. Please check storage permissions and try again. Nothing was sent.');
+      setError(
+        'Could not save recovery information. Please check storage permissions and try again. Nothing was sent.',
+      );
       setBusy(false);
       return;
     }
@@ -283,9 +318,15 @@ export const BankWithdrawalScreen: React.FC = () => {
       setAuthorizedAmount(parsed);
       setResult(initiated);
       // Definitive outcome — clear durable
-      try { await clearPendingBankWithdrawalIntent(customerIdForRecovery); } catch {}
+      try {
+        await clearPendingBankWithdrawalIntent(customerIdForRecovery);
+      } catch {}
       // Also clear on replayed (same logical attempt)
-      if (initiated.replayed) { try { await clearPendingBankWithdrawalIntent(customerIdForRecovery); } catch {} }
+      if (initiated.replayed) {
+        try {
+          await clearPendingBankWithdrawalIntent(customerIdForRecovery);
+        } catch {}
+      }
     } catch (error: unknown) {
       const status = error instanceof ApiError ? error.status : 0;
       if (status === 401 || status === 403) {
@@ -398,10 +439,30 @@ export const BankWithdrawalScreen: React.FC = () => {
         {!!staleIntent && (
           <Card variant="flat" testID="stale-recovery-banner" style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>Unconfirmed withdrawal</Text>
-            <Text style={styles.body}>Amount {formatMinor(staleIntent.amountMinor)} from {new Date(staleIntent.createdAt).toLocaleDateString()}. It may still be processing.</Text>
-            <Button label="Resume with same details" onPress={() => { setSelectedId(staleIntent.beneficiaryId); setAmountStr((Number(staleIntent.amountMinor)/100).toString()); }} testID="stale-resume" />
-            <Button label="View history to confirm" onPress={() => navigation.navigate('TransactionHistory' as never)} testID="stale-history" variant="outline" />
-            <Button label="Clear after confirming resolved" onPress={handleClearStale} testID="stale-clear" variant="outline" />
+            <Text style={styles.body}>
+              Amount {formatMinor(staleIntent.amountMinor)} from{' '}
+              {new Date(staleIntent.createdAt).toLocaleDateString()}. It may still be processing.
+            </Text>
+            <Button
+              label="Resume with same details"
+              onPress={() => {
+                setSelectedId(staleIntent.beneficiaryId);
+                setAmountStr((Number(staleIntent.amountMinor) / 100).toString());
+              }}
+              testID="stale-resume"
+            />
+            <Button
+              label="View history to confirm"
+              onPress={() => navigation.navigate('TransactionHistory' as never)}
+              testID="stale-history"
+              variant="outline"
+            />
+            <Button
+              label="Clear after confirming resolved"
+              onPress={handleClearStale}
+              testID="stale-clear"
+              variant="outline"
+            />
           </Card>
         )}
         {!!error && (
@@ -416,13 +477,22 @@ export const BankWithdrawalScreen: React.FC = () => {
             <Text style={styles.body}>
               Add a bank account below — it will be verified with the bank first.
             </Text>
-            <Button label={showAdd ? 'Close' : 'Add bank account'} onPress={() => setShowAdd((v) => !v)} testID="toggle-add-beneficiary" />
+            <Button
+              label={showAdd ? 'Close' : 'Add bank account'}
+              onPress={() => setShowAdd((v) => !v)}
+              testID="toggle-add-beneficiary"
+            />
             {showAdd && (
               <BankTransferAddBeneficiarySheet
                 walletId={primaryWallet?.id}
-                onCreated={async () => { setShowAdd(false); void load(); }}
+                onCreated={async () => {
+                  setShowAdd(false);
+                  void load();
+                }}
                 onCancel={() => setShowAdd(false)}
-                create={(input) => ApiClient.post('/customers/me/beneficiaries/bank-accounts', input)}
+                create={(input) =>
+                  ApiClient.post('/customers/me/beneficiaries/bank-accounts', input)
+                }
               />
             )}
           </Card>
@@ -465,15 +535,23 @@ export const BankWithdrawalScreen: React.FC = () => {
             {showAdd && (
               <BankTransferAddBeneficiarySheet
                 walletId={primaryWallet?.id}
-                onCreated={async () => { setShowAdd(false); void load(); }}
+                onCreated={async () => {
+                  setShowAdd(false);
+                  void load();
+                }}
                 onCancel={() => setShowAdd(false)}
-                create={(input) => ApiClient.post('/customers/me/beneficiaries/bank-accounts', input)}
+                create={(input) =>
+                  ApiClient.post('/customers/me/beneficiaries/bank-accounts', input)
+                }
               />
             )}
             {pricing && (
               <Card variant="flat" style={styles.emptyCard} testID="pricing-preview">
                 <Text style={styles.sectionLabel}>Fees</Text>
-                <Text>Fee: {formatMinor(pricing.feeMinor)} · VAT: {formatMinor(pricing.vatMinor)} · Total: {formatMinor(pricing.totalDebitMinor)}</Text>
+                <Text>
+                  Fee: {formatMinor(pricing.feeMinor)} · VAT: {formatMinor(pricing.vatMinor)} ·
+                  Total: {formatMinor(pricing.totalDebitMinor)}
+                </Text>
                 <Text style={styles.hint}>Source: {pricing.pricingSource}</Text>
               </Card>
             )}
@@ -510,7 +588,7 @@ export const BankWithdrawalScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.surface.cream },
+  flex: { flex: 1, backgroundColor: theme.colors.neutral.white },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loadingText: { color: theme.colors.neutral.slate },
   content: { padding: theme.spacing.lg, gap: theme.spacing.md },
@@ -523,14 +601,15 @@ const styles = StyleSheet.create({
   title: {
     fontSize: theme.typography.sizes.xl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.dark,
+    color: theme.colors.board.ink,
   },
   body: { color: theme.colors.neutral.slate },
   sectionLabel: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.slate,
+    color: theme.colors.board.ink,
     textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   errorBanner: {
     backgroundColor: theme.colors.feedback.errorLight,
@@ -539,7 +618,7 @@ const styles = StyleSheet.create({
   },
   errorText: { color: theme.colors.feedback.error },
   emptyCard: { gap: theme.spacing.sm },
-  emptyTitle: { fontWeight: theme.typography.weights.bold, color: theme.colors.primary.dark },
+  emptyTitle: { fontWeight: theme.typography.weights.bold, color: theme.colors.board.ink },
   beneficiaryRow: {
     borderWidth: 1,
     borderColor: theme.colors.surface.hairline,
@@ -549,16 +628,20 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   beneficiaryRowActive: {
-    borderColor: theme.colors.primary.main,
+    borderColor: theme.colors.board.green,
     borderWidth: 2,
+    backgroundColor: theme.colors.board.mintChip,
   },
   beneficiaryName: { fontWeight: theme.typography.weights.bold },
   beneficiaryDetail: { color: theme.colors.neutral.slate, fontSize: theme.typography.sizes.sm },
   pinInput: {
     borderWidth: 1,
-    borderColor: theme.colors.neutral.slate,
-    borderRadius: 10,
+    borderColor: theme.colors.board.hairline,
+    borderRadius: 12,
     padding: 12,
+    fontSize: theme.typography.sizes.base,
+    letterSpacing: 4,
+    color: theme.colors.board.ink,
     backgroundColor: theme.colors.surface.white,
   },
   resultCard: { gap: theme.spacing.sm },

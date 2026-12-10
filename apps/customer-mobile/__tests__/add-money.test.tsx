@@ -246,8 +246,8 @@ describe('AddMoneyScreen — honest funding entry point', () => {
 
     await waitFor(() => expect(getByText('Funding history')).toBeTruthy());
 
-    expect(getByText('NGN ₦2,500.00')).toBeTruthy();
-    expect(getByText('NGN ₦1,000.00')).toBeTruthy();
+    expect(getByText('₦2,500.00')).toBeTruthy();
+    expect(getByText('₦1,000.00')).toBeTruthy();
     expect(getByText('Reference could not be reconciled.')).toBeTruthy();
   });
 

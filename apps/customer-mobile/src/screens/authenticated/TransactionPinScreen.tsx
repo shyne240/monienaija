@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } fr
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
+import { Feather } from '@expo/vector-icons';
 import { theme } from '../../theme';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
@@ -191,6 +192,9 @@ export const TransactionPinScreen: React.FC = () => {
     >
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
+          <View style={styles.lockTile}>
+            <Feather name="lock" size={26} color={theme.colors.board.orange} />
+          </View>
           <Text style={styles.title}>Transaction PIN</Text>
           <Text style={styles.subtitle}>
             Your Transaction PIN authorizes every Wallet-to-Wallet transfer you send. Keep it secret
@@ -361,7 +365,7 @@ export const TransactionPinScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: theme.colors.neutral.white,
   },
   scrollContent: {
     flexGrow: 1,
@@ -369,16 +373,30 @@ const styles = StyleSheet.create({
   },
   header: {
     marginBottom: theme.spacing.xl,
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  lockTile: {
+    width: 64,
+    height: 64,
+    borderRadius: 18,
+    backgroundColor: theme.colors.board.peach,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: theme.spacing.xs,
   },
   title: {
     fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
-    marginBottom: theme.spacing.sm,
+    color: theme.colors.board.ink,
+    marginBottom: theme.spacing.xs,
+    textAlign: 'center',
   },
   subtitle: {
     fontSize: theme.typography.sizes.base,
     color: theme.colors.neutral.slate,
+    textAlign: 'center',
+    lineHeight: 22,
   },
   activeNote: {
     fontSize: theme.typography.sizes.sm,

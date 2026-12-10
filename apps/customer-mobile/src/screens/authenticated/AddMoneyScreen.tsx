@@ -381,9 +381,7 @@ export const AddMoneyScreen: React.FC = () => {
             requests.map((request) => (
               <View key={request.id} style={styles.requestRow}>
                 <View style={styles.requestMain}>
-                  <Text style={styles.requestAmount}>
-                    {request.currency} {formatMinor(request.amountMinor)}
-                  </Text>
+                  <Text style={styles.requestAmount}>{formatMinor(request.amountMinor)}</Text>
                   <Text style={styles.requestMeta}>
                     {request.channel ? productLabel(request.channel) : 'MonieNaija channel'} ·{' '}
                     {formatDateTime(request.createdAt)}
@@ -457,25 +455,25 @@ const styles = StyleSheet.create({
   depositRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   depositAmount: { fontSize: 15, fontWeight: '600', color: theme.colors.primary.dark },
   depositState: { fontSize: 13, color: theme.colors.neutral.slate },
-  container: { flex: 1, backgroundColor: theme.colors.surface.cream },
+  container: { flex: 1, backgroundColor: theme.colors.neutral.white },
   content: { padding: theme.spacing.lg, paddingBottom: theme.spacing.huge },
   loading: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: theme.colors.surface.cream,
+    backgroundColor: theme.colors.neutral.white,
   },
   loadingText: { marginTop: theme.spacing.md, color: theme.colors.neutral.slate },
   eyebrow: {
     fontSize: 10,
     letterSpacing: 1.4,
     textTransform: 'uppercase',
-    color: theme.colors.surface.goldInk,
+    color: theme.colors.board.greenDeep,
   },
   title: {
     fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.dark,
+    color: theme.colors.board.ink,
     marginTop: theme.spacing.xxs,
     marginBottom: theme.spacing.lg,
   },
@@ -490,14 +488,14 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface.white,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: theme.colors.surface.hairline,
+    borderColor: theme.colors.board.hairline,
     padding: theme.spacing.lg,
     marginBottom: theme.spacing.md,
   },
   cardTitle: {
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.dark,
+    color: theme.colors.board.ink,
     marginBottom: theme.spacing.xs,
   },
   cardBody: {
@@ -516,8 +514,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: theme.spacing.md,
     marginTop: theme.spacing.md,
-    backgroundColor: theme.colors.surface.cream,
-    borderRadius: 10,
+    backgroundColor: theme.colors.board.mint,
+    borderRadius: 12,
     padding: theme.spacing.md,
   },
   receivingCopy: { flex: 1 },
@@ -525,19 +523,20 @@ const styles = StyleSheet.create({
   receivingValue: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.dark,
+    color: theme.colors.board.ink,
     marginTop: 2,
   },
   copyButton: {
     borderWidth: 1,
-    borderColor: theme.colors.primary.main,
+    borderColor: theme.colors.board.mintLine,
+    backgroundColor: theme.colors.board.mintChip,
     borderRadius: 999,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.xs,
   },
   copyText: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.primary.main,
+    color: theme.colors.board.greenDeep,
     fontWeight: theme.typography.weights.semibold,
   },
   requestRow: {
@@ -552,7 +551,7 @@ const styles = StyleSheet.create({
   requestAmount: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.dark,
+    color: theme.colors.board.ink,
   },
   requestMeta: {
     fontSize: theme.typography.sizes.xs,
