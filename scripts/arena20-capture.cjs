@@ -1,0 +1,501 @@
+#!/usr/bin/env node
+'use strict';
+
+/**
+ * ARENA 20 — full-page browser captures of the customer-mobile build, driven end to end
+ * against the real Expo web bundle and the real API (scripts/arena20-boot-api.cjs).
+ *
+ * Two kinds of real flow, both through the product UI:
+ *   1. a UI registration walkthrough (synthetic identity → onboarding-only customer),
+ *      captured step by step and ending signed out;
+ *   2. financially real customers provisioned by the API's loopback /provision sidecar
+ *      (ACTIVE + KYC-approved + governed wallet — the wallet-statement recipe), logged in
+ *      through the ordinary Login screen so every authenticated screen runs on real data.
+ *
+ * Everything is synthetic: disposable customers, OTP codes mirrored to
+ * /tmp/arena20-notifications.json, funding through the loopback sidecar on :55445.
+ *
+ * Run (LD_LIBRARY_PATH is required for the bundled Chromium):
+ *   LD_LIBRARY_PATH=/tmp/al2023/lib node scripts/arena20-capture.cjs
+ *
+ * Output: numbered PNGs + manifest.json under docs/arena20/evidence/browser/.
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+
+const EXPO = process.env.ARENA20_EXPO_ORIGIN || 'http://127.0.0.1:8081';
+const SIDECAR = process.env.ARENA20_SIDECAR || 'http://127.0.0.1:55445';
+const NOTIFICATIONS = '/tmp/arena20-notifications.json';
+const ROOT = path.resolve(__dirname, '..');
+const OUT = path.resolve(process.env.ARENA20_CAPTURE_OUT || path.join(ROOT, 'docs/arena20/evidence/browser'));
+
+const PHONES = { A: '08011111111', B: '08022222222', C: '08033333333', D: '08044444444' };
+const PASSCODE = '112233';
+const PIN = '334455';
+// The synthetic fixture only matches firstName 'synthetic', lastName 'person',
+// dob 2000-01-01 (RegistrationSyntheticProvider); each identifier is single-claim.
+const WALKTHROUGH_IDENTIFIER = '00000000002';
+const FIXTURE_LABEL = { first: 'Synthetic', last: 'Person' };
+
+const manifest = [];
+let shotIndex = 0;
+const failures = [];
+
+function record(file, page, board, status, detail) {
+  manifest.push({ file, page, board, status, detail: detail || '' });
+  process.stdout.write(`${status === 'ok' ? 'SHOT' : status.toUpperCase()} ${file} :: ${page}${detail ? ` (${detail})` : ''}\n`);
+}
+
+async function shot(page, name, board) {
+  shotIndex += 1;
+  const nn = String(shotIndex).padStart(2, '0');
+  const file = `${nn}-${name}.png`;
+  try {
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: path.join(OUT, file), fullPage: true });
+    record(file, name, board, 'ok');
+    return file;
+  } catch (error) {
+    record(file, name, board, 'fail', String(error && error.message).slice(0, 160));
+    failures.push(name);
+    return null;
+  }
+}
+
+function readNotifications() {
+  try {
+    return JSON.parse(fs.readFileSync(NOTIFICATIONS, 'utf8'));
+  } catch {
+    return [];
+  }
+}
+
+async function latestOtp(phone, since) {
+  const digits = phone.replace(/\D/g, '').slice(-10);
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const entries = readNotifications().filter((entry) => {
+      const at = Date.parse(entry.at || 0);
+      const destination = String(entry.destination || '').replace(/\D/g, '');
+      return at >= since && (!destination || destination.includes(digits));
+    });
+    for (let i = entries.length - 1; i >= 0; i -= 1) {
+      const match = /code is (\d{6})/.exec(entries[i].message || '') || /\b(\d{6})\b/.exec(entries[i].message || '');
+      if (match) return match[1];
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`no OTP observed for ${phone}`);
+}
+
+async function fillByPlaceholder(page, placeholder, value) {
+  const field = page.getByPlaceholder(placeholder);
+  await field.waitFor({ state: 'visible', timeout: 20000 });
+  await field.fill(value);
+}
+
+async function pressText(page, text, timeout = 20000) {
+  // React Navigation keeps prior screens mounted but hidden — click the first VISIBLE match.
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    const matches = page.getByText(text, { exact: true });
+    const count = await matches.count().catch(() => 0);
+    for (let i = 0; i < count; i += 1) {
+      const candidate = matches.nth(i);
+      if (await candidate.isVisible().catch(() => false)) {
+        await candidate.click();
+        return;
+      }
+    }
+    await page.waitForTimeout(250);
+  }
+  throw new Error(`no visible element with text ${JSON.stringify(text)}`);
+}
+
+/**
+ * Walks back to Home with in-app pops only. A full page reload while authenticated drops the
+ * session on web (the session token lives in a memory-backed store there), so mid-flow
+ * `page.goto` is never used after login.
+ */
+async function goBackToHome(page) {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    if (await page.getByLabel('Open settings').isVisible().catch(() => false)) return;
+    await page.goBack().catch(() => {});
+    await page.waitForTimeout(450);
+  }
+  if (!(await page.getByLabel('Open settings').isVisible().catch(() => false)))
+    throw new Error('could not navigate back to Home in-app');
+}
+
+async function sidecar(pathname, payload) {
+  const response = await fetch(`${SIDECAR}${pathname}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`${pathname} failed: ${text}`);
+  return JSON.parse(text);
+}
+
+/**
+ * Drives the real registration UI end to end for capture, then signs the onboarding-only
+ * customer out and lands on the Login screen. Never used for authenticated screens — the
+ * synthetic customer is DRAFT/onboarding-only by design.
+ */
+async function registerWalkthrough(page, phone, capture) {
+  await page.goto(EXPO, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await pressText(page, 'Create account', 90000);
+  if (capture) await shot(page, 'registration-phone', '01 Registration (phone)');
+
+  await fillByPlaceholder(page, 'e.g. 08012345678', phone);
+  const requestedAt = Date.now();
+  await pressText(page, 'Send Verification Code');
+  await page.getByPlaceholder('123456').waitFor({ state: 'visible', timeout: 30000 });
+  const code = await latestOtp(phone, requestedAt);
+  await fillByPlaceholder(page, '123456', code);
+  if (capture) await shot(page, 'registration-verify-phone', '01 Registration (OTP)');
+  await pressText(page, 'Verify Code');
+
+  await page.getByTestId('first-name').waitFor({ state: 'visible', timeout: 30000 });
+  await page.getByTestId('first-name').fill(FIXTURE_LABEL.first);
+  await page.getByTestId('last-name').fill(FIXTURE_LABEL.last);
+  await page.getByTestId('date-of-birth').fill('2000-01-01');
+  if (capture) await shot(page, 'registration-details', '01 Registration (details)');
+  await pressText(page, 'Continue');
+
+  await page.getByTestId('test-identifier').waitFor({ state: 'visible', timeout: 30000 });
+  await page.getByTestId('test-identifier').fill(WALKTHROUGH_IDENTIFIER);
+  if (capture) await shot(page, 'registration-synthetic', '01 Registration (synthetic identity)');
+  await pressText(page, 'Accept synthetic test consent');
+  await pressText(page, 'Verify test identity');
+  await pressText(page, 'Create test draft', 30000);
+  await page.getByTestId('test-passcode').waitFor({ state: 'visible', timeout: 30000 });
+  await page.getByTestId('test-passcode').fill(PASSCODE);
+  await page.getByTestId('test-passcode-confirm').fill(PASSCODE);
+  await page.getByTestId('test-pin').fill(PIN);
+  await page.getByTestId('test-pin-confirm').fill(PIN);
+  if (capture) await shot(page, 'registration-credentials', '01 Registration (credentials)');
+  await pressText(page, 'Save test credentials');
+
+  // RESULT → handoff → ONBOARDING_LOGIN → ONBOARDING_AUTHENTICATED (onboarding only).
+  const handoffDeadline = Date.now() + 30000;
+  while (Date.now() < handoffDeadline) {
+    let clicked = false;
+    for (const label of [
+      'Continue to onboarding sign in',
+      'Go to sign in',
+      'Sign in with temporary password',
+    ]) {
+      const matches = page.getByText(label, { exact: true });
+      const count = await matches.count().catch(() => 0);
+      for (let i = 0; i < count; i += 1) {
+        const candidate = matches.nth(i);
+        if (await candidate.isVisible().catch(() => false)) {
+          await candidate.click();
+          clicked = true;
+          break;
+        }
+      }
+      if (clicked) break;
+    }
+    if (clicked) break;
+    await page.waitForTimeout(300);
+  }
+  const onboarding = page.getByTestId('onboarding-passcode');
+  await onboarding.waitFor({ state: 'visible', timeout: 30000 });
+  await onboarding.fill(PASSCODE);
+  await pressText(page, 'Sign in to onboarding', 15000).catch(async () => {
+    await pressText(page, 'Sign in', 5000);
+  });
+  const signOut = page.getByText('Sign out of onboarding', { exact: true });
+  await signOut.waitFor({ state: 'visible', timeout: 30000 });
+  if (capture) await shot(page, 'onboarding-only', '01 Onboarding-only state (synthetic customer)');
+  await signOut.click();
+
+  // Registration phone step again → back to the Login screen.
+  await pressText(page, 'Back to Sign In', 30000);
+  await page.getByTestId('login-submit').waitFor({ state: 'visible', timeout: 30000 });
+}
+
+/** Signs a provisioned customer in through the ordinary Login screen. */
+async function login(page, phone) {
+  await page.goto(EXPO, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  const signIn = page.getByText('Sign in', { exact: true });
+  if (!(await page.getByTestId('login-submit').isVisible().catch(() => false))) {
+    await pressText(page, 'Sign in', 60000);
+    void signIn;
+  }
+  await fillByPlaceholder(page, 'e.g. 08012345678', phone);
+  await page.getByPlaceholder('••••••••').fill(PASSCODE);
+  await page.getByTestId('login-submit').click();
+  await page.getByText('Transfer', { exact: true }).first().waitFor({ timeout: 45000 });
+}
+
+async function main() {
+  fs.mkdirSync(OUT, { recursive: true });
+  for (const stale of fs.readdirSync(OUT)) {
+    if (stale.endsWith('.png') || stale === 'manifest.json' || stale.startsWith('_')) {
+      fs.unlinkSync(path.join(OUT, stale));
+    }
+  }
+
+  // Financially real customers (ACTIVE + KYC-approved + governed NGN wallet + passcode/PIN).
+  const customers = {};
+  customers.A = await sidecar('/provision', {
+    phone: PHONES.A,
+    displayName: 'Amaka Obi',
+    passcode: PASSCODE,
+    pin: PIN,
+    reference: 'mn-8011111111',
+  });
+  customers.B = await sidecar('/provision', {
+    phone: PHONES.B,
+    displayName: 'Chidi Okeke',
+    passcode: PASSCODE,
+    pin: PIN,
+    reference: 'mn-8022222222',
+  });
+  customers.D = await sidecar('/provision', {
+    phone: PHONES.D,
+    displayName: 'Ngozi Eze',
+    passcode: PASSCODE,
+    pin: PIN,
+    reference: 'mn-8044444444',
+  });
+  process.stdout.write(`PROVISIONED ${JSON.stringify(customers)}\n`);
+
+  const sparticuz = (await import(`file://${path.join(ROOT, 'arena20-tools/node_modules/@sparticuz/chromium/build/index.js')}`)).default;
+  const { chromium } = require(path.join(ROOT, 'node_modules/playwright-core'));
+  const executablePath = await sparticuz.executablePath();
+  const browser = await chromium.launch({
+    executablePath,
+    args: [...sparticuz.args, '--no-sandbox'],
+    timeout: 60000,
+  });
+
+  const context = await browser.newContext({
+    viewport: { width: 412, height: 915 },
+    deviceScaleFactor: 2,
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(20000);
+
+  // Capture every transfer-quote confirm response (unfunded-transfer verification evidence).
+  const confirmResponses = [];
+  page.on('response', async (response) => {
+    if (response.url().includes('/transfer-quotes/') && response.url().includes('/confirm')) {
+      let bodyText = '';
+      try {
+        bodyText = await response.text();
+      } catch {
+        /* ignore */
+      }
+      confirmResponses.push({ status: response.status(), body: bodyText });
+      fs.writeFileSync('/tmp/arena20-confirm-responses.json', JSON.stringify(confirmResponses, null, 2));
+    }
+  });
+
+  try {
+    /* ── signed-out pages ─────────────────────────────────────────── */
+    await page.goto(EXPO, { waitUntil: 'commit', timeout: 90000 });
+    await page.waitForTimeout(600);
+    await shot(page, 'startup', '06 Startup (approved loader)');
+    await pressText(page, 'Create account', 90000);
+    await shot(page, 'welcome', '01 Welcome');
+    await page.goto(EXPO, { waitUntil: 'domcontentloaded' });
+    await pressText(page, 'Sign in', 60000);
+    await page.getByPlaceholder('e.g. 08012345678').waitFor({ timeout: 30000 });
+    await shot(page, 'sign-in', '01 Sign in');
+
+    /* ── registration walkthrough (captures the steps; onboarding-only) ── */
+    await registerWalkthrough(page, PHONES.C, true);
+
+    /* ── sign in as the provisioned customer A ────────────────────── */
+    await login(page, PHONES.A);
+
+    /* ── transfer: initial, match, search, review, unfunded attempt ─ */
+    await pressText(page, 'Transfer');
+    await page.getByTestId('recipient-number').waitFor({ timeout: 30000 });
+    await shot(page, 'transfer-initial', '03 Transfer (10-digit field + recipients)');
+
+    await page.getByTestId('recipient-number').fill(PHONES.B.replace(/^0/, ''));
+    await pressText(page, 'Verify recipient');
+    await page.getByTestId('recipient-name').waitFor({ timeout: 30000 });
+    await shot(page, 'transfer-match', '03 Transfer (verified match: icon, name, masked number)');
+
+    // Confirmed no-match: valid10-digit canonical shape (starts7–9), no such customer.
+    await page.getByTestId('recipient-number').fill('7055555555');
+    await pressText(page, 'Verify recipient');
+    await page.getByText('No MonieNaija account found', { exact: true }).waitFor({ timeout: 30000 });
+    await shot(page, 'transfer-no-match', '03 Transfer (confirmed no-match)');
+
+    // Back to the match for the rest of the flow.
+    await page.getByTestId('recipient-number').fill(PHONES.B.replace(/^0/, ''));
+    await pressText(page, 'Verify recipient');
+    await page.getByTestId('recipient-name').waitFor({ timeout: 30000 });
+    await pressText(page, 'Save recipient');
+    await page.getByText(/Saved: /).first().waitFor({ timeout: 30000 });
+    await page.getByTestId('beneficiary-search').fill('chidi');
+    await shot(page, 'transfer-beneficiary-search', '03 Transfer (beneficiary search)');
+    await page.getByTestId('beneficiary-search').fill('');
+
+    await page.getByTestId('send-amount').fill('500.00');
+    await pressText(page, 'Review fees');
+    await page.getByTestId('quote-summary').waitFor({ timeout: 30000 });
+    await shot(page, 'transfer-review', '03 Transfer (fee review)');
+
+    // Customer A holds no balance yet → the real unfunded-transfer response. After the
+    // correction the client recognises the definitive 422 rejection: nothing was debited.
+    await page.getByTestId('send-pin').fill(PIN);
+    await pressText(page, 'Confirm transfer');
+    await page
+      .getByText(/rejected: your wallet does not have enough money/i)
+      .waitFor({ timeout: 30000 });
+    await shot(page, 'transfer-unfunded-rejection', '03 Transfer (unfunded — definitive rejection)');
+
+    /* ── fund A, then send again with a fresh quote → completed ──── */
+    await sidecar('/fund', { walletId: customers.A.walletId, amountMinor: '500000' });
+    await pressText(page, 'Review fees');
+    await page.getByTestId('quote-summary').waitFor({ timeout: 30000 });
+    await page.getByTestId('send-pin').fill(PIN);
+    await pressText(page, 'Confirm transfer');
+    await page.getByTestId('transfer-receipt').waitFor({ timeout: 45000 });
+    await shot(page, 'transfer-receipt', '02 Receipt (after completed transfer)');
+
+    /* ── history, detail, receipt ─────────────────────────────────── */
+    await pressText(page, 'Transaction history', 30000);
+    const historySearch = page.getByTestId('transaction-search');
+    await historySearch.waitFor({ timeout: 30000 });
+    await shot(page, 'history', '02 Transaction history');
+    await historySearch.fill('Example');
+    await page.waitForTimeout(800);
+    await shot(page, 'history-no-match', '02 History (no results)');
+    await historySearch.fill('');
+    await page.waitForTimeout(600);
+
+    // Open the newest row → detail → receipt. Rows expose their aria-label as
+    // "<narration> · <status> · <date>".
+    const row = page.locator('[aria-label*=" · "]').first();
+    if (!(await row.isVisible().catch(() => false))) throw new Error('history row not found');
+    await row.click();
+    await page.getByText('Get help', { exact: true }).first().waitFor({ timeout: 30000 });
+    await shot(page, 'transaction-detail', '02 Transaction details');
+    const receiptBtn = page.getByTestId('open-transaction-receipt');
+    if (await receiptBtn.isVisible().catch(() => false)) {
+      await receiptBtn.click();
+      await page.getByTestId('share-receipt').waitFor({ timeout: 30000 });
+      await shot(page, 'receipt', '02 Receipt');
+      await page.goBack().catch(() => {});
+    }
+    await page.goBack().catch(() => {});
+
+    /* ── Home (funded) + cards + add money ────────────────────────── */
+    await goBackToHome(page);
+    await shot(page, 'home', '02 Home (funded, recent activity)');
+
+    await pressText(page, 'Cards', 15000);
+    await shot(page, 'cards-empty', '02 Cards (empty)');
+    await page.goBack();
+
+    await pressText(page, 'Add money');
+    await page.getByText('Receiving number', { exact: true }).waitFor({ timeout: 30000 });
+    await shot(page, 'add-money', '04 Add money (receiving number + Copy/Share)');
+    await page.goBack();
+
+    /* ── profile / verification / PIN / support ───────────────────── */
+    const settings = page.getByLabel('Open settings');
+    await settings.first().waitFor({ timeout: 30000 });
+    await settings.first().click();
+    await page.getByText('Account type', { exact: true }).waitFor({ timeout: 30000 });
+    await shot(page, 'profile', '05 Profile');
+
+    await pressText(page, 'Verification & limits');
+    await page.getByText('Transaction limits', { exact: true }).waitFor({ timeout: 30000 }).catch(() => {});
+    await shot(page, 'verification', '04 Verify identity');
+    await page.goBack().catch(() => {});
+
+    const pinMenu = page.getByText('Transaction PIN', { exact: true }).first();
+    if (await pinMenu.isVisible().catch(() => false)) {
+      await pinMenu.click();
+      await page.getByText('Create Transaction PIN', { exact: true }).waitFor({ timeout: 30000 }).catch(() => {});
+      await shot(page, 'transaction-pin', '04 Transaction PIN');
+      await page.goBack().catch(() => {});
+    }
+
+    await pressText(page, 'Support', 30000);
+    await page.getByText('Your cases', { exact: true }).waitFor({ timeout: 30000 }).catch(() => {});
+    await shot(page, 'support', '05 Help and support');
+
+    await pressText(page, 'Report a problem', 15000).catch(() => {});
+    await page.getByText('Brief summary of the issue').waitFor({ timeout: 15000 }).catch(() => {});
+    await shot(page, 'report-a-problem', '05 Report a problem');
+    await page.goBack().catch(() => {}); // ticket form → Support
+    await page.goBack().catch(() => {}); // Support → Profile
+
+    /* ── signed out: recovery + rotation ──────────────────────────── */
+    const logout = page.getByText('Log Out of Session', { exact: true });
+    await logout.waitFor({ timeout: 30000 });
+    await logout.click();
+    await page.getByText('Create account', { exact: true }).waitFor({ timeout: 30000 });
+
+    await pressText(page, 'Sign in');
+    await page.getByPlaceholder('e.g. 08012345678').waitFor({ timeout: 30000 });
+    await pressText(page, 'Forgot your login passcode?');
+    await page.getByText('Send recovery code', { exact: true }).waitFor({ timeout: 30000 });
+    await shot(page, 'credential-recovery', '01 Recovery');
+
+    await page.goBack().catch(() => {});
+    await page.getByPlaceholder('e.g. 08012345678').waitFor({ timeout: 30000 }).catch(() => {});
+    await pressText(page, 'Forgot your transaction PIN?', 15000).catch(() => {});
+    await page
+      .getByText(/Change password and sign in|Transaction PIN/)
+      .first()
+      .waitFor({ timeout: 15000 })
+      .catch(() => {});
+    await shot(page, 'credential-rotation', '01 Rotation');
+
+    /* ── secondary customer D: zero balance + empty history ───────── */
+    const contextB = await browser.newContext({
+      viewport: { width: 412, height: 915 },
+      deviceScaleFactor: 2,
+    });
+    const pageB = await contextB.newPage();
+    pageB.setDefaultTimeout(20000);
+    await login(pageB, PHONES.D);
+    await shot(pageB, 'home-secondary-empty', '02 Home (secondary, no activity)');
+    const historyTileB = pageB.getByLabel('Open transaction history');
+    if (await historyTileB.isVisible().catch(() => false)) {
+      await historyTileB.click();
+      await pageB
+        .getByText('No transaction records found.', { exact: true })
+        .waitFor({ timeout: 30000 })
+        .catch(() => {});
+      await shot(pageB, 'history-empty', '02 History (empty state)');
+    }
+    await contextB.close();
+
+    await context.close();
+  } catch (error) {
+    failures.push(`flow: ${String(error && error.message).slice(0, 200)}`);
+    try {
+      const text = await page.innerText('body');
+      fs.writeFileSync(path.join(OUT, '_flow-failure.txt'), `${String(error)}\n\n${text.slice(0, 4000)}`);
+    } catch {
+      /* ignore */
+    }
+    record('_flow', 'walkthrough', '', 'fail', String(error && error.message).slice(0, 200));
+  }
+
+  fs.writeFileSync(
+    path.join(OUT, 'manifest.json'),
+    JSON.stringify({ manifest, failures, confirmResponses }, null, 2),
+  );
+  await browser.close();
+  process.stdout.write(`CAPTURE_DONE shots=${manifest.filter((m) => m.status === 'ok').length} failures=${failures.length}\n`);
+  if (failures.length) process.stdout.write(`${JSON.stringify(failures, null, 2)}\n`);
+}
+
+main().catch((error) => {
+  console.error('CAPTURE_FAILED', error);
+  process.exit(1);
+});
