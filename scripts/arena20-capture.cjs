@@ -87,9 +87,27 @@ async function latestOtp(phone, since) {
   throw new Error(`no OTP observed for ${phone}`);
 }
 
+/**
+ * Polls for a VISIBLE field with the given placeholder. React Navigation keeps prior screens
+ * mounted (hidden), so a bare locator can resolve to several elements — strict mode then fails
+ * the wait even though only one of them is on screen.
+ */
+async function waitForVisiblePlaceholder(page, placeholder, timeout = 30000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    const matches = page.getByPlaceholder(placeholder);
+    const count = await matches.count().catch(() => 0);
+    for (let i = 0; i < count; i += 1) {
+      const candidate = matches.nth(i);
+      if (await candidate.isVisible().catch(() => false)) return candidate;
+    }
+    await page.waitForTimeout(250);
+  }
+  throw new Error(`no visible field with placeholder ${JSON.stringify(placeholder)}`);
+}
+
 async function fillByPlaceholder(page, placeholder, value) {
-  const field = page.getByPlaceholder(placeholder);
-  await field.waitFor({ state: 'visible', timeout: 20000 });
+  const field = await waitForVisiblePlaceholder(page, placeholder, 20000);
   await field.fill(value);
 }
 
@@ -169,6 +187,7 @@ async function sidecar(pathname, payload) {
 async function registerWalkthrough(page, phone, capture) {
   await page.goto(EXPO, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await pressText(page, 'Create account', 90000);
+  await waitForVisiblePlaceholder(page, 'e.g. 08012345678');
   if (capture) await shot(page, 'registration-phone', '01 Registration (phone)');
 
   await fillByPlaceholder(page, 'e.g. 08012345678', phone);
@@ -324,11 +343,14 @@ async function main() {
     await page.goto(EXPO, { waitUntil: 'commit', timeout: 90000 });
     await page.waitForTimeout(600);
     await shot(page, 'startup', '06 Startup (approved loader)');
-    await pressText(page, 'Create account', 90000);
+    // Wait for the Welcome call to action before shooting it — otherwise the shot races the
+    // Splash → Welcome transition (and a post-click shot would capture Registration instead).
+    await page.getByText('Create account', { exact: true }).first().waitFor({ timeout: 30000 });
     await shot(page, 'welcome', '01 Welcome');
+    await pressText(page, 'Create account', 90000);
     await page.goto(EXPO, { waitUntil: 'domcontentloaded' });
     await pressText(page, 'Sign in', 60000);
-    await page.getByPlaceholder('e.g. 08012345678').waitFor({ timeout: 30000 });
+    await waitForVisiblePlaceholder(page, 'e.g. 08012345678');
     await shot(page, 'sign-in', '01 Sign in');
 
     /* ── registration walkthrough (captures the steps; onboarding-only) ── */
@@ -360,6 +382,7 @@ async function main() {
     await pressText(page, 'Save recipient');
     await page.getByText(/Saved: /).first().waitFor({ timeout: 30000 });
     await page.getByTestId('beneficiary-search').fill('chidi');
+    await page.waitForTimeout(600);
     await shot(page, 'transfer-beneficiary-search', '03 Transfer (beneficiary search)');
     await page.getByTestId('beneficiary-search').fill('');
 
@@ -392,7 +415,7 @@ async function main() {
     await historySearch.waitFor({ timeout: 30000 });
     await shot(page, 'history', '02 Transaction history');
     await historySearch.fill('Example');
-    await page.waitForTimeout(800);
+    await page.getByText('No matching transactions', { exact: true }).waitFor({ timeout: 30000 });
     await shot(page, 'history-no-match', '02 History (no results)');
     await historySearch.fill('');
     await page.waitForTimeout(600);
@@ -422,9 +445,11 @@ async function main() {
 
     /* ── Home (funded) + cards + add money ────────────────────────── */
     await goBackToHome(page);
+    await page.waitForTimeout(600);
     await shot(page, 'home', '02 Home (funded, recent activity)');
 
     await pressText(page, 'Cards', 15000);
+    await page.getByText('No cards yet', { exact: true }).waitFor({ timeout: 30000 });
     await shot(page, 'cards-empty', '02 Cards (empty)');
     await inAppBack(page);
 
@@ -441,26 +466,45 @@ async function main() {
     await shot(page, 'profile', '05 Profile');
 
     await pressText(page, 'Verification & limits');
-    await page.getByText('Transaction limits', { exact: true }).waitFor({ timeout: 30000 }).catch(() => {});
+    await page.getByText('Transaction limits', { exact: true }).waitFor({ timeout: 30000 });
     await shot(page, 'verification', '04 Verify identity');
     await inAppBack(page, 8000).catch(() => {});
 
-    const pinMenu = page.getByText('Transaction PIN', { exact: true }).first();
-    if (await pinMenu.isVisible().catch(() => false)) {
-      await pinMenu.click();
-      await page.getByText('Create Transaction PIN', { exact: true }).waitFor({ timeout: 30000 }).catch(() => {});
-      await shot(page, 'transaction-pin', '04 Transaction PIN');
-      await inAppBack(page, 8000).catch(() => {});
-    }
+    // Visible-aware: hidden prior screens (Home) also carry a "Transaction PIN" label.
+    await pressText(page, 'Transaction PIN', 15000);
+    await page
+      .getByText(/Your Transaction PIN authorizes every Wallet-to-Wallet transfer/)
+      .first()
+      .waitFor({ timeout: 30000 });
+    await shot(page, 'transaction-pin', '04 Transaction PIN');
+    await inAppBack(page, 8000);
 
     await pressText(page, 'Support', 30000);
-    await page.getByText('Your cases', { exact: true }).waitFor({ timeout: 30000 }).catch(() => {});
+    await page.getByText('Your cases', { exact: true }).waitFor({ timeout: 30000 });
     await shot(page, 'support', '05 Help and support');
 
     await pressText(page, 'Report a problem', 15000).catch(() => {});
-    await page.getByText('Brief summary of the issue').waitFor({ timeout: 15000 }).catch(() => {});
+    await page.getByPlaceholder('Brief summary of the issue').waitFor({ timeout: 15000 });
     await shot(page, 'report-a-problem', '05 Report a problem');
-    await inAppBack(page, 8000).catch(() => {}); // ticket form → Support
+
+    // File the ticket → submit returns to Support with the new case → open its detail.
+    await page.getByPlaceholder('Brief summary of the issue').fill('Transfer receipt question');
+    const categoryChip = page.getByTestId('support-category-OTHER');
+    if (await categoryChip.isVisible().catch(() => false)) {
+      await categoryChip.click();
+    } else {
+      const anyChip = page.locator('[data-testid^="support-category-"]').first();
+      if (await anyChip.isVisible().catch(() => false)) await anyChip.click();
+    }
+    await page
+      .getByPlaceholder('Describe what happened, including dates/amounts if relevant')
+      .fill('I need a copy of my completed transfer receipt for my records.');
+    await page.getByTestId('support-submit-button').click();
+    await page.getByText('Your cases', { exact: true }).waitFor({ timeout: 30000 });
+    await pressText(page, 'Transfer receipt question', 20000);
+    await page.getByText('Add follow-up', { exact: true }).waitFor({ timeout: 30000 });
+    await shot(page, 'support-ticket-detail', '05 Support ticket detail');
+    await inAppBack(page, 8000).catch(() => {}); // detail → Support
     await inAppBack(page, 8000).catch(() => {}); // Support → Profile
 
     /* ── signed out: recovery + rotation ──────────────────────────── */
@@ -470,20 +514,18 @@ async function main() {
     await page.getByText('Create account', { exact: true }).waitFor({ timeout: 30000 });
 
     await pressText(page, 'Sign in');
-    await page.getByPlaceholder('e.g. 08012345678').waitFor({ timeout: 30000 });
+    await waitForVisiblePlaceholder(page, 'e.g. 08012345678');
     await pressText(page, 'Forgot your login passcode?');
     await page.getByText('Send recovery code', { exact: true }).waitFor({ timeout: 30000 });
     await shot(page, 'credential-recovery', '01 Recovery');
 
     await inAppBack(page, 8000).catch(() => {});
-    await page.getByPlaceholder('e.g. 08012345678').waitFor({ timeout: 30000 }).catch(() => {});
-    await pressText(page, 'Forgot your transaction PIN?', 15000).catch(() => {});
-    await page
-      .getByText(/Change password and sign in|Transaction PIN/)
-      .first()
-      .waitFor({ timeout: 15000 })
-      .catch(() => {});
-    await shot(page, 'credential-rotation', '01 Rotation');
+    await waitForVisiblePlaceholder(page, 'e.g. 08012345678');
+    await pressText(page, 'Forgot your transaction PIN?', 15000);
+    await page.getByText('Reset your transaction PIN', { exact: true }).waitFor({ timeout: 30000 });
+    await shot(page, 'credential-recovery-pin', '01 Recovery (transaction PIN purpose)');
+    await inAppBack(page, 8000).catch(() => {});
+    await waitForVisiblePlaceholder(page, 'e.g. 08012345678');
 
     /* ── secondary customer D: zero balance + empty history ───────── */
     const contextB = await browser.newContext({
@@ -493,17 +535,31 @@ async function main() {
     const pageB = await contextB.newPage();
     pageB.setDefaultTimeout(20000);
     await login(pageB, PHONES.D);
+    await pageB.waitForTimeout(600);
     await shot(pageB, 'home-secondary-empty', '02 Home (secondary, no activity)');
     const historyTileB = pageB.getByLabel('Open transaction history');
-    if (await historyTileB.isVisible().catch(() => false)) {
-      await historyTileB.click();
-      await pageB
-        .getByText('No transaction records found.', { exact: true })
-        .waitFor({ timeout: 30000 })
-        .catch(() => {});
-      await shot(pageB, 'history-empty', '02 History (empty state)');
-    }
+    await historyTileB.waitFor({ timeout: 30000 });
+    await historyTileB.click();
+    await pageB.getByText('No transaction records found.', { exact: true }).waitFor({ timeout: 30000 });
+    await shot(pageB, 'history-empty', '02 History (empty state)');
     await contextB.close();
+
+    /* ── first-login rotation: D's credential becomes a temporary one ─ */
+    const TEMP_PASSWORD = 'TempPass2026!';
+    await sidecar('/rotate', { customerId: customers.D.customerId, tempPassword: TEMP_PASSWORD });
+    await fillByPlaceholder(page, 'e.g. 08012345678', PHONES.D);
+    (await waitForVisiblePlaceholder(page, '••••••••', 20000)).fill(TEMP_PASSWORD);
+    await page.getByTestId('login-submit').click();
+    // While the login request is in flight AppNavigator swaps to Splash; when it settles the
+    // unauthenticated stack remounts at Welcome with `rotationRequired` still held in the store.
+    await page.getByText('Sign in', { exact: true }).first().waitFor({ timeout: 30000 });
+    await page.waitForTimeout(1200);
+    await pressText(page, 'Sign in', 20000);
+    await waitForVisiblePlaceholder(page, 'e.g. 08012345678');
+    await page.getByText('Change my temporary password', { exact: true }).first().waitFor({ timeout: 30000 });
+    await pressText(page, 'Change my temporary password');
+    await page.getByText('Change password and sign in', { exact: true }).waitFor({ timeout: 30000 });
+    await shot(page, 'credential-rotation', '01 Rotation (first login with temporary password)');
 
     await context.close();
   } catch (error) {
