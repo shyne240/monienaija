@@ -190,7 +190,13 @@ async function main() {
         fs.writeFileSync(
           NOTIFICATIONS_FILE,
           JSON.stringify(
-            [{ destination: request.destination, message: request.message, at: new Date().toISOString() }],
+            [
+              {
+                destination: request.destination,
+                message: request.message,
+                at: new Date().toISOString(),
+              },
+            ],
             null,
             2,
           ),
@@ -351,7 +357,9 @@ async function main() {
   const { createGovernedFinancialFixture } = require('../test/support/governed-financial-fixture');
   const { LedgerService } = require('../src/ledger/ledger.service');
   const { LedgerEntryDirection } = require('../src/ledger/ledger.enums');
-  const { CustomerTransactionPinService } = require('../src/customer/customer-transaction-pin.service');
+  const {
+    CustomerTransactionPinService,
+  } = require('../src/customer/customer-transaction-pin.service');
   const fixture = createGovernedFinancialFixture({ app, dataSource, label: 'arena20' });
   const ledgerService = mod.get(LedgerService);
   const settlementCache = new Map();
@@ -399,14 +407,12 @@ async function main() {
        VALUES($1,$2,$3,'PBKDF2',1,'ACTIVE',false)`,
       [randomUUID(), customerId, hashPassword(String(passcode))],
     );
-    await mod
-      .get(CustomerTransactionPinService)
-      .setTransactionPin(customerId, {
-        pinHash: hashPassword(String(pin)),
-        hashAlgorithm: 'PBKDF2',
-        pinVersion: 1,
-        actor: customerId,
-      });
+    await mod.get(CustomerTransactionPinService).setTransactionPin(customerId, {
+      pinHash: hashPassword(String(pin)),
+      hashAlgorithm: 'PBKDF2',
+      pinVersion: 1,
+      actor: customerId,
+    });
     return { customerId, walletId: wallet.walletId, reference };
   };
   const fundWallet = async (walletId, amountMinor) => {
@@ -436,12 +442,41 @@ async function main() {
       metadata: { institutionId: wallet.institution_id, canonicalService: 'CASH_IN' },
       lines: [
         { accountId: settlement, amountMinor, direction: LedgerEntryDirection.DEBIT },
-        { accountId: wallet.ledger_account_id, amountMinor, direction: LedgerEntryDirection.CREDIT },
+        {
+          accountId: wallet.ledger_account_id,
+          amountMinor,
+          direction: LedgerEntryDirection.CREDIT,
+        },
       ],
     });
   };
+  /**
+   * Marks a customer's live credential as workforce-issued temporary (rotationRequired) with a
+   * known plaintext, so the B01 first-login rotation screen can be walked and captured. The
+   * credential row mirrors what AdminCustomerCredentialsController issues — hash only, bounded
+   * expiry, failed counters cleared.
+   */
+  const rotateCredential = async ({ customerId, tempPassword }) => {
+    const rows = await dataSource.query(
+      `UPDATE customer_authentication_credentials
+          SET password_hash = $1,
+              rotation_required = true,
+              password_expires_at = clock_timestamp() + interval '72 hours',
+              password_changed_at = clock_timestamp(),
+              failed_authentication_count = 0,
+              account_locked = false
+        WHERE customer_id = $2 AND status = 'ACTIVE' AND deleted_at IS NULL
+        RETURNING id`,
+      [hashPassword(String(tempPassword)), String(customerId)],
+    );
+    if (!rows.length) throw new Error('active credential not found for customer');
+    return { ok: true, credentialId: rows[0].id };
+  };
   const sidecar = require('node:http').createServer((req, res) => {
-    if (req.method !== 'POST' || (req.url !== '/fund' && req.url !== '/provision')) {
+    if (
+      req.method !== 'POST' ||
+      (req.url !== '/fund' && req.url !== '/provision' && req.url !== '/rotate')
+    ) {
       res.writeHead(404).end();
       return;
     }
@@ -453,7 +488,9 @@ async function main() {
         const result =
           req.url === '/fund'
             ? await fundWallet(String(payload.walletId), String(payload.amountMinor))
-            : await provision(payload);
+            : req.url === '/rotate'
+              ? await rotateCredential(payload)
+              : await provision(payload);
         res
           .writeHead(200, { 'content-type': 'application/json' })
           .end(JSON.stringify(result ?? { ok: true }));
