@@ -665,6 +665,8 @@ export class NotificationRegistryService {
     this.templates.requireDefinition(eventType);
     if (channel !== 'SMS' && channel !== 'EMAIL')
       throw new BadRequestException('channel must be SMS or EMAIL');
+    if (channel === 'EMAIL' && eventType === NOTIFICATION_STAFF_MESSAGE_DEFAULT.eventType)
+      throw new BadRequestException('channel EMAIL is not available for this event');
     if (locale !== undefined && locale !== 'en-NG')
       throw new BadRequestException('Only locale en-NG is supported');
     return { eventType, channel, locale: 'en-NG' };
