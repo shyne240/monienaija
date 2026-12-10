@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   RefreshControl,
   SafeAreaView,
@@ -17,6 +16,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { theme } from '../../theme';
 import { TransactionRow } from '../../components/TransactionRow';
 import { Button } from '../../components/Button';
+import { LoadingState } from '../../components/LoadingState';
 import { ApiClient } from '../../services/api-client';
 import {
   buildSupportContextForTransaction,
@@ -423,12 +423,14 @@ export const TransactionsScreen: React.FC = () => {
         }}
         ListEmptyComponent={
           isLoading ? (
-            <View style={styles.stateContainer} accessibilityRole="progressbar">
-              <ActivityIndicator size="large" color={theme.colors.primary.main} />
-              <Text style={styles.stateText}>Fetching transaction history…</Text>
-            </View>
+            <LoadingState message="Fetching transaction history…" />
           ) : (
             <View style={styles.stateContainer}>
+              {hasActiveFilters ? (
+                <View style={styles.emptyIllustration}>
+                  <Feather name="search" size={30} color={theme.colors.board.green} />
+                </View>
+              ) : null}
               <Text style={styles.emptyTitle}>
                 {hasActiveFilters ? 'No matching transactions' : 'No transaction records found.'}
               </Text>
@@ -439,7 +441,7 @@ export const TransactionsScreen: React.FC = () => {
               </Text>
               {hasActiveFilters ? (
                 <Button
-                  label="Clear search and filters"
+                  label="Clear filters"
                   testID="history-empty-clear"
                   variant="outline"
                   onPress={clearFilters}
@@ -611,6 +613,15 @@ const styles = StyleSheet.create({
     paddingTop: theme.spacing.xs,
     paddingBottom: theme.spacing.huge,
   },
+  emptyIllustration: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: theme.colors.board.mintSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: theme.spacing.sm,
+  },
   stateContainer: {
     paddingVertical: theme.spacing.huge,
     alignItems: 'center',
@@ -622,9 +633,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   emptyTitle: {
-    fontSize: theme.typography.sizes.base,
-    fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    fontSize: theme.typography.sizes.lg,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.board.ink,
     textAlign: 'center',
   },
   loadMoreBtn: {

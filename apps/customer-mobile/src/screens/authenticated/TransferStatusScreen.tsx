@@ -168,8 +168,48 @@ export const TransferStatusScreen: React.FC<Props> = ({ route, navigation }) => 
               </View>
             ) : null}
 
+            {/* Board 06 failed hero replaces the timeline for a rejected transfer. */}
+            {state === 'REJECTED' ? (
+              <View style={styles.failedCard} accessibilityLiveRegion="polite">
+                <View style={styles.failedIcon}>
+                  <Feather name="x" size={30} color={theme.colors.feedback.error} />
+                </View>
+                <Text style={styles.failedBody}>
+                  We couldn't complete your transfer because the recipient's account details
+                  couldn't be verified.
+                </Text>
+                <View style={styles.failedRefRow}>
+                  <Text style={styles.failedRefLabel}>Reference</Text>
+                  <Text style={styles.failedRefValue} selectable>
+                    {status.operationReference}
+                  </Text>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Copy transfer reference"
+                    hitSlop={8}
+                    onPress={() => {
+                      void Clipboard.setStringAsync(status.operationReference).then(() => {
+                        setCopied(true);
+                        setTimeout(() => setCopied(false), 2000);
+                      });
+                    }}
+                  >
+                    <Feather
+                      name={copied ? 'check' : 'copy'}
+                      size={16}
+                      color={theme.colors.board.greenDeep}
+                    />
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.failedNote}>
+                  The transfer was not completed. If your balance changed, contact support with the
+                  reference above.
+                </Text>
+              </View>
+            ) : null}
+
             {/* Board 03 track timeline — every step state comes from the server's state. */}
-            <View style={styles.timelineCard}>
+            <View style={[styles.timelineCard, state === 'REJECTED' && styles.hidden]}>
               {timeline.map((step, index) => (
                 <View
                   key={step.title}
@@ -314,6 +354,57 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.xl,
     fontWeight: theme.typography.weights.bold,
     color: theme.colors.board.ink,
+  },
+  hidden: { display: 'none' },
+  failedCard: {
+    backgroundColor: theme.colors.board.tileWarm,
+    borderRadius: 16,
+    padding: theme.spacing.lg,
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  failedIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 2.5,
+    borderColor: theme.colors.feedback.error,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.neutral.white,
+  },
+  failedBody: {
+    fontSize: theme.typography.sizes.sm,
+    color: theme.colors.board.ink,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  failedRefRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    backgroundColor: theme.colors.neutral.white,
+    borderRadius: 10,
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md,
+    alignSelf: 'stretch',
+  },
+  failedRefLabel: {
+    fontSize: theme.typography.sizes.xs,
+    color: theme.colors.neutral.slate,
+  },
+  failedRefValue: {
+    flex: 1,
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.semibold,
+    color: theme.colors.board.ink,
+    textAlign: 'right',
+  },
+  failedNote: {
+    fontSize: theme.typography.sizes.xs,
+    color: theme.colors.neutral.slate,
+    textAlign: 'center',
+    lineHeight: 17,
   },
   timelineCard: {
     backgroundColor: theme.colors.surface.white,

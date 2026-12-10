@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { theme } from '../../theme';
@@ -433,6 +433,24 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
                   setQuote(null);
                 }}
               />
+              {/* Board 06 quick-amount chips. */}
+              <View style={styles.chipRow}>
+                {['1000', '2000', '5000', '10000'].map((preset) => (
+                  <TouchableOpacity
+                    key={preset}
+                    accessibilityRole="button"
+                    style={[styles.chip, amount === preset && styles.chipActive]}
+                    onPress={() => {
+                      setAmount(preset);
+                      setQuote(null);
+                    }}
+                  >
+                    <Text style={[styles.chipText, amount === preset && styles.chipTextActive]}>
+                      ₦{Number(preset).toLocaleString('en-NG')}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
               <Button label="Review fees" onPress={getQuote} loading={busy} />
             </>
           )}
@@ -553,6 +571,31 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
     color: theme.colors.board.ink,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing.sm,
+  },
+  chip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: theme.colors.board.hairline,
+    backgroundColor: theme.colors.board.mintChip,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.xs,
+  },
+  chipActive: {
+    backgroundColor: theme.colors.board.green,
+    borderColor: theme.colors.board.green,
+  },
+  chipText: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.semibold,
+    color: theme.colors.board.greenDeep,
+  },
+  chipTextActive: {
+    color: theme.colors.neutral.white,
   },
   reviewCard: {
     backgroundColor: theme.colors.surface.white,
