@@ -184,8 +184,9 @@ describe('notification template/configuration foundation — real PostgreSQL and
       await db.query(`SELECT (SELECT count(*)::int FROM notification_templates) AS templates,
       (SELECT count(*)::int FROM notification_event_configurations) AS configurations`);
     const ordinary = NOTIFICATION_DEFAULTS_V1.length + NOTIFICATION_ADDITIONAL_DEFAULTS_V2.length;
-    // The 0103 seed adds the staff-message EVENT control; migration 01301 adds its SMS row
-    // and template only. Neither the full migration chain nor this reset path seeds EMAIL.
+    // Migration 01301 seeds the staff-message EVENT control and SMS row plus its SMS template;
+    // migration 0103's frozen snapshot predates the event. Neither the full migration chain nor
+    // this reset path seeds EMAIL.
     const staffMessageConfigurationRows = 2;
     const staffMessageTemplateRows = 1;
     expect(counts[0]).toEqual({

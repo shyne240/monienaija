@@ -210,9 +210,9 @@ describe('NOTIFICATION-MIGRATION-UPGRADE-01 baseline upgrade (real PostgreSQL)',
           (SELECT count(*)::text FROM notification_templates) AS templates,
           (SELECT count(*)::text FROM notification_templates WHERE is_active AND version=1) AS active_templates
       `);
-    // V1 (20) + V2 (8) ordinary events each have EVENT/SMS/EMAIL rows. The staff-message
-    // EVENT control is included in 0103's ordinary-event pass, and migration 01301 adds only its
-    // SMS row and template. The 4 SECURITY events retain two locked channel rows each:
+    // V1 (20) + V2 (8) ordinary events each have EVENT/SMS/EMAIL rows. Migration 01301 seeds the
+    // staff-message EVENT control and SMS row plus its SMS template; migration 0103's frozen
+    // snapshot predates the event. The 4 SECURITY events retain two locked channel rows each:
     // 28*3 + 2 + 4*2 = 94 configurations and 28*2 + 1 = 57 active templates.
     // SMS-enabled rows are the 20 V1 SMS defaults, 4 locked SECURITY SMS defaults, the one
     // transfer.unknown SMS row inherited from transfer.failed, and the staff-message SMS row.
