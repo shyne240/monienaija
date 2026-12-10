@@ -517,3 +517,47 @@ test('searchable Recent and Saved beneficiaries narrow by name and number', asyn
   expect(screen.getByText('Saved: Friend')).toBeTruthy();
   expect(screen.queryByText('Chidi Okeke')).toBeNull();
 });
+
+test('an unfunded confirm is a definitive rejection: nothing was debited, fresh quote next', async () => {
+  (ApiClient.post as jest.Mock)
+    .mockImplementationOnce(async () => quote)
+    .mockRejectedValueOnce(
+      Object.assign(
+        new Error('Ledger account acct-1 does not have sufficient balance for this journal'),
+        { status: 422, code: 'INSUFFICIENT_FUNDS' },
+      ),
+    );
+  const screen = render(<QuotedSendMoneyScreen />);
+  await prepare(screen);
+  fireEvent.changeText(screen.getByTestId('send-pin'), '1234');
+  fireEvent.press(screen.getByText('Confirm transfer'));
+  await waitFor(() =>
+    expect(screen.getByText(/rejected: your wallet does not have enough money/i)).toBeTruthy(),
+  );
+  expect(screen.getByText(/Nothing was debited/)).toBeTruthy();
+  // Recovery state is cleared: no pending notice, no same-key retry that could only replay
+  // the recorded rejection, and the durable record is gone.
+  expect(screen.queryByTestId('pending-notice')).toBeNull();
+  expect(screen.queryByText('Retry same confirmation')).toBeNull();
+  expect(await SecureStorage.getDurable(key)).toBeNull();
+  // The quote is discarded so "Review fees" prepares a new one with a new idempotency key.
+  expect(screen.queryByTestId('quote-summary')).toBeNull();
+  expect(screen.getByText('Review fees')).toBeTruthy();
+});
+
+test('any other confirm failure keeps genuine unknown-outcome recovery', async () => {
+  (ApiClient.post as jest.Mock)
+    .mockImplementationOnce(async () => quote)
+    .mockRejectedValueOnce(
+      Object.assign(new Error('gateway exploded'), { status: 502, code: 'BAD_GATEWAY' }),
+    );
+  const screen = render(<QuotedSendMoneyScreen />);
+  await prepare(screen);
+  fireEvent.changeText(screen.getByTestId('send-pin'), '1234');
+  fireEvent.press(screen.getByText('Confirm transfer'));
+  await waitFor(() => expect(screen.getByTestId('pending-notice')).toBeTruthy());
+  expect(screen.getByText(/outcome may be unknown/i)).toBeTruthy();
+  expect(screen.getByText('Retry same confirmation')).toBeTruthy();
+  expect(screen.getByText('Check transfer status')).toBeTruthy();
+  expect(await SecureStorage.getDurable(key)).not.toBeNull();
+});

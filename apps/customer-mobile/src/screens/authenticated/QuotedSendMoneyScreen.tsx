@@ -342,7 +342,31 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
         { idempotencyKey: record.key, preserveSessionOn401: true },
       );
       await finish(record, result);
-    } catch {
+    } catch (err) {
+      // ARENA 20 correction — an unfunded confirm is a DEFINITIVE rejection, not an unknown
+      // outcome: the backend recorded the failed transfer and rolled the journal back, so
+      // nothing was debited (verified live — HTTP 422, error code INSUFFICIENT_FUNDS).
+      // Clear the recovery record so the customer can send again with a fresh quote once the
+      // wallet is funded; every other failure keeps genuine unknown-outcome recovery.
+      const failure = err as { status?: number; code?: string } | null;
+      if (failure?.status === 422 && failure?.code === 'INSUFFICIENT_FUNDS') {
+        try {
+          await SecureStorage.removeDurable(storageKey);
+        } catch {
+          setError(
+            'This transfer was rejected for insufficient balance and nothing was debited. Check transaction history before trying again.',
+          );
+          return;
+        }
+        setPending(null);
+        setQuote(null);
+        setPin('');
+        setCanRetry(true);
+        setError(
+          'This transfer was rejected: your wallet does not have enough money. Nothing was debited. Check your balance and start the transfer again when you are ready.',
+        );
+        return;
+      }
       setError(
         'The outcome may be unknown. Check status or retry this exact confirmation; do not start a new transfer.',
       );
