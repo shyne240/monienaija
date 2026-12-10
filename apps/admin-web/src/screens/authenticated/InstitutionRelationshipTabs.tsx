@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 
 import { Alert, Button, Field, ScrollRegion, StatusBadge } from '../../design-system/primitives';
 import { useAuthStore } from '../../store/auth-store';
+import { Arena4OperationsApi } from '../../services/arena4-operations-api';
 import {
   InstitutionAdminApi,
   type AffiliationChangeKind,
@@ -30,6 +31,12 @@ import {
   hasAnyScope,
   shortId,
 } from './institution-console-support';
+import {
+  EMPTY_ENROLMENT_EXECUTION,
+  enrolmentConsoleEntitlements,
+  enrolmentExecutionPrefill,
+  type EnrolmentExecutionDraft,
+} from './institution-enrolment-console';
 import { useConsoleData } from './institution-console-hooks';
 
 /**
@@ -895,17 +902,18 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
 const ENROLMENT_STATUSES: EnrolmentStatus[] = ['PENDING', 'ACTIVE', 'SUSPENDED', 'CLOSED'];
 const ELIGIBILITIES: FinancialEligibility[] = ['PENDING_KYC', 'ELIGIBLE', 'RESTRICTED'];
 
-interface EnrolmentFormState {
+interface EnrolmentPayloadFields {
   customerId: string;
   reference: string;
-  targetStatus: EnrolmentStatus;
+  targetStatus: EnrolmentStatus | '';
   financialEligibility: '' | FinancialEligibility;
   statusReason: string;
   kycEvidenceReference: string;
   kycConsentReference: string;
   kycPolicyReference: string;
-  approvalId: string;
 }
+
+type EnrolmentFormState = EnrolmentPayloadFields;
 
 const EMPTY_ENROLMENT: EnrolmentFormState = {
   customerId: '',
@@ -916,10 +924,9 @@ const EMPTY_ENROLMENT: EnrolmentFormState = {
   kycEvidenceReference: '',
   kycConsentReference: '',
   kycPolicyReference: '',
-  approvalId: '',
 };
 
-function enrolmentPayload(form: EnrolmentFormState) {
+function enrolmentPayload(form: EnrolmentPayloadFields) {
   const kycFields = [
     form.kycEvidenceReference.trim(),
     form.kycConsentReference.trim(),
@@ -930,6 +937,9 @@ function enrolmentPayload(form: EnrolmentFormState) {
     throw new Error(
       'KYC reuse is all-or-nothing: evidence reference, consent reference and policy reference are required together.',
     );
+  }
+  if (!form.targetStatus) {
+    throw new Error('A target status is required.');
   }
   return {
     customerId: form.customerId.trim(),
@@ -953,16 +963,23 @@ export const InstitutionEnrolmentsTab: React.FC<{ institution: InstitutionSummar
 }) => {
   const { principal } = useAuthStore();
   const scopes = principal?.scopes ?? [];
-  const canPrepare =
-    hasAnyScope(scopes, INSTITUTION_FUNCTIONS.enrolmentPrepare) && !principal?.readOnlyPrincipal;
-  const canExecute =
-    hasAnyScope(scopes, INSTITUTION_FUNCTIONS.enrolmentApprove) && !principal?.readOnlyPrincipal;
-  const canCrossRead = hasAnyScope(scopes, INSTITUTION_FUNCTIONS.attributionView);
+  // ARENA 18 — the execution half is reachable on the approving function alone. The checker does
+  // not hold the preparer's function and must not need it to finish the change.
+  const { canRequest, canExecute, canCrossRead } = enrolmentConsoleEntitlements(
+    scopes,
+    principal?.readOnlyPrincipal,
+  );
 
   const [form, setForm] = useState<EnrolmentFormState>({ ...EMPTY_ENROLMENT });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [execution, setExecution] = useState<EnrolmentExecutionDraft>({
+    ...EMPTY_ENROLMENT_EXECUTION,
+  });
+  const [executionBusy, setExecutionBusy] = useState(false);
+  const [executionError, setExecutionError] = useState<string | null>(null);
+  const [executionNotice, setExecutionNotice] = useState<string | null>(null);
   const [lookupId, setLookupId] = useState('');
   const [lookup, setLookup] = useState<CustomerEnrolment[] | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
@@ -973,7 +990,7 @@ export const InstitutionEnrolmentsTab: React.FC<{ institution: InstitutionSummar
     'Enrolments could not be loaded.',
   );
 
-  const submit = async (mode: 'request' | 'execute') => {
+  const submitRequest = async () => {
     if (busy) return;
     setError(null);
     setNotice(null);
@@ -992,41 +1009,99 @@ export const InstitutionEnrolmentsTab: React.FC<{ institution: InstitutionSummar
       setError('A status reason of at least 10 characters is required.');
       return;
     }
-    if (mode === 'execute' && !form.approvalId.trim()) {
-      setError('An approval id is required to execute.');
+    setBusy(true);
+    try {
+      const receipt = await InstitutionAdminApi.requestEnrolment(institution.id, payload);
+      setNotice(
+        `Enrolment request recorded (approval ${receipt.approvalId}). Approval by an independent checker is still required before execution.`,
+      );
+      // The preparer is not the executor, but the approval id is theirs to hand over.
+      setExecution((current) => ({ ...current, approvalId: receipt.approvalId }));
+    } catch (caught) {
+      setError(describeError(caught, 'The enrolment change was refused.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /**
+   * Load the approved request the checker is about to execute. The server binds the approval to
+   * the exact payload through a fingerprint, so the checker replays the requester's payload; the
+   * approval carries everything except the three KYC reuse references.
+   */
+  const loadApprovedRequest = async () => {
+    if (executionBusy) return;
+    const approvalId = execution.approvalId.trim();
+    if (!approvalId) {
+      setExecutionError('An approval id is required to load the approved request.');
+      return;
+    }
+    setExecutionBusy(true);
+    setExecutionError(null);
+    setExecutionNotice(null);
+    try {
+      const approval = await Arena4OperationsApi.approval(approvalId);
+      const prefill = enrolmentExecutionPrefill(approval, approvalId);
+      setExecution(prefill.draft);
+      setExecutionNotice(
+        prefill.notes.length > 0
+          ? `Approved request loaded. ${prefill.notes.join(' ')}`
+          : 'Approved request loaded.',
+      );
+    } catch (caught) {
+      setExecutionError(describeError(caught, 'The approved request could not be loaded.'));
+    } finally {
+      setExecutionBusy(false);
+    }
+  };
+
+  const submitExecution = async () => {
+    if (executionBusy) return;
+    setExecutionError(null);
+    setExecutionNotice(null);
+    let payload;
+    try {
+      payload = enrolmentPayload(execution);
+    } catch (caught) {
+      setExecutionError(
+        caught instanceof Error ? caught.message : 'The enrolment form is incomplete.',
+      );
+      return;
+    }
+    if (!payload.customerId || !payload.reference) {
+      setExecutionError('Customer id and enrolment reference are required.');
+      return;
+    }
+    if (payload.statusReason.length < 10) {
+      setExecutionError('A status reason of at least 10 characters is required.');
+      return;
+    }
+    if (!execution.approvalId.trim()) {
+      setExecutionError('An approval id is required to execute.');
       return;
     }
     if (
-      mode === 'execute' &&
       !window.confirm(
         `Execute the approved enrolment change for customer ${shortId(payload.customerId)} at ${institution.reference}?`,
       )
     ) {
       return;
     }
-    setBusy(true);
+    setExecutionBusy(true);
     try {
-      if (mode === 'request') {
-        const receipt = await InstitutionAdminApi.requestEnrolment(institution.id, payload);
-        setNotice(
-          `Enrolment request recorded (approval ${receipt.approvalId}). Approval by an independent checker is still required before execution.`,
-        );
-        setForm((current) => ({ ...current, approvalId: receipt.approvalId }));
-      } else {
-        await InstitutionAdminApi.executeEnrolment(institution.id, {
-          ...payload,
-          approvalId: form.approvalId.trim(),
-        });
-        setNotice(
-          'Enrolment change executed. Enrolment is a relationship record; it does not by itself make the customer financially eligible.',
-        );
-        setForm({ ...EMPTY_ENROLMENT });
-        enrolments.reload();
-      }
+      await InstitutionAdminApi.executeEnrolment(institution.id, {
+        ...payload,
+        approvalId: execution.approvalId.trim(),
+      });
+      setExecutionNotice(
+        'Enrolment change executed. Enrolment is a relationship record; it does not by itself make the customer financially eligible.',
+      );
+      setExecution({ ...EMPTY_ENROLMENT_EXECUTION });
+      enrolments.reload();
     } catch (caught) {
-      setError(describeError(caught, 'The enrolment change was refused.'));
+      setExecutionError(describeError(caught, 'The enrolment change was refused.'));
     } finally {
-      setBusy(false);
+      setExecutionBusy(false);
     }
   };
 
@@ -1123,20 +1198,21 @@ export const InstitutionEnrolmentsTab: React.FC<{ institution: InstitutionSummar
         )}
       </section>
 
-      {canPrepare ? (
+      {canRequest ? (
         <section className="mn-inst__panel" aria-labelledby="mn-inst-enrolment-form">
           <h2 id="mn-inst-enrolment-form" className="mn-inst__panel-title">
-            Request or execute an enrolment change
+            Request an enrolment change
           </h2>
           <p className="mn-inst__panel-note">
-            One form covers both steps: request first, then paste the approval id issued by the
-            request and execute as the separate executing principal.
+            The preparer step. A request only records a governed approval; it never enrols a
+            customer. An independent checker with <code>institution.enrolment.approve</code> then
+            approves and executes it from the execution panel below.
           </p>
           <form
             className="mn-inst__grid"
             onSubmit={(event) => {
               event.preventDefault();
-              void submit('request');
+              void submitRequest();
             }}
           >
             <Field label="Customer id" htmlFor="inst-enrol-customer">
@@ -1250,29 +1326,191 @@ export const InstitutionEnrolmentsTab: React.FC<{ institution: InstitutionSummar
               </Button>
             </div>
           </form>
-
-          {canExecute ? (
-            <div className="mn-inst__execute-row">
-              <Field label="Approval id" htmlFor="inst-enrol-approval">
-                <input
-                  id="inst-enrol-approval"
-                  className="mn-input mn-inst__mono"
-                  value={form.approvalId}
-                  onChange={(event) => setForm({ ...form, approvalId: event.target.value })}
-                />
-              </Field>
-              <Button variant="danger" disabled={busy} onClick={() => void submit('execute')}>
-                Execute approved enrolment change
-              </Button>
-            </div>
-          ) : (
-            <p className="mn-inst__hint">
-              Executing requires <code>institution.enrolment.approve</code> plus an approval issued
-              to this exact payload.
-            </p>
-          )}
         </section>
       ) : null}
+
+      {canExecute ? (
+        <section className="mn-inst__panel" aria-labelledby="mn-inst-enrolment-execution">
+          <h2 id="mn-inst-enrolment-execution" className="mn-inst__panel-title">
+            Execute an approved enrolment change
+          </h2>
+          <p className="mn-inst__panel-note">
+            The independent checker step, and it is offered on the strength of{' '}
+            <code>institution.enrolment.approve</code> alone: the preparer's permissions are not
+            needed to reach it. The approval must already exist and must have been issued for
+            exactly the payload below — the server replays it against the approval fingerprint and
+            refuses anything else.
+          </p>
+          <div className="mn-inst__execute-row">
+            <Field label="Approval id" htmlFor="inst-enrol-approval">
+              <input
+                id="inst-enrol-approval"
+                className="mn-input mn-inst__mono"
+                value={execution.approvalId}
+                onChange={(event) =>
+                  setExecution({ ...execution, approvalId: event.target.value })
+                }
+              />
+            </Field>
+            <Button
+              variant="quiet"
+              disabled={executionBusy}
+              onClick={() => void loadApprovedRequest()}
+            >
+              {executionBusy ? 'Loading…' : 'Load approved request'}
+            </Button>
+          </div>
+          {executionNotice ? (
+            <Alert tone="info" title="Approved request">
+              {executionNotice}
+            </Alert>
+          ) : null}
+          {executionError ? (
+            <Alert tone="danger" title="Enrolment execution refused">
+              {executionError}
+            </Alert>
+          ) : null}
+          <div className="mn-inst__grid">
+            <Field label="Customer id" htmlFor="inst-enrol-exec-customer">
+              <input
+                id="inst-enrol-exec-customer"
+                className="mn-input mn-inst__mono"
+                value={execution.customerId}
+                onChange={(event) =>
+                  setExecution({ ...execution, customerId: event.target.value })
+                }
+              />
+            </Field>
+            <Field
+              label="Enrolment reference"
+              htmlFor="inst-enrol-exec-reference"
+              hint="3–80 characters, exactly as requested."
+            >
+              <input
+                id="inst-enrol-exec-reference"
+                className="mn-input"
+                value={execution.reference}
+                maxLength={80}
+                onChange={(event) =>
+                  setExecution({ ...execution, reference: event.target.value })
+                }
+              />
+            </Field>
+            <Field label="Target status" htmlFor="inst-enrol-exec-status">
+              <select
+                id="inst-enrol-exec-status"
+                className="mn-input"
+                value={execution.targetStatus}
+                onChange={(event) =>
+                  setExecution({
+                    ...execution,
+                    targetStatus: event.target.value as EnrolmentStatus | '',
+                  })
+                }
+              >
+                <option value="">Choose the approved status</option>
+                {ENROLMENT_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field
+              label="Financial eligibility (optional)"
+              htmlFor="inst-enrol-exec-eligibility"
+              hint="Recorded as a separate gate. ACTIVE enrolment alone is not eligibility."
+            >
+              <select
+                id="inst-enrol-exec-eligibility"
+                className="mn-input"
+                value={execution.financialEligibility}
+                onChange={(event) =>
+                  setExecution({
+                    ...execution,
+                    financialEligibility: event.target.value as '' | FinancialEligibility,
+                  })
+                }
+              >
+                <option value="">Leave unchanged</option>
+                {ELIGIBILITIES.map((value) => (
+                  <option key={value} value={value}>
+                    {value.replace(/_/g, ' ')}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field
+              label="Status reason"
+              htmlFor="inst-enrol-exec-reason"
+              hint="At least 10 characters, exactly as requested."
+            >
+              <textarea
+                id="inst-enrol-exec-reason"
+                className="mn-input"
+                rows={3}
+                maxLength={500}
+                value={execution.statusReason}
+                onChange={(event) =>
+                  setExecution({ ...execution, statusReason: event.target.value })
+                }
+              />
+            </Field>
+            <Field label="KYC reuse evidence (optional)" htmlFor="inst-enrol-exec-kyc-evidence">
+              <input
+                id="inst-enrol-exec-kyc-evidence"
+                className="mn-input"
+                value={execution.kycEvidenceReference}
+                maxLength={160}
+                onChange={(event) =>
+                  setExecution({ ...execution, kycEvidenceReference: event.target.value })
+                }
+              />
+            </Field>
+            <Field label="KYC reuse consent (optional)" htmlFor="inst-enrol-exec-kyc-consent">
+              <input
+                id="inst-enrol-exec-kyc-consent"
+                className="mn-input"
+                value={execution.kycConsentReference}
+                maxLength={160}
+                onChange={(event) =>
+                  setExecution({ ...execution, kycConsentReference: event.target.value })
+                }
+              />
+            </Field>
+            <Field
+              label="KYC reuse policy (optional)"
+              htmlFor="inst-enrol-exec-kyc-policy"
+              hint="All three KYC-reuse references are required together, or none."
+            >
+              <input
+                id="inst-enrol-exec-kyc-policy"
+                className="mn-input"
+                value={execution.kycPolicyReference}
+                maxLength={160}
+                onChange={(event) =>
+                  setExecution({ ...execution, kycPolicyReference: event.target.value })
+                }
+              />
+            </Field>
+          </div>
+          <div className="mn-inst__form-actions">
+            <Button
+              variant="danger"
+              disabled={executionBusy}
+              onClick={() => void submitExecution()}
+            >
+              {executionBusy ? 'Working…' : 'Execute approved enrolment change'}
+            </Button>
+          </div>
+        </section>
+      ) : (
+        <p className="mn-inst__hint">
+          Requesting requires <code>institution.enrolment.prepare</code>; executing an approved
+          change requires <code>institution.enrolment.approve</code> plus an approval issued to
+          this exact payload.
+        </p>
+      )}
 
       {canCrossRead ? (
         <section className="mn-inst__panel" aria-labelledby="mn-inst-enrolment-lookup">
