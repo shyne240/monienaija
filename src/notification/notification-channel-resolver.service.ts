@@ -7,6 +7,8 @@ import { isSecurityCriticalNotificationEvent } from './notification-security.con
 export interface ResolvedDestination {
   channel: 'SMS' | 'PUSH' | 'EMAIL';
   destination: string | null;
+  /** Identifies the exact verified customer contact selected for a preview without exposing it. */
+  contactMethodId?: string;
   reason?: string;
 }
 
@@ -96,8 +98,8 @@ export class NotificationChannelResolverService {
       const preferenceReason = await preference(recipientId);
       if (preferenceReason) return missing(preferenceReason);
       const type = channel === 'SMS' ? 'PHONE' : 'EMAIL';
-      const contacts = await query<{ normalized_value: string | null }>(
-        `SELECT normalized_value FROM customer_contact_methods
+      const contacts = await query<{ id: string; normalized_value: string | null }>(
+        `SELECT id, normalized_value FROM customer_contact_methods
           WHERE customer_id=$1 AND type=$2 AND deleted_at IS NULL AND verified_at IS NOT NULL
           ORDER BY is_primary DESC, verified_at DESC, created_at ASC LIMIT 1`,
         [recipientId, type],
@@ -119,9 +121,9 @@ export class NotificationChannelResolverService {
           [phone],
         );
         if (agents.length) return missing('CUSTOMER_PHONE_AMBIGUOUS');
-        return { channel, destination: phone };
+        return { channel, destination: phone, contactMethodId: contacts[0]!.id };
       }
-      return { channel, destination };
+      return { channel, destination, contactMethodId: contacts[0]!.id };
     }
 
     // The existing C2C contract explicitly permits an unregistered beneficiary phone. It is

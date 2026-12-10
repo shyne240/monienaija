@@ -2564,6 +2564,52 @@ export class RoutePolicyRegistry {
       };
     }
 
+    // Arena 21 — one-to-one Customer 360 notifications. Function gates are explicit here and
+    // repeated by the controller through AuthorizationService.requireFunction(); the controller
+    // also resolves InstitutionWorkforceScopeService on every history, preview, and confirmation
+    // request. No internal-route catch-all or notification.test_send grant can authorize a send.
+    const customerNotificationHistoryPath =
+      /^\/api\/v1\/internal\/customers\/[^/]+\/notifications$/;
+    const customerNotificationPreviewPath =
+      /^\/api\/v1\/internal\/customers\/[^/]+\/notifications\/previews$/;
+    const customerNotificationConfirmPath =
+      /^\/api\/v1\/internal\/customers\/[^/]+\/notifications\/previews\/[^/]+\/confirm$/;
+    if (
+      (lookedUpMethod === 'GET' && customerNotificationHistoryPath.test(path)) ||
+      (lookedUpMethod === 'POST' && customerNotificationPreviewPath.test(path)) ||
+      (lookedUpMethod === 'POST' && customerNotificationConfirmPath.test(path))
+    ) {
+      const isHistory = lookedUpMethod === 'GET';
+      const functionCode = isHistory
+        ? 'notification.view_deliveries'
+        : 'notification.customer_send';
+      const resourceType = isHistory
+        ? 'customer-notification-history'
+        : lookedUpMethod === 'POST' && customerNotificationPreviewPath.test(path)
+          ? 'customer-notification-preview'
+          : 'customer-notification-send';
+      return {
+        public: false,
+        authenticationMode: 'WORKFORCE_SESSION',
+        auditDeniedWorkforceFunction: true,
+        resourceType,
+        resourceId: input.params?.previewId ?? input.params?.customerId,
+        customerId: input.params?.customerId,
+        policy: {
+          resourceType,
+          action: `${method}:${path}`,
+          allowedPrincipalTypes: ['OPERATOR', 'PRIVILEGED'],
+          requiredFunctions: [functionCode],
+          // SELF is the workforce route sentinel: it does not require customer-owned identity
+          // for OPERATOR/PRIVILEGED, while NONE would reject every resource carrying customerId.
+          // The controller enforces the live institution assignment on every request.
+          customerAccess: 'SELF',
+          agentAccess: 'NONE',
+          aggregatorAccess: 'NONE',
+        },
+      };
+    }
+
     if (path.startsWith('/api/v1/internal/')) {
       return {
         public: false,
