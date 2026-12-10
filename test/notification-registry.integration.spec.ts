@@ -19,6 +19,7 @@ import {
   FINANCIAL_NOTIFICATION_EVENT_TYPES,
   NOTIFICATION_ADDITIONAL_DEFAULTS_V2,
 } from '../src/notification/notification-defaults-v2';
+import { NOTIFICATION_STAFF_MESSAGE_DEFAULT } from '../src/notification/notification-defaults-v3';
 import { NOTIFICATION_EVENT_CATALOGUE } from '../src/notification/notification-event-map';
 import { NotificationDispatcherService } from '../src/notification/notification-dispatcher.service';
 import { TestNotificationProvider } from '../src/notification/notification-provider.interface';
@@ -183,15 +184,45 @@ describe('notification template/configuration foundation — real PostgreSQL and
       await db.query(`SELECT (SELECT count(*)::int FROM notification_templates) AS templates,
       (SELECT count(*)::int FROM notification_event_configurations) AS configurations`);
     const ordinary = NOTIFICATION_DEFAULTS_V1.length + NOTIFICATION_ADDITIONAL_DEFAULTS_V2.length;
+    // The 0103 seed adds the staff-message EVENT control; migration 01301 adds its SMS row
+    // and template only. Neither the full migration chain nor this reset path seeds EMAIL.
+    const staffMessageConfigurationRows = 2;
+    const staffMessageTemplateRows = 1;
     expect(counts[0]).toEqual({
-      templates: ordinary * 2,
-      configurations: ordinary * 3 + NOTIFICATION_SECURITY_DEFAULTS_V1.length * 2,
+      templates: ordinary * 2 + staffMessageTemplateRows,
+      configurations:
+        ordinary * 3 + NOTIFICATION_SECURITY_DEFAULTS_V1.length * 2 + staffMessageConfigurationRows,
     });
     const noAuth = await request(app.getHttpServer()).get(`${base}/events`);
     expect(noAuth.status).toBe(401);
     const operations = await provision(['OPERATIONS']);
     const reader = await request(app.getHttpServer()).get(`${base}/events`).set(auth(operations));
     expect(reader.status).toBe(200);
+    const staffMessage = reader.body.items.find(
+      (i: any) => i.eventType === NOTIFICATION_STAFF_MESSAGE_DEFAULT.eventType,
+    );
+    expect(staffMessage).toMatchObject({
+      eventEnabled: true,
+      eventLocked: false,
+      channels: {
+        SMS: {
+          enabled: true,
+          locked: false,
+          configurationVersion: 1,
+          activeTemplateVersion: 1,
+        },
+      },
+    });
+    expect(staffMessage.channels).not.toHaveProperty('EMAIL');
+    const staffConfigurations = await db.query(
+      `SELECT channel, is_enabled FROM notification_event_configurations
+        WHERE event_type=$1 ORDER BY channel`,
+      [NOTIFICATION_STAFF_MESSAGE_DEFAULT.eventType],
+    );
+    expect(staffConfigurations).toEqual([
+      { channel: 'EVENT', is_enabled: true },
+      { channel: 'SMS', is_enabled: true },
+    ]);
     const security = reader.body.items.find((i: any) => i.eventType === 'agent.desk.customer_otp');
     expect(security).toMatchObject({
       editable: false,
