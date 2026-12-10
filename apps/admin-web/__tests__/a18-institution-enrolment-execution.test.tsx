@@ -1,17 +1,22 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { ApiClient } from '../src/services/api-client';
 import { useAuthStore } from '../src/store/auth-store';
 import type { InstitutionSummary } from '../src/services/institution-admin-api';
+import { ApprovalEvaluationInbox } from '../src/components/ApprovalEvaluationInbox';
 import { InstitutionEnrolmentsTab } from '../src/screens/authenticated/InstitutionRelationshipTabs';
+import { InstitutionWorkspaceScreen } from '../src/screens/authenticated/InstitutionWorkspaceScreen';
 import {
+  approvedEnrolmentBlocker,
+  approvedEnrolmentChange,
+  approvedEnrolmentHandoff,
   enrolmentConsoleEntitlements,
-  enrolmentExecutionPrefill,
 } from '../src/screens/authenticated/institution-enrolment-console';
 
 /**
- * ARENA 18 — regression cover for the customer-institution enrolment execution gap.
+ * ARENA 18 — regression cover for the customer-institution enrolment execution gap, and for the
+ * follow-up that removed the copy-and-paste of the internal approval id.
  *
  * The defect: the enrolment execution control was rendered inside the prepare-scoped panel, so an
  * approving checker — who holds `institution.enrolment.approve` and not
@@ -19,9 +24,15 @@ import {
  * while the requester could not execute their own request either. The governed change was
  * therefore impossible to complete through the console.
  *
- * These tests pin the console's own contract only: which principal is offered which control, and
- * that the execution payload the checker submits is the approved payload. The server remains the
- * authority on authorization, institution scope and separation of duties; nothing here asserts
+ * The follow-up: even once the checker had a surface, the approval id had to be copied out of one
+ * screen and pasted into another. That is how a change gets executed against the wrong approval,
+ * or against one that was never approved. The id is now carried internally — the approvals inbox
+ * derives it from the selected approval and hands it to the owning workflow — and the console
+ * shows the approved change frozen instead of offering editable fields.
+ *
+ * These tests pin the console's own contract only: which principal is offered which control, what
+ * the hand-off carries, and that the execution payload is the approved payload. The server remains
+ * the authority on authorization, institution scope and separation of duties; nothing here asserts
  * that the server would accept the call.
  */
 
@@ -86,7 +97,7 @@ const ENROLMENT_APPROVAL = {
     },
   },
   requestedAt: '2026-12-09T10:00:00.000Z',
-  expiresAt: '2026-12-10T10:00:00.000Z',
+  expiresAt: '2999-12-10T10:00:00.000Z',
   approvedAt: '2026-12-09T10:05:00.000Z',
   rejectedAt: null,
   cancelledAt: null,
@@ -161,62 +172,172 @@ describe('ARENA 18 — enrolment entitlements', () => {
     expect(readOnly.canRequest).toBe(false);
     expect(readOnly.canExecute).toBe(false);
   });
+});
 
-  test('the approved payload is derived from the approval, and KYC reuse is called out', () => {
-    const prefill = enrolmentExecutionPrefill(ENROLMENT_APPROVAL as never, APPROVAL_ID);
-    expect(prefill.draft.customerId).toBe(CUSTOMER_ID);
-    expect(prefill.draft.reference).toBe('ENR-ARENA18-1');
-    expect(prefill.draft.targetStatus).toBe('ACTIVE');
-    expect(prefill.draft.financialEligibility).toBe('PENDING_KYC');
-    expect(prefill.draft.statusReason).toContain('institution agreement');
-    expect(prefill.kycReuseRequired).toBe(false);
-    expect(prefill.notes.join(' ')).not.toMatch(/does not govern/i);
-
-    const kycReuse = enrolmentExecutionPrefill(
-      {
-        ...ENROLMENT_APPROVAL,
-        policy: {
-          requestDetails: {
-            ...ENROLMENT_APPROVAL.policy.requestDetails,
-            kycReuseAuthorized: true,
-          },
-        },
-      } as never,
-      APPROVAL_ID,
-    );
-    expect(kycReuse.kycReuseRequired).toBe(true);
-    expect(kycReuse.notes.join(' ')).toMatch(/KYC reuse references/i);
+describe('ARENA 18 follow-up — the internal approval id is carried, never typed', () => {
+  test('an approved enrolment change yields a hand-off carrying the approval and institution', () => {
+    expect(approvedEnrolmentHandoff(ENROLMENT_APPROVAL as never)).toEqual({
+      approvalId: APPROVAL_ID,
+      institutionId: INSTITUTION_ID,
+    });
   });
 
-  test('an approval for another governed action is reported as such', () => {
-    const prefill = enrolmentExecutionPrefill(
-      { ...ENROLMENT_APPROVAL, actionType: 'WALLET_INSTITUTION_ATTRIBUTION' } as never,
-      APPROVAL_ID,
+  test('nothing else yields a hand-off', () => {
+    // Another governed action.
+    expect(
+      approvedEnrolmentHandoff({
+        ...ENROLMENT_APPROVAL,
+        actionType: 'WALLET_INSTITUTION_ATTRIBUTION',
+      } as never),
+    ).toBeNull();
+    // Still awaiting a decision.
+    expect(
+      approvedEnrolmentHandoff({ ...ENROLMENT_APPROVAL, status: 'REQUESTED' } as never),
+    ).toBeNull();
+    // Already applied.
+    expect(
+      approvedEnrolmentHandoff({ ...ENROLMENT_APPROVAL, status: 'CONSUMED' } as never),
+    ).toBeNull();
+    // No institution to open, so no destination.
+    expect(
+      approvedEnrolmentHandoff({
+        ...ENROLMENT_APPROVAL,
+        policy: {
+          requestDetails: { ...ENROLMENT_APPROVAL.policy.requestDetails, institutionId: '' },
+        },
+      } as never),
+    ).toBeNull();
+    expect(approvedEnrolmentHandoff(null)).toBeNull();
+  });
+
+  test('the approved change is read from the approval itself', () => {
+    const change = approvedEnrolmentChange(ENROLMENT_APPROVAL as never);
+    expect(change).toMatchObject({
+      approvalId: APPROVAL_ID,
+      institutionId: INSTITUTION_ID,
+      customerId: CUSTOMER_ID,
+      reference: 'ENR-ARENA18-1',
+      targetStatus: 'ACTIVE',
+      financialEligibility: 'PENDING_KYC',
+      kycReuseAuthorized: false,
+    });
+    expect(change?.statusReason).toContain('institution agreement');
+  });
+
+  test('the server rules that block an execution are restated, not guessed', () => {
+    const now = new Date('2026-12-09T12:00:00.000Z');
+    expect(approvedEnrolmentBlocker(ENROLMENT_APPROVAL as never, now)).toBeNull();
+    expect(
+      approvedEnrolmentBlocker({ ...ENROLMENT_APPROVAL, status: 'CONSUMED' } as never, now),
+    ).toMatch(/already been applied/i);
+    expect(
+      approvedEnrolmentBlocker({ ...ENROLMENT_APPROVAL, status: 'REQUESTED' } as never, now),
+    ).toMatch(/until an independent checker approves/i);
+    expect(
+      approvedEnrolmentBlocker(
+        { ...ENROLMENT_APPROVAL, approvedBy: ENROLMENT_APPROVAL.requesterPrincipalId } as never,
+        now,
+      ),
+    ).toMatch(/approved their own request/i);
+    expect(
+      approvedEnrolmentBlocker(
+        { ...ENROLMENT_APPROVAL, expiresAt: '2026-12-09T11:00:00.000Z' } as never,
+        now,
+      ),
+    ).toMatch(/expired/i);
+  });
+});
+
+describe('ARENA 18 follow-up — the approvals inbox hands the approved change over', () => {
+  const inboxPage = (items: unknown[]) => ({ items, total: items.length });
+
+  test('an approved enrolment change opens its owning workflow with the ids carried', async () => {
+    (ApiClient.get as jest.Mock).mockResolvedValue(
+      inboxPage([
+        {
+          ...ENROLMENT_APPROVAL,
+          resourceType: 'CUSTOMER',
+          resourceId: CUSTOMER_ID,
+        },
+      ]),
     );
-    expect(prefill.notes.join(' ')).toMatch(/does not govern a customer institution enrolment/i);
+    const onOpenApprovedEnrolment = jest.fn();
+
+    render(
+      <ApprovalEvaluationInbox
+        canDecide
+        pollIntervalMs={0}
+        onSelect={() => {}}
+        onOpenApprovedEnrolment={onOpenApprovedEnrolment}
+      />,
+    );
+
+    // An approved change sits in the "approved, not applied" group.
+    fireEvent.click(await screen.findByRole('button', { name: /approved — not applied/i }));
+
+    const button = await screen.findByRole('button', { name: /open approved enrolment/i });
+    fireEvent.click(button);
+
+    expect(onOpenApprovedEnrolment).toHaveBeenCalledWith({
+      approvalId: APPROVAL_ID,
+      institutionId: INSTITUTION_ID,
+    });
+    // The inbox shows where the hand-off lands.
+    expect(screen.getByText(INSTITUTION_ID)).toBeTruthy();
+  });
+
+  test('a request that is still awaiting a decision has nothing to open', async () => {
+    (ApiClient.get as jest.Mock).mockResolvedValue(
+      inboxPage([{ ...ENROLMENT_APPROVAL, status: 'REQUESTED', approvedBy: null }]),
+    );
+
+    render(
+      <ApprovalEvaluationInbox
+        canDecide
+        pollIntervalMs={0}
+        onSelect={() => {}}
+        onOpenApprovedEnrolment={() => {}}
+      />,
+    );
+
+    await screen.findByTestId(`approval-row-${APPROVAL_ID}`);
+    expect(screen.queryByRole('button', { name: /open approved enrolment/i })).toBeNull();
+  });
+
+  test('a session without the hand-off is offered the evaluation only', async () => {
+    (ApiClient.get as jest.Mock).mockResolvedValue(inboxPage([ENROLMENT_APPROVAL]));
+
+    render(<ApprovalEvaluationInbox canDecide pollIntervalMs={0} onSelect={() => {}} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /approved — not applied/i }));
+    await screen.findByTestId(`approval-row-${APPROVAL_ID}`);
+    expect(screen.queryByRole('button', { name: /open approved enrolment/i })).toBeNull();
   });
 });
 
 describe('ARENA 18 — enrolment console surfaces', () => {
-  test('the checker sees the execution control and no request form', async () => {
+  test('the checker sees the execution panel and no request form', async () => {
     setPrincipal({ scopes: CHECKER_SCOPES });
     render(<InstitutionEnrolmentsTab institution={INSTITUTION} />);
 
     expect(
-      await screen.findByRole('button', { name: /execute approved enrolment change/i }),
+      await screen.findByRole('heading', { name: /apply an approved enrolment change/i }),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: /request enrolment change/i })).toBeNull();
-    expect(
-      screen.getByRole('heading', { name: /execute an approved enrolment change/i }),
-    ).toBeTruthy();
+    // Without a hand-off there is nothing to execute, and nothing to type.
+    expect(screen.queryByRole('button', { name: /execute approved enrolment change/i })).toBeNull();
+    expect(screen.queryByLabelText(/approval id/i)).toBeNull();
+    expect(screen.getByText(/no approved change open/i)).toBeTruthy();
   });
 
-  test('the preparer sees the request form and no execution control', async () => {
+  test('the preparer sees the request form and no execution panel', async () => {
     setPrincipal({ scopes: PREPARER_SCOPES, roles: ['AGENT_NETWORK_MANAGER'] });
     render(<InstitutionEnrolmentsTab institution={INSTITUTION} />);
 
     expect(await screen.findByRole('button', { name: /request enrolment change/i })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /execute approved enrolment change/i })).toBeNull();
+    expect(
+      screen.queryByRole('heading', { name: /apply an approved enrolment change/i }),
+    ).toBeNull();
   });
 
   test('a principal with neither function is told what each step requires', async () => {
@@ -229,23 +350,60 @@ describe('ARENA 18 — enrolment console surfaces', () => {
     expect(screen.queryByRole('button', { name: /execute approved enrolment change/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /request enrolment change/i })).toBeNull();
   });
+});
 
-  test('the checker loads the approved request and executes exactly that payload', async () => {
+describe('ARENA 18 follow-up — the console applies the frozen approved change', () => {
+  test('the handed-over approval is re-read and shown frozen, not as editable fields', async () => {
     setPrincipal({ scopes: CHECKER_SCOPES });
-    render(<InstitutionEnrolmentsTab institution={INSTITUTION} />);
-
-    const approvalField = await screen.findByLabelText(/approval id/i);
-    fireEvent.change(approvalField, { target: { value: APPROVAL_ID } });
-    fireEvent.click(screen.getByRole('button', { name: /load approved request/i }));
+    render(
+      <InstitutionEnrolmentsTab
+        institution={INSTITUTION}
+        approvedEnrolmentApprovalId={APPROVAL_ID}
+      />,
+    );
 
     await waitFor(() =>
       expect(ApiClient.get).toHaveBeenCalledWith(`/internal/a2/workforce/approvals/${APPROVAL_ID}`),
     );
-    await waitFor(() =>
-      expect((screen.getByLabelText(/customer id/i) as HTMLInputElement).value).toBe(CUSTOMER_ID),
+
+    const panel = await screen.findByTestId('approved-enrolment-change');
+    expect(within(panel).getByTestId('approved-enrolment-approval-id').textContent).toBe(
+      APPROVAL_ID,
+    );
+    expect(within(panel).getByTestId('approved-enrolment-customer').textContent).toBe(CUSTOMER_ID);
+    expect(within(panel).getByTestId('approved-enrolment-reference').textContent).toBe(
+      'ENR-ARENA18-1',
+    );
+    expect(within(panel).getByTestId('approved-enrolment-status').textContent).toBe('ACTIVE');
+    expect(within(panel).getByTestId('approved-enrolment-eligibility').textContent).toBe(
+      'PENDING KYC',
+    );
+    expect(within(panel).getByTestId('approved-enrolment-reason').textContent).toContain(
+      'institution agreement',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /execute approved enrolment change/i }));
+    // The approved fields are not editable anywhere: no input carries them.
+    expect(screen.queryByLabelText(/customer id/i)).toBeNull();
+    expect(screen.queryByLabelText(/enrolment reference/i)).toBeNull();
+    expect(screen.queryByLabelText(/target status/i)).toBeNull();
+    expect(screen.queryByLabelText(/financial eligibility/i)).toBeNull();
+    expect(screen.queryByLabelText(/status reason/i)).toBeNull();
+    expect(screen.queryByLabelText(/approval id/i)).toBeNull();
+  });
+
+  test('the execution submits the approved payload under the carried approval id', async () => {
+    setPrincipal({ scopes: CHECKER_SCOPES });
+    render(
+      <InstitutionEnrolmentsTab
+        institution={INSTITUTION}
+        approvedEnrolmentApprovalId={APPROVAL_ID}
+      />,
+    );
+
+    const execute = await screen.findByRole('button', {
+      name: /execute approved enrolment change/i,
+    });
+    fireEvent.click(execute);
 
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith(
@@ -260,5 +418,127 @@ describe('ARENA 18 — enrolment console surfaces', () => {
         }),
       ),
     );
+  });
+
+  test('an approval that is not visible to the session is reported and never executed', async () => {
+    setPrincipal({ scopes: CHECKER_SCOPES });
+    (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+      if (path === `/internal/institutions/${INSTITUTION_ID}/enrolments`)
+        return Promise.resolve([]);
+      return Promise.reject({ status: 404, message: 'Approval not found' });
+    });
+
+    render(
+      <InstitutionEnrolmentsTab
+        institution={INSTITUTION}
+        approvedEnrolmentApprovalId={APPROVAL_ID}
+      />,
+    );
+
+    expect(await screen.findByText(/approved change unavailable/i)).toBeTruthy();
+    expect(screen.queryByTestId('approved-enrolment-change')).toBeNull();
+    expect(screen.queryByRole('button', { name: /execute approved enrolment change/i })).toBeNull();
+    expect(ApiClient.post).not.toHaveBeenCalled();
+  });
+
+  test('an approval that was already consumed is shown but cannot be executed again', async () => {
+    setPrincipal({ scopes: CHECKER_SCOPES });
+    (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+      if (path === `/internal/institutions/${INSTITUTION_ID}/enrolments`)
+        return Promise.resolve([]);
+      return Promise.resolve({ ...ENROLMENT_APPROVAL, status: 'CONSUMED' });
+    });
+
+    render(
+      <InstitutionEnrolmentsTab
+        institution={INSTITUTION}
+        approvedEnrolmentApprovalId={APPROVAL_ID}
+      />,
+    );
+
+    expect(await screen.findByText(/already been applied/i)).toBeTruthy();
+    const execute = screen.getByRole('button', { name: /execute approved enrolment change/i });
+    expect((execute as HTMLButtonElement).disabled).toBe(true);
+    expect(ApiClient.post).not.toHaveBeenCalled();
+  });
+
+  test('a KYC reuse is declared by the approval and its references are called out', async () => {
+    setPrincipal({ scopes: CHECKER_SCOPES });
+    (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+      if (path === `/internal/institutions/${INSTITUTION_ID}/enrolments`)
+        return Promise.resolve([]);
+      return Promise.resolve({
+        ...ENROLMENT_APPROVAL,
+        policy: {
+          requestDetails: {
+            ...ENROLMENT_APPROVAL.policy.requestDetails,
+            kycReuseAuthorized: true,
+          },
+        },
+      });
+    });
+
+    render(
+      <InstitutionEnrolmentsTab
+        institution={INSTITUTION}
+        approvedEnrolmentApprovalId={APPROVAL_ID}
+      />,
+    );
+
+    const panel = await screen.findByTestId('approved-enrolment-change');
+    expect(within(panel).getByTestId('approved-enrolment-kyc-reuse').textContent).toMatch(
+      /declared by the approved change/i,
+    );
+    expect(screen.getByText(/not approval metadata/i)).toBeTruthy();
+    expect(screen.getByLabelText(/kyc reuse evidence/i)).toBeTruthy();
+  });
+});
+
+describe('ARENA 18 follow-up — the hand-off lands on the enrolment surface', () => {
+  test('the institution workspace opens the enrolments tab with the approved change', async () => {
+    setPrincipal({ scopes: CHECKER_SCOPES });
+    (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+      if (path === `/internal/institutions/${INSTITUTION_ID}`) return Promise.resolve(INSTITUTION);
+      if (path === `/internal/institutions/${INSTITUTION_ID}/enrolments`)
+        return Promise.resolve([]);
+      if (path === `/internal/a2/workforce/approvals/${APPROVAL_ID}`)
+        return Promise.resolve(ENROLMENT_APPROVAL);
+      return Promise.resolve([]);
+    });
+
+    render(
+      <InstitutionWorkspaceScreen
+        institutionId={INSTITUTION_ID}
+        enrolmentApprovalId={APPROVAL_ID}
+        onBackToDirectory={jest.fn()}
+      />,
+    );
+
+    const panel = await screen.findByTestId('approved-enrolment-change');
+    expect(within(panel).getByTestId('approved-enrolment-approval-id').textContent).toBe(
+      APPROVAL_ID,
+    );
+    // The workspace opened the enrolments tab rather than the overview.
+    expect(screen.getByRole('tab', { name: /enrolments/i }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+  });
+
+  test('without a hand-off the workspace keeps its default tab and offers nothing to execute', async () => {
+    setPrincipal({ scopes: CHECKER_SCOPES });
+    (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+      if (path === `/internal/institutions/${INSTITUTION_ID}`) return Promise.resolve(INSTITUTION);
+      return Promise.resolve([]);
+    });
+
+    render(
+      <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
+    );
+
+    await screen.findByRole('tab', { name: /enrolments/i });
+    expect(screen.getByRole('tab', { name: /overview/i }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect(screen.queryByRole('button', { name: /execute approved enrolment change/i })).toBeNull();
   });
 });

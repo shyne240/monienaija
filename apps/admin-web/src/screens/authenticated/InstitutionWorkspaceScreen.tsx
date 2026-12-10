@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 import {
   Alert,
@@ -74,16 +74,29 @@ const TABS: Array<{ key: TabKey; label: string }> = [
 
 interface InstitutionWorkspaceScreenProps {
   institutionId?: string;
+  /**
+   * ARENA 18 follow-up — the internal approval id of an approved enrolment change handed over from
+   * the approvals inbox. The workspace opens the enrolments tab and the console re-reads the
+   * approval from the server; the id itself authorises nothing.
+   */
+  enrolmentApprovalId?: string;
   onBackToDirectory: () => void;
 }
 
 export const InstitutionWorkspaceScreen: React.FC<InstitutionWorkspaceScreenProps> = ({
   institutionId,
+  enrolmentApprovalId,
   onBackToDirectory,
 }) => {
   const { principal } = useAuthStore();
   const scopes = principal?.scopes ?? [];
   const [tab, setTab] = useState<TabKey>('overview');
+
+  // A hand-off opens the enrolments tab directly: the operator asked to apply an approved
+  // enrolment change, so they must land on the surface that shows it.
+  useEffect(() => {
+    if (enrolmentApprovalId) setTab('enrolments');
+  }, [enrolmentApprovalId]);
 
   const detail = useConsoleData<InstitutionSummary | null>(
     () =>
@@ -211,7 +224,12 @@ export const InstitutionWorkspaceScreen: React.FC<InstitutionWorkspaceScreenProp
         ) : null}
         {tab === 'agents' ? <InstitutionAgentsTab institution={institution} /> : null}
         {tab === 'workforce' ? <InstitutionWorkforceTab institution={institution} /> : null}
-        {tab === 'enrolments' ? <InstitutionEnrolmentsTab institution={institution} /> : null}
+        {tab === 'enrolments' ? (
+          <InstitutionEnrolmentsTab
+            institution={institution}
+            approvedEnrolmentApprovalId={enrolmentApprovalId}
+          />
+        ) : null}
         {tab === 'accounts' ? <InstitutionAccountsTab institution={institution} /> : null}
         {tab === 'kycLimits' ? (
           <InstitutionKycLimitPolicyTab institution={institution} scopes={scopes} />

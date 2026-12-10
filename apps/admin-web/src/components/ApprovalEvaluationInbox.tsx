@@ -3,6 +3,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { feeRef, feeActionLabel } from './FeeTerms';
 import { Arena4OperationsApi, describeHttpError } from '../services/arena4-operations-api';
 import {
+  approvedEnrolmentHandoff,
+  type ApprovedEnrolmentHandoff,
+} from '../screens/authenticated/institution-enrolment-console';
+import {
   ApprovalRecord,
   describeAffectedRecords,
   describeDecisionHistory,
@@ -88,6 +92,16 @@ export interface ApprovalEvaluationInboxProps {
    */
   pollIntervalMs?: number;
   onSelect: (record: ApprovalRecord) => void;
+  /**
+   * ARENA 18 follow-up — opens an APPROVED customer-institution enrolment change in the workflow
+   * that applies it.
+   *
+   * The approval id is internal. It is derived from the approval the operator selected and
+   * carried to the destination, so the operator never copies or types it. The callback is only
+   * supplied by a session that holds the approving function; without it the row offers the
+   * evaluation only.
+   */
+  onOpenApprovedEnrolment?: (handoff: ApprovedEnrolmentHandoff) => void;
 }
 
 export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = ({
@@ -97,6 +111,7 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
   refreshToken = 0,
   pollIntervalMs = APPROVAL_INBOX_POLL_INTERVAL_MS,
   onSelect,
+  onOpenApprovedEnrolment,
 }) => {
   const [records, setRecords] = useState<ApprovalRecord[]>([]);
   const [total, setTotal] = useState(0);
@@ -239,7 +254,8 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
         Requests your session is authorized to see. Each entry shows the proposed change, the
         records it affects, the authority a decision requires, what has already happened, and
         whether the change has been applied. Approved is not applied: the owning workflow performs
-        the execution.
+        the execution. An approved customer-institution enrolment change opens its owning workflow
+        directly — the approval id is carried for you.
       </p>
 
       <div style={styles.toolbar} role="group" aria-label="Approval status filter">
@@ -288,6 +304,11 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
             const expanded = expandedId === record.id;
             const authority = describeRequiredAuthority(record);
             const selected = selectedId === record.id;
+            // ARENA 18 follow-up — an approved enrolment change has a workflow that applies it.
+            // The hand-off carries the internal approval id; the operator never types it.
+            const enrolmentHandoff = onOpenApprovedEnrolment
+              ? approvedEnrolmentHandoff(record)
+              : null;
             // Fee creation already has a scoped terms, decision and application-result reader.
             // Both Approvals lists should open that same review, not a raw payload or another executor.
             if (record.actionType === 'FEE_RULE_CREATE')
@@ -366,6 +387,14 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
                         : 'No application recorded'}
                     </dd>
                   </div>
+                  {enrolmentHandoff ? (
+                    <div>
+                      <dt style={styles.dt}>Institution</dt>
+                      <dd style={styles.dd}>
+                        <code>{enrolmentHandoff.institutionId}</code>
+                      </dd>
+                    </div>
+                  ) : null}
                 </dl>
 
                 <div style={styles.cardActions}>
@@ -389,6 +418,16 @@ export const ApprovalEvaluationInbox: React.FC<ApprovalEvaluationInboxProps> = (
                         ? 'Decision blocked'
                         : 'No decision possible'}
                   </button>
+                  {enrolmentHandoff ? (
+                    <button
+                      type="button"
+                      style={styles.primaryButton}
+                      data-testid={`approval-open-enrolment-${record.id}`}
+                      onClick={() => onOpenApprovedEnrolment?.(enrolmentHandoff)}
+                    >
+                      Open approved enrolment
+                    </button>
+                  ) : null}
                 </div>
                 {!evaluation.canDecide && evaluation.blockedReason ? (
                   <p style={styles.muted}>{evaluation.blockedReason}</p>

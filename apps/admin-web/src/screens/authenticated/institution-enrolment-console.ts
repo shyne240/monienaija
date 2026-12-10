@@ -17,6 +17,11 @@ import { INSTITUTION_FUNCTIONS, hasAnyScope } from './institution-console-suppor
  *
  * Presentation only. The backend remains the only authority on who may request, approve or
  * execute, on institution scope and on separation of duties.
+ *
+ * The follow-up closed the last gap in that surface: the approval id is an internal identifier,
+ * and requiring a staff member to copy it out of one screen and paste it into another is how a
+ * change gets executed against the wrong approval. The hand-off below carries the id between
+ * screens instead, and the frozen change it resolves to is what the console executes.
  */
 
 export const ENROLMENT_CHANGE_ACTION = 'CUSTOMER_INSTITUTION_ENROLMENT_CHANGE';
@@ -47,39 +52,6 @@ export function enrolmentConsoleEntitlements(
   };
 }
 
-/** The payload the server replays verbatim when the checker executes the approved change. */
-export interface EnrolmentExecutionDraft {
-  approvalId: string;
-  customerId: string;
-  reference: string;
-  targetStatus: EnrolmentStatus | '';
-  financialEligibility: FinancialEligibility | '';
-  statusReason: string;
-  kycEvidenceReference: string;
-  kycConsentReference: string;
-  kycPolicyReference: string;
-}
-
-export const EMPTY_ENROLMENT_EXECUTION: EnrolmentExecutionDraft = {
-  approvalId: '',
-  customerId: '',
-  reference: '',
-  targetStatus: '',
-  financialEligibility: '',
-  statusReason: '',
-  kycEvidenceReference: '',
-  kycConsentReference: '',
-  kycPolicyReference: '',
-};
-
-export interface EnrolmentExecutionPrefill {
-  draft: EnrolmentExecutionDraft;
-  /** True when the approval reused KYC evidence, whose references are not stored on the approval. */
-  kycReuseRequired: boolean;
-  /** Plain statements about what the approval did and did not carry. */
-  notes: string[];
-}
-
 const ENROLMENT_STATUSES: readonly string[] = ['PENDING', 'ACTIVE', 'SUSPENDED', 'CLOSED'];
 const ELIGIBILITIES: readonly string[] = ['PENDING_KYC', 'ELIGIBLE', 'RESTRICTED'];
 
@@ -88,66 +60,123 @@ function asString(value: unknown): string {
 }
 
 /**
- * Derive the execution form from the approval the checker is about to execute.
+ * ARENA 18 follow-up — the hand-off that carries an approved enrolment change from the approvals
+ * inbox into the owning workflow.
  *
- * The server binds an approval to the exact payload through a fingerprint, so the checker must
- * replay the requester's payload. The approval carries the identifiers and the status reason; the
- * three KYC reuse references are deliberately not stored on the approval (they are evidence
- * references, not approval metadata), so a request that reused KYC evidence must have them
- * re-entered by the checker.
+ * WHY A HAND-OFF EXISTS
+ *   The approval id is an internal identifier. It is produced by the request, recorded on a row the
+ *   operator never sees, and it is the only thing that binds an execution to an approved payload.
+ *   Making a staff member copy it out of one screen and paste it into another is how a change gets
+ *   executed against the wrong approval, or against an approval that was never approved at all.
+ *
+ *   So the id is carried internally: the inbox derives it from the approval the operator selected,
+ *   the navigation context carries it to the institution workspace, and the enrolment console
+ *   re-reads the approval from the server before offering to execute anything. The operator never
+ *   types it, and the destination never trusts the carried id for anything except the re-read.
+ *
+ * The institution id travels with it because the institution workspace is contextual: the server
+ * enforces the exact institution scope on both the approval read and the execution.
  */
-export function enrolmentExecutionPrefill(
-  approval: ApprovalRecord | null | undefined,
-  approvalId = '',
-): EnrolmentExecutionPrefill {
-  const details = (approval?.policy?.requestDetails ?? {}) as Record<string, unknown>;
-  const customerId = asString(details.customerId);
-  const reference = asString(details.reference);
+export interface ApprovedEnrolmentHandoff {
+  /** The internal approval id. Carried between screens; never typed by the operator. */
+  approvalId: string;
+  /** The institution the approved change belongs to. */
+  institutionId: string;
+}
+
+/**
+ * The approved change exactly as the approval records it.
+ *
+ * Every field here is frozen server-side: it was recorded when the maker requested the change and
+ * it is what the server replays the execution against. It is presented read-only.
+ */
+export interface ApprovedEnrolmentChange {
+  approvalId: string;
+  institutionId: string;
+  customerId: string;
+  reference: string;
+  targetStatus: EnrolmentStatus | '';
+  financialEligibility: FinancialEligibility | '';
+  statusReason: string;
+  /** True when the approved change declared a reuse of existing KYC evidence. */
+  kycReuseAuthorized: boolean;
+}
+
+const requestDetailsOf = (record: ApprovalRecord | null | undefined): Record<string, unknown> =>
+  (record?.policy?.requestDetails ?? {}) as Record<string, unknown>;
+
+/**
+ * Derive the hand-off for an approval, or `null` when the approval is not an approved enrolment
+ * change.
+ *
+ * Only an APPROVED enrolment change has a hand-off: a request still awaiting a decision has
+ * nothing to execute, and a change that was already consumed has already been applied.
+ */
+export function approvedEnrolmentHandoff(
+  record: ApprovalRecord | null | undefined,
+): ApprovedEnrolmentHandoff | null {
+  if (!record) return null;
+  if (record.actionType !== ENROLMENT_CHANGE_ACTION) return null;
+  if (record.status !== 'APPROVED') return null;
+  const institutionId = asString(requestDetailsOf(record).institutionId);
+  const approvalId = asString(record.id);
+  if (!institutionId || !approvalId) return null;
+  return { approvalId, institutionId };
+}
+
+/**
+ * The frozen approved change, or `null` when the approval does not carry a complete one.
+ *
+ * The approval is the authority on what was approved: the identifiers, the target state and the
+ * reason are all recorded on it, and the server binds the execution to exactly these values.
+ */
+export function approvedEnrolmentChange(
+  record: ApprovalRecord | null | undefined,
+): ApprovedEnrolmentChange | null {
+  if (!record) return null;
+  const details = requestDetailsOf(record);
   const rawStatus = asString(details.targetStatus);
   const rawEligibility = asString(details.financialEligibility);
-  const statusReason = asString(approval?.reason);
-  const kycReuseRequired = details.kycReuseAuthorized === true;
-  const notes: string[] = [];
-
-  if (!approval) {
-    notes.push('No approval was loaded.');
-  } else {
-    if (approval.actionType !== ENROLMENT_CHANGE_ACTION) {
-      notes.push('This approval does not govern a customer institution enrolment.');
-    }
-    if (approval.status !== 'APPROVED') {
-      notes.push(
-        `This approval is ${approval.status}; the server refuses execution until an independent checker approves it.`,
-      );
-    }
-    if (approval.requesterPrincipalId && approval.approvedBy === approval.requesterPrincipalId) {
-      notes.push('The requester approved their own request; the server refuses that execution.');
-    }
-    if (!customerId) {
-      notes.push('The approval did not carry a customer id; enter it manually.');
-    }
-  }
-  if (kycReuseRequired) {
-    notes.push(
-      'The approval reused KYC evidence. The three KYC reuse references are deliberately not stored on the approval, so re-enter them exactly as the requester submitted them.',
-    );
-  }
-
   return {
-    draft: {
-      approvalId: approvalId || approval?.id || '',
-      customerId,
-      reference,
-      targetStatus: ENROLMENT_STATUSES.includes(rawStatus) ? (rawStatus as EnrolmentStatus) : '',
-      financialEligibility: ELIGIBILITIES.includes(rawEligibility)
-        ? (rawEligibility as FinancialEligibility)
-        : '',
-      statusReason,
-      kycEvidenceReference: '',
-      kycConsentReference: '',
-      kycPolicyReference: '',
-    },
-    kycReuseRequired,
-    notes,
+    approvalId: asString(record.id),
+    institutionId: asString(details.institutionId),
+    customerId: asString(details.customerId),
+    reference: asString(details.reference),
+    targetStatus: ENROLMENT_STATUSES.includes(rawStatus) ? (rawStatus as EnrolmentStatus) : '',
+    financialEligibility: ELIGIBILITIES.includes(rawEligibility)
+      ? (rawEligibility as FinancialEligibility)
+      : '',
+    statusReason: asString(record.reason),
+    kycReuseAuthorized: details.kycReuseAuthorized === true,
   };
+}
+
+/**
+ * Why an approved enrolment change cannot be executed right now, or `null` when it can.
+ *
+ * The server is the authority on all of this; these are the conditions it enforces, restated so
+ * the console can explain itself instead of offering an action that will be refused.
+ */
+export function approvedEnrolmentBlocker(
+  record: ApprovalRecord | null | undefined,
+  now: Date = new Date(),
+): string | null {
+  if (!record) return 'The approved change could not be read.';
+  if (record.actionType !== ENROLMENT_CHANGE_ACTION) {
+    return 'This approval does not govern a customer institution enrolment.';
+  }
+  if (record.status === 'CONSUMED') {
+    return 'This approved change has already been applied.';
+  }
+  if (record.status !== 'APPROVED') {
+    return `This approval is ${record.status}; the server refuses execution until an independent checker approves it.`;
+  }
+  if (record.requesterPrincipalId && record.approvedBy === record.requesterPrincipalId) {
+    return 'The requester approved their own request; the server refuses that execution.';
+  }
+  const expiry = Date.parse(record.expiresAt);
+  if (Number.isFinite(expiry) && expiry - now.getTime() <= 0) {
+    return 'This approval has expired; the server refuses to consume it.';
+  }
+  return null;
 }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import { Alert, Button, Field, ScrollRegion, StatusBadge } from '../../design-system/primitives';
 import { useAuthStore } from '../../store/auth-store';
@@ -32,11 +32,12 @@ import {
   shortId,
 } from './institution-console-support';
 import {
-  EMPTY_ENROLMENT_EXECUTION,
+  approvedEnrolmentBlocker,
+  approvedEnrolmentChange,
   enrolmentConsoleEntitlements,
-  enrolmentExecutionPrefill,
-  type EnrolmentExecutionDraft,
+  type ApprovedEnrolmentChange,
 } from './institution-enrolment-console';
+import type { ApprovalRecord } from '../../utils/approval-evaluation';
 import { useConsoleData } from './institution-console-hooks';
 
 /**
@@ -958,9 +959,60 @@ function enrolmentPayload(form: EnrolmentPayloadFields) {
   };
 }
 
-export const InstitutionEnrolmentsTab: React.FC<{ institution: InstitutionSummary }> = ({
-  institution,
-}) => {
+/**
+ * ARENA 18 follow-up — the approved enrolment change the console is holding.
+ *
+ * `status` describes the authoritative read, not the operator's intent: the approval is re-read
+ * from the server before anything is offered, and the change it carries is presented frozen.
+ */
+interface ApprovedEnrolmentState {
+  status: 'idle' | 'loading' | 'ready' | 'error';
+  record: ApprovalRecord | null;
+  change: ApprovedEnrolmentChange | null;
+  error: string | null;
+  /** Why this approved change cannot be executed, restated from the server's own rules. */
+  blocker: string | null;
+}
+
+const IDLE_APPROVED_ENROLMENT: ApprovedEnrolmentState = {
+  status: 'idle',
+  record: null,
+  change: null,
+  error: null,
+  blocker: null,
+};
+
+/**
+ * The three KYC reuse references, which the approval deliberately does not carry.
+ *
+ * They are evidence pointers rather than approval metadata, so they are the ONE part of the
+ * payload that cannot be frozen from the approval record. They are only offered when the approved
+ * change declares a KYC reuse, and they are labelled as such.
+ */
+interface KycReuseReferences {
+  evidenceReference: string;
+  consentReference: string;
+  policyReference: string;
+}
+
+const EMPTY_KYC_REUSE: KycReuseReferences = {
+  evidenceReference: '',
+  consentReference: '',
+  policyReference: '',
+};
+
+export const InstitutionEnrolmentsTab: React.FC<{
+  institution: InstitutionSummary;
+  /**
+   * ARENA 18 follow-up — the internal approval id of an approved enrolment change, handed over
+   * from the approvals inbox.
+   *
+   * The id is never typed and never pasted: it arrives through the navigation context and is
+   * used only to re-read the approval from the server. Whatever that read returns is the frozen
+   * change that is executed.
+   */
+  approvedEnrolmentApprovalId?: string;
+}> = ({ institution, approvedEnrolmentApprovalId }) => {
   const { principal } = useAuthStore();
   const scopes = principal?.scopes ?? [];
   // ARENA 18 — the execution half is reachable on the approving function alone. The checker does
@@ -974,9 +1026,8 @@ export const InstitutionEnrolmentsTab: React.FC<{ institution: InstitutionSummar
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [execution, setExecution] = useState<EnrolmentExecutionDraft>({
-    ...EMPTY_ENROLMENT_EXECUTION,
-  });
+  const [approved, setApproved] = useState<ApprovedEnrolmentState>(IDLE_APPROVED_ENROLMENT);
+  const [kycReferences, setKycReferences] = useState<KycReuseReferences>({ ...EMPTY_KYC_REUSE });
   const [executionBusy, setExecutionBusy] = useState(false);
   const [executionError, setExecutionError] = useState<string | null>(null);
   const [executionNotice, setExecutionNotice] = useState<string | null>(null);
@@ -1013,10 +1064,8 @@ export const InstitutionEnrolmentsTab: React.FC<{ institution: InstitutionSummar
     try {
       const receipt = await InstitutionAdminApi.requestEnrolment(institution.id, payload);
       setNotice(
-        `Enrolment request recorded (approval ${receipt.approvalId}). Approval by an independent checker is still required before execution.`,
+        `Enrolment request recorded (approval ${receipt.approvalId}). Approval by an independent checker is still required before execution. The approval now appears in the approvals inbox, where an independent checker opens it from there — the id is never copied by hand.`,
       );
-      // The preparer is not the executor, but the approval id is theirs to hand over.
-      setExecution((current) => ({ ...current, approvalId: receipt.approvalId }));
     } catch (caught) {
       setError(describeError(caught, 'The enrolment change was refused.'));
     } finally {
@@ -1025,64 +1074,100 @@ export const InstitutionEnrolmentsTab: React.FC<{ institution: InstitutionSummar
   };
 
   /**
-   * Load the approved request the checker is about to execute. The server binds the approval to
-   * the exact payload through a fingerprint, so the checker replays the requester's payload; the
-   * approval carries everything except the three KYC reuse references.
+   * Re-read the approved change the hand-off points at.
+   *
+   * The carried id is a pointer, never a payload. What is executed is whatever this read returns,
+   * which is why the read is authoritative, scoped by the server, and repeated whenever the hand-off
+   * changes: a stale approval, an approval that was already consumed, or an approval that was
+   * rejected after the hand-off was created must never be executed from a cached screen.
    */
-  const loadApprovedRequest = async () => {
-    if (executionBusy) return;
-    const approvalId = execution.approvalId.trim();
-    if (!approvalId) {
-      setExecutionError('An approval id is required to load the approved request.');
-      return;
+  useEffect(() => {
+    if (!approvedEnrolmentApprovalId || !canExecute) {
+      setApproved(IDLE_APPROVED_ENROLMENT);
+      setKycReferences({ ...EMPTY_KYC_REUSE });
+      return undefined;
     }
-    setExecutionBusy(true);
-    setExecutionError(null);
-    setExecutionNotice(null);
-    try {
-      const approval = await Arena4OperationsApi.approval(approvalId);
-      const prefill = enrolmentExecutionPrefill(approval, approvalId);
-      setExecution(prefill.draft);
-      setExecutionNotice(
-        prefill.notes.length > 0
-          ? `Approved request loaded. ${prefill.notes.join(' ')}`
-          : 'Approved request loaded.',
-      );
-    } catch (caught) {
-      setExecutionError(describeError(caught, 'The approved request could not be loaded.'));
-    } finally {
-      setExecutionBusy(false);
-    }
-  };
+    let cancelled = false;
+    setApproved({ ...IDLE_APPROVED_ENROLMENT, status: 'loading' });
+    void Arena4OperationsApi.approval(approvedEnrolmentApprovalId)
+      .then((record) => {
+        if (cancelled) return;
+        setApproved({
+          status: 'ready',
+          record,
+          change: approvedEnrolmentChange(record),
+          error: null,
+          blocker: approvedEnrolmentBlocker(record),
+        });
+      })
+      .catch((caught) => {
+        if (cancelled) return;
+        setApproved({
+          status: 'error',
+          record: null,
+          change: null,
+          error: describeError(
+            caught,
+            'The approved enrolment change could not be read from the server.',
+          ),
+          blocker: null,
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [approvedEnrolmentApprovalId, canExecute]);
 
+  /**
+   * Execute the frozen approved change.
+   *
+   * Nothing here is editable: the payload is the approval's own record of what was approved, and
+   * the server replays it against the approval fingerprint. The only inputs are the three KYC
+   * reuse references, which the approval does not carry, and only when the approved change
+   * declares a KYC reuse.
+   */
   const submitExecution = async () => {
     if (executionBusy) return;
     setExecutionError(null);
     setExecutionNotice(null);
-    let payload;
-    try {
-      payload = enrolmentPayload(execution);
-    } catch (caught) {
-      setExecutionError(
-        caught instanceof Error ? caught.message : 'The enrolment form is incomplete.',
-      );
+    const change = approved.change;
+    if (!change) {
+      setExecutionError('There is no approved enrolment change to execute.');
       return;
     }
-    if (!payload.customerId || !payload.reference) {
-      setExecutionError('Customer id and enrolment reference are required.');
+    if (approved.blocker) {
+      setExecutionError(approved.blocker);
       return;
     }
-    if (payload.statusReason.length < 10) {
+    if (!change.customerId || !change.reference) {
+      setExecutionError('The approved change did not carry a customer id and reference.');
+      return;
+    }
+    if (change.statusReason.length < 10) {
       setExecutionError('A status reason of at least 10 characters is required.');
       return;
     }
-    if (!execution.approvalId.trim()) {
-      setExecutionError('An approval id is required to execute.');
+    if (change.institutionId && change.institutionId !== institution.id) {
+      setExecutionError(
+        'This approved change belongs to a different institution than the one open here.',
+      );
+      return;
+    }
+    const kycFields = [
+      kycReferences.evidenceReference.trim(),
+      kycReferences.consentReference.trim(),
+      kycReferences.policyReference.trim(),
+    ];
+    const kycFilled = kycFields.filter(Boolean).length;
+    if (change.kycReuseAuthorized && kycFilled !== 3) {
+      setExecutionError(
+        'This approved change reused KYC evidence. All three references are required together, exactly as the requester submitted them.',
+      );
       return;
     }
     if (
       !window.confirm(
-        `Execute the approved enrolment change for customer ${shortId(payload.customerId)} at ${institution.reference}?`,
+        `Execute the approved enrolment change for customer ${shortId(change.customerId)} at ${institution.reference}?`,
       )
     ) {
       return;
@@ -1090,13 +1175,26 @@ export const InstitutionEnrolmentsTab: React.FC<{ institution: InstitutionSummar
     setExecutionBusy(true);
     try {
       await InstitutionAdminApi.executeEnrolment(institution.id, {
-        ...payload,
-        approvalId: execution.approvalId.trim(),
+        customerId: change.customerId,
+        reference: change.reference,
+        targetStatus: change.targetStatus as EnrolmentStatus,
+        financialEligibility: change.financialEligibility || undefined,
+        statusReason: change.statusReason,
+        kycReuse:
+          change.kycReuseAuthorized && kycFilled === 3
+            ? {
+                evidenceReference: kycFields[0],
+                consentReference: kycFields[1],
+                policyReference: kycFields[2],
+              }
+            : undefined,
+        approvalId: change.approvalId,
       });
       setExecutionNotice(
         'Enrolment change executed. Enrolment is a relationship record; it does not by itself make the customer financially eligible.',
       );
-      setExecution({ ...EMPTY_ENROLMENT_EXECUTION });
+      setApproved(IDLE_APPROVED_ENROLMENT);
+      setKycReferences({ ...EMPTY_KYC_REUSE });
       enrolments.reload();
     } catch (caught) {
       setExecutionError(describeError(caught, 'The enrolment change was refused.'));
@@ -1332,36 +1430,18 @@ export const InstitutionEnrolmentsTab: React.FC<{ institution: InstitutionSummar
       {canExecute ? (
         <section className="mn-inst__panel" aria-labelledby="mn-inst-enrolment-execution">
           <h2 id="mn-inst-enrolment-execution" className="mn-inst__panel-title">
-            Execute an approved enrolment change
+            Apply an approved enrolment change
           </h2>
           <p className="mn-inst__panel-note">
             The independent checker step, and it is offered on the strength of{' '}
             <code>institution.enrolment.approve</code> alone: the preparer's permissions are not
-            needed to reach it. The approval must already exist and must have been issued for
-            exactly the payload below — the server replays it against the approval fingerprint and
-            refuses anything else.
+            needed to reach it. An approved change is opened from the approvals inbox, which hands
+            the approval over to this console — the approval id is carried for you and is never
+            typed or pasted. The server replays the approved change against the approval fingerprint
+            and refuses anything else.
           </p>
-          <div className="mn-inst__execute-row">
-            <Field label="Approval id" htmlFor="inst-enrol-approval">
-              <input
-                id="inst-enrol-approval"
-                className="mn-input mn-inst__mono"
-                value={execution.approvalId}
-                onChange={(event) =>
-                  setExecution({ ...execution, approvalId: event.target.value })
-                }
-              />
-            </Field>
-            <Button
-              variant="quiet"
-              disabled={executionBusy}
-              onClick={() => void loadApprovedRequest()}
-            >
-              {executionBusy ? 'Loading…' : 'Load approved request'}
-            </Button>
-          </div>
           {executionNotice ? (
-            <Alert tone="info" title="Approved request">
+            <Alert tone="success" title="Enrolment change applied">
               {executionNotice}
             </Alert>
           ) : null}
@@ -1370,145 +1450,156 @@ export const InstitutionEnrolmentsTab: React.FC<{ institution: InstitutionSummar
               {executionError}
             </Alert>
           ) : null}
-          <div className="mn-inst__grid">
-            <Field label="Customer id" htmlFor="inst-enrol-exec-customer">
-              <input
-                id="inst-enrol-exec-customer"
-                className="mn-input mn-inst__mono"
-                value={execution.customerId}
-                onChange={(event) =>
-                  setExecution({ ...execution, customerId: event.target.value })
-                }
-              />
-            </Field>
-            <Field
-              label="Enrolment reference"
-              htmlFor="inst-enrol-exec-reference"
-              hint="3–80 characters, exactly as requested."
-            >
-              <input
-                id="inst-enrol-exec-reference"
-                className="mn-input"
-                value={execution.reference}
-                maxLength={80}
-                onChange={(event) =>
-                  setExecution({ ...execution, reference: event.target.value })
-                }
-              />
-            </Field>
-            <Field label="Target status" htmlFor="inst-enrol-exec-status">
-              <select
-                id="inst-enrol-exec-status"
-                className="mn-input"
-                value={execution.targetStatus}
-                onChange={(event) =>
-                  setExecution({
-                    ...execution,
-                    targetStatus: event.target.value as EnrolmentStatus | '',
-                  })
-                }
-              >
-                <option value="">Choose the approved status</option>
-                {ENROLMENT_STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {status}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field
-              label="Financial eligibility (optional)"
-              htmlFor="inst-enrol-exec-eligibility"
-              hint="Recorded as a separate gate. ACTIVE enrolment alone is not eligibility."
-            >
-              <select
-                id="inst-enrol-exec-eligibility"
-                className="mn-input"
-                value={execution.financialEligibility}
-                onChange={(event) =>
-                  setExecution({
-                    ...execution,
-                    financialEligibility: event.target.value as '' | FinancialEligibility,
-                  })
-                }
-              >
-                <option value="">Leave unchanged</option>
-                {ELIGIBILITIES.map((value) => (
-                  <option key={value} value={value}>
-                    {value.replace(/_/g, ' ')}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field
-              label="Status reason"
-              htmlFor="inst-enrol-exec-reason"
-              hint="At least 10 characters, exactly as requested."
-            >
-              <textarea
-                id="inst-enrol-exec-reason"
-                className="mn-input"
-                rows={3}
-                maxLength={500}
-                value={execution.statusReason}
-                onChange={(event) =>
-                  setExecution({ ...execution, statusReason: event.target.value })
-                }
-              />
-            </Field>
-            <Field label="KYC reuse evidence (optional)" htmlFor="inst-enrol-exec-kyc-evidence">
-              <input
-                id="inst-enrol-exec-kyc-evidence"
-                className="mn-input"
-                value={execution.kycEvidenceReference}
-                maxLength={160}
-                onChange={(event) =>
-                  setExecution({ ...execution, kycEvidenceReference: event.target.value })
-                }
-              />
-            </Field>
-            <Field label="KYC reuse consent (optional)" htmlFor="inst-enrol-exec-kyc-consent">
-              <input
-                id="inst-enrol-exec-kyc-consent"
-                className="mn-input"
-                value={execution.kycConsentReference}
-                maxLength={160}
-                onChange={(event) =>
-                  setExecution({ ...execution, kycConsentReference: event.target.value })
-                }
-              />
-            </Field>
-            <Field
-              label="KYC reuse policy (optional)"
-              htmlFor="inst-enrol-exec-kyc-policy"
-              hint="All three KYC-reuse references are required together, or none."
-            >
-              <input
-                id="inst-enrol-exec-kyc-policy"
-                className="mn-input"
-                value={execution.kycPolicyReference}
-                maxLength={160}
-                onChange={(event) =>
-                  setExecution({ ...execution, kycPolicyReference: event.target.value })
-                }
-              />
-            </Field>
-          </div>
-          <div className="mn-inst__form-actions">
-            <Button
-              variant="danger"
-              disabled={executionBusy}
-              onClick={() => void submitExecution()}
-            >
-              {executionBusy ? 'Working…' : 'Execute approved enrolment change'}
-            </Button>
-          </div>
+          {!approvedEnrolmentApprovalId ? (
+            <Alert tone="info" title="No approved change open">
+              Open an approved enrolment change from the approvals inbox (
+              <code>Approvals → Approval evaluation inbox → Open approved enrolment</code>). The
+              approval is re-read from the server here, and only the approved change itself is ever
+              executed.
+            </Alert>
+          ) : null}
+          {approved.status === 'loading' ? (
+            <p className="mn-inst__hint" role="status" data-testid="approved-enrolment-loading">
+              Reading the approved enrolment change from the server…
+            </p>
+          ) : null}
+          {approved.status === 'error' ? (
+            <Alert tone="danger" title="Approved change unavailable">
+              {approved.error}
+            </Alert>
+          ) : null}
+          {approved.status === 'ready' && approved.change ? (
+            <div data-testid="approved-enrolment-change">
+              <h3 className="mn-inst__subtitle">Approved change (frozen)</h3>
+              <p className="mn-inst__panel-note">
+                This is the approved change exactly as the approval records it, and it is read-only:
+                the server replays it against the approval fingerprint and refuses any difference.
+              </p>
+              <dl className="mn-inst__record">
+                <div>
+                  <dt>Approval</dt>
+                  <dd className="mn-inst__mono" data-testid="approved-enrolment-approval-id">
+                    {approved.change.approvalId}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Customer id</dt>
+                  <dd className="mn-inst__mono" data-testid="approved-enrolment-customer">
+                    {approved.change.customerId}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Enrolment reference</dt>
+                  <dd data-testid="approved-enrolment-reference">{approved.change.reference}</dd>
+                </div>
+                <div>
+                  <dt>Target status</dt>
+                  <dd data-testid="approved-enrolment-status">
+                    {approved.change.targetStatus || '—'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Financial eligibility</dt>
+                  <dd data-testid="approved-enrolment-eligibility">
+                    {approved.change.financialEligibility
+                      ? approved.change.financialEligibility.replace(/_/g, ' ')
+                      : 'Leave unchanged'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Status reason</dt>
+                  <dd data-testid="approved-enrolment-reason">{approved.change.statusReason}</dd>
+                </div>
+                <div>
+                  <dt>KYC reuse</dt>
+                  <dd data-testid="approved-enrolment-kyc-reuse">
+                    {approved.change.kycReuseAuthorized
+                      ? 'Declared by the approved change'
+                      : 'None'}
+                  </dd>
+                </div>
+              </dl>
+              {approved.change.kycReuseAuthorized ? (
+                <>
+                  <p className="mn-inst__panel-note">
+                    The approval records that this change reused KYC evidence, but the three
+                    evidence references are deliberately not approval metadata, so they are the one
+                    part of the payload that cannot be frozen here. Enter them exactly as the
+                    requester submitted them; the server refuses anything else.
+                  </p>
+                  <div className="mn-inst__grid">
+                    <Field label="KYC reuse evidence" htmlFor="inst-enrol-exec-kyc-evidence">
+                      <input
+                        id="inst-enrol-exec-kyc-evidence"
+                        className="mn-input"
+                        value={kycReferences.evidenceReference}
+                        maxLength={160}
+                        onChange={(event) =>
+                          setKycReferences({
+                            ...kycReferences,
+                            evidenceReference: event.target.value,
+                          })
+                        }
+                      />
+                    </Field>
+                    <Field label="KYC reuse consent" htmlFor="inst-enrol-exec-kyc-consent">
+                      <input
+                        id="inst-enrol-exec-kyc-consent"
+                        className="mn-input"
+                        value={kycReferences.consentReference}
+                        maxLength={160}
+                        onChange={(event) =>
+                          setKycReferences({
+                            ...kycReferences,
+                            consentReference: event.target.value,
+                          })
+                        }
+                      />
+                    </Field>
+                    <Field
+                      label="KYC reuse policy"
+                      htmlFor="inst-enrol-exec-kyc-policy"
+                      hint="All three KYC-reuse references are required together, or none."
+                    >
+                      <input
+                        id="inst-enrol-exec-kyc-policy"
+                        className="mn-input"
+                        value={kycReferences.policyReference}
+                        maxLength={160}
+                        onChange={(event) =>
+                          setKycReferences({
+                            ...kycReferences,
+                            policyReference: event.target.value,
+                          })
+                        }
+                      />
+                    </Field>
+                  </div>
+                </>
+              ) : null}
+              {approved.blocker ? (
+                <Alert tone="warning" title="Not executable yet">
+                  {approved.blocker}
+                </Alert>
+              ) : null}
+              <div className="mn-inst__form-actions">
+                <Button
+                  variant="danger"
+                  disabled={executionBusy || Boolean(approved.blocker)}
+                  data-testid="approved-enrolment-execute"
+                  onClick={() => void submitExecution()}
+                >
+                  {executionBusy ? 'Working…' : 'Execute approved enrolment change'}
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </section>
       ) : (
         <p className="mn-inst__hint">
           Requesting requires <code>institution.enrolment.prepare</code>; executing an approved
-          change requires <code>institution.enrolment.approve</code> plus an approval issued to
-          this exact payload.
+          change requires <code>institution.enrolment.approve</code> plus an approval issued to this
+          exact payload.
         </p>
       )}
 

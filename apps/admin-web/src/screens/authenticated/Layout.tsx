@@ -65,6 +65,14 @@ interface NavContext {
   /** Reconciliation deep links: open the evidence or settlement-reports tab. */
   reconciliationTab?: 'runs' | 'trial-balance' | 'finance' | 'evidence' | 'settlement-reports';
   institutionId?: string;
+  /**
+   * ARENA 18 follow-up — the internal approval id of an approved customer-institution enrolment
+   * change, carried from the approvals inbox into the institution workspace.
+   *
+   * It is a hand-off, not an authority: the destination re-reads the approval from the server and
+   * the server decides whether the change may be executed. The operator never types it.
+   */
+  enrolmentApprovalId?: string;
   // Audit workspace pre-filters (ARENA 6 drill-downs). Search criteria only; see
   // `AdminNavigationContext` — the audit read surface stays server-restricted.
   auditEntityId?: string;
@@ -959,6 +967,18 @@ export const Layout: React.FC = () => {
                 ? (journalId: string) => handleNav('ledgerExplorer', { journalId })
                 : undefined
             }
+            onOpenApprovedEnrolment={
+              // The workspace route is contextual (it needs an institution id), so the directory
+              // is what proves this session may open it. The navigation itself is re-checked by
+              // `handleNav` with the institution the hand-off carries.
+              isVisible('institutions')
+                ? (handoff) =>
+                    handleNav('institutionWorkspace', {
+                      institutionId: handoff.institutionId,
+                      enrolmentApprovalId: handoff.approvalId,
+                    })
+                : undefined
+            }
           />
         );
       case 'superAdminRecovery':
@@ -1031,6 +1051,7 @@ export const Layout: React.FC = () => {
         return (
           <InstitutionWorkspaceScreen
             institutionId={navContext.institutionId}
+            enrolmentApprovalId={navContext.enrolmentApprovalId}
             onBackToDirectory={() => handleNav('institutions')}
           />
         );
