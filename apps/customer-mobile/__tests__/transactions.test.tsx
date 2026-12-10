@@ -261,4 +261,163 @@ describe('Transactions Screen History Tests', () => {
     expect(params.relatedTransferId).toBeUndefined();
     expect(params.fundingRequestId).toBeUndefined();
   });
+
+  test('opens the exact transaction and passes its row preview to the receipt route', async () => {
+    (ApiClient.get as jest.Mock).mockResolvedValueOnce({
+      items: [
+        {
+          id: 'exact-transfer-42',
+          type: 'WALLET_TRANSFER',
+          narration: 'Rent split',
+          reference: 'EXACT-42',
+          amountMinor: '125000',
+          currency: 'NGN',
+          direction: 'SENT',
+          status: 'COMPLETED',
+          createdAt: '2026-01-15T10:00:00.000Z',
+        },
+      ],
+    });
+
+    const { findByLabelText } = render(<TransactionsScreen />);
+    fireEvent.press(await findByLabelText(/Rent split/));
+
+    expect(mockNavigate).toHaveBeenCalledWith('TransactionDetail', {
+      transactionId: 'exact-transfer-42',
+      preview: expect.objectContaining({
+        reference: 'EXACT-42',
+        status: 'COMPLETED',
+        amountMinor: 125000,
+      }),
+    });
+  });
+
+  test('debounces search and sends recipient/reference text plus an exact amount', async () => {
+    (ApiClient.get as jest.Mock).mockResolvedValueOnce({ items: [] }).mockResolvedValueOnce({
+      items: [
+        {
+          id: 'amount-match',
+          type: 'WALLET_TRANSFER',
+          narration: 'Sent to Amaka Obi',
+          reference: 'AMAKA-45',
+          amountMinor: '4500',
+          currency: 'NGN',
+          direction: 'SENT',
+          status: 'COMPLETED',
+          createdAt: '2026-01-15T10:00:00.000Z',
+        },
+      ],
+    });
+
+    const { getByTestId, findByText } = render(<TransactionsScreen />);
+    await waitFor(() =>
+      expect(ApiClient.get).toHaveBeenCalledWith('/customers/me/transactions?page=1&limit=15'),
+    );
+
+    fireEvent.changeText(getByTestId('transaction-search'), '45.00');
+
+    await waitFor(() =>
+      expect(ApiClient.get).toHaveBeenCalledWith(
+        '/customers/me/transactions?page=1&limit=15&amount=45.00',
+      ),
+    );
+    expect(await findByText('Sent to Amaka Obi')).toBeTruthy();
+  });
+
+  test('loads the next server page and resets to page one when filters change', async () => {
+    const first = {
+      id: 'page-one',
+      type: 'WALLET_TRANSFER',
+      narration: 'Page one transfer',
+      reference: 'PAGE-1',
+      amountMinor: '1000',
+      currency: 'NGN',
+      direction: 'SENT',
+      status: 'COMPLETED',
+      createdAt: '2026-01-15T10:00:00.000Z',
+    };
+    const second = {
+      ...first,
+      id: 'page-two',
+      narration: 'Page two transfer',
+      reference: 'PAGE-2',
+    };
+    (ApiClient.get as jest.Mock)
+      .mockResolvedValueOnce({
+        items: [first],
+        pagination: { page: 1, limit: 15, hasNextPage: true },
+      })
+      .mockResolvedValueOnce({
+        items: [second],
+        pagination: { page: 2, limit: 15, hasNextPage: false },
+      })
+      .mockResolvedValueOnce({
+        items: [first],
+        pagination: { page: 1, limit: 15, hasNextPage: false },
+      });
+
+    const { findByText, getByText, getByTestId } = render(<TransactionsScreen />);
+    expect(await findByText('Page one transfer')).toBeTruthy();
+    fireEvent.press(getByText('Load More Transactions'));
+
+    expect(await findByText('Page two transfer')).toBeTruthy();
+    expect(ApiClient.get).toHaveBeenCalledWith('/customers/me/transactions?page=2&limit=15');
+
+    fireEvent.changeText(getByTestId('transaction-search'), 'Page one');
+    await waitFor(() =>
+      expect(ApiClient.get).toHaveBeenCalledWith(
+        '/customers/me/transactions?page=1&limit=15&q=Page%20one',
+      ),
+    );
+    expect(await findByText('Page one transfer')).toBeTruthy();
+  });
+
+  test('applies date and status filters in the server query', async () => {
+    (ApiClient.get as jest.Mock).mockResolvedValue({ items: [] });
+    const { getByTestId } = render(<TransactionsScreen />);
+    await waitFor(() => expect(ApiClient.get).toHaveBeenCalled());
+
+    fireEvent.press(getByTestId('history-date-filter'));
+    fireEvent.changeText(getByTestId('history-from-date'), '2026-01-01');
+    fireEvent.changeText(getByTestId('history-to-date'), '2026-01-31');
+    fireEvent.press(getByTestId('history-status-filter'));
+    fireEvent.press(getByTestId('history-status-completed'));
+
+    await waitFor(() =>
+      expect(ApiClient.get).toHaveBeenCalledWith(
+        '/customers/me/transactions?page=1&limit=15&status=COMPLETED&from=2026-01-01&to=2026-01-31',
+      ),
+    );
+  });
+
+  test('offers a clear recovery action for an empty filtered result', async () => {
+    const item = {
+      id: 'recoverable-1',
+      type: 'WALLET_TRANSFER',
+      narration: 'Recoverable transfer',
+      reference: 'RECOVER-1',
+      amountMinor: '1000',
+      currency: 'NGN',
+      direction: 'SENT',
+      status: 'COMPLETED',
+      createdAt: '2026-01-15T10:00:00.000Z',
+    };
+    (ApiClient.get as jest.Mock)
+      .mockResolvedValueOnce({ items: [item] })
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValueOnce({ items: [item] });
+
+    const { getByTestId, findByText, queryByText } = render(<TransactionsScreen />);
+    expect(await findByText('Recoverable transfer')).toBeTruthy();
+
+    fireEvent.changeText(getByTestId('transaction-search'), 'no-such-record');
+    expect(await findByText('No matching transactions')).toBeTruthy();
+    fireEvent.press(getByTestId('history-empty-clear'));
+
+    await waitFor(() =>
+      expect(ApiClient.get).toHaveBeenCalledWith('/customers/me/transactions?page=1&limit=15'),
+    );
+    expect(await findByText('Recoverable transfer')).toBeTruthy();
+    expect(queryByText('No matching transactions')).toBeNull();
+  });
 });

@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import * as Clipboard from 'expo-clipboard';
 
 import { TransactionDetailScreen } from '../src/screens/authenticated/TransactionDetailScreen';
 import { ApiClient, ApiError } from '../src/services/api-client';
@@ -116,12 +117,35 @@ describe('TransactionDetailScreen — receipt backed by /customers/me/transactio
     };
     (ApiClient.get as jest.Mock).mockRejectedValue(new ApiError('Transfer not found', 404));
 
-    const { getByText, getAllByText } = render(<TransactionDetailScreen />);
+    const { getByText, getAllByText, getByLabelText, getByTestId } = render(
+      <TransactionDetailScreen />,
+    );
 
     await waitFor(() => expect(getByText('Receipt unavailable')).toBeTruthy());
     expect(getAllByText('Wallet funding').length).toBeGreaterThan(0);
     expect(getAllByText('FUND-1').length).toBeGreaterThan(0);
-    expect(getByText(/do not all expose a receipt here yet/)).toBeTruthy();
+    expect(getByText(/transaction history still shows the recorded status/)).toBeTruthy();
+    fireEvent.press(getByLabelText('Copy reference'));
+    fireEvent.press(getByTestId('open-transaction-receipt'));
+    expect(Clipboard.setStringAsync).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  test('opens the receipt for the same exact transaction id', async () => {
+    (ApiClient.get as jest.Mock).mockResolvedValue(detail());
+    const { getByTestId } = render(<TransactionDetailScreen />);
+
+    await waitFor(() => expect(getByTestId('open-transaction-receipt')).toBeTruthy());
+    fireEvent.press(getByTestId('open-transaction-receipt'));
+
+    expect(mockNavigate).toHaveBeenCalledWith('TransactionReceipt', {
+      transactionId: 'transfer-1',
+      preview: expect.objectContaining({
+        reference: 'MN-REF-0001',
+        status: 'COMPLETED',
+        amountMinor: '125000',
+      }),
+    });
   });
 
   test('prefills a support ticket from the receipt without fabricating an identifier', async () => {

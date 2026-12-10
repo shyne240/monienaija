@@ -22,6 +22,7 @@ import { SupportScreen } from '../screens/authenticated/SupportScreen';
 import { CreateSupportTicketScreen } from '../screens/authenticated/CreateSupportTicketScreen';
 import { SupportTicketDetailScreen } from '../screens/authenticated/SupportTicketDetailScreen';
 import { TransactionDetailScreen } from '../screens/authenticated/TransactionDetailScreen';
+import { TransactionReceiptScreen } from '../screens/authenticated/TransactionReceiptScreen';
 import { KycStatusScreen } from '../screens/authenticated/KycStatusScreen';
 import { AddMoneyScreen } from '../screens/authenticated/AddMoneyScreen';
 import { TransferStatusScreen } from '../screens/authenticated/TransferStatusScreen';
@@ -93,6 +94,11 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="TransactionDetail"
             component={TransactionDetailScreen}
+            options={{ title: 'Transaction details' }}
+          />
+          <Stack.Screen
+            name="TransactionReceipt"
+            component={TransactionReceiptScreen}
             options={{ title: 'Receipt' }}
           />
           <Stack.Screen

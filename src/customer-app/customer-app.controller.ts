@@ -1081,6 +1081,11 @@ export class CustomerAppController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('type') type?: string,
+    @Query('q') q?: string,
+    @Query('amount') amount?: string,
+    @Query('status') status?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
   ) {
     const principal = this.requireCustomerPrincipal(req);
     return this.transactionHistoryService.listUnified({
@@ -1088,6 +1093,11 @@ export class CustomerAppController {
       page,
       limit,
       type,
+      q,
+      amount,
+      status,
+      from,
+      to,
     });
   }
 
@@ -1228,7 +1238,21 @@ export class CustomerAppController {
     @Param('transferId') transferId: string,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.getTransferDetail(transferId, req);
+    const principal = this.requireCustomerPrincipal(req);
+    const item = await this.transactionHistoryService.getUnifiedItem(
+      principal.customerId!,
+      transferId,
+    );
+    if (!item) throw new NotFoundException('Transaction not found');
+    // Preserve the established Wallet→Wallet detail contract; other unified history
+    // types use the same safe projection that produced their history row.
+    if (item.type === 'WALLET_TRANSFER') {
+      return this.getTransferDetail(transferId, req);
+    }
+    return {
+      ...item,
+      transactionType: item.type,
+    };
   }
 
   // ──────────────────────────────────────────────

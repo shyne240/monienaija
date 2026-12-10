@@ -30,3 +30,8 @@ junit.xml
 
 data/private-poa/
 data/
+
+# Arena review downloads and generated evidence (not product source)
+google_drive/
+.arena-audit/
+review-evidence/

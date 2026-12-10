@@ -1,6 +1,6 @@
+import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   RefreshControl,
   SafeAreaView,
   ScrollView,
@@ -14,6 +14,8 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
 
 import { theme } from '../../theme';
+import { LoadingState } from '../../components/LoadingState';
+import { BrandWordmark } from '../../components/BrandWordmark';
 import { Button } from '../../components/Button';
 import { StatusBadge } from '../../components/StatusBadge';
 import { TransactionRow } from '../../components/TransactionRow';
@@ -33,7 +35,6 @@ import {
   HIDDEN_BALANCE,
   formatMinor,
   greetingFor,
-  initialsOf,
   kycPathwayCopy,
   KYC_LEVEL_LABELS,
   KYC_STATUS_LABELS,
@@ -191,16 +192,12 @@ export const HomeScreen: React.FC = () => {
   );
 
   if (isLoading && !dashboard) {
-    return (
-      <View style={styles.loading} accessibilityRole="progressbar">
-        <ActivityIndicator size="large" color={theme.colors.primary.main} />
-        <Text style={styles.loadingText}>Loading your MonieNaija account…</Text>
-      </View>
-    );
+    return <LoadingState message="Loading your MonieNaija account…" />;
   }
 
   return (
     <SafeAreaView style={styles.container}>
+      <StatusBar style="dark" />
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={
@@ -214,17 +211,18 @@ export const HomeScreen: React.FC = () => {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.headerRow}>
-          <View style={styles.identity}>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{initialsOf(displayName)}</Text>
-            </View>
-            <View style={styles.greetingBlock}>
-              <Text style={styles.greeting}>{greeting},</Text>
-              <Text style={styles.name} numberOfLines={1}>
-                {displayName}
-              </Text>
-            </View>
+          <View style={styles.brand}>
+            <BrandWordmark />
           </View>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Open Help and Support"
+            onPress={() => navigation.navigate('Support')}
+            style={[styles.profileButton, styles.helpButton]}
+            hitSlop={8}
+          >
+            <Text style={styles.profileButtonText}>Help</Text>
+          </TouchableOpacity>
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Open profile and security"
@@ -234,6 +232,13 @@ export const HomeScreen: React.FC = () => {
           >
             <Text style={styles.profileButtonText}>Profile</Text>
           </TouchableOpacity>
+        </View>
+
+        <View style={styles.greetingBlock}>
+          <Text style={styles.greeting}>{greeting},</Text>
+          <Text style={styles.name} numberOfLines={1}>
+            {displayName}
+          </Text>
         </View>
 
         {!!error && (
@@ -342,11 +347,11 @@ export const HomeScreen: React.FC = () => {
         <View style={styles.actionsRow}>
           <TouchableOpacity
             accessibilityRole="button"
-            style={styles.actionTile}
+            style={[styles.actionTile, styles.primaryAction]}
             onPress={() => navigation.navigate('SendMoney')}
           >
-            <Text style={styles.actionGlyph}>↑</Text>
-            <Text style={styles.actionLabel}>Send money</Text>
+            <Text style={[styles.actionGlyph, styles.primaryActionText]}>↑</Text>
+            <Text style={[styles.actionLabel, styles.primaryActionText]}>Send money</Text>
           </TouchableOpacity>
           <TouchableOpacity
             accessibilityRole="button"
@@ -356,6 +361,8 @@ export const HomeScreen: React.FC = () => {
             <Text style={styles.actionGlyph}>↓</Text>
             <Text style={styles.actionLabel}>Add money</Text>
           </TouchableOpacity>
+        </View>
+        <View style={styles.actionsRow}>
           <TouchableOpacity
             accessibilityRole="button"
             style={styles.actionTile}
@@ -373,41 +380,6 @@ export const HomeScreen: React.FC = () => {
             <Text style={styles.actionLabel}>History</Text>
           </TouchableOpacity>
         </View>
-
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Open verification and limits"
-          style={styles.kycCard}
-          onPress={() => navigation.navigate('KycStatus')}
-        >
-          <View style={styles.kycHeader}>
-            <View>
-              <Text style={styles.kycEyebrow}>Verification</Text>
-              <Text style={styles.kycTier}>{tierLabel}</Text>
-            </View>
-            <StatusBadge
-              status={
-                kyc?.kycStatus === 'APPROVED'
-                  ? 'ACTIVE'
-                  : kyc?.kycStatus === 'REJECTED'
-                    ? 'FAILED'
-                    : 'PENDING'
-              }
-            />
-          </View>
-          {kycError ? (
-            <Text style={styles.kycBody}>{kycError}</Text>
-          ) : (
-            <>
-              <Text style={styles.kycStatusLine}>
-                {kycStatus}
-                {kyc?.policy.configured ? ` · policy v${kyc.policy.version ?? '-'}` : ''}
-              </Text>
-              <Text style={styles.kycBody}>{pathway.title}</Text>
-            </>
-          )}
-          <Text style={styles.kycLink}>{pathway.actionLabel ?? 'View verification details'} →</Text>
-        </TouchableOpacity>
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Recent activity</Text>
@@ -462,6 +434,41 @@ export const HomeScreen: React.FC = () => {
           })
         )}
 
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Open verification and limits"
+          style={styles.kycCard}
+          onPress={() => navigation.navigate('KycStatus')}
+        >
+          <View style={styles.kycHeader}>
+            <View>
+              <Text style={styles.kycEyebrow}>Verification</Text>
+              <Text style={styles.kycTier}>{tierLabel}</Text>
+            </View>
+            <StatusBadge
+              status={
+                kyc?.kycStatus === 'APPROVED'
+                  ? 'ACTIVE'
+                  : kyc?.kycStatus === 'REJECTED'
+                    ? 'FAILED'
+                    : 'PENDING'
+              }
+            />
+          </View>
+          {kycError ? (
+            <Text style={styles.kycBody}>{kycError}</Text>
+          ) : (
+            <>
+              <Text style={styles.kycStatusLine}>
+                {kycStatus}
+                {kyc?.policy.configured ? ` · policy v${kyc.policy.version ?? '-'}` : ''}
+              </Text>
+              <Text style={styles.kycBody}>{pathway.title}</Text>
+            </>
+          )}
+          <Text style={styles.kycLink}>{pathway.actionLabel ?? 'View verification details'} →</Text>
+        </TouchableOpacity>
+
         <View style={styles.footer}>
           <TouchableOpacity
             accessibilityRole="button"
@@ -491,7 +498,7 @@ export const HomeScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.surface.cream },
+  container: { flex: 1, backgroundColor: '#FFFFFF' },
   content: { padding: theme.spacing.lg, paddingBottom: theme.spacing.huge },
   loading: {
     flex: 1,
@@ -511,6 +518,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: theme.spacing.lg,
   },
+  brand: { flex: 1, alignItems: 'flex-start' },
   identity: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   avatar: {
     width: 44,
@@ -526,7 +534,7 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weights.bold,
     fontSize: theme.typography.sizes.base,
   },
-  greetingBlock: { flex: 1 },
+  greetingBlock: { marginBottom: theme.spacing.md },
   greeting: { fontSize: theme.typography.sizes.sm, color: theme.colors.neutral.slate },
   name: {
     fontSize: theme.typography.sizes.lg,
@@ -541,6 +549,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.surface.hairline,
     backgroundColor: theme.colors.surface.white,
   },
+  helpButton: { marginRight: theme.spacing.sm },
   profileButtonText: {
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.semibold,
@@ -567,51 +576,49 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.xs,
   },
   balanceCard: {
-    backgroundColor: theme.colors.primary.dark,
+    backgroundColor: '#E2F6EB',
     borderRadius: 20,
     padding: theme.spacing.xl,
     marginBottom: theme.spacing.lg,
   },
   balanceHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   balanceLabel: {
-    color: theme.colors.surface.goldSoft,
-    fontSize: theme.typography.sizes.xs,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
+    color: theme.colors.neutral.charcoal,
+    fontSize: theme.typography.sizes.sm,
   },
   eyeButton: { paddingHorizontal: theme.spacing.sm },
   eyeText: {
-    color: theme.colors.surface.goldSoft,
+    color: '#006D3B',
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.semibold,
   },
   balanceValue: {
-    color: theme.colors.surface.white,
+    color: theme.colors.neutral.black,
     fontSize: 34,
     fontWeight: theme.typography.weights.bold,
     marginTop: theme.spacing.sm,
     marginBottom: theme.spacing.md,
   },
   balanceMeta: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
-  balanceMetaText: { color: theme.colors.neutral.lightGray, fontSize: theme.typography.sizes.xs },
+  balanceMetaText: { color: theme.colors.neutral.slate, fontSize: theme.typography.sizes.xs },
   goldRule: {
     height: 1,
-    backgroundColor: theme.colors.surface.gold,
+    backgroundColor: '#A8D7BC',
     opacity: 0.5,
     marginVertical: theme.spacing.lg,
   },
   receivingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   receivingCopy: { flex: 1 },
-  receivingLabel: { color: theme.colors.neutral.lightGray, fontSize: theme.typography.sizes.xs },
+  receivingLabel: { color: theme.colors.neutral.slate, fontSize: theme.typography.sizes.xs },
   receivingValue: {
-    color: theme.colors.surface.white,
+    color: theme.colors.neutral.black,
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.semibold,
     marginTop: 2,
     letterSpacing: 0.5,
   },
   receivingHint: {
-    color: theme.colors.neutral.lightGray,
+    color: theme.colors.neutral.slate,
     fontSize: theme.typography.sizes.xs,
     marginTop: theme.spacing.sm,
     lineHeight: 18,
@@ -625,7 +632,7 @@ const styles = StyleSheet.create({
     marginLeft: theme.spacing.md,
   },
   copyText: {
-    color: theme.colors.surface.goldSoft,
+    color: '#006D3B',
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.semibold,
   },
@@ -658,14 +665,16 @@ const styles = StyleSheet.create({
   actionsRow: { flexDirection: 'row', gap: theme.spacing.sm, marginBottom: theme.spacing.lg },
   actionTile: {
     flex: 1,
-    backgroundColor: theme.colors.surface.white,
+    backgroundColor: '#E2F6EB',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: theme.colors.surface.hairline,
+    borderColor: '#E2F6EB',
     paddingVertical: theme.spacing.md,
     alignItems: 'center',
     gap: theme.spacing.xs,
   },
+  primaryAction: { backgroundColor: '#008447', borderColor: '#008447' },
+  primaryActionText: { color: '#FFFFFF' },
   actionGlyph: {
     fontSize: theme.typography.sizes.lg,
     color: theme.colors.primary.main,

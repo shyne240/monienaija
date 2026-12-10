@@ -9,21 +9,8 @@ jest.mock('@react-navigation/native-stack', () => {
   const mockReact = require('react');
   return {
     createNativeStackNavigator: () => {
-      const Navigator = ({ children }: any) => {
-        const flatten = (nodes: any): any[] => {
-          let result: any[] = [];
-          mockReact.Children.forEach(nodes, (node: any) => {
-            if (!node) return;
-            if (node.type === mockReact.Fragment) {
-              result = result.concat(flatten(node.props.children));
-            } else {
-              result.push(node);
-            }
-          });
-          return result;
-        };
-        return mockReact.createElement(mockReact.Fragment, null, flatten(children));
-      };
+      const Navigator = ({ children }: any) =>
+        mockReact.createElement(mockReact.Fragment, null, children);
       const Screen = ({ name, component: Component }: any) => {
         // Return a mock element with custom fields for assertions
         return mockReact.createElement('mock-screen', {
@@ -96,10 +83,14 @@ describe('Navigation flow tests', () => {
       isAuthenticated: true,
     });
 
-    const { root } = render(<AppNavigator />);
-    const screens = root.findAllByType('mock-screen');
+    const { toJSON } = render(<AppNavigator />);
+    const screens = toJSON();
 
-    expect(screens.length).toBeGreaterThanOrEqual(1);
-    expect(screens[0].props.name).toBe('Home');
+    expect(screens).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ props: expect.objectContaining({ name: 'Home' }) }),
+        expect.objectContaining({ props: expect.objectContaining({ name: 'TransactionReceipt' }) }),
+      ]),
+    );
   });
 });

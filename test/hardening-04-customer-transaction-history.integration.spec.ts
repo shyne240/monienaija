@@ -28,7 +28,7 @@ function sha64(seed: string): string {
 
 const kycEvidence = createTestEvidenceReader({ mode: 'ELIGIBLE' });
 
-describe('V1-HARDENING-04 Customer Transaction History Unification (real PostgreSQL) — 26 cases', () => {
+describe('V1-HARDENING-04 Customer Transaction History Unification (real PostgreSQL) — 29 cases', () => {
   let dataSource: DataSource;
   let app: NestFastifyApplication;
 
@@ -246,6 +246,8 @@ describe('V1-HARDENING-04 Customer Transaction History Unification (real Postgre
     sourceLedgerId?: string;
     destLedgerId?: string;
     failureCode?: string;
+    reference?: string;
+    narration?: string;
   }): Promise<string> {
     const id = randomUUID();
     const createdAt = opts.createdAt ?? new Date();
@@ -316,8 +318,8 @@ describe('V1-HARDENING-04 Customer Transaction History Unification (real Postgre
         opts.status,
         idempotencyKey,
         requestHash,
-        `ref-${randomUUID().slice(0, 6)}`,
-        `narr-${randomUUID().slice(0, 6)}`,
+        opts.reference ?? `ref-${randomUUID().slice(0, 6)}`,
+        opts.narration ?? `narr-${randomUUID().slice(0, 6)}`,
         opts.failureCode ?? null,
         createdAt,
         completedAt,
@@ -1124,7 +1126,7 @@ describe('V1-HARDENING-04 Customer Transaction History Unification (real Postgre
     expect(tr.feeMinor).toBe('0');
   });
 
-  it('16. Source-of-truth status preserved per type (TRANSFER COMPLETED/FAILED, FUNDING PENDING/APPROVED/REJECTED, CASH_TO_CASH CREATED/CLAIMED/EXPIRED)', async () => {
+  it('16. Source-of-truth status preserved per type (TRANSFER COMPLETED/FAILED, FUNDING PENDING/APPROVED/REJECTED, CASH_TO_CASH UNCLAIMED/CLAIMED/EXPIRED)', async () => {
     const c = await createCustomer();
     const w = await createWallet(c.customerId);
     const w2 = await createWallet((await createCustomer()).customerId);
@@ -1534,19 +1536,9 @@ describe('V1-HARDENING-04 Customer Transaction History Unification (real Postgre
     expect(filtered.body.pagination.total).toBe(0);
   });
 
-  // V1-CUSTOMER-07 — audit finding, intentionally NOT fixed in this task: the detail
-  // route `GET /customers/me/transactions/:id` is a thin alias over the Transfer-only
-  // `GET /customers/me/transfers/:id` lookup, so it only resolves WALLET_TRANSFER ids.
-  // It 404s for ids the unified LIST endpoint legitimately returns for the other four
-  // types (CASH_IN, CASH_OUT, CASH_TO_CASH, FUNDING). Customer Mobile does not call this
-  // route for those types — the list payload already carries everything the UI needs
-  // (type/status/amount/direction/counterparty/reference/narration/dates), so no new
-  // endpoint was added per the task's "do not add an unnecessary endpoint" instruction.
-  // This test pins down and documents the known gap rather than silently leaving it
-  // unverified; it should be revisited if a future client needs server-confirmed detail
-  // fetches for non-WALLET_TRANSFER unified history items.
-  it('26. [KNOWN GAP — documented, not fixed] detail route only resolves WALLET_TRANSFER ids; CASH_IN/CASH_OUT/CASH_TO_CASH/FUNDING ids from the unified list 404 on GET /customers/me/transactions/:id', async () => {
-    const c = await createCustomer();
+  it('26. Unified detail resolves the exact non-transfer history id and remains SELF-scoped', async () => {
+    const c = await createCustomer({ displayName: 'Cash In Owner' });
+    const other = await createCustomer({ displayName: 'Other Customer' });
     const w = await createWallet(c.customerId);
     const cashInId = await insertCashInOut({
       walletLedgerId: w.ledgerAccountId,
@@ -1561,10 +1553,168 @@ describe('V1-HARDENING-04 Customer Transaction History Unification (real Postgre
       .expect(200);
     expect(listRes.body.items[0].id).toBe(cashInId);
 
-    // The very id the unified list just returned 404s on the detail alias today.
-    await request(app.getHttpServer())
+    const detail = await request(app.getHttpServer())
       .get(`/api/v1/customers/me/transactions/${cashInId}`)
       .set('Authorization', `Bearer ${c.token}`)
+      .expect(200);
+    expect(detail.body.id).toBe(cashInId);
+    expect(detail.body.type).toBe('CASH_IN');
+    expect(detail.body.amountMinor).toBe('12000');
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/customers/me/transactions/${cashInId}`)
+      .set('Authorization', `Bearer ${other.token}`)
       .expect(404);
+  });
+
+  it('27. Search and filters apply before pagination and find a match beyond page one', async () => {
+    const owner = await createCustomer({ displayName: 'History Searcher' });
+    const recipient = await createCustomer({ displayName: 'Amaka Obi' });
+    const noiseRecipient = await createCustomer({ displayName: 'Noise Recipient' });
+    const source = await createWallet(owner.customerId);
+    const destination = await createWallet(recipient.customerId);
+    const noiseDestination = await createWallet(noiseRecipient.customerId);
+    const base = new Date('2026-01-20T12:00:00.000Z');
+
+    for (let i = 0; i < 15; i++) {
+      await insertTransfer({
+        sourceWalletId: source.walletAccountId,
+        destWalletId: noiseDestination.walletAccountId,
+        amountMinor: String(1000 + i),
+        status: 'COMPLETED',
+        sourceLedgerId: source.ledgerAccountId,
+        destLedgerId: noiseDestination.ledgerAccountId,
+        createdAt: new Date(base.getTime() + i * 60_000),
+        reference: `NOISE-${i}`,
+        narration: 'Noise transfer',
+      });
+    }
+
+    const targetId = await insertTransfer({
+      sourceWalletId: source.walletAccountId,
+      destWalletId: destination.walletAccountId,
+      amountMinor: '45678',
+      status: 'COMPLETED',
+      sourceLedgerId: source.ledgerAccountId,
+      destLedgerId: destination.ledgerAccountId,
+      createdAt: new Date(base.getTime() - 86_400_000),
+      reference: 'TARGET-REF-42',
+      narration: 'Lunch with Amaka',
+    });
+    const failedId = await insertTransfer({
+      sourceWalletId: source.walletAccountId,
+      destWalletId: destination.walletAccountId,
+      amountMinor: '45678',
+      status: 'FAILED',
+      sourceLedgerId: source.ledgerAccountId,
+      createdAt: new Date(base.getTime() - 86_400_000),
+      reference: 'TARGET-REF-42',
+      narration: 'Lunch with Amaka',
+      failureCode: 'INSUFFICIENT_FUNDS',
+    });
+
+    const firstPage = await request(app.getHttpServer())
+      .get('/api/v1/customers/me/transactions?page=1&limit=15')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(200);
+    expect(firstPage.body.pagination.total).toBe(17);
+    expect(firstPage.body.items).toHaveLength(15);
+    expect((firstPage.body.items as HistoryResponseFixture[]).map((item) => item.id)).not.toContain(
+      targetId,
+    );
+
+    const secondPage = await request(app.getHttpServer())
+      .get('/api/v1/customers/me/transactions?page=2&limit=15')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(200);
+    expect((secondPage.body.items as HistoryResponseFixture[]).map((item) => item.id)).toContain(
+      targetId,
+    );
+
+    const amountOnly = await request(app.getHttpServer())
+      .get('/api/v1/customers/me/transactions?amount=456.78')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(200);
+    expect(amountOnly.body.pagination.total).toBe(2);
+    expect(
+      new Set((amountOnly.body.items as HistoryResponseFixture[]).map((item) => item.id)),
+    ).toEqual(new Set([targetId, failedId]));
+
+    const matched = await request(app.getHttpServer())
+      .get(
+        '/api/v1/customers/me/transactions?q=Amaka&amount=456.78&status=COMPLETED&from=2026-01-19&to=2026-01-21',
+      )
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(200);
+    expect(matched.body.pagination.total).toBe(1);
+    expect(matched.body.items).toHaveLength(1);
+    expect(matched.body.items[0].id).toBe(targetId);
+
+    const failed = await request(app.getHttpServer())
+      .get('/api/v1/customers/me/transactions?q=TARGET-REF-42&status=FAILED')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(200);
+    expect(failed.body.pagination.total).toBe(1);
+    expect(failed.body.items[0].id).toBe(failedId);
+
+    const empty = await request(app.getHttpServer())
+      .get('/api/v1/customers/me/transactions?q=no-such-record')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .expect(200);
+    expect(empty.body.items).toEqual([]);
+    expect(empty.body.pagination.total).toBe(0);
+  });
+
+  it('28. Search cannot discover another customer record by recipient, reference, amount or id', async () => {
+    const outsider = await createCustomer({ displayName: 'Outsider' });
+    const owner = await createCustomer({ displayName: 'Private Owner' });
+    const recipient = await createCustomer({ displayName: 'Private Recipient' });
+    const source = await createWallet(owner.customerId);
+    const destination = await createWallet(recipient.customerId);
+    const privateId = await insertTransfer({
+      sourceWalletId: source.walletAccountId,
+      destWalletId: destination.walletAccountId,
+      amountMinor: '98765',
+      status: 'COMPLETED',
+      sourceLedgerId: source.ledgerAccountId,
+      destLedgerId: destination.ledgerAccountId,
+      reference: 'PRIVATE-REF-987',
+      narration: 'Private payment',
+    });
+
+    for (const query of [
+      'q=Private%20Recipient',
+      'q=PRIVATE-REF-987',
+      'amount=987.65',
+      `q=${privateId}`,
+    ]) {
+      const response = await request(app.getHttpServer())
+        .get(`/api/v1/customers/me/transactions?${query}`)
+        .set('Authorization', `Bearer ${outsider.token}`)
+        .expect(200);
+      expect(response.body.items).toEqual([]);
+      expect(response.body.pagination.total).toBe(0);
+    }
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/customers/me/transactions/${privateId}`)
+      .set('Authorization', `Bearer ${outsider.token}`)
+      .expect(404);
+  });
+
+  it('29. Invalid history filters fail closed instead of silently broadening results', async () => {
+    const c = await createCustomer();
+    for (const query of [
+      'amount=45.001',
+      'amount=-1',
+      'status=UNKNOWN',
+      'from=2026-02-30',
+      'from=2026-02-02&to=2026-02-01',
+    ]) {
+      await request(app.getHttpServer())
+        .get(`/api/v1/customers/me/transactions?${query}`)
+        .set('Authorization', `Bearer ${c.token}`)
+        .expect(400);
+    }
   });
 });

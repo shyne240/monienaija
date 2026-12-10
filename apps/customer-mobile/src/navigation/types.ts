@@ -52,6 +52,19 @@ export type RootStackParamList = {
       createdAt?: string | null;
     };
   };
+  /** Receipt-first view of the same exact SELF-scoped transaction. */
+  TransactionReceipt: {
+    transactionId: string;
+    preview?: {
+      type?: string | null;
+      narration?: string | null;
+      reference?: string | null;
+      amountMinor?: string | number | null;
+      currency?: string;
+      status?: string | null;
+      createdAt?: string | null;
+    };
+  };
   /** ARENA 4: verification, tier and limits detail, backed by GET /customers/me/kyc + /me/limits. */
   KycStatus: undefined;
   /** ARENA 4: honest funding entry point (no in-app funding product exists yet). */

@@ -1,5 +1,14 @@
+import { StatusBar } from 'expo-status-bar';
 import React, { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -88,6 +97,7 @@ export const LoginScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [validationError, setValidationError] = useState('');
   const [failure, setFailure] = useState<LoginFeedback | null>(null);
 
@@ -131,10 +141,10 @@ export const LoginScreen: React.FC = () => {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.container}
     >
+      <StatusBar style="dark" />
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
-          <Text style={styles.eyebrow}>MonieNaija</Text>
-          <Text style={styles.title}>Welcome back</Text>
+          <Text style={styles.title}>Sign in</Text>
           <Text style={styles.subtitle}>
             Sign in with the phone number or Customer ID on your account and your password.
           </Text>
@@ -166,7 +176,7 @@ export const LoginScreen: React.FC = () => {
           />
 
           <Input
-            secureTextEntry
+            secureTextEntry={!passwordVisible}
             autoCapitalize="none"
             autoCorrect={false}
             label="Password"
@@ -180,7 +190,33 @@ export const LoginScreen: React.FC = () => {
             }}
           />
 
-          <Button loading={isLoading} label="Log In" style={styles.button} onPress={handleLogin} />
+          <View style={styles.formLinks}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}
+              onPress={() => setPasswordVisible((visible) => !visible)}
+            >
+              <Text style={styles.formLink}>
+                {passwordVisible ? 'Hide password' : 'Show password'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() =>
+                navigation.navigate('CredentialRecovery', { purpose: 'LOGIN_PASSCODE' })
+              }
+            >
+              <Text style={styles.formLink}>Forgot password?</Text>
+            </TouchableOpacity>
+          </View>
+          <Button
+            testID="login-submit"
+            accessibilityRole="button"
+            loading={isLoading}
+            label="Sign in"
+            style={styles.button}
+            onPress={handleLogin}
+          />
 
           {rotationRequired && (
             <Button
@@ -244,12 +280,12 @@ export const LoginScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.surface.cream,
+    backgroundColor: theme.colors.neutral.white,
   },
   scrollContent: {
     flexGrow: 1,
     padding: theme.spacing.xl,
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
   },
   header: {
     marginBottom: theme.spacing.xl,
@@ -264,7 +300,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.dark,
+    color: theme.colors.neutral.black,
     marginBottom: theme.spacing.sm,
   },
   subtitle: {
@@ -298,8 +334,16 @@ const styles = StyleSheet.create({
   form: {
     width: '100%',
   },
+  formLinks: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: theme.spacing.md,
+  },
+  formLink: { color: '#007B43', fontSize: theme.typography.sizes.sm, fontWeight: '600' },
   button: {
     marginTop: theme.spacing.md,
+    borderRadius: 999,
+    backgroundColor: '#008447',
   },
   recoveryBlock: {
     marginTop: theme.spacing.xl,
