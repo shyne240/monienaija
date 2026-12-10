@@ -276,6 +276,7 @@ export const CredentialRecoveryScreen: React.FC = () => {
           <Button
             loading={submitting}
             label="Verify code"
+            variant="accent"
             style={styles.button}
             onPress={handleVerify}
           />
@@ -344,8 +345,12 @@ export const CredentialRecoveryScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <Text style={styles.eyebrow}>Account recovery</Text>
-          <Text style={styles.title}>{copy.title}</Text>
+          <Text style={styles.title}>Recover account</Text>
           <Text style={styles.subtitle}>
+            Get a code to recover your account and set a new password.
+          </Text>
+          <Text style={styles.purposeTitle}>{copy.title}</Text>
+          <Text style={styles.purposeNote}>
             Recovery is a separate, evidence-based process. It never grants financial access and
             never overrides a compliance hold or session restriction.
           </Text>
@@ -368,7 +373,7 @@ export const CredentialRecoveryScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.surface.cream,
+    backgroundColor: theme.colors.neutral.white,
   },
   scrollContent: {
     flexGrow: 1,
@@ -382,19 +387,31 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 1.4,
     textTransform: 'uppercase',
-    color: theme.colors.surface.goldInk,
+    color: theme.colors.board.greenDeep,
     marginBottom: theme.spacing.xxs,
   },
   title: {
     fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.dark,
+    color: theme.colors.board.ink,
     marginBottom: theme.spacing.sm,
   },
   subtitle: {
     fontSize: theme.typography.sizes.base,
     color: theme.colors.neutral.slate,
     lineHeight: 22,
+    marginBottom: theme.spacing.md,
+  },
+  purposeTitle: {
+    fontSize: theme.typography.sizes.md,
+    fontWeight: theme.typography.weights.semibold,
+    color: theme.colors.board.ink,
+    marginBottom: theme.spacing.xs,
+  },
+  purposeNote: {
+    fontSize: theme.typography.sizes.xs,
+    color: theme.colors.neutral.slate,
+    lineHeight: 18,
   },
   form: {
     gap: theme.spacing.md,

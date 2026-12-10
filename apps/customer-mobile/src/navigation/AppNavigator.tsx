@@ -63,21 +63,21 @@ export const AppNavigator: React.FC = () => {
         // Unauthenticated Stack
         <>
           <Stack.Screen name="Welcome" component={WelcomeScreen} options={{ headerShown: false }} />
-          <Stack.Screen name="Login" component={LoginScreen} options={{ title: 'Log In' }} />
+          <Stack.Screen name="Login" component={LoginScreen} options={{ title: '' }} />
           <Stack.Screen
             name="Registration"
             component={RegistrationScreen}
-            options={{ title: 'Create Wallet' }}
+            options={{ title: '' }}
           />
           <Stack.Screen
             name="CredentialRecovery"
             component={CredentialRecoveryScreen}
-            options={{ title: 'Account Recovery' }}
+            options={{ title: '' }}
           />
           <Stack.Screen
             name="CredentialRotation"
             component={CredentialRotationScreen}
-            options={{ title: 'Change Password' }}
+            options={{ title: '' }}
           />
         </>
       ) : (

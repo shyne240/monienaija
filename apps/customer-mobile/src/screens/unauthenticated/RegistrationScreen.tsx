@@ -151,6 +151,29 @@ async function resolveWithFallback(options: {
   }
 }
 
+/** Board 01 — the three customer-visible stages of Create account. */
+const REGISTRATION_STEPS = ['Phone', 'Verify', 'Set password'];
+
+const RegistrationStepper: React.FC<{ active: number }> = ({ active }) => (
+  <View style={styles.stepper} accessibilityRole="progressbar">
+    {REGISTRATION_STEPS.map((label, index) => (
+      <React.Fragment key={label}>
+        {index > 0 ? <View style={styles.stepperLine} /> : null}
+        <View style={styles.stepperItem}>
+          <View style={[styles.stepperDot, index <= active && styles.stepperDotActive]}>
+            <Text style={[styles.stepperNumber, index <= active && styles.stepperNumberActive]}>
+              {index + 1}
+            </Text>
+          </View>
+          <Text style={[styles.stepperLabel, index <= active && styles.stepperLabelActive]}>
+            {label}
+          </Text>
+        </View>
+      </React.Fragment>
+    ))}
+  </View>
+);
+
 interface RemainingRequirementsProps {
   rows: Array<{ label: string; done: boolean }>;
 }
@@ -376,7 +399,8 @@ export const RegistrationScreen: React.FC = () => {
           simulate: canSimulate,
           draftCreated: !!saved.draftCreated,
           readState: () => mobileOnboardingStateApi.read(saved.id, saved.token),
-          readRoute: () => post<{ next: string }>('onboarding-route', { sessionId: saved.id }, saved.token),
+          readRoute: () =>
+            post<{ next: string }>('onboarding-route', { sessionId: saved.id }, saved.token),
         });
         if (!live) return;
         setOnboardingState(resolvedOutcome.state);
@@ -749,7 +773,10 @@ export const RegistrationScreen: React.FC = () => {
   const cooldown = Math.max(0, Math.ceil((resendAt - now) / 1000));
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-      <Text style={styles.title}>Continue with your phone</Text>
+      <Text style={styles.title}>Create account</Text>
+      <Text style={styles.subtitle}>
+        Use your phone number to create your account and keep it secure.
+      </Text>
       {step === 'LOADING' && <Text>Checking registration availability…</Text>}
       {step === 'UNAVAILABLE' && (
         <>
@@ -783,9 +810,13 @@ export const RegistrationScreen: React.FC = () => {
       )}
       {step === 'PHONE' && (
         <View>
-          <Text>Step 1 of 4: Phone</Text>
+          <RegistrationStepper active={0} />
+          <Text style={styles.sectionTitle}>Add your phone number</Text>
+          <Text style={styles.sectionHelper}>
+            We&apos;ll use it to create your account and keep it secure.
+          </Text>
           <Input
-            label="Nigerian phone number"
+            label="Phone number"
             value={phone}
             onChangeText={setPhone}
             keyboardType="phone-pad"
@@ -1195,11 +1226,71 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.neutral.white,
   },
   title: {
-    fontSize: theme.typography.sizes.xl,
+    fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: theme.colors.board.ink,
+    marginBottom: theme.spacing.sm,
+  },
+  subtitle: {
+    fontSize: theme.typography.sizes.sm,
+    color: theme.colors.neutral.slate,
+    lineHeight: 20,
+    marginBottom: theme.spacing.lg,
+  },
+  sectionTitle: {
+    fontSize: theme.typography.sizes.md,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.board.ink,
+    marginTop: theme.spacing.lg,
+    marginBottom: theme.spacing.xs,
+  },
+  sectionHelper: {
+    fontSize: theme.typography.sizes.sm,
+    color: theme.colors.neutral.slate,
+    lineHeight: 20,
     marginBottom: theme.spacing.md,
   },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+    paddingVertical: theme.spacing.md,
+    gap: theme.spacing.xs,
+  },
+  stepperItem: { alignItems: 'center', width: 84, gap: theme.spacing.xs },
+  stepperDot: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1.5,
+    borderColor: theme.colors.board.mintLine,
+    backgroundColor: theme.colors.neutral.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperDotActive: {
+    backgroundColor: theme.colors.board.green,
+    borderColor: theme.colors.board.green,
+  },
+  stepperNumber: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.board.greenDeep,
+  },
+  stepperNumberActive: { color: theme.colors.neutral.white },
+  stepperLine: {
+    height: 1.5,
+    backgroundColor: theme.colors.board.mintLine,
+    marginTop: 14.5,
+    flex: 1,
+    maxWidth: 40,
+  },
+  stepperLabel: {
+    fontSize: theme.typography.sizes.xs,
+    color: theme.colors.neutral.gray,
+    fontWeight: theme.typography.weights.medium,
+  },
+  stepperLabelActive: { color: theme.colors.board.ink },
   message: {
     fontSize: theme.typography.sizes.base,
     color: theme.colors.neutral.slate,

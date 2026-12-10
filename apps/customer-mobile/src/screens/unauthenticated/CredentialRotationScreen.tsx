@@ -148,10 +148,11 @@ export const CredentialRotationScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <Text style={styles.eyebrow}>First sign-in</Text>
-          <Text style={styles.title}>Choose your password</Text>
+          <Text style={styles.title}>Set new password</Text>
           <Text style={styles.subtitle}>
-            MonieNaija gave you a temporary password. Replace it now — until you do, no session can
-            exist and nothing on your account can be used.
+            Choose a strong password for your account. MonieNaija gave you a temporary password —
+            replace it now, because until you do no session can exist and nothing on your account
+            can be used.
           </Text>
         </View>
 
@@ -198,7 +199,6 @@ export const CredentialRotationScreen: React.FC = () => {
           <Input
             autoCapitalize="none"
             autoCorrect={false}
-            helperText="At least 8 characters. Never reuse your transaction PIN."
             label="New password"
             placeholder="At least 8 characters"
             secureTextEntry
@@ -208,6 +208,21 @@ export const CredentialRotationScreen: React.FC = () => {
               if (validationError) setValidationError('');
             }}
           />
+          {/* Board 01's rules card — every rule here is enforced by the rotation contract. */}
+          <View style={styles.rulesCard}>
+            <View style={styles.ruleRow}>
+              <Text style={styles.ruleCheck}>✓</Text>
+              <Text style={styles.ruleText}>At least 8 characters</Text>
+            </View>
+            <View style={styles.ruleRow}>
+              <Text style={styles.ruleCheck}>✓</Text>
+              <Text style={styles.ruleText}>Different from your temporary password</Text>
+            </View>
+            <View style={styles.ruleRow}>
+              <Text style={styles.ruleCheck}>✓</Text>
+              <Text style={styles.ruleText}>Both entries match</Text>
+            </View>
+          </View>
           <Input
             autoCapitalize="none"
             autoCorrect={false}
@@ -244,7 +259,7 @@ export const CredentialRotationScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.surface.cream,
+    backgroundColor: theme.colors.neutral.white,
   },
   scrollContent: {
     flexGrow: 1,
@@ -258,19 +273,41 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 1.4,
     textTransform: 'uppercase',
-    color: theme.colors.surface.goldInk,
+    color: theme.colors.board.greenDeep,
     marginBottom: theme.spacing.xxs,
   },
   title: {
     fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.dark,
+    color: theme.colors.board.ink,
     marginBottom: theme.spacing.sm,
   },
   subtitle: {
-    fontSize: theme.typography.sizes.base,
+    fontSize: theme.typography.sizes.sm,
     color: theme.colors.neutral.slate,
-    lineHeight: 22,
+    lineHeight: 20,
+  },
+  rulesCard: {
+    backgroundColor: theme.colors.board.mint,
+    borderRadius: 14,
+    padding: theme.spacing.md,
+    gap: theme.spacing.sm,
+    marginTop: -theme.spacing.sm,
+    marginBottom: theme.spacing.sm,
+  },
+  ruleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  ruleCheck: {
+    color: theme.colors.board.green,
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+  },
+  ruleText: {
+    color: theme.colors.board.ink,
+    fontSize: theme.typography.sizes.sm,
   },
   form: {
     gap: theme.spacing.md,

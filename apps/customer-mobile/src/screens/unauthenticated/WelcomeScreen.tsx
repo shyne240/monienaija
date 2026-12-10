@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
     marginTop: 34,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#E3F7ED',
+    backgroundColor: theme.colors.board.mint,
     borderRadius: 90,
   },
   cardBack: {
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
     width: 130,
     height: 82,
     borderRadius: 14,
-    backgroundColor: '#008447',
+    backgroundColor: theme.colors.board.greenDeep,
     marginTop: 38,
     alignItems: 'flex-end',
     justifyContent: 'center',

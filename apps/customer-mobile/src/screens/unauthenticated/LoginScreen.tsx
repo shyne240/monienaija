@@ -342,8 +342,7 @@ const styles = StyleSheet.create({
   formLink: { color: '#007B43', fontSize: theme.typography.sizes.sm, fontWeight: '600' },
   button: {
     marginTop: theme.spacing.md,
-    borderRadius: 999,
-    backgroundColor: '#008447',
+    backgroundColor: theme.colors.board.greenDeep,
   },
   recoveryBlock: {
     marginTop: theme.spacing.xl,
