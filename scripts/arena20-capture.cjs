@@ -136,6 +136,25 @@ async function pressText(page, text, timeout = 20000) {
 }
 
 /**
+ * Waits until a VISIBLE element carries the exact text. Hidden React Navigation screens keep
+ * their own copies of shared strings (e.g. Home's recent-activity row also renders
+ * "Nothing debited"), so `.first()` alone can latch onto a hidden match forever.
+ */
+async function waitForVisibleText(page, text, timeout = 30000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    const matches = page.getByText(text, { exact: true });
+    const count = await matches.count().catch(() => 0);
+    for (let i = 0; i < count; i += 1) {
+      const candidate = matches.nth(i);
+      if (await candidate.isVisible().catch(() => false)) return candidate;
+    }
+    await page.waitForTimeout(250);
+  }
+  throw new Error(`no visible text ${JSON.stringify(text)}`);
+}
+
+/**
  * Clicks the stack header's back control (aria-label "Go back" — @react-navigation/elements
  * HeaderBackButton). Browser-level `page.goBack()` is unusable after login: React Navigation
  * does not own browser history here, so a browser back reloads the page and the web session
@@ -452,7 +471,7 @@ async function main() {
     const historySearch = page.getByTestId('transaction-search');
     await historySearch.waitFor({ timeout: 30000 });
     // The rejected row already renders as an unsigned attempt with the explicit caption here.
-    await page.getByText('Nothing debited', { exact: true }).first().waitFor({ timeout: 30000 });
+    await waitForVisibleText(page, 'Nothing debited');
     await shot(page, 'history', '02 Transaction history');
     await historySearch.fill('Example');
     await page.getByText('No matching transactions', { exact: true }).waitFor({ timeout: 30000 });
@@ -488,7 +507,7 @@ async function main() {
     // ARENA 20 finding 2: returning to Home must refetch the dashboard — funded wallet shows
     // the known balance (₦5,000 funded − ₦500 sent = ₦4,500) and recent activity, never the
     // pre-activity ₦0.00 / "No transactions yet" state captured on the first run.
-    await page.getByText('₦4,500.00', { exact: true }).first().waitFor({ timeout: 30000 });
+    await waitForVisibleText(page, '₦4,500.00');
     if (
       await page
         .getByText('No transactions yet', { exact: true })
@@ -510,18 +529,26 @@ async function main() {
     await page.getByTestId('transaction-search').waitFor({ timeout: 30000 });
     // ARENA 20 finding 1: the definitive rejection renders the attempted amount unsigned with
     // an explicit "Nothing debited" caption; the settled transfer keeps its debit sign.
-    await page.getByText('Nothing debited', { exact: true }).first().waitFor({ timeout: 30000 });
-    await page.getByText('₦500.00', { exact: true }).first().waitFor({ timeout: 30000 });
-    await page.getByText('-₦500.00', { exact: true }).first().waitFor({ timeout: 30000 });
+    // Hidden screens (Home's recent list) share these strings, so every wait is visibility-aware.
+    await waitForVisibleText(page, 'Nothing debited');
+    await waitForVisibleText(page, '₦500.00');
+    await waitForVisibleText(page, '-₦500.00');
     await page.waitForTimeout(400);
     await shot(page, 'history-reopened-failed-row', '02 History (reopened — rejected row)');
 
-    const failedRow = page.locator('[aria-label*=" · Failed · "]').first();
-    if (!(await failedRow.isVisible().catch(() => false)))
-      throw new Error('failed transfer row not found in reopened history');
+    const failedRowMatches = page.locator('[aria-label*=" · Failed · "]');
+    let failedRow = null;
+    for (let i = 0; i < (await failedRowMatches.count()); i += 1) {
+      const candidate = failedRowMatches.nth(i);
+      if (await candidate.isVisible().catch(() => false)) {
+        failedRow = candidate;
+        break;
+      }
+    }
+    if (!failedRow) throw new Error('failed transfer row not found in reopened history');
     await failedRow.click();
-    await page.getByText('Attempted amount', { exact: true }).waitFor({ timeout: 30000 });
-    await page.getByText('Nothing debited', { exact: true }).first().waitFor({ timeout: 30000 });
+    await waitForVisibleText(page, 'Attempted amount');
+    await waitForVisibleText(page, 'Nothing debited');
     await page.waitForTimeout(400);
     await shot(page, 'transaction-detail-failed', '02 Transaction details (rejected)');
     await inAppBack(page, 8000);
