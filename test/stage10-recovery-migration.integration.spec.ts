@@ -206,15 +206,16 @@ describe('Stage 10 — recovery migration 0402 and historical upgrade (real Post
         const executed = await db.runMigrations({ transaction: 'all' });
         const applied = executed.map((migration) => String(migration.name));
         expect(applied).toContain('CreateCustomerCredentialRecoveryChallenges1785753600402');
-        expect(applied.at(-10)).toBe('CreatePlatformFundsBankComparisons1785753600813');
-        expect(applied.at(-9)).toBe('SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814');
-        expect(applied.at(-8)).toBe('BankToWalletMonnifyJourney1785753600900');
-        expect(applied.at(-7)).toBe('BankToWalletReturnRefunds1785753600901');
-        expect(applied.at(-6)).toBe('SettlementReportReconciliation1785753600910');
-        expect(applied.at(-5)).toBe('BankingCredentialProfiles1785753600920');
-        expect(applied.at(-4)).toBe('KycAddressEvidenceAndLifetime1785753601000');
-        expect(applied.at(-3)).toBe('RewardRuleProposalLinks1785753601100');
-        expect(applied.at(-2)).toBe('RevokeRuntimeAuditEventDelete1785753601200');
+        expect(applied.at(-11)).toBe('CreatePlatformFundsBankComparisons1785753600813');
+        expect(applied.at(-10)).toBe('SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814');
+        expect(applied.at(-9)).toBe('BankToWalletMonnifyJourney1785753600900');
+        expect(applied.at(-8)).toBe('BankToWalletReturnRefunds1785753600901');
+        expect(applied.at(-7)).toBe('SettlementReportReconciliation1785753600910');
+        expect(applied.at(-6)).toBe('BankingCredentialProfiles1785753600920');
+        expect(applied.at(-5)).toBe('KycAddressEvidenceAndLifetime1785753601000');
+        expect(applied.at(-4)).toBe('RewardRuleProposalLinks1785753601100');
+        expect(applied.at(-3)).toBe('RevokeRuntimeAuditEventDelete1785753601200');
+        expect(applied.at(-2)).toBe('SharedCustomerDailyOutboundAllowance1785753601300');
         expect(applied.at(-1)).toBe('CustomerOneToOneNotifications1785753601301');
         expect(
           applied.indexOf('CreateCustomerCredentialRecoveryChallenges1785753600402'),

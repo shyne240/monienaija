@@ -86,8 +86,8 @@ describe('migration chain (real PostgreSQL)', () => {
                  ON c.event_type=t.event_type AND c.channel=t.channel WHERE c.delivery_class='SECURITY') AS security_templates`);
     const ordinary = NOTIFICATION_DEFAULTS_V1.length + NOTIFICATION_ADDITIONAL_DEFAULTS_V2.length;
     expect(counts[0]).toEqual({
-      templates: ordinary * 2,
-      configurations: ordinary * 3 + NOTIFICATION_SECURITY_DEFAULTS_V1.length * 2,
+      templates: ordinary * 2 + 1,
+      configurations: ordinary * 3 + NOTIFICATION_SECURITY_DEFAULTS_V1.length * 2 + 2,
       security_locked: NOTIFICATION_SECURITY_DEFAULTS_V1.length * 2,
       security_templates: 0,
     });
