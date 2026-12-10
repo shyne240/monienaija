@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } fr
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
+import { Feather } from '@expo/vector-icons';
 import { theme } from '../../theme';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
@@ -125,7 +126,7 @@ export const CreateSupportTicketScreen: React.FC = () => {
     >
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
-          <Text style={styles.title}>New Support Ticket</Text>
+          <Text style={styles.title}>Report a problem</Text>
           <Text style={styles.subtitle}>
             Tell us what went wrong. We cannot make any wallet or transfer changes from this form —
             a support agent will review your ticket separately.
@@ -134,6 +135,10 @@ export const CreateSupportTicketScreen: React.FC = () => {
 
         {hasTransactionContext && (
           <View style={styles.contextBanner} testID="support-transaction-context-banner">
+            <View style={styles.contextHead}>
+              <Feather name="link" size={16} color={theme.colors.board.green} />
+              <Text style={styles.contextTitle}>Linked transfer</Text>
+            </View>
             <Text style={styles.contextText}>
               This ticket will be linked to the transaction you selected, so Support can look it up
               without you needing to share any extra reference.
@@ -182,7 +187,7 @@ export const CreateSupportTicketScreen: React.FC = () => {
 
           <Button
             loading={isLoading}
-            label="Submit Ticket"
+            label="Submit"
             style={styles.button}
             onPress={handleSubmit}
             testID="support-submit-button"
@@ -196,7 +201,7 @@ export const CreateSupportTicketScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: theme.colors.neutral.white,
   },
   scrollContent: {
     flexGrow: 1,
@@ -208,7 +213,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: theme.colors.board.ink,
     marginBottom: theme.spacing.sm,
   },
   subtitle: {
@@ -216,14 +221,26 @@ const styles = StyleSheet.create({
     color: theme.colors.neutral.slate,
   },
   contextBanner: {
-    backgroundColor: theme.colors.neutral.lightGray,
+    backgroundColor: theme.colors.board.mint,
     padding: theme.spacing.md,
-    borderRadius: 8,
+    borderRadius: 12,
     marginBottom: theme.spacing.lg,
+    gap: theme.spacing.xs,
+  },
+  contextHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.xs,
+  },
+  contextTitle: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.board.ink,
   },
   contextText: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.charcoal,
+    color: theme.colors.board.greenDeep,
+    lineHeight: 18,
   },
   form: {
     width: '100%',

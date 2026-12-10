@@ -178,7 +178,7 @@ export const SupportTicketDetailScreen: React.FC = () => {
           contentContainerStyle={styles.listContent}
           ListHeaderComponent={
             <View style={styles.headerBlock}>
-              <Card variant="flat" style={styles.card} testID="support-detail-header-card">
+              <Card variant="flat" style={styles.headerCard} testID="support-detail-header-card">
                 <View style={styles.topRow}>
                   <Text style={styles.reference}>{ticket.reference}</Text>
                   <Text style={[styles.statusBadge, statusStyle(ticket.status)]}>
@@ -210,7 +210,19 @@ export const SupportTicketDetailScreen: React.FC = () => {
                 style={[styles.bubble, isCustomer ? styles.bubbleCustomer : styles.bubbleSupport]}
                 testID={`support-message-${item.id}`}
               >
-                <Text style={styles.bubbleAuthor}>{isCustomer ? 'You' : 'Support Team'}</Text>
+                <View style={styles.bubbleHead}>
+                  <Text style={[styles.bubbleAuthor, !isCustomer && styles.bubbleAuthorSupport]}>
+                    {isCustomer ? 'You' : 'MonieNaija Support'}
+                  </Text>
+                  <Text style={styles.bubbleTime}>
+                    {new Date(item.createdAt).toLocaleString('en-NG', {
+                      day: 'numeric',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </Text>
+                </View>
                 <Text style={styles.bubbleBody}>{item.body}</Text>
               </View>
             );
@@ -247,7 +259,8 @@ export const SupportTicketDetailScreen: React.FC = () => {
                   )}
                   <Button
                     loading={isSending}
-                    label="Send Reply"
+                    label="Add follow-up"
+                    variant="outline"
                     onPress={handleSendReply}
                     style={styles.sendButton}
                     testID="support-reply-button"
@@ -273,8 +286,15 @@ function statusStyle(status: SupportTicket['status']) {
   switch (status) {
     case 'RESOLVED':
     case 'CLOSED':
-      return { color: theme.colors.feedback.success };
+      return {
+        color: theme.colors.board.pillInk,
+        backgroundColor: theme.colors.board.pill,
+      };
     case 'IN_PROGRESS':
+      return {
+        color: theme.colors.board.orange,
+        backgroundColor: theme.colors.board.peach,
+      };
       return { color: theme.colors.feedback.warning };
     default:
       return { color: theme.colors.primary.main };
@@ -282,7 +302,7 @@ function statusStyle(status: SupportTicket['status']) {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  flex: { flex: 1, backgroundColor: theme.colors.neutral.white },
   listContent: {
     padding: theme.spacing.lg,
   },
@@ -296,6 +316,12 @@ const styles = StyleSheet.create({
   card: {
     marginBottom: theme.spacing.sm,
   },
+  headerCard: {
+    marginBottom: theme.spacing.sm,
+    backgroundColor: theme.colors.board.mint,
+    borderRadius: 14,
+    padding: theme.spacing.md,
+  },
   topRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -303,18 +329,24 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.xs,
   },
   reference: {
-    fontSize: theme.typography.sizes.xs,
+    fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.slate,
+    color: theme.colors.board.ink,
   },
   statusBadge: {
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.bold,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    overflow: 'hidden',
+    color: theme.colors.board.pillInk,
+    backgroundColor: theme.colors.board.pill,
   },
   subject: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    color: theme.colors.board.ink,
     marginBottom: theme.spacing.xxs,
   },
   meta: {
@@ -324,7 +356,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.charcoal,
+    color: theme.colors.board.ink,
     marginBottom: theme.spacing.xs,
   },
   description: {
@@ -338,20 +370,31 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.sm,
   },
   bubbleCustomer: {
-    backgroundColor: '#EBF5FF',
+    backgroundColor: theme.colors.board.mint,
     marginLeft: theme.spacing.xl,
   },
   bubbleSupport: {
-    backgroundColor: theme.colors.neutral.white,
+    backgroundColor: theme.colors.board.peach,
     marginRight: theme.spacing.xl,
-    borderWidth: 1,
-    borderColor: theme.colors.neutral.lightGray,
+  },
+  bubbleHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.xxs,
   },
   bubbleAuthor: {
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
-    marginBottom: theme.spacing.xxs,
+    color: theme.colors.board.greenDeep,
+  },
+  bubbleAuthorSupport: {
+    color: theme.colors.board.orange,
+  },
+  bubbleTime: {
+    fontSize: 10,
+    color: theme.colors.neutral.slate,
   },
   bubbleBody: {
     fontSize: theme.typography.sizes.sm,

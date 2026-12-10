@@ -11,6 +11,7 @@ import {
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
+import { Feather } from '@expo/vector-icons';
 import { theme } from '../../theme';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
@@ -77,10 +78,9 @@ export const SupportScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Support</Text>
+        <Text style={styles.title}>Your cases</Text>
         <Button
-          label="New Ticket"
-          size="small"
+          label="Report a problem"
           onPress={() => navigation.navigate('CreateSupportTicket')}
         />
       </View>
@@ -98,7 +98,7 @@ export const SupportScreen: React.FC = () => {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            colors={[theme.colors.primary.main]}
+            colors={[theme.colors.board.green]}
           />
         }
         renderItem={({ item }) => (
@@ -109,12 +109,21 @@ export const SupportScreen: React.FC = () => {
           >
             <Card variant="flat" style={styles.ticketCard}>
               <View style={styles.ticketRow}>
-                <Text style={styles.ticketSubject}>{item.subject}</Text>
-                <Text style={[styles.statusBadge, statusStyle(item.status)]}>{item.status}</Text>
+                <View style={styles.ticketIcon}>
+                  <Feather name="message-circle" size={16} color={theme.colors.board.green} />
+                </View>
+                <View style={styles.ticketCopy}>
+                  <Text style={styles.ticketSubject}>{item.subject}</Text>
+                  <Text style={styles.ticketMeta}>
+                    {item.reference} · {item.category.replace(/_/g, ' ')}
+                  </Text>
+                </View>
+                <View style={styles.statusChip}>
+                  <Text style={[styles.statusBadge, statusStyle(item.status)]}>
+                    {statusLabel(item.status)}
+                  </Text>
+                </View>
               </View>
-              <Text style={styles.ticketMeta}>
-                {item.category} · {item.reference}
-              </Text>
               <Text style={styles.ticketDate}>
                 {new Date(item.createdAt).toLocaleDateString('en-NG')}
               </Text>
@@ -132,33 +141,68 @@ export const SupportScreen: React.FC = () => {
   );
 };
 
+function statusLabel(status: SupportTicket['status']) {
+  switch (status) {
+    case 'IN_PROGRESS':
+      return 'In progress';
+    case 'RESOLVED':
+      return 'Resolved';
+    case 'CLOSED':
+      return 'Closed';
+    default:
+      return 'Open';
+  }
+}
+
 function statusStyle(status: SupportTicket['status']) {
   switch (status) {
     case 'RESOLVED':
     case 'CLOSED':
-      return { color: theme.colors.feedback.success };
+      return {
+        color: theme.colors.board.pillInk,
+        backgroundColor: theme.colors.board.pill,
+      };
     case 'IN_PROGRESS':
-      return { color: theme.colors.feedback.warning };
+      return {
+        color: theme.colors.board.orange,
+        backgroundColor: theme.colors.board.peach,
+      };
     default:
-      return { color: theme.colors.primary.main };
+      return {
+        color: theme.colors.board.greenDeep,
+        backgroundColor: theme.colors.board.mintChip,
+      };
   }
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: theme.colors.neutral.white,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: theme.spacing.lg,
+    gap: theme.spacing.sm,
   },
   title: {
     fontSize: theme.typography.sizes.xl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: theme.colors.board.ink,
+  },
+  ticketIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: theme.colors.board.tileMint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ticketCopy: { flex: 1, marginHorizontal: theme.spacing.sm },
+  statusChip: {
+    flexDirection: 'row',
   },
   listContent: {
     padding: theme.spacing.lg,
@@ -173,15 +217,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   ticketSubject: {
-    fontSize: theme.typography.sizes.base,
+    fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    color: theme.colors.board.ink,
     flexShrink: 1,
-    marginRight: theme.spacing.sm,
   },
   statusBadge: {
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.bold,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    overflow: 'hidden',
   },
   ticketMeta: {
     fontSize: theme.typography.sizes.xs,

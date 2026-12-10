@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -7,6 +7,7 @@ import { theme } from '../../theme';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { LoadingState } from '../../components/LoadingState';
+import { Feather } from '@expo/vector-icons';
 import { useAuthStore } from '../../store/auth-store';
 import { ApiClient } from '../../services/api-client';
 import { RootStackParamList } from '../../navigation/types';
@@ -166,6 +167,49 @@ export const ProfileScreen: React.FC = () => {
           <Text style={styles.phone}>Ref: {identity?.reference || 'N/A'}</Text>
         </View>
 
+        {identity?.kycStatus === 'APPROVED' ? (
+          <View style={styles.verifiedBanner}>
+            <Feather name="shield" size={18} color={theme.colors.board.green} />
+            <View style={styles.verifiedCopy}>
+              <Text style={styles.verifiedTitle}>Verified account</Text>
+              <Text style={styles.verifiedBody}>Your identity is verified.</Text>
+            </View>
+          </View>
+        ) : null}
+
+        {/* Board 05 account menu — only rows with a real destination. */}
+        <View style={styles.menuCard}>
+          <Text style={styles.menuSection}>Account</Text>
+          <TouchableOpacity
+            style={styles.menuRow}
+            onPress={() => navigation.navigate('KycStatus')}
+            testID="profile-menu-verification"
+          >
+            <View style={styles.menuIcon}>
+              <Feather name="shield" size={16} color={theme.colors.board.green} />
+            </View>
+            <Text style={styles.menuLabel}>Verification</Text>
+            {identity?.kycStatus === 'APPROVED' ? (
+              <View style={styles.menuChip}>
+                <Text style={styles.menuChipText}>Verified</Text>
+              </View>
+            ) : null}
+            <Feather name="chevron-right" size={18} color={theme.colors.neutral.slate} />
+          </TouchableOpacity>
+          <View style={styles.menuDivider} />
+          <TouchableOpacity
+            style={styles.menuRow}
+            onPress={() => navigation.navigate('Support')}
+            testID="profile-menu-help"
+          >
+            <View style={styles.menuIcon}>
+              <Feather name="help-circle" size={16} color={theme.colors.board.green} />
+            </View>
+            <Text style={styles.menuLabel}>Help and support</Text>
+            <Feather name="chevron-right" size={18} color={theme.colors.neutral.slate} />
+          </TouchableOpacity>
+        </View>
+
         {!!error && (
           <View style={styles.errorBanner}>
             <Text style={styles.errorText}>{error}</Text>
@@ -322,9 +366,82 @@ export const ProfileScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  verifiedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    backgroundColor: theme.colors.board.cream,
+    borderRadius: 12,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+  },
+  verifiedCopy: { flex: 1 },
+  verifiedTitle: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.board.ink,
+  },
+  verifiedBody: {
+    fontSize: theme.typography.sizes.xs,
+    color: theme.colors.board.orange,
+    marginTop: 2,
+  },
+  menuCard: {
+    backgroundColor: theme.colors.surface.white,
+    borderWidth: 1,
+    borderColor: theme.colors.board.hairline,
+    borderRadius: 16,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+    gap: 2,
+  },
+  menuSection: {
+    fontSize: theme.typography.sizes.xs,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.neutral.slate,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    marginBottom: theme.spacing.xs,
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    paddingVertical: theme.spacing.sm,
+  },
+  menuIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: theme.colors.board.tileMint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuLabel: {
+    flex: 1,
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.medium,
+    color: theme.colors.board.ink,
+  },
+  menuChip: {
+    backgroundColor: theme.colors.board.pill,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  menuChipText: {
+    fontSize: theme.typography.sizes.xs,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.board.pillInk,
+  },
+  menuDivider: {
+    height: 1,
+    backgroundColor: theme.colors.board.hairline,
+    marginVertical: theme.spacing.xs,
+  },
   container: {
     flex: 1,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: theme.colors.neutral.white,
   },
   content: {
     flex: 1,

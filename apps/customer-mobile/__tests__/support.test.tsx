@@ -84,11 +84,11 @@ describe('SupportScreen — ticket list', () => {
     expect(await findByText('You have not raised any support tickets yet.')).toBeTruthy();
   });
 
-  test('"New Ticket" button navigates to CreateSupportTicket with no params', async () => {
+  test('"Report a problem" button navigates to CreateSupportTicket with no params', async () => {
     (ApiClient.get as jest.Mock).mockResolvedValue({ items: [] });
     const { findByText } = render(<SupportScreen />);
     await findByText('You have not raised any support tickets yet.');
-    fireEvent.press(await findByText('New Ticket'));
+    fireEvent.press(await findByText('Report a problem'));
     expect(mockNavigate).toHaveBeenCalledWith('CreateSupportTicket');
   });
 });
