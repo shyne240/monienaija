@@ -112,14 +112,38 @@ async function pressText(page, text, timeout = 20000) {
 }
 
 /**
+ * Clicks the stack header's back control (aria-label "Go back" — @react-navigation/elements
+ * HeaderBackButton). Browser-level `page.goBack()` is unusable after login: React Navigation
+ * does not own browser history here, so a browser back reloads the page and the web session
+ * (memory-backed) is lost.
+ */
+async function inAppBack(page, timeout = 15000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    const matches = page.locator('[aria-label]');
+    const count = await matches.count().catch(() => 0);
+    for (let i = 0; i < count; i += 1) {
+      const candidate = matches.nth(i);
+      const label = (await candidate.getAttribute('aria-label').catch(() => '')) || '';
+      if (!/^(go back|back|[^,]+, back)$/i.test(label)) continue;
+      if (!(await candidate.isVisible().catch(() => false))) continue;
+      await candidate.click();
+      return;
+    }
+    await page.waitForTimeout(250);
+  }
+  throw new Error('no visible in-app back control');
+}
+
+/**
  * Walks back to Home with in-app pops only. A full page reload while authenticated drops the
  * session on web (the session token lives in a memory-backed store there), so mid-flow
- * `page.goto` is never used after login.
+ * `page.goto` and browser `goBack` are never used after login.
  */
 async function goBackToHome(page) {
   for (let attempt = 0; attempt < 8; attempt += 1) {
     if (await page.getByLabel('Open settings').isVisible().catch(() => false)) return;
-    await page.goBack().catch(() => {});
+    await inAppBack(page, 8000);
     await page.waitForTimeout(450);
   }
   if (!(await page.getByLabel('Open settings').isVisible().catch(() => false)))
@@ -378,16 +402,23 @@ async function main() {
     const row = page.locator('[aria-label*=" · "]').first();
     if (!(await row.isVisible().catch(() => false))) throw new Error('history row not found');
     await row.click();
-    await page.getByText('Get help', { exact: true }).first().waitFor({ timeout: 30000 });
-    await shot(page, 'transaction-detail', '02 Transaction details');
+    // Rows also carry a "Get help" link, so wait for the detail-only Receipt action instead.
     const receiptBtn = page.getByTestId('open-transaction-receipt');
+    await receiptBtn.waitFor({ timeout: 30000 });
+    await shot(page, 'transaction-detail', '02 Transaction details');
     if (await receiptBtn.isVisible().catch(() => false)) {
       await receiptBtn.click();
       await page.getByTestId('share-receipt').waitFor({ timeout: 30000 });
       await shot(page, 'receipt', '02 Receipt');
-      await page.goBack().catch(() => {});
     }
-    await page.goBack().catch(() => {});
+    // Back out to the history list (Receipt → Detail → History, or already there).
+    for (let i = 0; i < 4; i += 1) {
+      if (await historySearch.isVisible().catch(() => false)) break;
+      await inAppBack(page, 8000);
+      await page.waitForTimeout(400);
+    }
+    if (!(await historySearch.isVisible().catch(() => false)))
+      throw new Error('could not return to transaction history');
 
     /* ── Home (funded) + cards + add money ────────────────────────── */
     await goBackToHome(page);
@@ -395,12 +426,12 @@ async function main() {
 
     await pressText(page, 'Cards', 15000);
     await shot(page, 'cards-empty', '02 Cards (empty)');
-    await page.goBack();
+    await inAppBack(page);
 
     await pressText(page, 'Add money');
     await page.getByText('Receiving number', { exact: true }).waitFor({ timeout: 30000 });
     await shot(page, 'add-money', '04 Add money (receiving number + Copy/Share)');
-    await page.goBack();
+    await inAppBack(page);
 
     /* ── profile / verification / PIN / support ───────────────────── */
     const settings = page.getByLabel('Open settings');
@@ -412,14 +443,14 @@ async function main() {
     await pressText(page, 'Verification & limits');
     await page.getByText('Transaction limits', { exact: true }).waitFor({ timeout: 30000 }).catch(() => {});
     await shot(page, 'verification', '04 Verify identity');
-    await page.goBack().catch(() => {});
+    await inAppBack(page, 8000).catch(() => {});
 
     const pinMenu = page.getByText('Transaction PIN', { exact: true }).first();
     if (await pinMenu.isVisible().catch(() => false)) {
       await pinMenu.click();
       await page.getByText('Create Transaction PIN', { exact: true }).waitFor({ timeout: 30000 }).catch(() => {});
       await shot(page, 'transaction-pin', '04 Transaction PIN');
-      await page.goBack().catch(() => {});
+      await inAppBack(page, 8000).catch(() => {});
     }
 
     await pressText(page, 'Support', 30000);
@@ -429,8 +460,8 @@ async function main() {
     await pressText(page, 'Report a problem', 15000).catch(() => {});
     await page.getByText('Brief summary of the issue').waitFor({ timeout: 15000 }).catch(() => {});
     await shot(page, 'report-a-problem', '05 Report a problem');
-    await page.goBack().catch(() => {}); // ticket form → Support
-    await page.goBack().catch(() => {}); // Support → Profile
+    await inAppBack(page, 8000).catch(() => {}); // ticket form → Support
+    await inAppBack(page, 8000).catch(() => {}); // Support → Profile
 
     /* ── signed out: recovery + rotation ──────────────────────────── */
     const logout = page.getByText('Log Out of Session', { exact: true });
@@ -444,7 +475,7 @@ async function main() {
     await page.getByText('Send recovery code', { exact: true }).waitFor({ timeout: 30000 });
     await shot(page, 'credential-recovery', '01 Recovery');
 
-    await page.goBack().catch(() => {});
+    await inAppBack(page, 8000).catch(() => {});
     await page.getByPlaceholder('e.g. 08012345678').waitFor({ timeout: 30000 }).catch(() => {});
     await pressText(page, 'Forgot your transaction PIN?', 15000).catch(() => {});
     await page

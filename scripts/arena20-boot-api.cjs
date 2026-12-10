@@ -110,6 +110,9 @@ async function main() {
   const dbName = `kyc_batch2_${randomUUID().replace(/-/g, '')}`;
 
   process.env.NODE_ENV = 'test';
+  // B01's recovery frame is the self-service form; without this the policy fails closed onto the
+  // "not available" state and the phone step can never be shown.
+  process.env.CUSTOMER_CREDENTIAL_RECOVERY_ENABLED = 'true';
   process.env.LOG_LEVEL = process.env.LOG_LEVEL || 'silent';
   process.env.DB_HOST = socketDirectory;
   process.env.DB_PORT = String(port);
