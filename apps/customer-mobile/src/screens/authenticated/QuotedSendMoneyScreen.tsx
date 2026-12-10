@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { theme } from '../../theme';
 import { ApiClient } from '../../services/api-client';
 import { SecureStorage } from '../../services/secure-storage';
 import { useAuthStore } from '../../store/auth-store';
@@ -355,14 +357,14 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   };
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-      <Text style={styles.title}>Send Money</Text>
+      <Text style={styles.title}>Send money</Text>
       {!!storageError && <Text style={styles.error}>{storageError}</Text>}
       {!!error && (
         <Text style={styles.error} testID="send-error">
           {error}
         </Text>
       )}
-      {!ready && <Text>Loading recovery state…</Text>}
+      {!ready && <Text style={styles.muted}>Loading recovery state…</Text>}
       {ready && !storageError && !receipt && (
         <>
           {pending && (
@@ -373,7 +375,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
           )}
           {!pending && (
             <>
-              <Text>Recipient phone or receiving number</Text>
+              <Text style={styles.fieldLabel}>Recipient phone or receiving number</Text>
               <TextInput
                 testID="recipient-number"
                 style={styles.input}
@@ -405,9 +407,12 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
             </>
           )}
           {recipient && (
-            <Text testID="recipient-name">
-              {recipient.display} · {recipient.ownerType} · {recipient.receivingNumber}
-            </Text>
+            <View style={styles.recipientCard} testID="recipient-name">
+              <Feather name="user" size={18} color={theme.colors.board.green} />
+              <Text style={styles.recipientText}>
+                {recipient.display} · {recipient.ownerType} · {recipient.receivingNumber}
+              </Text>
+            </View>
           )}
           {recipient && !pending && (
             <>
@@ -417,7 +422,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
                 onPress={saveRecipient}
                 loading={busy}
               />
-              <Text>Amount in NGN</Text>
+              <Text style={styles.fieldLabel}>Amount in NGN</Text>
               <TextInput
                 testID="send-amount"
                 style={styles.input}
@@ -432,13 +437,27 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
             </>
           )}
           {quote && (
-            <View style={styles.summary} testID="quote-summary">
-              <Text>Amount: {money(quote.amountMinor)}</Text>
-              <Text>Fee: {money(quote.feeMinor)}</Text>
-              <Text>VAT: {money(quote.vatMinor)}</Text>
-              <Text>Total debit: {money(quote.totalDebitMinor)}</Text>
-              <Text>Quote expires: {new Date(quote.expiresAt).toLocaleString()}</Text>
-              <Text>Transaction PIN</Text>
+            <View style={styles.reviewCard} testID="quote-summary">
+              <View style={styles.reviewRow}>
+                <Text style={styles.reviewLabel}>Amount:</Text>
+                <Text style={styles.reviewValue}>{money(quote.amountMinor)}</Text>
+              </View>
+              <View style={styles.reviewRow}>
+                <Text style={styles.reviewLabel}>Fee:</Text>
+                <Text style={styles.reviewValue}>{money(quote.feeMinor)}</Text>
+              </View>
+              <View style={styles.reviewRow}>
+                <Text style={styles.reviewLabel}>VAT:</Text>
+                <Text style={styles.reviewValue}>{money(quote.vatMinor)}</Text>
+              </View>
+              <View style={[styles.reviewRow, styles.reviewTotalRow]}>
+                <Text style={styles.reviewTotalLabel}>Total debit:</Text>
+                <Text style={styles.reviewTotalValue}>{money(quote.totalDebitMinor)}</Text>
+              </View>
+              <Text style={styles.reviewExpiry}>
+                Quote expires: {new Date(quote.expiresAt).toLocaleString()}
+              </Text>
+              <Text style={styles.fieldLabel}>Transaction PIN</Text>
               <TextInput
                 testID="send-pin"
                 style={styles.input}
@@ -495,9 +514,99 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   );
 };
 const styles = StyleSheet.create({
-  container: { padding: 20, gap: 12 },
-  title: { fontSize: 22, fontWeight: '700' },
-  input: { borderWidth: 1, borderColor: '#94A3B8', borderRadius: 8, padding: 12 },
-  summary: { gap: 10, padding: 16, backgroundColor: '#E6F0EB', borderRadius: 8 },
-  error: { color: '#A00000' },
+  container: {
+    padding: theme.spacing.lg,
+    gap: theme.spacing.md,
+    backgroundColor: theme.colors.neutral.white,
+    flexGrow: 1,
+  },
+  title: {
+    fontSize: theme.typography.sizes.xxl,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.board.ink,
+  },
+  muted: { color: theme.colors.neutral.slate, fontSize: theme.typography.sizes.sm },
+  fieldLabel: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.semibold,
+    color: theme.colors.board.ink,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: theme.colors.board.hairline,
+    borderRadius: 12,
+    padding: theme.spacing.md,
+    fontSize: theme.typography.sizes.base,
+    color: theme.colors.board.ink,
+    backgroundColor: theme.colors.neutral.white,
+  },
+  recipientCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    backgroundColor: theme.colors.board.mint,
+    borderRadius: 14,
+    padding: theme.spacing.md,
+  },
+  recipientText: {
+    flex: 1,
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.semibold,
+    color: theme.colors.board.ink,
+  },
+  reviewCard: {
+    backgroundColor: theme.colors.surface.white,
+    borderWidth: 1,
+    borderColor: theme.colors.board.hairline,
+    borderRadius: 14,
+    padding: theme.spacing.md,
+    gap: theme.spacing.sm,
+  },
+  reviewRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: theme.spacing.xs,
+    gap: theme.spacing.md,
+  },
+  reviewLabel: {
+    fontSize: theme.typography.sizes.sm,
+    color: theme.colors.neutral.slate,
+  },
+  reviewValue: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.medium,
+    color: theme.colors.board.ink,
+  },
+  reviewTotalRow: {
+    backgroundColor: theme.colors.board.cream,
+    borderRadius: 10,
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: theme.spacing.sm,
+    marginTop: theme.spacing.xs,
+  },
+  reviewTotalLabel: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.board.ink,
+  },
+  reviewTotalValue: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.board.ink,
+  },
+  reviewExpiry: {
+    fontSize: theme.typography.sizes.xs,
+    color: theme.colors.neutral.gray,
+    marginTop: theme.spacing.xs,
+  },
+  summary: {
+    gap: theme.spacing.sm,
+    padding: theme.spacing.lg,
+    backgroundColor: theme.colors.surface.white,
+    borderWidth: 1,
+    borderColor: theme.colors.board.hairline,
+    borderRadius: 14,
+  },
+  error: { color: theme.colors.feedback.error, fontSize: theme.typography.sizes.sm },
 });

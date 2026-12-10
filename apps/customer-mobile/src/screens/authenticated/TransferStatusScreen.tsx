@@ -1,21 +1,81 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import * as Clipboard from 'expo-clipboard';
 
 import { theme } from '../../theme';
 import { Button } from '../../components/Button';
+import { LoadingState } from '../../components/LoadingState';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formatDateTime, formatMinor, statusLabel } from '../../services/presentation';
 import { BankingApi, type TransferStatus } from '../../services/banking';
 import { RootStackParamList } from '../../navigation/types';
+
+type StepState = 'done' | 'current' | 'pending' | 'failed';
+
+interface TimelineStep {
+  title: string;
+  body: string;
+  state: StepState;
+}
+
+/**
+ * Board 03's track timeline, derived only from the server state — it never claims a step the
+ * backend has not confirmed. `CONFIRMING`/`PROCESSING`/`AUTHORIZED` show the money in flight;
+ * only `SUCCESSFUL` marks the final step complete.
+ */
+function buildTimeline(
+  status: TransferStatus,
+  state: TransferStatus['state'] | undefined,
+): TimelineStep[] {
+  const steps = [
+    {
+      title: 'Transfer initiated',
+      body: formatDateTime(status.createdAt),
+      state: 'done' as StepState,
+    },
+    {
+      title: 'Processing',
+      body: "We're sending the money to the bank.",
+      state: 'pending' as StepState,
+    },
+    {
+      title: "At the recipient's bank",
+      body: `Awaiting confirmation from ${status.bankCode}.`,
+      state: 'pending' as StepState,
+    },
+    {
+      title: 'Completed',
+      body: "You'll see a confirmation shortly.",
+      state: 'pending' as StepState,
+    },
+  ];
+  switch (state) {
+    case 'SUCCESSFUL':
+      return steps.map((step) => ({ ...step, state: 'done' as StepState }));
+    case 'REVERSED':
+      return steps.map((step, index) => ({
+        ...step,
+        state: (index < 3 ? 'done' : 'failed') as StepState,
+      }));
+    case 'REJECTED':
+    case 'CANCELLED':
+      return steps.map((step, index) => ({
+        ...step,
+        state: (index === 0 ? 'done' : index === 1 ? 'failed' : 'pending') as StepState,
+      }));
+    case 'CONFIRMING':
+    case 'PROCESSING':
+    case 'AUTHORIZED':
+      return steps.map((step, index) => ({
+        ...step,
+        state: (index === 0 ? 'done' : index === 1 ? 'current' : 'pending') as StepState,
+      }));
+    default:
+      return steps;
+  }
+}
 
 type Props = NativeStackScreenProps<RootStackParamList, 'TransferStatus'>;
 
@@ -36,6 +96,7 @@ export const TransferStatusScreen: React.FC<Props> = ({ route, navigation }) => 
   const [status, setStatus] = useState<TransferStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
 
   const load = useCallback(async () => {
     setError('');
@@ -56,15 +117,11 @@ export const TransferStatusScreen: React.FC<Props> = ({ route, navigation }) => 
   }, [load]);
 
   if (isLoading) {
-    return (
-      <View style={styles.loading} accessibilityRole="progressbar">
-        <ActivityIndicator size="large" color={theme.colors.primary.main} />
-        <Text style={styles.loadingText}>Checking your transfer…</Text>
-      </View>
-    );
+    return <LoadingState message="Checking your transfer…" />;
   }
 
   const state = status?.state;
+  const timeline = status ? buildTimeline(status, state) : [];
 
   return (
     <SafeAreaView style={styles.container}>
@@ -95,7 +152,7 @@ export const TransferStatusScreen: React.FC<Props> = ({ route, navigation }) => 
         )}
 
         {status ? (
-          <View style={styles.card}>
+          <>
             {/*
               The CONFIRMING warning comes first and is the most prominent element on the screen, because
               it is the only thing that prevents a duplicate payment.
@@ -111,111 +168,248 @@ export const TransferStatusScreen: React.FC<Props> = ({ route, navigation }) => 
               </View>
             ) : null}
 
-            <View style={styles.row}>
-              <Text style={styles.rowLabel}>Amount</Text>
-              <Text style={styles.rowValue}>{formatMinor(status.amountMinor)}</Text>
+            {/* Board 03 track timeline — every step state comes from the server's state. */}
+            <View style={styles.timelineCard}>
+              {timeline.map((step, index) => (
+                <View
+                  key={step.title}
+                  style={[
+                    styles.timelineRow,
+                    index < timeline.length - 1 && styles.timelineRowSpaced,
+                  ]}
+                >
+                  <View style={styles.timelineRail}>
+                    <View
+                      style={[
+                        styles.timelineDot,
+                        step.state === 'done' && styles.timelineDotDone,
+                        step.state === 'current' && styles.timelineDotCurrent,
+                        step.state === 'failed' && styles.timelineDotFailed,
+                      ]}
+                    >
+                      {step.state === 'done' ? (
+                        <Feather name="check" size={11} color={theme.colors.neutral.white} />
+                      ) : step.state === 'failed' ? (
+                        <Feather name="x" size={11} color={theme.colors.feedback.error} />
+                      ) : null}
+                    </View>
+                    {index < timeline.length - 1 ? <View style={styles.timelineLine} /> : null}
+                  </View>
+                  <View style={styles.timelineCopy}>
+                    <Text style={styles.timelineTitle}>{step.title}</Text>
+                    <Text style={styles.timelineBody}>{step.body}</Text>
+                  </View>
+                </View>
+              ))}
             </View>
-            <View style={styles.row}>
-              <Text style={styles.rowLabel}>Status</Text>
-              {/*
+
+            <View style={styles.card}>
+              <View style={styles.row}>
+                <Text style={styles.rowLabel}>Amount</Text>
+                <Text style={styles.rowValue}>{formatMinor(status.amountMinor)}</Text>
+              </View>
+              <View style={styles.row}>
+                <Text style={styles.rowLabel}>Status</Text>
+                {/*
                 StatusBadge only accepts its known vocabulary; AUTHORIZED and CONFIRMING are real states that
                 it cannot render, and forcing them into PENDING would misstate what is happening. The
                 heading and the warning card carry those states instead.
               */}
-              {status.state === 'SUCCESSFUL' ||
-              status.state === 'REJECTED' ||
-              status.state === 'REVERSED' ||
-              status.state === 'CANCELLED' ? (
-                <StatusBadge
-                  status={
-                    status.state === 'SUCCESSFUL'
-                      ? 'SUCCESS'
-                      : status.state === 'REJECTED'
-                        ? 'FAILED'
-                        : status.state === 'REVERSED'
-                          ? 'EXPIRED'
-                          : 'CANCELLED'
-                  }
-                />
-              ) : (
-                <Text style={styles.rowValue}>{statusLabel(status.state)}</Text>
-              )}
-            </View>
-            <View style={styles.row}>
-              <Text style={styles.rowLabel}>Sent to</Text>
-              <Text style={styles.rowValue} selectable>
-                {status.bankCode} · •••• {status.accountNumberLast4}
-              </Text>
-            </View>
-            <View style={styles.row}>
-              <Text style={styles.rowLabel}>Reference</Text>
-              <Text style={styles.rowValue} selectable>
-                {status.operationReference}
-              </Text>
-            </View>
-            <View style={styles.row}>
-              <Text style={styles.rowLabel}>Started</Text>
-              <Text style={styles.rowValue}>{formatDateTime(status.createdAt)}</Text>
+                {status.state === 'SUCCESSFUL' ||
+                status.state === 'REJECTED' ||
+                status.state === 'REVERSED' ||
+                status.state === 'CANCELLED' ? (
+                  <StatusBadge
+                    status={
+                      status.state === 'SUCCESSFUL'
+                        ? 'SUCCESS'
+                        : status.state === 'REJECTED'
+                          ? 'FAILED'
+                          : status.state === 'REVERSED'
+                            ? 'EXPIRED'
+                            : 'CANCELLED'
+                    }
+                  />
+                ) : (
+                  <Text style={styles.rowValue}>{statusLabel(status.state)}</Text>
+                )}
+              </View>
+              <View style={styles.row}>
+                <Text style={styles.rowLabel}>Sent to</Text>
+                <Text style={styles.rowValue} selectable>
+                  {status.bankCode} · •••• {status.accountNumberLast4}
+                </Text>
+              </View>
+              <View style={styles.row}>
+                <Text style={styles.rowLabel}>Started</Text>
+                <Text style={styles.rowValue}>{formatDateTime(status.createdAt)}</Text>
+              </View>
+
+              {state === 'REJECTED' ? (
+                <Text style={styles.hint}>
+                  The bank did not complete this transfer. If your balance changed, contact support
+                  with the reference above.
+                </Text>
+              ) : null}
+              {state === 'REVERSED' ? (
+                <Text style={styles.hint}>
+                  The bank reversed this transfer. Any debit is returned to your wallet; contact
+                  support with the reference above if you do not see it.
+                </Text>
+              ) : null}
             </View>
 
-            {state === 'REJECTED' ? (
-              <Text style={styles.hint}>
-                The bank did not complete this transfer. If your balance changed, contact support
-                with the reference above.
-              </Text>
-            ) : null}
-            {state === 'REVERSED' ? (
-              <Text style={styles.hint}>
-                The bank reversed this transfer. Any debit is returned to your wallet; contact
-                support with the reference above if you do not see it.
-              </Text>
-            ) : null}
-          </View>
+            <View style={styles.referenceCard}>
+              <Text style={styles.referenceLabel}>Transaction reference</Text>
+              <View style={styles.referenceValueRow}>
+                <Text style={styles.referenceValue} selectable>
+                  {status.operationReference}
+                </Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Copy transfer reference"
+                  hitSlop={8}
+                  style={styles.copyButton}
+                  onPress={() => {
+                    void Clipboard.setStringAsync(status.operationReference).then(() => {
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    });
+                  }}
+                >
+                  <Feather
+                    name={copied ? 'check' : 'copy'}
+                    size={18}
+                    color={copied ? theme.colors.board.green : theme.colors.board.greenDeep}
+                  />
+                </TouchableOpacity>
+              </View>
+            </View>
+          </>
         ) : null}
 
         {/* Refresh is the only action. There is deliberately no "try again" control. */}
         <Button label="Check again" onPress={() => void load()} />
-
-        <TouchableOpacity
-          accessibilityRole="button"
+        <Button
+          label="Get help"
+          icon="headphones"
+          variant="mint"
           onPress={() => navigation.navigate('Support')}
-          style={styles.supportLink}
-        >
-          <Text style={styles.supportText}>Something looks wrong — contact support</Text>
-        </TouchableOpacity>
+        />
       </ScrollView>
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.surface.cream },
+  container: { flex: 1, backgroundColor: theme.colors.neutral.white },
   content: { padding: theme.spacing.lg, gap: theme.spacing.md },
-  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: theme.spacing.sm },
-  loadingText: { color: theme.colors.neutral.slate, fontSize: theme.typography.sizes.sm },
   eyebrow: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: theme.colors.board.greenDeep,
     textTransform: 'uppercase',
     letterSpacing: 1,
   },
   title: {
     fontSize: theme.typography.sizes.xl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.dark,
+    color: theme.colors.board.ink,
+  },
+  timelineCard: {
+    backgroundColor: theme.colors.surface.white,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: theme.colors.board.hairline,
+    padding: theme.spacing.lg,
+  },
+  timelineRow: { flexDirection: 'row', gap: theme.spacing.md },
+  timelineRowSpaced: { paddingBottom: theme.spacing.md },
+  timelineRail: { alignItems: 'center', width: 24 },
+  timelineDot: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: theme.colors.neutral.lightGray,
+    backgroundColor: theme.colors.neutral.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  timelineDotDone: {
+    backgroundColor: theme.colors.board.green,
+    borderColor: theme.colors.board.green,
+  },
+  timelineDotCurrent: {
+    borderColor: theme.colors.board.orange,
+    backgroundColor: theme.colors.board.peach,
+  },
+  timelineDotFailed: {
+    borderColor: theme.colors.feedback.error,
+    backgroundColor: theme.colors.feedback.errorLight,
+  },
+  timelineLine: {
+    width: 2,
+    flex: 1,
+    backgroundColor: theme.colors.board.hairline,
+    marginTop: 2,
+  },
+  timelineCopy: { flex: 1, paddingBottom: theme.spacing.xs },
+  timelineTitle: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.board.ink,
+  },
+  timelineBody: {
+    fontSize: theme.typography.sizes.xs,
+    color: theme.colors.neutral.slate,
+    marginTop: 2,
+    lineHeight: 17,
   },
   card: {
     backgroundColor: theme.colors.surface.white,
     borderRadius: 16,
+    borderWidth: 1,
+    borderColor: theme.colors.board.hairline,
     padding: theme.spacing.md,
     gap: theme.spacing.sm,
   },
+  referenceCard: {
+    backgroundColor: theme.colors.surface.white,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: theme.colors.board.hairline,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.xs,
+  },
+  referenceLabel: {
+    fontSize: theme.typography.sizes.xs,
+    color: theme.colors.neutral.slate,
+  },
+  referenceValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing.sm,
+  },
+  referenceValue: {
+    flex: 1,
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.semibold,
+    color: theme.colors.board.ink,
+  },
+  copyButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.board.mintSoft,
+  },
   warningCard: {
     backgroundColor: theme.colors.feedback.warningLight,
-    borderRadius: 10,
+    borderRadius: 12,
     padding: theme.spacing.md,
     gap: 6,
-    marginBottom: theme.spacing.sm,
   },
   warningTitle: {
     fontSize: theme.typography.sizes.base,
@@ -234,7 +428,7 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.dark,
+    color: theme.colors.board.ink,
   },
   hint: { fontSize: theme.typography.sizes.xs, lineHeight: 18, color: theme.colors.neutral.slate },
   banner: {
@@ -243,6 +437,4 @@ const styles = StyleSheet.create({
     padding: theme.spacing.md,
   },
   bannerText: { fontSize: theme.typography.sizes.sm, color: theme.colors.feedback.error },
-  supportLink: { alignItems: 'center', paddingVertical: theme.spacing.sm },
-  supportText: { fontSize: theme.typography.sizes.sm, color: theme.colors.primary.main },
 });

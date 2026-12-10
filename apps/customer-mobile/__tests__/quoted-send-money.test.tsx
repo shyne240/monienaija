@@ -75,9 +75,13 @@ async function prepare(screen: ReturnType<typeof render>) {
 test('resolves phone, displays server fees, confirms with PIN and shows receipt', async () => {
   const screen = render(<QuotedSendMoneyScreen />);
   await prepare(screen);
-  expect(screen.getByText('Fee: ₦1.00')).toBeTruthy();
-  expect(screen.getByText('VAT: ₦0.08')).toBeTruthy();
-  expect(screen.getByText('Total debit: ₦101.58')).toBeTruthy();
+  // ARENA 20 board review card: labels sit left, server values right.
+  expect(screen.getByText('Fee:')).toBeTruthy();
+  expect(screen.getByText('₦1.00')).toBeTruthy();
+  expect(screen.getByText('VAT:')).toBeTruthy();
+  expect(screen.getByText('₦0.08')).toBeTruthy();
+  expect(screen.getByText('Total debit:')).toBeTruthy();
+  expect(screen.getByText('₦101.58')).toBeTruthy();
   expect(ApiClient.post).toHaveBeenCalledWith(
     `${base}/transfer-quotes`,
     expect.objectContaining({ destinationWalletId: 'dest', amountMinor: '10050', currency: 'NGN' }),
