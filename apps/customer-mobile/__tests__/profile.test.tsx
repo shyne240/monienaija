@@ -58,16 +58,18 @@ describe('Profile Screen Account Tests', () => {
       return Promise.reject(new Error('unexpected url'));
     });
 
-    const { getByText } = render(<ProfileScreen />);
+    const { getByText, queryByText } = render(<ProfileScreen />);
 
     await waitFor(() => {
       expect(ApiClient.get).toHaveBeenCalledWith('/customers/me');
       expect(ApiClient.get).toHaveBeenCalledWith('/customers/me/profile');
       expect(getByText('Femi Kuti')).toBeTruthy();
-      expect(getByText('Ref: MN-08012345678')).toBeTruthy();
-      expect(getByText('cust-uuid-888')).toBeTruthy();
-      expect(getByText('INDIVIDUAL')).toBeTruthy();
+      expect(getByText('Personal account')).toBeTruthy();
     });
+    // ARENA 20 correction: raw customer IDs and audit references never reach customer screens.
+    expect(queryByText('Ref: MN-08012345678')).toBeNull();
+    expect(queryByText('cust-uuid-888')).toBeNull();
+    expect(queryByText('INDIVIDUAL')).toBeNull();
   });
 
   test('should render error banner when the identity API call fails', async () => {
@@ -101,13 +103,17 @@ describe('Profile Screen Account Tests', () => {
       return Promise.reject(new Error('unexpected url'));
     });
 
-    const { getByText } = render(<ProfileScreen />);
+    const { getByText, queryByText } = render(<ProfileScreen />);
 
     await waitFor(() => {
-      expect(getByText('LEVEL_2')).toBeTruthy();
-      expect(getByText('APPROVED')).toBeTruthy();
-      expect(getByText('ACTIVE')).toBeTruthy();
+      // Plain language instead of raw backend codes.
+      expect(getByText('Tier 2 · Enhanced')).toBeTruthy();
+      expect(getByText('Approved')).toBeTruthy();
+      expect(getByText('Active')).toBeTruthy();
     });
+    expect(queryByText('LEVEL_2')).toBeNull();
+    expect(queryByText('APPROVED')).toBeNull();
+    expect(queryByText('ACTIVE')).toBeNull();
   });
 
   // V1-CUSTOMER-08
@@ -129,12 +135,13 @@ describe('Profile Screen Account Tests', () => {
       return Promise.reject(new Error('unexpected url'));
     });
 
-    const { getByText } = render(<ProfileScreen />);
+    const { getByText, queryByText } = render(<ProfileScreen />);
 
     await waitFor(() => {
-      expect(getByText('SUSPENDED')).toBeTruthy();
+      expect(getByText('Suspended')).toBeTruthy();
       expect(getByText(/account is suspended/i)).toBeTruthy();
     });
+    expect(queryByText('SUSPENDED')).toBeNull();
   });
 
   // V1-CUSTOMER-08
@@ -230,8 +237,9 @@ describe('Profile Screen Account Tests', () => {
     const { queryByText, getByText } = render(<ProfileScreen />);
 
     await waitFor(() => {
-      expect(getByText('cust-uuid-888')).toBeTruthy();
+      expect(getByText('Personal account')).toBeTruthy();
     });
+    expect(queryByText('cust-uuid-888')).toBeNull();
     expect(queryByText('Transaction Limits')).toBeNull();
   });
 });

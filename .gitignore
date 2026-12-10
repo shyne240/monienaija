@@ -35,3 +35,6 @@ data/
 google_drive/
 .arena-audit/
 review-evidence/
+
+# Arena 20 capture tooling (local only)
+arena20-tools/

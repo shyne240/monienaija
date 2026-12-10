@@ -357,7 +357,7 @@ export const HomeScreen: React.FC = () => {
 
         <View style={styles.actionsRow}>
           <Button
-            label="Send money"
+            label="Transfer"
             icon="send"
             style={styles.primaryAction}
             onPress={() => navigation.navigate('SendMoney')}
@@ -382,17 +382,6 @@ export const HomeScreen: React.FC = () => {
               <Feather name="clock" size={18} color={theme.colors.board.orange} />
             </View>
             <Text style={styles.quickLabel}>History</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Open recipients"
-            style={[styles.quickTile, styles.tileMint]}
-            onPress={() => navigation.navigate('BankWithdrawal')}
-          >
-            <View style={[styles.quickIcon, styles.quickIconMint]}>
-              <Feather name="user" size={18} color={theme.colors.board.green} />
-            </View>
-            <Text style={styles.quickLabel}>Recipients</Text>
           </TouchableOpacity>
           <TouchableOpacity
             accessibilityRole="button"

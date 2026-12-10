@@ -26,7 +26,6 @@ import {
   KYC_STATUS_LABELS,
   productLabel,
   statusLabel,
-  statusTone,
 } from '../../services/presentation';
 
 interface RequirementGroup {
@@ -183,7 +182,7 @@ export const KycStatusScreen: React.FC = () => {
           <Text style={styles.cardMeta}>
             {kyc?.policy.configured
               ? `Requirement policy version ${kyc.policy.version ?? '—'} is in effect.`
-              : 'No requirement policy is in effect, so no upgrade requirement is published.'}
+              : 'We have not published upgrade requirements for your account yet.'}
           </Text>
           {kyc?.assessment ? (
             <View style={styles.assessmentBlock}>
@@ -243,8 +242,6 @@ export const KycStatusScreen: React.FC = () => {
                 Candidate status · {statusLabel(candidateStatus)} — not a tier or financial-access
                 decision.
               </Text>
-            ) : kyc?.evidenceAssessment.reason ? (
-              <Text style={styles.reasonCode}>{kyc.evidenceAssessment.reason}</Text>
             ) : null}
           </View>
           {groups.length > 0 ? (
@@ -294,15 +291,15 @@ export const KycStatusScreen: React.FC = () => {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Transaction limits</Text>
           {limitsError ? <Text style={styles.cardBody}>{limitsError}</Text> : null}
-          {!limitsError && (!limits || limits.products.length === 0) ? (
-            <Text style={styles.cardBody}>
-              No limit products are configured for your account, so there is nothing to display.
-              Your tier does not change because of this.
-            </Text>
+          {!limitsError &&
+          (!limits || limits.products.filter((product) => product.configured).length === 0) ? (
+            <Text style={styles.cardBody}>No spending limits apply to your account right now.</Text>
           ) : null}
-          {limits?.products.map((product) => (
-            <LimitProduct key={`${product.product}-${product.direction}`} product={product} />
-          ))}
+          {limits?.products
+            .filter((product) => product.configured)
+            .map((product) => (
+              <LimitProduct key={`${product.product}-${product.direction}`} product={product} />
+            ))}
         </View>
 
         <View style={styles.card}>
@@ -325,36 +322,29 @@ const LimitProduct: React.FC<{ product: CustomerLimitProduct }> = ({ product }) 
   <View style={styles.productBlock}>
     <View style={styles.productHeader}>
       <Text style={styles.productTitle}>{productLabel(product.product)}</Text>
-      <StatusBadge status={product.configured ? statusTone('ACTIVE') : statusTone('PENDING')} />
     </View>
     <Text style={styles.cardMeta}>
       {product.direction === 'INCOMING' ? 'Money in' : 'Money out'} · {product.currency}
     </Text>
-    {!product.configured ? (
-      <Text style={styles.cardBody}>No limits are configured for this product.</Text>
-    ) : (
-      <>
-        {product.perTransactionMinMinor || product.perTransactionMaxMinor ? (
-          <Text style={styles.limitRow}>
-            Per transaction: {formatMinor(product.perTransactionMinMinor)} –{' '}
-            {formatMinor(product.perTransactionMaxMinor)}
-          </Text>
-        ) : null}
-        {product.walletBalanceMaxMinor ? (
-          <Text style={styles.limitRow}>
-            Maximum wallet balance: {formatMinor(product.walletBalanceMaxMinor)}
-          </Text>
-        ) : null}
-        {product.windows.map((window) => (
-          <Text key={`${window.dimension}-${window.period}`} style={styles.limitRow}>
-            {window.period.charAt(0) + window.period.slice(1).toLowerCase()}:{' '}
-            {window.kind === 'AMOUNT'
-              ? `${formatMinor(window.limitMinor)} limit · ${formatMinor(window.remainingMinor)} remaining`
-              : `${window.limitCount ?? '—'} transactions · ${window.remainingCount ?? '—'} remaining`}
-          </Text>
-        ))}
-      </>
-    )}
+    {product.perTransactionMinMinor || product.perTransactionMaxMinor ? (
+      <Text style={styles.limitRow}>
+        Per transaction: {formatMinor(product.perTransactionMinMinor)} –{' '}
+        {formatMinor(product.perTransactionMaxMinor)}
+      </Text>
+    ) : null}
+    {product.walletBalanceMaxMinor ? (
+      <Text style={styles.limitRow}>
+        Maximum wallet balance: {formatMinor(product.walletBalanceMaxMinor)}
+      </Text>
+    ) : null}
+    {product.windows.map((window) => (
+      <Text key={`${window.dimension}-${window.period}`} style={styles.limitRow}>
+        {window.period.charAt(0) + window.period.slice(1).toLowerCase()}:{' '}
+        {window.kind === 'AMOUNT'
+          ? `${formatMinor(window.limitMinor)} limit · ${formatMinor(window.remainingMinor)} remaining`
+          : `${window.limitCount ?? '—'} transactions · ${window.remainingCount ?? '—'} remaining`}
+      </Text>
+    ))}
   </View>
 );
 

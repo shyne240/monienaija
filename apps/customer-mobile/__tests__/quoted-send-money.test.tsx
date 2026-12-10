@@ -64,7 +64,7 @@ beforeEach(async () => {
 
 async function prepare(screen: ReturnType<typeof render>) {
   await waitFor(() => expect(screen.getByTestId('recipient-number')).toBeTruthy());
-  fireEvent.changeText(screen.getByTestId('recipient-number'), '08000000001');
+  fireEvent.changeText(screen.getByTestId('recipient-number'), '0800000001');
   fireEvent.press(screen.getByText('Verify recipient'));
   await waitFor(() => expect(screen.getByTestId('recipient-name')).toBeTruthy());
   fireEvent.changeText(screen.getByTestId('send-amount'), '100.50');
@@ -430,4 +430,90 @@ test('selected bound beneficiary is included in the authenticated quote request'
     expect.objectContaining({ beneficiaryId: 'saved', destinationWalletId: 'dest' }),
     expect.anything(),
   );
+});
+
+test('confirmed no-match says "No MonieNaija account found" and keeps the number editable', async () => {
+  (ApiClient.get as jest.Mock).mockImplementation(async (path: string) => {
+    if (path === '/customers/me/wallets')
+      return [{ id: 'source', currency: 'NGN', status: 'ACTIVE' }];
+    if (path === '/customers/me/beneficiaries') return { items: [] };
+    if (path.includes('transfer-recipient')) {
+      const notFound: any = new Error('Recipient 0123456789 not found');
+      notFound.status = 404;
+      throw notFound;
+    }
+    throw new Error('unexpected');
+  });
+  const screen = render(<QuotedSendMoneyScreen />);
+  await waitFor(() => expect(screen.getByTestId('recipient-number')).toBeTruthy());
+  fireEvent.changeText(screen.getByTestId('recipient-number'), '0123456789');
+  fireEvent.press(screen.getByText('Verify recipient'));
+  await waitFor(() => expect(screen.getByText('No MonieNaija account found')).toBeTruthy());
+  expect(screen.queryByTestId('recipient-name')).toBeNull();
+  // The customer can edit the number straight away.
+  fireEvent.changeText(screen.getByTestId('recipient-number'), '0123456790');
+  expect(screen.getByTestId('recipient-number').props.value).toBe('0123456790');
+});
+
+test('anything that is not a 10-digit account number never reaches the resolver', async () => {
+  const screen = render(<QuotedSendMoneyScreen />);
+  await waitFor(() => expect(screen.getByTestId('recipient-number')).toBeTruthy());
+  fireEvent.changeText(screen.getByTestId('recipient-number'), '12345');
+  fireEvent.press(screen.getByText('Verify recipient'));
+  await waitFor(() =>
+    expect(screen.getByText('Enter the 10-digit MonieNaija account number.')).toBeTruthy(),
+  );
+  expect(ApiClient.get).not.toHaveBeenCalledWith(
+    expect.stringContaining('transfer-recipient'),
+    expect.anything(),
+  );
+});
+
+test('a verified match shows the approved icon, verified name and masked number only', async () => {
+  const screen = render(<QuotedSendMoneyScreen />);
+  await waitFor(() => expect(screen.getByTestId('recipient-number')).toBeTruthy());
+  fireEvent.changeText(screen.getByTestId('recipient-number'), '8000000001');
+  fireEvent.press(screen.getByText('Verify recipient'));
+  await waitFor(() => expect(screen.getByTestId('recipient-name')).toBeTruthy());
+  expect(screen.getByText('Ada')).toBeTruthy();
+  expect(screen.getByText('8000****0001')).toBeTruthy();
+  // Full number and internal owner type never reach the match card.
+  expect(screen.queryByText('8000000001')).toBeNull();
+  expect(screen.queryByText(/AGENT/)).toBeNull();
+});
+
+test('searchable Recent and Saved beneficiaries narrow by name and number', async () => {
+  (ApiClient.get as jest.Mock).mockImplementation(async (path: string) => {
+    if (path === '/customers/me/wallets')
+      return [{ id: 'source', currency: 'NGN', status: 'ACTIVE' }];
+    if (path === '/customers/me/beneficiaries')
+      return {
+        items: [{ id: 'saved', nickname: 'Friend', receivingNumber: '8000000001', isActive: true }],
+      };
+    if (path.startsWith('/customers/me/transactions'))
+      return {
+        items: [
+          {
+            type: 'WALLET_TRANSFER',
+            direction: 'SENT',
+            counterparty: { displayName: 'Chidi Okeke', receivingNumber: '8012345678' },
+          },
+          { type: 'FUNDING', direction: 'CREDIT', counterparty: null },
+        ],
+      };
+    if (path.includes('transfer-recipient')) return recipient;
+    throw new Error('unexpected');
+  });
+  const screen = render(<QuotedSendMoneyScreen />);
+  await waitFor(() => expect(screen.getByText('Saved: Friend')).toBeTruthy());
+  expect(screen.getByText('Chidi Okeke')).toBeTruthy();
+  expect(screen.getByText('8012****5678')).toBeTruthy();
+
+  fireEvent.changeText(screen.getByTestId('beneficiary-search'), 'chidi');
+  expect(screen.queryByText('Saved: Friend')).toBeNull();
+  expect(screen.getByText('Chidi Okeke')).toBeTruthy();
+
+  fireEvent.changeText(screen.getByTestId('beneficiary-search'), '8000000001');
+  expect(screen.getByText('Saved: Friend')).toBeTruthy();
+  expect(screen.queryByText('Chidi Okeke')).toBeNull();
 });

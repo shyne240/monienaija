@@ -24,6 +24,10 @@ interface SavedBeneficiary {
   recipientType?: 'CUSTOMER' | 'AGENT' | null;
   recipientId?: string | null;
 }
+interface RecentRecipient {
+  receivingNumber: string;
+  display: string;
+}
 interface Quote {
   quoteId: string;
   sourceWalletId: string;
@@ -66,6 +70,12 @@ function money(value: string): string {
   const v = value.padStart(3, '0');
   return `₦${v.slice(0, -2)}.${v.slice(-2)}`;
 }
+/** Board-approved masking: first four and last four only, never the full number. */
+function maskNumber(value: string): string {
+  const digits = value.replace(/\D/g, '');
+  if (digits.length < 8) return value;
+  return `${digits.slice(0, 4)}****${digits.slice(-4)}`;
+}
 function validPending(value: unknown, ownerId: string): value is Pending {
   if (!value || typeof value !== 'object') return false;
   const p = value as Pending;
@@ -107,7 +117,9 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   const inFlight = useRef(false);
   const [walletId, setWalletId] = useState('');
   const [beneficiaries, setBeneficiaries] = useState<SavedBeneficiary[]>([]);
+  const [recent, setRecent] = useState<RecentRecipient[]>([]);
   const [selectedSaved, setSelectedSaved] = useState<SavedBeneficiary | null>(null);
+  const [search, setSearch] = useState('');
   const storageKey = `p2p.confirm.${ownerId ?? 'missing'}`;
   const base = '/customers/me';
   useEffect(() => {
@@ -148,6 +160,34 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
         } catch {
           /* Optional saved recipients; direct lookup remains available. */
         }
+        try {
+          // Recent recipients: sent wallet transfers from the customer's own history.
+          const history = await ApiClient.get<{
+            items: Array<{
+              type: string;
+              direction: string;
+              counterparty?: {
+                displayName?: string | null;
+                receivingNumber?: string | null;
+              } | null;
+            }>;
+          }>('/customers/me/transactions?page=1&limit=20');
+          const seen = new Set<string>();
+          const recents: RecentRecipient[] = [];
+          for (const item of history.items ?? []) {
+            if (item.type !== 'WALLET_TRANSFER' || item.direction !== 'SENT') continue;
+            const number = item.counterparty?.receivingNumber;
+            if (!number || seen.has(number)) continue;
+            seen.add(number);
+            recents.push({
+              receivingNumber: number,
+              display: item.counterparty?.displayName || 'MonieNaija recipient',
+            });
+          }
+          if (alive) setRecent(recents);
+        } catch {
+          /* Recents are optional; the account-number field always works. */
+        }
       } catch {
         if (alive)
           setStorageError(
@@ -164,6 +204,12 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
 
   const verify = async () => {
     if (inFlight.current || pending) return;
+    const candidate = identifier.trim();
+    // Launch scope: MonieNaija accounts only — a 10-digit account number.
+    if (!/^\d{10}$/.test(candidate)) {
+      setError('Enter the 10-digit MonieNaija account number.');
+      return;
+    }
     inFlight.current = true;
     setBusy(true);
     setError('');
@@ -171,7 +217,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
     setQuote(null);
     try {
       const r = await ApiClient.get<Recipient>(
-        `${base}/transfer-recipient?identifier=${encodeURIComponent(identifier.trim())}&currency=NGN`,
+        `${base}/transfer-recipient?identifier=${encodeURIComponent(candidate)}&currency=NGN`,
       );
       if (r.status !== 'ACTIVE' || !r.walletId || !r.ownerId)
         throw new Error('Recipient unavailable');
@@ -181,8 +227,14 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
       )
         throw new Error('Saved recipient identity changed');
       setRecipient(r);
-    } catch {
-      setError('Could not verify this recipient. Check the number and try again.');
+    } catch (err) {
+      // Confirmed no-match from the resolver (HTTP 404): the number is not a MonieNaija account.
+      const status = (err as { status?: number } | null)?.status;
+      if (status === 404) {
+        setError('No MonieNaija account found');
+      } else {
+        setError('Could not verify this recipient. Check the number and try again.');
+      }
     } finally {
       setBusy(false);
       inFlight.current = false;
@@ -375,11 +427,13 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
           )}
           {!pending && (
             <>
-              <Text style={styles.fieldLabel}>Recipient phone or receiving number</Text>
+              <Text style={styles.fieldLabel}>MonieNaija account number</Text>
               <TextInput
                 testID="recipient-number"
                 style={styles.input}
-                keyboardType="phone-pad"
+                keyboardType="number-pad"
+                maxLength={10}
+                placeholder="0123456789"
                 value={identifier}
                 onChangeText={(v) => {
                   setIdentifier(v);
@@ -389,29 +443,86 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
                 }}
               />
               <Button label="Verify recipient" onPress={verify} loading={busy} />
-              {beneficiaries
-                .filter((b) => b.isActive && b.receivingNumber)
-                .map((b) => (
-                  <Button
-                    key={b.id}
-                    label={`Saved: ${b.nickname}`}
-                    variant="outline"
+
+              {/* Searchable Recent + Saved beneficiaries — launch scope is MonieNaija accounts. */}
+              <Text style={styles.fieldLabel}>Recipients</Text>
+              <TextInput
+                testID="beneficiary-search"
+                style={styles.input}
+                placeholder="Search recipients"
+                value={search}
+                onChangeText={setSearch}
+              />
+              {(() => {
+                const needle = search.trim().toLowerCase();
+                const savedRows = beneficiaries
+                  .filter((b) => b.isActive && b.receivingNumber)
+                  .map((b) => ({
+                    key: `saved-${b.id}`,
+                    label: `Saved: ${b.nickname}`,
+                    number: b.receivingNumber as string,
+                    saved: b,
+                  }));
+                const recentRows = recent
+                  .filter((r) => !savedRows.some((s) => s.number === r.receivingNumber))
+                  .map((r) => ({
+                    key: `recent-${r.receivingNumber}`,
+                    label: r.display,
+                    number: r.receivingNumber,
+                    saved: null,
+                  }));
+                const rows = [...savedRows, ...recentRows].filter(
+                  (row) =>
+                    !needle ||
+                    row.label.toLowerCase().includes(needle) ||
+                    row.number.replace(/\D/g, '').includes(needle),
+                );
+                if (rows.length === 0) {
+                  return (
+                    <Text style={styles.muted}>
+                      {needle
+                        ? 'No recipients match your search.'
+                        : 'No saved or recent recipients yet. Enter an account number above.'}
+                    </Text>
+                  );
+                }
+                return rows.map((row) => (
+                  <TouchableOpacity
+                    key={row.key}
+                    accessibilityRole="button"
+                    testID={`beneficiary-${row.key}`}
+                    style={styles.beneficiaryRow}
                     onPress={() => {
-                      setIdentifier(b.receivingNumber!);
-                      setSelectedSaved(b);
+                      setIdentifier(row.number);
+                      setSelectedSaved(row.saved);
                       setRecipient(null);
                       setQuote(null);
                     }}
-                  />
-                ))}
+                  >
+                    <View style={styles.beneficiaryIcon}>
+                      <Feather name="user" size={16} color={theme.colors.board.green} />
+                    </View>
+                    <View style={styles.beneficiaryCopy}>
+                      <Text style={styles.beneficiaryName} numberOfLines={1}>
+                        {row.label}
+                      </Text>
+                      <Text style={styles.beneficiaryNumber}>{maskNumber(row.number)}</Text>
+                    </View>
+                    <Feather name="chevron-right" size={16} color={theme.colors.neutral.slate} />
+                  </TouchableOpacity>
+                ));
+              })()}
             </>
           )}
           {recipient && (
             <View style={styles.recipientCard} testID="recipient-name">
-              <Feather name="user" size={18} color={theme.colors.board.green} />
-              <Text style={styles.recipientText}>
-                {recipient.display} · {recipient.ownerType} · {recipient.receivingNumber}
-              </Text>
+              <View style={styles.recipientBadge}>
+                <Feather name="check-circle" size={20} color={theme.colors.board.green} />
+              </View>
+              <View style={styles.recipientCopy}>
+                <Text style={styles.recipientText}>{recipient.display}</Text>
+                <Text style={styles.recipientNumber}>{maskNumber(recipient.receivingNumber)}</Text>
+              </View>
             </View>
           )}
           {recipient && !pending && (
@@ -566,11 +677,54 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: theme.spacing.md,
   },
+  recipientBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: theme.colors.neutral.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recipientCopy: { flex: 1 },
   recipientText: {
-    flex: 1,
+    fontSize: theme.typography.sizes.base,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.board.ink,
+  },
+  recipientNumber: {
+    fontSize: theme.typography.sizes.sm,
+    color: theme.colors.board.greenDeep,
+    marginTop: 2,
+    letterSpacing: 0.5,
+  },
+  beneficiaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.board.hairline,
+    borderRadius: 12,
+    padding: theme.spacing.sm,
+    backgroundColor: theme.colors.surface.white,
+  },
+  beneficiaryIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: theme.colors.board.tileMint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  beneficiaryCopy: { flex: 1 },
+  beneficiaryName: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
     color: theme.colors.board.ink,
+  },
+  beneficiaryNumber: {
+    fontSize: theme.typography.sizes.xs,
+    color: theme.colors.neutral.slate,
+    marginTop: 1,
   },
   chipRow: {
     flexDirection: 'row',

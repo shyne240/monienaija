@@ -146,11 +146,12 @@ describe('KycStatusScreen (real backend policy projection)', () => {
 
   test('states that evidence assessment is unavailable instead of implying a pass or fail', async () => {
     route(kycProjection(), limitsFixture);
-    const { getByText, getAllByText } = render(<KycStatusScreen />);
+    const { getByText, getAllByText, queryByText } = render(<KycStatusScreen />);
 
-    await waitFor(() => expect(getByText('TRUSTED_EVIDENCE_UNAVAILABLE')).toBeTruthy());
-    expect(getByText('Evidence assessment')).toBeTruthy();
+    await waitFor(() => expect(getByText('Evidence assessment')).toBeTruthy());
     expect(getAllByText(/cannot yet assess verified identity evidence/).length).toBeGreaterThan(0);
+    // ARENA 20 correction: raw internal reason codes never reach customer screens.
+    expect(queryByText('TRUSTED_EVIDENCE_UNAVAILABLE')).toBeNull();
   });
 
   test('surfaces a manual hold as review in progress with no resubmission request', async () => {
@@ -168,13 +169,15 @@ describe('KycStatusScreen (real backend policy projection)', () => {
     expect(queryByText(/please resubmit|upload again/i)).toBeNull();
   });
 
-  test('renders configured limits and explains an unconfigured product honestly', async () => {
+  test('renders configured limits and hides products that have none', async () => {
     route(kycProjection(), limitsFixture);
-    const { getByText } = render(<KycStatusScreen />);
+    const { getByText, queryByText } = render(<KycStatusScreen />);
 
     await waitFor(() => expect(getByText('Send to a MonieNaija wallet')).toBeTruthy());
     expect(getByText(/₦20,000\.00 limit · ₦15,000\.00 remaining/)).toBeTruthy();
-    expect(getByText('No limits are configured for this product.')).toBeTruthy();
+    // Per-product Pending rows and missing-configuration messages are removed.
+    expect(queryByText('No limits are configured for this product.')).toBeNull();
+    expect(queryByText('Cash transfer received')).toBeNull();
   });
 
   test('reports an unconfigured policy instead of inventing requirements', async () => {
@@ -192,8 +195,8 @@ describe('KycStatusScreen (real backend policy projection)', () => {
     const { getByText, queryByText } = render(<KycStatusScreen />);
 
     await waitFor(() => expect(getByText('Tier 0 · Unverified')).toBeTruthy());
-    expect(getByText(/No requirement policy is in effect/)).toBeTruthy();
-    expect(getByText(/No limit products are configured/)).toBeTruthy();
+    expect(getByText(/We have not published upgrade requirements/)).toBeTruthy();
+    expect(getByText('No spending limits apply to your account right now.')).toBeTruthy();
     expect(queryByText(/What Tier/)).toBeNull();
   });
 

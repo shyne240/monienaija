@@ -10,6 +10,7 @@ import { LoadingState } from '../../components/LoadingState';
 import { Feather } from '@expo/vector-icons';
 import { useAuthStore } from '../../store/auth-store';
 import { ApiClient } from '../../services/api-client';
+import { KYC_LEVEL_LABELS, KYC_STATUS_LABELS } from '../../services/presentation';
 import { RootStackParamList } from '../../navigation/types';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Profile'>;
@@ -102,6 +103,30 @@ function kycStatusStyle(status: string | undefined) {
   }
 }
 
+// ARENA 20 correction — customer screens never show raw internal codes.
+function accountTypeLabel(type: string | undefined): string {
+  const value = (type || 'INDIVIDUAL').toUpperCase();
+  if (value === 'INDIVIDUAL') return 'Personal account';
+  if (value === 'BUSINESS') return 'Business account';
+  return value.charAt(0) + value.slice(1).toLowerCase();
+}
+function accountStatusLabel(status: string | undefined): string {
+  const value = (status || '').toUpperCase();
+  if (value === 'ACTIVE') return 'Active';
+  if (value === 'SUSPENDED') return 'Suspended';
+  if (value === 'PENDING') return 'In review';
+  if (!value) return 'Unknown';
+  return value.charAt(0) + value.slice(1).toLowerCase();
+}
+function verificationLevelLabel(level: string | undefined): string {
+  if (!level || level === 'NONE') return KYC_LEVEL_LABELS.NONE ?? 'Not started';
+  return KYC_LEVEL_LABELS[level] ?? 'Not started';
+}
+function verificationStatusLabel(status: string | undefined): string {
+  if (!status) return 'Not started';
+  return KYC_STATUS_LABELS[status] ?? 'In review';
+}
+
 /**
  * V1-CUSTOMER-02 — reads from the authenticated `GET /customers/me` and
  * `GET /customers/me/profile` routes instead of the legacy unauthenticated
@@ -117,7 +142,7 @@ function kycStatusStyle(status: string | undefined) {
  */
 export const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
-  const { customerId, logout } = useAuthStore();
+  const { logout } = useAuthStore();
   const [identity, setIdentity] = useState<CustomerIdentity | null>(null);
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [limits, setLimits] = useState<LimitProductView[] | null>(null);
@@ -164,7 +189,6 @@ export const ProfileScreen: React.FC = () => {
             <Text style={styles.avatarText}>{(displayName || 'M').charAt(0).toUpperCase()}</Text>
           </View>
           <Text style={styles.name}>{displayName || 'MonieNaija Customer'}</Text>
-          <Text style={styles.phone}>Ref: {identity?.reference || 'N/A'}</Text>
         </View>
 
         {identity?.kycStatus === 'APPROVED' ? (
@@ -220,23 +244,16 @@ export const ProfileScreen: React.FC = () => {
           <Text style={styles.sectionTitle}>Account Information</Text>
 
           <View style={styles.row}>
-            <Text style={styles.label}>Customer ID</Text>
-            <Text style={styles.value}>{customerId}</Text>
+            <Text style={styles.label}>Account type</Text>
+            <Text style={styles.value}>{accountTypeLabel(identity?.type)}</Text>
           </View>
 
           <View style={styles.divider} />
 
           <View style={styles.row}>
-            <Text style={styles.label}>Account Type</Text>
-            <Text style={styles.value}>{identity?.type || 'INDIVIDUAL'}</Text>
-          </View>
-
-          <View style={styles.divider} />
-
-          <View style={styles.row}>
-            <Text style={styles.label}>Status</Text>
+            <Text style={styles.label}>Account status</Text>
             <Text style={[styles.value, styles.statusBold, statusStyle(identity?.status)]}>
-              {identity?.status || '—'}
+              {accountStatusLabel(identity?.status)}
             </Text>
           </View>
 
@@ -252,23 +269,23 @@ export const ProfileScreen: React.FC = () => {
           <View style={styles.divider} />
 
           <View style={styles.row}>
-            <Text style={styles.label}>KYC Level</Text>
-            <Text style={styles.value}>{identity?.kycLevel || 'NONE'}</Text>
+            <Text style={styles.label}>Verification level</Text>
+            <Text style={styles.value}>{verificationLevelLabel(identity?.kycLevel)}</Text>
           </View>
 
           <View style={styles.divider} />
 
           <View style={styles.row}>
-            <Text style={styles.label}>KYC Status</Text>
+            <Text style={styles.label}>Verification status</Text>
             <Text style={[styles.value, styles.statusBold, kycStatusStyle(identity?.kycStatus)]}>
-              {identity?.kycStatus || 'NOT_STARTED'}
+              {verificationStatusLabel(identity?.kycStatus)}
             </Text>
           </View>
 
           <View style={styles.divider} />
 
           <View style={styles.row}>
-            <Text style={styles.label}>Registered On</Text>
+            <Text style={styles.label}>Registered on</Text>
             <Text style={styles.value}>
               {identity?.createdAt
                 ? new Date(identity.createdAt).toLocaleDateString('en-NG')
