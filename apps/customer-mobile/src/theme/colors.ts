@@ -28,6 +28,31 @@ export const colors = {
     goldInk: '#6B5320',
     hairline: '#E4E0D2',
   },
+  /**
+   * ARENA 20 — approved six-board palette, sampled from the board PNGs. Additive only: these are
+   * the exact fills the approved frames use (vivid action green, pale mint surfaces, cream
+   * highlights, share orange). Existing tokens stay untouched.
+   */
+  board: {
+    green: '#019650', // primary action buttons (Send money, Get help)
+    greenDeep: '#017A43', // pressed / dark accent on green
+    mint: '#DFF7EB', // pale mint surfaces (hero cards, pale buttons)
+    mintSoft: '#E2F8ED', // circular icon tiles in rows
+    mintStrong: '#B1F1CA', // circular icon tile inside the detail hero
+    mintChip: '#E7F9F1', // filter chips
+    mintLine: '#B7E6CC', // mint hairlines / scalloped receipt outline
+    pill: '#BDF6C3', // human status pill background
+    pillInk: '#157A3C', // human status pill text
+    cream: '#FEF2D2', // highlighted Total row
+    creamTile: '#FEF2D1', // warm icon tiles (History, Cards)
+    peach: '#FEEAC0', // decorative balance-card blobs
+    orange: '#FD7118', // Share button
+    tileMint: '#E5F8EF', // Recipients tile
+    tileWarm: '#FEEFE2', // Settings tile
+    moneyIn: '#16A34A', // incoming amounts
+    hairline: '#EEF1F0', // row dividers on white
+    ink: '#0B1210', // board headline black
+  },
   neutral: {
     black: '#0A0F0D',
     charcoal: '#1E293B',

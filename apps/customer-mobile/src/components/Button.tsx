@@ -6,15 +6,27 @@ import {
   TouchableOpacity,
   TouchableOpacityProps,
 } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 
 import { theme } from '../theme';
 
 interface ButtonProps extends TouchableOpacityProps {
   label: string;
-  variant?: 'primary' | 'secondary' | 'outline' | 'text';
+  variant?: 'primary' | 'secondary' | 'outline' | 'text' | 'mint' | 'accent';
   size?: 'small' | 'medium' | 'large';
   loading?: boolean;
+  /** Board buttons pair their label with a leading line icon. */
+  icon?: keyof typeof Feather.glyphMap;
 }
+
+const ICON_COLOR: Record<string, string> = {
+  primary: '#FFFFFF',
+  secondary: '#032B14',
+  outline: theme.colors.board.green,
+  text: theme.colors.board.green,
+  mint: theme.colors.board.greenDeep,
+  accent: '#FFFFFF',
+};
 
 export const Button: React.FC<ButtonProps> = ({
   label,
@@ -22,6 +34,7 @@ export const Button: React.FC<ButtonProps> = ({
   size = 'medium',
   loading = false,
   disabled,
+  icon,
   style,
   ...props
 }) => {
@@ -42,6 +55,13 @@ export const Button: React.FC<ButtonProps> = ({
     isButtonDisabled && styles.disabledText,
   ];
 
+  const spinnerColor =
+    variant === 'outline' || variant === 'text'
+      ? theme.colors.board.green
+      : variant === 'mint'
+        ? theme.colors.board.green
+        : theme.colors.neutral.white;
+
   return (
     <TouchableOpacity
       activeOpacity={0.7}
@@ -50,16 +70,23 @@ export const Button: React.FC<ButtonProps> = ({
       {...props}
     >
       {loading ? (
-        <ActivityIndicator
-          size="small"
-          color={
-            variant === 'outline' || variant === 'text'
-              ? theme.colors.primary.main
-              : theme.colors.neutral.white
-          }
-        />
+        <ActivityIndicator size="small" color={spinnerColor} />
       ) : (
-        <Text style={textStyles}>{label}</Text>
+        <>
+          {icon ? (
+            <Feather
+              name={icon}
+              size={size === 'large' ? 19 : 17}
+              color={
+                isButtonDisabled
+                  ? theme.colors.neutral.gray
+                  : (ICON_COLOR[variant] ?? theme.colors.neutral.white)
+              }
+              style={styles.icon}
+            />
+          ) : null}
+          <Text style={textStyles}>{label}</Text>
+        </>
       )}
     </TouchableOpacity>
   );
@@ -67,7 +94,8 @@ export const Button: React.FC<ButtonProps> = ({
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: 8,
+    // Approved boards use fully rounded, pill-shaped buttons everywhere.
+    borderRadius: 999,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
@@ -75,17 +103,25 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   primary: {
-    backgroundColor: theme.colors.primary.main,
+    backgroundColor: theme.colors.board.green,
   },
   secondary: {
     backgroundColor: theme.colors.secondary.main,
   },
   outline: {
     backgroundColor: 'transparent',
-    borderColor: theme.colors.primary.main,
+    borderColor: theme.colors.board.green,
   },
   text: {
     backgroundColor: 'transparent',
+  },
+  /** Pale mint surface with green ink — board "Receipt", "Download", "Get help" (track). */
+  mint: {
+    backgroundColor: theme.colors.board.mint,
+  },
+  /** Vivid orange with white ink — board "Share" and "Verify code". */
+  accent: {
+    backgroundColor: theme.colors.board.orange,
   },
   small: {
     paddingVertical: theme.spacing.sm,
@@ -96,7 +132,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing.lg,
   },
   large: {
-    paddingVertical: theme.spacing.lg,
+    paddingVertical: theme.spacing.lg + 2,
     paddingHorizontal: theme.spacing.xl,
   },
   disabled: {
@@ -108,6 +144,9 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weights.semibold,
     textAlign: 'center',
   },
+  icon: {
+    marginRight: theme.spacing.sm,
+  },
   primaryText: {
     color: theme.colors.neutral.white,
   },
@@ -115,10 +154,16 @@ const styles = StyleSheet.create({
     color: theme.colors.primary.dark,
   },
   outlineText: {
-    color: theme.colors.primary.main,
+    color: theme.colors.board.green,
   },
   textText: {
-    color: theme.colors.primary.main,
+    color: theme.colors.board.green,
+  },
+  mintText: {
+    color: theme.colors.board.greenDeep,
+  },
+  accentText: {
+    color: theme.colors.neutral.white,
   },
   smallText: {
     fontSize: theme.typography.sizes.sm,

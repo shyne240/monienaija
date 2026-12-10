@@ -53,7 +53,8 @@ describe('TransactionDetailScreen — receipt backed by /customers/me/transactio
     (ApiClient.get as jest.Mock).mockResolvedValue(detail());
     const { getByText, getAllByText } = render(<TransactionDetailScreen />);
 
-    await waitFor(() => expect(getByText('NGN ₦1,250.00')).toBeTruthy());
+    // ARENA 20: the board shows a clean naira amount (hero + Breakdown), never "NGN ₦…".
+    await waitFor(() => expect(getAllByText('₦1,250.00').length).toBeGreaterThan(0));
 
     expect(getByText('Rent split')).toBeTruthy();
     expect(getByText('Chidi Okeke')).toBeTruthy();
@@ -152,8 +153,8 @@ describe('TransactionDetailScreen — receipt backed by /customers/me/transactio
     (ApiClient.get as jest.Mock).mockResolvedValue(detail());
     const { getByText } = render(<TransactionDetailScreen />);
 
-    await waitFor(() => expect(getByText('Get help with this transaction')).toBeTruthy());
-    fireEvent.press(getByText('Get help with this transaction'));
+    await waitFor(() => expect(getByText('Get help')).toBeTruthy());
+    fireEvent.press(getByText('Get help'));
 
     expect(mockNavigate).toHaveBeenCalledWith(
       'CreateSupportTicket',

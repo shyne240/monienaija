@@ -66,8 +66,10 @@ describe('TransactionReceiptScreen', () => {
     (ApiClient.get as jest.Mock).mockResolvedValue(receipt);
     const { getByText, getAllByText, getByTestId } = render(<TransactionReceiptScreen />);
 
-    await waitFor(() => expect(getByText('Transfer to Chidi Okeke')).toBeTruthy());
-    expect(getAllByText('NGN ₦1,250.00').length).toBeGreaterThan(0);
+    // ARENA 20 board layout stacks the title and shows a clean naira amount.
+    await waitFor(() => expect(getByText('Chidi Okeke')).toBeTruthy());
+    expect(getByText('Transfer to')).toBeTruthy();
+    expect(getAllByText('₦1,250.00').length).toBeGreaterThan(0);
     expect(getByText('MNJ-RECEIPT-1')).toBeTruthy();
     expect(getByText('•••• 0001')).toBeTruthy();
     expect(ApiClient.get).toHaveBeenCalledWith('/customers/me/transactions/receipt-1');
@@ -179,7 +181,7 @@ describe('TransactionReceiptScreen', () => {
         'MonieNaija receipt',
         'Transfer to Chidi Okeke',
         '•••• 0001',
-        'Amount: NGN ₦1,250.00',
+        'Amount: ₦1,250.00',
         'Date: 12 Nov 2026, 08:00',
         'Status: Completed',
         'Reference: MNJ-RECEIPT-1',
@@ -209,7 +211,7 @@ describe('TransactionReceiptScreen', () => {
 
     await waitFor(() => expect(getByText('Receipt unavailable')).toBeTruthy());
     expect(getByText('Wallet funding')).toBeTruthy();
-    expect(getAllByText('NGN ₦500.00').length).toBeGreaterThan(0);
+    expect(getAllByText('₦500.00').length).toBeGreaterThan(0);
     fireEvent.press(getByTestId('share-receipt'));
     fireEvent.press(getByTestId('download-receipt'));
     fireEvent.press(getByLabelText('Copy receipt'));

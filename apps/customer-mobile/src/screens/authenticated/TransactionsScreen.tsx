@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -192,17 +193,25 @@ export const TransactionsScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.controls}>
-        <TextInput
-          accessibilityLabel="Search transactions"
-          testID="transaction-search"
-          value={searchInput}
-          onChangeText={setSearchInput}
-          placeholder="Search recipients, reference or amount"
-          placeholderTextColor={theme.colors.neutral.gray}
-          style={styles.search}
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
+        <View style={styles.searchWrap}>
+          <Feather
+            name="search"
+            size={18}
+            color={theme.colors.neutral.gray}
+            style={styles.searchIcon}
+          />
+          <TextInput
+            accessibilityLabel="Search transactions"
+            testID="transaction-search"
+            value={searchInput}
+            onChangeText={setSearchInput}
+            placeholder="Search recipients, reference or amount"
+            placeholderTextColor={theme.colors.neutral.gray}
+            style={styles.search}
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+        </View>
 
         <View style={styles.filterRow}>
           <TouchableOpacity
@@ -215,6 +224,15 @@ export const TransactionsScreen: React.FC = () => {
             }}
             style={[styles.filterChip, (datePanelOpen || from || to) && styles.filterChipActive]}
           >
+            <Feather
+              name="calendar"
+              size={15}
+              color={
+                datePanelOpen || from || to
+                  ? theme.colors.board.green
+                  : theme.colors.board.greenDeep
+              }
+            />
             <Text
               style={[
                 styles.filterChipText,
@@ -223,6 +241,12 @@ export const TransactionsScreen: React.FC = () => {
             >
               {dateLabel}
             </Text>
+            <Feather
+              name="chevron-down"
+              size={15}
+              color={theme.colors.board.greenDeep}
+              style={styles.chipChevron}
+            />
           </TouchableOpacity>
           <TouchableOpacity
             accessibilityRole="button"
@@ -234,6 +258,13 @@ export const TransactionsScreen: React.FC = () => {
             }}
             style={[styles.filterChip, (statusPanelOpen || status) && styles.filterChipActive]}
           >
+            <Feather
+              name="filter"
+              size={15}
+              color={
+                statusPanelOpen || status ? theme.colors.board.green : theme.colors.board.greenDeep
+              }
+            />
             <Text
               style={[
                 styles.filterChipText,
@@ -242,6 +273,12 @@ export const TransactionsScreen: React.FC = () => {
             >
               Status: {statusLabel}
             </Text>
+            <Feather
+              name="chevron-down"
+              size={15}
+              color={theme.colors.board.greenDeep}
+              style={styles.chipChevron}
+            />
           </TouchableOpacity>
           {hasActiveFilters ? (
             <TouchableOpacity
@@ -361,7 +398,7 @@ export const TransactionsScreen: React.FC = () => {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            colors={[theme.colors.primary.main]}
+            colors={[theme.colors.board.green]}
           />
         }
         renderItem={({ item }) => {
@@ -431,22 +468,32 @@ export const TransactionsScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.surface.cream,
+    backgroundColor: theme.colors.neutral.white,
   },
   controls: {
     paddingHorizontal: theme.spacing.lg,
     paddingTop: theme.spacing.md,
     paddingBottom: theme.spacing.sm,
-    backgroundColor: theme.colors.surface.cream,
+    backgroundColor: theme.colors.neutral.white,
+  },
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: theme.colors.neutral.white,
+    borderWidth: 1,
+    borderColor: theme.colors.board.hairline,
+    borderRadius: 14,
+    paddingLeft: theme.spacing.md,
+    paddingRight: theme.spacing.sm,
+  },
+  searchIcon: {
+    marginRight: theme.spacing.sm,
   },
   search: {
-    backgroundColor: theme.colors.surface.white,
-    borderWidth: 1,
-    borderColor: theme.colors.surface.hairline,
-    borderRadius: 12,
-    paddingHorizontal: theme.spacing.lg,
+    flex: 1,
+    backgroundColor: 'transparent',
     paddingVertical: theme.spacing.md,
-    color: theme.colors.neutral.charcoal,
+    color: theme.colors.board.ink,
     fontSize: theme.typography.sizes.base,
   },
   filterRow: {
@@ -456,27 +503,33 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.md,
   },
   filterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.xs,
     borderWidth: 1,
-    borderColor: theme.colors.surface.hairline,
-    backgroundColor: theme.colors.surface.white,
+    borderColor: theme.colors.board.mintLine,
+    backgroundColor: theme.colors.board.mintChip,
     borderRadius: 999,
     paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
+    paddingVertical: theme.spacing.sm + 1,
   },
   filterChipActive: {
-    backgroundColor: theme.colors.primary.lightest,
-    borderColor: theme.colors.primary.main,
+    borderColor: theme.colors.board.green,
+    backgroundColor: theme.colors.board.mint,
   },
   filterChipText: {
-    color: theme.colors.neutral.slate,
+    color: theme.colors.board.ink,
     fontSize: theme.typography.sizes.xs,
-    fontWeight: theme.typography.weights.medium,
+    fontWeight: theme.typography.weights.semibold,
   },
   filterChipTextActive: {
-    color: theme.colors.primary.main,
+    color: theme.colors.board.greenDeep,
+  },
+  chipChevron: {
+    marginLeft: theme.spacing.xs,
   },
   clearText: {
-    color: theme.colors.primary.main,
+    color: theme.colors.board.green,
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.semibold,
   },
@@ -484,8 +537,8 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.sm,
     backgroundColor: theme.colors.surface.white,
     borderWidth: 1,
-    borderColor: theme.colors.surface.hairline,
-    borderRadius: 12,
+    borderColor: theme.colors.board.hairline,
+    borderRadius: 14,
     padding: theme.spacing.md,
     gap: theme.spacing.sm,
   },
@@ -518,14 +571,15 @@ const styles = StyleSheet.create({
   },
   statusChip: {
     borderWidth: 1,
-    borderColor: theme.colors.surface.hairline,
+    borderColor: theme.colors.board.mintLine,
+    backgroundColor: theme.colors.board.mintChip,
     borderRadius: 999,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.sm,
   },
   statusChipActive: {
-    backgroundColor: theme.colors.primary.main,
-    borderColor: theme.colors.primary.main,
+    backgroundColor: theme.colors.board.green,
+    borderColor: theme.colors.board.green,
   },
   statusChipText: {
     color: theme.colors.neutral.slate,
@@ -554,7 +608,7 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.xs,
   },
   listContent: {
-    padding: theme.spacing.lg,
+    paddingTop: theme.spacing.xs,
     paddingBottom: theme.spacing.huge,
   },
   stateContainer: {

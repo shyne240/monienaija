@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   SafeAreaView,
   ScrollView,
   Share,
@@ -9,14 +8,16 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Feather } from '@expo/vector-icons';
+import { RouteProp, useRoute } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 import { theme } from '../../theme';
+import { BrandWordmark } from '../../components/BrandWordmark';
 import { Button } from '../../components/Button';
+import { LoadingState } from '../../components/LoadingState';
 import { StatusBadge } from '../../components/StatusBadge';
 import { CustomerAccountApi, type TransactionDetail } from '../../services/customer-account';
 import {
@@ -29,11 +30,18 @@ import {
 import { RootStackParamList } from '../../navigation/types';
 
 type ScreenRoute = RouteProp<RootStackParamList, 'TransactionReceipt'>;
-type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'TransactionReceipt'>;
 
+const SCALLOP_DOTS = Array.from({ length: 16 }, (_, index) => index);
+const SCALLOP_SIDE_DOTS = Array.from({ length: 8 }, (_, index) => index);
+
+/**
+ * ARENA 20 — Board 02 receipt: official wordmark, scalloped ticket edge, recipient hero with the
+ * human status pill, Amount / Date / Reference rows with an icon copy control, and the approved
+ * Download (pale mint) + Share (orange) action pair. The amount is a clean naira figure — the
+ * currency code is never prefixed onto `formatMinor`.
+ */
 export const TransactionReceiptScreen: React.FC = () => {
   const route = useRoute<ScreenRoute>();
-  const navigation = useNavigation<NavigationProp>();
   const { transactionId, preview } = route.params;
   const [detail, setDetail] = useState<TransactionDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -68,13 +76,12 @@ export const TransactionReceiptScreen: React.FC = () => {
 
   const reference = detail?.paymentReference ?? detail?.reference ?? preview?.reference ?? null;
   const amountMinor = detail?.amountMinor ?? preview?.amountMinor ?? null;
-  const currency = detail?.currency ?? preview?.currency ?? 'NGN';
   const status = detail?.status ?? preview?.status ?? null;
   const narration = detail?.narration ?? preview?.narration ?? null;
   const type = detail?.type ?? preview?.type ?? null;
   const createdAt = detail?.createdAt ?? preview?.createdAt ?? null;
   const recipientName = detail?.counterparty?.displayName ?? narration ?? null;
-  const title =
+  const fullTitle =
     type === 'FUNDING'
       ? 'Wallet funding'
       : type === 'WALLET_TRANSFER'
@@ -82,14 +89,16 @@ export const TransactionReceiptScreen: React.FC = () => {
           ? `Transfer to ${recipientName}`
           : 'Wallet transfer'
         : transactionTypeLabel(type);
-  const amount = `${currency} ${formatMinor(amountMinor)}`;
+  const showStackedTitle = type === 'WALLET_TRANSFER' && Boolean(recipientName);
+  // Board 02 shows a clean naira amount; formatMinor already carries the symbol.
+  const amount = formatMinor(amountMinor);
   const receivingNumber =
     detail?.counterparty?.receivingNumber ?? detail?.counterparty?.beneficiaryPhone ?? null;
   const receivingDigits = receivingNumber?.replace(/\D/g, '') ?? '';
   const maskedNumber = receivingDigits ? `•••• ${receivingDigits.slice(-4)}` : null;
   const receiptText = [
     'MonieNaija receipt',
-    title,
+    fullTitle,
     maskedNumber,
     `Amount: ${amount}`,
     `Date: ${formatDateTime(createdAt)}`,
@@ -150,57 +159,90 @@ export const TransactionReceiptScreen: React.FC = () => {
   }, [detail, receiptText, reference, transactionId]);
 
   if (isLoading) {
-    return (
-      <View style={styles.loading} accessibilityRole="progressbar">
-        <ActivityIndicator size="large" color={theme.colors.primary.main} />
-        <Text style={styles.loadingText}>Loading receipt…</Text>
-      </View>
-    );
+    return <LoadingState message="Loading receipt…" />;
   }
 
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.receipt}>
-          <View style={styles.brandRow}>
-            <Text style={styles.brandMark}>◆</Text>
-            <Text style={styles.brand}>monienaija</Text>
-          </View>
-
-          <View style={styles.hero}>
-            <Text style={styles.title}>{title}</Text>
-            {maskedNumber ? <Text style={styles.maskedNumber}>{maskedNumber}</Text> : null}
-            <Text style={styles.amount}>{amount}</Text>
-            <View style={styles.statusRow}>
-              <StatusBadge status={statusTone(status)} />
-              <Text style={styles.statusText}>{statusLabel(status)}</Text>
+        <View style={styles.ticketWrap}>
+          <View style={styles.ticket}>
+            <View style={styles.brandRow}>
+              <BrandWordmark />
             </View>
-          </View>
 
-          <View style={styles.rule} />
+            <View style={styles.rule} />
 
-          <ReceiptRow label="Amount" value={amount} />
-          <ReceiptRow label="Date" value={formatDateTime(createdAt)} />
-          {reference ? (
-            <View style={styles.referenceRow}>
-              <View style={styles.referenceCopy}>
-                <Text style={styles.rowLabel}>Reference</Text>
-                <Text style={styles.rowValue} selectable>
-                  {reference}
-                </Text>
+            <View style={styles.hero}>
+              <View style={styles.heroTile}>
+                <Feather name="send" size={22} color={theme.colors.board.green} />
               </View>
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel="Copy receipt"
-                accessibilityState={{ disabled: !detail }}
-                disabled={!detail}
-                onPress={copyReceipt}
-                style={[styles.copyButton, !detail && styles.copyButtonDisabled]}
-              >
-                <Text style={styles.copyText}>{copied ? 'Copied' : 'Copy'}</Text>
-              </TouchableOpacity>
+              <View style={styles.heroTitleBlock}>
+                {showStackedTitle ? (
+                  <>
+                    <Text style={styles.heroTitleSmall}>Transfer to</Text>
+                    <Text style={styles.heroTitle}>{recipientName}</Text>
+                  </>
+                ) : (
+                  <Text style={styles.heroTitle}>{fullTitle}</Text>
+                )}
+                {maskedNumber ? <Text style={styles.maskedNumber}>{maskedNumber}</Text> : null}
+              </View>
+              <StatusBadge status={statusTone(status)} />
             </View>
-          ) : null}
+
+            <View style={styles.rule} />
+
+            <ReceiptRow label="Amount" value={amount} strong />
+            <ReceiptRow label="Date" value={formatDateTime(createdAt)} />
+            {reference ? (
+              <View style={styles.row}>
+                <Text style={styles.rowLabel}>Reference</Text>
+                <View style={styles.referenceValueRow}>
+                  <Text style={styles.referenceValue} selectable>
+                    {reference}
+                  </Text>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Copy receipt"
+                    accessibilityState={{ disabled: !detail }}
+                    disabled={!detail}
+                    onPress={copyReceipt}
+                    style={[styles.copyButton, !detail && styles.copyButtonDisabled]}
+                    hitSlop={8}
+                  >
+                    <Feather
+                      name={copied ? 'check' : 'copy'}
+                      size={20}
+                      color={copied ? theme.colors.board.green : theme.colors.board.greenDeep}
+                    />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : null}
+          </View>
+
+          {/* Scalloped ticket edge: page-coloured dots straddle the mint outline. */}
+          <View pointerEvents="none" style={[styles.edge, styles.edgeTop]}>
+            {SCALLOP_DOTS.map((index) => (
+              <View key={`t${index}`} style={styles.scallopDot} />
+            ))}
+          </View>
+          <View pointerEvents="none" style={[styles.edge, styles.edgeBottom]}>
+            {SCALLOP_DOTS.map((index) => (
+              <View key={`b${index}`} style={styles.scallopDot} />
+            ))}
+          </View>
+          <View pointerEvents="none" style={[styles.edge, styles.edgeLeft]}>
+            {SCALLOP_SIDE_DOTS.map((index) => (
+              <View key={`l${index}`} style={styles.scallopDot} />
+            ))}
+          </View>
+          <View pointerEvents="none" style={[styles.edge, styles.edgeRight]}>
+            {SCALLOP_SIDE_DOTS.map((index) => (
+              <View key={`r${index}`} style={styles.scallopDot} />
+            ))}
+          </View>
         </View>
 
         {error ? (
@@ -209,51 +251,31 @@ export const TransactionReceiptScreen: React.FC = () => {
             <Text style={styles.errorBody}>
               {error} The transaction history still shows the recorded status.
             </Text>
-            <Button label="Try again" variant="outline" onPress={load} />
+            <Button label="Try again" variant="outline" icon="refresh-cw" onPress={load} />
           </View>
         ) : null}
-        {shareError ? <Text style={styles.shareError}>{shareError}</Text> : null}
-        {downloadError ? <Text style={styles.shareError}>{downloadError}</Text> : null}
+        {shareError ? <Text style={styles.inlineError}>{shareError}</Text> : null}
+        {downloadError ? <Text style={styles.inlineError}>{downloadError}</Text> : null}
 
         <View style={styles.actions}>
-          <View style={styles.actionRow}>
-            <Button
-              label="Download receipt"
-              testID="download-receipt"
-              onPress={downloadReceipt}
-              disabled={!detail}
-              loading={isDownloading}
-              style={styles.actionButton}
-            />
-            <Button
-              label="Share receipt"
-              testID="share-receipt"
-              variant="secondary"
-              onPress={shareReceipt}
-              disabled={!detail}
-              style={styles.actionButton}
-            />
-          </View>
           <Button
-            label="Get help"
-            testID="receipt-get-help"
-            variant="outline"
-            onPress={() =>
-              navigation.navigate('CreateSupportTicket', {
-                category: type === 'FUNDING' ? 'FUNDING' : 'TRANSFER',
-                subject: reference
-                  ? `Issue with transaction ${reference}`
-                  : 'Issue with a transaction',
-                description: [
-                  'I have a question about this transaction:',
-                  `- Reference: ${reference ?? 'N/A'}`,
-                  `- Amount: ${amount}`,
-                  `- Status: ${statusLabel(status)}`,
-                  '',
-                  'Details: ',
-                ].join('\n'),
-              })
-            }
+            label="Download"
+            icon="download"
+            variant="mint"
+            testID="download-receipt"
+            onPress={downloadReceipt}
+            disabled={!detail}
+            loading={isDownloading}
+            style={styles.actionButton}
+          />
+          <Button
+            label="Share"
+            icon="share-2"
+            variant="accent"
+            testID="share-receipt"
+            onPress={shareReceipt}
+            disabled={!detail}
+            style={styles.actionButton}
           />
         </View>
       </ScrollView>
@@ -261,100 +283,134 @@ export const TransactionReceiptScreen: React.FC = () => {
   );
 };
 
-const ReceiptRow: React.FC<{ label: string; value: string }> = ({ label, value }) => (
+const ReceiptRow: React.FC<{ label: string; value: string; strong?: boolean }> = ({
+  label,
+  value,
+  strong,
+}) => (
   <View style={styles.row}>
     <Text style={styles.rowLabel}>{label}</Text>
-    <Text style={styles.rowValue}>{value}</Text>
+    <Text style={strong ? styles.rowValueStrong : styles.rowValue}>{value}</Text>
   </View>
 );
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.surface.cream },
-  content: { padding: theme.spacing.lg, paddingBottom: theme.spacing.huge },
-  loading: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: theme.colors.surface.cream,
-  },
-  loadingText: { marginTop: theme.spacing.md, color: theme.colors.neutral.slate },
-  receipt: {
+  container: { flex: 1, backgroundColor: theme.colors.neutral.white },
+  content: { padding: theme.spacing.lg, paddingBottom: theme.spacing.huge, gap: theme.spacing.md },
+  ticketWrap: { position: 'relative' },
+  ticket: {
     backgroundColor: theme.colors.surface.white,
     borderRadius: 18,
-    borderWidth: 1,
-    borderColor: theme.colors.surface.hairline,
-    padding: theme.spacing.xl,
+    borderWidth: 1.5,
+    borderColor: theme.colors.board.mintLine,
+    paddingHorizontal: theme.spacing.lg,
+    paddingTop: theme.spacing.lg,
+    paddingBottom: theme.spacing.lg,
   },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
-  brandMark: { color: theme.colors.primary.main, fontSize: 22 },
-  brand: {
-    color: theme.colors.primary.main,
-    fontSize: theme.typography.sizes.lg,
+  edge: {
+    position: 'absolute',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  edgeTop: { top: -8, left: -8, right: -8 },
+  edgeBottom: { bottom: -8, left: -8, right: -8 },
+  edgeLeft: {
+    left: -8,
+    top: 14,
+    bottom: 14,
+    flexDirection: 'column',
+    justifyContent: 'space-between',
+  },
+  edgeRight: {
+    right: -8,
+    top: 14,
+    bottom: 14,
+    flexDirection: 'column',
+    justifyContent: 'space-between',
+  },
+  scallopDot: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: theme.colors.neutral.white,
+  },
+  brandRow: { alignItems: 'flex-start' },
+  rule: {
+    height: 1,
+    backgroundColor: theme.colors.board.hairline,
+    marginVertical: theme.spacing.lg,
+  },
+  hero: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+  },
+  heroTile: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: theme.colors.board.mintSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroTitleBlock: { flex: 1 },
+  heroTitleSmall: {
+    fontSize: theme.typography.sizes.sm,
+    color: theme.colors.board.ink,
+    fontWeight: theme.typography.weights.regular,
+  },
+  heroTitle: {
+    fontSize: theme.typography.sizes.md,
+    color: theme.colors.board.ink,
     fontWeight: theme.typography.weights.bold,
-  },
-  hero: { marginTop: theme.spacing.xl, gap: theme.spacing.sm },
-  title: {
-    color: theme.colors.neutral.charcoal,
-    fontSize: theme.typography.sizes.base,
-    fontWeight: theme.typography.weights.semibold,
   },
   maskedNumber: {
     color: theme.colors.neutral.slate,
     fontSize: theme.typography.sizes.sm,
     letterSpacing: 1,
-  },
-  amount: {
-    color: theme.colors.primary.dark,
-    fontSize: 30,
-    fontWeight: theme.typography.weights.bold,
-  },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
-  statusText: { color: theme.colors.neutral.slate, fontSize: theme.typography.sizes.sm },
-  rule: {
-    height: 1,
-    backgroundColor: theme.colors.surface.hairline,
-    marginVertical: theme.spacing.lg,
+    marginTop: 2,
   },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    paddingVertical: theme.spacing.sm,
+    alignItems: 'center',
+    paddingVertical: theme.spacing.sm + 2,
     gap: theme.spacing.md,
   },
-  rowLabel: { color: theme.colors.neutral.slate, fontSize: theme.typography.sizes.xs },
+  rowLabel: { color: theme.colors.neutral.slate, fontSize: theme.typography.sizes.sm },
   rowValue: {
-    flex: 1,
-    textAlign: 'right',
-    color: theme.colors.neutral.charcoal,
+    color: theme.colors.board.ink,
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.medium,
   },
-  referenceRow: {
+  rowValueStrong: {
+    color: theme.colors.board.ink,
+    fontSize: theme.typography.sizes.md,
+    fontWeight: theme.typography.weights.bold,
+  },
+  referenceValueRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: theme.spacing.sm,
-    gap: theme.spacing.md,
+    gap: theme.spacing.sm,
   },
-  referenceCopy: { flex: 1 },
+  referenceValue: {
+    color: theme.colors.board.ink,
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.medium,
+  },
   copyButton: {
-    borderWidth: 1,
-    borderColor: theme.colors.primary.main,
-    borderRadius: 999,
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.xs,
-  },
-  copyText: {
-    color: theme.colors.primary.main,
-    fontSize: theme.typography.sizes.xs,
-    fontWeight: theme.typography.weights.semibold,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.board.mintSoft,
   },
   copyButtonDisabled: { opacity: 0.45 },
   errorCard: {
     backgroundColor: theme.colors.feedback.errorLight,
     borderRadius: 14,
     padding: theme.spacing.lg,
-    marginTop: theme.spacing.md,
     gap: theme.spacing.sm,
   },
   errorTitle: {
@@ -363,12 +419,11 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weights.bold,
   },
   errorBody: { color: theme.colors.neutral.charcoal, fontSize: theme.typography.sizes.sm },
-  shareError: {
+  inlineError: {
     color: theme.colors.feedback.error,
-    marginTop: theme.spacing.md,
     textAlign: 'center',
+    fontSize: theme.typography.sizes.sm,
   },
-  actions: { marginTop: theme.spacing.lg, gap: theme.spacing.sm },
-  actionRow: { flexDirection: 'row', gap: theme.spacing.sm },
+  actions: { flexDirection: 'row', gap: theme.spacing.sm },
   actionButton: { flex: 1 },
 });

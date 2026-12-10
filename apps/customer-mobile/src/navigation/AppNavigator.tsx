@@ -45,14 +45,16 @@ export const AppNavigator: React.FC = () => {
     <Stack.Navigator
       screenOptions={{
         headerStyle: {
-          backgroundColor: theme.colors.primary.main,
+          backgroundColor: theme.colors.neutral.white,
         },
-        headerTintColor: theme.colors.neutral.white,
+        headerTintColor: theme.colors.board.ink,
         headerTitleStyle: {
           fontWeight: theme.typography.weights.bold,
+          color: theme.colors.board.ink,
         },
+        headerTitleAlign: 'left',
         contentStyle: {
-          backgroundColor: theme.colors.neutral.offWhite,
+          backgroundColor: theme.colors.neutral.white,
         },
       }}
     >
@@ -89,17 +91,17 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="Transactions"
             component={TransactionsScreen}
-            options={{ title: 'Transaction History' }}
+            options={{ title: 'Transaction history', headerTitleAlign: 'center' }}
           />
           <Stack.Screen
             name="TransactionDetail"
             component={TransactionDetailScreen}
-            options={{ title: 'Transaction details' }}
+            options={{ title: 'Transaction details', headerTitleAlign: 'center' }}
           />
           <Stack.Screen
             name="TransactionReceipt"
             component={TransactionReceiptScreen}
-            options={{ title: 'Receipt' }}
+            options={{ title: 'Receipt', headerTitleAlign: 'center' }}
           />
           <Stack.Screen
             name="KycStatus"

@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 
 import { theme } from '../theme';
 import { StatusBadge, type BadgeStatus } from './StatusBadge';
@@ -8,7 +9,7 @@ import type { TransactionSign } from '../services/transfer-view';
 function statusLabel(status: BadgeStatus): string {
   switch (status) {
     case 'SUCCESS':
-      return 'Completed';
+      return 'Successful';
     case 'PENDING':
       return 'Pending';
     case 'FAILED':
@@ -43,9 +44,13 @@ interface TransactionRowProps {
   onPress?: () => void;
 }
 
+/**
+ * Board 02 row: circular mint tile with a directional icon, human title and date on the left,
+ * amount and a human status pill on the right. The reference line from the old flat list is not
+ * part of the approved row.
+ */
 export const TransactionRow: React.FC<TransactionRowProps> = ({
   narration,
-  reference,
   amountMinor,
   sign,
   status,
@@ -76,6 +81,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({
   const amountStyle =
     sign === 'IN' ? styles.incoming : sign === 'OUT' ? styles.outgoing : styles.neutral;
   const amountPrefix = sign === 'IN' ? '+' : sign === 'OUT' ? '-' : '';
+  const icon: keyof typeof Feather.glyphMap = sign === 'IN' ? 'plus-circle' : 'send';
 
   const Container: React.ElementType = onPress ? TouchableOpacity : View;
 
@@ -91,11 +97,14 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({
           }
         : {})}
     >
+      <View style={styles.tile}>
+        <Feather name={icon} size={20} color={theme.colors.board.green} />
+      </View>
+
       <View style={styles.leftContainer}>
         <Text numberOfLines={1} style={styles.narration}>
           {narration}
         </Text>
-        <Text style={styles.reference}>Ref: {reference}</Text>
         <Text style={styles.date}>{formattedDate}</Text>
       </View>
 
@@ -107,7 +116,13 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({
           <StatusBadge status={status} />
         </View>
         {!!onGetHelp && (
-          <TouchableOpacity onPress={onGetHelp} testID="transaction-row-get-help" hitSlop={8}>
+          <TouchableOpacity
+            onPress={onGetHelp}
+            testID="transaction-row-get-help"
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Get help with this transaction"
+          >
             <Text style={styles.helpLink}>Get help</Text>
           </TouchableOpacity>
         )}
@@ -119,16 +134,24 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: theme.spacing.md,
+    paddingHorizontal: theme.spacing.lg,
     borderBottomWidth: 1,
-    borderColor: theme.colors.neutral.lightGray,
+    borderColor: theme.colors.board.hairline,
     backgroundColor: theme.colors.neutral.white,
+    gap: theme.spacing.md,
+  },
+  tile: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: theme.colors.board.mintSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   leftContainer: {
     flex: 1,
-    paddingRight: theme.spacing.md,
   },
   rightContainer: {
     alignItems: 'flex-end',
@@ -136,13 +159,8 @@ const styles = StyleSheet.create({
   narration: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
-    marginBottom: 2,
-  },
-  reference: {
-    fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
-    marginBottom: 2,
+    color: theme.colors.board.ink,
+    marginBottom: 3,
   },
   date: {
     fontSize: theme.typography.sizes.xs,
@@ -154,22 +172,21 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.xs,
   },
   incoming: {
-    color: theme.colors.feedback.success,
+    color: theme.colors.board.moneyIn,
   },
   outgoing: {
-    color: theme.colors.neutral.charcoal,
+    color: theme.colors.board.ink,
   },
   neutral: {
     color: theme.colors.neutral.slate,
   },
   badgeWrapper: {
-    marginTop: 2,
+    marginBottom: 2,
   },
   helpLink: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.primary.main,
+    color: theme.colors.board.green,
     fontWeight: theme.typography.weights.medium,
-    marginTop: theme.spacing.xs,
     textDecorationLine: 'underline',
   },
 });
