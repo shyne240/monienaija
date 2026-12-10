@@ -410,6 +410,7 @@ export const TransactionsScreen: React.FC = () => {
               currency={row.currency}
               id={row.id}
               narration={row.narration}
+              nothingDebited={row.nothingDebited}
               reference={row.reference}
               sign={row.sign}
               status={row.status}

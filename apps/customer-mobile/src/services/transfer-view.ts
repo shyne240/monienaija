@@ -22,11 +22,7 @@
 import type { BadgeStatus } from '../components/StatusBadge';
 
 export type UnifiedTransactionType =
-  | 'WALLET_TRANSFER'
-  | 'FUNDING'
-  | 'CASH_TO_CASH'
-  | 'CASH_IN'
-  | 'CASH_OUT';
+  'WALLET_TRANSFER' | 'FUNDING' | 'CASH_TO_CASH' | 'CASH_IN' | 'CASH_OUT';
 
 export interface UnifiedCounterparty {
   type?: string;
@@ -77,6 +73,12 @@ export interface TransactionRowView {
   sign: TransactionSign;
   status: BadgeStatus;
   createdAt: string;
+  /**
+   * ARENA 20 review finding — a definitive rejection (transfer FAILED/CANCELLED, funding
+   * REJECTED) never posted a ledger movement, so the amount is an attempt, not a debit: the
+   * row renders it unsigned and states "Nothing debited" explicitly.
+   */
+  nothingDebited: boolean;
 }
 
 /**
@@ -164,6 +166,22 @@ function resolveBadgeStatus(item: TransferListItem): BadgeStatus {
 }
 
 /**
+ * ARENA 20 review finding — true only for terminal rejections that posted no ledger movement:
+ * a wallet transfer that FAILED/CANCELLED and a funding request that was REJECTED. Pending,
+ * processing and recovery states are deliberately NOT included: their outcome is genuinely
+ * unknown and must keep the existing direction display and recovery behaviour.
+ */
+export function isDefinitiveRejection(item: TransferListItem): boolean {
+  if (item.type === 'WALLET_TRANSFER') {
+    return item.status === 'FAILED' || item.status === 'CANCELLED';
+  }
+  if (item.type === 'FUNDING') {
+    return item.status === 'REJECTED';
+  }
+  return false;
+}
+
+/**
  * Resolves the correct debit/credit sign for display. A transaction only
  * gets a "+"/incoming or "-"/outgoing sign once money has actually moved
  * for THIS customer; anything still pending, rejected, or expired renders
@@ -172,6 +190,8 @@ function resolveBadgeStatus(item: TransferListItem): BadgeStatus {
 function resolveSign(item: TransferListItem): TransactionSign {
   switch (item.type) {
     case 'WALLET_TRANSFER':
+      // A definitive rejection moved nothing: render the attempted amount unsigned.
+      if (isDefinitiveRejection(item)) return 'NEUTRAL';
       if (item.direction === 'SENT') return 'OUT';
       if (item.direction === 'RECEIVED') return 'IN';
       return 'NEUTRAL';
@@ -198,16 +218,12 @@ export function mapTransactionToRow(item: TransferListItem): TransactionRowView 
     sign: resolveSign(item),
     status: resolveBadgeStatus(item),
     createdAt: item.createdAt,
+    nothingDebited: isDefinitiveRejection(item),
   };
 }
 
 export type SupportTicketCategoryForTransaction =
-  | 'TRANSFER'
-  | 'FUNDING'
-  | 'CASH_TO_CASH'
-  | 'CASH_IN'
-  | 'CASH_OUT'
-  | 'OTHER';
+  'TRANSFER' | 'FUNDING' | 'CASH_TO_CASH' | 'CASH_IN' | 'CASH_OUT' | 'OTHER';
 
 export interface TransactionSupportContext {
   category: SupportTicketCategoryForTransaction;

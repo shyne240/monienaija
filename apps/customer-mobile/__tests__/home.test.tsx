@@ -23,8 +23,22 @@ jest.mock('expo-clipboard', () => ({
 }));
 
 const mockNavigate = jest.fn();
+/**
+ * The focus effect currently registered by HomeScreen's useFocusEffect. The mock runs a given
+ * effect once when its identity first appears (the real hook runs on focus, not on every
+ * render); tests re-invoke `mockFocusEffect` to simulate the screen regaining focus.
+ */
+let mockFocusEffect: (() => void) | null = null;
+let mockLastFocusEffect: (() => void) | null = null;
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate }),
+  useFocusEffect: (effect: () => void) => {
+    mockFocusEffect = effect;
+    if (effect !== mockLastFocusEffect) {
+      mockLastFocusEffect = effect;
+      effect();
+    }
+  },
 }));
 
 const dashboardFixture = (overrides: Record<string, unknown> = {}) => ({
@@ -118,6 +132,8 @@ const activationFixture = (overrides: Record<string, unknown> = {}) => ({
 describe('HomeScreen banking dashboard', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockFocusEffect = null;
+    mockLastFocusEffect = null;
   });
 
   test('renders the backend balance, greeting name and receiving number', async () => {
@@ -134,6 +150,23 @@ describe('HomeScreen banking dashboard', () => {
 
     // The receivable figure is presented as a receiving number, not as an invented NUBAN.
     expect(getByText('Your receiving number')).toBeTruthy();
+  });
+
+  test('ARENA 20: reloads the dashboard when Home regains focus after activity elsewhere', async () => {
+    routeGet({ dashboard: dashboardFixture(), kyc: kycFixture() });
+    render(<HomeScreen />);
+
+    await waitFor(() => expect(ApiClient.get).toHaveBeenCalledWith('/customers/me/dashboard'));
+    const dashboardCalls = () =>
+      (ApiClient.get as jest.Mock).mock.calls.filter(([url]) => url === '/customers/me/dashboard')
+        .length;
+    const before = dashboardCalls();
+
+    // Simulate returning to Home (e.g. after funding or a completed transfer elsewhere).
+    expect(mockFocusEffect).not.toBeNull();
+    mockFocusEffect!();
+
+    await waitFor(() => expect(dashboardCalls()).toBeGreaterThan(before));
   });
 
   test('hides the balance on request without changing the underlying value', async () => {

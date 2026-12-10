@@ -27,7 +27,9 @@ const EXPO = process.env.ARENA20_EXPO_ORIGIN || 'http://127.0.0.1:8081';
 const SIDECAR = process.env.ARENA20_SIDECAR || 'http://127.0.0.1:55445';
 const NOTIFICATIONS = '/tmp/arena20-notifications.json';
 const ROOT = path.resolve(__dirname, '..');
-const OUT = path.resolve(process.env.ARENA20_CAPTURE_OUT || path.join(ROOT, 'docs/arena20/evidence/browser'));
+const OUT = path.resolve(
+  process.env.ARENA20_CAPTURE_OUT || path.join(ROOT, 'docs/arena20/evidence/browser'),
+);
 
 const PHONES = { A: '08011111111', B: '08022222222', C: '08033333333', D: '08044444444' };
 const PASSCODE = '112233';
@@ -43,7 +45,9 @@ const failures = [];
 
 function record(file, page, board, status, detail) {
   manifest.push({ file, page, board, status, detail: detail || '' });
-  process.stdout.write(`${status === 'ok' ? 'SHOT' : status.toUpperCase()} ${file} :: ${page}${detail ? ` (${detail})` : ''}\n`);
+  process.stdout.write(
+    `${status === 'ok' ? 'SHOT' : status.toUpperCase()} ${file} :: ${page}${detail ? ` (${detail})` : ''}\n`,
+  );
 }
 
 async function shot(page, name, board) {
@@ -79,7 +83,9 @@ async function latestOtp(phone, since) {
       return at >= since && (!destination || destination.includes(digits));
     });
     for (let i = entries.length - 1; i >= 0; i -= 1) {
-      const match = /code is (\d{6})/.exec(entries[i].message || '') || /\b(\d{6})\b/.exec(entries[i].message || '');
+      const match =
+        /code is (\d{6})/.exec(entries[i].message || '') ||
+        /\b(\d{6})\b/.exec(entries[i].message || '');
       if (match) return match[1];
     }
     await new Promise((r) => setTimeout(r, 500));
@@ -160,11 +166,22 @@ async function inAppBack(page, timeout = 15000) {
  */
 async function goBackToHome(page) {
   for (let attempt = 0; attempt < 8; attempt += 1) {
-    if (await page.getByLabel('Open settings').isVisible().catch(() => false)) return;
+    if (
+      await page
+        .getByLabel('Open settings')
+        .isVisible()
+        .catch(() => false)
+    )
+      return;
     await inAppBack(page, 8000);
     await page.waitForTimeout(450);
   }
-  if (!(await page.getByLabel('Open settings').isVisible().catch(() => false)))
+  if (
+    !(await page
+      .getByLabel('Open settings')
+      .isVisible()
+      .catch(() => false))
+  )
     throw new Error('could not navigate back to Home in-app');
 }
 
@@ -264,7 +281,12 @@ async function registerWalkthrough(page, phone, capture) {
 async function login(page, phone) {
   await page.goto(EXPO, { waitUntil: 'domcontentloaded', timeout: 90000 });
   const signIn = page.getByText('Sign in', { exact: true });
-  if (!(await page.getByTestId('login-submit').isVisible().catch(() => false))) {
+  if (
+    !(await page
+      .getByTestId('login-submit')
+      .isVisible()
+      .catch(() => false))
+  ) {
     await pressText(page, 'Sign in', 60000);
     void signIn;
   }
@@ -307,7 +329,11 @@ async function main() {
   });
   process.stdout.write(`PROVISIONED ${JSON.stringify(customers)}\n`);
 
-  const sparticuz = (await import(`file://${path.join(ROOT, 'arena20-tools/node_modules/@sparticuz/chromium/build/index.js')}`)).default;
+  const sparticuz = (
+    await import(
+      `file://${path.join(ROOT, 'arena20-tools/node_modules/@sparticuz/chromium/build/index.js')}`
+    )
+  ).default;
   const { chromium } = require(path.join(ROOT, 'node_modules/playwright-core'));
   const executablePath = await sparticuz.executablePath();
   const browser = await chromium.launch({
@@ -334,7 +360,10 @@ async function main() {
         /* ignore */
       }
       confirmResponses.push({ status: response.status(), body: bodyText });
-      fs.writeFileSync('/tmp/arena20-confirm-responses.json', JSON.stringify(confirmResponses, null, 2));
+      fs.writeFileSync(
+        '/tmp/arena20-confirm-responses.json',
+        JSON.stringify(confirmResponses, null, 2),
+      );
     }
   });
 
@@ -372,7 +401,9 @@ async function main() {
     // Confirmed no-match: valid10-digit canonical shape (starts7–9), no such customer.
     await page.getByTestId('recipient-number').fill('7055555555');
     await pressText(page, 'Verify recipient');
-    await page.getByText('No MonieNaija account found', { exact: true }).waitFor({ timeout: 30000 });
+    await page
+      .getByText('No MonieNaija account found', { exact: true })
+      .waitFor({ timeout: 30000 });
     await shot(page, 'transfer-no-match', '03 Transfer (confirmed no-match)');
 
     // Back to the match for the rest of the flow.
@@ -380,7 +411,10 @@ async function main() {
     await pressText(page, 'Verify recipient');
     await page.getByTestId('recipient-name').waitFor({ timeout: 30000 });
     await pressText(page, 'Save recipient');
-    await page.getByText(/Saved: /).first().waitFor({ timeout: 30000 });
+    await page
+      .getByText(/Saved: /)
+      .first()
+      .waitFor({ timeout: 30000 });
     await page.getByTestId('beneficiary-search').fill('chidi');
     await page.waitForTimeout(600);
     await shot(page, 'transfer-beneficiary-search', '03 Transfer (beneficiary search)');
@@ -398,7 +432,11 @@ async function main() {
     await page
       .getByText(/rejected: your wallet does not have enough money/i)
       .waitFor({ timeout: 30000 });
-    await shot(page, 'transfer-unfunded-rejection', '03 Transfer (unfunded — definitive rejection)');
+    await shot(
+      page,
+      'transfer-unfunded-rejection',
+      '03 Transfer (unfunded — definitive rejection)',
+    );
 
     /* ── fund A, then send again with a fresh quote → completed ──── */
     await sidecar('/fund', { walletId: customers.A.walletId, amountMinor: '500000' });
@@ -413,6 +451,8 @@ async function main() {
     await pressText(page, 'Transaction history', 30000);
     const historySearch = page.getByTestId('transaction-search');
     await historySearch.waitFor({ timeout: 30000 });
+    // The rejected row already renders as an unsigned attempt with the explicit caption here.
+    await page.getByText('Nothing debited', { exact: true }).first().waitFor({ timeout: 30000 });
     await shot(page, 'history', '02 Transaction history');
     await historySearch.fill('Example');
     await page.getByText('No matching transactions', { exact: true }).waitFor({ timeout: 30000 });
@@ -445,8 +485,48 @@ async function main() {
 
     /* ── Home (funded) + cards + add money ────────────────────────── */
     await goBackToHome(page);
+    // ARENA 20 finding 2: returning to Home must refetch the dashboard — funded wallet shows
+    // the known balance (₦5,000 funded − ₦500 sent = ₦4,500) and recent activity, never the
+    // pre-activity ₦0.00 / "No transactions yet" state captured on the first run.
+    await page.getByText('₦4,500.00', { exact: true }).first().waitFor({ timeout: 30000 });
+    if (
+      await page
+        .getByText('No transactions yet', { exact: true })
+        .first()
+        .isVisible()
+        .catch(() => false)
+    ) {
+      throw new Error('Home still shows the empty activity state after funding');
+    }
+    await page.getByText('Recent activity', { exact: true }).waitFor({ timeout: 30000 });
+    await page.locator('[aria-label*=" · "]').first().waitFor({ timeout: 30000 });
     await page.waitForTimeout(600);
-    await shot(page, 'home', '02 Home (funded, recent activity)');
+    await shot(page, 'home', '02 Home (funded balance + recent activity)');
+
+    /* ── reopen History from Home: rejected row = attempt, nothing debited ── */
+    const historyTile = page.getByLabel('Open transaction history');
+    await historyTile.waitFor({ timeout: 30000 });
+    await historyTile.click();
+    await page.getByTestId('transaction-search').waitFor({ timeout: 30000 });
+    // ARENA 20 finding 1: the definitive rejection renders the attempted amount unsigned with
+    // an explicit "Nothing debited" caption; the settled transfer keeps its debit sign.
+    await page.getByText('Nothing debited', { exact: true }).first().waitFor({ timeout: 30000 });
+    await page.getByText('₦500.00', { exact: true }).first().waitFor({ timeout: 30000 });
+    await page.getByText('-₦500.00', { exact: true }).first().waitFor({ timeout: 30000 });
+    await page.waitForTimeout(400);
+    await shot(page, 'history-reopened-failed-row', '02 History (reopened — rejected row)');
+
+    const failedRow = page.locator('[aria-label*=" · Failed · "]').first();
+    if (!(await failedRow.isVisible().catch(() => false)))
+      throw new Error('failed transfer row not found in reopened history');
+    await failedRow.click();
+    await page.getByText('Attempted amount', { exact: true }).waitFor({ timeout: 30000 });
+    await page.getByText('Nothing debited', { exact: true }).first().waitFor({ timeout: 30000 });
+    await page.waitForTimeout(400);
+    await shot(page, 'transaction-detail-failed', '02 Transaction details (rejected)');
+    await inAppBack(page, 8000);
+    await page.getByTestId('transaction-search').waitFor({ timeout: 30000 });
+    await goBackToHome(page);
 
     await pressText(page, 'Cards', 15000);
     await page.getByText('No cards yet', { exact: true }).waitFor({ timeout: 30000 });
@@ -540,7 +620,9 @@ async function main() {
     const historyTileB = pageB.getByLabel('Open transaction history');
     await historyTileB.waitFor({ timeout: 30000 });
     await historyTileB.click();
-    await pageB.getByText('No transaction records found.', { exact: true }).waitFor({ timeout: 30000 });
+    await pageB
+      .getByText('No transaction records found.', { exact: true })
+      .waitFor({ timeout: 30000 });
     await shot(pageB, 'history-empty', '02 History (empty state)');
     await contextB.close();
 
@@ -556,9 +638,14 @@ async function main() {
     await page.waitForTimeout(1200);
     await pressText(page, 'Sign in', 20000);
     await waitForVisiblePlaceholder(page, 'e.g. 08012345678');
-    await page.getByText('Change my temporary password', { exact: true }).first().waitFor({ timeout: 30000 });
+    await page
+      .getByText('Change my temporary password', { exact: true })
+      .first()
+      .waitFor({ timeout: 30000 });
     await pressText(page, 'Change my temporary password');
-    await page.getByText('Change password and sign in', { exact: true }).waitFor({ timeout: 30000 });
+    await page
+      .getByText('Change password and sign in', { exact: true })
+      .waitFor({ timeout: 30000 });
     await shot(page, 'credential-rotation', '01 Rotation (first login with temporary password)');
 
     await context.close();
@@ -566,7 +653,10 @@ async function main() {
     failures.push(`flow: ${String(error && error.message).slice(0, 200)}`);
     try {
       const text = await page.innerText('body');
-      fs.writeFileSync(path.join(OUT, '_flow-failure.txt'), `${String(error)}\n\n${text.slice(0, 4000)}`);
+      fs.writeFileSync(
+        path.join(OUT, '_flow-failure.txt'),
+        `${String(error)}\n\n${text.slice(0, 4000)}`,
+      );
     } catch {
       /* ignore */
     }
@@ -578,7 +668,9 @@ async function main() {
     JSON.stringify({ manifest, failures, confirmResponses }, null, 2),
   );
   await browser.close();
-  process.stdout.write(`CAPTURE_DONE shots=${manifest.filter((m) => m.status === 'ok').length} failures=${failures.length}\n`);
+  process.stdout.write(
+    `CAPTURE_DONE shots=${manifest.filter((m) => m.status === 'ok').length} failures=${failures.length}\n`,
+  );
   if (failures.length) process.stdout.write(`${JSON.stringify(failures, null, 2)}\n`);
 }
 

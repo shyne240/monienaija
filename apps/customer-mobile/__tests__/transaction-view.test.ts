@@ -59,11 +59,30 @@ describe('mapTransactionToRow — Wallet to Wallet', () => {
     expect(row.status).toBe('FAILED');
   });
 
+  test('ARENA 20: a definitive rejection is an unsigned attempt that debited nothing', () => {
+    const row = mapTransactionToRow(
+      baseItem({ type: 'WALLET_TRANSFER', direction: 'SENT', status: 'FAILED' }),
+    );
+    expect(row.sign).toBe('NEUTRAL');
+    expect(row.nothingDebited).toBe(true);
+    expect(row.amountMinor).toBe(10000);
+  });
+
   test('CANCELLED wallet transfer renders as CANCELLED, not SUCCESS', () => {
     const row = mapTransactionToRow(
       baseItem({ type: 'WALLET_TRANSFER', direction: 'SENT', status: 'CANCELLED' }),
     );
     expect(row.status).toBe('CANCELLED');
+    expect(row.sign).toBe('NEUTRAL');
+    expect(row.nothingDebited).toBe(true);
+  });
+
+  test('a settled transfer keeps its debit sign and is not marked as unreceived', () => {
+    const row = mapTransactionToRow(
+      baseItem({ type: 'WALLET_TRANSFER', direction: 'SENT', status: 'COMPLETED' }),
+    );
+    expect(row.sign).toBe('OUT');
+    expect(row.nothingDebited).toBe(false);
   });
 
   test('PENDING/PROCESSING wallet transfer renders as PENDING with neutral-safe sign still OUT/IN by direction', () => {
@@ -72,6 +91,8 @@ describe('mapTransactionToRow — Wallet to Wallet', () => {
     );
     expect(pending.status).toBe('PENDING');
     expect(pending.sign).toBe('OUT');
+    // A genuinely unknown outcome is not a definitive rejection: keep the existing display.
+    expect(pending.nothingDebited).toBe(false);
   });
 });
 
@@ -152,6 +173,7 @@ describe('mapTransactionToRow — Funding', () => {
     );
     expect(row.sign).toBe('NEUTRAL');
     expect(row.status).toBe('FAILED');
+    expect(row.nothingDebited).toBe(true);
   });
 });
 

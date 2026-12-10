@@ -31,7 +31,8 @@ const STATUS_EXPLANATIONS: Record<string, string> = {
     'The backend is processing this transaction. It is not complete yet, and this screen will show the resolved status when there is one.',
   PENDING_RECOVERY:
     'This transaction hit an interruption and is being reconciled. It is unresolved: neither completed nor failed, and it may still change.',
-  FAILED: 'This transaction failed. The amount was not moved for this transaction.',
+  FAILED:
+    'This transaction failed. Nothing was debited — the amount shown is what this transfer attempted.',
   CANCELLED: 'This transaction was cancelled before completion.',
   EXPIRED: 'This transaction expired before it was completed.',
   REVERSED:
@@ -102,6 +103,16 @@ export const TransactionDetailScreen: React.FC = () => {
   const createdAt = detail?.createdAt ?? preview?.createdAt ?? null;
   const settled = (status ?? '').toUpperCase() === 'COMPLETED';
   const explanation = STATUS_EXPLANATIONS[(status ?? '').toUpperCase()];
+  /**
+   * ARENA 20 review finding — terminal rejections (transfer FAILED/CANCELLED, funding REJECTED)
+   * posted no ledger movement: the breakdown must present the amount as an attempt and state
+   * "Nothing debited" instead of implying a debit. Pending/unknown outcomes are untouched.
+   */
+  const normalizedStatus = (status ?? '').toUpperCase();
+  const definitiveRejection =
+    (type === 'WALLET_TRANSFER' &&
+      (normalizedStatus === 'FAILED' || normalizedStatus === 'CANCELLED')) ||
+    (type === 'FUNDING' && normalizedStatus === 'REJECTED');
 
   const recipientName = detail?.counterparty?.displayName ?? null;
   const fullTitle =
@@ -165,23 +176,34 @@ export const TransactionDetailScreen: React.FC = () => {
         <Text style={styles.sectionTitle}>Breakdown</Text>
         <View style={styles.card}>
           <View style={styles.row}>
-            <Text style={styles.rowLabel}>Amount sent</Text>
+            <Text style={styles.rowLabel}>
+              {definitiveRejection ? 'Attempted amount' : 'Amount sent'}
+            </Text>
             <Text style={styles.rowValue}>{formatMinor(amountMinor)}</Text>
           </View>
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Fee</Text>
-            <Text style={styles.rowValue}>{feeMinor ? formatMinor(feeMinor) : '₦0.00'}</Text>
+            <Text style={styles.rowValue}>
+              {definitiveRejection ? '₦0.00' : feeMinor ? formatMinor(feeMinor) : '₦0.00'}
+            </Text>
           </View>
-          {numericVat > 0 ? (
+          {numericVat > 0 && !definitiveRejection ? (
             <View style={styles.row}>
               <Text style={styles.rowLabel}>VAT</Text>
               <Text style={styles.rowValue}>{formatMinor(vatMinor)}</Text>
             </View>
           ) : null}
-          <View style={[styles.row, styles.totalRow]}>
-            <Text style={styles.totalLabel}>Total</Text>
-            <Text style={styles.totalValue}>{formatMinor(totalMinor)}</Text>
-          </View>
+          {definitiveRejection ? (
+            <View style={[styles.row, styles.totalRow]}>
+              <Text style={styles.totalLabel}>Nothing debited</Text>
+              <Text style={styles.totalValue}>{formatMinor(0)}</Text>
+            </View>
+          ) : (
+            <View style={[styles.row, styles.totalRow]}>
+              <Text style={styles.totalLabel}>Total</Text>
+              <Text style={styles.totalValue}>{formatMinor(totalMinor)}</Text>
+            </View>
+          )}
         </View>
 
         {reference ? (

@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   RefreshControl,
   SafeAreaView,
@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
 
@@ -119,16 +119,24 @@ export const HomeScreen: React.FC = () => {
     }
   }, []);
 
-  useEffect(() => {
-    let live = true;
-    setIsLoading(true);
-    void load().finally(() => {
-      if (live) setIsLoading(false);
-    });
-    return () => {
-      live = false;
-    };
-  }, [load]);
+  /**
+   * ARENA 20 review finding — the dashboard was only fetched on mount, so returning to Home
+   * after funding or a transfer kept showing the pre-activity balance and an empty activity
+   * list. Reload on every focus so Home always reflects the latest backend projection; the
+   * already-loaded dashboard stays visible while the refresh is in flight.
+   */
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      setIsLoading(true);
+      void load().finally(() => {
+        if (live) setIsLoading(false);
+      });
+      return () => {
+        live = false;
+      };
+    }, [load]),
+  );
 
   /**
    * Provisions this customer's own wallet through `POST /customers/me/activation`.
@@ -453,6 +461,7 @@ export const HomeScreen: React.FC = () => {
                         },
                       })
                     }
+                    nothingDebited={row.nothingDebited}
                     reference={row.reference}
                     sign={row.sign}
                     status={row.status}

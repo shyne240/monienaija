@@ -103,6 +103,27 @@ describe('TransactionDetailScreen — receipt backed by /customers/me/transactio
     expect(getByText('INSUFFICIENT_FUNDS')).toBeTruthy();
   });
 
+  test('ARENA 20: a definitive rejection shows an attempted amount and "Nothing debited"', async () => {
+    (ApiClient.get as jest.Mock).mockResolvedValue(
+      detail({
+        status: 'FAILED',
+        completedAt: null,
+        failureCode: 'INSUFFICIENT_FUNDS',
+        failureMessage: 'The source wallet did not have enough funds.',
+      }),
+    );
+    const { getByText, getAllByText, queryByText } = render(<TransactionDetailScreen />);
+
+    await waitFor(() => expect(getByText('Attempted amount')).toBeTruthy());
+    // The attempted amount stays visible (hero + breakdown), but nothing implies a debit.
+    expect(getAllByText('₦1,250.00').length).toBeGreaterThan(0);
+    expect(getByText('Nothing debited')).toBeTruthy();
+    expect(getAllByText('₦0.00').length).toBeGreaterThan(0);
+    expect(getByText(/Nothing was debited/)).toBeTruthy();
+    expect(queryByText('Amount sent')).toBeNull();
+    expect(queryByText('Settled transaction')).toBeNull();
+  });
+
   test('falls back to the list preview and owns the gap when no detail record exists', async () => {
     mockParams = {
       transactionId: 'funding-1',

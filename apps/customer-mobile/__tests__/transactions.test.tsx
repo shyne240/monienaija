@@ -57,6 +57,48 @@ describe('Transactions Screen History Tests', () => {
     });
   });
 
+  test('ARENA 20: a definitive rejection shows the attempted amount unsigned with "Nothing debited"', async () => {
+    const mockTxResponse = {
+      items: [
+        {
+          id: 'tx-failed-1',
+          type: 'WALLET_TRANSFER',
+          narration: 'Sent to Chidi Okeke',
+          reference: 'ref-failed-1',
+          amountMinor: '50000',
+          currency: 'NGN',
+          direction: 'SENT',
+          status: 'FAILED',
+          failureCode: 'INSUFFICIENT_FUNDS',
+          createdAt: new Date().toISOString(),
+          counterparty: { displayName: 'Chidi Okeke' },
+        },
+        {
+          id: 'tx-ok-1',
+          type: 'WALLET_TRANSFER',
+          narration: 'Sent to Chidi Okeke',
+          reference: 'ref-ok-1',
+          amountMinor: '50000',
+          currency: 'NGN',
+          direction: 'SENT',
+          status: 'COMPLETED',
+          createdAt: new Date().toISOString(),
+          counterparty: { displayName: 'Chidi Okeke' },
+        },
+      ],
+    };
+    (ApiClient.get as jest.Mock).mockResolvedValueOnce(mockTxResponse);
+
+    const { getByText, getAllByText, getByTestId } = render(<TransactionsScreen />);
+
+    await waitFor(() => expect(getByTestId('transaction-nothing-debited')).toBeTruthy());
+    // The rejected row states the attempt without a debit sign; the settled row keeps its minus.
+    expect(getByText('₦500.00')).toBeTruthy();
+    expect(getAllByText('-₦500.00')).toHaveLength(1);
+    expect(getByText('Failed')).toBeTruthy();
+    expect(getByText('Successful')).toBeTruthy();
+  });
+
   test('renders every V1 flow type with correct direction, label, and status', async () => {
     const mockTxResponse = {
       items: [

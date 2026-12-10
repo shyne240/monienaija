@@ -44,6 +44,11 @@ interface TransactionRowProps {
   onPress?: () => void;
   /** Board 02: Home's compact recent-activity rows omit the status pill; history keeps it. */
   showStatus?: boolean;
+  /**
+   * ARENA 20 review finding — definitive rejections never debited anything: the amount is
+   * shown unsigned and this caption makes "Nothing debited" explicit on the row.
+   */
+  nothingDebited?: boolean;
 }
 
 /**
@@ -60,6 +65,7 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({
   onGetHelp,
   onPress,
   showStatus = true,
+  nothingDebited = false,
 }) => {
   const displayAmount = (amountMinor / 100).toLocaleString('en-NG', {
     minimumFractionDigits: 2,
@@ -115,6 +121,11 @@ export const TransactionRow: React.FC<TransactionRowProps> = ({
         <Text style={[styles.amount, amountStyle]}>
           {amountPrefix}₦{displayAmount}
         </Text>
+        {nothingDebited ? (
+          <Text style={styles.nothingDebited} testID="transaction-nothing-debited">
+            Nothing debited
+          </Text>
+        ) : null}
         {showStatus ? (
           <View style={styles.badgeWrapper}>
             <StatusBadge status={status} />
@@ -184,6 +195,12 @@ const styles = StyleSheet.create({
   },
   neutral: {
     color: theme.colors.neutral.slate,
+  },
+  nothingDebited: {
+    fontSize: theme.typography.sizes.xs,
+    color: theme.colors.board.greenDeep,
+    fontWeight: theme.typography.weights.medium,
+    marginBottom: 2,
   },
   badgeWrapper: {
     marginBottom: 2,
