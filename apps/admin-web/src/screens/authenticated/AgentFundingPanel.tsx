@@ -1133,6 +1133,14 @@ function AgentFundingWorkspace({
                 >
                   Open journal in ledger
                 </button>
+              ) : canReadJournal ? (
+                /* The session holds `ledger.view` and may open the posting in the Ledger
+                   workspace; only this surface does not link it. Never tell a session that its
+                   access is missing when the missing piece is the handoff, not the function. */
+                <p role="note" data-testid="funding-journal-handoff-unwired">
+                  This session holds the <code>ledger.view</code> function. Open the journal in
+                  the Ledger workspace using the reference above.
+                </p>
               ) : (
                 /* No journal details beyond the reference already shown, and no claim about what
                    the ledger contains: only the capability that is missing and the safe next step. */
