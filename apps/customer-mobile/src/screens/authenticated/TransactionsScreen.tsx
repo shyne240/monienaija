@@ -109,6 +109,20 @@ export const TransactionsScreen: React.FC = () => {
               reference={row.reference}
               sign={row.sign}
               status={row.status}
+              onPress={() =>
+                navigation.navigate('TransactionDetail', {
+                  transactionId: item.id,
+                  preview: {
+                    type: item.type,
+                    narration: row.narration,
+                    reference: row.reference,
+                    amountMinor: row.amountMinor,
+                    currency: row.currency,
+                    status: item.status,
+                    createdAt: row.createdAt,
+                  },
+                })
+              }
               onGetHelp={() => {
                 const context = buildSupportContextForTransaction(item);
                 navigation.navigate('CreateSupportTicket', context);

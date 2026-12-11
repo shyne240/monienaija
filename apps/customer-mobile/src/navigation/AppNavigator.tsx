@@ -59,7 +59,15 @@ export const AppNavigator: React.FC = () => {
         // Unauthenticated Stack
         <>
           <Stack.Screen name="Welcome" component={WelcomeScreen} options={{ headerShown: false }} />
-          <Stack.Screen name="Login" component={LoginScreen} options={{ title: 'Log In' }} />
+          <Stack.Screen
+            name="Login"
+            component={LoginScreen}
+            options={{
+              title: '',
+              headerStyle: { backgroundColor: '#FFFFFF' },
+              headerTintColor: '#007B43',
+            }}
+          />
           <Stack.Screen
             name="Registration"
             component={RegistrationScreen}
@@ -79,7 +87,7 @@ export const AppNavigator: React.FC = () => {
       ) : (
         // Authenticated Stack
         <>
-          <Stack.Screen name="Home" component={HomeScreen} options={{ title: 'MonieNaija' }} />
+          <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
           <Stack.Screen
             name="SendMoney"
             component={SendMoneyScreen}

@@ -65,6 +65,12 @@ export const TransactionDetailScreen: React.FC = () => {
   const load = useCallback(async () => {
     setError('');
     setIsLoading(true);
+    if (preview?.type && preview.type !== 'WALLET_TRANSFER') {
+      setDetail(null);
+      setError('A receipt for this transaction type is not available here.');
+      setIsLoading(false);
+      return;
+    }
     try {
       setDetail(await CustomerAccountApi.transaction(transactionId));
     } catch (caught) {
@@ -77,7 +83,7 @@ export const TransactionDetailScreen: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [transactionId]);
+  }, [transactionId, preview?.type]);
 
   useEffect(() => {
     void load();
@@ -117,7 +123,7 @@ export const TransactionDetailScreen: React.FC = () => {
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.receipt}>
-          <Text style={styles.eyebrow}>Transaction receipt</Text>
+          <Text style={styles.eyebrow}>{detail ? 'Transaction receipt' : 'Transaction details'}</Text>
           <Text style={styles.amount}>
             {currency} {formatMinor(amountMinor)}
           </Text>
@@ -191,7 +197,9 @@ export const TransactionDetailScreen: React.FC = () => {
               {error} Agent cash operations and wallet funding do not all expose a receipt here yet.
               Your transaction history still shows the recorded status.
             </Text>
-            <Button label="Try again" variant="outline" onPress={load} />
+            {(!preview?.type || preview.type === 'WALLET_TRANSFER') && (
+              <Button label="Try again" variant="outline" onPress={load} />
+            )}
           </View>
         )}
 
