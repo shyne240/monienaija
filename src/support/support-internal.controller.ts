@@ -22,6 +22,7 @@ import { SupportAssigneeDirectoryService } from './support-assignees.service';
 import { SupportTicketStatus } from './support.enums';
 import { AssignSupportTicketDto } from './dto/assign-support-ticket.dto';
 import { UpdateSupportTicketStatusDto } from './dto/update-support-ticket-status.dto';
+import { ReopenSupportTicketDto } from './dto/reopen-support-ticket.dto';
 import { CreateSupportTicketMessageDto } from './dto/create-support-ticket-message.dto';
 import { CreateInternalSupportTicketDto } from './dto/create-internal-support-ticket.dto';
 
@@ -223,6 +224,27 @@ export class SupportInternalController {
       status: SupportTicketStatus.CLOSED,
       principal,
       version: dto?.version,
+    });
+  }
+
+  /**
+   * A15 — reopen a RESOLVED complaint. Same function gate and institution scope as every other
+   * support mutation; the reason is mandatory and lands in the audit event. CLOSED stays terminal.
+   */
+  @Post('tickets/:id/reopen')
+  async reopen(
+    @Param('id') id: string,
+    @Body() dto: ReopenSupportTicketDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const principal = this.requireWorkforce(req);
+    await this.requireFunction(req, 'customer.manage_support_case');
+    await this.assertTicketInScope(id, principal);
+    return this.supportService.reopenTicket({
+      ticketId: id,
+      reason: dto.reason,
+      principal,
+      version: dto.version,
     });
   }
 

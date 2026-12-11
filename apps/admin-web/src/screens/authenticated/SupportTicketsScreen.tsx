@@ -158,6 +158,9 @@ const SupportWorkspace: React.FC<SupportProps> = ({
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<Ticket | null>(null);
   const [detailErr, setDetailErr] = useState('');
+  const [reopenOpen, setReopenOpen] = useState(false);
+  const [reopenReason, setReopenReason] = useState('');
+  const [reopenErr, setReopenErr] = useState('');
   const [msgBody, setMsgBody] = useState('');
   const [isInternalNote, setIsInternalNote] = useState(false);
   const [msgRes, setMsgRes] = useState('');
@@ -560,6 +563,45 @@ const SupportWorkspace: React.FC<SupportProps> = ({
     });
   };
 
+  /**
+   * A15 — reopen a resolved complaint. The reason is mandatory (the server enforces 10–500
+   * characters and records it on the audit event), the ticket keeps its owner and history, and
+   * CLOSED never offers this action.
+   */
+  const doReopen = async () => {
+    if (!selected || messageAttempt || selected.status !== 'RESOLVED') return;
+    const reason = reopenReason.trim();
+    if (reason.length < 10) {
+      setReopenErr('Give a reason of at least 10 characters before reopening.');
+      return;
+    }
+    setReopenErr('');
+    await runMutation(async (ticket, current) => {
+      if (!Number.isInteger(ticket.version)) throw new Error('Ticket version is unavailable');
+      const updated = await ApiClient.post<Ticket>(
+        `/internal/support/tickets/${ticket.id}/reopen`,
+        {
+          reason,
+          version: ticket.version,
+        },
+      );
+      if (
+        !validTicket(updated) ||
+        updated.id !== ticket.id ||
+        updated.status !== 'OPEN' ||
+        updated.version! <= ticket.version! ||
+        (updated.assignedTo ?? null) !== (ticket.assignedTo ?? null)
+      )
+        throw new Error('Reopen receipt did not match the requested update');
+      if (!current()) return;
+      setSelected(updated);
+      setReopenOpen(false);
+      setReopenReason('');
+      setMsgRes('Ticket reopened → OPEN');
+      void latestFetchList.current();
+    });
+  };
+
   const staffRequestId = useRef(0);
   const loadAssignableStaff = async () => {
     const requestId = ++staffRequestId.current;
@@ -584,6 +626,12 @@ const SupportWorkspace: React.FC<SupportProps> = ({
       if (requestId === staffRequestId.current) setStaffLoading(false);
     }
   };
+
+  useEffect(() => {
+    setReopenOpen(false);
+    setReopenReason('');
+    setReopenErr('');
+  }, [selected?.id]);
 
   useEffect(() => {
     if (!selected?.id) return;
@@ -1561,7 +1609,83 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               >
                 Close
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setReopenErr('');
+                  setReopenOpen((open) => !open);
+                }}
+                aria-expanded={reopenOpen}
+                aria-controls="reopen-ticket-form"
+                style={btn}
+                disabled={
+                  !canChange ||
+                  saving ||
+                  needsReload ||
+                  Boolean(pendingExit) ||
+                  Boolean(messageAttempt) ||
+                  selected.status !== 'RESOLVED'
+                }
+              >
+                Reopen
+              </button>
             </div>
+            {selected.status === 'RESOLVED' && selected.assignedTo && (
+              <div style={helpText}>
+                Reopening returns this ticket to the open queue, keeps its owner and message
+                history, and lets the customer or agent reply again. Closed tickets stay closed.
+              </div>
+            )}
+            {reopenOpen && selected.status === 'RESOLVED' && (
+              <form
+                id="reopen-ticket-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void doReopen();
+                }}
+                style={reopenForm}
+              >
+                <label htmlFor="reopen-reason" style={fieldLabel}>
+                  Reopen reason (required)
+                </label>
+                <textarea
+                  id="reopen-reason"
+                  value={reopenReason}
+                  onChange={(event) => setReopenReason(event.target.value)}
+                  rows={3}
+                  maxLength={500}
+                  placeholder="What came back, and why is this complaint being reopened?"
+                  style={reopenTextarea}
+                  disabled={saving}
+                />
+                {reopenErr && (
+                  <div role="alert" style={errBox}>
+                    {reopenErr}
+                  </div>
+                )}
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    type="submit"
+                    style={successBtn}
+                    disabled={saving || !canChange || reopenReason.trim().length < 10}
+                  >
+                    {saving ? 'Reopening…' : 'Confirm reopen'}
+                  </button>
+                  <button
+                    type="button"
+                    style={btn}
+                    onClick={() => {
+                      setReopenOpen(false);
+                      setReopenReason('');
+                      setReopenErr('');
+                    }}
+                    disabled={saving}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
 
             <section style={messageSection} aria-label="Ticket messages">
               <div style={messagesHeader}>
@@ -1899,6 +2023,23 @@ const formRow: React.CSSProperties = {
   gap: 8,
   marginTop: 8,
   alignItems: 'end',
+};
+const reopenForm: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  padding: 12,
+  border: '1px solid var(--mn-border-subtle, #dde7e2)',
+  borderRadius: 8,
+  background: '#FCFCFD',
+};
+const reopenTextarea: React.CSSProperties = {
+  ...input,
+  minHeight: 72,
+  width: '100%',
+  resize: 'vertical',
+  font: 'inherit',
+  flex: 'unset',
 };
 const fieldLabel: React.CSSProperties = {
   display: 'flex',

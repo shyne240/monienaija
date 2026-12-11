@@ -85,6 +85,13 @@ export interface UpdateSupportTicketStatusInput {
   version?: number;
 }
 
+export interface ReopenSupportTicketInput {
+  ticketId: string;
+  reason: string;
+  principal: AuthorizationPrincipal;
+  version?: number;
+}
+
 export interface CreateSupportTicketMessageInput {
   ticketId: string;
   body: string;
@@ -952,6 +959,93 @@ export class SupportService {
     throw new ConflictException('Ticket status could not be updated after concurrent retries');
   }
 
+  /**
+   * A15 — staff-controlled reopen.
+   *
+   * A complaint that comes back after resolution has no forward path today: the status map is
+   * one-way and a resolved ticket refuses customer/agent messages. Reopening is therefore its own
+   * command so that it always carries a reason, keeps the assignee and the message history, and
+   * lands on OPEN rather than inventing a new workflow state. CLOSED stays terminal.
+   */
+  async reopenTicket(input: ReopenSupportTicketInput): Promise<SupportTicketView> {
+    const ticketId = this.assertUuid(input.ticketId, 'ticketId');
+    const reason = this.assertText(input.reason, 'reason', 10, 500);
+    const principal = this.assertWorkforcePrincipal(input.principal);
+    const actor = principal.principalId;
+    const expectedVersion = input.version;
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        return await this.dataSource.transaction(async (manager) => {
+          const rows: Array<SupportTicketRow> = await manager.query(
+            `SELECT * FROM support_tickets WHERE id=$1 FOR UPDATE`,
+            [ticketId],
+          );
+          if (rows.length === 0) throw new NotFoundException('Support ticket not found');
+          const ticket = rows[0]!;
+          const currentStatus: SupportTicketStatus = ticket.status;
+          if (expectedVersion !== undefined && ticket.version !== expectedVersion) {
+            throw new ConflictException('Support ticket version is stale');
+          }
+          if (currentStatus === SupportTicketStatus.CLOSED) {
+            throw new ConflictException(
+              'Closed support tickets are terminal and cannot be reopened',
+            );
+          }
+          if (currentStatus !== SupportTicketStatus.RESOLVED) {
+            // Only a resolved complaint can come back. Open/in-progress tickets are untouched and
+            // a replay after a successful reopen is refused rather than silently reported as fresh.
+            throw new ConflictException(
+              `Invalid support ticket transition from ${currentStatus} to OPEN`,
+            );
+          }
+
+          const now = new Date();
+          const resolvedAt = ticket.resolved_at ?? null;
+          await manager.query(
+            `UPDATE support_tickets
+                SET status=$1, resolved_at=NULL, closed_at=NULL, updated_at=$2, version=version+1
+              WHERE id=$3`,
+            [SupportTicketStatus.OPEN, now, ticketId],
+          );
+
+          await this.auditService.record(manager, {
+            entityType: 'SUPPORT_TICKET',
+            entityId: ticketId,
+            action: 'SUPPORT_TICKET_REOPENED',
+            actor,
+            previousValues: { status: currentStatus, resolvedAt },
+            newValues: { status: SupportTicketStatus.OPEN, reason },
+          });
+
+          await this.outboxService.enqueue(manager, {
+            eventType: 'support.ticket.reopened',
+            aggregateType: 'SUPPORT_TICKET',
+            aggregateId: ticketId,
+            correlationId: `support-ticket:${ticketId}`,
+            payload: {
+              ticketId,
+              from: currentStatus,
+              to: SupportTicketStatus.OPEN,
+              actor,
+              reason,
+            },
+          });
+
+          const updated: Array<SupportTicketRow> = await manager.query(
+            `SELECT * FROM support_tickets WHERE id=$1 LIMIT 1`,
+            [ticketId],
+          );
+          return await this.toView(updated[0]!);
+        });
+      } catch (error) {
+        if (this.isRetryableTransactionError(error) && attempt < 2) continue;
+        throw error;
+      }
+    }
+    throw new ConflictException('Ticket could not be reopened after concurrent retries');
+  }
+
   // ──────────────────────────────────────────────
   // Messages
   // ──────────────────────────────────────────────
@@ -1288,6 +1382,9 @@ export class SupportService {
   }
 
   private assertStatusTransition(current: SupportTicketStatus, next: SupportTicketStatus): void {
+    // Forward-only on purpose. RESOLVED → OPEN is the one backwards move the product allows, and
+    // it runs through `reopenTicket` (reason required, CLOSED terminal) rather than this generic
+    // map, so /status can never reopen a complaint without a recorded reason.
     const allowed: Record<SupportTicketStatus, SupportTicketStatus[]> = {
       [SupportTicketStatus.OPEN]: [
         SupportTicketStatus.IN_PROGRESS,
