@@ -1983,6 +1983,85 @@ describe('A23 Customer App Backend Foundation (real PostgreSQL)', () => {
     );
   });
 
+  it('returns a definitive insufficient-funds error for an unfunded quoted customer transfer', async () => {
+    const sender = await createCustomerWithCredential();
+    const receiver = await createCustomerWithCredential();
+    const { WalletService } = await import('../src/wallet/wallet.service');
+    const { CustomerTransactionPinService } = await import(
+      '../src/customer/customer-transaction-pin.service'
+    );
+    const wallets = app.get(WalletService);
+    const source = await wallets.createWallet({
+      customerId: sender.customerId,
+      currency: 'NGN',
+      idempotencyKey: `zero-source-${randomUUID()}`,
+    });
+    const destination = await wallets.createWallet({
+      customerId: receiver.customerId,
+      currency: 'NGN',
+      idempotencyKey: `zero-destination-${randomUUID()}`,
+    });
+    await app.get(CustomerTransactionPinService).setTransactionPin(sender.customerId, {
+      pinHash: encodePbkdf2('1234'),
+      hashAlgorithm: 'PBKDF2',
+      pinVersion: 1,
+      actor: sender.customerId,
+    });
+
+    const quote = await request(app.getHttpServer())
+      .post('/api/v1/customers/me/transfer-quotes')
+      .set('Authorization', `Bearer ${sender.token}`)
+      .set('Idempotency-Key', `zero-quote-${randomUUID()}`)
+      .send({
+        sourceWalletId: source.id,
+        destinationWalletId: destination.id,
+        amountMinor: '500000',
+        currency: 'NGN',
+      })
+      .expect(201);
+    expect((await wallets.getWalletBalance(source.id)).balanceMinor).toBe('0');
+
+    const confirmationKey = `zero-confirm-${randomUUID()}`;
+    const beforeConfirmation = await request(app.getHttpServer())
+      .get(`/api/v1/customers/me/transfer-quotes/${quote.body.quoteId as string}`)
+      .set('Authorization', `Bearer ${sender.token}`)
+      .set('Idempotency-Key', confirmationKey)
+      .expect(200);
+    expect(beforeConfirmation.body).toMatchObject({
+      status: 'ACTIVE',
+      confirmationOutcome: { state: 'NOT_FOUND' },
+    });
+
+    const rejected = await request(app.getHttpServer())
+      .post(`/api/v1/customers/me/transfer-quotes/${quote.body.quoteId as string}/confirm`)
+      .set('Authorization', `Bearer ${sender.token}`)
+      .set('Idempotency-Key', confirmationKey)
+      .send({ pin: '1234' })
+      .expect(422);
+    expect(rejected.body.error).toBe('INSUFFICIENT_FUNDS');
+    expect(rejected.body.message).toMatch(/sufficient balance/i);
+    expect((await wallets.getWalletBalance(source.id)).balanceMinor).toBe('0');
+    expect(await dataSource.query(`SELECT id FROM ledger_journals`)).toHaveLength(0);
+    // This revision records a FAILED attempt for audit/idempotency; no ledger journal posts.
+    expect(await dataSource.query(`SELECT id,status,failure_code FROM transfers`)).toEqual([
+      expect.objectContaining({ status: 'FAILED', failure_code: 'INSUFFICIENT_FUNDS' }),
+    ]);
+
+    const afterRejection = await request(app.getHttpServer())
+      .get(`/api/v1/customers/me/transfer-quotes/${quote.body.quoteId as string}`)
+      .set('Authorization', `Bearer ${sender.token}`)
+      .set('Idempotency-Key', confirmationKey)
+      .expect(200);
+    expect(afterRejection.body).toMatchObject({
+      status: 'ACTIVE',
+      confirmationOutcome: {
+        state: 'FAILED',
+        failureCode: 'INSUFFICIENT_FUNDS',
+        failureStatusCode: 422,
+      },
+    });
+  });
+
   it('authenticates quote and PIN confirmation over HTTP and refuses unconfigured agent limits', async () => {
     const sender = await createCustomerWithCredential();
     const receiver = await createCustomerWithCredential();
@@ -2078,19 +2157,85 @@ describe('A23 Customer App Backend Foundation (real PostgreSQL)', () => {
       amountMinor: '1200',
       totalDebitMinor: '1200',
     });
-    const path = `${customerPath}/${quote.body.quoteId as string}/confirm`;
+    const quoteId = quote.body.quoteId as string;
+    const statusPath = `${customerPath}/${quoteId}`;
+    const path = `${statusPath}/confirm`;
     const key = randomUUID();
+
+    // A persisted non-terminal result is surfaced as IN_PROGRESS for the exact owner/key/hash.
+    // Remove it after status reads so it does not affect the completed operation below.
+    const inProgressKey = `in-progress-${randomUUID()}`;
+    const inProgressScopedKey = `self-transfer:${createHash('sha256')
+      .update(`CUSTOMER:${sender.customerId}:${inProgressKey}`)
+      .digest('hex')}`;
+    const inProgressRequestHash = createHash('sha256')
+      .update(
+        JSON.stringify({
+          amountMinor: quote.body.amountMinor as string,
+          currency: quote.body.currency as string,
+          destinationWalletId: quote.body.destinationWalletId as string,
+          narration: null,
+          quoteId,
+          reference: null,
+          sourceWalletId: quote.body.sourceWalletId as string,
+        }),
+      )
+      .digest('hex');
+    const inProgressTransferId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO transfers
+        (id,source_wallet_id,destination_wallet_id,amount_minor,currency,status,idempotency_key,request_hash)
+       VALUES ($1,$2,$3,$4,$5,'PENDING',$6,$7)`,
+      [
+        inProgressTransferId,
+        quote.body.sourceWalletId,
+        quote.body.destinationWalletId,
+        quote.body.amountMinor,
+        quote.body.currency,
+        inProgressScopedKey,
+        inProgressRequestHash,
+      ],
+    );
+    await request(app.getHttpServer())
+      .get(statusPath)
+      .set('Authorization', `Bearer ${sender.token}`)
+      .set('Idempotency-Key', inProgressKey)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body).toMatchObject({
+          status: 'ACTIVE',
+          confirmationOutcome: { state: 'IN_PROGRESS' },
+        });
+      });
+    await request(app.getHttpServer())
+      .get(statusPath)
+      .set('Authorization', `Bearer ${receiver.token}`)
+      .set('Idempotency-Key', inProgressKey)
+      .expect(404);
+    await dataSource.query(`DELETE FROM transfers WHERE id=$1`, [inProgressTransferId]);
+
     const secondSession = await request(app.getHttpServer())
       .post('/api/v1/customers/sessions')
       .send({ customerId: sender.customerId, password: 'correct-password-a23' })
       .expect(200);
     await request(app.getHttpServer())
-      .get(`${customerPath}/${quote.body.quoteId as string}`)
+      .get(statusPath)
       .set('Authorization', `Bearer ${secondSession.body.accessToken as string}`)
+      .set('Idempotency-Key', key)
       .expect(200)
       .expect(({ body }) => {
-        expect(body).toMatchObject({ sessionMatches: false, status: 'ACTIVE', receipt: null });
+        expect(body).toMatchObject({
+          sessionMatches: false,
+          status: 'ACTIVE',
+          receipt: null,
+          confirmationOutcome: { state: 'NOT_FOUND' },
+        });
       });
+    await request(app.getHttpServer())
+      .get(statusPath)
+      .set('Authorization', `Bearer ${receiver.token}`)
+      .set('Idempotency-Key', key)
+      .expect(404);
     await request(app.getHttpServer())
       .post(path)
       .set('Authorization', `Bearer ${secondSession.body.accessToken as string}`)
@@ -2130,14 +2275,19 @@ describe('A23 Customer App Backend Foundation (real PostgreSQL)', () => {
       .expect(201);
     expect(replay.body.id).toBe(completed.body.id);
     await request(app.getHttpServer())
-      .get(`${customerPath}/${quote.body.quoteId as string}`)
+      .get(statusPath)
       .set('Authorization', `Bearer ${secondSession.body.accessToken as string}`)
+      .set('Idempotency-Key', key)
       .expect(200)
       .expect(({ body }) => {
         expect(body).toMatchObject({
           sessionMatches: false,
           status: 'USED',
           receipt: { id: completed.body.id },
+          confirmationOutcome: {
+            state: 'COMPLETED',
+            receipt: { id: completed.body.id, status: 'COMPLETED' },
+          },
         });
       });
     expect((await wallets.getWalletBalance(source.id)).balanceMinor).toBe('3800');

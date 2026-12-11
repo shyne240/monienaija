@@ -1,4 +1,9 @@
-import { BadRequestException, type ArgumentsHost, type LoggerService } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  type ArgumentsHost,
+  type LoggerService,
+} from '@nestjs/common';
 
 import { REDACTED_VALUE } from '../src/common/sensitive-data-redaction';
 import { GlobalExceptionFilter } from '../src/http-exception.filter';
@@ -67,6 +72,24 @@ function runFilter(exception: unknown): {
   if (!captured) throw new Error('filter did not send a response');
   return { response: captured, loggerCalls };
 }
+
+describe('GlobalExceptionFilter — domain transfer failure codes', () => {
+  it('preserves INSUFFICIENT_FUNDS alongside the generic 422 classification', () => {
+    const { response } = runFilter(
+      new HttpException(
+        {
+          message: 'Ledger account does not have sufficient balance for this journal',
+          error: 'INSUFFICIENT_FUNDS',
+        },
+        422,
+      ),
+    );
+
+    expect(response.statusCode).toBe(422);
+    expect(response.body.code).toBe('BUSINESS_RULE_VIOLATION');
+    expect(response.body.error).toBe('INSUFFICIENT_FUNDS');
+  });
+});
 
 describe('GlobalExceptionFilter — provider-reference error-text redaction (F-01/R-03)', () => {
   it('4xx: a malformed pvr1-prefixed value with a sensitive suffix is fully redacted from the response body', () => {

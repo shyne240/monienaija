@@ -135,6 +135,27 @@ describe('ApiClient tests', () => {
     );
   });
 
+  test('sends the original idempotency key on a quote-status recovery lookup', async () => {
+    (SecureStorage.get as jest.Mock).mockResolvedValue(null);
+    globalFetchMock.mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: async () => ({ status: 'ACTIVE', confirmationOutcome: { state: 'NOT_FOUND' } }),
+    });
+
+    await ApiClient.get('/customers/me/transfer-quotes/quote-1', {
+      idempotencyKey: 'confirm:quote-1',
+    });
+
+    expect(globalFetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/transfer-quotes/quote-1'),
+      expect.objectContaining({
+        method: 'GET',
+        headers: expect.objectContaining({ 'idempotency-key': 'confirm:quote-1' }),
+      }),
+    );
+  });
+
   test('should parse and throw normalised ApiError on failure status codes', async () => {
     globalFetchMock.mockResolvedValue({
       ok: false,
@@ -154,6 +175,28 @@ describe('ApiClient tests', () => {
         message: 'Invalid destination wallet format',
       }),
     );
+  });
+
+  test('preserves a specific API error beside its generic HTTP classification', async () => {
+    globalFetchMock.mockResolvedValue({
+      ok: false,
+      status: 422,
+      headers: { get: () => 'application/json' },
+      json: async () => ({
+        statusCode: 422,
+        code: 'BUSINESS_RULE_VIOLATION',
+        message: 'Ledger account does not have sufficient balance for this journal',
+        error: 'INSUFFICIENT_FUNDS',
+      }),
+    });
+
+    await expect(
+      ApiClient.post('/customers/me/transfer-quotes/quote/confirm', { pin: '1234' }),
+    ).rejects.toMatchObject({
+      status: 422,
+      code: 'BUSINESS_RULE_VIOLATION',
+      responseError: 'INSUFFICIENT_FUNDS',
+    });
   });
 
   test('normalizes /api/v1 prefix across bare origins and pre-prefixed base URLs without double-prefixing', () => {

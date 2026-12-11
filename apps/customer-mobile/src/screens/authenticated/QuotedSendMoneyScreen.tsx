@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { ApiClient } from '../../services/api-client';
+import { ApiClient, ApiError } from '../../services/api-client';
 import { SecureStorage } from '../../services/secure-storage';
 import { useAuthStore } from '../../store/auth-store';
 import { Button } from '../../components/Button';
@@ -47,10 +47,18 @@ interface Pending {
   quote: Quote;
   recipient: Recipient;
   key: string;
+  definitiveRejection?: 'INSUFFICIENT_FUNDS';
+}
+interface ConfirmationOutcome {
+  state: 'NOT_FOUND' | 'KEY_CONFLICT' | 'FAILED' | 'COMPLETED' | 'IN_PROGRESS';
+  failureCode?: string | null;
+  failureStatusCode?: number | null;
+  receipt?: Receipt;
 }
 interface QuoteStatus extends Quote {
   sessionMatches: boolean;
   receipt: Receipt | null;
+  confirmationOutcome?: ConfirmationOutcome;
 }
 
 // Decimal string conversion avoids floating point and unsafe integer rounding.
@@ -77,15 +85,52 @@ function validPending(value: unknown, ownerId: string): value is Pending {
     typeof p.quote.feeMinor === 'string' &&
     typeof p.quote.vatMinor === 'string' &&
     !!p.recipient &&
-    typeof p.recipient.display === 'string'
+    typeof p.recipient.display === 'string' &&
+    (p.definitiveRejection === undefined || p.definitiveRejection === 'INSUFFICIENT_FUNDS')
   );
+}
+
+const INSUFFICIENT_FUNDS_MESSAGE =
+  'Insufficient funds. Add money to your wallet or lower the amount, then request a new quote.';
+const REJECTED_QUOTE_NOTICE =
+  'This quote was rejected for insufficient funds and cannot be retried. Check its status before starting another transfer.';
+
+function isDefinitivelyRejected(pending: Pending | null | undefined): boolean {
+  return pending?.definitiveRejection === 'INSUFFICIENT_FUNDS';
+}
+
+function isDefinitiveInsufficientFundsOutcome(outcome?: ConfirmationOutcome): boolean {
+  return (
+    outcome?.state === 'FAILED' &&
+    outcome.failureCode === 'INSUFFICIENT_FUNDS' &&
+    outcome.failureStatusCode === 422
+  );
+}
+
+function isDefinitiveInsufficientFunds(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 422 &&
+    (error.responseError === 'INSUFFICIENT_FUNDS' || error.code === 'INSUFFICIENT_FUNDS')
+  );
+}
+
+function currentCustomerSessionId(): string | null {
+  const sessionId = useAuthStore.getState().session?.sessionId;
+  return typeof sessionId === 'string' && sessionId.length > 0 ? sessionId : null;
 }
 
 /** One outstanding confirmation per owner. No PIN is persisted or put in navigation state. */
 export const QuotedSendMoneyScreen: React.FC = () => {
   const ownerId = useAuthStore((s) => s.customerId);
-  // Discard all in-memory recipient, receipt and PIN state when the signed-in owner changes.
-  return <QuotedSendMoneyForOwner key={ownerId ?? 'missing'} ownerId={ownerId} />;
+  const sessionId = useAuthStore((s) => s.session?.sessionId ?? null);
+  // Discard all in-memory recipient, receipt and PIN state when the owner or session changes.
+  return (
+    <QuotedSendMoneyForOwner
+      key={`${ownerId ?? 'missing'}:${sessionId ?? 'missing'}`}
+      ownerId={ownerId}
+    />
+  );
 };
 
 const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> = ({ ownerId }) => {
@@ -103,6 +148,8 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
+  // A NOT_FOUND read authorizes a retry only for the exact session that performed the read.
+  const retryAuthorizedSessionId = useRef<string | null>(null);
   const [walletId, setWalletId] = useState('');
   const [beneficiaries, setBeneficiaries] = useState<SavedBeneficiary[]>([]);
   const [selectedSaved, setSelectedSaved] = useState<SavedBeneficiary | null>(null);
@@ -120,10 +167,12 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
           if (alive) {
             // A restored record may belong to a previous login. Require a fresh status
             // check before offering a PIN retry, even when this owner is signed in again.
+            // A recorded definitive rejection stays blocked regardless of a later ACTIVE status.
             setCanRetry(false);
             setPending(value);
             setQuote(value.quote);
             setRecipient(value.recipient);
+            if (isDefinitivelyRejected(value)) setError(REJECTED_QUOTE_NOTICE);
           }
         }
         try {
@@ -250,6 +299,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   };
   const finish = async (record: Pending, r: Receipt) => {
     if (r.status !== 'COMPLETED') throw new Error('Transfer not completed');
+    retryAuthorizedSessionId.current = null;
     setReceipt(r);
     try {
       await SecureStorage.removeDurable(storageKey);
@@ -260,8 +310,71 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
       );
     }
   };
+  const recordInsufficientFundsRejection = async (record: Pending) => {
+    retryAuthorizedSessionId.current = null;
+    // Persist the server-confirmed terminal outcome before attempting deletion. If storage
+    // remains unavailable, the server will resolve the original key again after a restart.
+    const rejectedRecord: Pending = { ...record, definitiveRejection: 'INSUFFICIENT_FUNDS' };
+    setPending(rejectedRecord);
+    setQuote(rejectedRecord.quote);
+    setRecipient(rejectedRecord.recipient);
+    setCanRetry(false);
+    setPin('');
+
+    let rejectionSaved = false;
+    try {
+      await SecureStorage.setDurable(storageKey, JSON.stringify(rejectedRecord));
+      rejectionSaved = true;
+    } catch {
+      // Still try removal: deletion is the other safe way to prevent restoring this quote.
+    }
+
+    try {
+      await SecureStorage.removeDurable(storageKey);
+      setPending(null);
+      setQuote(null);
+      setCanRetry(true);
+      setError(INSUFFICIENT_FUNDS_MESSAGE);
+    } catch {
+      if (!rejectionSaved) {
+        try {
+          // Retry once in case the first write failed transiently with the delete.
+          await SecureStorage.setDurable(storageKey, JSON.stringify(rejectedRecord));
+          rejectionSaved = true;
+        } catch {
+          // The in-memory/server-confirmed block still prevents a retry for this session.
+        }
+      }
+      setError(
+        rejectionSaved
+          ? `${INSUFFICIENT_FUNDS_MESSAGE} This quote cannot be retried; recovery storage could not be cleared. Check its status before starting another transfer.`
+          : `${INSUFFICIENT_FUNDS_MESSAGE} This quote is blocked for this session, but its rejection could not be saved or cleared. Keep the app open and contact support before closing it.`,
+      );
+    }
+  };
   const confirm = async () => {
-    if (inFlight.current || !quote || !recipient || !ownerId || !canRetry) return;
+    if (
+      inFlight.current ||
+      !quote ||
+      !recipient ||
+      !ownerId ||
+      !canRetry ||
+      isDefinitivelyRejected(pending)
+    )
+      return;
+    if (
+      pending &&
+      (!retryAuthorizedSessionId.current ||
+        retryAuthorizedSessionId.current !== currentCustomerSessionId())
+    ) {
+      retryAuthorizedSessionId.current = null;
+      setCanRetry(false);
+      setPin('');
+      setError(
+        'Your session changed after status was checked. Check status again before retrying this confirmation.',
+      );
+      return;
+    }
     if (!/^\d{4,12}$/.test(pin)) {
       setError('Enter your 4–12 digit transaction PIN.');
       return;
@@ -271,27 +384,43 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
     setError('');
     const secret = pin;
     setPin('');
+    const record: Pending = pending ?? {
+      ownerId,
+      quote,
+      recipient,
+      key: `confirm:${quote.quoteId}`,
+    };
+    let posted = false;
     try {
-      const record: Pending = pending ?? {
-        ownerId,
-        quote,
-        recipient,
-        key: `confirm:${quote.quoteId}`,
-      };
       if (!pending) {
         await SecureStorage.setDurable(storageKey, JSON.stringify(record));
         setPending(record);
       }
+      setCanRetry(false);
+      retryAuthorizedSessionId.current = null;
+      setPin('');
+      posted = true;
       const result = await ApiClient.post<Receipt>(
         `${base}/transfer-quotes/${encodeURIComponent(record.quote.quoteId)}/confirm`,
         { pin: secret },
         { idempotencyKey: record.key, preserveSessionOn401: true },
       );
       await finish(record, result);
-    } catch {
-      setError(
-        'The outcome may be unknown. Check status or retry this exact confirmation; do not start a new transfer.',
-      );
+    } catch (error) {
+      if (isDefinitiveInsufficientFunds(error)) {
+        await recordInsufficientFundsRejection(record);
+      } else if (posted) {
+        setCanRetry(false);
+        setPin('');
+        setError(
+          'The outcome may be unknown. Check transfer status first; retry this exact confirmation only if the server confirms no result is recorded. Do not start a new transfer.',
+        );
+      } else {
+        setCanRetry(true);
+        setError(
+          'Recovery storage could not be saved, so the confirmation was not sent. Try again.',
+        );
+      }
     } finally {
       setBusy(false);
       inFlight.current = false;
@@ -299,20 +428,83 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   };
   const check = async () => {
     if (inFlight.current || !pending) return;
+    const sessionIdAtCheck = currentCustomerSessionId();
+    retryAuthorizedSessionId.current = null;
     inFlight.current = true;
     setBusy(true);
     setError('');
+    setCanRetry(false);
+    setPin('');
     try {
       const status = await ApiClient.get<QuoteStatus>(
         `${base}/transfer-quotes/${encodeURIComponent(pending.quote.quoteId)}`,
+        { idempotencyKey: pending.key },
       );
-      if (status.status === 'USED' && status.receipt) await finish(pending, status.receipt);
-      else if (status.status === 'ACTIVE') {
-        setCanRetry(status.sessionMatches);
+      const outcome = status.confirmationOutcome;
+      if (status.status === 'USED' && status.receipt) {
+        await finish(pending, status.receipt);
+        return;
+      }
+      if (outcome?.state === 'COMPLETED' && outcome.receipt) {
+        await finish(pending, outcome.receipt);
+        return;
+      }
+
+      if (status.status === 'ACTIVE') {
+        if (isDefinitivelyRejected(pending)) {
+          // A persisted local rejection remains terminal even if a status response is inconsistent.
+          try {
+            await SecureStorage.removeDurable(storageKey);
+          } catch {
+            setError(
+              'This quote was rejected for insufficient funds and cannot be retried. Recovery storage could not be cleared; check status again before starting another transfer.',
+            );
+            return;
+          }
+          setPending(null);
+          setQuote(null);
+          setCanRetry(true);
+          setError(INSUFFICIENT_FUNDS_MESSAGE);
+          return;
+        }
+
+        if (isDefinitiveInsufficientFundsOutcome(outcome)) {
+          await recordInsufficientFundsRejection(pending);
+          return;
+        }
+        if (outcome?.state === 'FAILED') {
+          setError(
+            'The server has recorded a failed confirmation for this key. It cannot be retried; check history or contact support before starting a new transfer.',
+          );
+          return;
+        }
+        if (outcome?.state === 'NOT_FOUND') {
+          const sessionStillMatches =
+            status.sessionMatches &&
+            sessionIdAtCheck !== null &&
+            currentCustomerSessionId() === sessionIdAtCheck;
+          if (sessionStillMatches) {
+            retryAuthorizedSessionId.current = sessionIdAtCheck;
+            setCanRetry(true);
+            setError(
+              'Not completed yet. The server has no recorded result for this key; you may retry this same confirmation with your PIN.',
+            );
+          } else if (!status.sessionMatches) {
+            setError(
+              'This quote belongs to an earlier session. Confirmation cannot move to a new session.',
+            );
+          } else {
+            setError(
+              'Your session changed while checking status. PIN retry remains locked; check status again in the current session.',
+            );
+          }
+          return;
+        }
+
+        // ACTIVE alone cannot distinguish a previously rejected key from an unknown outcome.
+        // Fail closed unless the server explicitly reports that this exact key has no result.
         setError(
-          status.sessionMatches
-            ? 'Not completed yet. You may retry this same confirmation with your PIN.'
-            : 'This quote belongs to an earlier session. Check status again after it expires; confirmation cannot move to a new session.',
+          'The confirmation outcome could not be verified for this key. PIN retry remains locked; check status again and do not start a new transfer.',
         );
       } else if (status.status === 'EXPIRED' && !status.receipt) {
         // Server observed expiry with the quote locked, so this quote can no longer post.
@@ -326,16 +518,18 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
         }
         setPending(null);
         setQuote(null);
-        setPin('');
         setCanRetry(true);
         setError('This quote expired without a completed transfer. Request a new quote.');
-      } else
+      } else {
         setError(
           'This quote is no longer active. Check transaction history and contact support before trying again.',
         );
+      }
     } catch {
+      setCanRetry(false);
+      setPin('');
       setError(
-        'Status is unavailable for this session. Check history or contact support before trying again.',
+        'Status is unavailable for this session. PIN retry remains locked until the server resolves this key; check history or contact support.',
       );
     } finally {
       setBusy(false);
@@ -367,8 +561,9 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
         <>
           {pending && (
             <Text testID="pending-notice">
-              A transfer needs recovery. Check its status before retrying a restored confirmation.
-              Do not send it again as a new transfer.
+              {isDefinitivelyRejected(pending)
+                ? REJECTED_QUOTE_NOTICE
+                : 'A transfer needs recovery. Check its status before retrying a restored confirmation. Do not send it again as a new transfer.'}
             </Text>
           )}
           {!pending && (
@@ -438,22 +633,36 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
               <Text>VAT: {money(quote.vatMinor)}</Text>
               <Text>Total debit: {money(quote.totalDebitMinor)}</Text>
               <Text>Quote expires: {new Date(quote.expiresAt).toLocaleString()}</Text>
-              <Text>Transaction PIN</Text>
-              <TextInput
-                testID="send-pin"
-                style={styles.input}
-                secureTextEntry
-                keyboardType="number-pad"
-                maxLength={12}
-                value={pin}
-                onChangeText={setPin}
-              />
-              <Button
-                label={pending ? 'Retry same confirmation' : 'Confirm transfer'}
-                onPress={confirm}
-                disabled={!canRetry}
-                loading={busy}
-              />
+              {isDefinitivelyRejected(pending) ? (
+                <Text testID="rejected-confirmation">
+                  This quote cannot be confirmed again. Check status to clear its recovery record;
+                  request a fresh quote before any later attempt.
+                </Text>
+              ) : pending && !canRetry ? (
+                <Text testID="confirmation-blocked">
+                  PIN retry is locked until the server confirms that no result is recorded for this
+                  confirmation key.
+                </Text>
+              ) : (
+                <>
+                  <Text>Transaction PIN</Text>
+                  <TextInput
+                    testID="send-pin"
+                    style={styles.input}
+                    secureTextEntry
+                    keyboardType="number-pad"
+                    maxLength={12}
+                    value={pin}
+                    onChangeText={setPin}
+                  />
+                  <Button
+                    label={pending ? 'Retry same confirmation' : 'Confirm transfer'}
+                    onPress={confirm}
+                    disabled={!canRetry}
+                    loading={busy}
+                  />
+                </>
+              )}
             </View>
           )}
           {pending && (
