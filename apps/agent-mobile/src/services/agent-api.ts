@@ -539,25 +539,28 @@ export function clearPendingTransferCode(): void {
 }
 
 /**
- * True when the server has established that Cash→Cash sending cannot be authorized because the
- * Agent's institution has no approved funding policy (fail-closed authority, HTTP 503).
+ * True when the server has established that Cash→Cash sending cannot be authorized, i.e. the
+ * authorization call failed closed with HTTP 503.
  *
- * Screens use this to stop offering a progression the server has already refused. It only reads
- * the response the server sent — it never infers availability or overrides a policy decision.
+ * IMPORTANT — what this can and cannot tell us. `CashToCashFundingAuthority` raises
+ * `ServiceUnavailableException` for several distinct conditions (missing financial context, an
+ * unattributed wallet/ledger account, a missing policy authority, and a policy that is absent,
+ * expired or institution-mismatched). The response body masks all of them as
+ * `{"code":"SERVICE_UNAVAILABLE","message":"Internal server error"}` — the specific reason and
+ * `NO_APPROVED_FUNDING_POLICY` are NOT sent to the client.
+ *
+ * So this predicate means exactly: "the server refused; the operation cannot be authorized right
+ * now." It must never be used to claim the Agent's institution lacks a policy — the client cannot
+ * know that. It only reads the response the server sent; it never infers availability or overrides
+ * a policy decision.
  */
-export function isFundingPolicyUnavailable(error: unknown): boolean {
+export function isCashToCashAuthorizationRefused(error: unknown): boolean {
   if (!(error instanceof Error) || error.name !== 'ApiError') return false;
-  const typed = error as Error & { status?: number; code?: string };
-  if (typed.status !== 503) return false;
-  return (
-    typed.code === 'NO_APPROVED_FUNDING_POLICY' ||
-    /NO_APPROVED_FUNDING_POLICY|no approved funding policy/i.test(error.message)
-  );
+  return (error as Error & { status?: number }).status === 503;
 }
 
 /**
- * Session-scoped memory that the server has refused Cash→Cash funding authorization for this
- * Agent (503 NO_APPROVED_FUNDING_POLICY).
+ * Session-scoped memory that the server has refused Cash→Cash authorization for this Agent (503).
  *
  * There is no availability/preflight endpoint, so the only authoritative signal is the refusal
  * itself, observed at the Confirm step. Keeping it in module memory lets the entry screen drop a
@@ -605,14 +608,16 @@ export function describeCashToCashError(error: unknown): string {
     ) {
       return 'Unable to allocate a 6-digit transfer number right now. Retry this unchanged transfer.';
     }
-    // Cash→Cash funding authorization is fail-closed until an approved funding policy exists for
-    // the Agent's institution (backend answers 503 from UnavailableCashToCashFundingPolicyAuthority).
+    // Cash→Cash authorization fails closed (backend answers 503 from CashToCashFundingAuthority).
     // The generic 5xx copy ("temporarily unavailable, please retry") would invite an Agent to retry
-    // an operation that cannot succeed and, worse, to keep the customer's cash. Name the real
-    // blocker, say the customer's cash was NOT taken, and point to who can fix it. Nothing about
-    // the policy or the refusal itself is changed — only what the Agent is told.
+    // an operation that cannot succeed and, worse, to keep the customer's cash. So say plainly that
+    // no transfer was created and no cash should change hands, and point to who can fix it.
+    //
+    // The body masks the reason (the same 503 covers a missing financial context, an unattributed
+    // wallet, a missing policy authority and an absent/expired policy), so this message must NOT
+    // name a cause. It reports the refusal only — the screen's refused banner does the same.
     if (status === 503) {
-      return 'Cash→Cash could not be authorized because no approved funding policy is in place for your institution, so no transfer was created and no customer cash should change hands. Ask your institution to have the Cash→Cash funding policy approved.';
+      return 'Cash→Cash could not be authorized, so no transfer was created and no customer cash should change hands. Check with your institution that Cash→Cash funding is enabled for your outlet, and do not retry this transfer as it stands.';
     }
   }
   return describeApiError(error);

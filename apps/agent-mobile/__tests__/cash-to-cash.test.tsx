@@ -44,8 +44,8 @@ jest.mock('../src/services/agent-api', () => ({
     .consumePendingTransferCode,
   clearPendingTransferCode: jest.requireActual('../src/services/agent-api')
     .clearPendingTransferCode,
-  isFundingPolicyUnavailable: jest.requireActual('../src/services/agent-api')
-    .isFundingPolicyUnavailable,
+  isCashToCashAuthorizationRefused: jest.requireActual('../src/services/agent-api')
+    .isCashToCashAuthorizationRefused,
   isCashToCashFundingUnavailable: jest.requireActual('../src/services/agent-api')
     .isCashToCashFundingUnavailable,
   markCashToCashFundingUnavailable: jest.requireActual('../src/services/agent-api')
@@ -157,11 +157,15 @@ describe('Cash→Cash — availability state (A01 review)', () => {
     // Concise: a title, the situation, and the next action. Nothing about journals, ledgers,
     // reservation, settlement mechanics or "this ledger settlement".
     const rendered = collectText(notice);
-    // On a first visit the app has no server signal yet, so it must not declare the operation
-    // unavailable — it warns and names the next action.
-    expect(rendered).toContain('Check availability before you start');
+    // Preflight state: nothing has been checked yet.
+    expect(rendered).toContain('Availability is confirmed when you send');
+    // The cash-handling rule is stated without asserting an outcome.
     expect(rendered).toContain('Do not take cash from a customer');
-    expect(rendered).toMatch(/Ask your institution/);
+    // CRITICAL: with no authoritative result, the screen must NOT claim this institution lacks a
+    // policy, and must not declare the operation unavailable.
+    expect(rendered).not.toMatch(/has no approved Cash→Cash funding policy/i);
+    expect(rendered).not.toContain('Cash→Cash is unavailable');
+    expect(rendered).not.toMatch(/cannot be authorized/i);
     expect(rendered).not.toMatch(/ledger|journal|reserv|settlement|debit/i);
     // The old wording is gone entirely.
     expect(rendered).not.toMatch(/unavailable for your institution because no approved funding policy is in place/);
@@ -179,10 +183,21 @@ describe('Cash→Cash — availability state (A01 review)', () => {
     const { queryByTestId, getByTestId } = wrap(<CashToCashRecipientScreen />);
     expect(queryByTestId('beneficiary-continue')).toBeNull();
     expect(getByTestId('c2c-unavailable-progression-note')).toBeTruthy();
-    // And now that the server has refused, the banner may state it plainly.
-    expect(collectText(getByTestId('c2c-availability-notice'))).toContain(
-      'Cash→Cash is unavailable',
-    );
+    // And now that the server has refused, the banner states the cause as fact.
+    const refused = collectText(getByTestId('c2c-availability-notice'));
+    expect(refused).toContain('Cash→Cash is unavailable right now');
+    expect(refused).toContain('The authorizing server refused this transfer');
+    // The next action names who can help.
+    expect(refused).toMatch(/Check with your institution/);
+    // CRITICAL: the body is masked, so the client must not assert the cause as fact.
+    expect(refused).not.toMatch(/has no approved Cash→Cash funding policy/i);
+    expect(refused).not.toMatch(/ledger|journal|reserv|settlement|debit/i);
+    // The preflight framing is gone in this state — the two states must not read alike.
+    expect(refused).not.toContain('Availability is confirmed when you send');
+    // The withdrawn-progression note must not re-introduce the cause the body never states.
+    const note = collectText(getByTestId('c2c-unavailable-progression-note'));
+    expect(note).toMatch(/no next step/i);
+    expect(note).not.toMatch(/no approved|policy approved|approves the policy/i);
   });
 
   test('the observed-refusal flag is session-only and resets', () => {
@@ -192,7 +207,7 @@ describe('Cash→Cash — availability state (A01 review)', () => {
     expect(actual.isCashToCashFundingUnavailable()).toBe(false);
   });
 
-  test('isFundingPolicyUnavailable reads only the server 503 response', () => {
+  test('isCashToCashAuthorizationRefused reads only the 503, never an inferred cause', () => {
     const make = (status: number, code?: string, message = 'Not Found') => {
       const err = new Error(message) as Error & { status?: number; code?: string };
       err.name = 'ApiError';
@@ -200,17 +215,25 @@ describe('Cash→Cash — availability state (A01 review)', () => {
       err.code = code;
       return err;
     };
-    expect(actual.isFundingPolicyUnavailable(make(503, 'NO_APPROVED_FUNDING_POLICY'))).toBe(true);
+    // The real backend body masks the reason: SERVICE_UNAVAILABLE / "Internal server error".
+    // A plain 503 must therefore count as a refusal...
     expect(
-      actual.isFundingPolicyUnavailable(
-        make(503, undefined, 'NO_APPROVED_FUNDING_POLICY: no approved funding policy'),
+      actual.isCashToCashAuthorizationRefused(
+        make(503, 'SERVICE_UNAVAILABLE', 'Internal server error'),
       ),
     ).toBe(true);
-    // Anything that is not that specific refusal is NOT an availability judgement.
-    expect(actual.isFundingPolicyUnavailable(make(500))).toBe(false);
-    expect(actual.isFundingPolicyUnavailable(make(409, 'C2C_LOCATOR_UNAVAILABLE'))).toBe(false);
-    expect(actual.isFundingPolicyUnavailable(new Error('boom'))).toBe(false);
-    expect(actual.isFundingPolicyUnavailable(null)).toBe(false);
+    // ...and the predicate must not depend on a reason code the server never sends.
+    expect(actual.isCashToCashAuthorizationRefused(make(503, 'NO_APPROVED_FUNDING_POLICY'))).toBe(
+      true,
+    );
+    // No other status is a refusal.
+    expect(actual.isCashToCashAuthorizationRefused(make(500))).toBe(false);
+    expect(actual.isCashToCashAuthorizationRefused(make(409, 'C2C_LOCATOR_UNAVAILABLE'))).toBe(
+      false,
+    );
+    expect(actual.isCashToCashAuthorizationRefused(make(401))).toBe(false);
+    expect(actual.isCashToCashAuthorizationRefused(new Error('boom'))).toBe(false);
+    expect(actual.isCashToCashAuthorizationRefused(null)).toBe(false);
   });
 });
 

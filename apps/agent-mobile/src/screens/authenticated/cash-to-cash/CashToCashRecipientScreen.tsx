@@ -12,8 +12,8 @@ import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import {
   describeApiError,
+  isCashToCashAuthorizationRefused,
   isCashToCashFundingUnavailable,
-  isFundingPolicyUnavailable,
   resolveAgentRecipient,
   type ResolvedRecipientView,
 } from '../../../services/agent-api';
@@ -111,18 +111,17 @@ export const CashToCashRecipientScreen: React.FC = () => {
   const isAgent = resolvedView?.ownerType === 'AGENT';
 
   /**
-   * Whether the Agent App has established, from the server, that sending is unavailable.
+   * Whether the server has established that sending cannot be authorized.
    *
-   * Cash→Cash funding authorization is fail-closed while the Agent's institution has no approved
-   * funding policy, and the ONLY place the server states this is the authorization call itself
-   * (`503 NO_APPROVED_FUNDING_POLICY`) — there is no availability/preflight endpoint, so nothing
-   * can be known here on a first visit. What we must never do is keep showing a usable-looking
-   * "Continue to Amount" after the server has already told us the operation cannot be authorized.
-   * So once a 503 has been observed (on this screen or carried back from the Confirm step), the
+   * There is no availability/preflight endpoint, so nothing is knowable on a first visit: the only
+   * authoritative signal is the authorization call itself failing closed with 503. (The body masks
+   * the reason, so the client learns "refused", not "no approved policy" — see
+   * `isCashToCashAuthorizationRefused`.) What we must never do is keep offering a usable-looking
+   * "Continue to Amount" after the server has already refused. Once a 503 has been observed, the
    * progression is withdrawn and only the unavailable state remains.
    */
   const sendingUnavailable =
-    isCashToCashFundingUnavailable() || isFundingPolicyUnavailable(resolveMutation.error);
+    isCashToCashFundingUnavailable() || isCashToCashAuthorizationRefused(resolveMutation.error);
 
   return (
     <KeyboardAvoidingView
@@ -153,17 +152,38 @@ export const CashToCashRecipientScreen: React.FC = () => {
           cannot be authorized. The Agent is told the state and the next action, not the mechanics.
         */}
         <View style={styles.unavailableBanner} testID="c2c-availability-notice">
-          <Text style={styles.unavailableTitle}>
-            {sendingUnavailable ? 'Cash→Cash is unavailable' : 'Check availability before you start'}
-          </Text>
-          <Text style={styles.unavailableBody}>
-            Your institution has no approved Cash→Cash funding policy, so a transfer cannot be
-            authorized. Do not take cash from a customer.
-          </Text>
-          <Text style={styles.unavailableAction}>
-            Ask your institution to approve the policy before you rely on Cash→Cash. Until then,
-            use Cash→Wallet or Wallet→Cash for customers.
-          </Text>
+          {sendingUnavailable ? (
+            <>
+              {/* Authoritative state: the server refused (503). The response body masks the exact
+                  reason, so the screen states what it can prove — sending cannot be authorized
+                  right now — and must NOT assert that this institution lacks a policy. */}
+              <Text style={styles.unavailableTitle}>Cash→Cash is unavailable right now</Text>
+              <Text style={styles.unavailableBody}>
+                The authorizing server refused this transfer, so it cannot be created. Do not take
+                cash from a customer.
+              </Text>
+              <Text style={styles.unavailableAction}>
+                Check with your institution that Cash→Cash funding is enabled for your outlet. Use
+                Cash→Wallet or Wallet→Cash for customers until then.
+              </Text>
+            </>
+          ) : (
+            <>
+              {/* Preflight state: nothing has been checked yet. There is no availability endpoint,
+                  so the app must NOT claim this institution lacks a policy — that is only knowable
+                  from the authorization response. State the rule the Agent must follow until then,
+                  without asserting an outcome. */}
+              <Text style={styles.unavailableTitle}>Availability is confirmed when you send</Text>
+              <Text style={styles.unavailableBody}>
+                Cash→Cash needs an approved funding policy for your institution. We only know
+                whether yours has one once you authorize a transfer.
+              </Text>
+              <Text style={styles.unavailableAction}>
+                Do not take cash from a customer before an authorization succeeds. If it is
+                refused, nothing is collected and no transfer is created.
+              </Text>
+            </>
+          )}
         </View>
 
         <Card style={styles.card}>
@@ -269,8 +289,7 @@ export const CashToCashRecipientScreen: React.FC = () => {
         )}
         {!isAgent && sendingUnavailable && (
           <Text style={styles.unavailableFootnote} testID="c2c-unavailable-progression-note">
-            Sending is paused until your institution approves the policy, so there is no next step
-            to take here.
+            There is no next step to take here. Do not take cash from a customer for this transfer.
           </Text>
         )}
       </ScrollView>

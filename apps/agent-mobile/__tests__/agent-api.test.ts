@@ -311,13 +311,17 @@ describe('Agent operating-context API bindings', () => {
         'You are not permitted to perform Cash→Cash for this account.',
       );
     });
-    test('503 → Cash→Cash funding-policy blocker, never a retry invitation', () => {
-      // Backend: UnavailableCashToCashFundingPolicyAuthority → 503 NO_APPROVED_FUNDING_POLICY.
+    test('503 → authorization refused, never a cause the client cannot know', () => {
+      // Backend: CashToCashFundingAuthority → 503, body masked as
+      // {"code":"SERVICE_UNAVAILABLE","message":"Internal server error"}. Several distinct causes
+      // collapse into that one response, so the copy must report the refusal, not the reason.
       const message = describeCashToCashError(new ApiError('Service Unavailable', 503));
-      expect(message).toContain('no approved funding policy');
+      expect(message).toContain('could not be authorized');
       expect(message).toContain('no transfer was created');
-      // Must NOT tell the Agent to retry an operation that can never succeed.
-      expect(message).not.toMatch(/retry/i);
+      // CRITICAL: the client cannot know the institution lacks a policy — the body is masked.
+      expect(message).not.toMatch(/no approved funding policy/i);
+      // Must NOT invite a blind retry of an operation that cannot succeed.
+      expect(message).not.toMatch(/please retry|try again/i);
       // Must NOT imply the customer's cash is already held.
       expect(message).not.toMatch(/collect/i);
     });
