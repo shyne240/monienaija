@@ -157,7 +157,9 @@ describe('Cash→Cash — availability state (A01 review)', () => {
     // Concise: a title, the situation, and the next action. Nothing about journals, ledgers,
     // reservation, settlement mechanics or "this ledger settlement".
     const rendered = collectText(notice);
-    expect(rendered).toContain('Cash→Cash is unavailable');
+    // On a first visit the app has no server signal yet, so it must not declare the operation
+    // unavailable — it warns and names the next action.
+    expect(rendered).toContain('Check availability before you start');
     expect(rendered).toContain('Do not take cash from a customer');
     expect(rendered).toMatch(/Ask your institution/);
     expect(rendered).not.toMatch(/ledger|journal|reserv|settlement|debit/i);
@@ -177,6 +179,10 @@ describe('Cash→Cash — availability state (A01 review)', () => {
     const { queryByTestId, getByTestId } = wrap(<CashToCashRecipientScreen />);
     expect(queryByTestId('beneficiary-continue')).toBeNull();
     expect(getByTestId('c2c-unavailable-progression-note')).toBeTruthy();
+    // And now that the server has refused, the banner may state it plainly.
+    expect(collectText(getByTestId('c2c-availability-notice'))).toContain(
+      'Cash→Cash is unavailable',
+    );
   });
 
   test('the observed-refusal flag is session-only and resets', () => {

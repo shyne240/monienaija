@@ -153,14 +153,16 @@ export const CashToCashRecipientScreen: React.FC = () => {
           cannot be authorized. The Agent is told the state and the next action, not the mechanics.
         */}
         <View style={styles.unavailableBanner} testID="c2c-availability-notice">
-          <Text style={styles.unavailableTitle}>Cash→Cash is unavailable</Text>
+          <Text style={styles.unavailableTitle}>
+            {sendingUnavailable ? 'Cash→Cash is unavailable' : 'Check availability before you start'}
+          </Text>
           <Text style={styles.unavailableBody}>
-            Your institution has no approved Cash→Cash funding policy yet, so transfers cannot be
+            Your institution has no approved Cash→Cash funding policy, so a transfer cannot be
             authorized. Do not take cash from a customer.
           </Text>
           <Text style={styles.unavailableAction}>
-            Ask your institution to approve the policy, then try again. Use Cash→Wallet or
-            Wallet→Cash for customers today.
+            Ask your institution to approve the policy before you rely on Cash→Cash. Until then,
+            use Cash→Wallet or Wallet→Cash for customers.
           </Text>
         </View>
 
