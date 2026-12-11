@@ -126,6 +126,8 @@ export class PremblyVerificationProvider {
       throw new PremblyVerificationError('AUTH_FAILED');
     const body = asRecord(result.body);
     const code = responseCode(result.body);
+    if (result.status === 400 && body?.status === false && code === 'INVALID_INPUT')
+      throw new PremblyVerificationError('INVALID_INPUT');
     if (result.status < 200 || result.status >= 300 || !body)
       throw new PremblyVerificationError('OUTCOME_UNKNOWN');
 

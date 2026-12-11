@@ -47,4 +47,32 @@ describe('Prembly environment release gates', () => {
       }),
     ).toThrow('KYC_PROVIDER_ENCRYPTION_ACTIVE_KEY_VERSION is missing from the KYC keyring');
   });
+
+  it('refuses PREMBLY_DETERMINISTIC_FIXTURES and KYC_ADDRESS_DETERMINISTIC_FIXTURES in production', () => {
+    const allowedInTest = validateEnvironment({
+      ...baseEnvironment,
+      PREMBLY_DETERMINISTIC_FIXTURES: '/tmp/prembly-fixtures.json',
+      KYC_ADDRESS_DETERMINISTIC_FIXTURES: '/tmp/address-fixtures.json',
+      NOTIFICATION_SMS_ALLOWED_RECIPIENTS: '+2348012345678,08098765432',
+    });
+    expect(allowedInTest.PREMBLY_DETERMINISTIC_FIXTURES).toBe('/tmp/prembly-fixtures.json');
+    expect(allowedInTest.KYC_ADDRESS_DETERMINISTIC_FIXTURES).toBe('/tmp/address-fixtures.json');
+    expect(allowedInTest.NOTIFICATION_SMS_ALLOWED_RECIPIENTS).toBe('+2348012345678,08098765432');
+
+    expect(() =>
+      validateEnvironment({
+        ...baseEnvironment,
+        NODE_ENV: 'production',
+        PREMBLY_DETERMINISTIC_FIXTURES: '/tmp/prembly-fixtures.json',
+      }),
+    ).toThrow(/PREMBLY_DETERMINISTIC_FIXTURES is restricted to non-production environments/);
+
+    expect(() =>
+      validateEnvironment({
+        ...baseEnvironment,
+        NODE_ENV: 'production',
+        KYC_ADDRESS_DETERMINISTIC_FIXTURES: '/tmp/address-fixtures.json',
+      }),
+    ).toThrow(/KYC_ADDRESS_DETERMINISTIC_FIXTURES is restricted to non-production environments/);
+  });
 });

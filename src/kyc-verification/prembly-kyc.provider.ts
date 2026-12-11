@@ -1,5 +1,14 @@
-import type { PremblyVerificationProvider } from '../identity-verification/prembly-verification.provider';
-import type { KycProvider, ProviderResult, VerificationInput } from './kyc.types';
+import { isPremblySubmittedProfileMatchIdentifier } from '../identity-verification/prembly-transport';
+import {
+  PremblyVerificationError,
+  type PremblyVerificationProvider,
+} from '../identity-verification/prembly-verification.provider';
+import {
+  KycFoundationError,
+  type KycProvider,
+  type ProviderResult,
+  type VerificationInput,
+} from './kyc.types';
 import { matchNinDetails } from './monnify-kyc.provider';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -23,10 +32,25 @@ export class PremblyKycProvider implements KycProvider {
 
   async verify(input: VerificationInput, signal: AbortSignal): Promise<ProviderResult> {
     if (signal.aborted) throw new Error('Aborted');
-    const record = await this.adapter.verify(input, signal);
+    let record;
+    try {
+      record = await this.adapter.verify(input, signal);
+    } catch (error) {
+      if (error instanceof PremblyVerificationError && error.code === 'INVALID_INPUT') {
+        throw new KycFoundationError('INVALID');
+      }
+      throw error;
+    }
     if (!record) return { outcome: 'REVIEW' };
     if (input.kind === 'NIN' && record.identifier !== input.identifier)
       throw new Error('Prembly identifier mismatch');
+    if (
+      record.firstName === '__DETERMINISTIC_SUBMITTED_PROFILE__' &&
+      record.lastName === '__DETERMINISTIC_SUBMITTED_PROFILE__' &&
+      isPremblySubmittedProfileMatchIdentifier(input.identifier, input.kind)
+    ) {
+      return { outcome: 'MATCH' };
+    }
     const dateOfBirth = canonicalProviderDate(record.dateOfBirth);
     if (!dateOfBirth) throw new Error('Prembly identity date unavailable');
     return {

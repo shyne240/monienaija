@@ -87,6 +87,15 @@ class MemoryRepository<T extends ObjectLiteral> {
 class MemoryManager {
   constructor(private readonly repositories: Map<unknown, MemoryRepository<ObjectLiteral>>) {}
 
+  query(sql: string): Promise<Array<{ verified: boolean }>> {
+    // These unit fixtures have no consent-bound provider claims. The isolated-PG suite
+    // covers trusted MATCH evidence as the alternative to a stored identity document.
+    if (sql.includes('SELECT EXISTS(') && sql.includes('FROM kyc_identity_claims')) {
+      return Promise.resolve([{ verified: false }]);
+    }
+    throw new Error('Unexpected onboarding query');
+  }
+
   getRepository<T extends ObjectLiteral>(target: EntityTarget<T>): Repository<T> {
     const repository = this.repositories.get(target);
     if (!repository) {

@@ -4,6 +4,7 @@ import { MobileAccountClaimService } from './mobile-account-claim.service';
 import { MobileOnboardingAuthController } from './mobile-onboarding-auth.controller';
 import { MobileOnboardingAuthService } from './mobile-onboarding-auth.service';
 import { MobileOnboardingStateService } from './mobile-onboarding-state.service';
+import { MobileSelfRegistrationService } from './mobile-self-registration.service';
 import { CustomerActivationReadinessService } from '../customer-onboarding/customer-activation-readiness.service';
 import { CustomerWalletModule } from '../customer-wallet/customer-wallet.module';
 import { KycSyntheticCredentialsController } from '../kyc-verification/kyc-synthetic-credentials.controller';
@@ -84,6 +85,12 @@ import type { KycProvider } from '../kyc-verification/kyc.types';
       provide: MobileAccountClaimService,
       inject: [DataSource, AuditService],
       useFactory: (db: DataSource, audit: AuditService) => new MobileAccountClaimService(db, audit),
+    },
+    {
+      provide: MobileSelfRegistrationService,
+      inject: [DataSource, AuditService],
+      useFactory: (db: DataSource, audit: AuditService) =>
+        new MobileSelfRegistrationService(db, audit),
     },
     {
       provide: KycRegistrationSessionService,

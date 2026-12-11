@@ -88,15 +88,18 @@ class DeterministicDojahAddressSource implements DojahAddressAssuranceSource {
 }
 
 /**
- * Returns the deterministic source only when a registry is named and the process is not
- * production. Production always gets `undefined`, which makes the address path unavailable rather
- * than silently deterministic.
+ * Returns the deterministic source only when a registry is named in a non-production environment.
+ * Setting `KYC_ADDRESS_DETERMINISTIC_FIXTURES` in production throws immediately so production
+ * refuses synthetic address fixtures at both validation and runtime boundaries.
  */
 export function deterministicAddressSourceFromEnvironment():
   | DojahAddressAssuranceSource
   | undefined {
-  const registryPath = process.env.KYC_ADDRESS_DETERMINISTIC_FIXTURES;
-  if (!registryPath || process.env.NODE_ENV === 'production') return undefined;
+  const registryPath = process.env.KYC_ADDRESS_DETERMINISTIC_FIXTURES?.trim();
+  if (!registryPath) return undefined;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('KYC_ADDRESS_DETERMINISTIC_FIXTURES is refused when NODE_ENV=production');
+  }
   const parsed = JSON.parse(readFileSync(registryPath, 'utf8')) as Record<string, unknown>;
   const records = new Map<string, DeterministicAddressRecord>();
   for (const [address, value] of Object.entries(parsed)) {

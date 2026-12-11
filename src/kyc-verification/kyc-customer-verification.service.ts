@@ -6,6 +6,7 @@ import {
   type KycPolicy,
   type KycProvider,
 } from './kyc.types';
+import { isPremblyInvalidInputIdentifier } from '../identity-verification/prembly-transport';
 import type { DataSource } from 'typeorm';
 import type { CustomerSessionValidator } from '../customer-authentication/authentication-session.types';
 import { DEFAULT_SESSION_AUDIENCE } from '../customer-authentication/authentication-session.service';
@@ -436,6 +437,8 @@ export class KycCustomerVerificationService {
     const route = await this.providerRoute(command.kind);
     if (consent.provider !== route.provider || consent.route_version !== route.version)
       throw new KycFoundationError('CONFLICT');
+    if (route.provider === 'PREMBLY' && isPremblyInvalidInputIdentifier(command.identifier))
+      throw new KycFoundationError('INVALID');
     const provider = this.providers.find((candidate) => candidate.code === route.provider);
     if (!provider) throw new KycFoundationError('DISABLED');
     const sessionMacKey = createHmac('sha256', command.token)

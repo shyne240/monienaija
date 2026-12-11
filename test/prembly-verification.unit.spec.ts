@@ -4,6 +4,7 @@ import {
   createDeterministicPremblyTransport,
   createPremblyHttpsTransport,
   deterministicPremblyTransportFromEnvironment,
+  type PremblyDeterministicRecord,
   type PremblyTransport,
 } from '../src/identity-verification/prembly-transport';
 import {
@@ -330,7 +331,7 @@ describe('deterministic Prembly acceptance adapter', () => {
     ).rejects.toThrow('Prembly transport blocked');
   });
 
-  it('refuses to activate in production and never publishes a registry without one', () => {
+  it('explicitly refuses to activate in production and returns undefined when unset', () => {
     const original = process.env.PREMBLY_DETERMINISTIC_FIXTURES;
     const originalNodeEnv = process.env.NODE_ENV;
     try {
@@ -338,7 +339,9 @@ describe('deterministic Prembly acceptance adapter', () => {
       expect(deterministicPremblyTransportFromEnvironment()).toBeUndefined();
       process.env.PREMBLY_DETERMINISTIC_FIXTURES = '/tmp/does-not-matter.json';
       process.env.NODE_ENV = 'production';
-      expect(deterministicPremblyTransportFromEnvironment()).toBeUndefined();
+      expect(() => deterministicPremblyTransportFromEnvironment()).toThrow(
+        /PREMBLY_DETERMINISTIC_FIXTURES is refused when NODE_ENV=production/,
+      );
     } finally {
       if (original === undefined) delete process.env.PREMBLY_DETERMINISTIC_FIXTURES;
       else process.env.PREMBLY_DETERMINISTIC_FIXTURES = original;
@@ -346,4 +349,60 @@ describe('deterministic Prembly acceptance adapter', () => {
       else process.env.NODE_ENV = originalNodeEnv;
     }
   });
+
+  it.each([
+    ['/verification/bvn_validation', 'bvn'],
+    ['/verification/vnin-basic', 'nin'],
+  ] as const)(
+    'supports match, mismatch, invalid-input, and unavailable outcomes for %s',
+    async (route, field) => {
+      const outcomeRegistry = new Map<string, PremblyDeterministicRecord>([
+        [
+          '22000000001',
+          { outcome: 'match', firstName: 'Adaeze', lastName: 'Nwosu', dateOfBirth: '1994-06-15' },
+        ],
+        ['22000000002', { outcome: 'mismatch' }],
+        ['22000000003', { outcome: 'invalid-input' }],
+        ['22000000004', { outcome: 'provider-unavailable' }],
+      ]);
+      const transport = createDeterministicPremblyTransport(outcomeRegistry);
+
+      const matched = await transport(route, {
+        ...options,
+        number: '22000000001',
+      });
+      expect(matched.status).toBe(200);
+      expect((matched.body as { data: unknown }).data).toMatchObject({
+        [field]: '22000000001',
+        firstName: 'Adaeze',
+        lastName: 'Nwosu',
+        dateOfBirth: '1994-06-15',
+      });
+
+      const mismatch = await transport(route, {
+        ...options,
+        number: '22000000002',
+      });
+      expect(mismatch.status).toBe(200);
+      expect((mismatch.body as { data: unknown }).data).toMatchObject({
+        [field]: '22000000002',
+        firstName: 'MismatchedFixture',
+      });
+
+      const invalidInput = await transport(route, {
+        ...options,
+        number: '22000000003',
+      });
+      expect(invalidInput).toEqual({
+        status: 400,
+        body: { status: false, response_code: 'INVALID_INPUT' },
+      });
+
+      const unavailable = await transport(route, {
+        ...options,
+        number: '22000000004',
+      });
+      expect(unavailable.status).toBe(503);
+    },
+  );
 });

@@ -76,6 +76,7 @@ const PUBLIC_ROUTES = new Set([
   // session's verified phone only (never a caller-supplied customer id) and returns no
   // identifiers, credentials or provider data.
   'POST /api/v1/customers/registration-sessions/onboarding-state',
+  'POST /api/v1/customers/registration-sessions/self-register',
   'POST /api/v1/customers/registration-sessions/claim-match',
   'POST /api/v1/customers/registration-sessions/claim-credentials',
   'POST /api/v1/customers/registration-sessions/onboarding-login',

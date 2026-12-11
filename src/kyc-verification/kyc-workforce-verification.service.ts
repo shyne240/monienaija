@@ -11,6 +11,7 @@ import type { DataSource } from 'typeorm';
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
 import type { AuthorizationService } from '../authorization/authorization.service';
 import type { CustomerSessionValidator } from '../customer-authentication/authentication-session.types';
+import { isPremblyInvalidInputIdentifier } from '../identity-verification/prembly-transport';
 import type { InstitutionWorkforceScopeService } from '../institution/institution-workforce-scope.service';
 import type { AuditService } from '../operations/audit.service';
 import type { CustomerKycVerificationConfiguration } from './kyc-customer-verification.service';
@@ -194,6 +195,9 @@ export class KycWorkforceVerificationService {
       const provider = this.providers.find((candidate) => candidate.code === route.provider);
       if (!provider) {
         throw new ServiceUnavailableException('Governed KYC provider adapter is unavailable');
+      }
+      if (route.provider === 'PREMBLY' && isPremblyInvalidInputIdentifier(context.identifier)) {
+        throw new KycFoundationError('INVALID');
       }
 
       const consentId = await this.store.grantWorkforceRegistrationConsent({
