@@ -349,11 +349,16 @@ describe('Cash→Cash — Step 2: Amount Entry Screen (C2C-2)', () => {
     const { getByTestId, getByText } = wrap(<CashToCashAmountScreen />);
     fireEvent.changeText(getByTestId('c2c-amount-input'), '5000');
     expect(getByText(/You will send ₦5,000.00 NGN/)).toBeTruthy();
-    expect(getByText(/principal reserved as unclaimed funds/)).toBeTruthy();
-    expect(getByText(/claiming Agent's NGN float for cash payout/)).toBeTruthy();
-    expect(
-      getByText(/physical cash handover is separate from this ledger settlement/i),
-    ).toBeTruthy();
+    // Cash-handling rule stays on the amount step; ledger mechanics do not. The rule appears in
+    // the shared availability notice, so assert it there rather than as a bare page-wide match.
+    expect(collectText(getByTestId('c2c-availability-notice'))).toContain(
+      'Do not take cash from a customer',
+    );
+    expect(getByText(/Limits and authorization are decided by the server/i)).toBeTruthy();
+    // The accounting narrative (float debit, reservation, settlement) was removed from the main
+    // flow — it taught ledger mechanics above the amount field, which is support material.
+    expect(() => getByText(/principal reserved as unclaimed funds/i)).toThrow();
+    expect(() => getByText(/ledger settlement/i)).toThrow();
 
     fireEvent.press(getByTestId('c2c-amount-continue'));
     await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
@@ -1014,5 +1019,82 @@ describe('Cash→Cash Send — Idempotency-Key durability across a simulated pro
     );
     const persisted = await loadPendingAgentOperation(agentId, 'CASH_TO_CASH_SEND');
     expect(persisted?.idempotencyKey).toBe('c2c-locator-retry-k1');
+  });
+});
+
+/**
+ * Availability state on the AMOUNT step.
+ *
+ * Regression for the inconsistency the closeout review found: the entry (Recipient) step carried
+ * the two settled availability states, but the Amount step had none and still taught ledger
+ * mechanics — so an Agent already refused by the server at Confirm could walk to the amount field
+ * and be offered a "Continue" that would lead straight back into a refused request.
+ *
+ * Both steps now render the same shared notice and withdraw their progression once a refusal has
+ * been observed. These tests pin the client contract only: the server remains the authority on
+ * authorization, and nothing here asserts that the server would accept or refuse any call.
+ */
+describe('Cash→Cash — Amount step availability state (closeout)', () => {
+  const actual = jest.requireActual('../src/services/agent-api');
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    actual.resetCashToCashFundingUnavailable();
+    mockRoute = {
+      key: 'k',
+      name: 'CashToCashAmount',
+      params: { senderPhone: '8031234567', beneficiaryPhone: '8012345678' },
+    };
+  });
+
+  afterEach(() => {
+    actual.resetCashToCashFundingUnavailable();
+  });
+
+  test('preflight: no amount yet, progression offered, no claim that sending is unavailable', () => {
+    const { getByTestId, queryByTestId } = wrap(<CashToCashAmountScreen />);
+    const notice = collectText(getByTestId('c2c-availability-notice'));
+
+    // Nothing has been checked, so the preflight framing is shown.
+    expect(notice).toContain('Availability is confirmed when you send');
+    expect(notice).toContain('Do not take cash from a customer');
+    // CRITICAL: without an authoritative result the step must not declare the operation dead, and
+    // must never assert that this institution has no policy.
+    expect(notice).not.toContain('Cash→Cash is unavailable');
+    expect(notice).not.toMatch(/has no approved Cash→Cash funding policy/i);
+    expect(notice).not.toMatch(/ledger|journal|reserv|settlement|debit/i);
+
+    // The step is still usable — the server has refused nothing yet.
+    expect(getByTestId('c2c-amount-continue')).toBeTruthy();
+    expect(queryByTestId('c2c-unavailable-progression-note')).toBeNull();
+  });
+
+  test('refused: the progression is withdrawn and only the unavailable state remains', () => {
+    actual.markCashToCashFundingUnavailable();
+    const { getByTestId, queryByTestId } = wrap(<CashToCashAmountScreen />);
+
+    // No Continue button: entering an amount here cannot lead anywhere the server will accept.
+    expect(queryByTestId('c2c-amount-continue')).toBeNull();
+    expect(getByTestId('c2c-unavailable-progression-note')).toBeTruthy();
+
+    const notice = collectText(getByTestId('c2c-availability-notice'));
+    expect(notice).toContain('Cash→Cash is unavailable right now');
+    expect(notice).toContain('The authorizing server refused this transfer');
+    expect(notice).toMatch(/Check with your institution/);
+    // A withdrawn progression must not teach ledger mechanics either.
+    expect(notice).not.toMatch(/ledger|journal|reserv|settlement|debit/i);
+  });
+
+  test('the two states do not read alike on this step either', () => {
+    const preflight = collectText(
+      wrap(<CashToCashAmountScreen />).getByTestId('c2c-availability-notice'),
+    );
+    actual.markCashToCashFundingUnavailable();
+    const refused = collectText(
+      wrap(<CashToCashAmountScreen />).getByTestId('c2c-availability-notice'),
+    );
+    expect(preflight).not.toBe(refused);
+    expect(preflight).not.toContain('Cash→Cash is unavailable');
+    expect(refused).not.toContain('Availability is confirmed when you send');
   });
 });

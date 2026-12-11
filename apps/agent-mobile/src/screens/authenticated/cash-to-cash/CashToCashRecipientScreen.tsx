@@ -8,6 +8,7 @@ import { theme } from '../../../theme';
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { CashToCashAvailabilityNotice } from '../../../components/CashToCashAvailabilityNotice';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import {
@@ -151,41 +152,7 @@ export const CashToCashRecipientScreen: React.FC = () => {
           fail-closed in the product: there is no approved funding-policy source, so the operation
           cannot be authorized. The Agent is told the state and the next action, not the mechanics.
         */}
-        <View style={styles.unavailableBanner} testID="c2c-availability-notice">
-          {sendingUnavailable ? (
-            <>
-              {/* Authoritative state: the server refused (503). The response body masks the exact
-                  reason, so the screen states what it can prove — sending cannot be authorized
-                  right now — and must NOT assert that this institution lacks a policy. */}
-              <Text style={styles.unavailableTitle}>Cash→Cash is unavailable right now</Text>
-              <Text style={styles.unavailableBody}>
-                The authorizing server refused this transfer, so it cannot be created. Do not take
-                cash from a customer.
-              </Text>
-              <Text style={styles.unavailableAction}>
-                Check with your institution that Cash→Cash funding is enabled for your outlet. Use
-                Cash→Wallet or Wallet→Cash for customers until then.
-              </Text>
-            </>
-          ) : (
-            <>
-              {/* Preflight state: nothing has been checked yet. There is no availability endpoint,
-                  so the app must NOT claim this institution lacks a policy — that is only knowable
-                  from the authorization response. State the rule the Agent must follow until then,
-                  without asserting an outcome. */}
-              <Text style={styles.unavailableTitle}>Availability is confirmed when you send</Text>
-              <Text style={styles.unavailableBody}>
-                Cash→Cash needs an approved funding policy for your institution. We only know
-                whether yours has one once you authorize a transfer.
-              </Text>
-              <Text style={styles.unavailableAction}>
-                Do not take cash from a customer before an authorization succeeds. If it is
-                refused, nothing is collected and no transfer is created.
-              </Text>
-            </>
-          )}
-        </View>
-
+        <CashToCashAvailabilityNotice refused={sendingUnavailable} />
         <Card style={styles.card}>
           <Input
             autoCapitalize="none"
@@ -328,29 +295,6 @@ const styles = StyleSheet.create({
    * the approved amber notice wash rather than the red error treatment, and states the situation
    * plus the next action instead of explaining the ledger.
    */
-  unavailableBanner: {
-    marginTop: theme.spacing.xs,
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.md,
-    borderRadius: theme.radius.md,
-    backgroundColor: brand.alert.amberWash,
-    gap: theme.spacing.xs,
-  },
-  unavailableTitle: {
-    fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.bold,
-    color: brand.alert.amberInk,
-  },
-  unavailableBody: {
-    fontSize: theme.typography.sizes.sm,
-    color: brand.ink.body,
-    lineHeight: 20,
-  },
-  unavailableAction: {
-    fontSize: theme.typography.sizes.sm,
-    color: brand.ink.muted,
-    lineHeight: 20,
-  },
   unavailableFootnote: {
     fontSize: theme.typography.sizes.sm,
     color: brand.ink.muted,
