@@ -1354,6 +1354,75 @@ describe('KYC foundation on an isolated synthetic PostgreSQL instance', () => {
     });
   });
 
+  it('serves the onboarding status snapshot for synthetic test accounts while keeping every mutating KYC action blocked', async () => {
+    // ARENA 20 review finding 3: the onboarding-only screen's status read must succeed for the
+    // synthetic test population (self-scoped snapshot), while financial-audience reads and
+    // availability/consent/verify stay blocked exactly as before.
+    const syntheticId = randomUUID();
+    await db.query("INSERT INTO customers(id,is_synthetic,status) VALUES($1,true,'DRAFT')", [
+      syntheticId,
+    ]);
+    const credentialId = randomUUID();
+    await db.query(
+      'INSERT INTO customer_authentication_credentials(id, customer_id, password_version) VALUES($1,$2,1)',
+      [credentialId, syntheticId],
+    );
+    const onboardingToken = Buffer.alloc(32, 211).toString('base64url');
+    const financialToken = Buffer.alloc(32, 212).toString('base64url');
+    await db.query(
+      `INSERT INTO authentication_sessions(id,customer_id,credential_id,token_hash,audience,onboarding_password_version,status,expires_at)
+       VALUES($1,$2,$3,$4,'customer-onboarding',1,'ACTIVE',clock_timestamp()+interval '1 hour')`,
+      [
+        randomUUID(),
+        syntheticId,
+        credentialId,
+        createHash('sha256').update(onboardingToken).digest('hex'),
+      ],
+    );
+    await db.query(
+      `INSERT INTO authentication_sessions(id,customer_id,credential_id,token_hash,audience,onboarding_password_version,status,expires_at)
+       VALUES($1,$2,$3,$4,'customer-api',1,'ACTIVE',clock_timestamp()+interval '1 hour')`,
+      [
+        randomUUID(),
+        syntheticId,
+        credentialId,
+        createHash('sha256').update(financialToken).digest('hex'),
+      ],
+    );
+    const governance = {
+      resolve: jest.fn().mockResolvedValue({ provider: 'DOJAH', version: 4 }),
+    } as unknown as KycProviderGovernanceService;
+    const tierPolicies = {
+      effective: jest.fn().mockResolvedValue(null),
+    } as unknown as KycTierPolicyService;
+    const verify = jest
+      .fn<ReturnType<KycProvider['verify']>, Parameters<KycProvider['verify']>>()
+      .mockResolvedValue({ outcome: 'REVIEW' });
+    const service = new KycCustomerVerificationService(
+      db,
+      new KycCustomerSessionValidator(sessions),
+      governance,
+      [makeProvider(verify, 'DOJAH')],
+      customerWorkflowConfiguration,
+      tierPolicies,
+      new KycTierEvidenceReader(),
+    );
+
+    await expect(service.status(onboardingToken, 'customer-onboarding')).resolves.toMatchObject({
+      customer: { status: 'DRAFT' },
+      verificationEnabled: false,
+    });
+    // The financial audience still refuses synthetic customers outright.
+    await expect(service.status(financialToken, 'customer-api')).rejects.toMatchObject({
+      code: 'BLOCKED',
+    });
+    // Availability/consent/verify keep the synthetic block (identityContext path).
+    await expect(
+      service.availability(onboardingToken, 'customer-onboarding', 'NIN'),
+    ).rejects.toMatchObject({ code: 'BLOCKED' });
+    expect(verify).not.toHaveBeenCalled();
+  });
+
   it('keeps audit records transactional and does not permit destructive rollback of history', async () => {
     const rows = await db.query<Array<{ action: string }>>('SELECT action FROM kyc_private_audit');
     expect(rows.map((r) => r.action)).toEqual(

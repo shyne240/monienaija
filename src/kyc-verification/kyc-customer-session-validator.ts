@@ -17,6 +17,11 @@ const TOKEN = /^[A-Za-z0-9_-]{43}$/;
  * lock and password-version state without invoking financial eligibility. The token is only
  * accepted by the KYC-only routes that explicitly pass this audience; it never creates a general
  * customer principal or financial session.
+ *
+ * Synthetic test accounts are not rejected here: the onboarding-only status snapshot (and only
+ * that read) must serve them in test environments. Every operation re-checks eligibility itself
+ * — `identityContext` still refuses synthetic customers for availability/consent/verify, and
+ * the KYC service only allows synthetic through the onboarding-audience status read.
  */
 export class KycCustomerSessionValidator implements CustomerSessionValidator {
   constructor(private readonly financialSessions: CustomerSessionValidator) {}
@@ -48,10 +53,10 @@ export class KycCustomerSessionValidator implements CustomerSessionValidator {
        FROM authentication_sessions s
        JOIN customers c ON c.id=s.customer_id
        JOIN customer_authentication_credentials a ON a.id=s.credential_id AND a.customer_id=c.id
-       WHERE s.token_hash=$1 AND s.audience=$2 AND s.status='ACTIVE'
-         AND s.expires_at>clock_timestamp() AND c.deleted_at IS NULL
-         AND c.status IN ('DRAFT','ACTIVE') AND c.is_synthetic=false
-         AND a.deleted_at IS NULL AND a.status='ACTIVE' AND NOT a.account_locked
+      WHERE s.token_hash=$1 AND s.audience=$2 AND s.status='ACTIVE'
+        AND s.expires_at>clock_timestamp() AND c.deleted_at IS NULL
+        AND c.status IN ('DRAFT','ACTIVE')
+        AND a.deleted_at IS NULL AND a.status='ACTIVE' AND NOT a.account_locked
          AND NOT a.rotation_required
          AND a.password_version=s.onboarding_password_version
          AND (a.password_expires_at IS NULL OR a.password_expires_at>clock_timestamp())

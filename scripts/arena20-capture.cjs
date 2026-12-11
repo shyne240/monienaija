@@ -296,8 +296,12 @@ async function registerWalkthrough(page, phone, capture) {
   await signOut.waitFor({ state: 'visible', timeout: 30000 });
 
   // Finding 3: the NORMAL onboarding-only state requires the status read to succeed — wait for
-  // the loaded panel form and fail loudly if only the error/retry state ever rendered.
-  const kycPanelForm = page.getByText('Selected: BVN', { exact: true });
+  // the loaded panel (synthetic accounts get the honest "verification not enabled" note from a
+  // successful status read) and fail loudly if only the error/retry state ever rendered.
+  const kycPanelForm = page.getByText(
+    'Identity verification is not currently enabled. No identity number will be collected or sent.',
+    { exact: true },
+  );
   const kycStatusError = page.getByText('KYC status could not be loaded.', { exact: true });
   const settleDeadline = Date.now() + 30000;
   let kycLoaded = false;

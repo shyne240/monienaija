@@ -91,7 +91,11 @@ export class KycCustomerVerificationService {
     };
   }
 
-  private async authenticatedCustomerId(token: string, audienceValue: string): Promise<string> {
+  private async authenticatedCustomerId(
+    token: string,
+    audienceValue: string,
+    options: { allowSynthetic?: boolean } = {},
+  ): Promise<string> {
     const audience = this.audience(audienceValue);
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new KycFoundationError('BLOCKED');
     return this.db.transaction(async (m) => {
@@ -107,7 +111,11 @@ export class KycCustomerVerificationService {
         'SELECT status,is_synthetic FROM customers WHERE id=$1 AND deleted_at IS NULL',
         [customerId],
       );
-      if (!rows[0] || rows[0].is_synthetic || !['DRAFT', 'ACTIVE'].includes(rows[0].status))
+      if (
+        !rows[0] ||
+        (rows[0].is_synthetic && !options.allowSynthetic) ||
+        !['DRAFT', 'ACTIVE'].includes(rows[0].status)
+      )
         throw new KycFoundationError('BLOCKED');
       return customerId;
     });
@@ -193,13 +201,22 @@ export class KycCustomerVerificationService {
   }
 
   async status(token: string, audienceValue: string) {
-    const customerId = await this.authenticatedCustomerId(token, audienceValue);
+    // Onboarding-scoped reads may serve synthetic test accounts: this is a self-scoped status
+    // snapshot only. Availability/consent/verify keep the synthetic block through
+    // identityContext, and `verificationEnabled` is forced off for synthetic customers below.
+    const customerId = await this.authenticatedCustomerId(token, audienceValue, {
+      allowSynthetic: audienceValue === CUSTOMER_ONBOARDING_AUDIENCE,
+    });
+    let isSynthetic = false;
     const snapshot = await this.db.transaction(async (m) => {
-      const rows = await m.query<Array<{ status: string; kyc_level: string; kyc_status: string }>>(
-        'SELECT status,kyc_level,kyc_status FROM customers WHERE id=$1 AND deleted_at IS NULL',
+      const rows = await m.query<
+        Array<{ status: string; kyc_level: string; kyc_status: string; is_synthetic: boolean }>
+      >(
+        'SELECT status,kyc_level,kyc_status,is_synthetic FROM customers WHERE id=$1 AND deleted_at IS NULL',
         [customerId],
       );
       if (!rows[0]) throw new KycFoundationError('NOT_FOUND');
+      isSynthetic = rows[0].is_synthetic === true;
       const now = (await m.query<Array<{ now: Date }>>('SELECT clock_timestamp() AS now'))[0]!.now;
       const policy = await this.tierPolicies.effective(m, now);
       const evidence = await this.evidenceReader.read(m, customerId);
@@ -273,7 +290,7 @@ export class KycCustomerVerificationService {
     return {
       ...snapshot,
       consentNotice: notice,
-      verificationEnabled: this.configuration.enabled === true,
+      verificationEnabled: this.configuration.enabled === true && !isSynthetic,
       consents: consents.map((consent) => ({
         id: consent.id,
         kind: consent.kind,
