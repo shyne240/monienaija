@@ -283,12 +283,54 @@ async function registerWalkthrough(page, phone, capture) {
   const onboarding = page.getByTestId('onboarding-passcode');
   await onboarding.waitFor({ state: 'visible', timeout: 30000 });
   await onboarding.fill(PASSCODE);
+  // Diagnostic: log every onboarding KYC status read so a failing normal flow is attributable.
+  page.on('response', (response) => {
+    if (response.url().includes('customer-kyc/status')) {
+      process.stdout.write(`KYC_STATUS_RESPONSE ${response.status()}\n`);
+    }
+  });
   await pressText(page, 'Sign in to onboarding', 15000).catch(async () => {
     await pressText(page, 'Sign in', 5000);
   });
   const signOut = page.getByText('Sign out of onboarding', { exact: true });
   await signOut.waitFor({ state: 'visible', timeout: 30000 });
+
+  // Finding 3: the NORMAL onboarding-only state requires the status read to succeed — wait for
+  // the loaded panel form and fail loudly if only the error/retry state ever rendered.
+  const kycPanelForm = page.getByText('Selected: BVN', { exact: true });
+  const kycStatusError = page.getByText('KYC status could not be loaded.', { exact: true });
+  const settleDeadline = Date.now() + 30000;
+  let kycLoaded = false;
+  while (Date.now() < settleDeadline) {
+    if (await kycPanelForm.isVisible().catch(() => false)) {
+      kycLoaded = true;
+      break;
+    }
+    if (await kycStatusError.isVisible().catch(() => false)) break;
+    await page.waitForTimeout(250);
+  }
+  if (!kycLoaded) {
+    throw new Error(
+      'ONBOARDING_KYC_STATUS_FAILED: the normal onboarding-only status read did not succeed',
+    );
+  }
   if (capture) await shot(page, 'onboarding-only', '01 Onboarding-only state (synthetic customer)');
+
+  // Finding 3 (failure/retry state, captured separately): force the status read to fail, shoot
+  // the error + retry affordance, then restore the live read for the rest of the walkthrough.
+  await page.route('**/customer-kyc/status*', (route) => route.abort());
+  await pressText(page, 'Refresh verification status', 10000);
+  await waitForVisibleText(page, 'KYC status could not be loaded.', 15000);
+  if (capture) {
+    await shot(
+      page,
+      'onboarding-kyc-error',
+      '01b Onboarding-only KYC status failure (retry state)',
+    );
+  }
+  await page.unroute('**/customer-kyc/status*');
+  await pressText(page, 'Refresh verification status', 10000).catch(() => {});
+  await kycPanelForm.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
   await signOut.click();
 
   // Registration phone step again → back to the Login screen.
