@@ -42,6 +42,38 @@ export function lagosBoundary(value: string): string {
   return new Date(`${value}T00:00:00+01:00`).toISOString();
 }
 
+/**
+ * N7 — reversal indication.
+ *
+ * A governed reversal posts a NEW journal whose `reversal_of_journal_id` points at the original
+ * journal. Business status is never rewritten: `transfers.status` stays COMPLETED, because that
+ * column records what the transfer itself did, not whether its ledger effect still stands.
+ *
+ * The authoritative relationship therefore lives only in the ledger, and the history read must
+ * project it beside the business row rather than overwrite it:
+ *
+ *  - `reversalJournalId`  the compensating journal itself — disclosed only to `ledger.view`, so
+ *                         the journal id is `NULL` for every other reader;
+ *  - `reversed`           that a reversal exists — visible to anyone holding `transaction.view`,
+ *                         because "this money came back" is transaction facts, not ledger internals;
+ *  - `reversedAt`         when the reversal posted, on the same rule as `reversed`.
+ *
+ * Deliberately a `LATERAL … LIMIT 1` rather than a `LEFT JOIN`: the unique index
+ * `uq_ledger_journals_reversal_of` allows at most one reversal per journal, and a lateral keeps
+ * that guarantee explicit so a future relaxation of the index cannot silently duplicate business
+ * rows in the history.
+ */
+export function reversalProjection(includeInvestigation: boolean) {
+  // The READS below select `FROM reversal`, so the projection must name that relation. The
+  // lateral inside the CTE calls its own row `rev`; hard-coding `rev.` here instead of the
+  // relation the caller actually reads from produced `missing FROM-clause entry for table "rev"`.
+  //
+  // The list projection reads no journal id at all; only the boolean and the timestamp.
+  return includeInvestigation
+    ? `reversal.reversal_journal_id AS "reversalJournalId", reversal.reversal_posted_at AS "reversedAt", (reversal.reversal_journal_id IS NOT NULL) AS reversed`
+    : `reversal.reversal_posted_at AS "reversedAt", (reversal.reversal_journal_id IS NOT NULL) AS reversed`;
+}
+
 // One source row per business operation. Never join journal lines into the history.
 function historySql(includeInvestigation: boolean) {
   return `WITH history AS (
@@ -125,7 +157,15 @@ function historySql(includeInvestigation: boolean) {
  FROM agent_funding_requests r LEFT JOIN ledger_journals j ON j.id=r.journal_id
 ), scoped AS (SELECT * FROM history h WHERE ($1::boolean OR EXISTS (
  SELECT 1 FROM workforce_institution_assignments a WHERE a.principal_id=$2 AND a.status='ACTIVE' AND a.institution_id=h.institution_id
-)))`;
+))), reversal AS (
+ -- One reversal per journal, by unique index; lateral keeps that explicit.
+ SELECT s.*, rev.id AS reversal_journal_id, rev.posted_at AS reversal_posted_at
+ FROM scoped s LEFT JOIN LATERAL (
+   SELECT j.id, j.posted_at FROM ledger_journals j
+   WHERE j.reversal_of_journal_id = ANY(s.journals)
+   ORDER BY j.posted_at DESC, j.id DESC LIMIT 1
+ ) rev ON true
+)`;
 }
 // List reads do not need detail-only JSON or cash-to-cash audit subqueries.
 // Keep source joins, historical scope, fees and business identities exactly shared.
@@ -270,7 +310,7 @@ export class TransactionHistoryController {
     }
     values.push(limit + 1);
     const rows: Record<string, unknown>[] = await this.db.query(
-      `${HISTORY_LIST_SQL} SELECT id,type,status,reference,to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "cursorAt",created_at AS "createdAt",amount_minor AS "amountMinor",fee_minor AS "feeMinor",currency FROM scoped ${conditions.length ? 'WHERE ' + conditions.join(' AND ') : ''} ORDER BY created_at DESC,type DESC,id DESC LIMIT $${values.length}`,
+      `${HISTORY_LIST_SQL} SELECT id,type,status,reference,to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "cursorAt",created_at AS "createdAt",amount_minor AS "amountMinor",fee_minor AS "feeMinor",currency,${reversalProjection(false)} FROM reversal ${conditions.length ? 'WHERE ' + conditions.join(' AND ') : ''} ORDER BY created_at DESC,type DESC,id DESC LIMIT $${values.length}`,
       values,
     );
     const more = rows.length > limit;
@@ -294,13 +334,20 @@ export class TransactionHistoryController {
     const values = await this.scope(req);
     if (!HISTORY_TYPES.includes(type) || !UUID.test(id))
       throw new BadRequestException('Invalid transaction key');
+    // `ledger.view` decides whether the reversal JOURNAL raises its hand, not whether the reversal
+    // is knowable at all. Staff with only `transaction.view` still learn that the money came back.
+    const canViewLedger = req.authorizationPrincipal!.scopes.includes('ledger.view');
     const rows: Record<string, unknown>[] = await this.db.query(
-      `${HISTORY_SQL} SELECT id,type,status,reference,created_at AS "createdAt",completed_at AS "completedAt",amount_minor AS "amountMinor",fee_minor AS "feeMinor",vat_minor AS "vatMinor",currency,institution_id AS "institutionId",investigation, CASE WHEN $5::boolean THEN journals ELSE NULL END AS journals FROM scoped WHERE (type=$3 AND id=$4::uuid) OR
+      `${HISTORY_SQL} SELECT id,type,status,reference,created_at AS "createdAt",completed_at AS "completedAt",amount_minor AS "amountMinor",fee_minor AS "feeMinor",vat_minor AS "vatMinor",currency,institution_id AS "institutionId",investigation,${reversalProjection(true)}, CASE WHEN $5::boolean THEN journals ELSE NULL END AS journals FROM reversal WHERE (type=$3 AND id=$4::uuid) OR
  ($3='AGENT_FUNDING' AND type='BANK_TO_WALLET' AND EXISTS (
- SELECT 1 FROM banking_inbound_float_links identity WHERE identity.payment_id=scoped.id AND identity.float_receipt_id=$4::uuid))`,
-      [...values, type, id, req.authorizationPrincipal!.scopes.includes('ledger.view')],
+ SELECT 1 FROM banking_inbound_float_links identity WHERE identity.payment_id=reversal.id AND identity.float_receipt_id=$4::uuid))`,
+      [...values, type, id, canViewLedger],
     );
     if (!rows.length) throw new NotFoundException('Transaction not found');
-    return rows[0];
+    const row = rows[0] as Record<string, unknown>;
+    // Defence in depth: the SQL projects the id, this strips it. A principal without ledger.view
+    // must never receive a reversal journal id from this route, whatever the query returns.
+    if (!canViewLedger) delete row.reversalJournalId;
+    return row;
   }
 }

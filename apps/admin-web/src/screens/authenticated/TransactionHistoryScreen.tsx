@@ -54,6 +54,17 @@ type Row = {
   institutionId?: string;
   investigation?: Record<string, string | null>;
   journals?: (string | null)[];
+  /**
+   * N7 — reversal indication. `status` is never rewritten: a governed reversal posts a
+   * compensating journal and leaves the business status COMPLETED, which is what the transfer
+   * itself did. `reversed` is therefore a SECOND marker beside the status, never a replacement.
+   *
+   * `reversalJournalId` is present only for callers holding `ledger.view`; the server strips it
+   * otherwise, and the drawer's existing `canViewLedger` gate is the matching client guard.
+   */
+  reversed?: boolean;
+  reversedAt?: string | null;
+  reversalJournalId?: string | null;
 };
 type Result = { items: Row[]; nextCursor: string | null };
 const empty = { from: '', to: '', type: '', status: '', reference: '' };
@@ -445,6 +456,19 @@ function History({
                       <span className={`th-status th-status--${row.status.toLowerCase()}`}>
                         {row.status.replaceAll('_', ' ')}
                       </span>
+                      {/*
+                        N7. The business status stays exactly as recorded — COMPLETED still reads
+                        COMPLETED — and the reversal is a second, adjacent marker. Replacing the
+                        status would misreport what the transaction did.
+                      */}
+                      {row.reversed && (
+                        <span
+                          className="th-status th-status--reversed"
+                          data-testid="reversed-badge"
+                        >
+                          Reversed
+                        </span>
+                      )}
                     </td>
                     <td>{date(row.createdAt)}</td>
                     <td>{formatFinancialAmount(row.amountMinor, row.currency)}</td>
@@ -533,6 +557,38 @@ function History({
                     </div>
                   ))}
                 </dl>
+                {/*
+                  N7. A reversal is stated as what it is: the ledger effect was undone, the
+                  business record was not. Anyone with transaction.view sees this panel; only
+                  ledger.view is offered the journal id and the link to it.
+                */}
+                {detail.reversed && (
+                  <section className="th-reversal" data-testid="reversal-panel">
+                    <h3>Reversed</h3>
+                    <p>
+                      A compensating reversal journal was posted against this transaction
+                      {detail.reversedAt ? ` on ${date(detail.reversedAt)}` : ''}. The original
+                      business record is preserved unchanged — the recorded status still describes
+                      what the transaction itself did, not whether its ledger effect stands.
+                    </p>
+                    {canViewLedger && detail.reversalJournalId ? (
+                      <p>
+                        Reversal journal <code>{detail.reversalJournalId}</code>
+                        {onOpenJournal && (
+                          <button
+                            type="button"
+                            data-testid="open-reversal-journal"
+                            onClick={() => onOpenJournal(detail.reversalJournalId!)}
+                          >
+                            Open reversal journal
+                          </button>
+                        )}
+                      </p>
+                    ) : (
+                      <p className="th-muted">Reversal journal identity requires ledger.view.</p>
+                    )}
+                  </section>
+                )}
                 <h3>Receipt & ledger references</h3>
                 <p>
                   Reference: <code>{detail.reference}</code>
