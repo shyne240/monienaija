@@ -153,7 +153,7 @@ export const CashToCashRecipientScreen: React.FC = () => {
               setClientError('');
             }}
           />
-          <Text style={styles.helper} testID="sender-phone-notice">
+          <Text style={[styles.helper, styles.fieldNotice]} testID="sender-phone-notice">
             Enter the sending customer&apos;s Nigerian phone number (never your Agent login phone).
             Confirm it carefully before sending — the issued sender phone and 6-digit transfer
             number cannot be edited later.
@@ -261,6 +261,14 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.sm,
     color: brand.ink.muted,
     lineHeight: 20,
+  },
+  /**
+   * Inline note under a field. The Input primitive already ends with its own bottom margin, so this
+   * only needs to guarantee separation from the NEXT field's label — without it the note sits
+   * flush against "Beneficiary phone number" and reads as if it belonged to that label.
+   */
+  fieldNotice: {
+    marginBottom: theme.spacing.sm,
   },
   /** Availability notice: informational, not an error — the Agent has done nothing wrong. */
   availabilityNotice: {
