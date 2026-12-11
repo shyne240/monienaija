@@ -19,10 +19,11 @@ import {
 // appends 1000 (trusted address evidence + approved evidence lifetime). The newest published
 // identity is the expected head.
 // Arena 15 appends the reward-proposal outcome link (1100); #88 adds the runtime audit-delete
-// revocation at 1200, and the shared customer daily outbound allowance follows at 1300. The
-// inventory equality check below still refuses any skipped or unexpected migration.
-const EXPECTED_MIGRATION_TIMESTAMP = '1785753601300';
-const EXPECTED_MIGRATION_NAME = 'SharedCustomerDailyOutboundAllowance1785753601300';
+// revocation at 1200, the shared customer daily outbound allowance follows at 1300, and Customer
+// 360 one-to-one notifications append at 1301. The inventory equality check below still refuses
+// any skipped or unexpected migration.
+const EXPECTED_MIGRATION_TIMESTAMP = '1785753601301';
+const EXPECTED_MIGRATION_NAME = 'CustomerOneToOneNotifications1785753601301';
 
 type Row = Record<string, unknown>;
 

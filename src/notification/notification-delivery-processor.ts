@@ -25,6 +25,7 @@ interface DeliveryRow {
   correlation_id: string | null;
   attempts: number;
   lease_token: string;
+  provider_config_version: number | null;
 }
 
 type Outcome = 'SENT' | 'FAILED' | 'UNKNOWN' | 'DEAD' | 'SKIPPED' | 'LOST';
@@ -213,6 +214,7 @@ export class NotificationDeliveryProcessor {
     outcome: Exclude<Outcome, 'LOST'>,
     reason: string | null,
     providerRef: string | null = null,
+    simulatedDelivery = false,
   ): Promise<boolean> {
     return this.options.dataSource.transaction(async (manager: EntityManager) => {
       const locked = await manager.query<Array<{ id: string }>>(
@@ -238,8 +240,17 @@ export class NotificationDeliveryProcessor {
            sent_at=CASE WHEN $1::varchar='SENT' THEN NOW() ELSE sent_at END,
            failed_at=CASE WHEN $1::varchar IN ('FAILED','DEAD','UNKNOWN') THEN NOW() ELSE failed_at END,
            next_attempt_at=CASE WHEN $1::varchar='FAILED' THEN NOW()+($4::integer * INTERVAL '1 second') ELSE NULL END,
-           lease_token=NULL, lease_expires_at=NULL, updated_at=NOW() WHERE id=$5 AND lease_token=$6`,
-        [outcome, reason, providerRef, this.backoff(row.attempts), row.id, row.lease_token],
+           simulated_delivery=CASE WHEN $1::varchar='SENT' THEN $5::boolean ELSE simulated_delivery END,
+           lease_token=NULL, lease_expires_at=NULL, updated_at=NOW() WHERE id=$6 AND lease_token=$7`,
+        [
+          outcome,
+          reason,
+          providerRef,
+          this.backoff(row.attempts),
+          simulatedDelivery,
+          row.id,
+          row.lease_token,
+        ],
       );
       return true;
     });
@@ -330,6 +341,9 @@ export class NotificationDeliveryProcessor {
           eventKey: row.event_key,
           recipientType: row.recipient_type,
           recipientId: row.recipient_id,
+          ...(typeof row.provider_config_version === 'number'
+            ? { expectedProviderConfigVersion: row.provider_config_version }
+            : {}),
           ...(row.channel === 'EMAIL'
             ? { subject: row.rendered_subject!, html: row.rendered_html! }
             : {}),
@@ -352,7 +366,13 @@ export class NotificationDeliveryProcessor {
       const safeProviderRef = result.success
         ? sanitizeProviderRefForBoundary(result.providerRef, provider?.name)
         : null;
-      const saved = await this.finish(row, outcome, reason, safeProviderRef);
+      const saved = await this.finish(
+        row,
+        outcome,
+        reason,
+        safeProviderRef,
+        outcome === 'SENT' && result.simulated === true,
+      );
       return saved ? outcome : 'LOST';
     } catch {
       // Once STARTED is durable a failed status write may hide provider acceptance. Leave the

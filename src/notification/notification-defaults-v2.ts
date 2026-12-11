@@ -1,6 +1,7 @@
 import type { EntityManager, QueryRunner } from 'typeorm';
 
 import { NOTIFICATION_DEFAULTS_V1 } from './notification-defaults-v1';
+import { NOTIFICATION_STAFF_MESSAGE_DEFAULT } from './notification-defaults-v3';
 
 /**
  * Migration-0103's additive snapshot. The 0098 defaults remain frozen.
@@ -58,9 +59,21 @@ export const NOTIFICATION_ADDITIONAL_DEFAULTS_V2 = [
   },
 ] as const;
 
-export const NOTIFICATION_ORDINARY_DEFAULTS = [
+/**
+ * Migration 0103's frozen ordinary-event snapshot. Historical migrations and their seeders must
+ * keep producing exactly the rows they originally produced; later events (e.g. Arena 21's
+ * `customer.staff_message`) seed their registry rows from their own migrations and must never
+ * leak into 0103's output.
+ */
+export const NOTIFICATION_ORDINARY_DEFAULTS_AT_0103 = [
   ...NOTIFICATION_DEFAULTS_V1,
   ...NOTIFICATION_ADDITIONAL_DEFAULTS_V2,
+] as const;
+
+/** Every ordinary event the runtime knows, including post-0103 additions. */
+export const NOTIFICATION_ORDINARY_DEFAULTS = [
+  ...NOTIFICATION_ORDINARY_DEFAULTS_AT_0103,
+  NOTIFICATION_STAFF_MESSAGE_DEFAULT,
 ] as const;
 
 /** Only financial outcomes are affected by the owner-approved removal of legacy locks. */
@@ -128,7 +141,10 @@ export async function seedNotificationDefaultsV2(
       );
     }
   }
-  for (const item of NOTIFICATION_ORDINARY_DEFAULTS) {
+  // Frozen at the 0103 snapshot: this seeder is migration-owned history and only ever seeds the
+  // ordinary events that existed when 0103 ran. Later events seed EVENT rows from their own
+  // migration (see seedNotificationDefaultsV3).
+  for (const item of NOTIFICATION_ORDINARY_DEFAULTS_AT_0103) {
     await query.query(
       `INSERT INTO notification_event_configurations
          (event_type, channel, delivery_class, is_enabled, is_locked, version, updated_by)

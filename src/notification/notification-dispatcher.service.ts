@@ -110,6 +110,21 @@ export class NotificationDispatcherService {
     );
   }
 
+  /** Process one already-materialized row through the same fenced delivery pipeline as events. */
+  async processExistingDelivery(id: string): Promise<string | null> {
+    await this.providerConfig?.refreshRuntimeCache();
+    const processor = new NotificationDeliveryProcessor({
+      dataSource: this.dataSource,
+      resolver: this.channelResolver,
+      templates: this.templateService,
+      smsProvider: this.provider,
+      emailProvider: this.emailProvider,
+      maxAttempts: this.config?.get<number>('SMS_RETRY_MAX_ATTEMPTS') ?? 3,
+      baseDelaySeconds: this.config?.get<number>('SMS_RETRY_BASE_DELAY_SECONDS') ?? 60,
+    });
+    return processor.processOne(id);
+  }
+
   /**
    * Materialize all intents in one transaction. The legacy direct-call convenience still
    * attempts newly inserted rows, but only AFTER that transaction commits. A caller-supplied

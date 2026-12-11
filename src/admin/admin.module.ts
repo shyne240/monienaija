@@ -15,6 +15,7 @@ import { Aggregator } from '../aggregator/aggregator.entity';
 import { WalletAccount } from '../wallet/wallet-account.entity';
 import { AdminAgentController } from './admin-agent.controller';
 import { AdminCustomerController } from './admin-customer.controller';
+import { AdminCustomerNotificationController } from './admin-customer-notification.controller';
 import { AdminAggregatorController } from './admin-aggregator.controller';
 import { AdminAgentLifecycleController } from './admin-agent-lifecycle.controller';
 import { AdminNotificationController } from './admin-notification.controller';
@@ -80,6 +81,7 @@ import { LedgerModule } from '../ledger/ledger.module';
     TransactionHistoryController,
     AdminAgentController,
     AdminCustomerController,
+    AdminCustomerNotificationController,
     AdminAggregatorController,
     AdminAgentLifecycleController,
     AdminAgentCredentialsController,

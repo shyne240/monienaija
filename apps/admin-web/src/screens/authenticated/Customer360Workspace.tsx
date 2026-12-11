@@ -1572,6 +1572,10 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 </div>
               )}
             </article>
+            <CustomerNotificationPanel
+              customer={customer}
+              canViewHistory={hasFunction('notification.view_deliveries')}
+            />
           </div>
         </section>
       ) : activeTab === 'personal' ? (
@@ -1790,3 +1794,448 @@ function safeCounterpartyLabel(counterparty: unknown): string | null {
   ].find((entry) => typeof entry === 'string');
   return typeof candidate === 'string' ? maskContactValue(candidate) : null;
 }
+
+interface CustomerNotificationHistoryItem {
+  deliveryId: string;
+  sender: string;
+  sentAt: string | Date;
+  channel: 'SMS';
+  status: string;
+  outcome: string;
+  initialOutcome: string | null;
+  simulated: boolean;
+  handsetReceipt: 'DELIVERED' | 'NOT_CONFIRMED';
+  message: string;
+}
+
+interface CustomerNotificationWorkspaceData {
+  customerId: string;
+  canSend: boolean;
+  sms: {
+    available: boolean;
+    reason: string | null;
+    destinationMasked: string | null;
+    deliveryMode: 'SIMULATED' | 'PROVIDER' | 'UNAVAILABLE';
+    simulated: boolean;
+  };
+  push: { available: false; reason: string };
+  inApp: { available: false; reason: string };
+  history: {
+    data: CustomerNotificationHistoryItem[];
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNextPage: boolean;
+  };
+}
+
+interface CustomerNotificationPreview {
+  previewId: string;
+  customerId: string;
+  channel: 'SMS';
+  destinationMasked: string;
+  message: string;
+  deliveryMode: 'SIMULATED' | 'PROVIDER';
+  simulated: boolean;
+  expiresAt: string;
+}
+
+interface CustomerNotificationSendResult {
+  deliveryId: string;
+  customerId: string;
+  channel: 'SMS';
+  status: string;
+  outcome: string;
+  simulated: boolean;
+  handsetReceipt: 'DELIVERED' | 'NOT_CONFIRMED';
+  createdAt: string | Date;
+  sentAt: string | Date | null;
+  failedAt: string | Date | null;
+  alreadyConfirmed: boolean;
+}
+
+const notificationOutcomeLabel = (outcome: string): string => {
+  const labels: Record<string, string> = {
+    PENDING: 'Pending',
+    SIMULATED: 'Simulated',
+    PROVIDER_ACCEPTED: 'Provider accepted',
+    FAILED: 'Failed',
+    SKIPPED: 'Not sent',
+    UNKNOWN: 'Outcome unknown',
+    DEAD: 'Stopped after retries',
+  };
+  return labels[outcome] ?? outcome.replace(/_/g, ' ');
+};
+
+const CustomerNotificationPanel: React.FC<{
+  customer: DirectoryCustomer;
+  canViewHistory: boolean;
+}> = ({ customer, canViewHistory }) => {
+  const [workspace, setWorkspace] = useState<CustomerNotificationWorkspaceData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [composing, setComposing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<CustomerNotificationPreview | null>(null);
+  const [result, setResult] = useState<CustomerNotificationSendResult | null>(null);
+
+  const endpoint = `/internal/customers/${encodeURIComponent(customer.id)}/notifications`;
+  const customerName =
+    customer.displayName?.trim() || customer.legalName?.trim() || 'Selected customer';
+
+  const loadWorkspace = useCallback(async () => {
+    if (!canViewHistory) {
+      setLoading(false);
+      setPageError(null);
+      setWorkspace(null);
+      return;
+    }
+    setLoading(true);
+    setPageError(null);
+    try {
+      const data = await ApiClient.get<CustomerNotificationWorkspaceData>(endpoint);
+      if (data.customerId !== customer.id) {
+        throw new Error('The notification history did not match this customer.');
+      }
+      setWorkspace(data);
+    } catch {
+      setPageError('Notification availability and history could not be loaded.');
+      setWorkspace(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [canViewHistory, customer.id, endpoint]);
+
+  useEffect(() => {
+    void loadWorkspace();
+  }, [loadWorkspace]);
+
+  const createPreview = async () => {
+    setBusy(true);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const created = await ApiClient.post<CustomerNotificationPreview>(`${endpoint}/previews`, {
+        message: draft,
+      });
+      setPreview(created);
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : 'The message preview could not be created.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmPreview = async () => {
+    if (!preview) return;
+    setBusy(true);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const sent = await ApiClient.post<CustomerNotificationSendResult>(
+        `${endpoint}/previews/${encodeURIComponent(preview.previewId)}/confirm`,
+        {},
+        { idempotencyKey: preview.previewId },
+      );
+      setResult(sent);
+      setPreview(null);
+      setComposing(false);
+      setDraft('');
+      await loadWorkspace();
+    } catch (error) {
+      setActionError(
+        error instanceof Error
+          ? `${error.message} You can retry this same preview; confirmation is duplicate-safe.`
+          : 'The send could not be confirmed. Retrying the same preview will not create a second delivery.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resultMessage = result
+    ? result.simulated
+      ? 'Console simulation completed. No SMS was sent to a handset; handset receipt is not confirmed.'
+      : result.outcome === 'PROVIDER_ACCEPTED'
+        ? 'The provider accepted the SMS request. Handset receipt is not confirmed.'
+        : result.outcome === 'FAILED'
+          ? 'The provider reported a failed delivery. Check this history before taking another action.'
+          : result.outcome === 'UNKNOWN'
+            ? 'The delivery outcome is unknown. Do not create another message until this attempt is reconciled.'
+            : `Delivery outcome: ${notificationOutcomeLabel(result.outcome)}.`
+    : null;
+
+  return (
+    <section
+      className="cm-card cm-card-wide cm-notification-card"
+      aria-labelledby={`c360-notifications-title-${customer.id}`}
+      data-testid="customer-notification-panel"
+    >
+      <div className="cm-card-heading">
+        <div>
+          <p className="cm-eyebrow">CUSTOMER COMMUNICATION</p>
+          <h2 id={`c360-notifications-title-${customer.id}`}>Notifications</h2>
+        </div>
+        {workspace?.sms.deliveryMode === 'SIMULATED' ? (
+          <span className="cm-notification-mode cm-notification-mode-simulated">
+            Simulation only
+          </span>
+        ) : workspace?.sms.deliveryMode === 'PROVIDER' ? (
+          <span className="cm-notification-mode cm-notification-mode-provider">SMS provider</span>
+        ) : null}
+      </div>
+
+      {!canViewHistory ? (
+        <p className="cm-notification-permission-note" role="note">
+          Notification availability and history are restricted to authorized roles.
+        </p>
+      ) : null}
+      {canViewHistory && loading ? (
+        <p className="cm-muted">Loading notification availability…</p>
+      ) : null}
+      {canViewHistory && pageError ? (
+        <p className="cm-notification-error" role="alert">
+          {pageError}
+        </p>
+      ) : null}
+      {canViewHistory && workspace ? (
+        <>
+          <div className="cm-notification-channels" aria-label="Available notification channels">
+            <div className="cm-notification-channel">
+              <span>SMS text message</span>
+              <strong>
+                {workspace.sms.available
+                  ? workspace.sms.simulated
+                    ? 'Ready · simulated'
+                    : 'Ready · provider'
+                  : 'Unavailable'}
+              </strong>
+              {workspace.sms.destinationMasked ? (
+                <small>Verified phone {workspace.sms.destinationMasked}</small>
+              ) : null}
+              {!workspace.sms.available && workspace.sms.reason ? (
+                <small>{workspace.sms.reason}</small>
+              ) : null}
+            </div>
+            <div className="cm-notification-channel is-unavailable">
+              <span>Phone push</span>
+              <strong>Unavailable</strong>
+              <small>{workspace.push.reason}</small>
+            </div>
+            <div className="cm-notification-channel is-unavailable">
+              <span>In-app inbox</span>
+              <strong>Unavailable</strong>
+              <small>{workspace.inApp.reason}</small>
+            </div>
+          </div>
+
+          {!workspace.canSend ? (
+            <p className="cm-notification-permission-note">
+              Your role can view notification history but does not have the one-to-one customer send
+              permission.
+            </p>
+          ) : null}
+
+          {resultMessage ? (
+            <p
+              className="cm-notification-result"
+              role="status"
+              data-testid="customer-notification-result"
+            >
+              {resultMessage}{' '}
+              {result?.handsetReceipt === 'DELIVERED'
+                ? 'Handset receipt: confirmed.'
+                : 'Handset receipt: not confirmed.'}
+            </p>
+          ) : null}
+          {actionNotice ? (
+            <p className="cm-notification-result" role="status">
+              {actionNotice}
+            </p>
+          ) : null}
+          {actionError ? (
+            <p className="cm-notification-error" role="alert">
+              {actionError}
+            </p>
+          ) : null}
+
+          {!composing && !preview ? (
+            <button
+              type="button"
+              className="cm-button cm-button-primary cm-notification-start"
+              disabled={!workspace.canSend || !workspace.sms.available || busy}
+              onClick={() => {
+                setActionError(null);
+                setActionNotice(null);
+                setResult(null);
+                setComposing(true);
+              }}
+            >
+              Send notification
+            </button>
+          ) : null}
+
+          {composing && !preview ? (
+            <div className="cm-notification-composer" data-testid="customer-notification-composer">
+              <h3>Send to {customerName}</h3>
+              <p className="cm-muted">
+                SMS · {workspace.sms.destinationMasked ?? 'verified destination unavailable'} · one
+                customer only
+              </p>
+              <label htmlFor={`customer-notification-message-${customer.id}`}>Message</label>
+              <textarea
+                id={`customer-notification-message-${customer.id}`}
+                value={draft}
+                maxLength={1000}
+                rows={4}
+                disabled={busy}
+                aria-describedby={`customer-notification-guidance-${customer.id}`}
+                onChange={(event) => setDraft(event.currentTarget.value)}
+              />
+              <div className="cm-notification-composer-meta">
+                <small id={`customer-notification-guidance-${customer.id}`}>
+                  1–1,000 characters. Links, email addresses, and long numeric codes are not
+                  allowed.
+                </small>
+                <small>{draft.length} / 1,000</small>
+              </div>
+              <div className="cm-actions-row">
+                <button
+                  type="button"
+                  className="cm-button cm-button-secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setComposing(false);
+                    setDraft('');
+                    setActionError(null);
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="cm-button cm-button-primary"
+                  disabled={busy || !draft.trim() || !workspace.sms.available || !workspace.canSend}
+                  onClick={() => void createPreview()}
+                >
+                  {busy ? 'Preparing preview…' : 'Preview message'}
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {preview ? (
+            <div className="cm-notification-preview" data-testid="customer-notification-preview">
+              <div>
+                <p className="cm-eyebrow">REVIEW BEFORE SENDING</p>
+                <h3>Confirm this exact message</h3>
+              </div>
+              <dl>
+                <div>
+                  <dt>To</dt>
+                  <dd>
+                    {customerName} · {preview.destinationMasked}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Channel</dt>
+                  <dd>SMS text message</dd>
+                </div>
+              </dl>
+              <blockquote>{preview.message}</blockquote>
+              <p
+                className={
+                  preview.simulated
+                    ? 'cm-notification-simulation-note'
+                    : 'cm-notification-live-note'
+                }
+              >
+                {preview.simulated
+                  ? 'SIMULATED DELIVERY — console only. No message will be sent to a handset.'
+                  : 'REAL SMS — confirming sends this exact message to the customer’s verified phone.'}
+              </p>
+              <p className="cm-muted">
+                Provider acceptance is not proof of handset receipt. Handset receipt is reported
+                separately.
+              </p>
+              <div className="cm-actions-row">
+                <button
+                  type="button"
+                  className="cm-button cm-button-secondary"
+                  disabled={busy}
+                  onClick={() => setPreview(null)}
+                >
+                  Back to edit
+                </button>
+                <button
+                  type="button"
+                  className="cm-button cm-button-primary"
+                  disabled={busy}
+                  onClick={() => void confirmPreview()}
+                >
+                  {busy ? 'Confirming…' : 'Confirm and send'}
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="cm-notification-history" data-testid="customer-notification-history">
+            <div className="cm-notification-history-heading">
+              <div>
+                <p className="cm-eyebrow">AUDITABLE ACTIVITY</p>
+                <h3>Notification history</h3>
+              </div>
+              <button
+                type="button"
+                className="cm-text-button"
+                disabled={loading}
+                onClick={() => void loadWorkspace()}
+              >
+                Refresh history
+              </button>
+            </div>
+            {workspace.history.data.length === 0 ? (
+              <p className="cm-empty-state">
+                No staff notifications have been recorded for this customer.
+              </p>
+            ) : (
+              <div className="cm-notification-history-list">
+                {workspace.history.data.map((item) => (
+                  <article
+                    className="cm-notification-history-row"
+                    key={item.deliveryId}
+                    data-testid="customer-notification-history-row"
+                  >
+                    <div className="cm-notification-history-meta">
+                      <strong>{formatDateTime(item.sentAt)}</strong>
+                      <span>{item.sender}</span>
+                      <span>
+                        {item.channel} · {notificationOutcomeLabel(item.outcome)}
+                      </span>
+                      <span>
+                        Handset receipt:{' '}
+                        {item.handsetReceipt === 'DELIVERED' ? 'confirmed' : 'not confirmed'}
+                      </span>
+                    </div>
+                    {item.simulated ? (
+                      <p className="cm-notification-simulation-note">
+                        Simulated delivery · no handset message was sent.
+                      </p>
+                    ) : null}
+                    <p className="cm-notification-history-message">{item.message}</p>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      ) : null}
+    </section>
+  );
+};

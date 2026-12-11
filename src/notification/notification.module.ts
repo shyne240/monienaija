@@ -27,6 +27,7 @@ import { NotificationRegistryController } from './notification-registry.controll
 import { NotificationRegistryService } from './notification-registry.service';
 import { NotificationSecretEncryptionService } from './notification-secret-encryption.service';
 import { NotificationTemplateService } from './notification-template.service';
+import { StaffCustomerNotificationService } from './staff-customer-notification.service';
 import { NotificationWorkerService } from './notification-worker.service';
 import { NormalizingSmsNotificationProvider } from './normalizing-sms-notification-provider';
 
@@ -69,6 +70,7 @@ import { NormalizingSmsNotificationProvider } from './normalizing-sms-notificati
     NotificationReceiptService,
     NotificationTemplateService,
     NotificationDispatcherService,
+    StaffCustomerNotificationService,
     NotificationInboxService,
     NotificationWorkerService,
     NotificationRegistryService,
@@ -84,6 +86,7 @@ import { NormalizingSmsNotificationProvider } from './normalizing-sms-notificati
     NotificationChannelResolverService,
     NotificationTemplateService,
     NotificationDispatcherService,
+    StaffCustomerNotificationService,
     NotificationInboxService,
     NotificationWorkerService,
     NotificationRegistryService,

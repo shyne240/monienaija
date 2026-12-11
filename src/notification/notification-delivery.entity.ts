@@ -143,4 +143,10 @@ export class NotificationDelivery {
 
   @Column({ name: 'failed_at', type: 'timestamptz', nullable: true })
   failedAt!: Date | null;
+
+  @Column({ name: 'provider_config_version', type: 'integer', nullable: true })
+  providerConfigVersion!: number | null;
+
+  @Column({ name: 'simulated_delivery', type: 'boolean', default: false })
+  simulatedDelivery!: boolean;
 }
