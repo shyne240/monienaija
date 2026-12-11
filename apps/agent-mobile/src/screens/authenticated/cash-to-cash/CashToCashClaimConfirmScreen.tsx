@@ -13,6 +13,8 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
@@ -838,7 +840,7 @@ const SummaryRow: React.FC<SummaryRowProps> = ({ label, value, testID }) => (
 );
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  flex: { flex: 1, backgroundColor: brand.surface.page },
   container: {
     flexGrow: 1,
     padding: theme.spacing.xl,
@@ -848,13 +850,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   card: {},
   methodTitle: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     marginBottom: theme.spacing.sm,
   },
   methodOptions: {
@@ -876,16 +878,16 @@ const styles = StyleSheet.create({
   methodOptionTitle: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   methodOptionText: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 16,
   },
   methodNotice: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 17,
     marginTop: theme.spacing.sm,
   },
@@ -897,24 +899,24 @@ const styles = StyleSheet.create({
   },
   rowLabel: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   rowValue: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     flexShrink: 1,
     textAlign: 'right',
   },
   note: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.gray,
+    color: brand.ink.muted,
     lineHeight: 17,
     marginTop: theme.spacing.sm,
   },
   helper: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 17,
     marginBottom: theme.spacing.sm,
   },
@@ -926,13 +928,13 @@ const styles = StyleSheet.create({
   },
   recoveryNoticeBox: {
     backgroundColor: theme.colors.feedback.warningLight,
-    borderRadius: 8,
+    borderRadius: theme.radius.md,
     padding: theme.spacing.sm,
     gap: theme.spacing.xs,
     marginBottom: theme.spacing.sm,
   },
   recoveryNoticeText: {
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     fontSize: theme.typography.sizes.xs,
     lineHeight: 17,
   },

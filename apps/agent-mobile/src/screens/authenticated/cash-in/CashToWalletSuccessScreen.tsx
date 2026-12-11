@@ -4,6 +4,8 @@ import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { theme } from '../../../theme';
+
+const { brand } = theme;
 import { Button } from '../../../components/Button';
 import { AgentReceipt, receiptFromCashInResult } from '../../../components/AgentReceipt';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -69,7 +71,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     padding: theme.spacing.xl,
     paddingBottom: theme.spacing.xxl,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
     gap: theme.spacing.sm,
   },
   hero: { alignItems: 'center', marginBottom: theme.spacing.sm },
@@ -81,11 +83,11 @@ const styles = StyleSheet.create({
   heroTitle: {
     fontSize: theme.typography.sizes.xl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   heroSubtitle: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textAlign: 'center',
     marginTop: theme.spacing.xs,
     lineHeight: 20,

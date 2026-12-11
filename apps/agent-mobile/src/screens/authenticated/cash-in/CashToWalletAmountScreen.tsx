@@ -4,6 +4,8 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { theme } from '../../../theme';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
@@ -107,7 +109,7 @@ export const CashToWalletAmountScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  flex: { flex: 1, backgroundColor: brand.surface.page },
   container: {
     flexGrow: 1,
     padding: theme.spacing.xl,
@@ -117,19 +119,19 @@ const styles = StyleSheet.create({
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   helper: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 20,
   },
-  strong: { fontWeight: theme.typography.weights.bold, color: theme.colors.neutral.charcoal },
+  strong: { fontWeight: theme.typography.weights.bold, color: brand.ink.body },
   card: {},
   preview: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     marginBottom: theme.spacing.xs,
   },
   errorText: {
@@ -141,7 +143,7 @@ const styles = StyleSheet.create({
   button: { marginTop: theme.spacing.xs },
   footerNote: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.gray,
+    color: brand.ink.muted,
     lineHeight: 17,
   },
 });

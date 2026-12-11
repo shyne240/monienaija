@@ -12,6 +12,8 @@ import { RouteProp, useRoute } from '@react-navigation/native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
@@ -292,12 +294,12 @@ function formatDate(iso?: string): string {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  flex: { flex: 1, backgroundColor: brand.surface.page },
   container: {
     flexGrow: 1,
     padding: theme.spacing.lg,
     paddingBottom: theme.spacing.xxl,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
     gap: theme.spacing.md,
   },
   headerBlock: {
@@ -309,7 +311,7 @@ const styles = StyleSheet.create({
   },
   card: {
     gap: theme.spacing.xs,
-    backgroundColor: theme.colors.neutral.white,
+    backgroundColor: brand.surface.page,
   },
   topRow: {
     flexDirection: 'row',
@@ -325,7 +327,7 @@ const styles = StyleSheet.create({
   subjectText: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     marginBottom: theme.spacing.xs,
   },
   metaRow: {
@@ -336,29 +338,29 @@ const styles = StyleSheet.create({
   },
   metaLabel: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   metaValue: {
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     marginRight: theme.spacing.sm,
   },
   sectionSubtitle: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     marginBottom: theme.spacing.xs,
   },
   descriptionBody: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     lineHeight: 20,
   },
   conversationTitle: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     marginTop: theme.spacing.xs,
     paddingHorizontal: theme.spacing.xs,
   },
@@ -393,10 +395,10 @@ const styles = StyleSheet.create({
     color: theme.colors.feedback.success,
   },
   badgeTextClosed: {
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   messageBubble: {
-    borderRadius: 12,
+    borderRadius: theme.radius.lg,
     padding: theme.spacing.md,
     marginBottom: theme.spacing.sm,
     gap: theme.spacing.xs,
@@ -407,11 +409,11 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 2,
   },
   messageSupport: {
-    backgroundColor: theme.colors.neutral.white,
+    backgroundColor: brand.surface.page,
     marginRight: theme.spacing.xl,
     borderBottomLeftRadius: 2,
     borderWidth: 1,
-    borderColor: theme.colors.neutral.lightGray,
+    borderColor: brand.surface.tileBorder,
   },
   messageHeader: {
     flexDirection: 'row',
@@ -426,30 +428,30 @@ const styles = StyleSheet.create({
     color: theme.colors.primary.light,
   },
   authorSupport: {
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   messageDate: {
     fontSize: 10,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   messageBody: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     lineHeight: 18,
   },
   emptyMessagesCard: {
     padding: theme.spacing.md,
     alignItems: 'center',
-    backgroundColor: theme.colors.neutral.white,
+    backgroundColor: brand.surface.page,
   },
   muted: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textAlign: 'center',
   },
   replyCard: {
     gap: theme.spacing.xs,
-    backgroundColor: theme.colors.neutral.white,
+    backgroundColor: brand.surface.page,
   },
   replyInput: {
     minHeight: 80,
@@ -470,7 +472,7 @@ const styles = StyleSheet.create({
   },
   closedText: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textAlign: 'center',
     lineHeight: 18,
   },

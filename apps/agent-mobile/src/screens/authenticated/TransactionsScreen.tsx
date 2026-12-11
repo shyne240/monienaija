@@ -5,6 +5,8 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../theme';
+
+const { brand } = theme;
 import { Button } from '../../components/Button';
 import { LoadingState } from '../../components/LoadingState';
 import { ErrorState } from '../../components/ErrorState';
@@ -225,7 +227,7 @@ export const TransactionsScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  screen: { flex: 1, backgroundColor: brand.surface.page },
   list: {
     padding: theme.spacing.xl,
     paddingBottom: theme.spacing.xxl,
@@ -233,11 +235,11 @@ const styles = StyleSheet.create({
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   helper: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 20,
     marginTop: 4,
     marginBottom: theme.spacing.md,
@@ -260,7 +262,7 @@ const styles = StyleSheet.create({
   filterText: {
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   filterTextActive: {
     color: theme.colors.neutral.white,
@@ -269,12 +271,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     marginBottom: theme.spacing.xs,
   },
   emptyText: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textAlign: 'center',
     lineHeight: 20,
   },

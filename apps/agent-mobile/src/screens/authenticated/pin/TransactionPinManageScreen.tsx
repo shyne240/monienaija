@@ -5,6 +5,8 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import {
@@ -194,17 +196,17 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     padding: theme.spacing.xl,
     paddingBottom: theme.spacing.xxl,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
     gap: theme.spacing.md,
   },
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   helper: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 20,
   },
   card: {
@@ -224,15 +226,15 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   value: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   badge: {
-    borderRadius: 12,
+    borderRadius: theme.radius.lg,
     paddingVertical: theme.spacing.xs,
     paddingHorizontal: theme.spacing.md,
   },
@@ -248,17 +250,17 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   explanation: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     lineHeight: 20,
     marginTop: theme.spacing.xs,
   },
   lockedContainer: {
     backgroundColor: theme.colors.feedback.errorLight,
-    borderRadius: 8,
+    borderRadius: theme.radius.md,
     padding: theme.spacing.md,
     gap: theme.spacing.xs,
   },
@@ -269,17 +271,17 @@ const styles = StyleSheet.create({
   },
   lockedNote: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     lineHeight: 18,
   },
   lockedInstruction: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 18,
   },
   muted: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   errorText: {
     fontSize: theme.typography.sizes.sm,

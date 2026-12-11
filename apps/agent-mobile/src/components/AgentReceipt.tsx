@@ -36,6 +36,49 @@ export interface AgentReceiptLine {
   selectable?: boolean;
 }
 
+/**
+ * Ledger narration is backend-derived free text. Two properties of it must not reach a
+ * customer/agent-facing receipt or its share text:
+ *
+ *  1. Raw internal identifiers. When an Agent App write carries no explicit description the
+ *     backend composes e.g.
+ *       "Wallet→Cash 150000 NGN from Customer 019201c4-…-5c75254550dc to Agent f6f8f072-…"
+ *
+ *  2. A WRONG money unit. That same narration interpolates the *minor-unit* amount but labels it
+ *     with the currency code, so "150000 NGN" describes a ₦1,500.00 transfer. Read at face value
+ *     it claims ₦150,000 — a 100× overstatement on a financial receipt.
+ *
+ * `sanitizeNarration` therefore drops both the identifier fragments and the narration's own
+ * amount/currency fragment. The receipt's `Amount` line already renders the authoritative
+ * `amountMinor` / `currency` fields through `formatNairaFromMinor` (correct minor→major
+ * conversion), so removing the duplicate narration figure can never lose information — it only
+ * removes a figure that could disagree with the server's own amounts.
+ *
+ * The authoritative `Reference` line is untouched, so the receipt still carries a resolvable,
+ * support-quotable transaction reference.
+ */
+const UUID_PATTERN =
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+/**
+ * The backend's amount+currency fragment. The number is an unformatted integer (possibly with
+ * group separators or a decimal part) immediately followed by a 3-letter currency code, e.g.
+ * "150000 NGN" or "500.00 NGN". Anchored on a word boundary and a known currency so a stray
+ * integer elsewhere in free text (a phone number, a count) is not eaten.
+ */
+const NARRATION_AMOUNT_PATTERN = /\b\d[\d,]*(?:\.\d{1,2})?\s+(NGN|USD|GBP|EUR|GHS|KES|ZAR)\b/gi;
+
+export function sanitizeNarration(narration: string): string {
+  return narration
+    .replace(new RegExp(`\\bCustomer\\s+(${UUID_PATTERN.source})`, 'gi'), 'Customer wallet')
+    .replace(new RegExp(`\\bAgent\\s+(${UUID_PATTERN.source})`, 'gi'), 'this Agent')
+    .replace(UUID_PATTERN, '[internal id withheld]')
+    .replace(NARRATION_AMOUNT_PATTERN, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([,.;:])/g, '$1')
+    .trim();
+}
+
 export interface AgentReceiptViewModel {
   /** e.g. 'Cash→Wallet Receipt' | 'Cash→Cash Receipt' | 'Wallet→Cash Receipt' */
   heading: string;
@@ -339,7 +382,11 @@ export function receiptFromHistoryItem(item: AgentHistoryItem): AgentReceiptView
     });
   }
   if (item.narration) {
-    lines.push({ label: 'Narration', value: item.narration });
+    // Money in a narration is never trusted: sanitizeNarration() strips both the internal ids and
+    // the narration's own (minor-unit-labelled-as-major) amount, so the only amounts on this
+    // receipt are the authoritative ones rendered above from server minor units.
+    const narration = sanitizeNarration(item.narration);
+    if (narration) lines.push({ label: 'Narration', value: narration });
   }
 
   const footerNote =

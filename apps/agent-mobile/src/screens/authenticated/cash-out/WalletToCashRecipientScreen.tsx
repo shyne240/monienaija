@@ -5,6 +5,8 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
@@ -169,7 +171,7 @@ function describeCustomerLookupError(error: unknown): string {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  flex: { flex: 1, backgroundColor: brand.surface.page },
   container: {
     flexGrow: 1,
     padding: theme.spacing.xl,
@@ -179,40 +181,40 @@ const styles = StyleSheet.create({
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   helper: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 20,
   },
   card: {},
   sectionTitle: {
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     marginBottom: theme.spacing.xs,
   },
   displayName: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   receivingNumber: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
     letterSpacing: 1.5,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     fontVariant: ['tabular-nums'],
     marginVertical: theme.spacing.xs,
   },
   muted: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   errorBanner: {
     backgroundColor: theme.colors.feedback.errorLight,
-    borderRadius: 8,
+    borderRadius: theme.radius.md,
     padding: theme.spacing.md,
   },
   errorText: {

@@ -5,12 +5,16 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import {
   agentCashToCash,
   describeCashToCashError,
+  isCashToCashAuthorizationRefused,
+  markCashToCashFundingUnavailable,
   recoverCashToCashFunding,
   handoffCashToCashOperation,
   setPendingTransferCode,
@@ -88,10 +92,14 @@ export const CashToCashConfirmScreen: React.FC = () => {
         routes: [{ name: 'CashToCashSuccess', params: { result: safeParams, amountMinor } }],
       });
     },
-    onError: async () => {
+    onError: async (error) => {
       // A response alone cannot establish that a previous ambiguous attempt did not commit.
       // Keep the key until authoritative recovery or reconciliation can resolve it.
       setPin('');
+      // If the server refused authorization (fail-closed 503), record it so the entry screen stops
+      // offering "Continue to Amount" — a progression the server has already refused. This is a
+      // presentation flag only; the refusal itself is unchanged.
+      if (isCashToCashAuthorizationRefused(error)) markCashToCashFundingUnavailable();
     },
   });
 
@@ -266,7 +274,7 @@ const SummaryRow: React.FC<SummaryRowProps> = ({ label, value, testID }) => (
 );
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  flex: { flex: 1, backgroundColor: brand.surface.page },
   container: {
     flexGrow: 1,
     padding: theme.spacing.xl,
@@ -276,7 +284,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   card: {},
   row: {
@@ -287,24 +295,24 @@ const styles = StyleSheet.create({
   },
   rowLabel: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   rowValue: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     flexShrink: 1,
     textAlign: 'right',
   },
   note: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.gray,
+    color: brand.ink.muted,
     lineHeight: 17,
     marginTop: theme.spacing.sm,
   },
   helper: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 17,
     marginBottom: theme.spacing.sm,
   },

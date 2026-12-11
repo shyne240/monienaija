@@ -4,9 +4,13 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { theme } from '../../../theme';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
+import { CashToCashAvailabilityNotice } from '../../../components/CashToCashAvailabilityNotice';
+import { isCashToCashFundingUnavailable } from '../../../services/agent-api';
 import {
   formatNairaFromMinor,
   newIdempotencyKey,
@@ -38,6 +42,18 @@ export const CashToCashAmountScreen: React.FC = () => {
 
   const amountMinor = useMemo(() => parseNairaInputToMinor(nairaInput), [nairaInput]);
 
+  /**
+   * Same authoritative signal the entry step uses: the server has already refused Cash→Cash
+   * authorization with a fail-closed 503 during this app session. There is no availability
+   * endpoint, so this is only ever true after an observed refusal — never inferred.
+   *
+   * A refusal recorded deeper in the flow must not leave this step looking usable: entering an
+   * amount and pressing Continue would walk the Agent straight back into a request the server has
+   * already refused. The Amount step therefore renders the same settled notice as the entry step
+   * and withdraws its own progression.
+   */
+  const sendingUnavailable = isCashToCashFundingUnavailable();
+
   const handleContinue = () => {
     if (!amountMinor) {
       setError('Enter an amount greater than zero (up to 2 decimal places)');
@@ -63,6 +79,8 @@ export const CashToCashAmountScreen: React.FC = () => {
           From sender phone <Text style={styles.strong}>{senderPhone}</Text> to beneficiary phone{' '}
           <Text style={styles.strong}>{beneficiaryPhone}</Text>.
         </Text>
+
+        <CashToCashAvailabilityNotice refused={sendingUnavailable} />
 
         <Card style={styles.card}>
           <Input
@@ -90,19 +108,31 @@ export const CashToCashAmountScreen: React.FC = () => {
             </Text>
           )}
 
-          <Button
-            label="Continue"
-            onPress={handleContinue}
-            testID="c2c-amount-continue"
-            style={styles.button}
-          />
+          {sendingUnavailable ? (
+            /* The server has refused authorization in this session. Withdraw the progression
+               rather than let the Agent re-enter an amount for a request that cannot succeed. */
+            <Text style={styles.errorText} testID="c2c-unavailable-progression-note">
+              There is no next step for Cash→Cash here. Do not start another transfer or take the
+              customer&apos;s cash. Use Cash→Wallet or Wallet→Cash, and ask your institution to
+              enable Cash→Cash funding for your outlet.
+            </Text>
+          ) : (
+            <Button
+              label="Continue"
+              onPress={handleContinue}
+              testID="c2c-amount-continue"
+              style={styles.button}
+            />
+          )}
         </Card>
 
+        {/* Cash-handling rule only. Ledger mechanics (float debit, reservation, settlement) belong
+            in support material, not above the amount field — an Agent needs the rule and the next
+            action, not the accounting. Limits and authorization remain server-decided. */}
         <Text style={styles.footerNote}>
-          Your Agent float is debited and the principal reserved as unclaimed funds until claim. An
-          eligible claim can credit the beneficiary Customer wallet or the claiming Agent's NGN
-          float for cash payout; physical cash handover is separate from this ledger settlement.
-          Limits and authorization are decided by the server.
+          Cash→Cash moves funds between customers through your outlet. Do not take cash from a
+          customer before an authorization succeeds. Limits and authorization are decided by the
+          server.
         </Text>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -110,7 +140,7 @@ export const CashToCashAmountScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  flex: { flex: 1, backgroundColor: brand.surface.page },
   container: {
     flexGrow: 1,
     padding: theme.spacing.xl,
@@ -120,19 +150,19 @@ const styles = StyleSheet.create({
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   helper: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 20,
   },
-  strong: { fontWeight: theme.typography.weights.bold, color: theme.colors.neutral.charcoal },
+  strong: { fontWeight: theme.typography.weights.bold, color: brand.ink.body },
   card: {},
   preview: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     marginBottom: theme.spacing.xs,
   },
   errorText: {
@@ -144,7 +174,7 @@ const styles = StyleSheet.create({
   button: { marginTop: theme.spacing.xs },
   footerNote: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.gray,
+    color: brand.ink.muted,
     lineHeight: 17,
   },
 });

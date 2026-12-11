@@ -3,6 +3,8 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { theme } from '../theme';
 
+const { brand } = theme;
+
 interface LoadingStateProps {
   message?: string;
   testID?: string;
@@ -14,7 +16,7 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
 }) => {
   return (
     <View style={styles.container} testID={testID}>
-      <ActivityIndicator size="large" color={theme.colors.primary.main} />
+      <ActivityIndicator size="large" color={brand.green.main} />
       {message && <Text style={styles.message}>{message}</Text>}
     </View>
   );
@@ -25,13 +27,13 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
     padding: theme.spacing.xl,
   },
   message: {
     marginTop: theme.spacing.md,
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.medium,
-    color: theme.colors.primary.main,
+    color: brand.ink.muted,
   },
 });

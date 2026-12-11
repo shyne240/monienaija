@@ -47,3 +47,32 @@ export function formatUpdatedAt(timestamp: number): string {
   const mm = String(d.getMinutes()).padStart(2, '0');
   return `${hh}:${mm}`;
 }
+
+/**
+ * "Today, 10:12 AM" / "Yesterday, 09:47 AM" / "12 Mar, 09:47 AM" for the Recent activity strip.
+ *
+ * Presentation only. Deliberately relative-but-explicit: "Today" is far easier to scan on a
+ * dashboard than a bare date, while the day is spelled out so nothing is ambiguous across
+ * midnight.
+ */
+export function formatActivityTimestamp(iso: string): string {
+  const then = new Date(iso);
+  if (Number.isNaN(then.getTime())) return '';
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfThen = new Date(
+    then.getFullYear(),
+    then.getMonth(),
+    then.getDate(),
+  ).getTime();
+  const dayDiff = Math.round((startOfToday - startOfThen) / 86_400_000);
+  const time = then.toLocaleTimeString('en-NG', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+  if (dayDiff === 0) return `Today, ${time}`;
+  if (dayDiff === 1) return `Yesterday, ${time}`;
+  const date = then.toLocaleDateString('en-NG', { day: '2-digit', month: 'short' });
+  return `${date}, ${time}`;
+}

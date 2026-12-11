@@ -13,6 +13,8 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
@@ -294,32 +296,32 @@ export const CreateSupportTicketScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  flex: { flex: 1, backgroundColor: brand.surface.page },
   container: {
     flexGrow: 1,
     padding: theme.spacing.lg,
     paddingBottom: theme.spacing.xxl,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
     gap: theme.spacing.md,
   },
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   helper: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 20,
   },
   card: {
     gap: theme.spacing.sm,
-    backgroundColor: theme.colors.neutral.white,
+    backgroundColor: brand.surface.page,
   },
   fieldLabel: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     marginTop: theme.spacing.xs,
   },
   chipGrid: {
@@ -329,10 +331,10 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.xs,
   },
   chip: {
-    borderRadius: 8,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.neutral.lightGray,
-    backgroundColor: theme.colors.neutral.white,
+    borderColor: brand.surface.tileBorder,
+    backgroundColor: brand.surface.page,
     paddingVertical: theme.spacing.xs,
     paddingHorizontal: theme.spacing.sm,
   },
@@ -342,7 +344,7 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   chipTextSelected: {
     color: theme.colors.neutral.white,
@@ -356,19 +358,19 @@ const styles = StyleSheet.create({
   priorityChip: {
     flex: 1,
     alignItems: 'center',
-    borderRadius: 8,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.neutral.lightGray,
+    borderColor: brand.surface.tileBorder,
     paddingVertical: theme.spacing.xs,
-    backgroundColor: theme.colors.neutral.white,
+    backgroundColor: brand.surface.page,
   },
   priorityChipSelected: {
     borderColor: theme.colors.primary.light,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
   },
   priorityText: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   priorityTextSelected: {
     color: theme.colors.primary.light,
@@ -391,7 +393,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: theme.spacing.xl,
     gap: theme.spacing.sm,
-    backgroundColor: theme.colors.neutral.white,
+    backgroundColor: brand.surface.page,
   },
   checkMark: {
     fontSize: 48,
@@ -401,7 +403,7 @@ const styles = StyleSheet.create({
   successTitle: {
     fontSize: theme.typography.sizes.xl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     textAlign: 'center',
   },
   successReference: {
@@ -411,7 +413,7 @@ const styles = StyleSheet.create({
   },
   successMessage: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textAlign: 'center',
     lineHeight: 20,
     marginHorizontal: theme.spacing.md,

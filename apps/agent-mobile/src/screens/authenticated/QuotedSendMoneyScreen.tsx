@@ -5,6 +5,9 @@ import { ApiClient } from '../../services/api-client';
 import { SecureStorage } from '../../services/secure-storage';
 import { useAuthStore } from '../../store/auth-store';
 import { Button } from '../../components/Button';
+import { theme } from '../../theme';
+
+const { brand } = theme;
 
 interface Recipient {
   ownerType: 'CUSTOMER' | 'AGENT';
@@ -477,9 +480,9 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   );
 };
 const styles = StyleSheet.create({
-  container: { padding: 20, gap: 12 },
-  title: { fontSize: 22, fontWeight: '700' },
-  input: { borderWidth: 1, borderColor: '#94A3B8', borderRadius: 8, padding: 12 },
-  summary: { gap: 10, padding: 16, backgroundColor: '#E6F0EB', borderRadius: 8 },
-  error: { color: '#A00000' },
+  container: { padding: theme.spacing.xl, gap: theme.spacing.md, backgroundColor: brand.surface.page },
+  title: { fontSize: theme.typography.sizes.xl, fontWeight: theme.typography.weights.bold, color: brand.ink.strong },
+  input: { borderWidth: 1, borderColor: brand.border.base, borderRadius: theme.radius.md, padding: theme.spacing.md, backgroundColor: brand.surface.page },
+  summary: { gap: 10, padding: theme.spacing.lg, backgroundColor: brand.wash.mint, borderRadius: theme.radius.md },
+  error: { color: theme.colors.feedback.error },
 });

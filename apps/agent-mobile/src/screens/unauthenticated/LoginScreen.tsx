@@ -1,20 +1,64 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { theme } from '../../theme';
-import { Button } from '../../components/Button';
+import { BrandWordmark } from '../../components/BrandWordmark';
 import { Input } from '../../components/Input';
-import { Card } from '../../components/Card';
 import { useAuthStore } from '../../store/auth-store';
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/**
+ * The backend's credential is a UUID (`@IsUUID()` on AgentLoginDto). The pattern is kept, but the
+ * name no longer leaks the term into copy, and the copy never says "UUID".
+ */
+const AGENT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const { brand } = theme;
 
 /**
- * Agent login (spec §6): POST /agents/sessions {agentId, password}.
+ * Agent sign in (spec §6): POST /agents/sessions {agentId, password}.
  * On success the session establishes the authenticated experience.
  * If the backend requests mandatory credential rotation the store enters the
  * pending-rotation state and the navigator gates the app onto the rotation
  * screen — the UI never establishes a session in that branch.
+ *
+ * Visual design follows the approved board 01 "Agent sign in": official wordmark, one primary
+ * action in brand green, and the temporary-password notice as supporting copy rather than a
+ * full-width card, so the form leads.
+ *
+ * ---------------------------------------------------------------------------------------------
+ * PENDING — PHONE-NUMBER SIGN IN (Arena 3 correction). The approved board labels the first field
+ * "Phone number". This screen cannot honestly do that yet, and the trace of the existing contract
+ * is unambiguous:
+ *
+ *   client   POST api/v1/agents/sessions  { agentId, password }
+ *   DTO      src/agent-authentication/dto/agent-login.dto.ts  @IsUUID() agentId
+ *   service  AgentAuthenticationExecutionService.authenticate({ agentId, ... })
+ *   entity   src/agent/agent.entity.ts  — agents table has NO phone column at all
+ *
+ * So an Agent ID is the only credential shape the backend accepts, and there is no column on the
+ * agent to look a phone number up against. The only number the platform holds for an agent is the
+ * `agent_receiving_numbers.receiving_number` — a 10-digit merchant collection number assigned by
+ * the platform, not the agent's own phone, so it is not a substitute.
+ *
+ * Phone sign-in therefore needs backend work before this screen can change (see PR #105 body for
+ * the full list). Until that exists, this keeps the WORKING flow and the UUID validation, and does
+ * not relabel a field the API would reject — a phone number typed into a UUID field can only fail
+ * with "invalid credentials", which is exactly the confusing dead end the design is trying to
+ * remove.
+ *
+ * What we CAN and do fix here, per the correction: every user-facing mention of "UUID", the raw
+ * `agentId` field name and other internal terminology is gone. The label is "Agent ID", the
+ * placeholder is a plain example, and the validation errors speak in plain language.
+ * ---------------------------------------------------------------------------------------------
  */
 export const LoginScreen: React.FC = () => {
   const [agentId, setAgentId] = useState('');
@@ -25,11 +69,14 @@ export const LoginScreen: React.FC = () => {
 
   const handleLogin = async () => {
     if (!agentId.trim()) {
-      setValidationError('Agent ID is required');
+      setValidationError('Enter your Agent ID to continue');
       return;
     }
-    if (!UUID_PATTERN.test(agentId.trim())) {
-      setValidationError('Agent ID must be a valid UUID');
+    // Format check stays: it turns a doomed round-trip into an immediate, specific message.
+    // The wording deliberately avoids "UUID" — that is our internal identifier format, not
+    // something the agent should have to know about.
+    if (!AGENT_ID_PATTERN.test(agentId.trim())) {
+      setValidationError('That Agent ID does not look right. It is the long ID from your welcome message.');
       return;
     }
     if (!password) {
@@ -53,23 +100,19 @@ export const LoginScreen: React.FC = () => {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.container}
     >
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <View style={styles.header}>
-          <Text style={styles.brand}>MonieNaija Agent</Text>
-          <Text style={styles.subtitle}>
-            Sign in with the Agent ID and password issued to your outlet by MonieNaija.
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.brandBlock}>
+          <BrandWordmark width={230} testID="login-wordmark" />
+          <Text style={styles.title} testID="login-title">
+            Agent sign in
           </Text>
         </View>
 
-        <Card variant="flat" style={styles.infoBanner} testID="login-security-note">
-          <Text style={styles.infoText}>
-            First-time sign in with an issued temporary password will require you to set a new
-            password before you can continue.
-          </Text>
-        </Card>
-
         {(!!validationError || !!error) && (
-          <View style={styles.errorBanner}>
+          <View style={styles.errorBanner} testID="login-error">
             <Text style={styles.errorText}>{validationError || error}</Text>
           </View>
         )}
@@ -79,7 +122,7 @@ export const LoginScreen: React.FC = () => {
             autoCapitalize="none"
             autoCorrect={false}
             label="Agent ID"
-            placeholder="Agent UUID"
+            placeholder="Your Agent ID"
             value={agentId}
             testID="agent-id-input"
             onChangeText={(text) => {
@@ -101,14 +144,39 @@ export const LoginScreen: React.FC = () => {
               if (validationError) setValidationError('');
             }}
           />
+        </View>
 
-          <Button
-            loading={isLoading}
-            label="Log In"
-            style={styles.button}
-            testID="login-button"
-            onPress={handleLogin}
+        {/*
+          Primary action: brand-green pill, matching the board's single-button hierarchy.
+          A Pressable (not a Text with onPress) so the label keeps its own colour — react-native-web
+          applies a default link colour to pressable text, which turned the label blue on web.
+        */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: isLoading, busy: isLoading }}
+          disabled={isLoading}
+          testID="login-button"
+          onPress={handleLogin}
+          style={({ pressed }) => [
+            styles.primaryButton,
+            isLoading && styles.primaryButtonDisabled,
+            pressed && styles.primaryButtonPressed,
+          ]}
+        >
+          <Text style={styles.primaryButtonLabel}>{isLoading ? 'Signing in…' : 'Sign in'}</Text>
+        </Pressable>
+
+        <View style={styles.notice} testID="login-security-note">
+          <MaterialCommunityIcons
+            name="shield-check-outline"
+            size={16}
+            color={brand.ink.muted}
+            style={styles.noticeIcon}
           />
+          <Text style={styles.noticeText}>
+            First-time sign in with an issued temporary password will require you to set a new
+            password before you can continue.
+          </Text>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -118,39 +186,29 @@ export const LoginScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
   },
   scrollContent: {
     flexGrow: 1,
-    padding: theme.spacing.xl,
+    paddingHorizontal: theme.spacing.xxl,
+    paddingTop: theme.spacing.huge,
+    paddingBottom: theme.spacing.xxl,
     justifyContent: 'center',
   },
-  header: {
-    marginBottom: theme.spacing.xl,
+  brandBlock: {
+    alignItems: 'center',
+    marginBottom: theme.spacing.xxxl,
   },
-  brand: {
+  title: {
+    marginTop: theme.spacing.xl,
     fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
-    marginBottom: theme.spacing.sm,
-  },
-  subtitle: {
-    fontSize: theme.typography.sizes.base,
-    color: theme.colors.neutral.slate,
-    lineHeight: 22,
-  },
-  infoBanner: {
-    marginBottom: theme.spacing.lg,
-    padding: theme.spacing.md,
-  },
-  infoText: {
-    fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
-    lineHeight: 18,
+    color: brand.ink.strong,
+    letterSpacing: -0.4,
   },
   errorBanner: {
     backgroundColor: theme.colors.feedback.errorLight,
-    borderRadius: 8,
+    borderRadius: theme.radius.md,
     padding: theme.spacing.md,
     marginBottom: theme.spacing.lg,
   },
@@ -162,7 +220,39 @@ const styles = StyleSheet.create({
   form: {
     width: '100%',
   },
-  button: {
-    marginTop: theme.spacing.sm,
+  primaryButton: {
+    marginTop: theme.spacing.lg,
+    backgroundColor: brand.green.main,
+    borderRadius: theme.radius.md,
+    paddingVertical: theme.spacing.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryButtonPressed: {
+    backgroundColor: brand.green.dark,
+  },
+  primaryButtonDisabled: {
+    backgroundColor: brand.green.dark,
+    opacity: 0.75,
+  },
+  primaryButtonLabel: {
+    color: theme.colors.neutral.white,
+    fontSize: theme.typography.sizes.md,
+    fontWeight: theme.typography.weights.bold,
+  },
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginTop: theme.spacing.xxl,
+    gap: theme.spacing.sm,
+  },
+  noticeIcon: {
+    marginTop: 1,
+  },
+  noticeText: {
+    flex: 1,
+    fontSize: theme.typography.sizes.sm,
+    lineHeight: 18,
+    color: brand.ink.muted,
   },
 });
