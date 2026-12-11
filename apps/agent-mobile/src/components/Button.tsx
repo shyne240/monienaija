@@ -9,6 +9,15 @@ import {
 
 import { theme } from '../theme';
 
+/**
+ * Shared primary/secondary action control.
+ *
+ * DESIGN — matches the approved Customer App action language: a pill radius, the solid brand
+ * green fill from the approved Home/Sign-In boards rather than the older forest `primary.main`,
+ * and the same weight/size ramp. The `variant`/`size` API is unchanged so no caller breaks.
+ */
+const { brand } = theme;
+
 interface ButtonProps extends TouchableOpacityProps {
   label: string;
   variant?: 'primary' | 'secondary' | 'outline' | 'text';
@@ -46,6 +55,8 @@ export const Button: React.FC<ButtonProps> = ({
     <TouchableOpacity
       activeOpacity={0.7}
       disabled={isButtonDisabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: isButtonDisabled, busy: loading }}
       style={buttonStyles}
       {...props}
     >
@@ -54,7 +65,7 @@ export const Button: React.FC<ButtonProps> = ({
           size="small"
           color={
             variant === 'outline' || variant === 'text'
-              ? theme.colors.primary.main
+              ? brand.green.main
               : theme.colors.neutral.white
           }
         />
@@ -67,29 +78,32 @@ export const Button: React.FC<ButtonProps> = ({
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: 8,
+    borderRadius: theme.radius.pill,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
     borderColor: 'transparent',
+    minHeight: 48,
   },
   primary: {
-    backgroundColor: theme.colors.primary.main,
+    backgroundColor: brand.green.main,
   },
   secondary: {
     backgroundColor: theme.colors.secondary.main,
   },
   outline: {
     backgroundColor: 'transparent',
-    borderColor: theme.colors.primary.main,
+    borderColor: brand.border.base,
   },
   text: {
     backgroundColor: 'transparent',
+    borderColor: 'transparent',
   },
   small: {
     paddingVertical: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.md,
+    paddingHorizontal: theme.spacing.lg,
+    minHeight: 40,
   },
   medium: {
     paddingVertical: theme.spacing.md,
@@ -105,8 +119,9 @@ const styles = StyleSheet.create({
   },
   textBase: {
     fontFamily: 'System',
-    fontWeight: theme.typography.weights.semibold,
+    fontWeight: theme.typography.weights.bold,
     textAlign: 'center',
+    letterSpacing: 0.2,
   },
   primaryText: {
     color: theme.colors.neutral.white,
@@ -115,10 +130,10 @@ const styles = StyleSheet.create({
     color: theme.colors.primary.dark,
   },
   outlineText: {
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   textText: {
-    color: theme.colors.primary.main,
+    color: brand.green.main,
   },
   smallText: {
     fontSize: theme.typography.sizes.sm,

@@ -3,6 +3,14 @@ import { StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native'
 
 import { theme } from '../theme';
 
+/**
+ * Shared text field.
+ *
+ * DESIGN — approved Customer App field language: 1px hairline border, 12px radius, white fill
+ * on the cream page, and brand-green border on focus. Label/error/helper contract unchanged.
+ */
+const { brand } = theme;
+
 interface InputProps extends TextInputProps {
   label?: string;
   error?: string;
@@ -64,19 +72,19 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.medium,
-    color: theme.colors.neutral.charcoal,
+    fontWeight: theme.typography.weights.semibold,
+    color: brand.ink.body,
     marginBottom: theme.spacing.xs,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: theme.colors.neutral.lightGray,
-    borderRadius: 8,
-    backgroundColor: theme.colors.neutral.white,
+    borderColor: brand.border.base,
+    borderRadius: theme.radius.md,
+    backgroundColor: brand.surface.page,
     paddingHorizontal: theme.spacing.md,
-    height: 48,
+    height: 52,
   },
   input: {
     flex: 1,
@@ -86,7 +94,8 @@ const styles = StyleSheet.create({
     padding: 0,
   },
   focused: {
-    borderColor: theme.colors.primary.main,
+    borderColor: brand.green.main,
+    borderWidth: 1.5,
   },
   errorInput: {
     borderColor: theme.colors.feedback.error,

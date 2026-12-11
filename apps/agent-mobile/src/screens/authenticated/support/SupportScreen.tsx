@@ -5,6 +5,8 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { LoadingState } from '../../../components/LoadingState';
@@ -245,7 +247,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     padding: theme.spacing.lg,
     paddingBottom: theme.spacing.xxl,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
     gap: theme.spacing.md,
   },
   headerContainer: {
@@ -254,16 +256,16 @@ const styles = StyleSheet.create({
   },
   introCard: {
     gap: theme.spacing.sm,
-    backgroundColor: theme.colors.neutral.white,
+    backgroundColor: brand.surface.page,
   },
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   description: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 20,
   },
   newTicketButton: {
@@ -279,15 +281,15 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   ticketCountText: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   ticketCard: {
     gap: theme.spacing.xs,
-    backgroundColor: theme.colors.neutral.white,
+    backgroundColor: brand.surface.page,
     marginBottom: theme.spacing.sm,
   },
   ticketHeader: {
@@ -331,16 +333,16 @@ const styles = StyleSheet.create({
     color: theme.colors.feedback.success,
   },
   badgeTextClosed: {
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   ticketSubject: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   ticketDescription: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 18,
   },
   ticketFooter: {
@@ -350,25 +352,25 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.xs,
   },
   categoryBadge: {
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
     borderRadius: 6,
     paddingVertical: 2,
     paddingHorizontal: theme.spacing.xs,
   },
   categoryBadgeText: {
     fontSize: 10,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     fontWeight: theme.typography.weights.medium,
   },
   ticketDate: {
     fontSize: 10,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   emptyCard: {
     alignItems: 'center',
     paddingVertical: theme.spacing.xl,
     gap: theme.spacing.xs,
-    backgroundColor: theme.colors.neutral.white,
+    backgroundColor: brand.surface.page,
   },
   emptyIcon: {
     fontSize: 36,
@@ -377,11 +379,11 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   emptyText: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textAlign: 'center',
     lineHeight: 18,
     paddingHorizontal: theme.spacing.lg,
@@ -397,6 +399,6 @@ const styles = StyleSheet.create({
   },
   pageIndicator: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
 });

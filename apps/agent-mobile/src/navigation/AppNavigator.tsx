@@ -2,6 +2,8 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import { theme } from '../theme';
+
+const { brand } = theme;
 import { RootStackParamList } from './types';
 import { useAuthStore } from '../store/auth-store';
 
@@ -59,11 +61,30 @@ export const AppNavigator: React.FC = () => {
 
   return (
     <Stack.Navigator
+      /**
+       * Approved page chrome, applied once for every stacked screen.
+       *
+       * The old configuration drew a filled forest-green bar with white type on a cool-grey
+       * page. The approved Customer App language is the inverse: a white bar on an off-white
+       * page, a hairline rule under the bar, ink-coloured centred title, and an ink-tinted back
+       * chevron. Setting it here keeps all ~20 stacked screens consistent and means a new screen
+       * inherits the design instead of having to remember it.
+       *
+       * AGENT BEHAVIOUR IS UNCHANGED — only colours, the hairline and the title alignment differ.
+       * Per-screen titles and the `headerBackVisible: false` terminal steps are untouched.
+       */
       screenOptions={{
-        headerStyle: { backgroundColor: theme.colors.primary.main },
-        headerTintColor: theme.colors.neutral.white,
-        headerTitleStyle: { fontWeight: theme.typography.weights.bold },
-        contentStyle: { backgroundColor: theme.colors.neutral.offWhite },
+        headerStyle: { backgroundColor: brand.surface.page },
+        headerTintColor: brand.ink.strong,
+        headerShadowVisible: true,
+        headerTitleAlign: 'center',
+        headerTitleStyle: {
+          fontWeight: theme.typography.weights.bold,
+          fontSize: theme.typography.sizes.md,
+          color: brand.ink.strong,
+        },
+        headerBackTitleVisible: false,
+        contentStyle: { backgroundColor: brand.surface.page },
       }}
     >
       {pendingRotation ? (

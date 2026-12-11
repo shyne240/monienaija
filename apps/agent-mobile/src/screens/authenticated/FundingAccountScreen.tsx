@@ -4,6 +4,8 @@ import * as Clipboard from 'expo-clipboard';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../theme';
+
+const { brand } = theme;
 import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
 import { getAgentFinancialPosition } from '../../services/agent-api';
@@ -244,49 +246,49 @@ const styles = StyleSheet.create({
   content: { padding: theme.spacing.lg, gap: theme.spacing.md },
   eyebrow: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textTransform: 'uppercase',
     letterSpacing: 1,
   },
   title: {
     fontSize: theme.typography.sizes.xl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.dark,
+    color: brand.ink.strong,
   },
   subtitle: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 20,
   },
   cardTitle: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.dark,
+    color: brand.ink.strong,
   },
-  body: { fontSize: theme.typography.sizes.sm, color: theme.colors.neutral.slate, lineHeight: 20 },
+  body: { fontSize: theme.typography.sizes.sm, color: brand.ink.muted, lineHeight: 20 },
   rowLabel: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     marginTop: theme.spacing.sm,
   },
   accountNumber: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.dark,
+    color: brand.ink.strong,
     letterSpacing: 2,
   },
-  hint: { fontSize: theme.typography.sizes.xs, color: theme.colors.neutral.slate, lineHeight: 18 },
+  hint: { fontSize: theme.typography.sizes.xs, color: brand.ink.muted, lineHeight: 18 },
   notice: {
     backgroundColor: theme.colors.feedback.infoLight,
     borderRadius: 10,
     padding: theme.spacing.md,
   },
-  noticeText: { fontSize: theme.typography.sizes.sm, color: theme.colors.primary.dark },
+  noticeText: { fontSize: theme.typography.sizes.sm, color: brand.ink.strong },
   depositRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 },
   depositAmount: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.dark,
+    color: brand.ink.strong,
   },
-  depositState: { fontSize: theme.typography.sizes.xs, color: theme.colors.neutral.slate },
+  depositState: { fontSize: theme.typography.sizes.xs, color: brand.ink.muted },
 });

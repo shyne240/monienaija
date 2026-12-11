@@ -4,6 +4,8 @@ import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { theme } from '../../../theme';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { AgentReceipt, receiptFromCashOutResult } from '../../../components/AgentReceipt';
@@ -80,7 +82,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     padding: theme.spacing.xl,
     paddingBottom: theme.spacing.xxl,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
     gap: theme.spacing.sm,
   },
   hero: { alignItems: 'center', marginBottom: theme.spacing.sm },
@@ -92,12 +94,12 @@ const styles = StyleSheet.create({
   heroTitle: {
     fontSize: theme.typography.sizes.xl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     textAlign: 'center',
   },
   heroSubtitle: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textAlign: 'center',
     marginTop: theme.spacing.xs,
     lineHeight: 20,
@@ -112,7 +114,7 @@ const styles = StyleSheet.create({
   handoverTitle: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -124,7 +126,7 @@ const styles = StyleSheet.create({
   },
   handoverNote: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textAlign: 'center',
   },
 });

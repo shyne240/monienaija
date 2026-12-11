@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { theme } from '../../theme';
+
+const { brand } = theme;
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
 import { Card } from '../../components/Card';
@@ -161,7 +163,7 @@ export const RotateCredentialScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
   },
   scrollContent: {
     flexGrow: 1,
@@ -174,12 +176,12 @@ const styles = StyleSheet.create({
   title: {
     fontSize: theme.typography.sizes.xxl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     marginBottom: theme.spacing.sm,
   },
   subtitle: {
     fontSize: theme.typography.sizes.base,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 22,
   },
   infoBanner: {
@@ -188,12 +190,12 @@ const styles = StyleSheet.create({
   },
   infoText: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 18,
   },
   errorBanner: {
     backgroundColor: theme.colors.feedback.errorLight,
-    borderRadius: 8,
+    borderRadius: theme.radius.md,
     padding: theme.spacing.md,
     marginBottom: theme.spacing.lg,
   },

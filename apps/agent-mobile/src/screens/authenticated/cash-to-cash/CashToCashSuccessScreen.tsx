@@ -4,6 +4,8 @@ import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { theme } from '../../../theme';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import {
@@ -194,7 +196,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     padding: theme.spacing.xl,
     paddingBottom: theme.spacing.xxl,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
     gap: theme.spacing.sm,
   },
   hero: { alignItems: 'center', marginBottom: theme.spacing.sm },
@@ -206,12 +208,12 @@ const styles = StyleSheet.create({
   heroTitle: {
     fontSize: theme.typography.sizes.xl,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     textAlign: 'center',
   },
   heroSubtitle: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textAlign: 'center',
     marginTop: theme.spacing.xs,
     lineHeight: 20,
@@ -220,7 +222,7 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.xs,
   },
   locatorCard: {
-    backgroundColor: theme.colors.neutral.white,
+    backgroundColor: brand.surface.page,
     borderColor: theme.colors.primary.main,
     borderWidth: 1.5,
     paddingVertical: theme.spacing.md,
@@ -231,13 +233,13 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.bold,
     letterSpacing: 1.2,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     textTransform: 'uppercase',
     textAlign: 'center',
   },
   locatorLabel: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textAlign: 'center',
     marginTop: theme.spacing.xs,
   },
@@ -245,7 +247,7 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: theme.typography.weights.bold,
     letterSpacing: 6,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     fontVariant: ['tabular-nums'],
     textAlign: 'center',
     marginVertical: theme.spacing.xs,
@@ -260,17 +262,17 @@ const styles = StyleSheet.create({
   },
   locatorRowLabel: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   locatorRowValue: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     fontVariant: ['tabular-nums'],
   },
   locatorNote: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 17,
   },
   locatorActions: {
@@ -288,7 +290,7 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.xs,
   },
   codeCard: {
-    backgroundColor: theme.colors.neutral.white,
+    backgroundColor: brand.surface.page,
     borderColor: theme.colors.secondary.main,
     borderWidth: 2,
     alignItems: 'center',
@@ -307,14 +309,14 @@ const styles = StyleSheet.create({
     fontSize: 32,
     fontWeight: theme.typography.weights.bold,
     letterSpacing: 4,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     fontVariant: ['tabular-nums'],
     marginVertical: theme.spacing.sm,
     textAlign: 'center',
   },
   warningBox: {
     backgroundColor: theme.colors.feedback.warningLight,
-    borderRadius: 8,
+    borderRadius: theme.radius.md,
     padding: theme.spacing.sm,
     marginTop: theme.spacing.xs,
   },
@@ -327,7 +329,7 @@ const styles = StyleSheet.create({
   },
   muted: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textAlign: 'center',
   },
 });

@@ -5,6 +5,8 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 
 import { theme } from '../../theme';
+
+const { brand } = theme;
 import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
 import { CapabilitiesList } from '../../components/CapabilitiesList';
@@ -528,7 +530,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     padding: theme.spacing.xl,
     paddingBottom: theme.spacing.xxl,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
     gap: theme.spacing.md,
   },
   card: {
@@ -537,7 +539,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     marginBottom: theme.spacing.sm,
   },
   infoRow: {
@@ -548,12 +550,12 @@ const styles = StyleSheet.create({
   },
   infoLabel: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   infoValue: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.medium,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     flexShrink: 1,
     textAlign: 'right',
   },
@@ -564,7 +566,7 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.xs,
   },
   pinBadge: {
-    borderRadius: 12,
+    borderRadius: theme.radius.lg,
     paddingVertical: theme.spacing.xs,
     paddingHorizontal: theme.spacing.md,
   },
@@ -580,18 +582,18 @@ const styles = StyleSheet.create({
   pinBadgeText: {
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   helper: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     marginVertical: theme.spacing.xs,
   },
   receivingNumber: {
     fontSize: theme.typography.sizes.xl,
     fontWeight: theme.typography.weights.bold,
     letterSpacing: 2,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     fontVariant: ['tabular-nums'],
     marginBottom: theme.spacing.sm,
   },
@@ -613,17 +615,17 @@ const styles = StyleSheet.create({
   listRowTitle: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.medium,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   listRowMeta: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     marginTop: 2,
   },
   listRowStatus: {
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     backgroundColor: theme.colors.feedback.successLight,
     borderRadius: 10,
     paddingVertical: 3,
@@ -631,7 +633,7 @@ const styles = StyleSheet.create({
   },
   muted: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   errorText: {
     fontSize: theme.typography.sizes.sm,

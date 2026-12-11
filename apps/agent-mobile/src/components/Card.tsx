@@ -3,6 +3,16 @@ import { StyleSheet, View, ViewProps } from 'react-native';
 
 import { theme } from '../theme';
 
+/**
+ * Surface container.
+ *
+ * DESIGN — approved Customer App card: 16px radius with a hairline outline, and no drop shadow
+ * on the elevated variant (the approved boards sit cards flat on the cream page and separate
+ * them with a border, not a shadow). Elevation is kept only as a 1px outline so the depth cue
+ * survives on both platforms.
+ */
+const { brand } = theme;
+
 interface CardProps extends ViewProps {
   variant?: 'elevated' | 'outlined' | 'flat';
 }
@@ -17,22 +27,21 @@ export const Card: React.FC<CardProps> = ({ children, variant = 'elevated', styl
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 12,
+    borderRadius: theme.radius.lg,
     padding: theme.spacing.lg,
-    backgroundColor: theme.colors.neutral.white,
+    backgroundColor: brand.surface.page,
+    borderWidth: 1,
+    borderColor: brand.surface.tileBorder,
   },
   elevated: {
-    shadowColor: theme.colors.neutral.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
+    borderColor: brand.surface.tileBorder,
   },
   outlined: {
-    borderWidth: 1,
-    borderColor: theme.colors.neutral.lightGray,
+    borderColor: brand.surface.tileBorder,
+    backgroundColor: brand.surface.page,
   },
   flat: {
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.tile,
+    borderColor: 'transparent',
   },
 });

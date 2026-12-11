@@ -4,6 +4,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { theme } from '../theme';
 import { Button } from './Button';
 
+const { brand } = theme;
+
 interface ErrorStateProps {
   title?: string;
   message: string;
@@ -36,7 +38,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
     padding: theme.spacing.xl,
   },
   iconContainer: {

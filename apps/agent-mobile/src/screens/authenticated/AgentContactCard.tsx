@@ -5,6 +5,8 @@ import { Button } from '../../components/Button';
 import { ApiClient } from '../../services/api-client';
 import { theme } from '../../theme';
 
+const { brand } = theme;
+
 type Contact = { registeredPhone: string | null; verifiedAt: string | null; smsEnabled: boolean };
 
 /** OTP and its short-lived verification token remain in memory and are never logged or persisted. */
@@ -156,6 +158,6 @@ export const AgentContactCard: React.FC = () => {
 
 const styles = StyleSheet.create({
   card: { marginBottom: 16 },
-  title: { fontSize: 18, fontWeight: '600', color: theme.colors.neutral.charcoal },
-  input: { borderWidth: 1, borderColor: '#aaa', borderRadius: 8, padding: 10, marginVertical: 8 },
+  title: { fontSize: 18, fontWeight: '600', color: brand.ink.body },
+  input: { borderWidth: 1, borderColor: '#aaa', borderRadius: theme.radius.md, padding: 10, marginVertical: 8 },
 });

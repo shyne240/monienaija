@@ -4,6 +4,8 @@ import { RouteProp, useRoute } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../theme';
+
+const { brand } = theme;
 import { Button } from '../../components/Button';
 import { AgentReceipt, receiptFromHistoryItem } from '../../components/AgentReceipt';
 import {
@@ -120,7 +122,7 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     padding: theme.spacing.xl,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
   },
   missingContainer: {
     alignItems: 'center',
@@ -129,7 +131,7 @@ const styles = StyleSheet.create({
   },
   missing: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textAlign: 'center',
     lineHeight: 20,
   },
