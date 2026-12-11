@@ -224,7 +224,23 @@ async function registerWalkthrough(page, phone, capture) {
   await page.goto(EXPO, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await pressText(page, 'Create account', 90000);
   await waitForVisiblePlaceholder(page, 'e.g. 08012345678');
-  if (capture) await shot(page, 'registration-phone', '01 Registration (phone)');
+  if (capture) {
+    const bar = await page.evaluate(
+      () => document.querySelector('[role="progressbar"]')?.textContent ?? 'NONE',
+    );
+    const bundleState = await page.evaluate(async () => {
+      const src = [...document.querySelectorAll('script[src]')]
+        .map((s) => s.src)
+        .find((s) => s.includes('AppEntry'));
+      if (!src) return 'no-script';
+      const text = await (await fetch(src)).text();
+      if (text.includes('Step 4 of 5: Synthetic identity')) return 'fresh';
+      if (text.includes('Step 4 of 4: Synthetic identity')) return 'STALE';
+      return 'unknown';
+    });
+    process.stdout.write(`STEPPER ${bar} BUNDLE ${bundleState}\n`);
+    await shot(page, 'registration-phone', '01 Registration (phone)');
+  }
 
   await fillByPlaceholder(page, 'e.g. 08012345678', phone);
   const requestedAt = Date.now();
@@ -302,7 +318,10 @@ async function registerWalkthrough(page, phone, capture) {
     'Identity verification is not currently enabled. No identity number will be collected or sent.',
     { exact: true },
   );
-  const kycStatusError = page.getByText('KYC status could not be loaded.', { exact: true });
+  const kycStatusError = page.getByText(
+    'KYC status could not be loaded. Retry before submitting any information.',
+    { exact: true },
+  );
   const settleDeadline = Date.now() + 30000;
   let kycLoaded = false;
   while (Date.now() < settleDeadline) {
@@ -322,9 +341,32 @@ async function registerWalkthrough(page, phone, capture) {
 
   // Finding 3 (failure/retry state, captured separately): force the status read to fail, shoot
   // the error + retry affordance, then restore the live read for the rest of the walkthrough.
-  await page.route('**/customer-kyc/status*', (route) => route.abort());
+  let statusRouteHits = 0;
+  await page.route('**/customer-kyc/status*', (route) => {
+    statusRouteHits += 1;
+    return route.abort();
+  });
   await pressText(page, 'Refresh verification status', 10000);
-  await waitForVisibleText(page, 'KYC status could not be loaded.', 15000);
+  try {
+    await waitForVisibleText(
+      page,
+      'KYC status could not be loaded. Retry before submitting any information.',
+      15000,
+    );
+  } catch (error) {
+    const visible = await page.evaluate(() => {
+      const out = [];
+      const walk = (n) => {
+        if (n.nodeType === 3 && n.textContent.trim()) out.push(n.textContent.trim().slice(0, 90));
+        for (const c of n.childNodes) walk(c);
+      };
+      walk(document.body);
+      return out;
+    });
+    throw new Error(
+      `KYC_ERROR_STATE_FAILED hits=${statusRouteHits} texts=${JSON.stringify(visible.slice(0, 30))}`,
+    );
+  }
   if (capture) {
     await shot(
       page,
