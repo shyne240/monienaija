@@ -18,7 +18,9 @@
  * Run (LD_LIBRARY_PATH is required for the bundled Chromium):
  *   LD_LIBRARY_PATH=/tmp/al2023/lib node scripts/arena20-capture.cjs
  *
- * Output: numbered PNGs + manifest.json under docs/arena20/evidence/browser/.
+ * Output: numbered PNGs + manifest.json under docs/arena20/evidence/browser/ (override with
+ * ARENA20_CAPTURE_OUT; the handoff run writes to docs/arena20/handoff/browser so the
+ * historical evidence directory is never overwritten).
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -42,6 +44,9 @@ const FIXTURE_LABEL = { first: 'Synthetic', last: 'Person' };
 const manifest = [];
 let shotIndex = 0;
 const failures = [];
+// Soft problems (a continuation or optional state that could not be captured) — reported
+// honestly in the manifest instead of aborting the walkthrough.
+const notes = [];
 
 function record(file, page, board, status, detail) {
   manifest.push({ file, page, board, status, detail: detail || '' });
@@ -50,7 +55,7 @@ function record(file, page, board, status, detail) {
   );
 }
 
-async function shot(page, name, board) {
+async function rawShot(page, name, board) {
   shotIndex += 1;
   const nn = String(shotIndex).padStart(2, '0');
   const file = `${nn}-${name}.png`;
@@ -64,6 +69,100 @@ async function shot(page, name, board) {
     failures.push(name);
     return null;
   }
+}
+
+/**
+ * Full-page continuation: RN ScrollView pages render inside a bounded viewport, so a fullPage
+ * screenshot stops at the fold. After every frame, scroll any bounded inner scroller (or the
+ * window itself) to its end, shoot `<name>-cont<n>`, then restore scroll so the walkthrough
+ * continues from the top. Best-effort — never throws into the flow.
+ */
+async function shootContinuations(page, name, board) {
+  try {
+    let index = 0;
+    for (let pass = 0; pass < 2; pass += 1) {
+      const moved = await page.evaluate(() => {
+        const cands = [];
+        const walk = (el) => {
+          if (
+            el.scrollHeight > el.clientHeight + 80 &&
+            /(auto|scroll)/.test(getComputedStyle(el).overflowY)
+          ) {
+            cands.push(el);
+          }
+          for (const child of el.children) walk(child);
+        };
+        walk(document.body);
+        const doc = document.scrollingElement;
+        if (doc && doc.scrollHeight > doc.clientHeight + 80) cands.push(doc);
+        const target = cands.find((el) => el.scrollTop + el.clientHeight < el.scrollHeight - 60);
+        if (!target) return false;
+        target.scrollTop = target.scrollHeight;
+        return true;
+      });
+      if (!moved) break;
+      await page.waitForTimeout(550);
+      index += 1;
+      await rawShot(page, `${name}-cont${index}`, `${board} (continued — scrolled to end)`);
+    }
+    await page.evaluate(() => {
+      const walk = (el) => {
+        if (el.scrollTop) el.scrollTop = 0;
+        for (const child of el.children) walk(child);
+      };
+      walk(document.body);
+      if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+      window.scrollTo(0, 0);
+    });
+  } catch (error) {
+    notes.push(`continuations ${name}: ${String(error && error.message).slice(0, 160)}`);
+  }
+}
+
+async function shot(page, name, board) {
+  const file = await rawShot(page, name, board);
+  if (file) await shootContinuations(page, name, board);
+  return file;
+}
+
+/** Element-level close-up (used where a full-page frame would duplicate another shot). */
+async function shotElement(locator, name, board) {
+  shotIndex += 1;
+  const nn = String(shotIndex).padStart(2, '0');
+  const file = `${nn}-${name}.png`;
+  try {
+    await locator.waitFor({ state: 'visible', timeout: 10000 });
+    await locator.screenshot({ path: path.join(OUT, file) });
+    record(file, name, board, 'ok');
+    return file;
+  } catch (error) {
+    record(file, name, board, 'fail', String(error && error.message).slice(0, 160));
+    failures.push(name);
+    return null;
+  }
+}
+
+/**
+ * Sanitized handoff: the support ticket reference embeds an internal UUID. Mask it in the DOM
+ * immediately before any frame that would show it, so no internal identifier reaches an
+ * exported image. React re-renders can restore the text, so call this before every such shot.
+ */
+async function maskTicketRefs(page) {
+  await page.evaluate(() => {
+    const mask = (node) => {
+      if (node.nodeType === 3) {
+        const text = node.textContent || '';
+        const replaced = text.replace(
+          /SUP-[0-9a-f]{8}-[0-9a-f-]{14,}/gi,
+          (match) => `SUP-${'•'.repeat(Math.min(match.length - 4, 30))}`,
+        );
+        if (replaced !== text) node.textContent = replaced;
+        return;
+      }
+      for (const child of [...node.childNodes]) mask(child);
+    };
+    mask(document.body);
+  });
 }
 
 function readNotifications() {
@@ -247,8 +346,16 @@ async function registerWalkthrough(page, phone, capture) {
   await pressText(page, 'Send Verification Code');
   await page.getByPlaceholder('123456').waitFor({ state: 'visible', timeout: 30000 });
   const code = await latestOtp(phone, requestedAt);
+  // Sanitized handoff: shoot the code step BEFORE entering the live OTP — an entered code is
+  // a verification code and must never appear in exported evidence.
+  if (capture) {
+    await shot(
+      page,
+      'registration-verify-phone',
+      '01 Registration (code entry — code not entered)',
+    );
+  }
   await fillByPlaceholder(page, '123456', code);
-  if (capture) await shot(page, 'registration-verify-phone', '01 Registration (OTP)');
   await pressText(page, 'Verify Code');
 
   await page.getByTestId('first-name').waitFor({ state: 'visible', timeout: 30000 });
@@ -488,6 +595,10 @@ async function main() {
     await pressText(page, 'Sign in', 60000);
     await waitForVisiblePlaceholder(page, 'e.g. 08012345678');
     await shot(page, 'sign-in', '01 Sign in');
+    // Meaningful state: submitting empty credentials renders the sign-in validation banner.
+    await page.getByTestId('login-submit').click();
+    await waitForVisibleText(page, 'Check your details');
+    await shot(page, 'login-validation-error', '01 Sign in (validation error)');
 
     /* ── registration walkthrough (captures the steps; onboarding-only) ── */
     await registerWalkthrough(page, PHONES.C, true);
@@ -622,7 +733,6 @@ async function main() {
     await waitForVisibleText(page, '₦500.00');
     await waitForVisibleText(page, '-₦500.00');
     await page.waitForTimeout(400);
-    await shot(page, 'history-reopened-failed-row', '02 History (reopened — rejected row)');
 
     const failedRowMatches = page.locator('[aria-label*=" · Failed · "]');
     let failedRow = null;
@@ -634,6 +744,13 @@ async function main() {
       }
     }
     if (!failedRow) throw new Error('failed transfer row not found in reopened history');
+    // Close-up of the rejected row: a full-page frame here rendered byte-identical to the
+    // plain history shot, so capture the state itself (the row) instead of a duplicate page.
+    await shotElement(
+      failedRow,
+      'history-reopened-failed-row',
+      '02 History (reopened — rejected row, close-up)',
+    );
     await failedRow.click();
     await waitForVisibleText(page, 'Attempted amount');
     await waitForVisibleText(page, 'Nothing debited');
@@ -651,6 +768,23 @@ async function main() {
     await pressText(page, 'Add money');
     await page.getByText('Receiving number', { exact: true }).waitFor({ timeout: 30000 });
     await shot(page, 'add-money', '04 Add money (receiving number + Copy/Share)');
+    try {
+      const copyBtn = page.getByLabel('Copy receiving number');
+      let copyClicked = false;
+      for (let i = 0; i < (await copyBtn.count().catch(() => 0)); i += 1) {
+        const candidate = copyBtn.nth(i);
+        if (await candidate.isVisible().catch(() => false)) {
+          await candidate.click();
+          copyClicked = true;
+          break;
+        }
+      }
+      if (!copyClicked) throw new Error('copy button not visible');
+      await page.waitForTimeout(500);
+      await shot(page, 'add-money-copied', '04 Add money (copied confirmation state)');
+    } catch (error) {
+      notes.push(`add-money-copied: ${String(error && error.message).slice(0, 160)}`);
+    }
     await inAppBack(page);
 
     /* ── profile / verification / PIN / support ───────────────────── */
@@ -696,13 +830,84 @@ async function main() {
       .fill('I need a copy of my completed transfer receipt for my records.');
     await page.getByTestId('support-submit-button').click();
     await page.getByText('Your cases', { exact: true }).waitFor({ timeout: 30000 });
+    await waitForVisibleText(page, 'Transfer receipt question');
+    await maskTicketRefs(page);
+    await shot(page, 'support-list-with-case', '05 Help and support (one case listed)');
     await pressText(page, 'Transfer receipt question', 20000);
     await page.getByText('Add follow-up', { exact: true }).waitFor({ timeout: 30000 });
-    await shot(page, 'support-ticket-detail', '05 Support ticket detail');
+    await maskTicketRefs(page);
+    await shot(page, 'support-ticket-detail', '05 Support ticket detail (reference masked)');
+    try {
+      // Conversation presentation: a real customer reply through the existing reply endpoint.
+      await page
+        .getByTestId('support-reply-input')
+        .fill('Please send a copy of the completed transfer receipt to the email on my profile.');
+      await pressText(page, 'Reply', 15000);
+      await waitForVisibleText(
+        page,
+        'Please send a copy of the completed transfer receipt to the email on my profile.',
+        20000,
+      );
+      await maskTicketRefs(page);
+      await shot(
+        page,
+        'support-ticket-conversation',
+        '05 Support ticket conversation (customer reply)',
+      );
+    } catch (error) {
+      notes.push(`support-ticket-conversation: ${String(error && error.message).slice(0, 160)}`);
+    }
     await inAppBack(page, 8000).catch(() => {}); // detail → Support
     await inAppBack(page, 8000).catch(() => {}); // Support → Profile
 
+    /* ── pending recovery: interrupt a confirm mid-flight (designed state) ── */
+    try {
+      await goBackToHome(page);
+      await pressText(page, 'Transfer', 15000);
+      await page.getByTestId('recipient-number').waitFor({ timeout: 30000 });
+      await page.getByTestId('recipient-number').fill(PHONES.B.replace(/^0/, ''));
+      await pressText(page, 'Verify recipient');
+      await page.getByTestId('recipient-name').waitFor({ timeout: 30000 });
+      await page.getByTestId('send-amount').fill('250.00');
+      await pressText(page, 'Review fees');
+      await page.getByTestId('quote-summary').waitFor({ timeout: 30000 });
+      await page.getByTestId('send-pin').fill(PIN);
+      await page.route('**/transfer-quotes/*/confirm', (route) => route.abort('connectionfailed'));
+      await pressText(page, 'Confirm transfer');
+      await page
+        .getByText(/The outcome may be unknown\. Check status or retry this exact confirmation/)
+        .first()
+        .waitFor({ timeout: 30000 });
+      await page.unroute('**/transfer-quotes/*/confirm');
+      await page
+        .getByText(/A transfer needs recovery/)
+        .first()
+        .waitFor({ timeout: 15000 });
+      await shot(
+        page,
+        'transfer-pending-recovery',
+        '03 Transfer (pending recovery after interrupted confirm)',
+      );
+      try {
+        await pressText(page, 'Check transfer status', 15000);
+        await page.waitForTimeout(1800);
+        await shot(
+          page,
+          'transfer-pending-status',
+          '03 Transfer (pending recovery — status check)',
+        );
+      } catch (error) {
+        notes.push(`transfer-pending-status: ${String(error && error.message).slice(0, 160)}`);
+      }
+    } catch (error) {
+      notes.push(`transfer-pending-recovery: ${String(error && error.message).slice(0, 160)}`);
+      await page.unroute('**/transfer-quotes/*/confirm').catch(() => {});
+    }
+
     /* ── signed out: recovery + rotation ──────────────────────────── */
+    await goBackToHome(page);
+    await settings.first().click();
+    await page.getByText('Account type', { exact: true }).waitFor({ timeout: 30000 });
     const logout = page.getByText('Log Out of Session', { exact: true });
     await logout.waitFor({ timeout: 30000 });
     await logout.click();
@@ -714,8 +919,48 @@ async function main() {
     await page.getByText('Send recovery code', { exact: true }).waitFor({ timeout: 30000 });
     await shot(page, 'credential-recovery', '01 Recovery');
 
-    await inAppBack(page, 8000).catch(() => {});
-    await waitForVisiblePlaceholder(page, 'e.g. 08012345678');
+    // Continuations of the recovery flow: the code step (code NOT entered) and the
+    // choose-new-passcode step (empty fields). Exported evidence never contains a live
+    // verification code or a chosen credential.
+    try {
+      await fillByPlaceholder(page, 'e.g. 08012345678', PHONES.A);
+      const recoveryRequestedAt = Date.now();
+      await pressText(page, 'Send recovery code', 15000);
+      await waitForVisiblePlaceholder(page, '123456', 30000);
+      await shot(page, 'credential-recovery-verify', '01 Recovery (code step — code not entered)');
+      const recoveryCode = await latestOtp(PHONES.A, recoveryRequestedAt);
+      await fillByPlaceholder(page, '123456', recoveryCode);
+      await pressText(page, 'Verify code', 15000);
+      await waitForVisiblePlaceholder(page, 'Enter six digits', 20000);
+      await shot(
+        page,
+        'credential-recovery-set-password',
+        '01 Recovery (choose new passcode — empty)',
+      );
+    } catch (error) {
+      notes.push(`credential-recovery-steps: ${String(error && error.message).slice(0, 160)}`);
+    }
+    // Back out to the Login screen (its "Forgot your login passcode?" block is Login-only).
+    for (let i = 0; i < 5; i += 1) {
+      const loginRecovery = page.getByText('Forgot your login passcode?', { exact: true });
+      let onLogin = false;
+      const loginRecoveryCount = await loginRecovery.count().catch(() => 0);
+      for (let j = 0; j < loginRecoveryCount; j += 1) {
+        if (
+          await loginRecovery
+            .nth(j)
+            .isVisible()
+            .catch(() => false)
+        ) {
+          onLogin = true;
+          break;
+        }
+      }
+      if (onLogin) break;
+      await inAppBack(page, 6000).catch(() => {});
+      await page.waitForTimeout(300);
+    }
+    await waitForVisibleText(page, 'Forgot your login passcode?');
     await pressText(page, 'Forgot your transaction PIN?', 15000);
     await page.getByText('Reset your transaction PIN', { exact: true }).waitFor({ timeout: 30000 });
     await shot(page, 'credential-recovery-pin', '01 Recovery (transaction PIN purpose)');
@@ -780,7 +1025,7 @@ async function main() {
 
   fs.writeFileSync(
     path.join(OUT, 'manifest.json'),
-    JSON.stringify({ manifest, failures, confirmResponses }, null, 2),
+    JSON.stringify({ manifest, failures, notes, confirmResponses }, null, 2),
   );
   await browser.close();
   process.stdout.write(
