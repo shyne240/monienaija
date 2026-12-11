@@ -12,12 +12,20 @@ import { AgentFundingPanel, SelectedFundingInboxTarget } from './AgentFundingPan
 import { ApprovalEvaluationInbox } from '../../components/ApprovalEvaluationInbox';
 import { Arena4OperationsApi, describeHttpError } from '../../services/arena4-operations-api';
 import { ApprovalRecord, evaluateApproval, formatInstant } from '../../utils/approval-evaluation';
+import { type ApprovedEnrolmentHandoff } from './institution-enrolment-console';
+import { INSTITUTION_FUNCTIONS, hasAnyScope } from './institution-console-support';
 
 export const ApprovalsScreen: React.FC<{
   onApprovalGuardChange?: (guarded: boolean, busy: boolean) => void;
   /** Opens a posted funding journal in the existing Ledger workspace. */
   onOpenJournal?: (journalId: string) => void;
-}> = ({ onApprovalGuardChange, onOpenJournal }) => {
+  /**
+   * ARENA 18 follow-up — opens an approved customer-institution enrolment change in the workflow
+   * that applies it. The approval id travels with the hand-off, so the operator never copies or
+   * types it.
+   */
+  onOpenApprovedEnrolment?: (handoff: ApprovedEnrolmentHandoff) => void;
+}> = ({ onApprovalGuardChange, onOpenJournal, onOpenApprovedEnrolment }) => {
   const { principal, sessionId } = useAuthStore();
   const canApprove =
     principal?.roles.includes('FINANCE_CONTROLLER') === true &&
@@ -33,6 +41,14 @@ export const ApprovalsScreen: React.FC<{
     (principal?.scopes.includes('agent.fund') ?? false) &&
     (principal?.scopes.includes('agent.defund') ?? false) &&
     principal?.assuranceLevel === 'MFA';
+  /**
+   * Executing an approved enrolment change needs the approving function, not the generic checker
+   * scope: the enrolment workflow authorizes on `institution.enrolment.approve` alone. The
+   * destination enforces it again, so this only decides whether the hand-off is offered at all.
+   */
+  const canOpenApprovedEnrolment =
+    hasAnyScope(principal?.scopes, INSTITUTION_FUNCTIONS.enrolmentApprove) &&
+    !principal?.readOnlyPrincipal;
 
   const key = JSON.stringify([
     sessionId,
@@ -46,16 +62,19 @@ export const ApprovalsScreen: React.FC<{
     canApprove,
     canReviewFunding,
     canAccessGlobalFundingInbox,
+    canOpenApprovedEnrolment,
   ]);
   return (
     <ApprovalsWorkspace
       key={key}
       onApprovalGuardChange={onApprovalGuardChange}
       onOpenJournal={onOpenJournal}
+      onOpenApprovedEnrolment={onOpenApprovedEnrolment}
       principal={principal}
       canApprove={canApprove}
       canReviewFunding={canReviewFunding}
       canAccessGlobalFundingInbox={canAccessGlobalFundingInbox}
+      canOpenApprovedEnrolment={canOpenApprovedEnrolment}
     />
   );
 };
@@ -65,15 +84,19 @@ const ApprovalsWorkspace: React.FC<{
   canApprove: boolean;
   canReviewFunding: boolean;
   canAccessGlobalFundingInbox: boolean;
+  canOpenApprovedEnrolment: boolean;
   onApprovalGuardChange?: (guarded: boolean, busy: boolean) => void;
   onOpenJournal?: (journalId: string) => void;
+  onOpenApprovedEnrolment?: (handoff: ApprovedEnrolmentHandoff) => void;
 }> = ({
   principal,
   canApprove,
   canReviewFunding,
   canAccessGlobalFundingInbox,
+  canOpenApprovedEnrolment,
   onApprovalGuardChange,
   onOpenJournal,
+  onOpenApprovedEnrolment,
 }) => {
   const canWrite = !principal?.readOnlyPrincipal;
   const [unconfirmedIds, setUnconfirmedIds] = useState<Record<string, boolean>>({});
@@ -471,6 +494,7 @@ const ApprovalsWorkspace: React.FC<{
         selectedId={approvalId.trim()}
         canDecide={canApprove && canWrite && principal?.assuranceLevel === 'MFA'}
         refreshToken={inboxRefreshToken}
+        onOpenApprovedEnrolment={canOpenApprovedEnrolment ? onOpenApprovedEnrolment : undefined}
         onSelect={(record) => {
           setApprovalId(record.id);
           setComment('');
