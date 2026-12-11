@@ -558,6 +558,50 @@ test('ACTIVE status without the original-key outcome does not authorize a restor
   expect(await SecureStorage.getDurable(key)).not.toBeNull();
 });
 
+test('IN_PROGRESS status does not authorize another confirmation submission', async () => {
+  (ApiClient.post as jest.Mock)
+    .mockImplementationOnce(async () => quote)
+    .mockRejectedValueOnce(new Error('lost'));
+  (ApiClient.get as jest.Mock).mockImplementation(async (path: string) => {
+    if (path === '/customers/me/wallets')
+      return [{ id: 'source', currency: 'NGN', status: 'ACTIVE' }];
+    if (path === '/customers/me/beneficiaries') return { items: [] };
+    if (path.includes('transfer-recipient')) return recipient;
+    if (path.includes('transfer-quotes/'))
+      return {
+        ...quote,
+        status: 'ACTIVE',
+        sessionMatches: true,
+        receipt: null,
+        confirmationOutcome: { state: 'IN_PROGRESS' },
+      };
+    throw new Error('unexpected');
+  });
+  const screen = render(<QuotedSendMoneyScreen />);
+  await prepare(screen);
+  fireEvent.changeText(screen.getByTestId('send-pin'), '1234');
+  fireEvent.press(screen.getByText('Confirm transfer'));
+  await waitFor(() => expect(screen.getByTestId('pending-notice')).toBeTruthy());
+  const firstConfirmationCount = (ApiClient.post as jest.Mock).mock.calls.filter(
+    ([path]: [string]) => path.endsWith('/confirm'),
+  ).length;
+  expect(firstConfirmationCount).toBe(1);
+
+  fireEvent.press(screen.getByText('Check transfer status'));
+  await waitFor(() =>
+    expect(screen.getByTestId('send-error').props.children).toMatch(
+      /outcome could not be verified for this key/i,
+    ),
+  );
+  expect(screen.queryByTestId('send-pin')).toBeNull();
+  expect(screen.queryByText('Retry same confirmation')).toBeNull();
+  expect(
+    (ApiClient.post as jest.Mock).mock.calls.filter(([path]: [string]) =>
+      path.endsWith('/confirm'),
+    ),
+  ).toHaveLength(firstConfirmationCount);
+});
+
 test('storage write failure prevents posting confirmation', async () => {
   const screen = render(<QuotedSendMoneyScreen />);
   await prepare(screen);

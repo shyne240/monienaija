@@ -2157,19 +2157,85 @@ describe('A23 Customer App Backend Foundation (real PostgreSQL)', () => {
       amountMinor: '1200',
       totalDebitMinor: '1200',
     });
-    const path = `${customerPath}/${quote.body.quoteId as string}/confirm`;
+    const quoteId = quote.body.quoteId as string;
+    const statusPath = `${customerPath}/${quoteId}`;
+    const path = `${statusPath}/confirm`;
     const key = randomUUID();
+
+    // A persisted non-terminal result is surfaced as IN_PROGRESS for the exact owner/key/hash.
+    // Remove it after status reads so it does not affect the completed operation below.
+    const inProgressKey = `in-progress-${randomUUID()}`;
+    const inProgressScopedKey = `self-transfer:${createHash('sha256')
+      .update(`CUSTOMER:${sender.customerId}:${inProgressKey}`)
+      .digest('hex')}`;
+    const inProgressRequestHash = createHash('sha256')
+      .update(
+        JSON.stringify({
+          amountMinor: quote.body.amountMinor as string,
+          currency: quote.body.currency as string,
+          destinationWalletId: quote.body.destinationWalletId as string,
+          narration: null,
+          quoteId,
+          reference: null,
+          sourceWalletId: quote.body.sourceWalletId as string,
+        }),
+      )
+      .digest('hex');
+    const inProgressTransferId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO transfers
+        (id,source_wallet_id,destination_wallet_id,amount_minor,currency,status,idempotency_key,request_hash)
+       VALUES ($1,$2,$3,$4,$5,'PENDING',$6,$7)`,
+      [
+        inProgressTransferId,
+        quote.body.sourceWalletId,
+        quote.body.destinationWalletId,
+        quote.body.amountMinor,
+        quote.body.currency,
+        inProgressScopedKey,
+        inProgressRequestHash,
+      ],
+    );
+    await request(app.getHttpServer())
+      .get(statusPath)
+      .set('Authorization', `Bearer ${sender.token}`)
+      .set('Idempotency-Key', inProgressKey)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body).toMatchObject({
+          status: 'ACTIVE',
+          confirmationOutcome: { state: 'IN_PROGRESS' },
+        });
+      });
+    await request(app.getHttpServer())
+      .get(statusPath)
+      .set('Authorization', `Bearer ${receiver.token}`)
+      .set('Idempotency-Key', inProgressKey)
+      .expect(404);
+    await dataSource.query(`DELETE FROM transfers WHERE id=$1`, [inProgressTransferId]);
+
     const secondSession = await request(app.getHttpServer())
       .post('/api/v1/customers/sessions')
       .send({ customerId: sender.customerId, password: 'correct-password-a23' })
       .expect(200);
     await request(app.getHttpServer())
-      .get(`${customerPath}/${quote.body.quoteId as string}`)
+      .get(statusPath)
       .set('Authorization', `Bearer ${secondSession.body.accessToken as string}`)
+      .set('Idempotency-Key', key)
       .expect(200)
       .expect(({ body }) => {
-        expect(body).toMatchObject({ sessionMatches: false, status: 'ACTIVE', receipt: null });
+        expect(body).toMatchObject({
+          sessionMatches: false,
+          status: 'ACTIVE',
+          receipt: null,
+          confirmationOutcome: { state: 'NOT_FOUND' },
+        });
       });
+    await request(app.getHttpServer())
+      .get(statusPath)
+      .set('Authorization', `Bearer ${receiver.token}`)
+      .set('Idempotency-Key', key)
+      .expect(404);
     await request(app.getHttpServer())
       .post(path)
       .set('Authorization', `Bearer ${secondSession.body.accessToken as string}`)
@@ -2209,14 +2275,19 @@ describe('A23 Customer App Backend Foundation (real PostgreSQL)', () => {
       .expect(201);
     expect(replay.body.id).toBe(completed.body.id);
     await request(app.getHttpServer())
-      .get(`${customerPath}/${quote.body.quoteId as string}`)
+      .get(statusPath)
       .set('Authorization', `Bearer ${secondSession.body.accessToken as string}`)
+      .set('Idempotency-Key', key)
       .expect(200)
       .expect(({ body }) => {
         expect(body).toMatchObject({
           sessionMatches: false,
           status: 'USED',
           receipt: { id: completed.body.id },
+          confirmationOutcome: {
+            state: 'COMPLETED',
+            receipt: { id: completed.body.id, status: 'COMPLETED' },
+          },
         });
       });
     expect((await wallets.getWalletBalance(source.id)).balanceMinor).toBe('3800');

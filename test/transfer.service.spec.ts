@@ -506,6 +506,31 @@ describe('TransferService', () => {
       state: 'NOT_FOUND',
     });
     expect(
+      await fixture.service.getConfirmationOutcomeForQuote(
+        { ...quote, principalId: '00000000-0000-4000-8000-000000000104' },
+        key,
+      ),
+    ).toEqual({ state: 'NOT_FOUND' });
+
+    const transfer = fixture.transfers.records.get('00000000-0000-4000-8000-000000000103')!;
+    transfer.status = TransferStatus.COMPLETED;
+    transfer.paymentReference = 'MN-TRANSFER-3';
+    transfer.completedAt = new Date('2026-12-10T12:00:00.000Z');
+    expect(await fixture.service.getConfirmationOutcomeForQuote(quote, key)).toEqual({
+      state: 'COMPLETED',
+      receipt: {
+        id: transfer.id,
+        status: TransferStatus.COMPLETED,
+        paymentReference: 'MN-TRANSFER-3',
+        completedAt: transfer.completedAt,
+      },
+    });
+
+    transfer.status = TransferStatus.PENDING;
+    expect(await fixture.service.getConfirmationOutcomeForQuote(quote, key)).toEqual({
+      state: 'IN_PROGRESS',
+    });
+    expect(
       await fixture.service.getConfirmationOutcomeForQuote({ ...quote, amountMinor: '50001' }, key),
     ).toEqual({ state: 'KEY_CONFLICT' });
   });
