@@ -182,6 +182,29 @@ export function isDefinitiveRejection(item: TransferListItem): boolean {
 }
 
 /**
+ * Customer-facing copy for a recorded failure. Raw backend `failureMessage`/`failureCode`
+ * values can carry internal identifiers (ledger account UUIDs, journal references, machine
+ * codes) and are NEVER rendered to customers; the known insufficient-funds outcome is mapped
+ * to plain wording and everything else falls back to a safe generic sentence. Diagnostic
+ * detail stays in authorized diagnostics (server logs, the capture manifest), not the UI.
+ */
+export function customerFailureCopy(
+  failureCode: string | null | undefined,
+  failureMessage: string | null | undefined,
+  definitiveRejection: boolean,
+): string | null {
+  if (!failureMessage && !failureCode) return null;
+  if (failureCode === 'INSUFFICIENT_FUNDS') {
+    return definitiveRejection
+      ? 'The available balance was too low for this transfer. Nothing was debited.'
+      : 'The available balance was too low for this transfer.';
+  }
+  return definitiveRejection
+    ? 'This transfer did not go through. Nothing was debited. Keep this record for reference.'
+    : 'This transfer did not go through. Keep this record for reference.';
+}
+
+/**
  * Resolves the correct debit/credit sign for display. A transaction only
  * gets a "+"/incoming or "-"/outgoing sign once money has actually moved
  * for THIS customer; anything still pending, rejected, or expired renders

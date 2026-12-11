@@ -125,9 +125,9 @@ export const KycStatusScreen: React.FC = () => {
   const groups = requirementGroups(kyc);
   const evidenceNote =
     workflow?.candidateAssessment.status && workflow.candidateAssessment.status !== 'UNAVAILABLE'
-      ? 'Trusted evidence is available for a governed candidate assessment. The candidate status below does not itself change your tier or financial eligibility.'
+      ? 'Your verified identity evidence is available. The review status below does not itself change your tier or financial eligibility.'
       : (kyc?.evidenceAssessment.note ??
-        'MonieNaija cannot assess trusted identity evidence yet, so no requirement is marked satisfied or missing.');
+        'We cannot review trusted identity evidence yet, so no requirement is marked satisfied or missing.');
   const candidateStatus = workflow?.candidateAssessment.status;
 
   return (
@@ -181,13 +181,14 @@ export const KycStatusScreen: React.FC = () => {
           <Text style={styles.cardBody}>{statusLabelText}</Text>
           <Text style={styles.cardMeta}>
             {kyc?.policy.configured
-              ? `Requirement policy version ${kyc.policy.version ?? '—'} is in effect.`
+              ? 'Your tier follows the requirements MonieNaija currently applies to your account.'
               : 'We have not published upgrade requirements for your account yet.'}
           </Text>
           {kyc?.assessment ? (
             <View style={styles.assessmentBlock}>
               <Text style={styles.assessmentLine}>
-                Latest assessment · {KYC_LEVEL_LABELS[kyc.assessment.level] ?? kyc.assessment.level}
+                Latest identity review ·{' '}
+                {KYC_LEVEL_LABELS[kyc.assessment.level] ?? kyc.assessment.level}
               </Text>
               <Text style={styles.cardMeta}>
                 {statusLabel(kyc.assessment.status)}
@@ -235,12 +236,12 @@ export const KycStatusScreen: React.FC = () => {
             />
           ) : null}
           <View style={styles.evidenceBlock}>
-            <Text style={styles.evidenceTitle}>Evidence assessment</Text>
+            <Text style={styles.evidenceTitle}>Verification evidence</Text>
             <Text style={styles.cardMeta}>{evidenceNote}</Text>
             {candidateStatus && candidateStatus !== 'UNAVAILABLE' ? (
               <Text style={styles.reasonCode}>
-                Candidate status · {statusLabel(candidateStatus)} — not a tier or financial-access
-                decision.
+                Review status: {statusLabel(candidateStatus)} — this does not change your tier or
+                financial access.
               </Text>
             ) : null}
           </View>
@@ -254,7 +255,7 @@ export const KycStatusScreen: React.FC = () => {
               <Text style={styles.evidenceTitle}>
                 What{' '}
                 {kyc?.requirements ? KYC_LEVEL_LABELS[kyc.requirements.level] : 'the next tier'}{' '}
-                publishes as its requirements
+                requires
               </Text>
               {groups.map((group) => (
                 <View key={group.layer} style={styles.group}>
@@ -272,8 +273,8 @@ export const KycStatusScreen: React.FC = () => {
                 </View>
               ))}
               <Text style={styles.cardMeta}>
-                Requirement types are published by the approved policy. This list is a description
-                of the policy, not a statement about your verification.
+                These are the requirement types for this tier. This list is a description of the
+                tier, not a statement about your verification.
               </Text>
             </View>
           ) : null}
@@ -306,8 +307,8 @@ export const KycStatusScreen: React.FC = () => {
           <Text style={styles.cardTitle}>How tiers work here</Text>
           <Text style={styles.cardBody}>
             MonieNaija grants the highest tier whose requirements are all satisfied, using the
-            requirement policy in effect at the time. Tier decisions are made by the backend; this
-            app never computes or assumes a tier.
+            requirements in effect at the time of review. Tier decisions are made by MonieNaija;
+            this app never computes or assumes a tier.
           </Text>
           <Text style={styles.cardMeta}>
             {kyc ? `Evaluated ${formatDateTime(kyc.asOf)}` : 'No evaluation time available.'}

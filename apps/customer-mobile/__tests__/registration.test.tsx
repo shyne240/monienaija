@@ -67,15 +67,15 @@ test.each(['BVN', 'NIN'])(
     const v = render(<RegistrationScreen />);
     fireEvent.changeText(await v.findByPlaceholderText('e.g. 08012345678'), '08012345678');
     fireEvent.press(v.getByText('Send Verification Code'));
-    await waitFor(() => expect(v.getByText('Step 2 of 4: Phone verification')).toBeTruthy());
+    await waitFor(() => expect(v.getByText('Step 2 of 5: Phone verification')).toBeTruthy());
     fireEvent.changeText(v.getByPlaceholderText('123456'), '123456');
     fireEvent.press(v.getByText('Verify Code'));
-    await waitFor(() => expect(v.getByText('Step 3 of 4: Details')).toBeTruthy());
+    await waitFor(() => expect(v.getByText('Step 3 of 5: Details')).toBeTruthy());
     fireEvent.changeText(v.getByTestId('first-name'), 'Synthetic');
     fireEvent.changeText(v.getByTestId('last-name'), 'Person');
     fireEvent.changeText(v.getByTestId('date-of-birth'), '2000-01-01');
     fireEvent.press(v.getByText('Continue'));
-    await waitFor(() => expect(v.getByText('Step 4 of 4: Synthetic identity')).toBeTruthy());
+    await waitFor(() => expect(v.getByText('Step 4 of 5: Synthetic identity')).toBeTruthy());
     if (kind === 'NIN') fireEvent.press(v.getByText('Selected: BVN (tap to change)'));
     fireEvent.changeText(v.getByTestId('test-identifier'), '00000000000');
     fireEvent.press(v.getByText('Accept synthetic test consent'));
@@ -123,7 +123,7 @@ test('resumes a verified profile without retaining an identifier or OTP', async 
     return { status: 'VERIFIED', expiresAt: future };
   });
   const v = render(<RegistrationScreen />);
-  expect(await v.findByText('Step 4 of 4: Synthetic identity')).toBeTruthy();
+  expect(await v.findByText('Step 4 of 5: Synthetic identity')).toBeTruthy();
   expect(v.getByTestId('test-identifier').props.value).toBe('');
 });
 
@@ -676,4 +676,3 @@ test('lets an activated mobile-claimed customer sign back in with phone OTP + 6-
   expect(useAuthStore.getState().session?.audience).toBe('customer-api');
   useAuthStore.setState({ isAuthenticated: false, session: null, customerId: null });
 });
-

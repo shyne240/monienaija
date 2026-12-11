@@ -38,7 +38,12 @@ export const Input: React.FC<InputProps> = ({
     <View style={styles.container}>
       {label && <Text style={styles.label}>{label}</Text>}
       <View
-        style={[styles.inputContainer, isFocused && styles.focused, !!error && styles.errorInput]}
+        style={[
+          styles.inputContainer,
+          isFocused && styles.focused,
+          !!error && styles.errorInput,
+          !!props.multiline && styles.inputContainerMultiline,
+        ]}
       >
         <TextInput
           placeholderTextColor={theme.colors.neutral.gray}
@@ -77,6 +82,14 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.neutral.white,
     paddingHorizontal: theme.spacing.md,
     height: 50,
+  },
+  // A fixed-height centered container would clip and visually overlap the field's own
+  // label/placeholder when the input is multiline (the taller input spills upward).
+  inputContainerMultiline: {
+    height: 'auto',
+    minHeight: 50,
+    alignItems: 'flex-start',
+    paddingVertical: theme.spacing.sm,
   },
   input: {
     flex: 1,

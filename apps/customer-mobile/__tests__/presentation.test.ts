@@ -70,8 +70,8 @@ describe('presentation helpers (ARENA 4 banking surfaces)', () => {
 
   test('KYC pathway copy follows the backend status and never promises an upgrade', () => {
     const unavailable = kycPathwayCopy('EVIDENCE_UNAVAILABLE', 'LEVEL_2', 'Tier 1 · Verified');
-    expect(unavailable.title).toContain('not yet assessable');
-    expect(unavailable.body).toContain('cannot yet assess');
+    expect(unavailable.title).toContain('not available yet');
+    expect(unavailable.body).toContain('cannot open the next tier');
     expect(unavailable.actionLabel).toBe('See what the upgrade needs');
 
     const top = kycPathwayCopy('TOP_TIER', null, 'Tier 2 · Enhanced');
@@ -87,6 +87,6 @@ describe('presentation helpers (ARENA 4 banking surfaces)', () => {
 
     // Unknown/undefined pathway must fail closed rather than imply eligibility.
     const unknown = kycPathwayCopy(undefined, 'LEVEL_1', 'Tier 0 · Unverified');
-    expect(unknown.title).toBe('Tier requirements are not published yet');
+    expect(unknown.title).toBe('Next-tier requirements are not published yet');
   });
 });

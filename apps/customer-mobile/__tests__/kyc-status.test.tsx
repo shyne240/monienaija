@@ -103,21 +103,26 @@ const route = (kyc: unknown, limits: unknown) => {
 describe('KycStatusScreen (real backend policy projection)', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  test('shows the current tier, status, assessment and policy version', async () => {
+  test('shows the current tier, status and identity review without internal version labels', async () => {
     route(kycProjection(), limitsFixture);
-    const { getByText } = render(<KycStatusScreen />);
+    const { getByText, queryByText } = render(<KycStatusScreen />);
 
     await waitFor(() => expect(getByText('Tier 1 · Verified')).toBeTruthy());
     expect(getByText('Approved')).toBeTruthy();
-    expect(getByText('Requirement policy version 3 is in effect.')).toBeTruthy();
-    expect(getByText(/Latest assessment · Tier 1 · Verified/)).toBeTruthy();
+    expect(
+      getByText('Your tier follows the requirements MonieNaija currently applies to your account.'),
+    ).toBeTruthy();
+    expect(getByText(/Latest identity review · Tier 1 · Verified/)).toBeTruthy();
+    // ARENA 20 review: internal assessment/policy terminology never reaches customer screens.
+    expect(queryByText(/policy version/i)).toBeNull();
+    expect(queryByText(/Latest assessment/)).toBeNull();
   });
 
-  test('publishes the policy requirement shape without claiming any of it is missing', async () => {
+  test('shows the tier requirement shape without claiming any of it is missing', async () => {
     route(kycProjection(), limitsFixture);
     const { getByText, queryByText, getAllByText } = render(<KycStatusScreen />);
 
-    await waitFor(() => expect(getByText(/What Tier 2 · Enhanced publishes/)).toBeTruthy());
+    await waitFor(() => expect(getByText(/What Tier 2 · Enhanced requires/)).toBeTruthy());
 
     expect(
       getAllByText(/Bank Verification Number \(BVN\) or National Identification Number/).length,
@@ -144,12 +149,12 @@ describe('KycStatusScreen (real backend policy projection)', () => {
     );
   });
 
-  test('states that evidence assessment is unavailable instead of implying a pass or fail', async () => {
+  test('states that an upgrade review is unavailable instead of implying a pass or fail', async () => {
     route(kycProjection(), limitsFixture);
     const { getByText, getAllByText, queryByText } = render(<KycStatusScreen />);
 
-    await waitFor(() => expect(getByText('Evidence assessment')).toBeTruthy());
-    expect(getAllByText(/cannot yet assess verified identity evidence/).length).toBeGreaterThan(0);
+    await waitFor(() => expect(getByText('Verification evidence')).toBeTruthy());
+    expect(getAllByText(/cannot open the next tier/).length).toBeGreaterThan(0);
     // ARENA 20 correction: raw internal reason codes never reach customer screens.
     expect(queryByText('TRUSTED_EVIDENCE_UNAVAILABLE')).toBeNull();
   });

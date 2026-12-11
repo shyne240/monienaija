@@ -87,7 +87,7 @@ describe('TransactionDetailScreen — receipt backed by /customers/me/transactio
     expect(queryByText(/amount was not moved/)).toBeNull();
   });
 
-  test('explains a failure using the backend failure message', async () => {
+  test('maps a recorded failure to plain customer copy, never the raw backend text', async () => {
     (ApiClient.get as jest.Mock).mockResolvedValue(
       detail({
         status: 'FAILED',
@@ -96,11 +96,39 @@ describe('TransactionDetailScreen — receipt backed by /customers/me/transactio
         failureMessage: 'The source wallet did not have enough funds.',
       }),
     );
-    const { getByText } = render(<TransactionDetailScreen />);
+    const { getByText, queryByText } = render(<TransactionDetailScreen />);
 
     await waitFor(() => expect(getByText('Why it did not go through')).toBeTruthy());
-    expect(getByText('The source wallet did not have enough funds.')).toBeTruthy();
-    expect(getByText('INSUFFICIENT_FUNDS')).toBeTruthy();
+    expect(
+      getByText('The available balance was too low for this transfer. Nothing was debited.'),
+    ).toBeTruthy();
+    // Raw backend failure text and machine codes stay in authorized diagnostics only.
+    expect(queryByText('The source wallet did not have enough funds.')).toBeNull();
+    expect(queryByText('INSUFFICIENT_FUNDS')).toBeNull();
+  });
+
+  test('ARENA 20: raw backend identifiers (ledger UUIDs, machine codes) never reach customer-facing failure text', async () => {
+    (ApiClient.get as jest.Mock).mockResolvedValue(
+      detail({
+        status: 'FAILED',
+        completedAt: null,
+        failureCode: 'INSUFFICIENT_FUNDS',
+        failureMessage:
+          'Ledger account 2757a4b9-2054-47e4-b5b5-137a4d12fc25 does not have sufficient balance for this journal',
+      }),
+    );
+    const { getByText, queryAllByText } = render(<TransactionDetailScreen />);
+
+    await waitFor(() => expect(getByText('Why it did not go through')).toBeTruthy());
+    expect(
+      getByText('The available balance was too low for this transfer. Nothing was debited.'),
+    ).toBeTruthy();
+    // No part of the raw message, the ledger UUID, or the machine code is rendered anywhere.
+    expect(queryAllByText(/Ledger account/)).toHaveLength(0);
+    expect(
+      queryAllByText(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i),
+    ).toHaveLength(0);
+    expect(queryAllByText(/INSUFFICIENT_FUNDS/)).toHaveLength(0);
   });
 
   test('ARENA 20: a definitive rejection shows an attempted amount and "Nothing debited"', async () => {
@@ -119,7 +147,8 @@ describe('TransactionDetailScreen — receipt backed by /customers/me/transactio
     expect(getAllByText('₦1,250.00').length).toBeGreaterThan(0);
     expect(getByText('Nothing debited')).toBeTruthy();
     expect(getAllByText('₦0.00').length).toBeGreaterThan(0);
-    expect(getByText(/Nothing was debited/)).toBeTruthy();
+    // Both the status explanation and the mapped failure copy state that nothing was debited.
+    expect(getAllByText(/Nothing was debited/).length).toBeGreaterThan(0);
     expect(queryByText('Amount sent')).toBeNull();
     expect(queryByText('Settled transaction')).toBeNull();
   });

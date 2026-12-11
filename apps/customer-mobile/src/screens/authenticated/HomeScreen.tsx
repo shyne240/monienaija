@@ -497,10 +497,7 @@ export const HomeScreen: React.FC = () => {
             <Text style={styles.kycBody}>{kycError}</Text>
           ) : (
             <>
-              <Text style={styles.kycStatusLine}>
-                {kycStatus}
-                {kyc?.policy.configured ? ` · policy v${kyc.policy.version ?? '-'}` : ''}
-              </Text>
+              <Text style={styles.kycStatusLine}>{kycStatus}</Text>
               <Text style={styles.kycBody}>{pathway.title}</Text>
             </>
           )}

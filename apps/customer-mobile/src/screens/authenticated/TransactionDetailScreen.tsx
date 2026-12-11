@@ -18,6 +18,7 @@ import {
   transactionTypeLabel,
 } from '../../services/presentation';
 import { RootStackParamList } from '../../navigation/types';
+import { customerFailureCopy } from '../../services/transfer-view';
 
 type ScreenRoute = RouteProp<RootStackParamList, 'TransactionDetail'>;
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'TransactionDetail'>;
@@ -113,6 +114,13 @@ export const TransactionDetailScreen: React.FC = () => {
     (type === 'WALLET_TRANSFER' &&
       (normalizedStatus === 'FAILED' || normalizedStatus === 'CANCELLED')) ||
     (type === 'FUNDING' && normalizedStatus === 'REJECTED');
+  // Raw backend failure text can carry internal identifiers (ledger account UUIDs, machine
+  // codes); only the mapped customer-facing sentence is ever rendered here.
+  const failureCopy = customerFailureCopy(
+    detail?.failureCode,
+    detail?.failureMessage,
+    definitiveRejection,
+  );
 
   const recipientName = detail?.counterparty?.displayName ?? null;
   const fullTitle =
@@ -243,13 +251,10 @@ export const TransactionDetailScreen: React.FC = () => {
           </View>
         )}
 
-        {!!detail?.failureMessage && (
+        {!!failureCopy && (
           <View style={styles.failureCard}>
             <Text style={styles.failureTitle}>Why it did not go through</Text>
-            <Text style={styles.failureBody}>{detail.failureMessage}</Text>
-            {detail.failureCode ? (
-              <Text style={styles.reasonCode}>{detail.failureCode}</Text>
-            ) : null}
+            <Text style={styles.failureBody}>{failureCopy}</Text>
           </View>
         )}
 
@@ -459,7 +464,7 @@ const styles = StyleSheet.create({
     color: theme.colors.neutral.charcoal,
     lineHeight: 20,
   },
-  reasonCode: { fontSize: 10, letterSpacing: 0.6, color: theme.colors.neutral.slate },
+
   errorCard: {
     backgroundColor: theme.colors.surface.white,
     borderRadius: 14,

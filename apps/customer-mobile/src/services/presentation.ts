@@ -208,16 +208,16 @@ export function kycPathwayCopy(
     case 'EVIDENCE_UNAVAILABLE':
       return {
         title: target
-          ? `Your ${target} upgrade is not yet assessable`
-          : 'Upgrade not yet assessable',
-        body: 'MonieNaija cannot yet assess verified identity evidence for upgrades. Your current tier and limits remain exactly as shown.',
+          ? `Your ${target} upgrade is not available yet`
+          : 'An upgrade is not available yet',
+        body: 'We cannot open the next tier for your account right now. Your current tier and limits stay exactly as shown — we will let you know when the upgrade becomes available.',
         actionLabel: 'See what the upgrade needs',
       };
     case 'POLICY_NOT_CONFIGURED':
     default:
       return {
-        title: 'Tier requirements are not published yet',
-        body: 'MonieNaija has not published the requirement set for the next tier, so no upgrade can be promised. Your current tier and limits are unaffected.',
+        title: 'Next-tier requirements are not published yet',
+        body: 'MonieNaija has not published the requirements for the next tier, so no upgrade can be shown. Your current tier and limits are unaffected.',
         actionLabel: null,
       };
   }

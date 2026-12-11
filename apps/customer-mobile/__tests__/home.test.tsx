@@ -240,12 +240,12 @@ describe('HomeScreen banking dashboard', () => {
 
   test('shows the real tier and an honest upgrade pathway, never a fabricated rejection', async () => {
     routeGet({ dashboard: dashboardFixture(), kyc: kycFixture() });
-    const { getByText, queryByText } = render(<HomeScreen />);
+    const { getByText, getAllByText, queryByText } = render(<HomeScreen />);
 
     await waitFor(() => expect(getByText('Tier 1 · Verified')).toBeTruthy());
 
-    expect(getByText('Approved · policy v1')).toBeTruthy();
-    expect(getByText('Your Tier 2 · Enhanced upgrade is not yet assessable')).toBeTruthy();
+    expect(getAllByText('Approved').length).toBeGreaterThan(0);
+    expect(getByText('Your Tier 2 · Enhanced upgrade is not available yet')).toBeTruthy();
     expect(queryByText(/unmet|failed requirement/i)).toBeNull();
   });
 

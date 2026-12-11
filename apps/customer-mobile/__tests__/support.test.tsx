@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { SupportScreen } from '../src/screens/authenticated/SupportScreen';
 import { SupportTicketDetailScreen } from '../src/screens/authenticated/SupportTicketDetailScreen';
@@ -264,6 +265,83 @@ describe('SupportTicketDetailScreen — detail, reply, idempotency, lifecycle', 
 
     const { findByText } = render(<SupportTicketDetailScreen />);
     expect(await findByText('Ticket not found.')).toBeTruthy();
+  });
+
+  test('ARENA 20: the status badge stays on one line and the reply field cannot overlap its label', async () => {
+    (ApiClient.get as jest.Mock).mockImplementation((endpoint: string) => {
+      if (endpoint.endsWith('/messages')) return Promise.resolve([]);
+      return Promise.resolve(mockTicket({ reference: 'SUP-31e72dd8-b187-4ea8-b082-0654223e9d97' }));
+    });
+
+    const { findByText, getByText, getByPlaceholderText } = render(<SupportTicketDetailScreen />);
+
+    // The OPEN badge never wraps, even when the reference beside it is long.
+    const badge = await findByText('OPEN');
+    expect(badge.props.numberOfLines).toBe(1);
+    expect(StyleSheet.flatten(badge.props.style).flexShrink).toBe(0);
+
+    // "Reply" and its placeholder each occupy their own row: the multiline input sits in an
+    // auto-height, top-aligned container so the placeholder can never render over the label.
+    expect(getByText('Reply')).toBeTruthy();
+    const input = getByPlaceholderText('Type your message...');
+    // Walk up to the first ancestor that positions its children (the input container).
+    let node: typeof input | null = input;
+    let container: Record<string, unknown> = {};
+    while (node) {
+      const flattened = StyleSheet.flatten(node.props?.style ?? {});
+      if (flattened && flattened.alignItems !== undefined) {
+        container = flattened;
+        break;
+      }
+      node = node.parent;
+    }
+    expect(container.alignItems).toBe('flex-start');
+    expect(container.height).toBe('auto');
+  });
+
+  test('ARENA 20: reply states — empty, typed, and a saved follow-up after reopening', async () => {
+    let messages: unknown[] = [];
+    (ApiClient.get as jest.Mock).mockImplementation((endpoint: string) => {
+      if (endpoint.endsWith('/messages')) return Promise.resolve(messages);
+      return Promise.resolve(mockTicket());
+    });
+    (ApiClient.post as jest.Mock).mockResolvedValue({ id: 'msg-saved' });
+
+    // Empty state: the placeholder is present and the thread says there is nothing yet.
+    const first = render(<SupportTicketDetailScreen />);
+    expect(await first.findByPlaceholderText('Type your message...')).toBeTruthy();
+    expect(await first.findByText(/No messages yet/)).toBeTruthy();
+
+    // Typed state: the draft lives in the input.
+    await act(async () => {
+      fireEvent.changeText(
+        first.getByPlaceholderText('Type your message...'),
+        'Following up on my receipt.',
+      );
+    });
+    expect(first.getByPlaceholderText('Type your message...').props.value).toBe(
+      'Following up on my receipt.',
+    );
+
+    // Saved state: send succeeds, the input clears, and reopening shows the saved follow-up.
+    await act(async () => {
+      fireEvent.press(await first.findByTestId('support-reply-button'));
+    });
+    await waitFor(() => expect(ApiClient.post).toHaveBeenCalledTimes(1));
+    expect(first.getByPlaceholderText('Type your message...').props.value).toBe('');
+    first.unmount();
+
+    messages = [
+      {
+        id: 'msg-saved',
+        authorType: 'CUSTOMER',
+        body: 'Following up on my receipt.',
+        createdAt: new Date().toISOString(),
+      },
+    ];
+    const second = render(<SupportTicketDetailScreen />);
+    expect(await second.findByTestId('support-message-msg-saved')).toBeTruthy();
+    expect(await second.findByText('Following up on my receipt.')).toBeTruthy();
   });
 });
 

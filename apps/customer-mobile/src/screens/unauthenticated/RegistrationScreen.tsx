@@ -151,8 +151,12 @@ async function resolveWithFallback(options: {
   }
 }
 
-/** Board 01 — the three customer-visible stages of Create account. */
-const REGISTRATION_STEPS = ['Phone', 'Verify', 'Set password'];
+/**
+ * Board 01 — the customer-visible stages of Create account, matching the actual flow:
+ * phone → OTP verification → details → identity → set password. The indicator must always
+ * agree with the real number of steps (5).
+ */
+const REGISTRATION_STEPS = ['Phone', 'Verify', 'Details', 'Identity', 'Set password'];
 
 const RegistrationStepper: React.FC<{ active: number }> = ({ active }) => (
   <View style={styles.stepper} accessibilityRole="progressbar">
@@ -827,7 +831,7 @@ export const RegistrationScreen: React.FC = () => {
       )}
       {step === 'OTP' && (
         <View>
-          <Text>Step 2 of 4: Phone verification</Text>
+          <Text>Step 2 of 5: Phone verification</Text>
           <Text style={styles.message}>
             Enter the six-digit code. Codes expire after five minutes; the session expires after 15
             minutes.
@@ -852,7 +856,7 @@ export const RegistrationScreen: React.FC = () => {
       )}
       {step === 'PROFILE' && (
         <View>
-          <Text>Step 3 of 4: Details</Text>
+          <Text>Step 3 of 5: Details</Text>
           <Input
             testID="first-name"
             label="First name"
@@ -880,7 +884,7 @@ export const RegistrationScreen: React.FC = () => {
       )}
       {step === 'IDENTITY' && (
         <View>
-          <Text>Step 4 of 4: Synthetic identity</Text>
+          <Text>Step 4 of 5: Synthetic identity</Text>
           <Text style={styles.message}>
             For a match use Synthetic Person, born 2000-01-01 and a test identifier from 00000000000
             to 00000000009. Each test identifier can be claimed only once per type.
@@ -914,6 +918,7 @@ export const RegistrationScreen: React.FC = () => {
       )}
       {step === 'CREDENTIALS' && (
         <View>
+          <Text>Step 5 of 5: Set password</Text>
           <Text style={styles.message}>
             {claimFlow
               ? 'Account matched. Choose a six-digit passcode and a separate transaction PIN.'

@@ -181,7 +181,11 @@ export const SupportTicketDetailScreen: React.FC = () => {
               <Card variant="flat" style={styles.headerCard} testID="support-detail-header-card">
                 <View style={styles.topRow}>
                   <Text style={styles.reference}>{ticket.reference}</Text>
-                  <Text style={[styles.statusBadge, statusStyle(ticket.status)]}>
+                  <Text
+                    style={[styles.statusBadge, statusStyle(ticket.status)]}
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                  >
                     {ticket.status}
                   </Text>
                 </View>
@@ -329,11 +333,15 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.xs,
   },
   reference: {
+    flex: 1,
+    flexShrink: 1,
+    marginRight: theme.spacing.sm,
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.bold,
     color: theme.colors.board.ink,
   },
   statusBadge: {
+    flexShrink: 0,
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.bold,
     borderRadius: 999,
