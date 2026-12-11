@@ -13,6 +13,8 @@ import { Input } from '../../../components/Input';
 import {
   agentCashToCash,
   describeCashToCashError,
+  isFundingPolicyUnavailable,
+  markCashToCashFundingUnavailable,
   recoverCashToCashFunding,
   handoffCashToCashOperation,
   setPendingTransferCode,
@@ -90,10 +92,14 @@ export const CashToCashConfirmScreen: React.FC = () => {
         routes: [{ name: 'CashToCashSuccess', params: { result: safeParams, amountMinor } }],
       });
     },
-    onError: async () => {
+    onError: async (error) => {
       // A response alone cannot establish that a previous ambiguous attempt did not commit.
       // Keep the key until authoritative recovery or reconciliation can resolve it.
       setPin('');
+      // If the server has established that funding authorization is unavailable, record it so the
+      // entry screen stops offering "Continue to Amount" — a progression the server has already
+      // refused. This is a presentation flag only; the refusal itself is unchanged.
+      if (isFundingPolicyUnavailable(error)) markCashToCashFundingUnavailable();
     },
   });
 

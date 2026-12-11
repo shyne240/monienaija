@@ -538,6 +538,49 @@ export function clearPendingTransferCode(): void {
   pendingDisplayOnceTransferCode = null;
 }
 
+/**
+ * True when the server has established that Cash→Cash sending cannot be authorized because the
+ * Agent's institution has no approved funding policy (fail-closed authority, HTTP 503).
+ *
+ * Screens use this to stop offering a progression the server has already refused. It only reads
+ * the response the server sent — it never infers availability or overrides a policy decision.
+ */
+export function isFundingPolicyUnavailable(error: unknown): boolean {
+  if (!(error instanceof Error) || error.name !== 'ApiError') return false;
+  const typed = error as Error & { status?: number; code?: string };
+  if (typed.status !== 503) return false;
+  return (
+    typed.code === 'NO_APPROVED_FUNDING_POLICY' ||
+    /NO_APPROVED_FUNDING_POLICY|no approved funding policy/i.test(error.message)
+  );
+}
+
+/**
+ * Session-scoped memory that the server has refused Cash→Cash funding authorization for this
+ * Agent (503 NO_APPROVED_FUNDING_POLICY).
+ *
+ * There is no availability/preflight endpoint, so the only authoritative signal is the refusal
+ * itself, observed at the Confirm step. Keeping it in module memory lets the entry screen drop a
+ * progression that would be refused again, for the rest of this app session. It is deliberately
+ * NOT persisted: availability can be restored by the institution at any time, so a fresh launch
+ * must re-ask rather than remember a stale refusal. It never grants or denies anything — the
+ * server remains the only authority.
+ */
+let cashToCashFundingUnavailable = false;
+
+export function markCashToCashFundingUnavailable(): void {
+  cashToCashFundingUnavailable = true;
+}
+
+export function isCashToCashFundingUnavailable(): boolean {
+  return cashToCashFundingUnavailable;
+}
+
+/** Test-only: forget an observed refusal. */
+export function resetCashToCashFundingUnavailable(): void {
+  cashToCashFundingUnavailable = false;
+}
+
 export function describeCashToCashError(error: unknown): string {
   if (error instanceof Error && error.name === 'ApiError') {
     const status = (error as Error & { status?: number; code?: string }).status;

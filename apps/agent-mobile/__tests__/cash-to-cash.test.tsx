@@ -44,6 +44,14 @@ jest.mock('../src/services/agent-api', () => ({
     .consumePendingTransferCode,
   clearPendingTransferCode: jest.requireActual('../src/services/agent-api')
     .clearPendingTransferCode,
+  isFundingPolicyUnavailable: jest.requireActual('../src/services/agent-api')
+    .isFundingPolicyUnavailable,
+  isCashToCashFundingUnavailable: jest.requireActual('../src/services/agent-api')
+    .isCashToCashFundingUnavailable,
+  markCashToCashFundingUnavailable: jest.requireActual('../src/services/agent-api')
+    .markCashToCashFundingUnavailable,
+  resetCashToCashFundingUnavailable: jest.requireActual('../src/services/agent-api')
+    .resetCashToCashFundingUnavailable,
 }));
 
 const mockApi = jest.requireMock('../src/services/agent-api') as {
@@ -91,6 +99,17 @@ const cashToCashResult: AgentCashToCashResult = {
   transferCode: 'TRANSFER_CODE_778899',
 };
 
+/** Flattens every string inside a rendered node, so copy can be asserted as the user reads it. */
+function collectText(node: unknown): string {
+  if (node == null) return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(collectText).join(' ');
+  if (typeof node === 'object' && 'props' in (node as Record<string, unknown>)) {
+    return collectText((node as { props: { children?: unknown } }).props.children);
+  }
+  return '';
+}
+
 function wrap(ui: React.ReactElement) {
   const client = new QueryClient({
     defaultOptions: {
@@ -116,6 +135,76 @@ describe('Cash→Cash — Phone Canonicalization Helper', () => {
     expect(canonicalizePhoneNumber('123')).toBeNull();
     expect(canonicalizePhoneNumber('05012345678')).toBeNull();
     expect(canonicalizePhoneNumber('abcdefghij')).toBeNull();
+  });
+});
+
+describe('Cash→Cash — availability state (A01 review)', () => {
+  const actual = jest.requireActual('../src/services/agent-api');
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    actual.resetCashToCashFundingUnavailable();
+  });
+
+  afterEach(() => {
+    actual.resetCashToCashFundingUnavailable();
+  });
+
+  test('shows a concise unavailable state with a next action — no ledger/policy essay', () => {
+    const { getByTestId } = wrap(<CashToCashRecipientScreen />);
+    const notice = getByTestId('c2c-availability-notice');
+
+    // Concise: a title, the situation, and the next action. Nothing about journals, ledgers,
+    // reservation, settlement mechanics or "this ledger settlement".
+    const rendered = collectText(notice);
+    expect(rendered).toContain('Cash→Cash is unavailable');
+    expect(rendered).toContain('Do not take cash from a customer');
+    expect(rendered).toMatch(/Ask your institution/);
+    expect(rendered).not.toMatch(/ledger|journal|reserv|settlement|debit/i);
+    // The old wording is gone entirely.
+    expect(rendered).not.toMatch(/unavailable for your institution because no approved funding policy is in place/);
+  });
+
+  test('a fresh entry screen still offers the progression — the server has not refused anything yet', () => {
+    const { getByTestId } = wrap(<CashToCashRecipientScreen />);
+    // There is no availability endpoint, so on a first visit the app cannot know. It must not
+    // invent a refusal, and the screen must not claim the state is impossible.
+    expect(getByTestId('beneficiary-continue')).toBeTruthy();
+  });
+
+  test('after the server refuses funding authorization, the progression is withdrawn', () => {
+    actual.markCashToCashFundingUnavailable();
+    const { queryByTestId, getByTestId } = wrap(<CashToCashRecipientScreen />);
+    expect(queryByTestId('beneficiary-continue')).toBeNull();
+    expect(getByTestId('c2c-unavailable-progression-note')).toBeTruthy();
+  });
+
+  test('the observed-refusal flag is session-only and resets', () => {
+    actual.markCashToCashFundingUnavailable();
+    expect(actual.isCashToCashFundingUnavailable()).toBe(true);
+    actual.resetCashToCashFundingUnavailable();
+    expect(actual.isCashToCashFundingUnavailable()).toBe(false);
+  });
+
+  test('isFundingPolicyUnavailable reads only the server 503 response', () => {
+    const make = (status: number, code?: string, message = 'Not Found') => {
+      const err = new Error(message) as Error & { status?: number; code?: string };
+      err.name = 'ApiError';
+      err.status = status;
+      err.code = code;
+      return err;
+    };
+    expect(actual.isFundingPolicyUnavailable(make(503, 'NO_APPROVED_FUNDING_POLICY'))).toBe(true);
+    expect(
+      actual.isFundingPolicyUnavailable(
+        make(503, undefined, 'NO_APPROVED_FUNDING_POLICY: no approved funding policy'),
+      ),
+    ).toBe(true);
+    // Anything that is not that specific refusal is NOT an availability judgement.
+    expect(actual.isFundingPolicyUnavailable(make(500))).toBe(false);
+    expect(actual.isFundingPolicyUnavailable(make(409, 'C2C_LOCATOR_UNAVAILABLE'))).toBe(false);
+    expect(actual.isFundingPolicyUnavailable(new Error('boom'))).toBe(false);
+    expect(actual.isFundingPolicyUnavailable(null)).toBe(false);
   });
 });
 

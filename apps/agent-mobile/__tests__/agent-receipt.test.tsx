@@ -260,13 +260,69 @@ describe('Shared Agent receipt renderer', () => {
     const everything = JSON.stringify(receipt);
     expect(everything).not.toMatch(UUID);
     // The readable parts are preserved, and the human labels replace the ids.
-    expect(narrationLine!.value).toBe('Wallet→Cash 150000 NGN from Customer wallet to this Agent');
+    // The narration's own "150000 NGN" fragment is gone: 150000 is a MINOR-unit amount, so
+    // labelling it "NGN" would claim ₦150,000 for a ₦1,500.00 transfer. Only the human labels
+    // from the id rewrite remain.
+    expect(narrationLine!.value).toBe('Wallet→Cash from Customer wallet to this Agent');
+    // And the narration cannot contradict the authoritative amount line.
+    expect(narrationLine!.value).not.toMatch(/150000|NGN/);
+    expect(receipt.lines.find((l) => l.label === 'Amount')?.value).toBe('+₦1,500.00 NGN');
     // The resolvable business reference is still shown verbatim.
     expect(receipt.lines.find((l) => l.label === 'Reference')?.value).toBe(
       'CASH_OUT-w2c-mxi6ze6w-46810171',
     );
     expect(receipt.shareText).not.toMatch(UUID);
     expect(receipt.shareText).toContain('CASH_OUT-w2c-mxi6ze6w-46810171');
+  });
+
+  test('C3a3: narration money is dropped so it can never contradict the authoritative amount', () => {
+    // Regression for the R23 capture, where the receipt showed Amount ₦1,500.00 next to
+    // "Narration: Wallet→Cash 150000 NGN …" — a 100x overstatement caused by the backend
+    // interpolating minor units while labelling them with the currency code.
+    const item: AgentHistoryItem = {
+      id: 'id-narration-money',
+      type: 'CASH_OUT',
+      status: 'COMPLETED',
+      amountMinor: '150000',
+      currency: 'NGN',
+      direction: 'CREDIT',
+      createdAt: '2026-12-10T23:32:51.000Z',
+      completedAt: '2026-12-10T23:32:51.000Z',
+      reference: 'CASH_OUT-w2c-mxi6ze6w-46810171',
+      narration: 'Wallet→Cash 150000 NGN',
+      feeMinor: '0',
+      counterparty: { type: 'CUSTOMER' },
+      commission: null,
+      failureCode: null,
+      failureMessage: null,
+    };
+
+    const receipt = receiptFromHistoryItem(item);
+    const narration = receipt.lines.find((l) => l.label === 'Narration');
+
+    // The authoritative line keeps the correct minor→major conversion.
+    expect(receipt.lines.find((l) => l.label === 'Amount')?.value).toBe('+₦1,500.00 NGN');
+    // The narration carries no money at all — no bare minor-unit integer, no currency claim.
+    expect(narration?.value).toBe('Wallet→Cash');
+    expect(narration?.value).not.toMatch(/150000|NGN|\u20a6/);
+    // Shared receipt text is held to the same rule, and still carries the reference.
+    expect(receipt.shareText).toContain('Amount: +₦1,500.00 NGN');
+    expect(receipt.shareText).toContain('Reference: CASH_OUT-w2c-mxi6ze6w-46810171');
+    expect(receipt.shareText).not.toMatch(/150000 NGN|Narration: Wallet→Cash 150000/);
+  });
+
+  test('C3a4: sanitizeNarration handles formatted/decimal minor amounts without eating other numbers', () => {
+    // Formatted and decimal amount fragments are removed together with their currency code.
+    expect(sanitizeNarration('Wallet→Cash 150,000 NGN from Customer wallet')).toBe(
+      'Wallet→Cash from Customer wallet',
+    );
+    expect(sanitizeNarration('Cash→Cash 500.00 NGN to beneficiary')).toBe(
+      'Cash→Cash to beneficiary',
+    );
+    expect(sanitizeNarration('Wallet→Cash 150000 USD')).toBe('Wallet→Cash');
+    // A phone number is not money, and a currency code with no amount is left alone.
+    expect(sanitizeNarration('Cash→Cash for 08030000099')).toBe('Cash→Cash for 08030000099');
+    expect(sanitizeNarration('Cash-to-Cash wallet claim')).toBe('Cash-to-Cash wallet claim');
   });
 
   test('C3a2: sanitizeNarration removes a bare UUID and leaves clean text untouched', () => {

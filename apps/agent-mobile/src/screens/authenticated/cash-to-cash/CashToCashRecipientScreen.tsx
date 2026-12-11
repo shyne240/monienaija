@@ -12,6 +12,8 @@ import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import {
   describeApiError,
+  isCashToCashFundingUnavailable,
+  isFundingPolicyUnavailable,
   resolveAgentRecipient,
   type ResolvedRecipientView,
 } from '../../../services/agent-api';
@@ -108,6 +110,20 @@ export const CashToCashRecipientScreen: React.FC = () => {
 
   const isAgent = resolvedView?.ownerType === 'AGENT';
 
+  /**
+   * Whether the Agent App has established, from the server, that sending is unavailable.
+   *
+   * Cash→Cash funding authorization is fail-closed while the Agent's institution has no approved
+   * funding policy, and the ONLY place the server states this is the authorization call itself
+   * (`503 NO_APPROVED_FUNDING_POLICY`) — there is no availability/preflight endpoint, so nothing
+   * can be known here on a first visit. What we must never do is keep showing a usable-looking
+   * "Continue to Amount" after the server has already told us the operation cannot be authorized.
+   * So once a 503 has been observed (on this screen or carried back from the Confirm step), the
+   * progression is withdrawn and only the unavailable state remains.
+   */
+  const sendingUnavailable =
+    isCashToCashFundingUnavailable() || isFundingPolicyUnavailable(resolveMutation.error);
+
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -116,27 +132,37 @@ export const CashToCashRecipientScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.title}>Send cash to beneficiary</Text>
         {/*
-          Availability copy (audit finding). Cash→Cash funding authorization is fail-closed in the
-          product until an approved funding policy is provisioned for the Agent's institution, so
-          the transfer cannot be authorized on the normal path. The screen must therefore NOT
-          instruct the Agent to collect the sender's cash up front: doing so hands over physical
-          cash for an operation the platform will refuse. The copy now states the sequence that is
-          actually true — nothing is collected until authorization succeeds — and names the
-          blocker instead of implying a retry will fix it. This is user-facing wording only; no
-          policy check, limit or authorization guard is bypassed or relaxed.
+          Availability copy (audit finding, revised per review).
+
+          Cash→Cash funding authorization is fail-closed in the product until an approved funding
+          policy is provisioned for the Agent's institution, so a transfer cannot be authorized on
+          the normal path. The screen must therefore NOT instruct the Agent to collect the sender's
+          cash, and must not teach the ledger mechanics — the Agent needs to know two things only:
+          it is unavailable right now, and what to do instead.
+
+          The previous version ran to three sentences of settlement/policy explanation in the main
+          flow; that belongs in support material, not above the first field. This keeps a single
+          concise unavailable state with one clear next action.
+
+          User-facing wording only: no policy check, limit or authorization guard is bypassed,
+          relaxed, or reordered. Cash-collection and handover rules are unchanged.
         */}
-        <Text style={styles.helper} testID="c2c-settlement-method-notice">
-          Enter the sending customer&apos;s phone number and the recipient&apos;s phone number. Nothing
-          is collected from the customer yet: the transfer is authorized first, and only then does
-          the platform debit your Agent float and reserve the principal. At claim, settlement can
-          credit the beneficiary Customer wallet or the claiming Agent&apos;s NGN float for cash
-          payout. Physical cash handover is separate from this ledger settlement.
-        </Text>
-        <Text style={styles.availabilityNotice} testID="c2c-availability-notice">
-          Cash→Cash is currently unavailable for your institution because no approved funding policy
-          is in place. Do not take cash from a customer until an authorization succeeds. If you need
-          Cash→Cash for your outlet, ask your institution to have the funding policy approved.
-        </Text>
+        {/*
+          Shown whenever this screen is reachable, because Cash→Cash funding authorization is
+          fail-closed in the product: there is no approved funding-policy source, so the operation
+          cannot be authorized. The Agent is told the state and the next action, not the mechanics.
+        */}
+        <View style={styles.unavailableBanner} testID="c2c-availability-notice">
+          <Text style={styles.unavailableTitle}>Cash→Cash is unavailable</Text>
+          <Text style={styles.unavailableBody}>
+            Your institution has no approved Cash→Cash funding policy yet, so transfers cannot be
+            authorized. Do not take cash from a customer.
+          </Text>
+          <Text style={styles.unavailableAction}>
+            Ask your institution to approve the policy, then try again. Use Cash→Wallet or
+            Wallet→Cash for customers today.
+          </Text>
+        </View>
 
         <Card style={styles.card}>
           <Input
@@ -232,12 +258,18 @@ export const CashToCashRecipientScreen: React.FC = () => {
           </Card>
         )}
 
-        {!isAgent && (
+        {!isAgent && !sendingUnavailable && (
           <Button
             label="Continue to Amount"
             onPress={handleContinue}
             testID="beneficiary-continue"
           />
+        )}
+        {!isAgent && sendingUnavailable && (
+          <Text style={styles.unavailableFootnote} testID="c2c-unavailable-progression-note">
+            Sending is paused until your institution approves the policy, so there is no next step
+            to take here.
+          </Text>
         )}
       </ScrollView>
     </KeyboardAvoidingView>
@@ -270,18 +302,39 @@ const styles = StyleSheet.create({
   fieldNotice: {
     marginBottom: theme.spacing.sm,
   },
-  /** Availability notice: informational, not an error — the Agent has done nothing wrong. */
-  availabilityNotice: {
-    marginTop: theme.spacing.sm,
-    paddingVertical: theme.spacing.sm,
+  /**
+   * Unavailable state. Informational, not an error — the Agent has done nothing wrong — so it uses
+   * the approved amber notice wash rather than the red error treatment, and states the situation
+   * plus the next action instead of explaining the ledger.
+   */
+  unavailableBanner: {
+    marginTop: theme.spacing.xs,
+    paddingVertical: theme.spacing.md,
     paddingHorizontal: theme.spacing.md,
     borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: brand.border.base,
-    backgroundColor: brand.surface.page,
+    backgroundColor: brand.alert.amberWash,
+    gap: theme.spacing.xs,
+  },
+  unavailableTitle: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.alert.amberInk,
+  },
+  unavailableBody: {
     fontSize: theme.typography.sizes.sm,
     color: brand.ink.body,
     lineHeight: 20,
+  },
+  unavailableAction: {
+    fontSize: theme.typography.sizes.sm,
+    color: brand.ink.muted,
+    lineHeight: 20,
+  },
+  unavailableFootnote: {
+    fontSize: theme.typography.sizes.sm,
+    color: brand.ink.muted,
+    lineHeight: 20,
+    textAlign: 'center',
   },
   card: {},
   buttonRow: {
