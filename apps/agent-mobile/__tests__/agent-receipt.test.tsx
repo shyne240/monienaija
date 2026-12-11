@@ -9,6 +9,7 @@ import {
   receiptFromCashToCashResult,
   receiptFromCashToCashClaimResult,
   receiptFromHistoryItem,
+  sanitizeNarration,
 } from '../src/components/AgentReceipt';
 import type {
   AgentCashInResult,
@@ -16,6 +17,8 @@ import type {
   AgentCashToCashResult,
   AgentHistoryItem,
 } from '../src/services/agent-api';
+
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 const completedResult: AgentCashInResult = {
   status: 'COMPLETED',
@@ -227,6 +230,50 @@ describe('Shared Agent receipt renderer', () => {
     expect(getByText('₦50.00 NGN')).toBeTruthy(); // fee
     expect(getByText('₦25.00 NGN')).toBeTruthy(); // commission
     expect(getByText('Cash→Cash for 08030000099')).toBeTruthy();
+  });
+
+  test('C3a: receipt strips raw internal UUIDs from narration but keeps the readable reference', () => {
+    // Exact backend default narration for a Wallet→Cash write with no caller description.
+    const item: AgentHistoryItem = {
+      id: 'id-uuid-narration',
+      type: 'CASH_OUT',
+      status: 'COMPLETED',
+      amountMinor: '150000',
+      currency: 'NGN',
+      direction: 'CREDIT',
+      createdAt: '2026-12-10T23:32:51.000Z',
+      completedAt: '2026-12-10T23:32:51.000Z',
+      reference: 'CASH_OUT-w2c-mxi6ze6w-46810171',
+      narration:
+        'Wallet→Cash 150000 NGN from Customer 019201c4-4648-40c4-a1d9-5c75254550dc to Agent f6f8f072-e9be-4d57-a48d-88e8a244c9b9',
+      feeMinor: '0',
+      counterparty: { type: 'CUSTOMER' },
+      commission: null,
+      failureCode: null,
+      failureMessage: null,
+    };
+    const receipt = receiptFromHistoryItem(item);
+    const narrationLine = receipt.lines.find((l) => l.label === 'Narration');
+    expect(narrationLine).toBeTruthy();
+
+    // No raw internal identifier survives on the receipt or in the share payload.
+    const everything = JSON.stringify(receipt);
+    expect(everything).not.toMatch(UUID);
+    // The readable parts are preserved, and the human labels replace the ids.
+    expect(narrationLine!.value).toBe('Wallet→Cash 150000 NGN from Customer wallet to this Agent');
+    // The resolvable business reference is still shown verbatim.
+    expect(receipt.lines.find((l) => l.label === 'Reference')?.value).toBe(
+      'CASH_OUT-w2c-mxi6ze6w-46810171',
+    );
+    expect(receipt.shareText).not.toMatch(UUID);
+    expect(receipt.shareText).toContain('CASH_OUT-w2c-mxi6ze6w-46810171');
+  });
+
+  test('C3a2: sanitizeNarration removes a bare UUID and leaves clean text untouched', () => {
+    expect(sanitizeNarration('Wallet→Cash for 019201c4-4648-40c4-a1d9-5c75254550dc')).toBe(
+      'Wallet→Cash for [internal id withheld]',
+    );
+    expect(sanitizeNarration('Cash→Cash for 08030000099')).toBe('Cash→Cash for 08030000099');
   });
 
   test('C3b: history-derived wallet claim receipt has claim-specific date and wallet-only note', () => {

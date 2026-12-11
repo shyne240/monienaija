@@ -24,6 +24,7 @@ export const Input: React.FC<InputProps> = ({
   style,
   onFocus,
   onBlur,
+  multiline,
   ...props
 }) => {
   const [isFocused, setIsFocused] = React.useState(false);
@@ -46,13 +47,19 @@ export const Input: React.FC<InputProps> = ({
     <View style={styles.container}>
       {label && <Text style={styles.label}>{label}</Text>}
       <View
-        style={[styles.inputContainer, isFocused && styles.focused, !!error && styles.errorInput]}
+        style={[
+          styles.inputContainer,
+          multiline && styles.inputContainerMultiline,
+          isFocused && styles.focused,
+          !!error && styles.errorInput,
+        ]}
       >
         <TextInput
           placeholderTextColor={theme.colors.neutral.gray}
-          style={[styles.input, style]}
+          style={[styles.input, multiline && styles.inputMultiline, style]}
           onFocus={handleFocus}
           onBlur={handleBlur}
+          multiline={multiline}
           {...props}
         />
       </View>
@@ -92,6 +99,22 @@ const styles = StyleSheet.create({
     color: theme.colors.neutral.black,
     fontSize: theme.typography.sizes.base,
     padding: 0,
+  },
+  /**
+   * Multiline fields must grow with their content. The single-line field is a fixed 52px control;
+   * forcing that height on a textarea makes the taller <TextInput> overflow *upwards* and paint
+   * over its own label (seen on Support Description and Reply). Multiline therefore drops the
+   * fixed height in favour of a min-height plus the caller's own min-height/textAlignVertical.
+   */
+  inputContainerMultiline: {
+    height: 'auto',
+    minHeight: 52,
+    alignItems: 'stretch',
+    paddingVertical: theme.spacing.sm,
+  },
+  inputMultiline: {
+    height: 'auto',
+    minHeight: 48,
   },
   focused: {
     borderColor: brand.green.main,

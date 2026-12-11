@@ -562,6 +562,15 @@ export function describeCashToCashError(error: unknown): string {
     ) {
       return 'Unable to allocate a 6-digit transfer number right now. Retry this unchanged transfer.';
     }
+    // Cash→Cash funding authorization is fail-closed until an approved funding policy exists for
+    // the Agent's institution (backend answers 503 from UnavailableCashToCashFundingPolicyAuthority).
+    // The generic 5xx copy ("temporarily unavailable, please retry") would invite an Agent to retry
+    // an operation that cannot succeed and, worse, to keep the customer's cash. Name the real
+    // blocker, say the customer's cash was NOT taken, and point to who can fix it. Nothing about
+    // the policy or the refusal itself is changed — only what the Agent is told.
+    if (status === 503) {
+      return 'Cash→Cash could not be authorized because no approved funding policy is in place for your institution, so no transfer was created and no customer cash should change hands. Ask your institution to have the Cash→Cash funding policy approved.';
+    }
   }
   return describeApiError(error);
 }

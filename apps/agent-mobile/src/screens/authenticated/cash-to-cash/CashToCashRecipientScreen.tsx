@@ -115,11 +115,27 @@ export const CashToCashRecipientScreen: React.FC = () => {
     >
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.title}>Send cash to beneficiary</Text>
+        {/*
+          Availability copy (audit finding). Cash→Cash funding authorization is fail-closed in the
+          product until an approved funding policy is provisioned for the Agent's institution, so
+          the transfer cannot be authorized on the normal path. The screen must therefore NOT
+          instruct the Agent to collect the sender's cash up front: doing so hands over physical
+          cash for an operation the platform will refuse. The copy now states the sequence that is
+          actually true — nothing is collected until authorization succeeds — and names the
+          blocker instead of implying a retry will fix it. This is user-facing wording only; no
+          policy check, limit or authorization guard is bypassed or relaxed.
+        */}
         <Text style={styles.helper} testID="c2c-settlement-method-notice">
-          Collect the sender&apos;s physical cash and enter the sending customer&apos;s phone number
-          and the recipient&apos;s phone number. At claim, settlement can credit the beneficiary
-          Customer wallet or the claiming Agent&apos;s NGN float for cash payout. Physical cash
-          handover is separate from this ledger settlement.
+          Enter the sending customer&apos;s phone number and the recipient&apos;s phone number. Nothing
+          is collected from the customer yet: the transfer is authorized first, and only then does
+          the platform debit your Agent float and reserve the principal. At claim, settlement can
+          credit the beneficiary Customer wallet or the claiming Agent&apos;s NGN float for cash
+          payout. Physical cash handover is separate from this ledger settlement.
+        </Text>
+        <Text style={styles.availabilityNotice} testID="c2c-availability-notice">
+          Cash→Cash is currently unavailable for your institution because no approved funding policy
+          is in place. Do not take cash from a customer until an authorization succeeds. If you need
+          Cash→Cash for your outlet, ask your institution to have the funding policy approved.
         </Text>
 
         <Card style={styles.card}>
@@ -244,6 +260,19 @@ const styles = StyleSheet.create({
   helper: {
     fontSize: theme.typography.sizes.sm,
     color: brand.ink.muted,
+    lineHeight: 20,
+  },
+  /** Availability notice: informational, not an error — the Agent has done nothing wrong. */
+  availabilityNotice: {
+    marginTop: theme.spacing.sm,
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: brand.border.base,
+    backgroundColor: brand.surface.page,
+    fontSize: theme.typography.sizes.sm,
+    color: brand.ink.body,
     lineHeight: 20,
   },
   card: {},

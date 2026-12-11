@@ -36,6 +36,28 @@ export interface AgentReceiptLine {
   selectable?: boolean;
 }
 
+/**
+ * Ledger narration is backend-derived free text. When an Agent App write carries no explicit
+ * description, the backend composes one that embeds the raw customer and agent UUIDs, e.g.
+ *   "Wallet→Cash 150000 NGN from Customer 019201c4-4648-40c4-a1d9-5c75254550dc to Agent f6f8f072-…"
+ * Those are internal identifiers, so they must not reach a customer/agent-facing receipt or its
+ * share text. This rewrites each `Customer <uuid>` / `Agent <uuid>` fragment to a human label and
+ * replaces any remaining bare UUID with a neutral marker, leaving every readable part of the
+ * narration (type, amount, currency) intact. The authoritative `Reference` line is untouched, so
+ * the receipt still carries a resolvable, support-quotable transaction reference.
+ */
+const UUID_PATTERN =
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+export function sanitizeNarration(narration: string): string {
+  return narration
+    .replace(new RegExp(`\\bCustomer\\s+(${UUID_PATTERN.source})`, 'gi'), 'Customer wallet')
+    .replace(new RegExp(`\\bAgent\\s+(${UUID_PATTERN.source})`, 'gi'), 'this Agent')
+    .replace(UUID_PATTERN, '[internal id withheld]')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 export interface AgentReceiptViewModel {
   /** e.g. 'Cash→Wallet Receipt' | 'Cash→Cash Receipt' | 'Wallet→Cash Receipt' */
   heading: string;
@@ -339,7 +361,8 @@ export function receiptFromHistoryItem(item: AgentHistoryItem): AgentReceiptView
     });
   }
   if (item.narration) {
-    lines.push({ label: 'Narration', value: item.narration });
+    const narration = sanitizeNarration(item.narration);
+    if (narration) lines.push({ label: 'Narration', value: narration });
   }
 
   const footerNote =

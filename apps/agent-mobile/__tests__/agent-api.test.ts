@@ -311,6 +311,16 @@ describe('Agent operating-context API bindings', () => {
         'You are not permitted to perform Cash→Cash for this account.',
       );
     });
+    test('503 → Cash→Cash funding-policy blocker, never a retry invitation', () => {
+      // Backend: UnavailableCashToCashFundingPolicyAuthority → 503 NO_APPROVED_FUNDING_POLICY.
+      const message = describeCashToCashError(new ApiError('Service Unavailable', 503));
+      expect(message).toContain('no approved funding policy');
+      expect(message).toContain('no transfer was created');
+      // Must NOT tell the Agent to retry an operation that can never succeed.
+      expect(message).not.toMatch(/retry/i);
+      // Must NOT imply the customer's cash is already held.
+      expect(message).not.toMatch(/collect/i);
+    });
     test('500 → generic temporary-unavailable message (raw body hidden)', () => {
       expect(describeApiError(new ApiError('SQL stack trace secrets', 500))).toBe(
         'The service is temporarily unavailable. Please retry.',
