@@ -12,9 +12,19 @@ jest.mock('../src/services/api-client', () => {
 });
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }) }));
 let mockOwnerId = 'owner-test';
-jest.mock('../src/store/auth-store', () => ({
-  useAuthStore: (select: (state: any) => unknown) => select({ customerId: mockOwnerId }),
-}));
+let mockSessionId = 'session-test';
+jest.mock('../src/store/auth-store', () => {
+  const getAuthState = () => ({
+    customerId: mockOwnerId,
+    session: { sessionId: mockSessionId },
+  });
+  type MockAuthState = ReturnType<typeof getAuthState>;
+  const useAuthStore = Object.assign(
+    <T,>(select: (state: MockAuthState) => T) => select(getAuthState()),
+    { getState: getAuthState },
+  );
+  return { useAuthStore };
+});
 const recipient = {
   ownerType: 'AGENT',
   ownerId: 'recipient',
@@ -53,6 +63,7 @@ afterEach(() => {
 beforeEach(async () => {
   jest.clearAllMocks();
   mockOwnerId = 'owner-test';
+  mockSessionId = 'session-test';
   await SecureStorage.removeDurable(key);
   await SecureStorage.removeDurable('p2p.confirm.other-owner');
   (ApiClient.get as jest.Mock).mockImplementation(async (path: string) => {
@@ -433,6 +444,60 @@ test('an unknown confirmation retries only after authoritative same-key NOT_FOUN
     { pin: '4321' },
     { idempotencyKey: 'confirm:quote-1', preserveSessionOn401: true },
   );
+});
+
+test('session change after NOT_FOUND invalidates retry authorization before another confirmation POST', async () => {
+  (ApiClient.post as jest.Mock)
+    .mockImplementationOnce(async () => quote)
+    .mockRejectedValueOnce(new Error('lost'));
+  (ApiClient.get as jest.Mock).mockImplementation(async (path: string) => {
+    if (path === '/customers/me/wallets')
+      return [{ id: 'source', currency: 'NGN', status: 'ACTIVE' }];
+    if (path === '/customers/me/beneficiaries') return { items: [] };
+    if (path.includes('transfer-recipient')) return recipient;
+    if (path.includes('transfer-quotes/'))
+      return {
+        ...quote,
+        status: 'ACTIVE',
+        sessionMatches: true,
+        receipt: null,
+        confirmationOutcome: { state: 'NOT_FOUND' },
+      };
+    throw new Error('unexpected');
+  });
+  const screen = render(<QuotedSendMoneyScreen />);
+  await prepare(screen);
+  fireEvent.changeText(screen.getByTestId('send-pin'), '1234');
+  fireEvent.press(screen.getByText('Confirm transfer'));
+  await waitFor(() => expect(screen.getByTestId('pending-notice')).toBeTruthy());
+  fireEvent.press(screen.getByText('Check transfer status'));
+  await waitFor(() => expect(screen.getByText(/no recorded result for this key/)).toBeTruthy());
+  expect(screen.getByText('Retry same confirmation')).toBeTruthy();
+
+  // Model the auth store changing before the user acts on the prior session's status result.
+  mockSessionId = 'replacement-session';
+  fireEvent.changeText(screen.getByTestId('send-pin'), '4321');
+  fireEvent.press(screen.getByText('Retry same confirmation'));
+  await waitFor(() =>
+    expect(screen.getByTestId('send-error').props.children).toMatch(/session changed/i),
+  );
+  expect(screen.queryByTestId('send-pin')).toBeNull();
+  expect(
+    (ApiClient.post as jest.Mock).mock.calls.filter(([path]: [string]) =>
+      path.endsWith('/confirm'),
+    ),
+  ).toHaveLength(1);
+
+  // A real auth-store notification also remounts this screen, restoring the pending record locked.
+  screen.rerender(<QuotedSendMoneyScreen />);
+  await waitFor(() => expect(screen.getByTestId('pending-notice')).toBeTruthy());
+  expect(screen.queryByText('Retry same confirmation')).toBeNull();
+  expect(screen.queryByTestId('send-pin')).toBeNull();
+  expect(
+    (ApiClient.post as jest.Mock).mock.calls.filter(([path]: [string]) =>
+      path.endsWith('/confirm'),
+    ),
+  ).toHaveLength(1);
 });
 
 test('new session can read status but cannot retry an active old-session quote', async () => {

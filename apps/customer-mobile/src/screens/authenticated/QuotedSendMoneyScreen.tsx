@@ -115,11 +115,22 @@ function isDefinitiveInsufficientFunds(error: unknown): boolean {
   );
 }
 
+function currentCustomerSessionId(): string | null {
+  const sessionId = useAuthStore.getState().session?.sessionId;
+  return typeof sessionId === 'string' && sessionId.length > 0 ? sessionId : null;
+}
+
 /** One outstanding confirmation per owner. No PIN is persisted or put in navigation state. */
 export const QuotedSendMoneyScreen: React.FC = () => {
   const ownerId = useAuthStore((s) => s.customerId);
-  // Discard all in-memory recipient, receipt and PIN state when the signed-in owner changes.
-  return <QuotedSendMoneyForOwner key={ownerId ?? 'missing'} ownerId={ownerId} />;
+  const sessionId = useAuthStore((s) => s.session?.sessionId ?? null);
+  // Discard all in-memory recipient, receipt and PIN state when the owner or session changes.
+  return (
+    <QuotedSendMoneyForOwner
+      key={`${ownerId ?? 'missing'}:${sessionId ?? 'missing'}`}
+      ownerId={ownerId}
+    />
+  );
 };
 
 const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> = ({ ownerId }) => {
@@ -137,6 +148,8 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
+  // A NOT_FOUND read authorizes a retry only for the exact session that performed the read.
+  const retryAuthorizedSessionId = useRef<string | null>(null);
   const [walletId, setWalletId] = useState('');
   const [beneficiaries, setBeneficiaries] = useState<SavedBeneficiary[]>([]);
   const [selectedSaved, setSelectedSaved] = useState<SavedBeneficiary | null>(null);
@@ -286,6 +299,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   };
   const finish = async (record: Pending, r: Receipt) => {
     if (r.status !== 'COMPLETED') throw new Error('Transfer not completed');
+    retryAuthorizedSessionId.current = null;
     setReceipt(r);
     try {
       await SecureStorage.removeDurable(storageKey);
@@ -297,6 +311,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
     }
   };
   const recordInsufficientFundsRejection = async (record: Pending) => {
+    retryAuthorizedSessionId.current = null;
     // Persist the server-confirmed terminal outcome before attempting deletion. If storage
     // remains unavailable, the server will resolve the original key again after a restart.
     const rejectedRecord: Pending = { ...record, definitiveRejection: 'INSUFFICIENT_FUNDS' };
@@ -347,6 +362,19 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
       isDefinitivelyRejected(pending)
     )
       return;
+    if (
+      pending &&
+      (!retryAuthorizedSessionId.current ||
+        retryAuthorizedSessionId.current !== currentCustomerSessionId())
+    ) {
+      retryAuthorizedSessionId.current = null;
+      setCanRetry(false);
+      setPin('');
+      setError(
+        'Your session changed after status was checked. Check status again before retrying this confirmation.',
+      );
+      return;
+    }
     if (!/^\d{4,12}$/.test(pin)) {
       setError('Enter your 4–12 digit transaction PIN.');
       return;
@@ -369,6 +397,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
         setPending(record);
       }
       setCanRetry(false);
+      retryAuthorizedSessionId.current = null;
       setPin('');
       posted = true;
       const result = await ApiClient.post<Receipt>(
@@ -399,6 +428,8 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   };
   const check = async () => {
     if (inFlight.current || !pending) return;
+    const sessionIdAtCheck = currentCustomerSessionId();
+    retryAuthorizedSessionId.current = null;
     inFlight.current = true;
     setBusy(true);
     setError('');
@@ -448,14 +479,23 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
           return;
         }
         if (outcome?.state === 'NOT_FOUND') {
-          if (status.sessionMatches) {
+          const sessionStillMatches =
+            status.sessionMatches &&
+            sessionIdAtCheck !== null &&
+            currentCustomerSessionId() === sessionIdAtCheck;
+          if (sessionStillMatches) {
+            retryAuthorizedSessionId.current = sessionIdAtCheck;
             setCanRetry(true);
             setError(
               'Not completed yet. The server has no recorded result for this key; you may retry this same confirmation with your PIN.',
             );
-          } else {
+          } else if (!status.sessionMatches) {
             setError(
               'This quote belongs to an earlier session. Confirmation cannot move to a new session.',
+            );
+          } else {
+            setError(
+              'Your session changed while checking status. PIN retry remains locked; check status again in the current session.',
             );
           }
           return;
