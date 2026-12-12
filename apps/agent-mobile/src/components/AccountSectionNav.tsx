@@ -80,7 +80,17 @@ export const AccountSectionNav: React.FC<AccountSectionNavProps> = ({
 
 const styles = StyleSheet.create({
   wrapper: {
-    marginBottom: theme.spacing.lg,
+    /**
+     * The nav sits OUTSIDE the ScrollView now, so it no longer inherits the page's own gutter from
+     * `contentContainerStyle`. Without this the chips started hard against x=0 and the first one was
+     * visually clipped at the left edge while the rest of the page stayed inset. The gutter is
+     * carried here instead, and only on the horizontal axis: the vertical rhythm is still the page's.
+     */
+    paddingHorizontal: theme.spacing.xl,
+    paddingTop: theme.spacing.md,
+    backgroundColor: brand.surface.page,
+    borderBottomWidth: 1,
+    borderBottomColor: brand.border.base,
   },
   heading: {
     fontSize: theme.typography.sizes.xs,
@@ -92,7 +102,7 @@ const styles = StyleSheet.create({
   },
   row: {
     gap: theme.spacing.sm,
-    paddingRight: theme.spacing.lg,
+    paddingRight: theme.spacing.xl,
   },
   chip: {
     flexDirection: 'row',

@@ -190,13 +190,28 @@ export const AccountScreen: React.FC = () => {
           </View>
         ) : (
           <>
-            <InfoRow label="Agent ID" value={agentId ?? '—'} selectable />
+            {/*
+              The Agent's human identity is their REFERENCE, not the internal UUID.
+
+              The brief restricts raw UUIDs to diagnostics, and it is right to: an Agent reading a
+              support call aloud cannot usefully say "f7f95e3e-345b-4f5e-8a76-30b563ebcb87", and
+              staff work from the reference anyway. The UUID is kept, but below the reference and
+              under its own "Agent ID" label so it reads as the system detail it is. The first thing
+              in the profile is now the identifier a person can say out loud.
+            */}
             <InfoRow
               label="Reference"
               value={profile?.reference ?? '—'}
               testID="account-reference"
+              selectable
             />
             <InfoRow label="Status" value={profile?.status ?? '—'} testID="account-status" />
+            <InfoRow
+              label="Agent ID"
+              value={agentId ?? '—'}
+              testID="account-agent-id"
+              selectable
+            />
             {profile?.agentClass && (
               <InfoRow
                 label="Agent class"
