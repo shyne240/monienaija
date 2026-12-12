@@ -5,6 +5,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 
 import { theme } from '../../theme';
+import { AgentTabBar } from '../../components/AgentTabBar';
 
 const { brand } = theme;
 import { Card } from '../../components/Card';
@@ -113,6 +114,7 @@ export const AccountScreen: React.FC = () => {
   };
 
   return (
+    <View style={styles.screen}>
     <ScrollView
       contentContainerStyle={styles.container}
       refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refreshAll} />}
@@ -379,6 +381,9 @@ export const AccountScreen: React.FC = () => {
         testID="account-logout"
       />
     </ScrollView>
+
+      <AgentTabBar active="Account" onNavigate={(key) => navigation.navigate(key)} />
+    </View>
   );
 };
 
@@ -526,6 +531,8 @@ const TerminalRow: React.FC<{
 );
 
 const styles = StyleSheet.create({
+  /** Column so the tab bar sits below the scroll area. */
+  screen: { flex: 1, backgroundColor: brand.surface.page },
   container: {
     flexGrow: 1,
     padding: theme.spacing.xl,

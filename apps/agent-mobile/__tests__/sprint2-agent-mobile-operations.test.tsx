@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { AGENT_SESSION_KEYS, ApiClient, ApiError, setBaseUrl } from '../src/services/api-client';
@@ -330,10 +331,18 @@ describe('Sprint 2 — Agent Mobile operational hardening', () => {
       defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { gcTime: 0 } },
     });
     mockRoute = { key: 'tx', name: 'Transactions', params: {} };
+    // TransactionsScreen now hosts the persistent tab bar, which reads the safe-area inset.
     const txView = render(
-      <QueryClientProvider client={listClient}>
-        <TransactionsScreen />
-      </QueryClientProvider>,
+      <SafeAreaProvider
+        initialMetrics={{
+          frame: { x: 0, y: 0, width: 390, height: 844 },
+          insets: { top: 0, left: 0, right: 0, bottom: 0 },
+        }}
+      >
+        <QueryClientProvider client={listClient}>
+          <TransactionsScreen />
+        </QueryClientProvider>
+      </SafeAreaProvider>,
     );
 
     // Grow pageLimit 20 -> 40 -> 60 -> 80 -> 100, then page 2 overflow fails

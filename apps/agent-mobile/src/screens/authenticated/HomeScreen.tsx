@@ -12,6 +12,7 @@ import { useQuery } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { theme } from '../../theme';
+import { AgentTabBar } from '../../components/AgentTabBar';
 import { Button } from '../../components/Button';
 import { CapabilitiesList } from '../../components/CapabilitiesList';
 import {
@@ -133,6 +134,7 @@ export const HomeScreen: React.FC = () => {
       : '—';
 
   return (
+    <View style={styles.screen}>
     <ScrollView
       style={styles.page}
       contentContainerStyle={styles.container}
@@ -554,6 +556,11 @@ export const HomeScreen: React.FC = () => {
         />
       </View>
     </ScrollView>
+
+      {/* Persistent primary navigation. The footer button above is kept because it is an
+          established shortcut and its testID is relied on; the tab bar only adds a second path. */}
+      <AgentTabBar active="Home" onNavigate={(key) => navigation.navigate(key)} />
+    </View>
   );
 };
 
@@ -674,6 +681,11 @@ function maskPhone(phone: string): string {
 }
 
 const styles = StyleSheet.create({
+  /** Column so the tab bar sits below the scroll area instead of over it. */
+  screen: {
+    flex: 1,
+    backgroundColor: brand.surface.page,
+  },
   page: {
     backgroundColor: brand.surface.page,
   },

@@ -5,6 +5,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../theme';
+import { AgentTabBar } from '../../components/AgentTabBar';
 
 const { brand } = theme;
 import { Button } from '../../components/Button';
@@ -222,6 +223,7 @@ export const TransactionsScreen: React.FC = () => {
           ) : null
         }
       />
+      <AgentTabBar active="History" onNavigate={(key) => navigation.navigate(key)} />
     </View>
   );
 };

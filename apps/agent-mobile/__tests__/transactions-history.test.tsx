@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { TransactionsScreen } from '../src/screens/authenticated/TransactionsScreen';
 import { TransactionReceiptScreen } from '../src/screens/authenticated/TransactionReceiptScreen';
@@ -114,7 +115,11 @@ function wrap(ui: React.ReactElement) {
       mutations: { retry: false, gcTime: 0 },
     },
   });
-  return { client, ...render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>) };
+  return { client, ...render(
+      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
+        <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+      </SafeAreaProvider>,
+    ) };
 }
 
 describe('TransactionsScreen (unified Agent history)', () => {

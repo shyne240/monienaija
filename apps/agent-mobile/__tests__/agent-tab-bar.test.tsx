@@ -1,0 +1,74 @@
+import React from 'react';
+import { fireEvent, render } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { AgentTabBar, type AgentTabKey } from '../src/components/AgentTabBar';
+
+const METRICS = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 0, left: 0, right: 0, bottom: 24 },
+};
+
+const renderBar = (active: AgentTabKey = 'Home', onNavigate = jest.fn()) =>
+  render(
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <AgentTabBar active={active} onNavigate={onNavigate} />
+    </SafeAreaProvider>,
+  );
+
+/**
+ * The approved Agent navigation: Home · History · Support · Account.
+ *
+ * The bar does not introduce a second navigator. It pushes the SAME stack routes the app already
+ * used, so these regressions check that the four destinations are offered, that the current one is
+ * announced to assistive tech, and that taps reach the existing routes unchanged.
+ */
+describe('AgentTabBar (Home · History · Support · Account)', () => {
+  test('offers exactly the four approved destinations', () => {
+    const { getByTestId } = renderBar();
+    expect(getByTestId('tab-home')).toBeTruthy();
+    expect(getByTestId('tab-history')).toBeTruthy();
+    expect(getByTestId('tab-support')).toBeTruthy();
+    expect(getByTestId('tab-account')).toBeTruthy();
+  });
+
+  test('labels each destination for screen readers', () => {
+    const { getByTestId } = renderBar();
+    expect(getByTestId('tab-home').props.accessibilityLabel).toBe('Home');
+    expect(getByTestId('tab-history').props.accessibilityLabel).toBe('History');
+    expect(getByTestId('tab-support').props.accessibilityLabel).toBe('Support');
+    expect(getByTestId('tab-account').props.accessibilityLabel).toBe('Account');
+  });
+
+  test('announces the current tab as selected and the others as not selected', () => {
+    const { getByTestId } = renderBar('History');
+    expect(getByTestId('tab-history').props.accessibilityState.selected).toBe(true);
+    expect(getByTestId('tab-home').props.accessibilityState.selected).toBe(false);
+    expect(getByTestId('tab-support').props.accessibilityState.selected).toBe(false);
+    expect(getByTestId('tab-account').props.accessibilityState.selected).toBe(false);
+  });
+
+  test.each([
+    ['tab-home', 'Home'],
+    ['tab-history', 'History'],
+    ['tab-support', 'Support'],
+    ['tab-account', 'Account'],
+  ] as const)('%s navigates to the existing %s route', (testID, expected) => {
+    const onNavigate = jest.fn();
+    const { getByTestId } = renderBar('Home', onNavigate);
+    fireEvent.press(getByTestId(testID));
+    expect(onNavigate).toHaveBeenCalledWith(expected);
+  });
+
+  test('a non-interactive bar is announced as disabled and does not navigate', () => {
+    const onNavigate = jest.fn();
+    const { getByTestId } = render(
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <AgentTabBar active="Home" onNavigate={onNavigate} interactive={false} />
+      </SafeAreaProvider>,
+    );
+    expect(getByTestId('tab-history').props.accessibilityState.disabled).toBe(true);
+    fireEvent.press(getByTestId('tab-history'));
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+});
