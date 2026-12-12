@@ -757,3 +757,38 @@ describe('Agent operating-context API bindings', () => {
     });
   });
 });
+
+/**
+ * A timeout is an UNCERTAIN outcome, not a failure.
+ *
+ * The request client now gives up after a ceiling instead of hanging (see api-client.test.ts). That
+ * ceiling means we stop listening — not that the server declined. For a financial write the
+ * difference is the whole point: telling an Agent "no network connection, retry" about a cash-out
+ * that may already have posted invites a second payment for one operation.
+ *
+ * `describeCashToCashError`, `describeCashOutError` and `describeCashToCashClaimError` all fall
+ * through to `describeApiError` for network errors, so testing it here covers every financial flow.
+ */
+describe('network-error copy distinguishes a timeout from a refusal', () => {
+  const FRESH = 'The request did not reach MonieNaija';
+
+  test('a timed-out financial request says the outcome is unknown', () => {
+    const message = describeApiError(new NetworkError('request timed out', true));
+    expect(message).toMatch(/not yet known whether it went through/i);
+    // The two things it must never do: imply nothing happened, or invite a second attempt.
+    expect(message).not.toMatch(/nothing was carried out/i);
+    expect(message).toMatch(/Do not start another one/i);
+  });
+
+  test('a refused connection still invites a retry, because nothing was sent', () => {
+    const message = describeApiError(new NetworkError('Network request failed'));
+    expect(message).toMatch(/No network connection/i);
+    expect(message).toMatch(/retry/i);
+    expect(message).not.toMatch(/not yet known/i);
+  });
+
+  test('support copy is not financial and keeps the plain connection message', () => {
+    // A support ticket has no money outcome, so the uncertain wording would be noise there.
+    expect(describeSupportError(new NetworkError('x', true))).toMatch(/No network connection/i);
+  });
+});

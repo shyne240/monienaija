@@ -53,9 +53,20 @@ export class ApiError extends Error {
 }
 
 export class NetworkError extends Error {
-  constructor(message: string) {
+  /**
+   * True when the request was ABANDONED BY US (the timeout elapsed) rather than refused.
+   *
+   * Those are different facts. A refused connection never reached the server, so nothing happened
+   * and retrying is safe. A timeout means we stopped listening — the request may well have been
+   * received and carried out. For a financial write that is an UNCERTAIN outcome, and the copy and
+   * the recovery path must not treat it as a failure.
+   */
+  public readonly outcomeUnknown: boolean;
+
+  constructor(message: string, outcomeUnknown = false) {
     super(message);
     this.name = 'NetworkError';
+    this.outcomeUnknown = outcomeUnknown;
   }
 }
 
@@ -212,6 +223,8 @@ export async function request<T>(endpoint: string, options: ApiClientOptions = {
       if (timeoutController.signal.aborted) {
         throw new NetworkError(
           'The server took too long to respond. Check your connection and try again.',
+          // We gave up listening. Whether the request was carried out is unknown.
+          true,
         );
       }
       throw error;

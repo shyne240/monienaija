@@ -211,7 +211,7 @@ export async function getAgentReceivingNumber(): Promise<AgentReceivingNumberVie
   if (raw && raw.receivingNumber === null) {
     return null;
   }
-  return raw as AgentReceivingNumberView;
+  return raw;
 }
 
 /** GET /agents/me/outlets — safe projection list (array, possibly empty). */
@@ -1153,6 +1153,18 @@ export function describeApiError(error: unknown): string {
     return error.message;
   }
   if (error instanceof Error && error.name === 'NetworkError') {
+    // A TIMEOUT IS NOT A FAILURE.
+    //
+    // `describeCashToCashError`, `describeCashOutError` and `describeCashToCashClaimError` all fall
+    // through to this function for network errors, so this single branch decides what an Agent is
+    // told when a financial request stops waiting. A timeout means WE stopped listening — the
+    // request may already have been posted. Phrasing that as "no network connection, retry" invites
+    // a second payment for an operation that may have gone through, which is the one thing the
+    // brief forbids. A refused connection is different: it never reached the server, so retrying is
+    // safe and the old copy is correct.
+    if ((error as Error & { outcomeUnknown?: boolean }).outcomeUnknown) {
+      return 'The request timed out, so it is not yet known whether it went through. Do not start another one. Check your transactions, and contact support if it does not appear.';
+    }
     return 'No network connection. Check your connection and retry.';
   }
   if (error instanceof Error) {
