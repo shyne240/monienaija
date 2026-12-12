@@ -298,12 +298,18 @@ describe('Workforce administration request validation', () => {
       { ...valid, approvalIds: ['not-a-uuid'] },
       { ...valid, approvalIds: 'not-an-array' },
       { ...valid, expectedVersion: '3' },
-      { ...valid, expectedVersion: 0 },
+      { ...valid, expectedVersion: -1 },
     ])('rejects a malformed assignment body with 400 and never assigns', async (body) => {
       const response = await post('/internal/a2/workforce/roles', body as Record<string, unknown>);
       expect(response.status).toBe(400);
       expect(roles.assign).not.toHaveBeenCalled();
       expect(authorization.authorize).not.toHaveBeenCalled();
+    });
+
+    it('accepts the zero version — it is the first grant of an assignment slot', async () => {
+      const response = await post('/internal/a2/workforce/roles', { ...valid, expectedVersion: 0 });
+      expect(response.status).toBe(201);
+      expect(roles.assign).toHaveBeenCalledWith(expect.objectContaining({ expectedVersion: 0 }));
     });
 
     it('rejects unknown properties', async () => {

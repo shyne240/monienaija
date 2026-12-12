@@ -37,9 +37,16 @@ export class PrepareRoleChangeApprovalDto {
   @IsISO8601()
   effectiveTo!: string;
 
+  /**
+   * The assignment slot's live version at the time the approval is prepared.
+   *
+   * `0` is the first grant of a slot. The value is part of the approval's server-computed
+   * fingerprint, so the approval the checker signs is bound to exactly this version of the
+   * slot and cannot be spent on a later, different version of it.
+   */
   @IsOptional()
   @IsInt()
-  @Min(1)
+  @Min(0)
   expectedVersion?: number;
 
   @IsString()

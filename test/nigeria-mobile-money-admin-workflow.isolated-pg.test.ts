@@ -415,12 +415,8 @@ async function assertCombinedMigrationTail(source: DataSource): Promise<void> {
        FROM typeorm_migrations
       ORDER BY timestamp ASC, name ASC`,
   );
-  expect(ledger).toHaveLength(186);
+  expect(ledger).toHaveLength(187);
   expect(ledger.slice(-11)).toEqual([
-    {
-      timestamp: '1785753600813',
-      name: 'CreatePlatformFundsBankComparisons1785753600813',
-    },
     {
       timestamp: '1785753600814',
       name: 'SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814',
@@ -460,6 +456,10 @@ async function assertCombinedMigrationTail(source: DataSource): Promise<void> {
     {
       timestamp: '1785753601301',
       name: 'CustomerOneToOneNotifications1785753601301',
+    },
+    {
+      timestamp: '1785753601302',
+      name: 'WorkforceRoleAssignmentSlotGovernance1785753601302',
     },
   ]);
   const rewardTable = await source.query<Array<{ table_name: string | null }>>(

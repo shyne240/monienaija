@@ -7,8 +7,9 @@ import {
   Optional,
   UnauthorizedException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, type DeepPartial, type EntityManager, type Repository } from 'typeorm';
 import { AuditService } from '../operations/audit.service';
+import { runSerializableWithRetry } from '../common/serializable-transaction';
 import { AuthorizationCatalogueRuntimeService } from '../authorization-catalogue/authorization-catalogue-runtime.service';
 import { AuthorizationRole } from '../authorization-catalogue/authorization-role.entity';
 import { PrivilegedActionApprovalService } from './privileged-action-approval.service';
@@ -68,6 +69,45 @@ export function financeRoleAssignmentReference(
 ): string {
   return `a2-fin-role-${sha256(canonical({ principalId, roleKey, environment })).slice(0, 32)}`;
 }
+
+/**
+ * The assignment-slot uniqueness constraints, and ONLY them.
+ *
+ * `uq_a2_finance_assignment_active_slot` is the partial unique index that allows at most ONE
+ * live grant per slot, and `uq_a2_finance_assignment_reference_version` is the unique
+ * constraint that records the slot's append-only version sequence. A violation of one of them
+ * IS the business conflict the client is expected to see, so it is reported as HTTP 409.
+ *
+ * Every other database failure — a different table's unique violation, a check violation, a
+ * permission error, a serialization failure that exhausted its retry budget — is NOT a conflict
+ * and must not be dressed up as one: it keeps its own outcome (a sanitized 5xx) and it never
+ * exposes the driver's error to the client.
+ */
+export const ASSIGNMENT_SLOT_UNIQUE_CONSTRAINTS: ReadonlySet<string> = new Set([
+  'uq_a2_finance_assignment_active_slot',
+  'uq_a2_finance_assignment_reference_version',
+]);
+
+/**
+ * The intended assignment-slot unique constraint a driver error violates, or null when the
+ * error is something else entirely.
+ *
+ * The check is deliberately narrow on BOTH axes: the SQLSTATE must be `23505` (unique
+ * violation) AND the constraint must be one of {@link ASSIGNMENT_SLOT_UNIQUE_CONSTRAINTS}.
+ * TypeORM wraps the driver error, but a raw driver error (a trigger, a raw query) reaches the
+ * same handler unwrapped, so both shapes are inspected.
+ */
+export function assignmentSlotUniqueViolation(error: unknown): string | null {
+  const candidates: unknown[] = [(error as { driverError?: unknown } | null)?.driverError, error];
+  for (const candidate of candidates) {
+    if (!candidate || typeof candidate !== 'object') continue;
+    const record = candidate as { code?: unknown; constraint?: unknown };
+    if (record.code !== '23505') continue;
+    const constraint = typeof record.constraint === 'string' ? record.constraint : null;
+    if (constraint && ASSIGNMENT_SLOT_UNIQUE_CONSTRAINTS.has(constraint)) return constraint;
+  }
+  return null;
+}
 @Injectable()
 export class A2FinanceRoleAdministrationService {
   constructor(
@@ -86,6 +126,93 @@ export class A2FinanceRoleAdministrationService {
    */
   private get authoritySource(): DataSource {
     return this.protectedAuthority?.dataSource ?? this.ds;
+  }
+  /**
+   * Deterministic 64-bit advisory-lock key for one assignment slot.
+   *
+   * The slot is `(principal, role)` — the same pair the deterministic `assignmentReference`
+   * hashes. The key is derived from that reference so the lock is stable across processes and
+   * across the runtime/authority connections: `pg_advisory_xact_lock` is scoped to the database,
+   * and every write to the slot happens in the authority database.
+   */
+  private slotLockKey(reference: string): string {
+    return BigInt.asIntN(64, BigInt(`0x${sha256(reference).slice(0, 16)}`)).toString();
+  }
+  /**
+   * Serialises every mutation of one assignment slot for the life of the transaction.
+   *
+   * A `SELECT ... FOR UPDATE` cannot do this on its own: the FIRST grant of a slot has no rows
+   * to lock, so two concurrent first grants would both observe "no live row" and both proceed.
+   * The advisory lock is taken before the slot is read, so the loser of the race observes the
+   * winner's committed row instead of racing it.
+   */
+  private async lockSlot(manager: EntityManager, reference: string): Promise<void> {
+    await manager.query('SELECT pg_advisory_xact_lock($1::bigint)', [this.slotLockKey(reference)]);
+  }
+  /**
+   * Live per-slot assignment version — the highest version ever persisted for the slot.
+   *
+   * The slot's history is append-only: a grant appends a new row with the next version and a
+   * revocation retires the live row in place WITHOUT renumbering it. The live version is
+   * therefore the maximum version across the whole slot, not the version of the currently
+   * ACTIVE row — after a revocation the live version is still the revoked row's version, and a
+   * re-grant must present it and persist the next one.
+   */
+  private async liveSlotVersion(manager: EntityManager, reference: string): Promise<number> {
+    const rows = await manager.query<Array<{ liveVersion: number }>>(
+      `SELECT COALESCE(MAX(assignment_version), 0)::int AS "liveVersion"
+         FROM a2_finance_role_assignments
+        WHERE assignment_reference = $1`,
+      [reference],
+    );
+    return Number(rows[0]?.liveVersion ?? 0);
+  }
+  /**
+   * The version contract every governed grant must satisfy.
+   *
+   * `expectedVersion` is REQUIRED: the first grant of a slot presents `0` (the slot has no
+   * history yet) and every later grant presents the slot's live version. Omitting it is a
+   * conflict, not a default — an omitted version would silently mean "whatever is current",
+   * which is exactly the blind overwrite this contract exists to prevent.
+   */
+  private assertExpectedVersion(
+    expectedVersion: number | undefined,
+    liveVersion: number,
+    required: boolean,
+  ): void {
+    if (expectedVersion === undefined) {
+      if (required)
+        throw new ConflictException('Expected assignment version is required; refresh and retry');
+      return;
+    }
+    if (expectedVersion !== liveVersion)
+      throw new ConflictException(
+        `Assignment version is stale (expected ${expectedVersion}, current ${liveVersion}); refresh and retry`,
+      );
+  }
+  /**
+   * Opens the assignment slot for a governed change: locks it, reads its live version and
+   * checks the caller's expected version against it.
+   *
+   * Every caller runs this INSIDE the same transaction that performs the write, so the version
+   * comparison and the write cannot be separated by a concurrent change.
+   *
+   * `requireVersion` is true for a GRANT: the grant's whole contract is that it presents the
+   * version it was decided against. A REVOCATION may omit it — the revocation of a role the
+   * target already holds is not a blind overwrite — but when a revocation DOES present a
+   * version, it must match the slot's live version, so a revocation decided against an older
+   * grant cannot silently retire a newer one.
+   */
+  private async openSlot(
+    manager: EntityManager,
+    c: A2RoleAssignmentCommandV1,
+    requireVersion: boolean,
+  ): Promise<{ reference: string; liveVersion: number }> {
+    const reference = this.reference(c.targetPrincipalId, c.roleKey);
+    await this.lockSlot(manager, reference);
+    const liveVersion = await this.liveSlotVersion(manager, reference);
+    this.assertExpectedVersion(c.expectedVersion, liveVersion, requireVersion);
+    return { reference, liveVersion };
   }
   async consumeBootstrap(compact: string, principal: AuthorizationPrincipal, now = new Date()) {
     if (!this.config.bootstrapEnabled) throw new ForbiddenException('Bootstrap disabled');
@@ -135,32 +262,34 @@ export class A2FinanceRoleAdministrationService {
       const ar = m.getRepository(A2FinanceRoleAssignment);
       if (await ar.findOne({ where: { roleKey: 'SUPER_ADMIN', status: 'ACTIVE' } }))
         throw new ConflictException('Finance bootstrap already completed');
-      const ref = this.reference(s.principalId, 'SUPER_ADMIN'),
-        assignment = await ar.save(
-          ar.create({
-            id: randomUUID(),
-            assignmentReference: ref,
-            assignmentVersion: 1,
-            principalId: s.principalId,
-            roleKey: 'SUPER_ADMIN',
-            scopes: s.scopes,
-            status: 'ACTIVE',
-            interim: true,
-            initiatedScope: 'SUPER_ADMIN_SCOPE',
-            effectiveFrom: from,
-            effectiveTo: to,
-            assignedBy: `bootstrap:${s.approvalChangeReference}`,
-            assignedAt: now,
-            revokedBy: null,
-            revokedAt: null,
-            bootstrapReference: `a2-bootstrap-${statementHash.slice(0, 32)}`,
-            approvalIds: [],
-            auditReferences: [],
-            recordVersion: 1,
-            createdAt: now,
-            updatedAt: now,
-          }),
-        );
+      const ref = this.reference(s.principalId, 'SUPER_ADMIN');
+      await this.lockSlot(m, ref);
+      const bootstrapLiveVersion = await this.liveSlotVersion(m, ref);
+      const assignment = await ar.save(
+        ar.create({
+          id: randomUUID(),
+          assignmentReference: ref,
+          assignmentVersion: bootstrapLiveVersion + 1,
+          principalId: s.principalId,
+          roleKey: 'SUPER_ADMIN',
+          scopes: s.scopes,
+          status: 'ACTIVE',
+          interim: true,
+          initiatedScope: 'SUPER_ADMIN_SCOPE',
+          effectiveFrom: from,
+          effectiveTo: to,
+          assignedBy: `bootstrap:${s.approvalChangeReference}`,
+          assignedAt: now,
+          revokedBy: null,
+          revokedAt: null,
+          bootstrapReference: `a2-bootstrap-${statementHash.slice(0, 32)}`,
+          approvalIds: [],
+          auditReferences: [],
+          recordVersion: 1,
+          createdAt: now,
+          updatedAt: now,
+        }),
+      );
       const event = await this.audit.record(m, {
         entityType: 'A2_FINANCE_ROLE_ASSIGNMENT',
         entityId: assignment.id,
@@ -250,57 +379,68 @@ export class A2FinanceRoleAdministrationService {
     if (!def)
       throw new ForbiddenException('SUPER_ADMIN role is disabled or undefined in configuration');
 
-    const ref = this.reference(principalId, 'SUPER_ADMIN'),
-      r = this.authoritySource.getRepository(A2FinanceRoleAssignment),
-      existing = await r.findOne({ where: { assignmentReference: ref, status: 'ACTIVE' } });
-    if (existing) return this.view(existing, now);
+    const ref = this.reference(principalId, 'SUPER_ADMIN');
+    return runSerializableWithRetry(
+      this.authoritySource,
+      'Local administrator SUPER_ADMIN grant',
+      async (manager) => {
+        const r = manager.getRepository(A2FinanceRoleAssignment);
+        await this.lockSlot(manager, ref);
+        const existing = await r.findOne({
+          where: { assignmentReference: ref, status: 'ACTIVE' },
+        });
+        if (existing) return this.view(existing, now);
 
-    // A long-lived local-dev convenience window, not a real expiry policy — mirrors the
-    // "disposable local fixture" nature of the credential this backs (see
-    // docs/V1/V1-ADMIN-LOCAL-LOGIN-01.md).
-    const effectiveTo = new Date(now.getTime() + 100 * 365 * 24 * 60 * 60 * 1000);
-    const row = await r.save(
-      r.create({
-        id: randomUUID(),
-        assignmentReference: ref,
-        assignmentVersion: 1,
-        principalId,
-        roleKey: 'SUPER_ADMIN',
-        scopes: def.scopes,
-        status: 'ACTIVE',
-        interim: true,
-        initiatedScope: 'SUPER_ADMIN_SCOPE',
-        effectiveFrom: now,
-        effectiveTo,
-        assignedBy,
-        assignedAt: now,
-        revokedBy: null,
-        revokedAt: null,
-        bootstrapReference: null,
-        approvalIds: [],
-        auditReferences: [],
-        recordVersion: 1,
-        createdAt: now,
-        updatedAt: now,
-      }),
-    );
-    const event = await this.audit.record(this.authoritySource.manager, {
-      entityType: 'A2_FINANCE_ROLE_ASSIGNMENT',
-      entityId: row.id,
-      action: 'LOCAL_ADMIN_SUPER_ADMIN_GRANTED',
-      actor: assignedBy,
-      newValues: {
-        assignmentReference: ref,
-        principalId,
-        roleKey: 'SUPER_ADMIN',
-        scopes: def.scopes,
-        effectiveFrom: now,
-        effectiveTo,
+        // A long-lived local-dev convenience window, not a real expiry policy — mirrors the
+        // "disposable local fixture" nature of the credential this backs (see
+        // docs/V1/V1-ADMIN-LOCAL-LOGIN-01.md).
+        const effectiveTo = new Date(now.getTime() + 100 * 365 * 24 * 60 * 60 * 1000);
+        const liveVersion = await this.liveSlotVersion(manager, ref);
+        const row = await r.save(
+          r.create({
+            id: randomUUID(),
+            assignmentReference: ref,
+            assignmentVersion: liveVersion + 1,
+            principalId,
+            roleKey: 'SUPER_ADMIN',
+            scopes: def.scopes,
+            status: 'ACTIVE',
+            interim: true,
+            initiatedScope: 'SUPER_ADMIN_SCOPE',
+            effectiveFrom: now,
+            effectiveTo,
+            assignedBy,
+            assignedAt: now,
+            revokedBy: null,
+            revokedAt: null,
+            bootstrapReference: null,
+            approvalIds: [],
+            auditReferences: [],
+            recordVersion: 1,
+            createdAt: now,
+            updatedAt: now,
+          }),
+        );
+        const event = await this.audit.record(manager, {
+          entityType: 'A2_FINANCE_ROLE_ASSIGNMENT',
+          entityId: row.id,
+          action: 'LOCAL_ADMIN_SUPER_ADMIN_GRANTED',
+          actor: assignedBy,
+          newValues: {
+            assignmentReference: ref,
+            assignmentVersion: row.assignmentVersion,
+            principalId,
+            roleKey: 'SUPER_ADMIN',
+            scopes: def.scopes,
+            effectiveFrom: now,
+            effectiveTo,
+          },
+        });
+        row.auditReferences = [event.id];
+        await r.save(row);
+        return this.view(row, now);
       },
-    });
-    row.auditReferences = [event.id];
-    await r.save(row);
-    return this.view(row, now);
+    );
   }
   async assign(c: A2RoleAssignmentCommandV1): Promise<A2FinanceRoleAssignmentViewV1> {
     await this.validateCommand(c);
@@ -317,10 +457,6 @@ export class A2FinanceRoleAdministrationService {
     if (ADMINISTRATOR_OPERATIONAL_ROLE_KEYS.has(c.roleKey)) {
       return this.assignOperational(c);
     }
-    const first =
-      (await this.ds
-        .getRepository(A2FinanceRoleAssignment)
-        .count({ where: { roleKey: c.roleKey, status: 'ACTIVE' } })) === 0;
     /**
      * V1 configurable workforce roles (Arena B9): a role DEFINED through
      * `RoleDefinitionGovernanceService` is a catalogue role that is not one of the eleven seeded
@@ -331,11 +467,19 @@ export class A2FinanceRoleAdministrationService {
      * catalogue, which is what `apply()` on an approved CREATE proposal produces.
      */
     const customRole = await this.isCustomCatalogueRole(c.roleKey);
+    const first =
+      (await this.ds
+        .getRepository(A2FinanceRoleAssignment)
+        .count({ where: { roleKey: c.roleKey, status: 'ACTIVE' } })) === 0;
+    /**
+     * The maker/checker POLICY is decided before the version precondition is evaluated. An
+     * operator who cannot present the required independent approvals is refused for that reason
+     * (403), not for a stale version (409) — the version contract guards concurrency, it does not
+     * replace the authorization decision.
+     */
     if (customRole) {
-      await this.consumeApprovals('FINANCE_ROLE_ASSIGN', c);
-      return this.persist(c, 'FINANCE_ROLE_ASSIGN', c.approvalIds ?? [], 'SUPER_ADMIN_SCOPE');
-    }
-    if (first) {
+      this.assertApprovalCount('FINANCE_ROLE_ASSIGN', c);
+    } else if (first) {
       if (
         !c.principal.roles.includes('SUPER_ADMIN') ||
         !INITIAL_BOOTSTRAP_ASSIGNABLE_ROLES.has(c.roleKey)
@@ -347,9 +491,31 @@ export class A2FinanceRoleAdministrationService {
       );
       if (!rule?.initiatingRoles.some((role) => c.principal.roles.includes(role)))
         throw new ForbiddenException('Finance role assignment initiator denied');
-      await this.consumeApprovals('FINANCE_ROLE_ASSIGN', c);
+      this.assertApprovalCount('FINANCE_ROLE_ASSIGN', c);
     }
-    return this.persist(c, 'FINANCE_ROLE_ASSIGN', c.approvalIds ?? [], 'SUPER_ADMIN_SCOPE');
+    /**
+     * ARENA 4 workforce role governance remediation: the whole governed grant is ONE
+     * transaction. The approval consumption, the assignment row and the audit evidence are
+     * written through the same transaction manager, so a failure anywhere rolls the approval
+     * back to APPROVED and leaves it reusable (subject to its normal expiry, scope and
+     * validity checks) instead of burning it on a grant that never happened.
+     */
+    return runSerializableWithRetry(
+      this.authoritySource,
+      'Workforce role assignment',
+      async (manager) => {
+        const slot = await this.openSlot(manager, c, true);
+        if (customRole || !first) await this.consumeApprovals(manager, 'FINANCE_ROLE_ASSIGN', c);
+        return this.persist(
+          manager,
+          c,
+          'FINANCE_ROLE_ASSIGN',
+          c.approvalIds ?? [],
+          'SUPER_ADMIN_SCOPE',
+          slot,
+        );
+      },
+    );
   }
   async revoke(c: A2RoleAssignmentCommandV1) {
     await this.validateCommand(c);
@@ -358,16 +524,52 @@ export class A2FinanceRoleAdministrationService {
     if (ADMINISTRATOR_OPERATIONAL_ROLE_KEYS.has(c.roleKey)) {
       return this.revokeOperational(c);
     }
-    await this.consumeApprovals('FINANCE_ROLE_REVOKE', c);
-    const ref = this.reference(c.targetPrincipalId, c.roleKey),
-      r = this.authoritySource.getRepository(A2FinanceRoleAssignment),
-      row = await r.findOne({ where: { assignmentReference: ref, status: 'ACTIVE' } });
-    if (!row) throw new ConflictException('Active assignment not found');
-    row.status = 'REVOKED';
-    row.revokedBy = c.principal.principalId;
-    row.revokedAt = c.now ?? new Date();
-    await r.save(row);
-    return this.view(row, c.now ?? new Date());
+    this.assertApprovalCount('FINANCE_ROLE_REVOKE', c);
+    /**
+     * ARENA 4 workforce role governance remediation: the revocation is ONE transaction too —
+     * the approval consumption, the state change and the audit evidence share it, so a revoked
+     * approval is never burned by a revocation that could not be written.
+     */
+    return runSerializableWithRetry(
+      this.authoritySource,
+      'Workforce role revocation',
+      async (manager) => {
+        const slot = await this.openSlot(manager, c, false);
+        await this.consumeApprovals(manager, 'FINANCE_ROLE_REVOKE', c);
+        const r = manager.getRepository(A2FinanceRoleAssignment);
+        const row = await r.findOne({
+          where: { assignmentReference: slot.reference, status: 'ACTIVE' },
+        });
+        if (!row) throw new ConflictException('Active assignment not found');
+        const now = c.now ?? new Date();
+        row.status = 'REVOKED';
+        row.revokedBy = c.principal.principalId;
+        row.revokedAt = now;
+        await r.save(row);
+        const event = await this.audit.record(manager, {
+          entityType: 'A2_FINANCE_ROLE_ASSIGNMENT',
+          entityId: row.id,
+          action: 'FINANCE_ROLE_REVOKED',
+          actor: c.principal.principalId,
+          correlationId: c.correlationId,
+          previousValues: {
+            assignmentReference: slot.reference,
+            assignmentVersion: row.assignmentVersion,
+            status: 'ACTIVE',
+          },
+          newValues: {
+            assignmentReference: slot.reference,
+            targetPrincipalId: c.targetPrincipalId,
+            roleKey: c.roleKey,
+            status: 'REVOKED',
+            revokedAt: now.toISOString(),
+          },
+        });
+        row.auditReferences = [...row.auditReferences, event.id];
+        await r.save(row);
+        return this.view(row, now);
+      },
+    );
   }
   /**
    * V1-ADMINISTRATOR-ROLE-AND-ASSIGNMENT-IMPLEMENTATION-01 (GOVERNANCE-DECISIONS-01 Decision 2):
@@ -384,36 +586,60 @@ export class A2FinanceRoleAdministrationService {
       throw new ForbiddenException('Role is not administrator-assignable');
     if (!c.principal.roles.includes('ADMINISTRATOR') && !c.principal.roles.includes('SUPER_ADMIN'))
       throw new ForbiddenException('Operational role assignment initiator denied');
-    return this.persist(c, 'WORKFORCE_ROLE_ASSIGN_OPERATIONAL', [], 'ADMINISTRATOR_SCOPE');
+    return runSerializableWithRetry(
+      this.authoritySource,
+      'Operational role assignment',
+      async (manager) => {
+        const slot = await this.openSlot(manager, c, true);
+        return this.persist(
+          manager,
+          c,
+          'WORKFORCE_ROLE_ASSIGN_OPERATIONAL',
+          [],
+          'ADMINISTRATOR_SCOPE',
+          slot,
+        );
+      },
+    );
   }
   private async revokeOperational(c: A2RoleAssignmentCommandV1) {
     if (!ADMINISTRATOR_OPERATIONAL_ROLE_KEYS.has(c.roleKey))
       throw new ForbiddenException('Role is not administrator-assignable');
     if (!c.principal.roles.includes('ADMINISTRATOR') && !c.principal.roles.includes('SUPER_ADMIN'))
       throw new ForbiddenException('Operational role revocation initiator denied');
-    const ref = this.reference(c.targetPrincipalId, c.roleKey),
-      r = this.authoritySource.getRepository(A2FinanceRoleAssignment),
-      row = await r.findOne({ where: { assignmentReference: ref, status: 'ACTIVE' } });
-    if (!row) throw new ConflictException('Active assignment not found');
-    const now = c.now ?? new Date();
-    row.status = 'REVOKED';
-    row.revokedBy = c.principal.principalId;
-    row.revokedAt = now;
-    await r.save(row);
-    await this.audit.record(this.authoritySource.manager, {
-      entityType: 'A2_FINANCE_ROLE_ASSIGNMENT',
-      entityId: row.id,
-      action: 'WORKFORCE_ROLE_REVOKED_OPERATIONAL',
-      actor: c.principal.principalId,
-      correlationId: c.correlationId,
-      newValues: {
-        assignmentReference: ref,
-        targetPrincipalId: c.targetPrincipalId,
-        roleKey: c.roleKey,
-        initiatedScope: 'ADMINISTRATOR_SCOPE',
+    return runSerializableWithRetry(
+      this.authoritySource,
+      'Operational role revocation',
+      async (manager) => {
+        const slot = await this.openSlot(manager, c, false);
+        const r = manager.getRepository(A2FinanceRoleAssignment);
+        const row = await r.findOne({
+          where: { assignmentReference: slot.reference, status: 'ACTIVE' },
+        });
+        if (!row) throw new ConflictException('Active assignment not found');
+        const now = c.now ?? new Date();
+        row.status = 'REVOKED';
+        row.revokedBy = c.principal.principalId;
+        row.revokedAt = now;
+        await r.save(row);
+        const event = await this.audit.record(manager, {
+          entityType: 'A2_FINANCE_ROLE_ASSIGNMENT',
+          entityId: row.id,
+          action: 'WORKFORCE_ROLE_REVOKED_OPERATIONAL',
+          actor: c.principal.principalId,
+          correlationId: c.correlationId,
+          newValues: {
+            assignmentReference: slot.reference,
+            targetPrincipalId: c.targetPrincipalId,
+            roleKey: c.roleKey,
+            initiatedScope: 'ADMINISTRATOR_SCOPE',
+          },
+        });
+        row.auditReferences = [...row.auditReferences, event.id];
+        await r.save(row);
+        return this.view(row, now);
       },
-    });
-    return this.view(row, now);
+    );
   }
   async exportForB9() {
     const rows = await this.ds
@@ -441,7 +667,36 @@ export class A2FinanceRoleAdministrationService {
       }),
     );
   }
+  /**
+   * Consumes the maker-checker approvals a governed role change needs INSIDE the caller's
+   * transaction.
+   *
+   * ARENA 4 workforce role governance remediation: this used to open its OWN transaction per
+   * approval, so an approval was marked CONSUMED before the assignment was even attempted. A
+   * conflict, a unique-constraint failure or any other write error then left the caller with a
+   * burned approval and no assignment — the retry was refused with `CONSUMED`. Consuming through
+   * the supplied manager makes the consumption part of the same transaction as the assignment
+   * write, so a rollback returns the approval to APPROVED and it stays reusable (subject to its
+   * normal expiry, scope and validity checks).
+   */
+  /**
+   * The maker/checker POLICY check that does not need the database: the action must have a rule
+   * and the caller must have presented at least as many distinct approvals as the rule requires.
+   *
+   * It runs BEFORE the version precondition so that a caller who cannot present the required
+   * independent approvals is refused for that reason, not for a stale version.
+   */
+  private assertApprovalCount(
+    action: 'FINANCE_ROLE_ASSIGN' | 'FINANCE_ROLE_REVOKE',
+    c: A2RoleAssignmentCommandV1,
+  ): void {
+    const rule = this.config.makerCheckerRules.find((item) => item.action === action);
+    if (!rule) throw new ForbiddenException('Role approval policy missing');
+    const ids = [...new Set(c.approvalIds ?? [])];
+    if (ids.length < rule.minimumApprovals) throw new ForbiddenException('Insufficient approvals');
+  }
   private async consumeApprovals(
+    manager: EntityManager,
     action: 'FINANCE_ROLE_ASSIGN' | 'FINANCE_ROLE_REVOKE',
     c: A2RoleAssignmentCommandV1,
   ) {
@@ -451,7 +706,7 @@ export class A2FinanceRoleAdministrationService {
     if (ids.length < rule.minimumApprovals) throw new ForbiddenException('Insufficient approvals');
     const approvers = new Set<string>();
     for (const approvalId of ids) {
-      const result = await this.approvals.consume({
+      const result = await this.approvals.consumeInTransaction(manager, {
         principal: c.principal,
         approvalId,
         actionType: action,
@@ -483,46 +738,82 @@ export class A2FinanceRoleAdministrationService {
    * informational/view-only data (see A2WorkforceSessionService.resolve(), which recomputes
    * authoritative scopes fresh at session-resolution time and never reads this column).
    */
+  /**
+   * Persists the assignment row and maps ONLY the intended assignment-slot uniqueness
+   * constraints to a conflict (HTTP 409).
+   *
+   * The application-level slot-occupancy check above already turns a duplicate live grant into
+   * a conflict, and the version precondition turns a stale grant into one, so the database
+   * constraint is the BACKSTOP: it fires only when the slot's uniqueness is violated by a write
+   * the application did not make (an out-of-band writer, or a second writer that bypassed the
+   * slot lock). That backstop is the SAME business conflict, so it is reported as a 409 too.
+   *
+   * Every other database error keeps its own outcome: it is rethrown untouched and the global
+   * exception filter turns it into a sanitized 5xx that exposes no table name, constraint name,
+   * SQLSTATE or stack. Nothing else is ever dressed up as a conflict.
+   */
+  private async insertAssignmentRow(
+    r: Repository<A2FinanceRoleAssignment>,
+    values: DeepPartial<A2FinanceRoleAssignment>,
+  ): Promise<A2FinanceRoleAssignment> {
+    try {
+      return await r.save(r.create(values));
+    } catch (error) {
+      const constraint = assignmentSlotUniqueViolation(error);
+      if (constraint === 'uq_a2_finance_assignment_active_slot')
+        throw new ConflictException('Active assignment exists');
+      if (constraint === 'uq_a2_finance_assignment_reference_version')
+        throw new ConflictException('Assignment slot version already exists');
+      throw error;
+    }
+  }
   private async persist(
+    manager: EntityManager,
     c: A2RoleAssignmentCommandV1,
     auditAction: string,
     approvalIds: readonly string[],
     initiatedScope: 'SUPER_ADMIN_SCOPE' | 'ADMINISTRATOR_SCOPE',
+    slot: { reference: string; liveVersion: number },
   ) {
     const legacyDef = this.config.roles.find((r) => r.roleKey === c.roleKey),
       now = c.now ?? new Date(),
-      ref = this.reference(c.targetPrincipalId, c.roleKey),
-      r = this.authoritySource.getRepository(A2FinanceRoleAssignment);
+      ref = slot.reference,
+      r = manager.getRepository(A2FinanceRoleAssignment);
     if (await r.findOne({ where: { assignmentReference: ref, status: 'ACTIVE' } }))
       throw new ConflictException('Active assignment exists');
     const scopes =
       legacyDef?.scopes ?? (await this.catalogue.resolveForRoleKeys([c.roleKey])).functionCodes;
-    const row = await r.save(
-      r.create({
-        id: randomUUID(),
-        assignmentReference: ref,
-        assignmentVersion: 1,
-        principalId: c.targetPrincipalId,
-        roleKey: c.roleKey,
-        scopes,
-        status: 'ACTIVE',
-        interim: true,
-        initiatedScope,
-        effectiveFrom: new Date(c.effectiveFrom),
-        effectiveTo: new Date(c.effectiveTo),
-        assignedBy: c.principal.principalId,
-        assignedAt: now,
-        revokedBy: null,
-        revokedAt: null,
-        bootstrapReference: null,
-        approvalIds,
-        auditReferences: [],
-        recordVersion: 1,
-        createdAt: now,
-        updatedAt: now,
-      }),
-    );
-    const e = await this.audit.record(this.authoritySource.manager, {
+    /**
+     * ARENA 4 workforce role governance remediation: the slot's history is APPEND-ONLY. Every
+     * grant persists a NEW row with the next version of the slot — it never renumbers or
+     * overwrites an earlier grant. The version is the slot's live version plus one, so the
+     * `(assignment_reference, assignment_version)` unique constraint records the whole grant
+     * sequence of the slot instead of colliding with its own first grant.
+     */
+    const row = await this.insertAssignmentRow(r, {
+      id: randomUUID(),
+      assignmentReference: ref,
+      assignmentVersion: slot.liveVersion + 1,
+      principalId: c.targetPrincipalId,
+      roleKey: c.roleKey,
+      scopes,
+      status: 'ACTIVE',
+      interim: true,
+      initiatedScope,
+      effectiveFrom: new Date(c.effectiveFrom),
+      effectiveTo: new Date(c.effectiveTo),
+      assignedBy: c.principal.principalId,
+      assignedAt: now,
+      revokedBy: null,
+      revokedAt: null,
+      bootstrapReference: null,
+      approvalIds,
+      auditReferences: [],
+      recordVersion: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const e = await this.audit.record(manager, {
       entityType: 'A2_FINANCE_ROLE_ASSIGNMENT',
       entityId: row.id,
       action: auditAction,
@@ -530,6 +821,7 @@ export class A2FinanceRoleAdministrationService {
       correlationId: c.correlationId,
       newValues: {
         assignmentReference: ref,
+        assignmentVersion: row.assignmentVersion,
         targetPrincipalId: c.targetPrincipalId,
         roleKey: c.roleKey,
         scopes,

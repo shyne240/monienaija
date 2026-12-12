@@ -23,6 +23,11 @@ type RoleReview = {
   from: string;
   to: string;
   approvals: string[];
+  /**
+   * The assignment slot's live version this change is presented against. `0` means the slot has
+   * never been granted. The server rejects a change whose version no longer matches the slot.
+   */
+  expectedVersion: number;
 };
 
 const FINANCE_ROLES = ['FINANCE_PREPARER', 'FINANCE_CONTROLLER', 'FINANCE_AUDITOR'];
@@ -179,6 +184,15 @@ const RoleWorkspace: React.FC<{
   const [effectiveFrom, setEffectiveFrom] = useState('');
   const [effectiveTo, setEffectiveTo] = useState('');
   const [approvalIds, setApprovalIds] = useState('');
+  /**
+   * The approval this workspace prepared on the server, and the assignment-slot version it was
+   * prepared against. The version is part of the server-computed fingerprint, so the change that
+   * spends this approval must present exactly the same version.
+   */
+  const [preparedApproval, setPreparedApproval] = useState<{
+    approvalId: string;
+    expectedVersion: number;
+  } | null>(null);
   const [customRoleKey, setCustomRoleKey] = useState('');
   const [approvalNotice, setApprovalNotice] = useState('');
   const [approvalBusy, setApprovalBusy] = useState(false);
@@ -241,6 +255,7 @@ const RoleWorkspace: React.FC<{
       setSuccess(false);
       setSuccessDetails(null);
       setApprovalIds('');
+      setPreparedApproval(null);
       setApprovalNotice('');
       setError('');
       setIdentity({ id: '', loading: false, detail: null, problem: message });
@@ -323,6 +338,20 @@ const RoleWorkspace: React.FC<{
     verifiedIdentity?.roles
       .filter((role) => role.status === 'ACTIVE')
       .map((role) => role.roleKey) ?? [];
+  /**
+   * The assignment slot's live version for the chosen role, as the directory reported it.
+   *
+   * `0` means the slot has never been granted. The value is presented to the server as
+   * `expectedVersion`, so an operator always acts against the version they actually saw and a
+   * change made against a superseded version is refused instead of silently overwriting it.
+   */
+  const observedSlotVersion = (detail: WorkforcePrincipalDetail | null, role: string): number => {
+    if (!detail) return 0;
+    const versions = detail.roles
+      .filter((entry) => entry.roleKey === role)
+      .map((entry) => (Number.isSafeInteger(entry.currentVersion) ? entry.currentVersion! : 0));
+    return versions.length > 0 ? Math.max(...versions) : 0;
+  };
   /** Explains why the chosen action contradicts the target's verified current roles. */
   const identityConflict = verifiedIdentity
     ? action === 'assign'
@@ -354,6 +383,7 @@ const RoleWorkspace: React.FC<{
           : 'revoke',
     );
     setApprovalIds('');
+    setPreparedApproval(null);
     setError('');
     setSuccess(false);
   };
@@ -395,11 +425,13 @@ const RoleWorkspace: React.FC<{
       setError('Enter a valid effective window where Effective To is later than Effective From.');
       return;
     }
+    let observedIdentity: WorkforcePrincipalDetail | null = verifiedIdentity;
     if (canViewDirectory) {
       const freshDetail = await loadIdentity(trimmedTarget);
       if (!freshDetail) {
         return;
       }
+      observedIdentity = freshDetail;
       const freshActiveRoles = freshDetail.roles
         .filter((role) => role.status === 'ACTIVE')
         .map((role) => role.roleKey);
@@ -416,6 +448,22 @@ const RoleWorkspace: React.FC<{
         return;
       }
     }
+    const reviewApprovals =
+      domain === 'finance' && approvalIds.trim()
+        ? approvalIds
+            .split(',')
+            .map((id) => id.trim())
+            .filter(Boolean)
+        : [];
+    /**
+     * The version this change is presented against. When the operator spent the approval this
+     * workspace prepared, the change MUST present the version that approval was prepared
+     * against — the server binds the two in one fingerprint. Otherwise the freshly observed
+     * slot version is used, and the server refuses the change if the slot moved on.
+     */
+    const preparedIsSpent = Boolean(
+      preparedApproval && reviewApprovals.includes(preparedApproval.approvalId),
+    );
     setPendingReview({
       domain,
       action,
@@ -423,13 +471,10 @@ const RoleWorkspace: React.FC<{
       role: effectiveRole,
       from: start.toISOString(),
       to: end.toISOString(),
-      approvals:
-        domain === 'finance' && approvalIds.trim()
-          ? approvalIds
-              .split(',')
-              .map((id) => id.trim())
-              .filter(Boolean)
-          : [],
+      approvals: reviewApprovals,
+      expectedVersion: preparedIsSpent
+        ? preparedApproval!.expectedVersion
+        : observedSlotVersion(observedIdentity, effectiveRole),
     });
   };
 
@@ -456,6 +501,7 @@ const RoleWorkspace: React.FC<{
           roleKey: review.role,
           effectiveFrom: review.from,
           effectiveTo: review.to,
+          expectedVersion: review.expectedVersion,
           ...(review.domain === 'finance'
             ? { approvalIds: review.approvals.length > 0 ? review.approvals : undefined }
             : {}),
@@ -468,6 +514,7 @@ const RoleWorkspace: React.FC<{
               effectiveFrom: review.from,
               effectiveTo: review.to,
               approvalIds: review.domain === 'finance' ? review.approvals : [],
+              expectedVersion: review.expectedVersion,
             },
           },
         );
@@ -505,6 +552,7 @@ const RoleWorkspace: React.FC<{
       setEffectiveFrom('');
       setEffectiveTo('');
       setApprovalIds('');
+      setPreparedApproval(null);
     } catch (err: any) {
       if (request === requestGeneration.current) {
         setUncertainRole(review);
@@ -1044,14 +1092,23 @@ const RoleWorkspace: React.FC<{
                         }
                         setApprovalBusy(true);
                         try {
+                          const preparedVersion = observedSlotVersion(
+                            verifiedIdentity,
+                            effectiveRole,
+                          );
                           const prepared = await Arena4OperationsApi.prepareRoleChangeApproval({
                             operation: action === 'assign' ? 'ASSIGN' : 'REVOKE',
                             targetPrincipalId: targetPrincipalId.trim(),
                             roleKey: effectiveRole,
                             effectiveFrom: start.toISOString(),
                             effectiveTo: end.toISOString(),
+                            expectedVersion: preparedVersion,
                             reason:
                               'Prepared from Admin Web role governance for an independent checker.',
+                          });
+                          setPreparedApproval({
+                            approvalId: prepared.approvalId,
+                            expectedVersion: preparedVersion,
                           });
                           setApprovalIds(prepared.approvalId);
                           setApprovalNotice(

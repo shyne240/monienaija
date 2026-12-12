@@ -141,6 +141,9 @@ describe('B9 Workforce & Approvals (real PostgreSQL + real HTTP)', () => {
       roleKey: 'FINANCE_AUDITOR',
       effectiveFrom,
       effectiveTo,
+      // ARENA 4 slot version contract: the approval is bound to the assignment slot's live
+      // version, so the fingerprint the checker signs and the grant that spends it agree.
+      expectedVersion: 0,
     };
     assignFingerprint = roles.fingerprint('FINANCE_ROLE_ASSIGN', command as any);
 
@@ -337,6 +340,7 @@ describe('B9 Workforce & Approvals (real PostgreSQL + real HTTP)', () => {
           roleKey: 'FINANCE_AUDITOR',
           effectiveFrom,
           effectiveTo,
+          expectedVersion: 0,
           approvalIds: [assignApprovalId],
         })
         .expect(201);
@@ -350,7 +354,8 @@ describe('B9 Workforce & Approvals (real PostgreSQL + real HTTP)', () => {
       expect(row.status).toBe('CONSUMED');
       expect(row.consumedAt).toBeInstanceOf(Date);
 
-      // The same approval cannot authorise a second change.
+      // The same approval cannot authorise a second change. The slot's live version is now 1, so
+      // the retry presents it and reaches the approval check, which refuses the spent approval.
       await request(app.getHttpServer())
         .post(`${API}/internal/a2/workforce/roles`)
         .set(auth('SUPER_ADMIN'))
@@ -359,6 +364,7 @@ describe('B9 Workforce & Approvals (real PostgreSQL + real HTTP)', () => {
           roleKey: 'FINANCE_AUDITOR',
           effectiveFrom,
           effectiveTo,
+          expectedVersion: 1,
           approvalIds: [assignApprovalId],
         })
         .expect(403);

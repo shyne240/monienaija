@@ -42,6 +42,16 @@ export interface WorkforceRoleView {
   assignedAt: Date | string;
   revokedAt: Date | string | null;
   readOnly: boolean;
+  /** This record's version in the slot's append-only assignment history. */
+  assignmentVersion: number;
+  /**
+   * The slot's LIVE version — the highest version the slot has ever reached.
+   *
+   * A grant of this slot must present exactly this value as its `expectedVersion`; `0` means the
+   * slot has never been granted. It is the value the role-assignment client sends, so an
+   * operator always grants against the version they actually saw.
+   */
+  currentVersion: number;
 }
 
 export interface WorkforceInstitutionScopeView {
@@ -151,6 +161,8 @@ interface AssignmentRow {
   assigned_at: Date;
   revoked_at: Date | null;
   read_only: boolean;
+  assignment_version: number;
+  slot_live_version: number;
 }
 
 interface SessionRow {
@@ -490,7 +502,11 @@ export class WorkforceDirectoryService {
     if (principalIds.length === 0) return [];
     const assignments = await this.dataSource.query<AssignmentRow[]>(
       `SELECT a.principal_id, a.role_key, a.status, a.effective_from, a.effective_to,
-              a.assigned_by, a.assigned_at, a.revoked_at, COALESCE(r.read_only, FALSE) AS read_only
+              a.assigned_by, a.assigned_at, a.revoked_at, COALESCE(r.read_only, FALSE) AS read_only,
+              a.assignment_version,
+              MAX(a.assignment_version) OVER (
+                PARTITION BY a.principal_id, a.role_key
+              ) AS slot_live_version
          FROM a2_finance_role_assignments a
          LEFT JOIN authorization_roles r ON r.role_key = a.role_key
         WHERE a.principal_id = ANY($1::text[])
@@ -629,6 +645,15 @@ export class WorkforceDirectoryService {
         assignedAt: row.assigned_at,
         revokedAt: row.revoked_at,
         readOnly: row.read_only,
+        /**
+         * ARENA 4 workforce role governance remediation: the slot's own version and the slot's
+         * LIVE version. `assignmentVersion` is this record's version in the slot's append-only
+         * history; `currentVersion` is the version a new grant of the same slot must present as
+         * its `expectedVersion` — the highest version the slot has ever reached, which is `0`
+         * for a slot that has never been granted.
+         */
+        assignmentVersion: Number(row.assignment_version),
+        currentVersion: Number(row.slot_live_version),
       }));
       return {
         principalId,

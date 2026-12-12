@@ -159,7 +159,15 @@ export interface WorkforceDirectoryPage {
     displayName?: string;
     principalType: string;
     accountStatus: string;
-    roles: Array<{ roleKey: string; status: string; readOnly: boolean }>;
+    roles: Array<{
+      roleKey: string;
+      status: string;
+      readOnly: boolean;
+      /** This record's version in the slot's append-only assignment history. */
+      assignmentVersion?: number;
+      /** The slot's live version — the value a new grant must present as `expectedVersion`. */
+      currentVersion?: number;
+    }>;
     readOnlyPrincipal: boolean;
     institutionScope: {
       mode: string;
@@ -198,6 +206,10 @@ export interface WorkforcePrincipalDetail {
     assignedBy?: string;
     assignedAt?: string;
     revokedAt?: string | null;
+    /** This record's version in the slot's append-only assignment history. */
+    assignmentVersion?: number;
+    /** The slot's live version — the value a new grant must present as `expectedVersion`. */
+    currentVersion?: number;
   }>;
   /** True when every held role is revoked or read-only — the projection never widens this. */
   readOnlyPrincipal?: boolean;

@@ -176,6 +176,7 @@ describe('V1-ADMINISTRATOR-ROLE-AND-ASSIGNMENT-IMPLEMENTATION-01 — real Postgr
     token: string,
     targetPrincipalId: string,
     roleKey: string,
+    expectedVersion = 0,
   ): Promise<request.Response> {
     return request(app.getHttpServer())
       .post(ROLES_PATH)
@@ -185,6 +186,9 @@ describe('V1-ADMINISTRATOR-ROLE-AND-ASSIGNMENT-IMPLEMENTATION-01 — real Postgr
         roleKey,
         effectiveFrom: new Date().toISOString(),
         effectiveTo: new Date(Date.now() + 86_400_000).toISOString(),
+        // ARENA 4 slot version contract: a grant presents the assignment slot's live version.
+        // The target has no assignment of this role yet, so the live version is 0.
+        expectedVersion,
       });
   }
 
