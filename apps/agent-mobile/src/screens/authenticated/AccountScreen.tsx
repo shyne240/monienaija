@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { theme } from '../../theme';
 import { AgentTabBar } from '../../components/AgentTabBar';
+import { AccountSectionNav } from '../../components/AccountSectionNav';
 
 const { brand } = theme;
 import { Card } from '../../components/Card';
@@ -113,13 +114,54 @@ export const AccountScreen: React.FC = () => {
     void terminalsQuery.refetch();
   };
 
+  /**
+   * ACCOUNT SECTIONS — the approved design splits the long Account page into navigable parts
+   * while keeping every existing card, permission and action exactly where it was.
+   *
+   * This is a jump list over the same single scroll view rather than eight separate routes. That
+   * choice is deliberate:
+   *   - nothing is remounted, so a tap does not re-issue any of the six account queries;
+   *   - every existing testID, action and permission gate stays in one component, so no screen
+   *     can drift out of sync with another;
+   *   - "sections" therefore cannot hide content the way disconnected pages could.
+   *
+   * Each offset is measured on layout, so it stays correct when a card grows (an error banner, a
+   * longer limits list) instead of relying on hard-coded pixel positions.
+   */
+  const scrollRef = useRef<ScrollView>(null);
+  const sectionOffsets = useRef<Record<string, number>>({});
+
+  const accountSections = [
+    // Order mirrors the page exactly, so the jump list never lies about where a section is.
+    { key: 'contact', label: 'Profile & security', icon: 'shield-account-outline' as const },
+    { key: 'receiving', label: 'Contact & receiving number', icon: 'phone-outline' as const },
+    { key: 'services', label: 'Services & limits', icon: 'view-grid-outline' as const },
+    { key: 'network', label: 'Outlets & terminals', icon: 'store-marker-outline' as const },
+    { key: 'help', label: 'Support & sign out', icon: 'lifebuoy' as const },
+  ];
+
+  const jumpTo = (key: string) => {
+    const y = sectionOffsets.current[key];
+    if (typeof y === 'number') {
+      scrollRef.current?.scrollTo({ y: Math.max(y - theme.spacing.sm, 0), animated: true });
+    }
+  };
+
+  const registerSection = (key: string) => (event: { nativeEvent: { layout: { y: number } } }) => {
+    sectionOffsets.current[key] = event.nativeEvent.layout.y;
+  };
+
   return (
     <View style={styles.screen}>
     <ScrollView
+      ref={scrollRef}
       contentContainerStyle={styles.container}
       refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refreshAll} />}
     >
+      <AccountSectionNav sections={accountSections} onJump={jumpTo} />
+
       {/* Agent profile */}
+      <View onLayout={registerSection('contact')}>
       <Card style={styles.card} testID="account-profile-card">
         <Text style={styles.sectionTitle}>Agent Profile</Text>
         {profileQuery.isLoading ? (
@@ -226,6 +268,8 @@ export const AccountScreen: React.FC = () => {
           testID="nav-support"
         />
       </Card>
+      </View>
+      <View onLayout={registerSection('receiving')}>
 
       {/* Receiving number */}
       <Card style={styles.card} testID="account-receiving-card">
@@ -258,6 +302,8 @@ export const AccountScreen: React.FC = () => {
           </Text>
         )}
       </Card>
+      </View>
+      <View onLayout={registerSection('services')}>
 
       {/* Capabilities summary (fail-closed; backend authoritative) */}
       <Card style={styles.card} testID="account-capabilities-card">
@@ -309,6 +355,8 @@ export const AccountScreen: React.FC = () => {
           refreshes with the server.
         </Text>
       </Card>
+      </View>
+      <View onLayout={registerSection('network')}>
 
       {/* Outlets (read-only list; no management operations exist) */}
       <Card style={styles.card} testID="account-outlets-card">
@@ -372,6 +420,8 @@ export const AccountScreen: React.FC = () => {
           ))
         )}
       </Card>
+      </View>
+      <View onLayout={registerSection('help')}>
 
       <Button
         loading={isLoggingOut}
@@ -380,6 +430,7 @@ export const AccountScreen: React.FC = () => {
         onPress={logout}
         testID="account-logout"
       />
+      </View>
     </ScrollView>
 
       <AgentTabBar active="Account" onNavigate={(key) => navigation.navigate(key)} />

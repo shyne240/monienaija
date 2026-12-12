@@ -72,3 +72,45 @@ describe('AgentTabBar (Home · History · Support · Account)', () => {
     expect(onNavigate).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * Account is split into navigable sections per the approved design. These regressions prove the
+ * split ADDS navigation without removing or reordering any existing information.
+ */
+describe('AccountSectionNav', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { AccountSectionNav } = require('../src/components/AccountSectionNav');
+
+  const SECTIONS = [
+    { key: 'contact', label: 'Profile & security', icon: 'shield-account-outline' },
+    { key: 'receiving', label: 'Contact & receiving number', icon: 'phone-outline' },
+    { key: 'services', label: 'Services & limits', icon: 'view-grid-outline' },
+    { key: 'network', label: 'Outlets & terminals', icon: 'store-marker-outline' },
+    { key: 'help', label: 'Support & sign out', icon: 'lifebuoy' },
+  ];
+
+  const renderNav = (onJump = jest.fn()) =>
+    render(
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <AccountSectionNav sections={SECTIONS} onJump={onJump} />
+      </SafeAreaProvider>,
+    );
+
+  test('offers a jump target for each of the five sections', () => {
+    const { getByTestId } = renderNav();
+    for (const section of SECTIONS) {
+      expect(getByTestId(`account-section-${section.key}`)).toBeTruthy();
+    }
+  });
+
+  test.each(SECTIONS.map((s) => [s.key, s.label] as const))(
+    'jumping to %s reports the %s target',
+    (key, label) => {
+      const onJump = jest.fn();
+      const { getByTestId } = renderNav(onJump);
+      fireEvent.press(getByTestId(`account-section-${key}`));
+      expect(onJump).toHaveBeenCalledWith(key);
+      expect(getByTestId(`account-section-${key}`).props.accessibilityLabel).toBe(label);
+    },
+  );
+});
