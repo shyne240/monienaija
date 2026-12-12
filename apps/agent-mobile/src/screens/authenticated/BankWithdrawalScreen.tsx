@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { theme } from '../../theme';
 import { Button } from '../../components/Button';
@@ -15,7 +15,7 @@ import { clearPendingAgentBankWithdrawalIntent, isStaleAgentIntent, loadPendingA
 import { ApiClient } from '../../services/api-client';
 import { getAgentFinancialPosition } from '../../services/agent-api';
 import { formatMinor } from '../../utils/presentation';
-import { RootStackParamList } from '../../navigation/types';
+import type { RootStackParamList } from '../../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'BankWithdrawal'>;
 
@@ -147,7 +147,7 @@ export const AgentBankWithdrawalScreen: React.FC = () => {
     let effectiveCreatedAt = restoredIntent?.createdAt ?? (staleIntent ? staleIntent.createdAt : null);
     if (staleIntent || restoredIntent) {
       const anchor = (staleIntent ?? restoredIntent)!;
-      const candidate = { walletAccountId: walletId, beneficiaryId: selected!.id, amountMinor: parsed, currency: 'NGN' as const };
+      const candidate = { walletAccountId: walletId, beneficiaryId: selected.id, amountMinor: parsed, currency: 'NGN' as const };
       const matches = matchesPendingAgentBankIntent(anchor, candidate);
       if (!matches) {
         const unresolved = await isExactPendingUnresolvedOnServer(anchor.idempotencyKey);

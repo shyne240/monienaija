@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { RouteProp, useRoute } from '@react-navigation/native';
+import type { RouteProp} from '@react-navigation/native';
+import { useRoute } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../theme';

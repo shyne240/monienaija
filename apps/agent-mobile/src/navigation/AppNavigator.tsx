@@ -4,7 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { theme } from '../theme';
 
 const { brand } = theme;
-import { RootStackParamList } from './types';
+import type { RootStackParamList } from './types';
 import { useAuthStore } from '../store/auth-store';
 
 import { SplashScreen } from '../screens/unauthenticated/SplashScreen';

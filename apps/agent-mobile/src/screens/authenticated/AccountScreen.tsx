@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 
 import { theme } from '../../theme';
@@ -405,7 +405,7 @@ export const AccountScreen: React.FC = () => {
             <OutletRow
               key={outlet.id}
               outlet={outlet}
-              last={idx === outletsQuery.data!.length - 1}
+              last={idx === outletsQuery.data.length - 1}
             />
           ))
         )}
@@ -438,7 +438,7 @@ export const AccountScreen: React.FC = () => {
               outletName={
                 terminal.outletId ? (outletLabelById.get(terminal.outletId) ?? null) : null
               }
-              last={idx === terminalsQuery.data!.length - 1}
+              last={idx === terminalsQuery.data.length - 1}
             />
           ))
         )}
