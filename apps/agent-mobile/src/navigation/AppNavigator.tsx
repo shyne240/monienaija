@@ -103,7 +103,9 @@ export const AppNavigator: React.FC = () => {
         <Stack.Screen
           name="RotateCredential"
           component={RotateCredentialScreen}
-          options={{ title: 'Set Your New Password', headerBackVisible: false }}
+          // The contract renames this surface: the Agent sets a six-digit PASSCODE, not a password.
+          // The header was the one place still saying "password" after the screens were rewritten.
+          options={{ title: 'Choose your passcode', headerBackVisible: false }}
         />
       ) : !isAuthenticated ? (
         <Stack.Screen
