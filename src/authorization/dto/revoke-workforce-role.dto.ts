@@ -18,8 +18,15 @@ export class RevokeWorkforceRoleDto {
   @IsUUID(undefined, { each: true })
   approvalIds!: string[];
 
+  /**
+   * The assignment slot's live version, as the caller last observed it.
+   *
+   * `0` is a slot that has never been granted. When supplied, the revocation must match the
+   * slot's live version, so a revocation prepared against an older grant cannot silently
+   * retire a newer one.
+   */
   @IsOptional()
   @IsInt()
-  @Min(1)
+  @Min(0)
   expectedVersion?: number;
 }

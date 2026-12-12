@@ -110,8 +110,64 @@ describe('Admin Web operational role governance', () => {
         roleKey: 'COMPLIANCE',
         effectiveFrom: new Date('2026-10-23T10:00').toISOString(),
         effectiveTo: new Date('2027-10-23T10:00').toISOString(),
+        expectedVersion: 0,
       });
       expect(view.getByText('Operational role assigned successfully.')).toBeTruthy();
+    });
+  });
+
+  test('the assignment presents the slot version the workforce directory reported', async () => {
+    setPrincipal(['ADMINISTRATOR'], [
+      'workforce.role.assign_operational',
+      'workforce.role.view',
+    ]);
+    (ApiClient.get as jest.Mock).mockResolvedValue({
+      principalId: 'issuer:operator-29',
+      displayName: 'Operator 29',
+      principalType: 'WORKFORCE',
+      accountStatus: 'ACTIVE',
+      readOnlyPrincipal: false,
+      roles: [
+        {
+          roleKey: 'COMPLIANCE',
+          status: 'REVOKED',
+          readOnly: false,
+          assignmentVersion: 2,
+          currentVersion: 2,
+        },
+      ],
+      institutionScope: { mode: 'NONE', platformFunctionGranted: false, active: [], revokedCount: 0 },
+      activeSessionCount: 0,
+      lastSeenAt: null,
+      permissionCount: 0,
+      privilegedPermissionCount: 0,
+      effectivePermissions: [],
+      administrativeAuthorizations: [],
+      supportAccount: null,
+      sessions: [],
+    });
+    const view = render(<RoleAssignmentScreen />);
+    fireEvent.change(view.getByLabelText('Target Principal ID (e.g. issuer:subject)'), {
+      target: { value: 'issuer:operator-29' },
+    });
+    fireEvent.change(view.getByLabelText('Select Role Entitlement'), {
+      target: { value: 'COMPLIANCE' },
+    });
+    fireEvent.change(view.getByLabelText('Effective From'), {
+      target: { value: '2026-10-23T10:00' },
+    });
+    fireEvent.change(view.getByLabelText('Effective To'), {
+      target: { value: '2027-10-23T10:00' },
+    });
+    fireEvent.click(view.getByRole('button', { name: 'Commit Role Assignment' }));
+    const confirm = await view.findByRole('button', { name: 'Confirm role change' });
+    fireEvent.click(confirm);
+
+    await waitFor(() => {
+      expect(ApiClient.post).toHaveBeenCalledWith(
+        '/internal/a2/workforce/roles',
+        expect.objectContaining({ expectedVersion: 2 }),
+      );
     });
   });
 
@@ -142,6 +198,7 @@ describe('Admin Web operational role governance', () => {
             effectiveFrom: new Date('2026-10-23T10:00').toISOString(),
             effectiveTo: new Date('2027-10-23T10:00').toISOString(),
             approvalIds: [],
+            expectedVersion: 0,
           },
         },
       );

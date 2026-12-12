@@ -40,8 +40,15 @@ export class AssignWorkforceRoleDto {
   @IsUUID(undefined, { each: true })
   approvalIds?: string[];
 
+  /**
+   * The assignment slot's live version, as the caller last observed it.
+   *
+   * `0` is the FIRST grant of a slot — the slot has no history yet — so the transport accepts
+   * zero. The domain service REQUIRES the field: an omitted version would silently mean
+   * "whatever is current", which is the blind overwrite the version contract exists to prevent.
+   */
   @IsOptional()
   @IsInt()
-  @Min(1)
+  @Min(0)
   expectedVersion?: number;
 }

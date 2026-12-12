@@ -47,6 +47,18 @@ export class A2WorkforceSession {
 @Index('uq_a2_finance_assignment_reference_version', ['assignmentReference', 'assignmentVersion'], {
   unique: true,
 })
+/**
+ * ARENA 4 workforce role governance remediation: at most ONE live grant per assignment slot.
+ *
+ * The slot is the deterministic `(principal, role)` reference; a revocation retires the live row
+ * in place, which removes it from this partial index, so a later re-grant of the same slot is
+ * legal and appends the next version of the slot's history.
+ */
+@Index('uq_a2_finance_assignment_active_slot', ['assignmentReference'], {
+  unique: true,
+  where: `"status" = 'ACTIVE'`,
+})
+@Check('chk_a2_finance_assignment_version_positive', 'assignment_version >= 1')
 @Index('idx_a2_finance_assignment_principal_status', ['principalId', 'status'])
 @Index('idx_a2_finance_assignment_role_status', ['roleKey', 'status'])
 @Check('chk_a2_finance_assignment_status', "status IN ('ACTIVE','REVOKED')")

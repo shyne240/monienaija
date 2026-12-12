@@ -238,6 +238,7 @@ describe('B9 configurable workforce roles (real PostgreSQL + real HTTP)', () => 
           roleKey: ROLE_KEY,
           effectiveFrom,
           effectiveTo,
+          expectedVersion: 0,
         })
         .expect(403);
     });
@@ -252,6 +253,7 @@ describe('B9 configurable workforce roles (real PostgreSQL + real HTTP)', () => 
           roleKey: ROLE_KEY,
           effectiveFrom,
           effectiveTo,
+          expectedVersion: 0,
           reason: 'B9 acceptance: grant SOC_ANALYST to the security operations analyst',
         })
         .expect(201);
@@ -281,6 +283,7 @@ describe('B9 configurable workforce roles (real PostgreSQL + real HTTP)', () => 
           roleKey: ROLE_KEY,
           effectiveFrom,
           effectiveTo,
+          expectedVersion: 0,
           approvalIds: [assignmentApprovalId],
         })
         .expect(201);
