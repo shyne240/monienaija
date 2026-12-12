@@ -52,21 +52,43 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Why a request ended without an HTTP response. This is the fact the financial copy keys off, so it
+ * is modelled explicitly rather than inferred from a message string.
+ *
+ *  - `timeout`      we gave up waiting. The request was on the wire; the server may have acted.
+ *  - `lost-response` the connection dropped after the request was sent. Classic commit-then-lost-reply.
+ *  - `transport`    a generic fetch failure (DNS, TLS, reset, CORS preflight). Non-idempotent requests
+ *                   are still retried by the platform, so we cannot prove the server never saw it.
+ *  - `not-sent`     the request provably never left this device — e.g. the body could not be
+ *                   serialised. Nothing can have happened, so retrying is genuinely safe.
+ */
+export type NetworkFailureReason = 'timeout' | 'lost-response' | 'transport' | 'not-sent';
+
 export class NetworkError extends Error {
   /**
-   * True when the request was ABANDONED BY US (the timeout elapsed) rather than refused.
+   * True when we CANNOT establish that the request did not reach the server.
    *
-   * Those are different facts. A refused connection never reached the server, so nothing happened
-   * and retrying is safe. A timeout means we stopped listening — the request may well have been
-   * received and carried out. For a financial write that is an UNCERTAIN outcome, and the copy and
-   * the recovery path must not treat it as a failure.
+   * This is deliberately the default for anything that was already handed to `fetch`. Our earlier
+   * version only marked our own timeout as unknown and treated every other transport failure as a
+   * refusal — "No network connection. Check your connection and retry." That is wrong and it is
+   * dangerous: a connection dropped AFTER the server committed produces exactly the same fetch
+   * rejection as one that never connected. We cannot tell them apart from the client, so for money we
+   * must assume the worse case and reconcile instead of inviting a second submission.
+   *
+   * Only two things justify `false`: a connection we never attempted, and a definitive server
+   * rejection (which arrives as `ApiError`, not this class).
    */
   public readonly outcomeUnknown: boolean;
 
-  constructor(message: string, outcomeUnknown = false) {
+  public readonly reason: NetworkFailureReason;
+
+  constructor(message: string, reason: NetworkFailureReason = 'transport') {
     super(message);
     this.name = 'NetworkError';
-    this.outcomeUnknown = outcomeUnknown;
+    this.reason = reason;
+    // `not-sent` is the ONLY reason that proves nothing happened.
+    this.outcomeUnknown = reason !== 'not-sent';
   }
 }
 
@@ -224,12 +246,30 @@ export async function request<T>(endpoint: string, options: ApiClientOptions = {
         throw new NetworkError(
           'The server took too long to respond. Check your connection and try again.',
           // We gave up listening. Whether the request was carried out is unknown.
-          true,
+          'timeout',
         );
       }
       throw error;
     }
-    throw new NetworkError(error instanceof Error ? error.message : 'Network request failed');
+    /**
+     * Everything that reaches here was already passed to `fetch`, so by default we CANNOT claim the
+     * server never saw it. A connection reset after the request bytes went out is indistinguishable
+     * from one that failed before the headers did, and browsers/proxies retry non-idempotent
+     * requests on their own. So the default is `transport` — ambiguous — and only the explicitly
+     * provable case is downgraded.
+     *
+     * What IS provable: the request body could not be serialised (a cycle, a BigInt), in which case
+     * no transport was ever attempted. `JSON.stringify` throws before `fetch` is called, so honour
+     * that signal when the message carries it.
+     */
+    const reason: NetworkFailureReason =
+      error instanceof Error && /serializ|circular|BigInt/i.test(error.message)
+        ? 'not-sent'
+        : 'transport';
+    throw new NetworkError(
+      error instanceof Error ? error.message : 'Network request failed',
+      reason,
+    );
   } finally {
     clearTimeout(timeoutId);
   }

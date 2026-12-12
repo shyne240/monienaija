@@ -1153,17 +1153,25 @@ export function describeApiError(error: unknown): string {
     return error.message;
   }
   if (error instanceof Error && error.name === 'NetworkError') {
-    // A TIMEOUT IS NOT A FAILURE.
+    // A LOST RESPONSE IS NOT A FAILURE — AND NOT ONLY WHEN IT IS A TIMEOUT.
     //
     // `describeCashToCashError`, `describeCashOutError` and `describeCashToCashClaimError` all fall
     // through to this function for network errors, so this single branch decides what an Agent is
-    // told when a financial request stops waiting. A timeout means WE stopped listening — the
-    // request may already have been posted. Phrasing that as "no network connection, retry" invites
-    // a second payment for an operation that may have gone through, which is the one thing the
-    // brief forbids. A refused connection is different: it never reached the server, so retrying is
-    // safe and the old copy is correct.
+    // told whenever a financial request ends without an HTTP response.
+    //
+    // A timeout is the obvious ambiguous case: we stopped listening while the server may have been
+    // committing. But it is not the only one. A connection dropped after the request bytes went out
+    // — a lost response — produces the identical client-side rejection, and a generic transport
+    // failure cannot be distinguished from one either. All of them mean "we do not know", and the
+    // only honest instruction is to reconcile before submitting again.
+    //
+    // The sole case that may invite an immediate retry is a request we provably never sent, which
+    // the client marks `not-sent` (body could not be serialised, so `fetch` was never reached).
     if ((error as Error & { outcomeUnknown?: boolean }).outcomeUnknown) {
-      return 'The request timed out, so it is not yet known whether it went through. Do not start another one. Check your transactions, and contact support if it does not appear.';
+      return (
+        'The connection dropped before we got a confirmation, so it is not yet known whether this went through. ' +
+        'Do not start another one. Check your transactions, and contact support if it does not appear.'
+      );
     }
     return 'No network connection. Check your connection and retry.';
   }
