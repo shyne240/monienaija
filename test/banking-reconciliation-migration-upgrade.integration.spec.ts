@@ -34,7 +34,10 @@ const REWARD_PROPOSAL_LINKS = 'RewardRuleProposalLinks1785753601100';
 const AUDIT_DELETE_REVOCATION = 'RevokeRuntimeAuditEventDelete1785753601200';
 const SHARED_DAILY_OUTBOUND = 'SharedCustomerDailyOutboundAllowance1785753601300';
 const CUSTOMER_NOTIFICATIONS = 'CustomerOneToOneNotifications1785753601301';
-const COMBINED_HEAD = CUSTOMER_NOTIFICATIONS;
+// Arena 4 appended the workforce role assignment slot governance (1302) after every frozen
+// predecessor. Published identity; never renumber.
+const WORKFORCE_SLOT_GOVERNANCE = 'WorkforceRoleAssignmentSlotGovernance1785753601302';
+const COMBINED_HEAD = WORKFORCE_SLOT_GOVERNANCE;
 const LEGACY_INTEGRATION_HEAD = PLATFORM_FUNDS;
 const BANKING_AND_RECONCILIATION = [
   BANKING,
@@ -50,12 +53,13 @@ const AFTER_0813 = [
   AUDIT_DELETE_REVOCATION,
   SHARED_DAILY_OUTBOUND,
   CUSTOMER_NOTIFICATIONS,
+  WORKFORCE_SLOT_GOVERNANCE,
 ] as const;
 const PRE_50_APPENDED = [...TIER_DEFAULTS, ...AFTER_0813] as const;
 
 const LIVE_INTEGRATION_SCHEMA_SIZE = 183;
 const PRE_50_SCHEMA_SIZE = 173;
-const COMBINED_SCHEMA_SIZE = 186;
+const COMBINED_SCHEMA_SIZE = 187;
 
 interface MigrationFile {
   timestamp: number;
@@ -143,6 +147,7 @@ describe('combined integration + Nigeria policy + Rewards migration chain (real 
     expect(byName.get(AUDIT_DELETE_REVOCATION)).toBe(1785753601200);
     expect(byName.get(SHARED_DAILY_OUTBOUND)).toBe(1785753601300);
     expect(byName.get(CUSTOMER_NOTIFICATIONS)).toBe(1785753601301);
+    expect(byName.get(WORKFORCE_SLOT_GOVERNANCE)).toBe(1785753601302);
 
     const platformFundsTimestamp = byName.get(PLATFORM_FUNDS)!;
     const referenceTimestamp = byName.get(NIGERIA_MMO_REFERENCE)!;
@@ -154,6 +159,9 @@ describe('combined integration + Nigeria policy + Rewards migration chain (real 
     expect(byName.get(REWARD_PROPOSAL_LINKS)!).toBeLessThan(byName.get(AUDIT_DELETE_REVOCATION)!);
     expect(byName.get(AUDIT_DELETE_REVOCATION)!).toBeLessThan(byName.get(SHARED_DAILY_OUTBOUND)!);
     expect(byName.get(SHARED_DAILY_OUTBOUND)!).toBeLessThan(byName.get(CUSTOMER_NOTIFICATIONS)!);
+    expect(byName.get(CUSTOMER_NOTIFICATIONS)!).toBeLessThan(
+      byName.get(WORKFORCE_SLOT_GOVERNANCE)!,
+    );
     expect(onDisk.map((migration) => migration.timestamp)).toEqual(
       [...onDisk.map((migration) => migration.timestamp)].sort((left, right) => left - right),
     );
@@ -162,19 +170,20 @@ describe('combined integration + Nigeria policy + Rewards migration chain (real 
 
     // Exact descending tail: 1301, 1300, #88 1200, 1100, 1000, 0920, 0910, 0901, 0900, 0814, 0813.
     expect(onDisk.at(-1)!.name).toBe(COMBINED_HEAD);
-    expect(onDisk.at(-2)!.name).toBe(SHARED_DAILY_OUTBOUND);
-    expect(onDisk.at(-3)!.name).toBe(AUDIT_DELETE_REVOCATION);
-    expect(onDisk.at(-4)!.name).toBe(REWARD_PROPOSAL_LINKS);
-    expect(onDisk.at(-5)!.name).toBe(ADDRESS_EVIDENCE);
-    expect(onDisk.at(-6)!.name).toBe(CREDENTIAL_PROFILES);
-    expect(onDisk.at(-7)!.name).toBe(RECONCILIATION);
-    expect(onDisk.at(-8)!.name).toBe(RETURN_REFUNDS);
-    expect(onDisk.at(-9)!.name).toBe(BANKING);
-    expect(onDisk.at(-10)!.name).toBe(NIGERIA_MMO_REFERENCE);
-    expect(onDisk.at(-11)!.name).toBe(PLATFORM_FUNDS);
+    expect(onDisk.at(-2)!.name).toBe(CUSTOMER_NOTIFICATIONS);
+    expect(onDisk.at(-3)!.name).toBe(SHARED_DAILY_OUTBOUND);
+    expect(onDisk.at(-4)!.name).toBe(AUDIT_DELETE_REVOCATION);
+    expect(onDisk.at(-5)!.name).toBe(REWARD_PROPOSAL_LINKS);
+    expect(onDisk.at(-6)!.name).toBe(ADDRESS_EVIDENCE);
+    expect(onDisk.at(-7)!.name).toBe(CREDENTIAL_PROFILES);
+    expect(onDisk.at(-8)!.name).toBe(RECONCILIATION);
+    expect(onDisk.at(-9)!.name).toBe(RETURN_REFUNDS);
+    expect(onDisk.at(-10)!.name).toBe(BANKING);
+    expect(onDisk.at(-11)!.name).toBe(NIGERIA_MMO_REFERENCE);
+    expect(onDisk.at(-12)!.name).toBe(PLATFORM_FUNDS);
   });
 
-  it('fresh PostgreSQL applies all 186 identities in order, including the notification migration at 1301; replay is a no-op', async () => {
+  it('fresh PostgreSQL applies all 187 identities in order, including the workforce slot governance migration at 1302; replay is a no-op', async () => {
     const onDisk = filesystemMigrations();
     const ds = await createEmptyIntegrationDataSource('bankreconfresh');
     try {
@@ -185,14 +194,16 @@ describe('combined integration + Nigeria policy + Rewards migration chain (real 
       );
       const applied = await appliedLedger(ds);
       expect(applied).toEqual(onDisk);
-      expect(applied.at(-11)!.name).toBe(PLATFORM_FUNDS);
-      expect(applied.at(-10)!.name).toBe(NIGERIA_MMO_REFERENCE);
-      expect(applied.at(-9)!.name).toBe(BANKING);
-      expect(applied.at(-3)!.timestamp).toBe(1785753601200);
-      expect(applied.at(-3)!.name).toBe(AUDIT_DELETE_REVOCATION);
-      expect(applied.at(-2)!.timestamp).toBe(1785753601300);
-      expect(applied.at(-2)!.name).toBe(SHARED_DAILY_OUTBOUND);
-      expect(applied.at(-1)!.timestamp).toBe(1785753601301);
+      expect(applied.at(-12)!.name).toBe(PLATFORM_FUNDS);
+      expect(applied.at(-11)!.name).toBe(NIGERIA_MMO_REFERENCE);
+      expect(applied.at(-10)!.name).toBe(BANKING);
+      expect(applied.at(-4)!.timestamp).toBe(1785753601200);
+      expect(applied.at(-4)!.name).toBe(AUDIT_DELETE_REVOCATION);
+      expect(applied.at(-3)!.timestamp).toBe(1785753601300);
+      expect(applied.at(-3)!.name).toBe(SHARED_DAILY_OUTBOUND);
+      expect(applied.at(-2)!.timestamp).toBe(1785753601301);
+      expect(applied.at(-2)!.name).toBe(CUSTOMER_NOTIFICATIONS);
+      expect(applied.at(-1)!.timestamp).toBe(1785753601302);
       expect(applied.at(-1)!.name).toBe(COMBINED_HEAD);
 
       const tables = await ds.query<Array<{ table_name: string }>>(
@@ -217,7 +228,12 @@ describe('combined integration + Nigeria policy + Rewards migration chain (real 
     try {
       await ds.initialize();
       const full = [...ds.migrations];
-      withoutMigrations(ds, [NIGERIA_MMO_REFERENCE, SHARED_DAILY_OUTBOUND, CUSTOMER_NOTIFICATIONS]);
+      withoutMigrations(ds, [
+        NIGERIA_MMO_REFERENCE,
+        SHARED_DAILY_OUTBOUND,
+        CUSTOMER_NOTIFICATIONS,
+        WORKFORCE_SLOT_GOVERNANCE,
+      ]);
       await ds.runMigrations({ transaction: 'all' });
 
       const before = await appliedLedger(ds);
@@ -232,33 +248,40 @@ describe('combined integration + Nigeria policy + Rewards migration chain (real 
           (migration) =>
             migration.name !== NIGERIA_MMO_REFERENCE &&
             migration.name !== SHARED_DAILY_OUTBOUND &&
-            migration.name !== CUSTOMER_NOTIFICATIONS,
+            migration.name !== CUSTOMER_NOTIFICATIONS &&
+            migration.name !== WORKFORCE_SLOT_GOVERNANCE,
         ),
       );
 
       // This is the live #88 ledger: its 1200 revocation is already recorded. The missing 0814,
-      // 1300 and 1301 identities are inserted in timestamp order without rewriting applied rows.
+      // 1300, 1301 and 1302 identities are inserted in timestamp order without rewriting applied
+      // rows.
       ds.migrations.splice(0, ds.migrations.length, ...full);
       const upgraded = await ds.runMigrations({ transaction: 'all' });
       expect(upgraded.map((migration) => migration.name)).toEqual([
         NIGERIA_MMO_REFERENCE,
         SHARED_DAILY_OUTBOUND,
         CUSTOMER_NOTIFICATIONS,
+        WORKFORCE_SLOT_GOVERNANCE,
       ]);
       const after = await appliedLedger(ds);
       expect(after).toEqual(filesystemMigrations());
       expect(after).toHaveLength(COMBINED_SCHEMA_SIZE);
-      expect(after.at(-3)).toEqual({
+      expect(after.at(-4)).toEqual({
         timestamp: 1785753601200,
         name: AUDIT_DELETE_REVOCATION,
       });
-      expect(after.at(-2)).toEqual({
+      expect(after.at(-3)).toEqual({
         timestamp: 1785753601300,
         name: SHARED_DAILY_OUTBOUND,
       });
-      expect(after.at(-1)).toEqual({
+      expect(after.at(-2)).toEqual({
         timestamp: 1785753601301,
         name: CUSTOMER_NOTIFICATIONS,
+      });
+      expect(after.at(-1)).toEqual({
+        timestamp: 1785753601302,
+        name: WORKFORCE_SLOT_GOVERNANCE,
       });
       await expectSharedDailyOutboundSchema(ds);
 
@@ -291,11 +314,12 @@ describe('combined integration + Nigeria policy + Rewards migration chain (real 
         expect(after.filter((row) => row.name === migration.name)).toEqual([migration]);
       }
       expect(after).toEqual(filesystemMigrations());
-      expect(after.at(-11)!.name).toBe(PLATFORM_FUNDS);
-      expect(after.at(-10)!.name).toBe(NIGERIA_MMO_REFERENCE);
-      expect(after.at(-3)!.name).toBe(AUDIT_DELETE_REVOCATION);
-      expect(after.at(-2)!.name).toBe(SHARED_DAILY_OUTBOUND);
-      expect(after.at(-1)!.name).toBe(CUSTOMER_NOTIFICATIONS);
+      expect(after.at(-12)!.name).toBe(PLATFORM_FUNDS);
+      expect(after.at(-11)!.name).toBe(NIGERIA_MMO_REFERENCE);
+      expect(after.at(-4)!.name).toBe(AUDIT_DELETE_REVOCATION);
+      expect(after.at(-3)!.name).toBe(SHARED_DAILY_OUTBOUND);
+      expect(after.at(-2)!.name).toBe(CUSTOMER_NOTIFICATIONS);
+      expect(after.at(-1)!.name).toBe(WORKFORCE_SLOT_GOVERNANCE);
       await expectSharedDailyOutboundSchema(ds);
       await expect(ds.showMigrations()).resolves.toBe(false);
       await expect(ds.runMigrations({ transaction: 'all' })).resolves.toEqual([]);

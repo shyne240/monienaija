@@ -25,7 +25,7 @@ import {
  *  2. upgrade from an Arena 2C database (chain applied through 0802) — the combined application must
  *     apply exactly 0506, 0507, 0606–0614 and then 0803–0807 on top of it, in order, and nothing else;
  *  3. a full fresh install plus idempotent replay, with the applied ledger compared identity-for-identity
- *     against the migration files on disk — 186 timestamp/name pairs, unique, head 1785753601301.
+ *     against the migration files on disk — 187 timestamp/name pairs, unique, head 1785753601302.
  *
  *  PR #33 appended the platform-funds bank comparisons migration (0813) after the historical sets were
  *  defined. This candidate adds the proposed-reference-only migration (0814) after it. Both identities
@@ -103,6 +103,9 @@ const ARENA15_ONLY = ['RewardRuleProposalLinks1785753601100'] as const;
 const A81_ONLY = ['RevokeRuntimeAuditEventDelete1785753601200'] as const;
 const SHARED_DAILY_OUTBOUND = ['SharedCustomerDailyOutboundAllowance1785753601300'] as const;
 const CUSTOMER_NOTIFICATIONS = ['CustomerOneToOneNotifications1785753601301'] as const;
+// Arena 4 appended the workforce role assignment slot governance (1302) after every frozen
+// predecessor. Published identity; never renumber.
+const WORKFORCE_SLOT_GOVERNANCE = ['WorkforceRoleAssignmentSlotGovernance1785753601302'] as const;
 
 // Arena 9 appended the Monnify Bank→Wallet journey (0900) and its governed return refunds (0901).
 // Published identities; never renumber.
@@ -113,8 +116,8 @@ const MONNIFY_ONLY = [
 
 // Arena 10 appended the settlement-report reconciliation (0910) after both Banking
 // identities. The combined head is the newest published identity.
-const COMBINED_HEAD_TIMESTAMP = 1785753601301;
-const COMBINED_HEAD_NAME = 'CustomerOneToOneNotifications1785753601301';
+const COMBINED_HEAD_TIMESTAMP = 1785753601302;
+const COMBINED_HEAD_NAME = 'WorkforceRoleAssignmentSlotGovernance1785753601302';
 
 interface MigrationFile {
   timestamp: number;
@@ -142,7 +145,7 @@ async function appliedLedger(ds: DataSource): Promise<Array<{ timestamp: number;
 
 async function expectLedgerMatchesFilesystem(ds: DataSource): Promise<void> {
   const onDisk = filesystemMigrations();
-  expect(onDisk).toHaveLength(186);
+  expect(onDisk).toHaveLength(187);
   const applied = await appliedLedger(ds);
   expect(applied).toHaveLength(onDisk.length);
   expect(applied).toEqual([...onDisk].sort((a, b) => a.timestamp - b.timestamp));
@@ -158,15 +161,16 @@ async function migrationNames(ds: DataSource): Promise<string[]> {
 }
 
 describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
-  it('contains the 186 identities from both frozen predecessors and later migration additions', () => {
+  it('contains the 187 identities from both frozen predecessors and later migration additions', () => {
     // 152 common + 9 Arena 3D + 3 Arena 2C + 2 Arena 5 + 0506 + 0507 + 0805 + 0806 + 0807
     // + 0809 (Agent submitter attribution) + 0810-0812 (tier defaults) + 0813 (Platform Funds)
     // + 0814 (proposed Nigeria MMO reference) + 0900-0901 (Banking) + 0910 (reconciliation)
     // + 0920 (credential profiles) + 1000 (trusted address evidence) + 1100 (Rewards)
     // + 1200 (#88 audit-delete revocation) + 1300 (shared daily outbound allowance)
-    // + 1301 (Customer 360 one-to-one notifications) = 186.
+    // + 1301 (Customer 360 one-to-one notifications) + 1302 (workforce role assignment slot
+    // governance) = 187.
     const onDisk = filesystemMigrations();
-    expect(onDisk).toHaveLength(186);
+    expect(onDisk).toHaveLength(187);
     const names = onDisk.map((m) => m.name);
     for (const name of [
       FEE_TARGETING,
@@ -188,6 +192,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
       ...A81_ONLY,
       ...SHARED_DAILY_OUTBOUND,
       ...CUSTOMER_NOTIFICATIONS,
+      ...WORKFORCE_SLOT_GOVERNANCE,
     ]) {
       expect(names).toContain(name);
     }
@@ -210,7 +215,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
     expect(onDisk[onDisk.length - 1]!.name).toBe(COMBINED_HEAD_NAME);
   });
 
-  it('upgrades an Arena 3D database to the combined head by applying the later migrations through 1301', async () => {
+  it('upgrades an Arena 3D database to the combined head by applying the later migrations through 1302', async () => {
     const ds = await createEmptyIntegrationDataSource('ar5up3d');
     try {
       await ds.initialize();
@@ -240,6 +245,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
               ...A81_ONLY,
               ...SHARED_DAILY_OUTBOUND,
               ...CUSTOMER_NOTIFICATIONS,
+              ...WORKFORCE_SLOT_GOVERNANCE,
             ] as readonly string[]
           ).includes(name);
         }),
@@ -267,6 +273,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
         ...A81_ONLY,
         ...SHARED_DAILY_OUTBOUND,
         ...CUSTOMER_NOTIFICATIONS,
+        ...WORKFORCE_SLOT_GOVERNANCE,
       ]) {
         expect(historicalNames).not.toContain(name);
       }
@@ -293,6 +300,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
         ...A81_ONLY,
         ...SHARED_DAILY_OUTBOUND,
         ...CUSTOMER_NOTIFICATIONS,
+        ...WORKFORCE_SLOT_GOVERNANCE,
       ]);
 
       // Idempotent replay: nothing remains pending and nothing is re-applied.
@@ -311,7 +319,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
     }
   }, 180_000);
 
-  it('upgrades an Arena 2C database to the combined head by applying the later migrations through 1301', async () => {
+  it('upgrades an Arena 2C database to the combined head by applying the later migrations through 1302', async () => {
     const ds = await createEmptyIntegrationDataSource('ar5up2c');
     try {
       await ds.initialize();
@@ -341,6 +349,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
               ...A81_ONLY,
               ...SHARED_DAILY_OUTBOUND,
               ...CUSTOMER_NOTIFICATIONS,
+              ...WORKFORCE_SLOT_GOVERNANCE,
             ] as readonly string[]
           ).includes(name);
         }),
@@ -368,6 +377,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
         ...A81_ONLY,
         ...SHARED_DAILY_OUTBOUND,
         ...CUSTOMER_NOTIFICATIONS,
+        ...WORKFORCE_SLOT_GOVERNANCE,
       ]) {
         expect(historicalNames).not.toContain(name);
       }
@@ -393,6 +403,7 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
         ...A81_ONLY,
         ...SHARED_DAILY_OUTBOUND,
         ...CUSTOMER_NOTIFICATIONS,
+        ...WORKFORCE_SLOT_GOVERNANCE,
       ]);
 
       await expect(ds.showMigrations()).resolves.toBe(false);
@@ -410,12 +421,12 @@ describe('ARENA 5 combined migration chain (real PostgreSQL)', () => {
     }
   }, 180_000);
 
-  it('fresh install from an empty database applies the full 186-identity chain exactly once; replay applies nothing', async () => {
+  it('fresh install from an empty database applies the full 187-identity chain exactly once; replay applies nothing', async () => {
     const ds = await createEmptyIntegrationDataSource('ar5fresh');
     try {
       await ds.initialize();
       const executed = await ds.runMigrations({ transaction: 'all' });
-      expect(executed).toHaveLength(186);
+      expect(executed).toHaveLength(187);
       await expect(ds.showMigrations()).resolves.toBe(false);
       await expect(ds.runMigrations({ transaction: 'all' })).resolves.toEqual([]);
       await expectLedgerMatchesFilesystem(ds);
