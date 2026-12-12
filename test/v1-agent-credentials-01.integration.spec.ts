@@ -256,7 +256,11 @@ describe('V1-AGENT-CREDENTIALS-01 (real PG) — Agent credential issuance & rota
     expect(fails[0].failed_authentication_count).toBe(1);
     const rotated = await request(app.getHttpServer())
       .post('/api/v1/agents/credentials/rotate')
-      .send({ agentId, currentPassword: temp, newPasscode: 'New-pass-12345' })
+      // The contract tightened in Arena 3: a NEW passcode is exactly six numeric digits. This line
+      // still sent a free-text password, so rotation returned 400 and the assertion below was
+      // checking a success path that never ran. Caught by actually executing the suite, and the
+      // reason the suite had to be made runnable rather than described as passing.
+      .send({ agentId, currentPassword: temp, newPasscode: '246813' })
       .expect(200);
     expect(rotated.body.accessToken).toBeTruthy();
     const cred = await dataSource.query(
