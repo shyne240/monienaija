@@ -445,7 +445,7 @@ describe('Agent operating-context API bindings', () => {
         'This Cash→Cash transfer has expired and cannot be claimed.',
       );
       expect(describeCashToCashClaimError(new ApiError('Transfer already claimed', 409))).toBe(
-        'This Cash→Cash transfer has already been claimed.',
+        'This Cash→Cash transfer has already been redeemed, so it cannot be paid again. Do not hand over any cash for it. Open the transaction receipt to see the authorized redemption.',
       );
       expect(describeCashToCashClaimError(new ApiError('OTP invalid: MISMATCH', 400))).toBe(
         'Customer verification code (OTP) is invalid. Check the code and try again.',
@@ -866,6 +866,23 @@ describe('network-error copy distinguishes a timeout from a refusal', () => {
     expect(isAmbiguousOperationOutcome(new ApiError('bad pin', 401, 'INVALID_PIN'))).toBe(false);
     // A 5xx may have committed before failing.
     expect(isAmbiguousOperationOutcome(new ApiError('boom', 502, 'BAD_GATEWAY'))).toBe(true);
+  });
+
+  /*
+   * Design frame A090 — "Already redeemed / This transfer cannot be paid again / No new cash
+   * handover". The state existed and was reachable, but the copy only said "has already been
+   * claimed", which leaves an Agent free to read it as "so try again" or to hand cash over anyway.
+   * The design closes both, so the copy must too.
+   */
+  test('an already-redeemed claim forbids a second handover (A090)', () => {
+    const already = new ApiError('Transfer already claimed; use receipt recovery', 409);
+    const message = describeCashToCashClaimError(already);
+    expect(message).toMatch(/already been redeemed/i);
+    expect(message).toMatch(/cannot be paid again/i);
+    // The safety instruction the design makes explicit and the old copy omitted:
+    expect(message).toMatch(/Do not hand over any cash/i);
+    // ...and the recovery route the backend's own message names:
+    expect(message).toMatch(/receipt/i);
   });
 
   test('support copy is not financial and keeps the plain connection message', () => {

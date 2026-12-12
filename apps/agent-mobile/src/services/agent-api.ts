@@ -945,7 +945,16 @@ export function describeCashToCashClaimError(error: unknown): string {
         return 'This Cash→Cash transfer has expired and cannot be claimed.';
       }
       if (/already claimed/i.test(msg)) {
-        return 'This Cash→Cash transfer has already been claimed.';
+        // Design frame A090 ("Already redeemed... This transfer cannot be paid again... No new
+        // cash handover"). The backend's own message is "Transfer already claimed; use receipt
+        // recovery" — it names the recovery route, which the old copy dropped, and the design adds
+        // the consequence an Agent standing in front of a customer actually needs: no second
+        // handover. Keeping only "has already been claimed" leaves the two dangerous readings open
+        // (try again, or pay it out anyway), so both are closed explicitly.
+        return (
+          'This Cash→Cash transfer has already been redeemed, so it cannot be paid again. ' +
+          'Do not hand over any cash for it. Open the transaction receipt to see the authorized redemption.'
+        );
       }
       if (/Idempotency key/i.test(msg)) {
         return 'Idempotency conflict. Retry with a new attempt.';
