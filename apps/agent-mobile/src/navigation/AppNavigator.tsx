@@ -48,6 +48,18 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
  *  - unauthenticated → Login
  *  - authenticated → Home + Account + Support + Transactions/History + PIN Management + Cash→Wallet + Cash→Cash + Wallet→Cash + Cash→Cash Claim
  */
+
+/**
+ * Tab-root header options.
+ *
+ * Home, History, Support and Account are top-level destinations reached from `AgentTabBar`, not
+ * screens pushed on top of one another. React Navigation renders a back chevron for any screen that
+ * has a previous entry, so arriving at Support from Home drew a back arrow that visually offered
+ * "return to Home" while the tab bar was already the way back. Removing the leading affordance is
+ * what makes the four roots read as siblings; pushed screens (receipts, cash flows) keep theirs.
+ */
+const TAB_ROOT_OPTIONS = { headerLeft: () => null, headerBackVisible: false } as const;
+
 export const AppNavigator: React.FC = () => {
   const { isAuthenticated, isLoading, pendingRotation } = useAuthStore();
 
@@ -116,7 +128,7 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="Account"
             component={AccountScreen}
-            options={{ title: 'Agent Account' }}
+            options={{ title: 'Agent Account', ...TAB_ROOT_OPTIONS }}
           />
           <Stack.Screen
             name="FundingAccount"
@@ -126,7 +138,7 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="Support"
             component={SupportScreen}
-            options={{ title: 'Agent Support' }}
+            options={{ title: 'Agent Support', ...TAB_ROOT_OPTIONS }}
           />
           <Stack.Screen
             name="CreateSupportTicket"
@@ -155,10 +167,11 @@ export const AppNavigator: React.FC = () => {
             component={TransactionsScreen}
             options={{ title: 'Transaction History' }}
           />
+          {/* `Transactions` keeps its back arrow: it is reached by deep-linking from Home. */}
           <Stack.Screen
             name="History"
             component={TransactionsScreen}
-            options={{ title: 'Transaction History' }}
+            options={{ title: 'Transaction History', ...TAB_ROOT_OPTIONS }}
           />
           <Stack.Screen
             name="TransactionReceipt"

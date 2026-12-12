@@ -21,7 +21,24 @@ export interface ApiClientOptions {
    * other caller keeps the default fail-closed purge behavior.
    */
   preserveSessionOn401?: boolean;
+  /**
+   * Per-request ceiling in milliseconds. Defaults to `DEFAULT_REQUEST_TIMEOUT_MS`.
+   *
+   * WHY THIS EXISTS: without it, a request to an endpoint that never answers (a wrong host, a
+   * blackholed network, a proxy that accepts the connection and then stalls) leaves the promise
+   * pending forever. In the Agent app that surfaces as the startup splash spinning indefinitely
+   * with no error and no way forward — precisely the "indefinite loading" failure the design
+   * brief forbids. A timeout converts that silent hang into an ordinary, visible network error
+   * that the existing error states already handle.
+   *
+   * It is a ceiling on WAITING, never an inferred outcome: a timed-out request is reported as a
+   * network failure, not as a declined payment.
+   */
+  timeoutMs?: number;
 }
+
+/** How long any single Agent API call may wait before it is treated as unreachable. */
+export const DEFAULT_REQUEST_TIMEOUT_MS = 20_000;
 
 export class ApiError extends Error {
   constructor(
@@ -130,10 +147,21 @@ export async function request<T>(endpoint: string, options: ApiClientOptions = {
     headers['idempotency-key'] = options.idempotencyKey;
   }
 
+  /**
+   * Compose the caller's signal (when there is one) with a timeout signal, so a caller can still
+   * cancel early while an unresponsive endpoint can never hang forever.
+   */
+  const timeoutMs = options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+  const timeoutController = new AbortController();
+  const timeoutId = setTimeout(() => timeoutController.abort(), timeoutMs);
+  const signal = options.signal
+    ? AbortSignal.any([options.signal, timeoutController.signal])
+    : timeoutController.signal;
+
   const config: RequestInit = {
     method: options.method || 'GET',
     headers,
-    signal: options.signal,
+    signal,
   };
 
   if (options.body !== undefined) {
@@ -178,10 +206,19 @@ export async function request<T>(endpoint: string, options: ApiClientOptions = {
     if (error instanceof ApiError) {
       throw error;
     }
+    // The caller's own cancellation is re-thrown untouched; OUR timeout is reported as a network
+    // failure so it lands in the ordinary retry/error paths instead of looking like a cancel.
     if (error instanceof Error && error.name === 'AbortError') {
+      if (timeoutController.signal.aborted) {
+        throw new NetworkError(
+          'The server took too long to respond. Check your connection and try again.',
+        );
+      }
       throw error;
     }
     throw new NetworkError(error instanceof Error ? error.message : 'Network request failed');
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 

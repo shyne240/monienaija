@@ -103,6 +103,27 @@ describe('sign-in passcode contract', () => {
     fireEvent.changeText(field, 'A1b2');
     expect(getByTestId('password-input').props.keyboardType).toBe('default');
   });
+
+  /**
+   * Regression: the field must never cap entry at six characters.
+   *
+   * A live browser run found the numeric-pad branch capping `maxLength` at six, so a staff-issued
+   * temporary credential or legacy password was silently truncated to `AuditA`, the server answered
+   * "Invalid credentials", and the Agent was told their passcode was wrong. Six digits is a rule for
+   * credentials being SET, not for what may be typed when signing in.
+   */
+  test('the sign-in field accepts a full legacy credential without truncating it', () => {
+    const { getByTestId } = renderLoginWithSpy();
+    const field = getByTestId('password-input');
+    expect(field.props.maxLength).toBeGreaterThanOrEqual(26);
+
+    fireEvent.changeText(field, 'AuditAgent!2026');
+    expect(getByTestId('password-input').props.value).toBe('AuditAgent!2026');
+
+    // A 16-character temporary credential is just as long-lived; it must survive intact too.
+    fireEvent.changeText(field, TEMPORARY_CREDENTIAL);
+    expect(getByTestId('password-input').props.value).toBe(TEMPORARY_CREDENTIAL);
+  });
 });
 
 describe('transaction PIN contract', () => {

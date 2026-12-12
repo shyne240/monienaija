@@ -153,13 +153,21 @@ export const AccountScreen: React.FC = () => {
 
   return (
     <View style={styles.screen}>
+    {/*
+      The jump list is PINNED above the ScrollView, not a child of it.
+
+      Inside the ScrollView it scrolled away with the content, so after jumping to "Outlets &
+      terminals" the control that got you there was off-screen and unreachable — the Agent had to
+      scroll back to the top to jump anywhere else. Outside the ScrollView it stays put, which is
+      the whole point of a jump list on a page this long. It is also outside the RefreshControl's
+      pull area, so a pull-to-refresh drag on the list cannot be misread as a refresh.
+    */}
+    <AccountSectionNav sections={accountSections} onJump={jumpTo} />
     <ScrollView
       ref={scrollRef}
       contentContainerStyle={styles.container}
       refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refreshAll} />}
     >
-      <AccountSectionNav sections={accountSections} onJump={jumpTo} />
-
       {/* Agent profile */}
       <View onLayout={registerSection('contact')}>
       <Card style={styles.card} testID="account-profile-card">

@@ -16,6 +16,7 @@ import { Input } from '../../components/Input';
 import { useAuthStore } from '../../store/auth-store';
 import {
   AGENT_PASSCODE_LENGTH,
+  LEGACY_CREDENTIAL_MAX_LENGTH,
   isAcceptableSignInCredential,
   isDigitsOnly,
 } from '../../config/credential-format';
@@ -115,6 +116,18 @@ export const LoginScreen: React.FC = () => {
    */
   const useNumericKeypad = credential === '' || isDigitsOnly(credential);
 
+  /**
+   * The six-digit shape is a NEW-credential rule, never an ENTRY limit.
+   *
+   * Capping the field at six characters while the numeric pad is showing silently truncated every
+   * staff-issued temporary credential and legacy password: typing `AuditAgent!2026` left `AuditA`
+   * in the box and the server answered "Invalid credentials", which reads to the Agent as a wrong
+   * passcode rather than as a field that ate their input. Entry is therefore always permissive
+   * (see `isAcceptableSignInCredential`); the length is communicated by the label, and the server
+   * decides whether the credential is correct.
+   */
+  const entryMaxLength = LEGACY_CREDENTIAL_MAX_LENGTH;
+
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -160,7 +173,7 @@ export const LoginScreen: React.FC = () => {
             value={credential}
             testID="password-input"
             keyboardType={useNumericKeypad ? 'number-pad' : 'default'}
-            maxLength={useNumericKeypad ? AGENT_PASSCODE_LENGTH : 128}
+            maxLength={entryMaxLength}
             onChangeText={(text) => {
               setCredential(text);
               if (validationError) setValidationError('');
