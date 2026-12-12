@@ -28,9 +28,7 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * both constraints, because a slot could previously hold only ONE row (the fixed version 1)
  * and that row was either ACTIVE or REVOKED.
  */
-export class WorkforceRoleAssignmentSlotGovernance1785753601302
-  implements MigrationInterface
-{
+export class WorkforceRoleAssignmentSlotGovernance1785753601302 implements MigrationInterface {
   name = 'WorkforceRoleAssignmentSlotGovernance1785753601302';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

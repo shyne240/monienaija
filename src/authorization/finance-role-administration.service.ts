@@ -98,10 +98,7 @@ export const ASSIGNMENT_SLOT_UNIQUE_CONSTRAINTS: ReadonlySet<string> = new Set([
  * same handler unwrapped, so both shapes are inspected.
  */
 export function assignmentSlotUniqueViolation(error: unknown): string | null {
-  const candidates: unknown[] = [
-    (error as { driverError?: unknown } | null)?.driverError,
-    error,
-  ];
+  const candidates: unknown[] = [(error as { driverError?: unknown } | null)?.driverError, error];
   for (const candidate of candidates) {
     if (!candidate || typeof candidate !== 'object') continue;
     const record = candidate as { code?: unknown; constraint?: unknown };
@@ -150,9 +147,7 @@ export class A2FinanceRoleAdministrationService {
    * winner's committed row instead of racing it.
    */
   private async lockSlot(manager: EntityManager, reference: string): Promise<void> {
-    await manager.query('SELECT pg_advisory_xact_lock($1::bigint)', [
-      this.slotLockKey(reference),
-    ]);
+    await manager.query('SELECT pg_advisory_xact_lock($1::bigint)', [this.slotLockKey(reference)]);
   }
   /**
    * Live per-slot assignment version — the highest version ever persisted for the slot.
@@ -164,12 +159,12 @@ export class A2FinanceRoleAdministrationService {
    * re-grant must present it and persist the next one.
    */
   private async liveSlotVersion(manager: EntityManager, reference: string): Promise<number> {
-    const rows = (await manager.query(
+    const rows = await manager.query<Array<{ liveVersion: number }>>(
       `SELECT COALESCE(MAX(assignment_version), 0)::int AS "liveVersion"
          FROM a2_finance_role_assignments
         WHERE assignment_reference = $1`,
       [reference],
-    )) as Array<{ liveVersion: number }>;
+    );
     return Number(rows[0]?.liveVersion ?? 0);
   }
   /**
@@ -187,9 +182,7 @@ export class A2FinanceRoleAdministrationService {
   ): void {
     if (expectedVersion === undefined) {
       if (required)
-        throw new ConflictException(
-          'Expected assignment version is required; refresh and retry',
-        );
+        throw new ConflictException('Expected assignment version is required; refresh and retry');
       return;
     }
     if (expectedVersion !== liveVersion)
@@ -277,26 +270,26 @@ export class A2FinanceRoleAdministrationService {
           id: randomUUID(),
           assignmentReference: ref,
           assignmentVersion: bootstrapLiveVersion + 1,
-            principalId: s.principalId,
-            roleKey: 'SUPER_ADMIN',
-            scopes: s.scopes,
-            status: 'ACTIVE',
-            interim: true,
-            initiatedScope: 'SUPER_ADMIN_SCOPE',
-            effectiveFrom: from,
-            effectiveTo: to,
-            assignedBy: `bootstrap:${s.approvalChangeReference}`,
-            assignedAt: now,
-            revokedBy: null,
-            revokedAt: null,
-            bootstrapReference: `a2-bootstrap-${statementHash.slice(0, 32)}`,
-            approvalIds: [],
-            auditReferences: [],
-            recordVersion: 1,
-            createdAt: now,
-            updatedAt: now,
-          }),
-        );
+          principalId: s.principalId,
+          roleKey: 'SUPER_ADMIN',
+          scopes: s.scopes,
+          status: 'ACTIVE',
+          interim: true,
+          initiatedScope: 'SUPER_ADMIN_SCOPE',
+          effectiveFrom: from,
+          effectiveTo: to,
+          assignedBy: `bootstrap:${s.approvalChangeReference}`,
+          assignedAt: now,
+          revokedBy: null,
+          revokedAt: null,
+          bootstrapReference: `a2-bootstrap-${statementHash.slice(0, 32)}`,
+          approvalIds: [],
+          auditReferences: [],
+          recordVersion: 1,
+          createdAt: now,
+          updatedAt: now,
+        }),
+      );
       const event = await this.audit.record(m, {
         entityType: 'A2_FINANCE_ROLE_ASSIGNMENT',
         entityId: assignment.id,
@@ -512,8 +505,7 @@ export class A2FinanceRoleAdministrationService {
       'Workforce role assignment',
       async (manager) => {
         const slot = await this.openSlot(manager, c, true);
-        if (customRole || !first)
-          await this.consumeApprovals(manager, 'FINANCE_ROLE_ASSIGN', c);
+        if (customRole || !first) await this.consumeApprovals(manager, 'FINANCE_ROLE_ASSIGN', c);
         return this.persist(
           manager,
           c,

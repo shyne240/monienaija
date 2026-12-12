@@ -34,10 +34,7 @@ import { AppModule } from '../src/app.module';
 import { A2_WORKFORCE_CONFIG } from '../src/authorization/workforce-oidc.service';
 import type { A2WorkforceConfigurationV1 } from '../src/authorization/workforce-authentication.types';
 import { AuditService } from '../src/operations/audit.service';
-import {
-  createIntegrationDataSource,
-  destroyIntegrationDataSource,
-} from './support/pg-harness';
+import { createIntegrationDataSource, destroyIntegrationDataSource } from './support/pg-harness';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const seed = require('../scripts/local-dev-seed-11-roles.js') as {
@@ -177,9 +174,10 @@ describe('ARENA 4 workforce role assignment slot version contract (real PostgreS
     return rows[0]?.status ?? 'MISSING';
   }
 
-  async function slotRows(roleKey: string, targetPrincipalId: string): Promise<
-    Array<{ assignment_version: number; status: string }>
-  > {
+  async function slotRows(
+    roleKey: string,
+    targetPrincipalId: string,
+  ): Promise<Array<{ assignment_version: number; status: string }>> {
     return dataSource.query<Array<{ assignment_version: number; status: string }>>(
       `SELECT assignment_version, status
          FROM a2_finance_role_assignments
@@ -285,9 +283,7 @@ describe('ARENA 4 workforce role assignment slot version contract (real PostgreS
     it('3a. eight concurrent grants of one slot produce exactly one grant', async () => {
       const principal = target('concurrent');
       const responses = await Promise.all(
-        Array.from({ length: 8 }, () =>
-          grant('OPERATIONS', principal, { expectedVersion: 0 }),
-        ),
+        Array.from({ length: 8 }, () => grant('OPERATIONS', principal, { expectedVersion: 0 })),
       );
       const statuses = responses.map((response) => response.status);
       expect(statuses.filter((status) => status === 201)).toHaveLength(1);
@@ -335,12 +331,7 @@ describe('ARENA 4 workforce role assignment slot version contract (real PostgreS
       const principal = target('rollback');
 
       // Take the slot live first, so the next grant of the same slot cannot be applied.
-      const firstApprovalId = await approvedChange(
-        'ASSIGN',
-        'FINANCE_PREPARER',
-        principal,
-        0,
-      );
+      const firstApprovalId = await approvedChange('ASSIGN', 'FINANCE_PREPARER', principal, 0);
       const first = await grant('FINANCE_PREPARER', principal, {
         expectedVersion: 0,
         approvalIds: [firstApprovalId],
@@ -364,12 +355,7 @@ describe('ARENA 4 workforce role assignment slot version contract (real PostgreS
       expect(await approvalStatus(approvalId)).toBe('APPROVED');
 
       // Free the slot and spend the very same approval on the change that does apply.
-      const revokeApprovalId = await approvedChange(
-        'REVOKE',
-        'FINANCE_PREPARER',
-        principal,
-        1,
-      );
+      const revokeApprovalId = await approvedChange('REVOKE', 'FINANCE_PREPARER', principal, 1);
       expect(await approvalStatus(revokeApprovalId)).toBe('APPROVED');
       const revoked = await revoke('FINANCE_PREPARER', principal, {
         approvalIds: [revokeApprovalId],

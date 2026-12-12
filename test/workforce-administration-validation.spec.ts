@@ -309,9 +309,7 @@ describe('Workforce administration request validation', () => {
     it('accepts the zero version — it is the first grant of an assignment slot', async () => {
       const response = await post('/internal/a2/workforce/roles', { ...valid, expectedVersion: 0 });
       expect(response.status).toBe(201);
-      expect(roles.assign).toHaveBeenCalledWith(
-        expect.objectContaining({ expectedVersion: 0 }),
-      );
+      expect(roles.assign).toHaveBeenCalledWith(expect.objectContaining({ expectedVersion: 0 }));
     });
 
     it('rejects unknown properties', async () => {
