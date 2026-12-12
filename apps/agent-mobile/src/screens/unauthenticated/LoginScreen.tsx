@@ -14,6 +14,11 @@ import { theme } from '../../theme';
 import { BrandWordmark } from '../../components/BrandWordmark';
 import { Input } from '../../components/Input';
 import { useAuthStore } from '../../store/auth-store';
+import {
+  AGENT_PASSCODE_LENGTH,
+  isAcceptableSignInCredential,
+  isDigitsOnly,
+} from '../../config/credential-format';
 
 /**
  * The backend's credential is a UUID (`@IsUUID()` on AgentLoginDto). The pattern is kept, but the
@@ -62,7 +67,7 @@ const { brand } = theme;
  */
 export const LoginScreen: React.FC = () => {
   const [agentId, setAgentId] = useState('');
-  const [password, setPassword] = useState('');
+  const [credential, setCredential] = useState('');
   const [validationError, setValidationError] = useState('');
 
   const { login, isLoading, error, clearError } = useAuthStore();
@@ -79,8 +84,16 @@ export const LoginScreen: React.FC = () => {
       setValidationError('That Agent ID does not look right. It is the long ID from your welcome message.');
       return;
     }
-    if (!password) {
-      setValidationError('Password is required');
+    if (!credential) {
+      setValidationError('Enter your 6-digit passcode to continue');
+      return;
+    }
+    // Entry is deliberately permissive: a 6-digit passcode is the norm, but an Agent who has not
+    // yet migrated still holds a staff-issued temporary credential or an older password, and must
+    // be able to sign in. Rejecting a non-6-digit value here would lock them out of their own
+    // account. The server validates the real credential; this only catches an empty field.
+    if (!isAcceptableSignInCredential(credential)) {
+      setValidationError('Enter your 6-digit passcode to continue');
       return;
     }
 
@@ -89,11 +102,18 @@ export const LoginScreen: React.FC = () => {
 
     try {
       // Rotation-required results are handled by the store/navigator.
-      await login(agentId, password);
+      await login(agentId, credential);
     } catch {
       // Error surfaces through the store's error state.
     }
   };
+
+  /**
+   * Keyboard choice follows what is being typed, not what we hope is there. Someone entering a
+   * six-digit passcode gets a numeric pad; someone whose credential contains letters gets the full
+   * keyboard automatically, because forcing `numeric` would make a legacy credential untypable.
+   */
+  const useNumericKeypad = credential === '' || isDigitsOnly(credential);
 
   return (
     <KeyboardAvoidingView
@@ -135,12 +155,14 @@ export const LoginScreen: React.FC = () => {
             secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}
-            label="Password"
-            placeholder="••••••••"
-            value={password}
+            label={`Passcode (${AGENT_PASSCODE_LENGTH} digits)`}
+            placeholder={`Your ${AGENT_PASSCODE_LENGTH}-digit passcode`}
+            value={credential}
             testID="password-input"
+            keyboardType={useNumericKeypad ? 'number-pad' : 'default'}
+            maxLength={useNumericKeypad ? AGENT_PASSCODE_LENGTH : 128}
             onChangeText={(text) => {
-              setPassword(text);
+              setCredential(text);
               if (validationError) setValidationError('');
             }}
           />
@@ -174,8 +196,9 @@ export const LoginScreen: React.FC = () => {
             style={styles.noticeIcon}
           />
           <Text style={styles.noticeText}>
-            First-time sign in with an issued temporary password will require you to set a new
-            password before you can continue.
+            First time here? Sign in with the six-digit passcode you were issued, then choose your
+            own. Still on an older password or temporary credential? Enter it as-is — you will be
+            asked to set a passcode after signing in.
           </Text>
         </View>
       </ScrollView>

@@ -40,7 +40,7 @@ interface AuthState {
   pendingRotation: PendingRotation | null;
   error: string | null;
   login: (agentId: string, password: string) => Promise<void>;
-  rotateCredentials: (currentPassword: string, newPassword: string) => Promise<void>;
+  rotateCredentials: (currentCredential: string, newPasscode: string) => Promise<void>;
   cancelRotation: () => void;
   logout: () => Promise<void>;
   restoreSession: () => Promise<void>;
@@ -94,14 +94,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  rotateCredentials: async (currentPassword: string, newPassword: string) => {
+  rotateCredentials: async (currentCredential: string, newPasscode: string) => {
     const pending = get().pendingRotation;
     if (!pending) {
       throw new Error('No credential rotation is pending');
     }
     set({ isLoading: true, error: null });
     try {
-      const session = await agentRotateCredentials(pending.agentId, currentPassword, newPassword);
+      const session = await agentRotateCredentials(
+        pending.agentId,
+        currentCredential,
+        newPasscode,
+      );
       await persistSession(session);
       set({
         isAuthenticated: true,

@@ -5,6 +5,10 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+import {
+  AGENT_TRANSACTION_PIN_LENGTH,
+  LEGACY_TRANSACTION_PIN_MAX_LENGTH,
+} from '../../../config/credential-format';
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
@@ -191,10 +195,10 @@ export const CashToWalletConfirmScreen: React.FC = () => {
             autoCorrect={false}
             keyboardType="number-pad"
             secureTextEntry
-            label="Agent transaction PIN"
+            label={`Agent transaction PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
             placeholder="••••"
             value={pin}
-            maxLength={32}
+            maxLength={LEGACY_TRANSACTION_PIN_MAX_LENGTH}
             testID="pin-input"
             onChangeText={(text) => {
               setPin(text);
@@ -202,7 +206,8 @@ export const CashToWalletConfirmScreen: React.FC = () => {
             }}
           />
           <Text style={styles.helper}>
-            Your transaction PIN authorizes this credit. It is sent to the server and never stored.
+            Your 4-digit transaction PIN authorizes this credit. It is separate from your sign-in
+            passcode, is sent to the server and is never stored on this device.
           </Text>
 
           {!!failureText && (

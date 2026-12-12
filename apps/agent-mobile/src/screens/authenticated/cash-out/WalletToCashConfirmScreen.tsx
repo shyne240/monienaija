@@ -5,6 +5,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+import { AGENT_TRANSACTION_PIN_LENGTH } from '../../../config/credential-format';
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
@@ -615,7 +616,7 @@ export const WalletToCashConfirmScreen: React.FC = () => {
             autoCorrect={false}
             keyboardType="number-pad"
             secureTextEntry
-            label="Agent transaction PIN"
+            label={`Agent transaction PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
             placeholder="••••"
             value={agentPin}
             maxLength={32}

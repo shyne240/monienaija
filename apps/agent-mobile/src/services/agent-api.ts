@@ -39,16 +39,27 @@ export async function agentLogin(agentId: string, password: string): Promise<Age
   return ApiClient.post<AgentLoginResult>('api/v1/agents/sessions', { agentId, password });
 }
 
-/** POST /api/v1/agents/credentials/rotate — mandatory temporary-credential rotation. */
+/**
+ * POST /api/v1/agents/credentials/rotate — mandatory temporary-credential rotation.
+ *
+ * `currentCredential` is whatever the Agent was issued: the 16-character base64url temporary
+ * credential, a legacy password, or an existing six-digit passcode. The server accepts all of
+ * them so nobody is locked out mid-migration.
+ *
+ * `newPasscode` is the new authoritative shape — exactly six numeric digits, enforced by the
+ * server's `IsAgentPasscode` validator. The wire field is `newPasscode` (it was `newPassword`
+ * when the rule was 8–128 free-text characters); the rename is deliberate so an old build fails
+ * loudly instead of setting a wrongly-shaped secret.
+ */
 export async function agentRotateCredentials(
   agentId: string,
-  currentPassword: string,
-  newPassword: string,
+  currentCredential: string,
+  newPasscode: string,
 ): Promise<AgentSession> {
   return ApiClient.post<AgentSession>('api/v1/agents/credentials/rotate', {
     agentId,
-    currentPassword,
-    newPassword,
+    currentPassword: currentCredential,
+    newPasscode,
   });
 }
 

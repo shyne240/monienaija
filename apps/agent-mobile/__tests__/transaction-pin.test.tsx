@@ -192,18 +192,24 @@ describe('Agent Transaction PIN — Create Mode', () => {
     expect(mockApi.setAgentTransactionPin).not.toHaveBeenCalled();
   });
 
-  test('client validation: invalid PIN format (non-digits or length < 4 or > 12)', () => {
+  test('client validation: a new PIN must be exactly four digits', () => {
     const { getByTestId, getByText } = wrap(<SetTransactionPinScreen />);
+    const rule = 'Your new Transaction PIN must be exactly 4 digits.';
 
-    fireEvent.changeText(getByTestId('pin-input-new'), '12a');
-    fireEvent.press(getByTestId('pin-submit-button'));
-    expect(getByText('New PIN must be 4 to 12 numeric digits.')).toBeTruthy();
-
-    fireEvent.changeText(getByTestId('pin-input-new'), '12');
-    fireEvent.press(getByTestId('pin-submit-button'));
-    expect(getByText('New PIN must be 4 to 12 numeric digits.')).toBeTruthy();
+    for (const bad of ['12a', '12', '12345']) {
+      fireEvent.changeText(getByTestId('pin-input-new'), bad);
+      fireEvent.press(getByTestId('pin-submit-button'));
+      expect(getByText(rule)).toBeTruthy();
+    }
 
     expect(mockApi.setAgentTransactionPin).not.toHaveBeenCalled();
+  });
+
+  test('the transaction PIN copy distinguishes it from the sign-in passcode', () => {
+    const { getByText } = wrap(<SetTransactionPinScreen />);
+    expect(
+      getByText(/It is separate from your sign-in passcode\./),
+    ).toBeTruthy();
   });
 
   test('client validation: confirmation mismatch', () => {

@@ -719,8 +719,10 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
     fireEvent.changeText(getByTestId('c2c-claim-otp-input'), '123456');
     fireEvent.changeText(getByTestId('c2c-claim-agent-pin-input'), '12');
     fireEvent.press(getByTestId('c2c-claim-submit'));
+    // Entry stays permissive (a legacy-length PIN must still be able to authorize), so the
+    // message asks for the PIN rather than rejecting the shape client-side.
     expect(getByTestId('c2c-claim-confirm-error').props.children).toBe(
-      'Agent transaction PIN must be 4 to 12 numeric digits',
+      'Enter your Agent transaction PIN',
     );
     expect(mockApi.agentCashToCashClaim).not.toHaveBeenCalled();
 

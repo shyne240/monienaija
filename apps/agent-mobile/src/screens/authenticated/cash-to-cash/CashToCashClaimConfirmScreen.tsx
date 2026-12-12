@@ -13,6 +13,10 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+import {
+  AGENT_TRANSACTION_PIN_LENGTH,
+  isAcceptableTransactionPinEntry,
+} from '../../../config/credential-format';
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
@@ -410,8 +414,10 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
         setClientError('Enter your Agent transaction PIN for cash payout');
         return;
       }
-      if (!/^\d{4,12}$/.test(agentPin)) {
-        setClientError('Agent transaction PIN must be 4 to 12 numeric digits');
+      // Entry stays permissive: a PIN issued before the four-digit contract must still be able
+      // to authorize, otherwise an un-migrated Agent cannot claim. The server is authoritative.
+      if (!isAcceptableTransactionPinEntry(agentPin)) {
+        setClientError('Enter your Agent transaction PIN');
         return;
       }
     }
@@ -674,7 +680,7 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
                     autoCorrect={false}
                     keyboardType="number-pad"
                     secureTextEntry
-                    label="Agent transaction PIN"
+                    label={`Agent transaction PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
                     placeholder="••••"
                     value={agentPin}
                     maxLength={12}
