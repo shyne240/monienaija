@@ -16,6 +16,7 @@ import { ApiClient } from '../../services/api-client';
 import { getAgentFinancialPosition } from '../../services/agent-api';
 import { formatMinor } from '../../utils/presentation';
 import type { RootStackParamList } from '../../navigation/types';
+import { toPressHandler } from '../../utils/press-handler';
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'BankWithdrawal'>;
 
@@ -203,7 +204,7 @@ export const AgentBankWithdrawalScreen: React.FC = () => {
             <Text style={styles.title}>Unconfirmed withdrawal</Text>
             <Text style={styles.muted}>Amount {formatMinor(staleIntent.amountMinor)} from {new Date(staleIntent.createdAt).toLocaleDateString()}. It may still be processing.</Text>
             <Button label="Resume with same details" onPress={() => { setSelectedId(staleIntent.beneficiaryId); setAmountStr((Number(staleIntent.amountMinor)/100).toString()); }} testID="stale-resume" />
-            <Button label="Clear after confirming resolved" onPress={handleClearStale} testID="stale-clear" variant="outline" />
+            <Button label="Clear after confirming resolved" onPress={toPressHandler(handleClearStale)} testID="stale-clear" variant="outline" />
           </Card>
         )}
         <Text style={styles.title}>Withdraw to bank</Text>
@@ -228,9 +229,9 @@ export const AgentBankWithdrawalScreen: React.FC = () => {
             <TextInput placeholder="Bank code" value={bankCode} onChangeText={(v) => setBankCode(v.toUpperCase())} style={styles.input} testID="add-bank-code" autoCapitalize="characters" />
             <TextInput placeholder="10-digit account" value={accountNumber} onChangeText={setAccountNumber} style={styles.input} testID="add-account-number" keyboardType="number-pad" maxLength={10} />
             <TextInput placeholder="Nickname" value={nickname} onChangeText={setNickname} style={styles.input} testID="add-nickname" />
-            <Button label={busy ? 'Checking…' : 'Verify'} onPress={enquire} disabled={busy} testID="add-enquire" />
+            <Button label={busy ? 'Checking…' : 'Verify'} onPress={toPressHandler(enquire)} disabled={busy} testID="add-enquire" />
             {enquiry?.outcome === 'RESOLVED' && <Text style={styles.ok} testID="enquiry-account-name">{enquiry.accountName} · {enquiry.bankCode}</Text>}
-            <Button label="Save" onPress={saveBeneficiary} disabled={busy || enquiry?.outcome !== 'RESOLVED'} testID="add-save" />
+            <Button label="Save" onPress={toPressHandler(saveBeneficiary)} disabled={busy || enquiry?.outcome !== 'RESOLVED'} testID="add-save" />
             <Text style={styles.muted}>Only a resolved account can be saved.</Text>
           </Card>
         )}
@@ -240,7 +241,7 @@ export const AgentBankWithdrawalScreen: React.FC = () => {
         {pricingBusy && <Text style={styles.muted}>Loading pricing…</Text>}
         <Text style={styles.label}>Transaction PIN</Text>
         <TextInput testID="bank-pin" style={styles.input} secureTextEntry keyboardType="number-pad" maxLength={12} placeholder="4–12 digits" value={pin} onChangeText={setPin} />
-        <Button testID="bank-submit" label="Authorise withdrawal" onPress={submit} loading={busy} disabled={!selected || busy} />
+        <Button testID="bank-submit" label="Authorise withdrawal" onPress={toPressHandler(submit)} loading={busy} disabled={!selected || busy} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

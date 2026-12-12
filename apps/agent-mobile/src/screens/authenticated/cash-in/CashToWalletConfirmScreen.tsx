@@ -6,6 +6,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+import { toPressHandler } from '../../../utils/press-handler';
 import {
   AGENT_TRANSACTION_PIN_LENGTH,
   LEGACY_TRANSACTION_PIN_MAX_LENGTH,
@@ -220,7 +221,7 @@ export const CashToWalletConfirmScreen: React.FC = () => {
           <Button
             loading={cashInMutation.isPending}
             label={cashInMutation.isPending ? 'Processing…' : 'Credit wallet'}
-            onPress={handleSubmit}
+            onPress={toPressHandler(handleSubmit)}
             testID="confirm-submit"
             style={styles.button}
           />

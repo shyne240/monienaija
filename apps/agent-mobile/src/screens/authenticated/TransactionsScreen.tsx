@@ -172,7 +172,7 @@ export const TransactionsScreen: React.FC = () => {
       <ErrorState
         title="Could not load transaction history"
         message={describeApiError(historyQuery.error)}
-        onRetry={() => historyQuery.refetch()}
+        onRetry={() => void historyQuery.refetch()}
       />
     );
   }

@@ -186,7 +186,7 @@ export const HomeScreen: React.FC = () => {
             <Text style={styles.errorText} testID="identity-error">
               {describeApiError(profileQuery.error)}
             </Text>
-            <Text style={styles.retryLink} testID="identity-retry" onPress={() => profileQuery.refetch()}>
+            <Text style={styles.retryLink} testID="identity-retry" onPress={() => void profileQuery.refetch()}>
               Retry
             </Text>
           </View>
@@ -264,7 +264,7 @@ export const HomeScreen: React.FC = () => {
             <Text
               style={styles.retryLink}
               testID="financial-retry"
-              onPress={() => financialQuery.refetch()}
+              onPress={() => void financialQuery.refetch()}
             >
               Retry
             </Text>
@@ -454,7 +454,7 @@ export const HomeScreen: React.FC = () => {
             <Text
               style={styles.retryLink}
               testID="receiving-retry"
-              onPress={() => receivingQuery.refetch()}
+              onPress={() => void receivingQuery.refetch()}
             >
               Retry
             </Text>
@@ -527,7 +527,7 @@ export const HomeScreen: React.FC = () => {
             <Text
               style={styles.retryLink}
               testID="capabilities-retry"
-              onPress={() => capabilitiesQuery.refetch()}
+              onPress={() => void capabilitiesQuery.refetch()}
             >
               Retry
             </Text>

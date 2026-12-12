@@ -13,6 +13,7 @@ import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import { MfaChallengeCard } from '../../../components/MfaChallengeCard';
+import { toPressHandler } from '../../../utils/press-handler';
 import {
   agentCashOut,
   recoverAgentCashOut,
@@ -643,7 +644,7 @@ export const WalletToCashConfirmScreen: React.FC = () => {
               cashOutMutation.isPending || !operationKey || recoveryPending || pendingMismatch
             }
             label={cashOutMutation.isPending ? 'Processing…' : 'Authorize cash-out'}
-            onPress={handleSubmit}
+            onPress={toPressHandler(handleSubmit)}
             testID="w2c-confirm-submit"
             style={styles.button}
           />

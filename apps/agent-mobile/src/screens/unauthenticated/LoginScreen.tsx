@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { toPressHandler } from '../../utils/press-handler';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -191,7 +192,7 @@ export const LoginScreen: React.FC = () => {
           accessibilityState={{ disabled: isLoading, busy: isLoading }}
           disabled={isLoading}
           testID="login-button"
-          onPress={handleLogin}
+          onPress={toPressHandler(handleLogin)}
           style={({ pressed }) => [
             styles.primaryButton,
             isLoading && styles.primaryButtonDisabled,

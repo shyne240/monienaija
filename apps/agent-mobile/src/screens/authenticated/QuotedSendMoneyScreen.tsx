@@ -6,6 +6,7 @@ import { SecureStorage } from '../../services/secure-storage';
 import { useAuthStore } from '../../store/auth-store';
 import { Button } from '../../components/Button';
 import { theme } from '../../theme';
+import { toPressHandler } from '../../utils/press-handler';
 
 const { brand } = theme;
 
@@ -371,7 +372,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
                   setQuote(null);
                 }}
               />
-              <Button label="Verify recipient" onPress={verify} loading={busy} />
+              <Button label="Verify recipient" onPress={toPressHandler(verify)} loading={busy} />
               {beneficiaries
                 .filter((b) => b.isActive && b.receivingNumber)
                 .map((b) => (
@@ -399,7 +400,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
               <Button
                 label="Save recipient"
                 variant="outline"
-                onPress={saveRecipient}
+                onPress={toPressHandler(saveRecipient)}
                 loading={busy}
               />
               <Text>Amount in NGN</Text>
@@ -413,7 +414,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
                   setQuote(null);
                 }}
               />
-              <Button label="Review fees" onPress={getQuote} loading={busy} />
+              <Button label="Review fees" onPress={toPressHandler(getQuote)} loading={busy} />
             </>
           )}
           {quote && (
@@ -435,7 +436,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
               />
               <Button
                 label={pending ? 'Retry same confirmation' : 'Confirm transfer'}
-                onPress={confirm}
+                onPress={toPressHandler(confirm)}
                 disabled={!canRetry}
                 loading={busy}
               />
@@ -445,7 +446,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
             <Button
               label="Check transfer status"
               variant="outline"
-              onPress={check}
+              onPress={toPressHandler(check)}
               loading={busy}
             />
           )}
@@ -469,7 +470,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
             <Button
               label="Check transfer status"
               variant="outline"
-              onPress={check}
+              onPress={toPressHandler(check)}
               loading={busy}
             />
           )}

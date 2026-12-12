@@ -12,6 +12,7 @@ const { brand } = theme;
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
+import { toPressHandler } from '../../../utils/press-handler';
 import {
   agentCashToCash,
   describeCashToCashError,
@@ -250,7 +251,7 @@ export const CashToCashConfirmScreen: React.FC = () => {
           <Button
             loading={cashToCashMutation.isPending}
             label={cashToCashMutation.isPending ? 'Processing…' : 'Authorize & Reserve Transfer'}
-            onPress={handleSubmit}
+            onPress={toPressHandler(handleSubmit)}
             testID="c2c-confirm-submit"
             style={styles.button}
           />

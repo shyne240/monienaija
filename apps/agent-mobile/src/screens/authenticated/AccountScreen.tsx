@@ -13,6 +13,7 @@ import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
 import { CapabilitiesList } from '../../components/CapabilitiesList';
 import { AgentContactCard } from './AgentContactCard';
+import { toPressHandler } from '../../utils/press-handler';
 import {
   describeApiError,
   getAgentCapabilities,
@@ -184,7 +185,7 @@ export const AccountScreen: React.FC = () => {
             <Button
               label="Retry"
               variant="outline"
-              onPress={() => profileQuery.refetch()}
+              onPress={() => void profileQuery.refetch()}
               testID="account-profile-retry"
             />
           </View>
@@ -241,7 +242,7 @@ export const AccountScreen: React.FC = () => {
             <Button
               label="Retry"
               variant="outline"
-              onPress={() => pinStatusQuery.refetch()}
+              onPress={() => void pinStatusQuery.refetch()}
               testID="account-pin-retry"
             />
           </View>
@@ -305,7 +306,7 @@ export const AccountScreen: React.FC = () => {
             <Button
               label="Retry"
               variant="outline"
-              onPress={() => receivingQuery.refetch()}
+              onPress={() => void receivingQuery.refetch()}
               testID="account-receiving-retry"
             />
           </View>
@@ -339,7 +340,7 @@ export const AccountScreen: React.FC = () => {
             <Button
               label="Retry"
               variant="outline"
-              onPress={() => capabilitiesQuery.refetch()}
+              onPress={() => void capabilitiesQuery.refetch()}
               testID="account-capabilities-retry"
             />
           </View>
@@ -366,7 +367,7 @@ export const AccountScreen: React.FC = () => {
             <Button
               label="Retry"
               variant="outline"
-              onPress={() => limitsQuery.refetch()}
+              onPress={() => void limitsQuery.refetch()}
               testID="account-limits-retry"
             />
           </View>
@@ -392,7 +393,7 @@ export const AccountScreen: React.FC = () => {
             <Button
               label="Retry"
               variant="outline"
-              onPress={() => outletsQuery.refetch()}
+              onPress={() => void outletsQuery.refetch()}
               testID="account-outlets-retry"
             />
           </View>
@@ -422,7 +423,7 @@ export const AccountScreen: React.FC = () => {
             <Button
               label="Retry"
               variant="outline"
-              onPress={() => terminalsQuery.refetch()}
+              onPress={() => void terminalsQuery.refetch()}
               testID="account-terminals-retry"
             />
           </View>
@@ -450,7 +451,7 @@ export const AccountScreen: React.FC = () => {
         loading={isLoggingOut}
         label="Log Out"
         variant="outline"
-        onPress={logout}
+        onPress={toPressHandler(logout)}
         testID="account-logout"
       />
       </View>

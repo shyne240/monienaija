@@ -9,6 +9,7 @@ import { Input } from '../../components/Input';
 import { Card } from '../../components/Card';
 import { useAuthStore } from '../../store/auth-store';
 import { AGENT_PASSCODE_LENGTH, isNewAgentPasscode } from '../../config/credential-format';
+import { toPressHandler } from '../../utils/press-handler';
 
 /**
  * Mandatory first-login credential rotation (spec §7):
@@ -152,7 +153,7 @@ export const RotateCredentialScreen: React.FC = () => {
             label="Set Passcode"
             style={styles.button}
             testID="rotate-button"
-            onPress={handleRotation}
+            onPress={toPressHandler(handleRotation)}
           />
           <Button
             disabled={isLoading}
