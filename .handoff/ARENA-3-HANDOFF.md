@@ -1,13 +1,14 @@
 # MonieNaija Agent App — Arena 3 implementation handoff
 
-**Tested revision:** `arena/843c38d0-monienaija` @ `850c9188`
+**Tested revision:** `arena/843c38d0-monienaija` @ `5849cd4b`
 **Branch base:** `c1274bca7de93355e6bcf2a3be757e445d588607` (`arena/5-main-web-integration`)
-**Final commit:** `850c9188` (lint coverage). Preceded by `65dab2c5` (uncertain-outcome copy),
-`4a26aa33` (integration suite runnable + stale rotation payload), `6ef2b897` (splash asset).
-**Screenshots were captured at `4bd57ed4`.** `6ef2b897` adds only an image file, `65dab2c5` changes
-copy and an error field, `4a26aa33` and `850c9188` touch tests/lint. **No pixel changes since the
-captures**, so the images remain accurate for the UI — but they are not screenshots of `850c9188`,
-and this document never claims otherwise.
+**Final commit:** `5849cd4b` (A090 claim copy). Round sequence: `65dab2c5` (uncertain-outcome copy
+for timeout), `4a26aa33` (integration suite runnable + stale rotation payload), `850c9188` (lint
+coverage), `4fa2dea9` (uncertainty extended to lost-response/transport), `5849cd4b` (A090).
+**Screenshots were refreshed at `5849cd4b`** and now live in a separate folder from the earlier
+`4bd57ed4` set (section 11). The `4bd57ed4` package remains intact and unmodified; the new set
+supersedes it for visual currency without overwriting it. A screen-by-screen note on what was and was
+not captured is in section 11 — several things the earlier set could not show still cannot be shown.
 **Status:** implementation complete for the phases attempted; one security decision still owned by
 the business; native Android acceptance still open.
 **No push, no merge, no deploy, no production change, no APK.**
@@ -183,8 +184,8 @@ Agent contract lives in `src/agent-authentication/` and mirrors nothing from `sr
 
 | # | Item | Owner |
 |---|---|---|
-| 1 | Temporary-credential entropy decision (section 2) | **Business / security owner** |
-| 2 | Missing design PDFs — 90-frame reconciliation impossible | **Design / delivery owner** |
+| 1 | ~~Temporary-credential entropy decision~~ — **SETTLED**: high-entropy staff-issued temporary credentials are preserved and exchanged for the six-digit passcode during verified first-use rotation. Transaction PIN stays four digits. See section 12. | **Closed** |
+| 2 | ~~Missing design PDFs~~ — **RECEIVED**. Both opened and page-confirmed (94 pages / 90 frames; 12 pages). Reconciliation done — see `.handoff/DESIGN-RECONCILIATION.md` and section 12. | **Closed** |
 | 3 | Native Android acceptance: splash handoff, keyboard, safe areas, secure storage across restart, native share, push | **QA + Arena 22** |
 | 4 | ~~ESLint has no coverage of `apps/agent-mobile`~~ — **closed**, see section 10. 124 pre-existing findings remain and need a decision on scope | **Repo tooling owner** |
 | 5 | ~~Integration suite "stalled"~~ — **diagnosed and now green locally**, see section 10. Still needs a green CI run | **CI** |
@@ -376,3 +377,144 @@ does not touch idempotency. Covered by three added tests in `agent-api.test.ts`.
 - **The row-4 fix is not claimed sufficient.** Bringing the app under lint surfaces 124 findings; the
   rule set now *runs*, which is the coverage gap being closed, but the app does not yet pass it.
 - **The design inputs are still missing** and the 90-vs-95 reconciliation is still blocked (section 6).
+
+---
+
+## 11. Refreshed visual evidence (5849cd4b)
+
+**New Drive folder** — the earlier `4bd57ed4` package is left intact and is not overwritten:
+`MonieNaija Agent App - Arena 3 Refreshed Evidence (5849cd4b)` ·
+ID `1Mogx8wCqzG4XHaE4ozHepHlmFSk1ACSN`
+
+Contents: `00-START-HERE.txt`, 11 PNGs (`01`–`11`), `Agent-App-Evidence-5849cd4b.zip`,
+`DESIGN-RECONCILIATION.md`, `DATABASE-DELETION-AUDIT.md`.
+
+**Captured from** commit `5849cd4b` with a clean working tree. The API was **rebuilt from that
+commit** before capture: `dist/` was stale (20:49) and an incremental cache was silently skipping the
+rebuild, so `dist/tsconfig.build.tsbuildinfo` was removed and the build re-ran (23:07:58). Without
+that, the "current source" server would have been serving pre-round code.
+
+**What the refresh adds over `4bd57ed4`:** the Account jump-list proof, and evidence that the
+rebuilt server boots and serves the current tree. It does **not** show the new A084/A090 copy —
+see the honesty boundary below.
+
+**Screenshots at `5849cd4b` vs source at `5849cd4b`:** the brief asked for these to be kept
+distinct, and the distinction that matters is now different. Previously the gap was
+`screenshots 4bd57ed4` / `source 850c9188`. This round they coincide — but **local test results are
+still not CI**, and section 10.5's boundary is unchanged.
+
+**What was NOT captured, and why:**
+
+| Not shown | Reason |
+|---|---|
+| Uncertain-outcome copy (A084) | No financial write was executed — every one moves money. The console recorded **zero errors** across the run, so the state never rendered. Covered by `agent-api.test.ts`, not by a screenshot. |
+| Already-redeemed copy (A090) | Same: requires a redeemable-then-redeemed transfer. Unit-tested only. |
+| Any success state of a financial flow | Not executed, deliberately. |
+| Six-digit PIN rejection | `pin inputs: 0` in the capture log — the PIN screen renders its status/manage view first, so no fillable input existed. Four-digit enforcement is verified server-side and by unit tests. |
+| Native splash, startup animation, push, share, keyboard, safe areas | Web target cannot exercise them. |
+
+**Sanitisation, stated accurately:** `demo-agent-0001` and `8000000000` are synthetic. `8000000000`
+is still number-shaped synthetic data in a plausible mobile-number position — relabelling is not
+anonymisation, and this document does not claim the number was removed. No credential, OTP,
+transfer/redemption code, token or response body appears in any image; the passcode field is masked.
+
+---
+
+## 12. This round: design inputs, reconciliation, and the settled credential question
+
+### 12.1 Both design PDFs are real and page-confirmed
+
+| File | Pages | Verified how |
+|---|---|---|
+| `MonieNaija-Agent-App-Proposed-Designs-v1.pdf` | **94** | PDF page tree parsed with `pdfjs-dist` |
+| `Agent-Key-Screens-Review (1).pdf` | **12** | same |
+
+94 pages = cover + 3 index pages + **frames A001–A090 on pages 5–94**, one per page, each carrying its
+own header label. The "90 proposed frames" claim was confirmed by counting labelled frames, not by
+subtracting pages. The 12-page review is a **subset** of the same 90 frames — every review page
+duplicates a frame code already in the full draft, so it adds no designs and changes no status.
+
+SHA-256: full draft `c0e9869b…c4b44a` · review `fe7b8a73…c5cfbb`.
+
+### 12.2 90 frames vs 95 states — reconciled
+
+Full working in `.handoff/DESIGN-RECONCILIATION.md`, including a frame-by-frame crosswalk. The
+headline:
+
+- **81 of 90 frames** map to an inventory state that already existed.
+- **9 frames** describe states the inventory never enumerated (Account sub-screens A081–A083,
+  outcome states A084/A085, claim flow A086, C2C-unavailable A087, session-expired A088, support-empty
+  A089). These are *newly specified*, not newly discovered as defects.
+- **90 of 95 states** map to a frame. The 5 that do not are: `S04` (platform-blocked, not a screen),
+  `H5` (a data condition), `T11` (no empty-state variant drawn), `N4`/`N5` (not screens).
+- Of the 12 evidence-less states, the design set now covers **9**. **Three** remain with neither
+  evidence nor a frame: `S04`, `N4`, `N5` — none of them implementable.
+
+### 12.3 What was implemented from the designs
+
+| Frame | Status |
+|---|---|
+| A090 Claim already redeemed | **Implemented this round** — copy now states the transfer cannot be paid again and forbids a second cash handover, keeping the backend's "use receipt recovery" route. Regression-tested. |
+| A084/A085 uncertain vs failed | **Implemented** — see section 10.3 and below. The design's two-state taxonomy is exactly the defect item 3 described. |
+| A087 C2C unavailable | **Verified already implemented** — the "Do not take cash" instruction is present. No change. |
+| A089 Support empty | **Verified already implemented.** No change. |
+| A088 Session expired | **Divergence, deliberate** — rendered as inline copy rather than a dedicated screen, so the Agent is not navigated away mid-review. Recorded, not "fixed". |
+| A086 Claim verification | **Not implemented, deliberately** — identity is already verified via the OTP/challenge path; a parallel UI would appear to be the check while the real one happens elsewhere. Needs a product decision. |
+| A081–A083 Account sub-screens | **Not implemented, not a defect** — the same navigation problem was solved with five labelled sections + a pinned jump list (`4bd371ea`). Splitting further is a redesign, which the brief forbids. |
+
+### 12.4 Credential question — settled, no longer open
+
+High-entropy staff-issued temporary credentials are preserved; they are exchanged for the Agent's
+six-digit login passcode during verified first-use rotation. The transaction PIN remains four digits
+with permissive legacy entry.
+
+**This required no code change.** The server already enforced exactly this (rotate: `newPasscode`
+strict six digits, `currentPassword` permissive; PIN set/change strict four, PIN entry 4–32). What was
+outstanding was the decision, and it is now recorded. It will not be raised again.
+
+### 12.5 Promise-handler findings — resolved, not silenced
+
+**31 → 0** `no-misused-promises` findings. No disable comments and no bare `void`:
+
+- `toPressHandler` adapts async handlers to `void`-returning ones and routes every rejection to a
+  reporter (falling back to `console.error`, so an escaping rejection is loud, not silent). Catches
+  synchronous throws too.
+- Where a handler cannot reject (`refetch()` on retry links), `() => void q.refetch()` is used and is
+  visibly distinct from discarding a financial submission.
+- New `press-handler.test.ts` (6 tests) pins that the wrapper returns `undefined`, forwards the event,
+  and never leaves a rejection unhandled.
+
+**Lint counts reconciled — the number moved in both directions this round:**
+
+| | |
+|---|---|
+| Start of round (after previous round's fixes) | **124** |
+| `no-misused-promises` resolved | **−31** |
+| Introduced by the new helper, then fixed | **+2** → **0** |
+| **Net now** | **93**, of which **0** are `no-misused-promises` |
+
+Remaining 93: `no-unsafe-member-access` 20 · `no-unsafe-call` 13 · `no-unsafe-return` 12 ·
+`no-unsafe-assignment` 11 · `no-unused-vars` 9 · `no-explicit-any` 7 · `no-unsafe-argument` 5 ·
+`require-await` 5 · `no-require-imports` 3 · `no-empty` 3 · `consistent-type-imports` 2 ·
+`no-namespace` 1 · `no-empty-object-type` 1 · `no-floating-promises` 1.
+
+**The one remaining `no-floating-promises` is pre-existing and outside this round's scope** — an
+async IIFE inside a `useEffect` in `QuotedSendMoneyScreen`, not a promise handler.
+
+### 12.6 Database deletion — corrected and audited
+
+`.handoff/DATABASE-DELETION-AUDIT.md`. The short version: the previous round dropped 101 databases
+using "zero connections" as the criterion, which does not establish ownership or non-use on its own.
+Worse, **no per-database evidence survives** — the server log records zero `DROP DATABASE`
+statements (the cluster does not log DDL) and there was no capture script. Only 2 of the 101 names
+are recoverable, from unrelated Dec-08 errors.
+
+**This round: nothing was dropped.** Verified before acting — the cluster holds only `mn_cm_audit`
+(documented synthetic) and the `postgres` system database. The integration run's own teardown cleaned
+up after itself.
+
+### 12.7 Local vs CI — still distinct
+
+Everything in sections 10 and 12 is **local**. The integration suite passes locally under both
+runners; CI has different memory limits and its own cluster. Nothing here is a claim that CI is green.
+Native acceptance remains open — no device or emulator was used.
