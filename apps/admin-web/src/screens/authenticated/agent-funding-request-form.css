@@ -1,0 +1,405 @@
+/*
+ * Approved frame B2 — "Prepare a funding request".
+ *
+ * Namespaced `mn-freq*`. Like the B1 selector this panel is mounted inside `.mn-funding`, whose
+ * rules style every label as a stacked flex column and every non-checkbox input as full width with
+ * a 520px cap. The rules below therefore reset those two properties explicitly and use the
+ * `[type='radio']` attribute so the selector specificity matches the host's `:not([type=...])`.
+ */
+
+.mn-freq {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mn-space-4, 16px);
+  margin-top: var(--mn-space-5, 20px);
+  padding-top: var(--mn-space-4, 16px);
+  border-top: 1px solid var(--mn-border, #d6ded8);
+}
+
+.mn-freq__title {
+  margin: 0;
+  font-size: var(--mn-font-size-xl, 24px);
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-freq__lede {
+  margin: 6px 0 0;
+  max-width: 80ch;
+  font-size: var(--mn-font-size-base, 15px);
+  line-height: 1.55;
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-freq__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr);
+  gap: var(--mn-space-4, 16px);
+  align-items: start;
+}
+
+.mn-freq__main,
+.mn-freq__aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mn-space-3, 12px);
+  min-width: 0;
+}
+
+.mn-freq__card {
+  padding: var(--mn-space-4, 16px);
+  background: var(--mn-surface, #ffffff);
+  border: 1px solid var(--mn-border, #d6ded8);
+  border-radius: var(--mn-radius-lg, 12px);
+}
+
+.mn-freq__card-title {
+  margin: 0 0 12px;
+  font-size: var(--mn-font-size-xs, 12px);
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+/* --- fields --------------------------------------------------------------------------------- */
+
+.mn-freq__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 14px 0 0;
+  font-weight: 400;
+}
+
+.mn-freq__label {
+  font-size: var(--mn-font-size-xs, 12px);
+  font-weight: 650;
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-freq__label-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mn-freq__counter {
+  font-size: var(--mn-font-size-xs, 12px);
+  font-weight: 400;
+  color: var(--mn-text-tertiary, #7a8a81);
+}
+
+.mn-freq__fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mn-freq__input,
+.mn-freq__textarea,
+.mn-freq__amount {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  min-height: 40px;
+  padding: 9px 11px;
+  font: inherit;
+  font-weight: 400;
+  color: var(--mn-text-primary, #16211c);
+  background: var(--mn-surface, #ffffff);
+  border: 1px solid var(--mn-border-control, #6d817a);
+  border-radius: var(--mn-radius-sm, 8px);
+}
+
+.mn-freq__textarea {
+  min-height: 96px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.mn-freq__amount-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+/* The input must take the row's slack and the currency chip must never wrap: "NGN" broke across
+   two lines when the flex row had no basis to grow from. */
+.mn-freq__amount {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--mn-font-size-xl, 22px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mn-freq__currency {
+  display: inline-flex;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  align-items: center;
+  padding: 0 13px;
+  font-size: var(--mn-font-size-sm, 13px);
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--mn-text-secondary, #4b5a53);
+  background: var(--mn-surface-sunken, #f5f8f6);
+  border: 1px solid var(--mn-border, #d6ded8);
+  border-radius: var(--mn-radius-sm, 8px);
+}
+
+.mn-freq__amount-note {
+  font-size: var(--mn-font-size-xs, 12px);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--mn-text-tertiary, #7a8a81);
+}
+
+.mn-freq__amount-note--error {
+  color: var(--mn-status-danger-fg, #8a1c1c);
+  font-weight: 600;
+}
+
+/* --- direction ------------------------------------------------------------------------------ */
+
+.mn-freq__directions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.mn-freq__direction {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 11px 13px;
+  font-weight: 400;
+  background: var(--mn-surface, #ffffff);
+  border: 1px solid var(--mn-border, #d6ded8);
+  border-radius: var(--mn-radius-md, 8px);
+  cursor: pointer;
+}
+
+.mn-freq__direction--active {
+  background: var(--mn-mint, #e8f3ec);
+  border-color: var(--mn-mint-strong, #9cc9ae);
+}
+
+/* Attribute selector matches the host's `:not([type="checkbox"])` specificity, then wins on order. */
+.mn-freq .mn-freq__radio[type='radio'] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  max-width: none;
+  flex: 0 0 auto;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--mn-action-primary, #1f6f4a);
+}
+
+.mn-freq__direction-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mn-freq__direction-title {
+  font-size: var(--mn-font-size-base, 15px);
+  font-weight: 650;
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-freq__direction-help {
+  font-size: var(--mn-font-size-xs, 12px);
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+/* --- quick amounts -------------------------------------------------------------------------- */
+
+.mn-freq__quick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 14px 0 0;
+}
+
+.mn-freq__quick-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mn-freq__quick-btn {
+  min-height: 32px;
+  padding: 0 13px;
+  font-size: var(--mn-font-size-sm, 13px);
+  font-weight: 600;
+  color: var(--mn-text-primary, #16211c);
+  background: var(--mn-surface, #ffffff);
+  border: 1px solid var(--mn-border-control, #6d817a);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.mn-freq__quick-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.mn-freq__pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.mn-freq__captured {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: var(--mn-font-size-sm, 13px);
+  font-weight: 600;
+  color: var(--mn-text-primary, #16211c);
+  background: var(--mn-mint, #e8f3ec);
+  border: 1px solid var(--mn-mint-strong, #9cc9ae);
+  border-radius: var(--mn-radius-sm, 8px);
+}
+
+.mn-freq__captured-dot,
+.mn-freq__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mn-action-primary, #1f6f4a);
+  flex: 0 0 auto;
+}
+
+.mn-freq__dot--gold {
+  background: var(--mn-gold, #b8860b);
+}
+
+/* --- approver preview ----------------------------------------------------------------------- */
+
+.mn-freq__preview {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.mn-freq__preview-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--mn-border-subtle, #eaeeeb);
+}
+
+.mn-freq__preview-row:last-child {
+  border-bottom: 0;
+}
+
+.mn-freq__preview-row dt {
+  font-size: var(--mn-font-size-xs, 12px);
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-freq__preview-row dd {
+  margin: 0;
+  font-size: var(--mn-font-size-sm, 13px);
+  font-weight: 650;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--mn-text-primary, #16211c);
+  overflow-wrap: anywhere;
+}
+
+.mn-freq__aside-note {
+  margin: 10px 0 0;
+  font-size: var(--mn-font-size-xs, 12px);
+  line-height: 1.5;
+  color: var(--mn-text-tertiary, #7a8a81);
+}
+
+.mn-freq__aside-headline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--mn-font-size-sm, 13px);
+  font-weight: 650;
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-freq__steps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--mn-font-size-xs, 12px);
+  line-height: 1.5;
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-freq__steps strong {
+  color: var(--mn-text-primary, #16211c);
+}
+
+/* --- footer --------------------------------------------------------------------------------- */
+
+.mn-freq__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: var(--mn-space-3, 12px);
+  border-top: 1px solid var(--mn-border, #d6ded8);
+}
+
+.mn-freq__footer-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--mn-font-size-xs, 12px);
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-freq__submit {
+  min-height: 40px;
+  padding: 0 20px;
+  font-size: var(--mn-font-size-base, 15px);
+  font-weight: 650;
+  color: #ffffff;
+  background: var(--mn-action-primary, #1f6f4a);
+  border: 1px solid var(--mn-action-primary, #1f6f4a);
+  border-radius: var(--mn-radius-md, 8px);
+  cursor: pointer;
+}
+
+.mn-freq__submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+@media (max-width: 1100px) {
+  .mn-freq__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .mn-freq__directions,
+  .mn-freq__pair {
+    grid-template-columns: 1fr;
+  }
+}

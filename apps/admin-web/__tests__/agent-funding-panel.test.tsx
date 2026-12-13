@@ -14,6 +14,20 @@ jest.mock('../src/services/api-client', () => ({
   },
 }));
 
+
+/**
+ * Approved frame B3 puts a review step in front of submission, and it will not submit until the
+ * three attestations are answered. Every maker-path test therefore walks the same two clicks: open
+ * the review, answer the checks, submit. Keeping it in one helper means a change to the review gate
+ * is a change in one place rather than six.
+ */
+function submitThroughReview(view: ReturnType<typeof render>) {
+  fireEvent.click(view.getByRole('button', { name: 'Review request' }));
+  const boxes = view.getAllByRole('checkbox');
+  boxes.forEach((box) => fireEvent.click(box));
+  fireEvent.click(view.getByRole('button', { name: 'Submit for independent approval' }));
+}
+
 const REQUEST_ID = 'request-1';
 const APPROVAL_ID = 'approval-1';
 const IDEMPOTENCY_KEY = 'funding-idempotency-1';
@@ -87,11 +101,11 @@ describe('Agent funding maker-checker panel', () => {
     (ApiClient.post as jest.Mock).mockResolvedValue(fundingRequest('REQUESTED'));
     const view = render(<AgentFundingPanel agentId="agent-1" />);
 
-    fireEvent.change(view.getByLabelText('Funding amount in kobo'), { target: { value: '12500' } });
+    fireEvent.change(view.getByLabelText('Funding amount in naira'), { target: { value: '125' } });
     fireEvent.change(view.getByLabelText('Funding reason'), {
       target: { value: 'Liquidity allocation' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Request independent approval' }));
+    submitThroughReview(view);
 
     await waitFor(() => {
       expect(ApiClient.post).toHaveBeenCalledWith('/internal/agents/agent-1/fund-request', {
@@ -399,7 +413,7 @@ describe('Agent funding maker-checker panel', () => {
     const view = render(<AgentFundingPanel agentId="agent-1" />);
     expect(view.getByText(/Recovery storage is unreadable/)).toBeTruthy();
     expect(
-      (view.getByRole('button', { name: 'Request independent approval' }) as HTMLButtonElement)
+      (view.getByRole('button', { name: 'Review request' }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
     expect(ApiClient.post).not.toHaveBeenCalled();
@@ -455,11 +469,11 @@ describe('Agent funding maker-checker panel', () => {
       amountMinor: '999',
     });
     const view = render(<AgentFundingPanel agentId="agent-1" />);
-    fireEvent.change(view.getByLabelText('Funding amount in kobo'), { target: { value: '12500' } });
+    fireEvent.change(view.getByLabelText('Funding amount in naira'), { target: { value: '125' } });
     fireEvent.change(view.getByLabelText('Funding reason'), {
       target: { value: 'Liquidity allocation' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Request independent approval' }));
+    submitThroughReview(view);
     expect(await view.findByText(/Funding request receipt is not confirmed/)).toBeTruthy();
     expect(view.queryByText(/Await an independent checker/)).toBeNull();
     expect(
@@ -539,10 +553,10 @@ describe('Agent funding maker-checker panel', () => {
       principal: { ...state.principal!, readOnlyPrincipal: true },
     }));
     const view = render(<AgentFundingPanel agentId="agent-1" />);
-    fireEvent.change(view.getByLabelText('Funding amount in kobo'), { target: { value: '100' } });
+    fireEvent.change(view.getByLabelText('Funding amount in naira'), { target: { value: '1' } });
     fireEvent.change(view.getByLabelText('Funding reason'), { target: { value: 'review' } });
     expect(
-      (view.getByRole('button', { name: 'Request independent approval' }) as HTMLButtonElement)
+      (view.getByRole('button', { name: 'Review request' }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
     expect(ApiClient.post).not.toHaveBeenCalled();
@@ -592,17 +606,17 @@ describe('Agent funding maker-checker panel', () => {
     setPrincipal('AGENT_NETWORK_MANAGER', 'maker-1', ['agent.fund']);
     (window.confirm as jest.Mock).mockReturnValue(false);
     const view = render(<AgentFundingPanel agentId="agent-1" />);
-    fireEvent.change(view.getByLabelText('Funding amount in kobo'), { target: { value: '12500' } });
+    fireEvent.change(view.getByLabelText('Funding amount in naira'), { target: { value: '125' } });
     fireEvent.change(view.getByLabelText('Funding reason'), {
       target: { value: 'Liquidity allocation' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Request independent approval' }));
+    submitThroughReview(view);
     expect(window.confirm).toHaveBeenCalledWith(
       expect.stringContaining('FUND approval for Agent agent-1, 12500 minor units NGN'),
     );
     expect(ApiClient.post).not.toHaveBeenCalled();
     expect(localStorage.length).toBe(0);
-    expect((view.getByLabelText('Funding amount in kobo') as HTMLInputElement).value).toBe('12500');
+    expect((view.getByLabelText('Funding amount in naira') as HTMLInputElement).value).toBe('125');
   });
 
   test('an authorized reader opens the posted journal from the execution receipt', async () => {

@@ -1,0 +1,346 @@
+/*
+ * Approved frame B3 — "Review before you submit". Namespaced `mn-frev*`.
+ *
+ * Mounted under `.mn-funding`, so the same two host overrides apply as in B1/B2: every label is a
+ * stacked flex column and every non-checkbox input is capped at 520px. Both are reset below.
+ */
+
+.mn-frev {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mn-space-4, 16px);
+  padding: var(--mn-space-4, 16px);
+  background: var(--mn-surface-sunken, #f5f8f6);
+  border: 1px solid var(--mn-border, #d6ded8);
+  border-radius: var(--mn-radius-lg, 12px);
+}
+
+.mn-frev__title {
+  margin: 0;
+  font-size: var(--mn-font-size-xl, 24px);
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-frev__lede {
+  margin: 6px 0 0;
+  max-width: 84ch;
+  font-size: var(--mn-font-size-base, 15px);
+  line-height: 1.55;
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-frev__card {
+  padding: var(--mn-space-4, 16px);
+  background: var(--mn-surface, #ffffff);
+  border: 1px solid var(--mn-border, #d6ded8);
+  border-radius: var(--mn-radius-lg, 12px);
+}
+
+.mn-frev__card-title {
+  margin: 0 0 12px;
+  font-size: var(--mn-font-size-xs, 12px);
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+/* --- headline ------------------------------------------------------------------------------- */
+
+.mn-frev__headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--mn-border-subtle, #eaeeeb);
+}
+
+.mn-frev__agent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--mn-font-size-lg, 18px);
+  font-weight: 700;
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-frev__tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+
+.mn-frev__tag--fund {
+  color: var(--mn-text-primary, #16211c);
+  background: var(--mn-mint, #e8f3ec);
+}
+
+.mn-frev__tag--defund {
+  color: var(--mn-status-warning-fg, #7a4b00);
+  background: var(--mn-status-warning-bg, #fdf0d5);
+}
+
+.mn-frev__agent-meta {
+  margin: 3px 0 0;
+  font-size: var(--mn-font-size-xs, 12px);
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-frev__big-amount {
+  margin: 0;
+  font-size: var(--mn-font-size-2xl, 28px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-frev__rows {
+  margin: 0;
+  padding: 4px 0 0;
+}
+
+.mn-frev__row {
+  display: grid;
+  grid-template-columns: minmax(160px, 0.8fr) minmax(0, 2fr);
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--mn-border-subtle, #eaeeeb);
+}
+
+.mn-frev__row:last-child {
+  border-bottom: 0;
+}
+
+.mn-frev__row dt {
+  font-size: var(--mn-font-size-sm, 13px);
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-frev__row dd {
+  margin: 0;
+  font-size: var(--mn-font-size-sm, 13px);
+  font-weight: 650;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--mn-text-primary, #16211c);
+  overflow-wrap: anywhere;
+}
+
+/* The reason is prose; right-aligned bold prose would be unreadable. */
+.mn-frev__row--stacked {
+  grid-template-columns: 1fr;
+}
+
+.mn-frev__row--stacked dd {
+  text-align: left;
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-frev__note {
+  margin: 10px 0 0;
+  padding: 9px 11px;
+  font-size: var(--mn-font-size-xs, 12px);
+  line-height: 1.5;
+  color: var(--mn-text-secondary, #4b5a53);
+  background: var(--mn-surface-sunken, #f5f8f6);
+  border-left: 3px solid var(--mn-border-control, #6d817a);
+  border-radius: 4px;
+}
+
+/* --- columns -------------------------------------------------------------------------------- */
+
+.mn-frev__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr);
+  gap: var(--mn-space-4, 16px);
+  align-items: start;
+}
+
+.mn-frev__steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+}
+
+.mn-frev__steps li {
+  display: flex;
+  gap: 9px;
+  font-size: var(--mn-font-size-xs, 12px);
+  line-height: 1.5;
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-frev__steps strong {
+  display: block;
+  font-size: var(--mn-font-size-sm, 13px);
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-frev__step-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+  background: var(--mn-action-primary, #1f6f4a);
+}
+
+.mn-frev__step-body {
+  display: block;
+  margin-top: 2px;
+}
+
+.mn-frev__warning {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 14px;
+  padding: 11px 13px;
+  font-size: var(--mn-font-size-xs, 12px);
+  line-height: 1.5;
+  color: var(--mn-text-primary, #16211c);
+  background: var(--mn-status-warning-bg, #fdf0d5);
+  border-left: 3px solid var(--mn-gold, #b8860b);
+  border-radius: 4px;
+}
+
+/* --- attestations --------------------------------------------------------------------------- */
+
+.mn-frev__attestations {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Reset the host's label-as-column rule so the box and its text sit on one line. */
+.mn-frev__attestations .mn-frev__attestation {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0;
+  font-size: var(--mn-font-size-xs, 12px);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--mn-text-secondary, #4b5a53);
+  cursor: pointer;
+}
+
+.mn-frev__attestation input[type='checkbox'] {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 2px 0 0;
+  accent-color: var(--mn-action-primary, #1f6f4a);
+}
+
+.mn-frev__submitter {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--mn-border-subtle, #eaeeeb);
+  font-size: var(--mn-font-size-xs, 12px);
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+/* --- timeline + footer ---------------------------------------------------------------------- */
+
+.mn-frev__timeline {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  padding: var(--mn-space-3, 12px) var(--mn-space-4, 16px);
+  background: var(--mn-surface, #ffffff);
+  border: 1px solid var(--mn-border, #d6ded8);
+  border-radius: var(--mn-radius-lg, 12px);
+}
+
+.mn-frev__timeline div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: var(--mn-font-size-xs, 12px);
+  line-height: 1.45;
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-frev__timeline strong {
+  font-size: var(--mn-font-size-sm, 13px);
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-frev__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mn-frev__back {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: var(--mn-font-size-sm, 13px);
+  font-weight: 600;
+  color: var(--mn-text-primary, #16211c);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--mn-radius-md, 8px);
+  cursor: pointer;
+}
+
+.mn-frev__footer-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.mn-frev__footer-note {
+  font-size: var(--mn-font-size-xs, 12px);
+  color: var(--mn-text-tertiary, #7a8a81);
+}
+
+.mn-frev__submit {
+  min-height: 42px;
+  padding: 0 20px;
+  font-size: var(--mn-font-size-base, 15px);
+  font-weight: 650;
+  color: #ffffff;
+  background: var(--mn-action-primary, #1f6f4a);
+  border: 1px solid var(--mn-action-primary, #1f6f4a);
+  border-radius: var(--mn-radius-md, 8px);
+  cursor: pointer;
+}
+
+.mn-frev__submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+@media (max-width: 1000px) {
+  .mn-frev__columns,
+  .mn-frev__steps,
+  .mn-frev__timeline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -3,6 +3,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import { AgentFundingEligibilitySelector } from './AgentFundingEligibilitySelector';
+import {
+  AgentFundingRequestForm,
+  nairaToMinor,
+} from './AgentFundingRequestForm';
+import { AgentFundingReviewStep } from './AgentFundingReviewStep';
 
 interface Instruction {
   agentId: string;
@@ -222,6 +227,23 @@ function AgentFundingWorkspace({
   }, []);
   const [agentId, setAgentId] = useState(suppliedAgentId ?? '');
   const [direction, setDirection] = useState<'FUND' | 'DEFUND'>('FUND');
+  /**
+   * Approved frame B2 introduces a naira entry field. `amount` below stays the authoritative KOBO
+   * value that the API receives — it is derived from this naira text on submit, so the wire
+   * contract is unchanged and every existing consumer (recovery, review lock, request hash) keeps
+   * working on minor units.
+   */
+  const [amountNaira, setAmountNaira] = useState('');
+  /**
+   * Approved frame B3 inserts a review step between preparing and submitting. Submission is what
+   * creates the stored, immutable instruction, so the operator gets one look at the exact values
+   * first — including the amount in both naira and minor units.
+   */
+  const [showReview, setShowReview] = useState(false);
+  /** Business name/reference of the Agent chosen in the B1 picker, for the form and preview. */
+  const [selectedCandidateName, setSelectedCandidateName] = useState<string | null>(null);
+  const [selectedCandidateReference, setSelectedCandidateReference] = useState<string | null>(null);
+  const [reference, setReference] = useState('');
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   const [rejectionReason, setRejectionReason] = useState('');
@@ -493,17 +515,33 @@ function AgentFundingWorkspace({
       externalMutationBlocked
     )
       return;
-    if (!trimmedAgentId || !/^[1-9]\d*$/.test(amount.trim()) || !reason.trim()) {
-      throw new Error('Agent ID, positive integer kobo amount and reason are required');
+    /**
+     * A retained draft is retried on its STORED values. Re-deriving from the naira field would read
+     * an empty input after a remount and either fail the operator or, worse, quietly submit a
+     * different amount than the one they were shown before the response was lost. The recovery key
+     * only means something if the instruction behind it is unchanged.
+     */
+    let instruction: Instruction;
+    if (draft) {
+      instruction = draft;
+    } else {
+      // The form collects naira; the request carries minor units. Conversion is exact and rejects
+      // anything it cannot represent, so an unreadable amount can never become a plausible one.
+      const derivedMinor = nairaToMinor(amountNaira);
+      if (!trimmedAgentId || !derivedMinor || !/^[1-9]\d*$/.test(derivedMinor) || !reason.trim()) {
+        throw new Error('Agent, a positive naira amount and a reason are required');
+      }
+      setAmount(derivedMinor);
+      instruction = {
+        agentId: trimmedAgentId,
+        direction,
+        amountMinor: derivedMinor,
+        currency: 'NGN' as const,
+        idempotencyKey: crypto.randomUUID(),
+        reason: reason.trim(),
+        ...(reference.trim() ? { reference: reference.trim() } : {}),
+      };
     }
-    const instruction = draft ?? {
-      agentId: trimmedAgentId,
-      direction,
-      amountMinor: amount.trim(),
-      currency: 'NGN' as const,
-      idempotencyKey: crypto.randomUUID(),
-      reason: reason.trim(),
-    };
     if (instruction.agentId !== trimmedAgentId || instruction.direction !== direction) {
       throw new Error('Retained instruction does not match the selected Agent and direction');
     }
@@ -820,6 +858,8 @@ function AgentFundingWorkspace({
             )
               return;
             setAgentId(candidate.id);
+            setSelectedCandidateName(candidate.businessName);
+            setSelectedCandidateReference(candidate.reference);
             void guarded(() => loadForAgent(candidate.id));
           }}
         />
@@ -938,40 +978,20 @@ function AgentFundingWorkspace({
 
       {isMaker && (
         <div>
-          <label>
-            Direction
-            <select
-              value={direction}
-              onChange={(event) => setDirection(event.target.value as 'FUND' | 'DEFUND')}
-              disabled={busy || !!draft}
-            >
-              <option value="FUND">FUND</option>
-              <option value="DEFUND">DEFUND</option>
-            </select>
-          </label>
-          <label>
-            Amount (kobo)
-            <input
-              aria-label="Funding amount in kobo"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              disabled={busy || !!draft}
-              inputMode="numeric"
-            />
-          </label>
-          <label>
-            Reason
-            <input
-              aria-label="Funding reason"
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              disabled={busy || !!draft}
-              maxLength={500}
-            />
-          </label>
-          <button
-            className="mn-funding__primary"
-            disabled={
+          <AgentFundingRequestForm
+            direction={direction}
+            onDirectionChange={(next) => setDirection(next)}
+            amount={amountNaira}
+            onAmountChange={(next) => setAmountNaira(next)}
+            reason={reason}
+            onReasonChange={setReason}
+            reference={reference}
+            onReferenceChange={setReference}
+            agentBusinessName={selectedCandidateName}
+            agentReference={selectedCandidateReference}
+            idempotencyKey={draft?.idempotencyKey ?? null}
+            disabled={busy || !!draft}
+            submitDisabled={
               busy ||
               Boolean(reviewLock) ||
               externalMutationBlocked ||
@@ -979,12 +999,41 @@ function AgentFundingWorkspace({
               !mfa ||
               !hasFunction(direction) ||
               !!draft ||
-              storageError
+              storageError ||
+              !trimmedAgentId ||
+              !reason.trim() ||
+              !nairaToMinor(amountNaira)
             }
-            onClick={() => void guarded(initiate)}
-          >
-            Request independent approval
-          </button>
+            // The form's own submit opens the review step; nothing is stored or sent until the
+            // operator has seen the exact instruction and answered the three attestations.
+            onSubmit={() => setShowReview(true)}
+          />
+          {showReview && !draft && nairaToMinor(amountNaira) ? (
+            <AgentFundingReviewStep
+              direction={direction}
+              amountNaira={amountNaira}
+              amountMinor={nairaToMinor(amountNaira) ?? ''}
+              reason={reason}
+              reference={reference}
+              agentBusinessName={selectedCandidateName}
+              agentReference={selectedCandidateReference}
+              approvalTtlSeconds={900}
+              submitterLabel={
+                principal?.roles.includes('AGENT_NETWORK_MANAGER')
+                  ? 'this Agent Network Manager'
+                  : principal?.roles[0] ?? 'this operator'
+              }
+              onBack={() => setShowReview(false)}
+              onSubmit={() => {
+                setShowReview(false);
+                void guarded(initiate);
+              }}
+              busy={busy}
+              disabled={
+                Boolean(reviewLock) || externalMutationBlocked || !canWrite || !mfa || !!draft || storageError
+              }
+            />
+          ) : null}
           {draft && !selected && (
             <button
               disabled={
