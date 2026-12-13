@@ -1,6 +1,8 @@
 import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 
+import WORDMARK from '../../assets/brand/monienaija-official-wordmark.png';
+
 /**
  * The official MonieNaija wordmark, used exactly as supplied.
  *
@@ -9,7 +11,6 @@ import { Image, StyleSheet, View } from 'react-native';
  * mark cannot drift from the approved design. Aspect ratio is preserved by passing only a width
  * and letting the intrinsic ratio (1168×206) drive the height.
  */
-const WORDMARK = require('../../assets/brand/monienaija-official-wordmark.png');
 
 interface BrandWordmarkProps {
   /** Rendered width in points. Height follows the artwork's aspect ratio. */

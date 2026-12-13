@@ -1,6 +1,8 @@
 import React from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
+import LOADER_ANIMATED from '../../assets/brand/monienaija-loading-logo.gif';
+import LOADER_STATIC from '../../assets/brand/monienaija-loading-logo-static.png';
 import { useReduceMotion } from '../hooks/use-reduce-motion';
 import { brand } from '../theme';
 
@@ -39,9 +41,6 @@ import { brand } from '../theme';
  * playback, and `AccessibilityInfo.isReduceMotionEnabled()` is unreliable there. Reduced motion is
  * therefore a native-iOS/Android guarantee and is listed as open for Android verification.
  */
-
-const LOADER_ANIMATED = require('../../assets/brand/monienaija-loading-logo.gif');
-const LOADER_STATIC = require('../../assets/brand/monienaija-loading-logo-static.png');
 
 /**
  * How much larger to draw the image so the artwork fills the requested box.
