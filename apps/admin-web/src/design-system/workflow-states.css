@@ -1,0 +1,384 @@
+/*
+ * Shared workflow states — styles.
+ *
+ * Every colour here is an existing `--mn-*` token, so the contrast ratios already computed and
+ * recorded in tokens.css apply unchanged. No new hex values are introduced: a new colour would
+ * need its own computed contrast audit, and the approved package does not supply one.
+ *
+ * Status is never carried by colour alone. Each state pairs its tone with a distinct marker
+ * shape and an always-present label, per the accessibility contract in primitives.tsx.
+ */
+
+.mn-state {
+  display: grid;
+  gap: var(--mn-space-3);
+  align-content: start;
+  padding: var(--mn-space-4) var(--mn-space-4);
+  border: 1px solid var(--mn-border-subtle);
+  border-radius: var(--mn-radius-md);
+  background: var(--mn-surface-raised);
+  color: var(--mn-text-primary);
+  font-size: var(--mn-font-size-sm);
+  line-height: var(--mn-line-normal);
+  /* A state panel is a distinct region: keep it from inheriting a table cell's alignment. */
+  text-align: start;
+}
+
+.mn-state__label,
+.mn-state__title {
+  margin: 0;
+  font-size: var(--mn-font-size-base);
+  font-weight: 600;
+  color: var(--mn-text-primary);
+  line-height: var(--mn-line-snug);
+}
+
+.mn-state__description {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--mn-text-secondary);
+}
+
+.mn-state__meta {
+  margin: 0;
+  max-width: 68ch;
+  font-size: var(--mn-font-size-xs);
+  color: var(--mn-text-muted);
+}
+
+.mn-state__code {
+  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: var(--mn-font-size-xs);
+  padding: 1px 5px;
+  border-radius: var(--mn-radius-xs);
+  background: var(--mn-surface-sunken);
+  color: var(--mn-text-primary);
+  /* Identifiers are long and must not be silently clipped: they are meant to be copied. */
+  overflow-wrap: anywhere;
+}
+
+.mn-state__context {
+  font-size: var(--mn-font-size-xs);
+  color: var(--mn-text-muted);
+}
+
+.mn-state__action {
+  display: flex;
+  gap: var(--mn-space-2);
+  flex-wrap: wrap;
+}
+
+/* X01 — loading ------------------------------------------------------------------------------ */
+
+.mn-state--loading {
+  border-style: dashed;
+}
+
+.mn-state__skeleton {
+  display: grid;
+  gap: var(--mn-space-2);
+}
+
+.mn-state__skeleton-row {
+  display: block;
+  height: 12px;
+  border-radius: var(--mn-radius-xs);
+  background: linear-gradient(
+    90deg,
+    var(--mn-surface-sunken) 0%,
+    var(--mn-surface-mint) 50%,
+    var(--mn-surface-sunken) 100%
+  );
+  background-size: 200% 100%;
+  animation: mn-state-shimmer 1.4s var(--mn-ease) infinite;
+}
+
+.mn-state__skeleton-row:nth-child(even) {
+  width: 82%;
+}
+
+@keyframes mn-state-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* X02 — empty -------------------------------------------------------------------------------- */
+
+.mn-state--empty {
+  border-style: dashed;
+  background: var(--mn-surface-canvas);
+}
+
+.mn-state__filters {
+  display: grid;
+  gap: var(--mn-space-1);
+}
+
+.mn-state__filters-label {
+  font-size: var(--mn-font-size-2xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--mn-text-muted);
+}
+
+.mn-state__filter-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mn-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mn-state__filter {
+  padding: 2px var(--mn-space-2);
+  border: 1px solid var(--mn-border-strong);
+  border-radius: var(--mn-radius-pill);
+  background: var(--mn-surface-raised);
+  font-size: var(--mn-font-size-xs);
+  color: var(--mn-text-secondary);
+}
+
+/* Failure — the state that must never be mistaken for empty ----------------------------------- */
+
+.mn-state--error {
+  border-color: var(--mn-status-danger);
+  background: var(--mn-status-danger-bg);
+}
+
+.mn-state--error .mn-state__title {
+  color: var(--mn-status-danger);
+}
+
+/* X03 — denied ------------------------------------------------------------------------------- */
+
+.mn-state--denied {
+  border-color: var(--mn-status-warning);
+  background: var(--mn-status-warning-bg);
+}
+
+.mn-state--denied .mn-state__title {
+  color: var(--mn-status-warning);
+}
+
+/* X04 — validation --------------------------------------------------------------------------- */
+
+.mn-state--validation {
+  border-color: var(--mn-status-danger);
+  background: var(--mn-status-danger-bg);
+}
+
+.mn-state--validation:focus {
+  outline: 2px solid var(--mn-focus-ring);
+  outline-offset: 2px;
+}
+
+.mn-state__issues {
+  display: grid;
+  gap: var(--mn-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mn-state__issue {
+  display: grid;
+  gap: 2px;
+}
+
+.mn-state__issue-link,
+.mn-state__issue-field {
+  font-weight: 600;
+  color: var(--mn-text-primary);
+}
+
+.mn-state__issue-link {
+  justify-self: start;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.mn-state__issue-link:focus-visible {
+  outline: 2px solid var(--mn-focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--mn-radius-xs);
+}
+
+.mn-state__issue-message {
+  color: var(--mn-text-secondary);
+}
+
+/* X05 — dependency unavailable --------------------------------------------------------------- */
+
+.mn-state--unavailable {
+  border-color: var(--mn-status-warning);
+  border-left-width: 4px;
+  background: var(--mn-status-warning-bg);
+}
+
+.mn-state--unavailable .mn-state__title {
+  color: var(--mn-status-warning);
+}
+
+/* X06 — uncertain write ---------------------------------------------------------------------- */
+
+.mn-state--uncertain {
+  border-color: var(--mn-status-warning);
+  border-left-width: 4px;
+  background: var(--mn-status-warning-bg);
+}
+
+.mn-state--uncertain .mn-state__title {
+  color: var(--mn-status-warning);
+}
+
+/* X07 — stale conflict ----------------------------------------------------------------------- */
+
+.mn-state--stale {
+  border-color: var(--mn-status-info);
+  background: var(--mn-status-info-bg);
+}
+
+.mn-state--stale .mn-state__title {
+  color: var(--mn-status-info);
+}
+
+.mn-state__facts {
+  display: grid;
+  gap: var(--mn-space-2);
+  margin: 0;
+}
+
+.mn-state__fact {
+  display: grid;
+  grid-template-columns: minmax(9rem, max-content) 1fr;
+  gap: var(--mn-space-3);
+  align-items: baseline;
+}
+
+.mn-state__fact dt {
+  font-size: var(--mn-font-size-xs);
+  color: var(--mn-text-muted);
+}
+
+.mn-state__fact dd {
+  margin: 0;
+  color: var(--mn-text-primary);
+  font-weight: 500;
+}
+
+/* X08 — unsaved ------------------------------------------------------------------------------ */
+
+.mn-state--unsaved {
+  /* Rendered as a <span> so it can sit inside a line of text without invalid nesting. */
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mn-space-2);
+  padding: var(--mn-space-2) var(--mn-space-3);
+  border: 1px solid var(--mn-border-strong);
+  border-radius: var(--mn-radius-sm);
+  background: var(--mn-status-warning-bg);
+  color: var(--mn-status-warning);
+  font-size: var(--mn-font-size-xs);
+  font-weight: 500;
+}
+
+.mn-state__unsaved-marker {
+  /* Square, to differ from the dot used by the success badge — shape is a second cue. */
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  background: var(--mn-status-warning);
+  border-radius: 1px;
+}
+
+/* saved_result — receipt --------------------------------------------------------------------- */
+
+.mn-receipt {
+  display: grid;
+  gap: var(--mn-space-3);
+  padding: var(--mn-space-4);
+  border: 1px solid var(--mn-border-subtle);
+  border-left: 4px solid var(--mn-status-success);
+  border-radius: var(--mn-radius-md);
+  background: var(--mn-surface-raised);
+  color: var(--mn-text-primary);
+  font-size: var(--mn-font-size-sm);
+}
+
+.mn-receipt--info {
+  border-left-color: var(--mn-status-info);
+}
+
+.mn-receipt--warning {
+  border-left-color: var(--mn-status-warning);
+}
+
+.mn-receipt__title {
+  margin: 0;
+  font-size: var(--mn-font-size-md);
+  font-weight: 600;
+  line-height: var(--mn-line-snug);
+}
+
+.mn-receipt__description {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--mn-text-secondary);
+}
+
+.mn-receipt__facts {
+  display: grid;
+  gap: var(--mn-space-2);
+  margin: 0;
+  padding: var(--mn-space-3) 0 0;
+  border-top: 1px solid var(--mn-border-subtle);
+}
+
+.mn-receipt__fact {
+  display: grid;
+  grid-template-columns: minmax(9rem, max-content) 1fr;
+  gap: var(--mn-space-3);
+  align-items: baseline;
+}
+
+.mn-receipt__fact dt {
+  font-size: var(--mn-font-size-xs);
+  color: var(--mn-text-muted);
+}
+
+.mn-receipt__fact dd {
+  margin: 0;
+  font-weight: 500;
+  /* Exact identifiers, amounts and timestamps must not be truncated in a receipt. */
+  overflow-wrap: anywhere;
+}
+
+.mn-receipt__actions {
+  display: flex;
+  gap: var(--mn-space-2);
+  flex-wrap: wrap;
+  padding-top: var(--mn-space-1);
+}
+
+/* Narrow viewports: the fact grid collapses rather than squeezing the value to unreadable width. */
+
+@media (max-width: 640px) {
+  .mn-state__fact,
+  .mn-receipt__fact {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mn-state__skeleton-row {
+    animation: none;
+    background: var(--mn-surface-sunken);
+  }
+}

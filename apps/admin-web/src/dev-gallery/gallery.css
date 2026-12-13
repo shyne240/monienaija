@@ -1,0 +1,181 @@
+/*
+ * Gallery chrome plus a local token bridge.
+ *
+ * `tokens.css` deliberately declares its custom properties only on four explicit pilot scopes,
+ * and `__tests__/m1-style-isolation.test.tsx` enforces that list. The gallery is not a product
+ * surface, so it must not widen that list. Instead it imports the token sheet (inert on its own,
+ * since nothing outside those four classes consumes a token) and then aliases the tokens onto
+ * its own class here.
+ *
+ * The bridge is a copy, not a second source of truth: if a token is renamed in tokens.css the
+ * gallery will render with missing values and this block must be updated. That is acceptable for
+ * a development-only surface and preferable to weakening a production isolation guarantee.
+ */
+.mn-gallery {
+  --mn-surface-canvas: #f5f8f6;
+  --mn-surface-raised: #ffffff;
+  --mn-surface-sunken: #eef3f0;
+  --mn-surface-mint: #e4f4ec;
+  --mn-text-primary: #132b25;
+  --mn-text-secondary: #52655f;
+  --mn-text-muted: #5b6b66;
+  --mn-border-subtle: #dde7e2;
+  --mn-border-strong: #b9cac3;
+  --mn-border-control: #6d817a;
+  --mn-action-primary: #0b624a;
+  --mn-action-primary-hover: #0a5540;
+  --mn-focus-ring: #0b624a;
+  --mn-focus-offset: #ffffff;
+  --mn-status-success: #146348;
+  --mn-status-success-bg: #e4f4ec;
+  --mn-status-warning: #8c5600;
+  --mn-status-warning-bg: #fff3d9;
+  --mn-status-danger: #b3261e;
+  --mn-status-danger-bg: #fdebe9;
+  --mn-status-info: #2057a4;
+  --mn-status-info-bg: #eaf1fc;
+  --mn-status-neutral: #52655f;
+  --mn-status-neutral-bg: #eef2f0;
+  --mn-space-1: 4px;
+  --mn-space-2: 8px;
+  --mn-space-3: 12px;
+  --mn-space-4: 16px;
+  --mn-space-6: 24px;
+  --mn-space-8: 32px;
+  --mn-space-10: 40px;
+  --mn-space-12: 48px;
+  --mn-space-16: 64px;
+  --mn-radius-xs: 4px;
+  --mn-radius-sm: 8px;
+  --mn-radius-md: 12px;
+  --mn-radius-lg: 16px;
+  --mn-radius-pill: 999px;
+  --mn-font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mn-font-size-2xs: 11px;
+  --mn-font-size-xs: 12px;
+  --mn-font-size-sm: 13px;
+  --mn-font-size-base: 14px;
+  --mn-font-size-md: 16px;
+  --mn-font-size-lg: 20px;
+  --mn-font-size-xl: 24px;
+  --mn-font-size-2xl: 28px;
+  --mn-font-size-3xl: 32px;
+  --mn-line-tight: 1.25;
+  --mn-line-snug: 1.4;
+  --mn-line-normal: 1.55;
+  --mn-shadow-1: 0 1px 3px rgba(19, 43, 37, 0.1);
+  --mn-shadow-2: 0 8px 24px rgba(19, 43, 37, 0.16);
+  --mn-motion-fast: 120ms;
+  --mn-motion-base: 160ms;
+  --mn-ease: cubic-bezier(0.2, 0, 0.2, 1);
+}
+
+/* Gallery chrome only. The components themselves are styled by the design system. */
+
+.gallery {
+  display: grid;
+  gap: var(--mn-space-8);
+  max-width: 900px;
+  margin: 0 auto;
+  padding: var(--mn-space-10) var(--mn-space-6) var(--mn-space-16);
+  font-family: var(--mn-font-sans);
+  color: var(--mn-text-primary);
+  background: var(--mn-surface-canvas);
+  min-height: 100vh;
+}
+
+.gallery__masthead {
+  display: grid;
+  gap: var(--mn-space-3);
+  padding-bottom: var(--mn-space-6);
+  border-bottom: 1px solid var(--mn-border-strong);
+}
+
+.gallery__eyebrow {
+  margin: 0;
+  font-size: var(--mn-font-size-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mn-text-muted);
+}
+
+.gallery__title {
+  margin: 0;
+  font-size: var(--mn-font-size-2xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.gallery__lead {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--mn-text-secondary);
+  line-height: var(--mn-line-normal);
+}
+
+.gallery-frame {
+  display: grid;
+  gap: var(--mn-space-3);
+}
+
+.gallery-frame__head {
+  display: grid;
+  gap: var(--mn-space-1);
+}
+
+.gallery-frame__id {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--mn-font-size-2xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--mn-text-muted);
+}
+
+.gallery-frame__title {
+  margin: 0;
+  font-size: var(--mn-font-size-md);
+  font-weight: 600;
+}
+
+.gallery-frame__note {
+  margin: 0;
+  max-width: 68ch;
+  font-size: var(--mn-font-size-xs);
+  color: var(--mn-text-muted);
+  line-height: var(--mn-line-normal);
+}
+
+.gallery-frame__body {
+  display: grid;
+  gap: var(--mn-space-3);
+}
+
+.gallery-stack {
+  display: grid;
+  gap: var(--mn-space-3);
+}
+
+.gallery-amounts {
+  display: grid;
+  gap: var(--mn-space-2);
+  font-size: var(--mn-font-size-sm);
+}
+
+.gallery-amounts p {
+  margin: 0;
+  display: flex;
+  gap: var(--mn-space-2);
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.gallery-record-id {
+  margin: 0;
+  display: flex;
+  gap: var(--mn-space-3);
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: var(--mn-font-size-sm);
+}

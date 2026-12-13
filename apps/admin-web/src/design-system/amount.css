@@ -1,0 +1,46 @@
+/*
+ * Amount / percentage / instant display.
+ *
+ * All colouring uses existing tested tokens. The unconfigured variant is text-only and muted —
+ * deliberately not red — because an unprovisioned fee rule is a setup gap, not an error the
+ * operator caused, and colouring it as an error trains operators to ignore real errors.
+ */
+
+.mn-amount {
+  font-variant-numeric: tabular-nums;
+  /* Exact values must never be ellipsised: a truncated ₦500,000.00 reads as ₦500,000. */
+  white-space: nowrap;
+}
+
+.mn-amount--emphasis {
+  font-size: var(--mn-font-size-lg);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--mn-text-primary);
+}
+
+.mn-amount--unconfigured {
+  font-style: italic;
+  color: var(--mn-text-muted);
+  white-space: normal;
+}
+
+.mn-amount--block {
+  display: block;
+  padding: var(--mn-space-2) var(--mn-space-3);
+  border: 1px dashed var(--mn-border-strong);
+  border-radius: var(--mn-radius-sm);
+  background: var(--mn-surface-sunken);
+}
+
+.mn-amount--invalid {
+  color: var(--mn-status-danger);
+  font-variant-numeric: normal;
+  white-space: normal;
+}
+
+.mn-instant {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--mn-text-secondary);
+}
