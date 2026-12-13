@@ -5,7 +5,7 @@ does not depend on unavailable external input. This is NOT a claim that the plat
 production-ready.** Owner decisions and external dependencies are listed in §5 and §6 and are the
 reason that claim is withheld.
 
-Local HEAD at time of writing: `39c00cc` and later commits in this session. **Nothing was pushed,
+Local HEAD at time of writing: **`adecf93`**, 22 commits ahead of the remote branch tip. Branch `arena/2e7ff539-monienaija`, status `active`. **Nothing was pushed,
 merged, deployed or activated.** Branch `arena/2e7ff539-monienaija`, status `active`.
 
 ---
@@ -212,6 +212,7 @@ real notification delivery, and the isolated-PostgreSQL CI suite.
 | `menu-visibility-11-roles.test.tsx` | 31/31 |
 | `m1-shell`, sidebar-scroll, transaction-observability, cash-to-cash | 31/31 |
 | `m2-approvals`, pending-funding-queue-window | 25/25 |
+| Final regression batch across all affected suites | **123/123** (67 + 41 + 15) |
 | `tsc --noEmit` | clean |
 
 The suites were run in batches with `--runInBand`; running the whole admin-web suite in one process
