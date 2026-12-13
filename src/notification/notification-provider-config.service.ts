@@ -60,6 +60,9 @@ import {
   validatePinnedProviderBaseUrl,
 } from './provider-security';
 import { ResendEmailProvider, sanitizeHeader } from './resend-email-provider';
+import { FcmNotificationProvider } from './fcm-notification-provider';
+import { ConsolePushProvider } from './console-push-provider';
+import { parsePushServiceAccountFingerprint } from './push-service-account';
 import { RobaseNotificationProvider } from './robase-notification-provider';
 
 export const NOTIFICATION_PROVIDER_HTTP_FETCH_TOKEN = Symbol(
@@ -449,9 +452,10 @@ function toIsoOrNull(val: Date | string | null | undefined): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
-function defaultPinnedBaseUrl(provider: 'robase' | 'brevo' | 'resend'): string {
+function defaultPinnedBaseUrl(provider: 'robase' | 'brevo' | 'resend' | 'fcm'): string {
   if (provider === 'robase') return 'https://api.robase.dev';
   if (provider === 'brevo') return 'https://api.brevo.com';
+  if (provider === 'fcm') return 'https://fcm.googleapis.com';
   return 'https://api.resend.com';
 }
 
@@ -464,6 +468,13 @@ function isValidStoredEmail(value: string | null): value is string {
 
 function validateApiKeyForProvider(provider: string, rawKey: string): string {
   const trimmed = rawKey.trim();
+  if (provider === 'fcm') {
+    // ARENA 22 — the FCM "credential" is a Firebase service-account JSON document, not an API
+    // key: it legitimately contains newlines inside the PEM. Validated structurally here and
+    // stored only inside the existing AES-256-GCM envelope.
+    parsePushServiceAccountFingerprint(trimmed);
+    return trimmed;
+  }
   if (!trimmed) {
     throw new BadRequestException('apiKey must not be empty when credentialAction=SET_ENCRYPTED.');
   }
@@ -525,6 +536,7 @@ export class NotificationProviderConfigService implements OnModuleInit {
   private readonly logger = new Logger(NotificationProviderConfigService.name);
   private readonly consoleSms = new ConsoleNotificationProvider();
   private readonly consoleEmail = new ConsoleEmailProvider();
+  private readonly consolePush = new ConsolePushProvider();
   private readonly noneEmail = new NoneEmailProvider();
   private readonly bindingService: NotificationCredentialBindingService;
 
@@ -535,6 +547,8 @@ export class NotificationProviderConfigService implements OnModuleInit {
    */
   private cachedSmsProviderName: string;
   private cachedEmailProviderName: string;
+  /** ARENA 22: PUSH provider readiness ('none' | 'console' | 'fcm'). */
+  private cachedPushProviderName: string;
 
   constructor(
     private readonly configService: ConfigService<Environment, true>,
@@ -552,6 +566,7 @@ export class NotificationProviderConfigService implements OnModuleInit {
     // No synchronous reader may advertise a legacy provider before governance is read.
     this.cachedSmsProviderName = 'none';
     this.cachedEmailProviderName = 'none';
+    this.cachedPushProviderName = 'none';
   }
 
   getActiveSmsProviderNameSync(): string {
@@ -560,6 +575,11 @@ export class NotificationProviderConfigService implements OnModuleInit {
 
   getActiveEmailProviderNameSync(): string {
     return this.cachedEmailProviderName;
+  }
+
+  /** ARENA 22: differs from 'none' only when a governed, enabled PUSH row was loaded. */
+  getActivePushProviderNameSync(): string {
+    return this.cachedPushProviderName;
   }
 
   async onModuleInit(): Promise<void> {
@@ -633,6 +653,18 @@ export class NotificationProviderConfigService implements OnModuleInit {
         ? emailRow.provider
         : 'none'
       : this.resolveEnvEmailProviderName();
+    // Push is OFF unless a governed PUSH configuration row exists AND is enabled. There is
+    // deliberately no environment fallback: unlike SMS, an env flag can never turn push on.
+    const pushRow = rows.get('PUSH');
+    this.cachedPushProviderName =
+      pushRow && pushRow.enabled && (pushRow.provider === 'fcm' || pushRow.provider === 'console')
+        ? pushRow.provider
+        : 'none';
+  }
+
+  /** ARENA 22: is push deliverable right now (governed row enabled)? */
+  isPushDeliverable(): boolean {
+    return this.cachedPushProviderName === 'fcm' || this.cachedPushProviderName === 'console';
   }
 
   // ---------------------------------------------------------------------------
@@ -713,6 +745,75 @@ export class NotificationProviderConfigService implements OnModuleInit {
     }
 
     return { success: false, error: 'SMS_PROVIDER_NOT_CONFIGURED' };
+  }
+
+  /**
+   * ARENA 22 — governed FCM delegation for the PUSH channel.
+   *
+   * Fail-closed exactly like SMS/EMAIL: no governed row means no delivery. Push has NO console
+   * or environment fallback other than the non-production console simulation (which returns
+   * `simulated: true` and can never be mistaken for handset receipt). The service-account JSON
+   * is decrypted from the existing AEAD envelope at call time and never leaves this scope.
+   */
+  async sendPush(request: NotificationSendRequest): Promise<NotificationSendResult> {
+    const nodeEnv = this.configService.get('NODE_ENV', { infer: true });
+    let row: DbProviderConfigRow | null;
+    try {
+      row = await this.loadDbRow('PUSH');
+    } catch {
+      return { success: false, error: 'PUSH_PROVIDER_NOT_CONFIGURED' };
+    }
+    if (
+      request.expectedProviderConfigVersion !== undefined &&
+      request.expectedProviderConfigVersion !== (row?.version ?? 0)
+    ) {
+      return {
+        success: false,
+        error: 'PROVIDER_CONFIGURATION_CHANGED',
+        failureDisposition: 'RETRYABLE',
+      };
+    }
+    if (!row) {
+      if (
+        nodeEnv !== 'production' &&
+        this.configService.get('NOTIFICATION_PUSH_PROVIDER', { infer: true }) === 'console'
+      ) {
+        return { ...(await this.consolePush.send(request)), simulated: true };
+      }
+      return { success: false, error: 'PUSH_PROVIDER_NOT_CONFIGURED' };
+    }
+    if (row.provider === 'none') return { success: false, error: 'PUSH_PROVIDER_DISABLED' };
+    if (!row.enabled) return { success: false, error: 'PUSH_PROVIDER_DISABLED' };
+    if (row.provider === 'console') {
+      if (nodeEnv === 'production')
+        return { success: false, error: 'CONSOLE_FORBIDDEN_IN_PRODUCTION' };
+      return { ...(await this.consolePush.send(request)), simulated: true };
+    }
+    if (row.provider === 'fcm') {
+      const secretResolution = this.resolveRowSecret(row);
+      if (!secretResolution.ok) {
+        return secretResolution.errorCode === 'PROVIDER_CREDENTIAL_INTEGRITY_UNAVAILABLE' ||
+          secretResolution.errorCode === 'PROVIDER_SECRET_DECRYPT_FAILED'
+          ? { success: false, error: secretResolution.errorCode, failureDisposition: 'RETRYABLE' }
+          : { success: false, error: secretResolution.errorCode };
+      }
+      try {
+        const adapter = FcmNotificationProvider.fromJson(
+          secretResolution.apiKey,
+          this.fetchImpl as ConstructorParameters<typeof FcmNotificationProvider>[1],
+          row.request_timeout_ms,
+        );
+        return await adapter.send(request);
+      } catch {
+        // Never surface SDK/validation text; a malformed stored credential is an operator issue.
+        return {
+          success: false,
+          error: 'PUSH_CREDENTIAL_INVALID',
+          failureDisposition: 'RETRYABLE',
+        };
+      }
+    }
+    return { success: false, error: 'PUSH_PROVIDER_NOT_CONFIGURED' };
   }
 
   async sendEmail(request: NotificationSendRequest): Promise<NotificationSendResult> {
@@ -2881,6 +2982,8 @@ export class NotificationProviderConfigService implements OnModuleInit {
     if (provider === 'resend') {
       return this.configService.get('RESEND_API_KEY', { infer: true });
     }
+    // ARENA 22: an FCM service account is never read from the environment. It exists only as a
+    // governed, encrypted DB row, so a compromised env file cannot enable push delivery.
     return undefined;
   }
 
@@ -2901,6 +3004,7 @@ export class NotificationProviderConfigService implements OnModuleInit {
   private unavailableProviderConfiguration(): ServiceUnavailableException {
     this.cachedSmsProviderName = 'none';
     this.cachedEmailProviderName = 'none';
+    this.cachedPushProviderName = 'none';
     // Never include driver text, SQL, row contents, or secret material.
     return new ServiceUnavailableException('Notification provider configuration is unavailable.');
   }
@@ -2912,7 +3016,11 @@ export class NotificationProviderConfigService implements OnModuleInit {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
     const row = value as Partial<DbProviderConfigRow>;
     const providers =
-      channel === 'SMS' ? ['console', 'robase'] : ['none', 'console', 'brevo', 'resend'];
+      channel === 'SMS'
+        ? ['console', 'robase']
+        : channel === 'PUSH'
+          ? ['none', 'console', 'fcm']
+          : ['none', 'console', 'brevo', 'resend'];
     if (
       row.channel !== channel ||
       typeof row.provider !== 'string' ||
@@ -2989,7 +3097,7 @@ export class NotificationProviderConfigService implements OnModuleInit {
       for (const row of rows) {
         const channel = (row as { channel?: unknown } | null)?.channel;
         if (
-          (channel !== 'SMS' && channel !== 'EMAIL') ||
+          (channel !== 'SMS' && channel !== 'EMAIL' && channel !== 'PUSH') ||
           !this.validDbRow(row, channel) ||
           map.has(channel)
         ) {

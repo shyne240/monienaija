@@ -31,6 +31,7 @@ import { AddMoneyScreen } from '../screens/authenticated/AddMoneyScreen';
 import { TransferStatusScreen } from '../screens/authenticated/TransferStatusScreen';
 import { BankWithdrawalScreen } from '../screens/authenticated/BankWithdrawalScreen';
 import { SavedBeneficiariesScreen } from '../screens/authenticated/SavedBeneficiariesScreen';
+import { NotificationsScreen } from '../screens/authenticated/NotificationsScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -162,6 +163,11 @@ export const AppNavigator: React.FC = () => {
             name="SupportTicketDetail"
             component={SupportTicketDetailScreen}
             options={{ title: 'Ticket' }}
+          />
+          <Stack.Screen
+            name="Notifications"
+            component={NotificationsScreen}
+            options={{ title: 'Notifications' }}
           />
         </>
       )}

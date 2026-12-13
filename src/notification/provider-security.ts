@@ -19,7 +19,7 @@ import { BadRequestException } from '@nestjs/common';
  *    cloud-metadata IPv4/IPv6 ranges (including DNS-rebinding defense via single-lookup IP pinning).
  */
 
-export type ExternalNotificationVendor = 'robase' | 'brevo' | 'resend';
+export type ExternalNotificationVendor = 'robase' | 'brevo' | 'resend' | 'fcm';
 
 export const PINNED_PROVIDER_ORIGINS: Readonly<
   Record<ExternalNotificationVendor, ReadonlySet<string>>
@@ -27,6 +27,9 @@ export const PINNED_PROVIDER_ORIGINS: Readonly<
   robase: new Set(['https://api.robase.dev']),
   brevo: new Set(['https://api.brevo.com']),
   resend: new Set(['https://api.resend.com']),
+  // ARENA 22: Firebase Cloud Messaging HTTP v1. The service-account credentials are
+  // exchanged for a short-lived OAuth token at the same origin, so no other host is needed.
+  fcm: new Set(['https://fcm.googleapis.com', 'https://oauth2.googleapis.com']),
 };
 
 export const PINNED_PROVIDER_ENDPOINTS: Readonly<
@@ -35,6 +38,8 @@ export const PINNED_PROVIDER_ENDPOINTS: Readonly<
   robase: new Set(['/v1/sms/send']),
   brevo: new Set(['/v3/smtp/email', '/v3/account', '/v3/senders']),
   resend: new Set(['/emails']),
+  // `POST /v1/projects/{projectId}/messages:send` is validated by prefix in the adapter.
+  fcm: new Set(['/token', '/token/']),
 };
 
 export const CLOSED_ROBASE_ERROR_TYPES: ReadonlySet<string> = new Set([
@@ -228,7 +233,9 @@ export function normalizeProviderErrorCode(raw: unknown): string | null {
 export function isExternalNotificationVendor(
   provider: string,
 ): provider is ExternalNotificationVendor {
-  return provider === 'robase' || provider === 'brevo' || provider === 'resend';
+  return (
+    provider === 'robase' || provider === 'brevo' || provider === 'resend' || provider === 'fcm'
+  );
 }
 
 export type SafeProviderRefScope = ExternalNotificationVendor | 'external';
@@ -308,7 +315,7 @@ export function redactDeliveryRecipientId(recipientType: string, recipientId: st
  * Raw upstream vendor identifiers (`id`, `messageId`, `messageIds[0]`) are untrusted external
  * payload fields and are NEVER persisted, logged, audited, or projected in HTTP responses.
  */
-export const SAFE_PROVIDER_REF_PATTERN = /^pvr1:(robase|brevo|resend|external):[0-9a-f]{32}$/;
+export const SAFE_PROVIDER_REF_PATTERN = /^pvr1:(robase|brevo|resend|fcm|external):[0-9a-f]{32}$/;
 
 /**
  * First-party local non-network synthetic harness/console references generated inside
@@ -865,7 +872,17 @@ const ALL_PINNED_ORIGINS = new Set<string>([
   ...PINNED_PROVIDER_ORIGINS.robase,
   ...PINNED_PROVIDER_ORIGINS.brevo,
   ...PINNED_PROVIDER_ORIGINS.resend,
+  ...PINNED_PROVIDER_ORIGINS.fcm,
 ]);
+
+/**
+ * ARENA 22 — FCM HTTP v1 message endpoints are project-scoped (`/v1/projects/<id>/messages:send`),
+ * so they cannot be listed as static paths. They are still exact-shape validated: one path
+ * segment for the project id, the literal `messages:send` verb, no query. Credential exchange
+ * uses the static `/token` endpoints above.
+ */
+export const FCM_PROJECT_MESSAGE_PATH_PATTERN =
+  /^\/v1\/projects\/[A-Za-z0-9:_-]{1,128}\/messages:send$/;
 
 const defaultDnsLookup: PinnedDnsLookupFn = async (hostname: string) => {
   const results = await dns.promises.lookup(hostname, { all: true, verbatim: true });

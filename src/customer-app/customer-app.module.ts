@@ -20,6 +20,7 @@ import { CustomerKycController } from './customer-kyc.controller';
 import { CustomerKycViewService } from './customer-kyc-view.service';
 import { LimitCatalogModule } from '../limit-catalog/limit-catalog.module';
 import { KycTierModule } from '../kyc-verification/kyc-tier.module';
+import { PushTokenModule } from '../notification/push-token.module';
 
 @Module({
   imports: [
@@ -39,6 +40,8 @@ import { KycTierModule } from '../kyc-verification/kyc-tier.module';
     CustomerBeneficiaryModule,
     LimitCatalogModule,
     KycTierModule,
+    // ARENA 22 — logout retires this customer's push destinations (PushDeviceTokenService).
+    PushTokenModule,
   ],
   controllers: [CustomerAppController, CustomerBeneficiaryMeController, CustomerKycController],
   providers: [CustomerTransactionHistoryService, CustomerKycViewService],

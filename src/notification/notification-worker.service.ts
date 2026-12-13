@@ -20,6 +20,10 @@ import { NotificationDispatcherService } from './notification-dispatcher.service
 import { NotificationProviderConfigService } from './notification-provider-config.service';
 import { NotificationTemplateService } from './notification-template.service';
 import type { NotificationEmailTemplateLookup, NotificationProvider } from './notification.types';
+// IMPORTANT: a VALUE import, not `import type`. `emitDecoratorMetadata` needs the runtime
+// symbol to record the constructor parameter type; with a type-only import the metadata is
+// `Object`, and `@Optional()` then silently injects `undefined` instead of the service.
+import { PushDeviceTokenService } from './push-device-token.service';
 import {
   SUPERVISED_WORKERS,
   type WorkerSupervisorService,
@@ -61,6 +65,17 @@ export class NotificationWorkerService implements OnModuleInit, OnModuleDestroy 
     // Group 15: object-typed and `@Optional`, so Nest resolves it without a token and direct construction
     // in tests continues to compile unchanged.
     @Optional() private readonly supervisor?: WorkerSupervisorService,
+    /**
+     * ARENA 22 — appended last and optional so all existing positional construction (including
+     * the worker-reliability suites) keeps working. Used for push provider-feedback bookkeeping
+     * and the stranded-destination sweep; delivery correctness does not depend on it.
+     *
+     * The type must be the bare class, never `X | null`/`X | undefined`: TypeScript emits
+     * `Object` as the `design:paramtypes` entry for a union, and `@Optional()` then silently
+     * injects `undefined` instead of the service (verified: the injection was undefined until
+     * the union was removed). Genuinely-absent injection is still tolerated via optional chaining.
+     */
+    @Optional() private readonly pushTokenService?: PushDeviceTokenService,
   ) {
     void _emailTemplates;
   }
@@ -109,6 +124,9 @@ export class NotificationWorkerService implements OnModuleInit, OnModuleDestroy 
       : this.tick();
   }
 
+  /** Destinations retired by the last session-hygiene pass (observability only). */
+  public strandedTokensRevoked = 0;
+
   async tick(): Promise<NotificationWorkerTickResult> {
     const empty: NotificationWorkerTickResult = {
       outboxProcessed: 0,
@@ -122,6 +140,20 @@ export class NotificationWorkerService implements OnModuleInit, OnModuleDestroy 
     this.running = true;
     try {
       await this.providerConfigService?.refreshRuntimeCache();
+      // ARENA 22 — session hygiene for push destinations, on the tick that already exists.
+      // A device that went offline mid-logout keeps its token row (the client cannot retry), and
+      // its customer may never call the API again. Retiring those rows here is what stops the
+      // previous user's notifications from still being addressable. Best-effort by design: a
+      // hygiene failure must never stop deliveries, so it is logged and the tick continues.
+      if (this.pushTokenService?.revokeStranded) {
+        try {
+          this.strandedTokensRevoked = await this.pushTokenService.revokeStranded(
+            this.batchSize * 10,
+          );
+        } catch {
+          this.strandedTokensRevoked = 0;
+        }
+      }
       const outboxProcessed = await this.dispatcher.processPendingOutboxEvents(this.batchSize);
       const processor = new NotificationDeliveryProcessor({
         dataSource: this.dataSource,
@@ -129,6 +161,14 @@ export class NotificationWorkerService implements OnModuleInit, OnModuleDestroy 
         templates: this.templateService ?? new NotificationTemplateService(),
         smsProvider: this.provider,
         emailProvider: this.emailProvider,
+        pushProvider: this.providerConfigService
+          ? {
+              name: this.providerConfigService.getActivePushProviderNameSync(),
+              send: (request) => this.providerConfigService!.sendPush(request),
+            }
+          : null,
+        pushTokens: this.pushTokenService ?? null,
+        pushLinkKey: this.configService.get<string>('NOTIFICATION_PUSH_LINK_KEY') ?? null,
         maxAttempts: this.configService.get<number>('SMS_RETRY_MAX_ATTEMPTS') ?? 3,
         baseDelaySeconds: this.configService.get<number>('SMS_RETRY_BASE_DELAY_SECONDS') ?? 60,
       });

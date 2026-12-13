@@ -9,6 +9,14 @@ coverage/
 *.log
  HEAD
 
+# Firebase / Google services credential files — these are service credentials and per-app
+# configuration. They are never committed: the backend service-account JSON lives in governed
+# credential custody, and the Android client file is supplied per build environment.
+google-services.json
+GoogleService-Info.plist
+**/google-services.json
+**/GoogleService-Info.plist
+
 # Local key material
 *.pem
 *.key
@@ -38,3 +46,7 @@ review-evidence/
 
 # Arena 20 capture tooling (local only)
 arena20-tools/
+
+# Arena 22 preservation bundle (local copy-out of unpushed commits; never commit)
+audit-artifacts/arena22-preservation/
+audit-artifacts/drive-export/

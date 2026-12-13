@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import { ApiClient, onCustomerSessionExpired } from '../services/api-client';
+import { pushNotifications } from '../services/push-notifications';
 import { SecureStorage } from '../services/secure-storage';
 
 export const ORDINARY_CUSTOMER_AUDIENCE = 'customer-api';
@@ -227,6 +228,15 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       const session = useAuthStore.getState().session;
       if (session) {
+        // ARENA 22: retire this device's push destination while the session that registered it
+        // is still valid. Done before the session token is cleared, so the revocation carries
+        // the outgoing customer's own authority; it is best-effort and never blocks logout.
+        try {
+          await pushNotifications.beforeCustomerSignOut(session.customerId);
+        } catch {
+          // A stale destination is still revoked server-side on the next registration by a
+          // different customer (ACCOUNT_SWITCH), so logout must never fail on push cleanup.
+        }
         try {
           // Bearer token is attached automatically by ApiClient from SecureStorage;
           // never send the raw access token in a request body.
@@ -309,6 +319,10 @@ export const useAuthStore = create<AuthState>((set) => ({
 
 if (typeof onCustomerSessionExpired === 'function') {
   onCustomerSessionExpired(() => {
+    // ARENA 22: an expired session must not leave a live push destination behind on this
+    // handset. The local markers are dropped immediately; the server-side row is retired by the
+    // next registration (ACCOUNT_SWITCH) or by the session-hygiene sweep. No token is read here.
+    void pushNotifications.beforeCustomerSignOut(null).catch(() => undefined);
     useAuthStore.setState({
       isAuthenticated: false,
       isLoading: false,

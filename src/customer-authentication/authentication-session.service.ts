@@ -82,14 +82,18 @@ export class AuthenticationSessionService implements CustomerSessionValidator {
     );
 
     const repository = manager.getRepository(AuthenticationSession);
+    // A fresh login begins a new lineage: push destinations bound to the previous login for this
+    // installation are no longer eligible once this one is issued.
+    const sessionId = randomUuid();
     const saved = await repository.save(
       repository.create({
-        id: randomUuid(),
+        id: sessionId,
         customerId: command.authentication.customerId,
         credentialId,
         tokenHash,
         audience,
         onboardingPasswordVersion: boundPasswordVersion,
+        lineageId: sessionId,
         status: AuthenticationSessionStatus.ACTIVE,
         issuedAt: now,
         expiresAt,
@@ -582,6 +586,10 @@ export class AuthenticationSessionService implements CustomerSessionValidator {
             tokenHash: replacementHash,
             audience,
             onboardingPasswordVersion: boundVersion,
+            // The replacement belongs to the same login: eligibility for a device registered
+            // under the old token must survive a refresh. Falls back to the old row's own id for
+            // sessions issued before lineages existed.
+            lineageId: revoked.lineageId ?? revoked.id,
             status: AuthenticationSessionStatus.ACTIVE,
             issuedAt: now,
             expiresAt: new Date(now.getTime() + ttlSeconds * 1000),

@@ -4,11 +4,13 @@ import type { DataSource, EntityManager } from 'typeorm';
 import { sanitizeDiagnosticIdentifier } from '../common/sensitive-data-redaction';
 
 import type { NotificationChannelResolverService } from './notification-channel-resolver.service';
+import { buildPushLinkDigest } from './push-payload';
 import type { NotificationTemplateService } from './notification-template.service';
 import { canonicalNotificationEvent } from './notification-template.service';
 import { isSecurityCriticalNotificationEvent } from './notification-security.constants';
 import { sanitizeProviderRefForBoundary } from './provider-security';
 import type { NotificationProvider, NotificationSendResult } from './notification.types';
+import type { PushDeviceTokenService } from './push-device-token.service';
 
 interface DeliveryRow {
   id: string;
@@ -25,9 +27,50 @@ interface DeliveryRow {
   correlation_id: string | null;
   attempts: number;
   lease_token: string;
+  provider_config_version: number | null;
 }
 
 type Outcome = 'SENT' | 'FAILED' | 'UNKNOWN' | 'DEAD' | 'SKIPPED' | 'LOST';
+
+/**
+ * The authorization context a delivery was confirmed under, read back from its own payload.
+ *
+ * Only workforce sends carry this. For every other event it is `undefined`, so the resolver's
+ * existing behaviour is untouched — a customer SMS cannot start failing because a column it never
+ * had is missing.
+ */
+interface PersistedWorkforceAuthorization {
+  authorizedInstitutionId: string | null;
+  /** The principal that authorized the message, from its own attribution row. */
+  senderPrincipalId?: string | null;
+  /** The exact capability the message was sent under; re-checked at dispatch. */
+  capabilityCode?: string | null;
+}
+
+function persistedAuthorizationContext(
+  payload: Record<string, unknown> | null | undefined,
+  eventType: string,
+): PersistedWorkforceAuthorization | undefined {
+  const raw = payload?.workforceAuthorization;
+  const record = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : undefined;
+  const value = record?.authorizedInstitutionId;
+  const capability = record?.capabilityCode;
+  if (typeof value === 'string') {
+    return {
+      authorizedInstitutionId: value,
+      capabilityCode: typeof capability === 'string' ? capability : null,
+    };
+  }
+  // A WORKFORCE delivery with no usable context fails CLOSED: there is no reproducible
+  // authorization, and treating "missing" as "no checks required" would be a bypass. Every other
+  // event has no workforce context by design and is returned as `undefined` so the pre-existing
+  // resolver behaviour is untouched.
+  if (eventType === WORKFORCE_PUSH_EVENT_TYPE) return { authorizedInstitutionId: null };
+  return undefined;
+}
+
+/** The governed event identity workforce sends are recorded under. */
+const WORKFORCE_PUSH_EVENT_TYPE = 'workforce.push_message';
 export interface DeliveryBatchResult {
   claimed: number;
   sent: number;
@@ -42,9 +85,30 @@ export interface DeliveryProcessorOptions {
   templates: NotificationTemplateService;
   smsProvider: NotificationProvider | null;
   emailProvider: NotificationProvider | null;
+  /**
+   * ARENA 22 — the PUSH channel uses its own adapter. There is deliberately no fallback to the
+   * SMS provider: a push delivery can only ever be attempted through `pushProvider`, so a
+   * misconfigured `smsProvider` can never put a device token into the SMS path (or a phone
+   * number into FCM).
+   */
+  pushProvider?: NotificationProvider | null;
+  /**
+   * Optional provider-feedback hook. When a push attempt ends permanently on a token the
+   * provider declared invalid, the caller revokes the device registration. Absent in pure unit
+   * contexts, where token lifecycle is asserted directly.
+   */
+  pushTokens?: Pick<PushDeviceTokenService, 'revokeByToken' | 'recordProviderOutcome'> | null;
   maxAttempts: number;
   baseDelaySeconds: number;
   leaseSeconds?: number;
+  /**
+   * ARENA 22 (hardening) — server-side key for the opaque `registrationLink` digest placed in the
+   * push payload. Never leaves the backend; a payload carrying it is what lets a handset drop a
+   * notification produced for an earlier registration. Absent in unit contexts that do not
+   * exercise link binding, in which case no link is attached (the app then falls back to
+   * authentication-state checks).
+   */
+  pushLinkKey?: string | null;
 }
 
 /**
@@ -56,6 +120,13 @@ export class NotificationDeliveryProcessor {
   private readonly maxAttempts: number;
   private readonly baseDelaySeconds: number;
   private readonly leaseSeconds: number;
+
+  /** Opaque digest binding a notification to the registration that produced it. */
+  private pushLink(installationId: string, lineageId: string): string | null {
+    const key = this.options.pushLinkKey;
+    if (!key) return null;
+    return buildPushLinkDigest({ linkKey: key, installationId, lineageId });
+  }
 
   constructor(private readonly options: DeliveryProcessorOptions) {
     this.maxAttempts = Math.max(1, Math.min(20, Math.floor(Number(options.maxAttempts) || 3)));
@@ -194,7 +265,7 @@ export class NotificationDeliveryProcessor {
       // Serialize the final local pre-send decision with governed event/channel changes.
       // A request already STARTED may still complete and requires operational egress fencing.
       if (
-        (row.channel === 'SMS' || row.channel === 'EMAIL') &&
+        (row.channel === 'SMS' || row.channel === 'EMAIL' || row.channel === 'PUSH') &&
         !(await this.options.templates.isEventEnabled(manager, row.event_type, row.channel, true))
       ) {
         return 'DISABLED';
@@ -213,6 +284,7 @@ export class NotificationDeliveryProcessor {
     outcome: Exclude<Outcome, 'LOST'>,
     reason: string | null,
     providerRef: string | null = null,
+    simulatedDelivery = false,
   ): Promise<boolean> {
     return this.options.dataSource.transaction(async (manager: EntityManager) => {
       const locked = await manager.query<Array<{ id: string }>>(
@@ -238,8 +310,17 @@ export class NotificationDeliveryProcessor {
            sent_at=CASE WHEN $1::varchar='SENT' THEN NOW() ELSE sent_at END,
            failed_at=CASE WHEN $1::varchar IN ('FAILED','DEAD','UNKNOWN') THEN NOW() ELSE failed_at END,
            next_attempt_at=CASE WHEN $1::varchar='FAILED' THEN NOW()+($4::integer * INTERVAL '1 second') ELSE NULL END,
-           lease_token=NULL, lease_expires_at=NULL, updated_at=NOW() WHERE id=$5 AND lease_token=$6`,
-        [outcome, reason, providerRef, this.backoff(row.attempts), row.id, row.lease_token],
+           simulated_delivery=CASE WHEN $1::varchar='SENT' THEN $5::boolean ELSE simulated_delivery END,
+           lease_token=NULL, lease_expires_at=NULL, updated_at=NOW() WHERE id=$6 AND lease_token=$7`,
+        [
+          outcome,
+          reason,
+          providerRef,
+          this.backoff(row.attempts),
+          simulatedDelivery,
+          row.id,
+          row.lease_token,
+        ],
       );
       return true;
     });
@@ -263,13 +344,38 @@ export class NotificationDeliveryProcessor {
     return 'UNKNOWN';
   }
 
+  /**
+   * Attaches the SENDER to a workforce authorization context, read from the attribution row that
+   * was written at confirmation.
+   *
+   * A workforce delivery with a context but no attributable sender is resolved with a null sender —
+   * which the resolver then refuses. Absence of evidence must not quietly become permission.
+   */
+  private async withSenderContext(
+    context: PersistedWorkforceAuthorization | undefined,
+    deliveryId: string,
+  ): Promise<PersistedWorkforceAuthorization | undefined> {
+    if (!context) return undefined;
+    try {
+      const rows = await this.options.dataSource.query<
+        Array<{ sender_principal_id: string | null }>
+      >(`SELECT sender_principal_id FROM workforce_push_send_attributions WHERE delivery_id = $1`, [
+        deliveryId,
+      ]);
+      return { ...context, senderPrincipalId: rows[0]?.sender_principal_id ?? null };
+    } catch {
+      // An unavailable authorization dependency must NOT result in sending.
+      return { ...context, senderPrincipalId: null };
+    }
+  }
+
   private async execute(row: DeliveryRow): Promise<Outcome> {
     let started = false;
     try {
       let suppression: string | null = null;
       if (isSecurityCriticalNotificationEvent(row.event_type)) suppression = 'SECURITY_DIRECT_ONLY';
       else if (
-        (row.channel === 'SMS' || row.channel === 'EMAIL') &&
+        (row.channel === 'SMS' || row.channel === 'EMAIL' || row.channel === 'PUSH') &&
         !(await this.options.templates.isEventEnabled(
           this.options.dataSource,
           row.event_type,
@@ -292,21 +398,49 @@ export class NotificationDeliveryProcessor {
         suppression = 'UNSAFE_MESSAGE';
       }
 
+      let pushRegistrationLink: string | null = null;
+      // Chosen from the row the resolver actually selected, so a staff browser destination can
+      // never be sent an `android:` intent (or the reverse).
+      let pushAppScope: 'CUSTOMER_ANDROID' | 'AGENT_ANDROID' | 'STAFF_WEB' | undefined;
       if (!suppression) {
+        // The PERSISTED authorization context travels with the delivery. Dispatch must judge
+        // eligibility against the institution that was actually authorized at confirmation, never
+        // by re-deriving an intersection — re-deriving would let dispatch silently select a
+        // different institution (the AMBIGUOUS_SHARED_INSTITUTION class of bug), which is exactly
+        // the "never silently switch institution" rule.
         const destination = await this.options.resolver.resolve(
           row.recipient_type,
           row.recipient_id,
           row.channel,
           this.options.dataSource,
           row.event_type,
+          await this.withSenderContext(
+            persistedAuthorizationContext(row.payload, row.event_type),
+            row.id,
+          ),
         );
+        pushAppScope = destination.pushRegistration?.appScope;
         if (!destination.destination) suppression = destination.reason ?? 'DESTINATION_UNAVAILABLE';
         else if (destination.destination !== row.destination) suppression = 'DESTINATION_CHANGED';
+        else if (row.channel === 'PUSH' && destination.pushRegistration?.lineageId) {
+          // Binds this notification to the registration that produced it, so a late delivery
+          // cannot be presented under a different account on the same handset.
+          pushRegistrationLink = this.pushLink(
+            destination.pushRegistration.installationId,
+            destination.pushRegistration.lineageId,
+          );
+        }
       }
       if (suppression) return (await this.finish(row, 'SKIPPED', suppression)) ? 'SKIPPED' : 'LOST';
 
+      // Per-channel binding. PUSH never falls back to SMS: if the push adapter is not bound the
+      // delivery fails closed instead of being attempted through the wrong provider.
       const provider =
-        row.channel === 'EMAIL' ? this.options.emailProvider : this.options.smsProvider;
+        row.channel === 'EMAIL'
+          ? this.options.emailProvider
+          : row.channel === 'PUSH'
+            ? (this.options.pushProvider ?? null)
+            : this.options.smsProvider;
       if (!provider || (row.channel === 'EMAIL' && (!row.rendered_subject || !row.rendered_html))) {
         const status = row.attempts >= this.maxAttempts ? 'DEAD' : 'FAILED';
         return (await this.finish(row, status, 'PROVIDER_OR_CONTENT_UNAVAILABLE'))
@@ -330,9 +464,14 @@ export class NotificationDeliveryProcessor {
           eventKey: row.event_key,
           recipientType: row.recipient_type,
           recipientId: row.recipient_id,
+          ...(typeof row.provider_config_version === 'number'
+            ? { expectedProviderConfigVersion: row.provider_config_version }
+            : {}),
           ...(row.channel === 'EMAIL'
             ? { subject: row.rendered_subject!, html: row.rendered_html! }
             : {}),
+          ...(pushRegistrationLink ? { registrationLink: pushRegistrationLink } : {}),
+          ...(row.channel === 'PUSH' && pushAppScope ? { pushAppScope } : {}),
         });
       } catch {
         result = { success: false, failureDisposition: 'UNKNOWN' };
@@ -352,9 +491,48 @@ export class NotificationDeliveryProcessor {
       const safeProviderRef = result.success
         ? sanitizeProviderRefForBoundary(result.providerRef, provider?.name)
         : null;
-      const saved = await this.finish(row, outcome, reason, safeProviderRef);
+      // ARENA 22 — device-token lifecycle from provider feedback. A permanently invalid token is
+      // revoked (never deleted) so it stops being a destination; a transient/uncertain outcome is
+      // only recorded. This runs before the delivery row is finalised so a token revoked here is
+      // never retried against by the next tick.
+      if (row.channel === 'PUSH' && this.options.pushTokens) {
+        try {
+          if (outcome === 'SENT') {
+            await this.options.pushTokens.recordProviderOutcome(row.destination, 'SENT');
+          } else if (outcome === 'DEAD') {
+            await this.options.pushTokens.recordProviderOutcome(
+              row.destination,
+              'FAILED_PERMANENT',
+            );
+            await this.options.pushTokens.revokeByToken(row.destination, 'PROVIDER_INVALID_TOKEN');
+          } else if (outcome === 'FAILED') {
+            await this.options.pushTokens.recordProviderOutcome(
+              row.destination,
+              'FAILED_RETRYABLE',
+            );
+          } else if (outcome === 'UNKNOWN') {
+            await this.options.pushTokens.recordProviderOutcome(row.destination, 'UNKNOWN');
+          }
+        } catch {
+          // Token bookkeeping must never mask a completed provider outcome.
+        }
+      }
+      const saved = await this.finish(
+        row,
+        outcome,
+        reason,
+        safeProviderRef,
+        outcome === 'SENT' && result.simulated === true,
+      );
       return saved ? outcome : 'LOST';
-    } catch {
+    } catch (error) {
+      // Local-only diagnostic (never provider text, destinations or payloads): makes a pre-send
+      // defect visible in development instead of hiding behind a generic FAILED.
+      if (!started && process.env.NODE_ENV !== 'production') {
+        process.stderr.write(
+          `[notification] pre-send failure for ${row.channel} delivery: ${(error as Error)?.message ?? 'unknown'}\n`,
+        );
+      }
       // Once STARTED is durable a failed status write may hide provider acceptance. Leave the
       // lease untouched so expiry recovery records UNKNOWN, never a blind resend.
       if (started) return 'UNKNOWN';

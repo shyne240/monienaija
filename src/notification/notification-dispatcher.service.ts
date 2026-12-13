@@ -12,7 +12,11 @@ import {
 import { NotificationChannelResolverService } from './notification-channel-resolver.service';
 import { NEW_PAYMENT_NOTIFICATION_EVENTS } from './notification-defaults-v2';
 import { NotificationDeliveryProcessor } from './notification-delivery-processor';
-import { appendCustomerEmailIntents, mapEventToIntents } from './notification-event-map';
+import {
+  appendCustomerEmailIntents,
+  appendCustomerPushIntents,
+  mapEventToIntents,
+} from './notification-event-map';
 import { CodeNotificationEmailTemplateService } from './notification-email-template.service';
 import { NoneEmailProvider } from './email-provider.interface';
 import { ConsoleNotificationProvider } from './notification-provider.interface';
@@ -33,6 +37,10 @@ import type {
   NotificationProvider,
   NotificationTemplateKey,
 } from './notification.types';
+// IMPORTANT: a VALUE import, not `import type`. `emitDecoratorMetadata` needs the runtime
+// symbol to record the constructor parameter type; with a type-only import the metadata is
+// `Object`, and `@Optional()` then silently injects `undefined` instead of the service.
+import { PushDeviceTokenService } from './push-device-token.service';
 
 export interface DispatchCommand {
   eventType: string;
@@ -75,6 +83,13 @@ interface OutboxRow {
 }
 
 const CONSUMER = 'notification.v1';
+/**
+ * ARENA 22 (expansion) — staff principals are workforce identities (`a2_workforce_sessions
+ * .principal_id`, varchar(160)), not customer/agent UUIDs. Bounded and character-class limited so
+ * an API-supplied string cannot become a query wildcard or an unbounded row.
+ */
+const WORKFORCE_PRINCIPAL_PATTERN = /^[A-Za-z0-9._:@+/-]{1,160}$/;
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 @Injectable()
@@ -96,6 +111,14 @@ export class NotificationDispatcherService {
     private readonly injectedEmailTemplates: NotificationEmailTemplateLookup | null,
     @Optional() private readonly providerConfig?: NotificationProviderConfigService,
     @Optional() private readonly config?: ConfigService,
+    /**
+     * ARENA 22 — optional so every existing direct construction in unit/integration suites
+     * continues to compile unchanged. Absent means no PUSH token lifecycle feedback is recorded
+     * (the delivery rows are still fully correct); bound in NotificationModule for the app.
+     */
+    // Bare class type on purpose: a `X | null` union erases the `design:paramtypes` entry to
+    // `Object`, and `@Optional()` would then inject `undefined` instead of the service.
+    @Optional() private readonly pushTokenService?: PushDeviceTokenService,
   ) {}
 
   private get provider(): NotificationProvider {
@@ -104,10 +127,56 @@ export class NotificationDispatcherService {
   private get emailProvider(): NotificationProvider {
     return this.injectedEmailProvider ?? new NoneEmailProvider();
   }
+
+  /**
+   * ARENA 22 — PUSH is bound from the governed provider-configuration service. When the PUSH
+   * channel is off there is no adapter, and the pipeline fails closed rather than attempting
+   * a delivery; there is no SMS fallback by design.
+   */
+  private get pushProvider(): NotificationProvider | null {
+    if (!this.providerConfig || typeof this.providerConfig.sendPush !== 'function') return null;
+    return {
+      name: this.pushProviderName,
+      send: (request) => this.providerConfig!.sendPush(request),
+    };
+  }
+
+  /**
+   * Readiness probe used both for intent generation and for adapter selection. A configuration
+   * double without the PUSH surface (some suites) is treated as "push not configured", which is
+   * the safe default — never an error and never an assumed-on channel.
+   */
+  private get pushProviderName(): string {
+    const name = this.providerConfig?.getActivePushProviderNameSync?.();
+    return typeof name === 'string' ? name : 'none';
+  }
+
+  private get pushEnabled(): boolean {
+    const name = this.pushProviderName;
+    return name !== 'none';
+  }
   private get emailTemplates(): NotificationEmailTemplateLookup {
     return (
       this.injectedEmailTemplates ?? new CodeNotificationEmailTemplateService(this.templateService)
     );
+  }
+
+  /** Process one already-materialized row through the same fenced delivery pipeline as events. */
+  async processExistingDelivery(id: string): Promise<string | null> {
+    await this.providerConfig?.refreshRuntimeCache();
+    const processor = new NotificationDeliveryProcessor({
+      dataSource: this.dataSource,
+      resolver: this.channelResolver,
+      templates: this.templateService,
+      smsProvider: this.provider,
+      emailProvider: this.emailProvider,
+      pushProvider: this.pushProvider,
+      pushTokens: this.pushTokenService ?? null,
+      pushLinkKey: this.config?.get<string>('NOTIFICATION_PUSH_LINK_KEY') ?? null,
+      maxAttempts: this.config?.get<number>('SMS_RETRY_MAX_ATTEMPTS') ?? 3,
+      baseDelaySeconds: this.config?.get<number>('SMS_RETRY_BASE_DELAY_SECONDS') ?? 60,
+    });
+    return processor.processOne(id);
   }
 
   /**
@@ -129,6 +198,9 @@ export class NotificationDispatcherService {
       templates: this.templateService,
       smsProvider: this.provider,
       emailProvider: this.emailProvider,
+      pushProvider: this.pushProvider,
+      pushTokens: this.pushTokenService ?? null,
+      pushLinkKey: this.config?.get<string>('NOTIFICATION_PUSH_LINK_KEY') ?? null,
       maxAttempts: this.config?.get<number>('SMS_RETRY_MAX_ATTEMPTS') ?? 3,
       baseDelaySeconds: this.config?.get<number>('SMS_RETRY_BASE_DELAY_SECONDS') ?? 60,
     });
@@ -266,13 +338,25 @@ export class NotificationDispatcherService {
     }
     if (this.emailProvider.name !== 'none')
       intents = appendCustomerEmailIntents(eventType, intents);
+    // ARENA 22: PUSH intents exist only while a governed PUSH configuration is enabled. The
+    // per-event channel row and the customer preference are still checked per intent below.
+    intents = appendCustomerPushIntents(eventType, intents, this.pushEnabled);
 
     for (const intent of intents) {
-      if (intent.recipientType !== 'PHONE' && !UUID_PATTERN.test(intent.recipientId)) {
+      // ARENA 22 (expansion) — STAFF principals are workforce identities keyed by a bounded
+      // varchar, not a UUID (see `a2_workforce_sessions.principal_id`), so they are validated by
+      // that shape instead. CUSTOMER/AGENT remain UUID-checked exactly as before.
+      const idValid =
+        intent.recipientType === 'PHONE'
+          ? true
+          : intent.recipientType === 'STAFF'
+            ? WORKFORCE_PRINCIPAL_PATTERN.test(intent.recipientId)
+            : UUID_PATTERN.test(intent.recipientId);
+      if (!idValid) {
         throw new Error('Invalid notification recipient');
       }
       const enabled =
-        intent.channel === 'SMS' || intent.channel === 'EMAIL'
+        intent.channel === 'SMS' || intent.channel === 'EMAIL' || intent.channel === 'PUSH'
           ? await this.templateService.isEventEnabled(manager, eventType, intent.channel)
           : true;
       const resolved = enabled
@@ -294,12 +378,12 @@ export class NotificationDispatcherService {
           : null;
       const message = !enabled
         ? 'Notification disabled.'
-        : intent.channel === 'SMS'
+        : intent.channel === 'SMS' || intent.channel === 'PUSH'
           ? (
               await this.templateService.renderActive(
                 manager,
                 intent.templateKey,
-                'SMS',
+                intent.channel === 'PUSH' ? 'PUSH' : 'SMS',
                 safePayload,
               )
             ).body

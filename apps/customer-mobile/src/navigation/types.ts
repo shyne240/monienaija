@@ -111,6 +111,12 @@ export type RootStackParamList = {
         fundingRequestId?: string;
       };
   SupportTicketDetail: { ticketId: string };
+  /**
+   * ARENA 22 — notification history, backed by the existing
+   * `GET /customers/me/notifications` inbox contract. This is the destination for a push tap that
+   * has no more specific target, and the authoritative (unmasked) record behind every notification.
+   */
+  Notifications: undefined;
 };
 
 declare global {

@@ -88,18 +88,29 @@ describe('Migration 0804 owner authority (real PostgreSQL)', () => {
   });
 
   it('migration 0804 remains beneath the shared allowance and the published migration tail', async () => {
-    // Published migration tail (newest first). Extended by this branch's additive
-    // pair: 1785753601400 (bank recipient identity + saving preference) and
-    // 1785753601401 (identity validation), above the previously published 1300.
+    // Published migration tail (newest first). ARENA 22's push chain appends nine identities
+    // (2006-2000 follow 1301; 1002/1001 sort between 1100 and 1000), this branch's additive
+    // pair 1785753601400/1401 (bank recipient identity + saving preference, identity
+    // validation) sits between 2000 and 1301, above the previously published 1300.
     const expectedTail: Array<{ timestamp: string; name: string }> = [
+      { timestamp: '1785753602006', name: 'InstallationBindingSecret1785753602006' },
+      { timestamp: '1785753602005', name: 'WorkforcePushMessageEvent1785753602005' },
+      { timestamp: '1785753602004', name: 'WorkforcePushSendPreviews1785753602004' },
+      { timestamp: '1785753602003', name: 'ExpandPushAppScopesAndAudiences1785753602003' },
+      { timestamp: '1785753602002', name: 'PushPendingRevocations1785753602002' },
+      { timestamp: '1785753602001', name: 'AuthenticationSessionLineage1785753602001' },
+      { timestamp: '1785753602000', name: 'BindPushTokenToInstallationSession1785753602000' },
       { timestamp: '1785753601401', name: 'ValidateBankRecipientIdentity1785753601401' },
       {
         timestamp: '1785753601400',
         name: 'BankRecipientIdentityAndSavingPreference1785753601400',
       },
+      { timestamp: '1785753601301', name: 'CustomerOneToOneNotifications1785753601301' },
       { timestamp: '1785753601300', name: 'SharedCustomerDailyOutboundAllowance1785753601300' },
       { timestamp: '1785753601200', name: 'RevokeRuntimeAuditEventDelete1785753601200' },
       { timestamp: '1785753601100', name: 'RewardRuleProposalLinks1785753601100' },
+      { timestamp: '1785753601002', name: 'PushNotificationProviderChannel1785753601002' },
+      { timestamp: '1785753601001', name: 'CreatePushDeviceTokens1785753601001' },
       { timestamp: '1785753601000', name: 'KycAddressEvidenceAndLifetime1785753601000' },
       { timestamp: '1785753600920', name: 'BankingCredentialProfiles1785753600920' },
       { timestamp: '1785753600910', name: 'SettlementReportReconciliation1785753600910' },

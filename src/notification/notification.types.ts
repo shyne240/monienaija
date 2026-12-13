@@ -4,7 +4,13 @@
 export type NotificationChannel = 'SMS' | 'PUSH' | 'EMAIL';
 // ARENA4-INTEGRATION: PHONE widened for unregistered Cash-to-Cash beneficiaries. Migration
 // 1785753600099-AllowPhoneNotificationRecipients widens recipient_type + recipient_id.
-export type NotificationRecipientType = 'CUSTOMER' | 'AGENT' | 'PHONE';
+/**
+ * ARENA 22 (expansion) — 'STAFF' is a first-class recipient type because staff browser push is a
+ * real audience, not a customer row carrying a workforce id. Leaving it implicit would mean a
+ * staff delivery could not be distinguished from a customer one in the outbox, its diagnostics or
+ * its inbox.
+ */
+export type NotificationRecipientType = 'CUSTOMER' | 'AGENT' | 'PHONE' | 'STAFF';
 export type NotificationDeliveryStatus =
   | 'PENDING'
   | 'SENT'
@@ -35,6 +41,19 @@ export interface NotificationSendRequest {
   html?: string;
   /** Internal test-send fence; a different configuration version must not be used. */
   expectedProviderConfigVersion?: number;
+  /**
+   * PUSH only — opaque digest of the registration (installation + session lineage) this
+   * notification belongs to. Lets a handset drop a late notification produced for an earlier
+   * registration without the payload naming any customer, session or token.
+   */
+  registrationLink?: string | null;
+  /**
+   * PUSH only — which application the destination belongs to. Selects the `android:` or `webpush:`
+   * payload block; both go to the same FCM endpoint with the same credentials. Absent means
+   * `CUSTOMER_ANDROID`, which is what every pre-expansion caller produces, so existing behaviour
+   * is unchanged rather than merely defaulted.
+   */
+  pushAppScope?: 'CUSTOMER_ANDROID' | 'AGENT_ANDROID' | 'STAFF_WEB';
 }
 
 export interface NotificationSendResult {

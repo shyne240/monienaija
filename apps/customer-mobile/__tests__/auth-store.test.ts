@@ -458,6 +458,12 @@ describe('session-operation latch (ARENA 20)', () => {
     const logoutPromise = useAuthStore.getState().logout();
     expect(isSessionOperationActive()).toBe(true);
 
+    // ARENA 22: logout now awaits the push-retirement step before it reaches the revoke call,
+    // so drain the microtask queue until the mocked ApiClient.post has been entered before
+    // settling it. The latch itself is unchanged: the operation is active across the await.
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
     settleLogout({ ok: true });
     await logoutPromise;
 

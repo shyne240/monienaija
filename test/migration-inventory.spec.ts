@@ -65,7 +65,7 @@ describe('migration inventory', () => {
     expect(timestamps.has('1785753600118')).toBe(true);
   });
 
-  it('ends at the shared customer daily outbound migration after #88 revocation', () => {
+  it('ends at the one-to-one customer notification migration after shared outbound allowance', () => {
     // The consolidated chain carries both frozen branches: Arena 3D appended 0606-0614 after the
     // banking range, Arena 2C appended 0800-0802 after that, Arena 5 appended 0803–0804 for the
     // dual-lane (customer/agent) A6 financial authorization + external-ops, Arena 1 appended
@@ -77,78 +77,30 @@ describe('migration inventory', () => {
     // reconciliation (0910), Arena 9's governed Monnify Sandbox/Live credential profiles (0920),
     // Arena 12's trusted address evidence and approved evidence lifetime (1000), Arena 15's
     // reward proposal outcome link (1100), #88's audit-delete revocation (1200), and the shared
-    // daily outbound allowance (1300). The head is pinned exactly — a head-only allowance would let a skipped earlier identity pass.
-    expect(migrations.at(-1)).toMatchObject({
-      timestamp: '1785753601300',
-      name: 'SharedCustomerDailyOutboundAllowance1785753601300',
-    });
-    expect(migrations.at(-2)).toMatchObject({
-      timestamp: '1785753601200',
-      name: 'RevokeRuntimeAuditEventDelete1785753601200',
-    });
-    expect(migrations.at(-3)).toMatchObject({
-      timestamp: '1785753601100',
-      name: 'RewardRuleProposalLinks1785753601100',
-    });
-    expect(migrations.at(-4)).toMatchObject({
-      timestamp: '1785753601000',
-      name: 'KycAddressEvidenceAndLifetime1785753601000',
-    });
-    expect(migrations.at(-5)).toMatchObject({
-      timestamp: '1785753600920',
-      name: 'BankingCredentialProfiles1785753600920',
-    });
-    expect(migrations.at(-6)).toMatchObject({
-      timestamp: '1785753600910',
-      name: 'SettlementReportReconciliation1785753600910',
-    });
-    expect(migrations.at(-7)).toMatchObject({
-      timestamp: '1785753600901',
-      name: 'BankToWalletReturnRefunds1785753600901',
-    });
-    expect(migrations.at(-8)).toMatchObject({
-      timestamp: '1785753600900',
-      name: 'BankToWalletMonnifyJourney1785753600900',
-    });
-    expect(migrations.at(-9)).toMatchObject({
-      timestamp: '1785753600814',
-      name: 'SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814',
-    });
-    expect(migrations.at(-10)).toMatchObject({
-      timestamp: '1785753600813',
-      name: 'CreatePlatformFundsBankComparisons1785753600813',
-    });
-    expect(migrations.at(-11)).toMatchObject({
-      timestamp: '1785753600812',
-      name: 'CustomerRestrictionConfigurationReview1785753600812',
-    });
-    expect(migrations.at(-12)).toMatchObject({
-      timestamp: '1785753600811',
-      name: 'LimitRuleUnlimited1785753600811',
-    });
-    expect(migrations.at(-13)).toMatchObject({
-      timestamp: '1785753600810',
-      name: 'CustomerTierDefaultClassMappings1785753600810',
-    });
-    expect(migrations.at(-14)).toMatchObject({
-      timestamp: '1785753600809',
-      name: 'AgentApplicationSubmitterAttribution1785753600809',
-    });
-    expect(migrations.at(-15)).toMatchObject({
-      timestamp: '1785753600807',
-      name: 'CaptureCustomerFundingScope1785753600807',
-    });
-    expect(migrations.at(-16)).toMatchObject({
-      timestamp: '1785753600806',
-      name: 'DurableInboundIdentity1785753600806',
-    });
-    expect(migrations.at(-17)).toMatchObject({
-      timestamp: '1785753600805',
-      name: 'CreateCustomerClasses1785753600805',
-    });
-    expect(migrations.at(-18)).toMatchObject({
-      timestamp: '1785753600804',
-      name: 'GeneralizeExternalOperationsForAgents1785753600804',
+    // daily outbound allowance (1300), followed by one-to-one customer notifications (1301).
+    // The head is pinned exactly — a head-only allowance would let a skipped earlier identity pass.
+    // ARENA 22 appends the push chain: 1001/1002 (destinations, provider channel) sort between
+    // 1000 and 1100, and 2000-2006 follow 1301.
+    const expectedTail = [
+      ['1785753602006', 'InstallationBindingSecret1785753602006'],
+      ['1785753602005', 'WorkforcePushMessageEvent1785753602005'],
+      ['1785753602004', 'WorkforcePushSendPreviews1785753602004'],
+      ['1785753602003', 'ExpandPushAppScopesAndAudiences1785753602003'],
+      ['1785753602002', 'PushPendingRevocations1785753602002'],
+      ['1785753602001', 'AuthenticationSessionLineage1785753602001'],
+      ['1785753602000', 'BindPushTokenToInstallationSession1785753602000'],
+      ['1785753601401', 'ValidateBankRecipientIdentity1785753601401'],
+      ['1785753601400', 'BankRecipientIdentityAndSavingPreference1785753601400'],
+      ['1785753601301', 'CustomerOneToOneNotifications1785753601301'],
+      ['1785753601300', 'SharedCustomerDailyOutboundAllowance1785753601300'],
+      ['1785753601200', 'RevokeRuntimeAuditEventDelete1785753601200'],
+      ['1785753601100', 'RewardRuleProposalLinks1785753601100'],
+      ['1785753601002', 'PushNotificationProviderChannel1785753601002'],
+      ['1785753601001', 'CreatePushDeviceTokens1785753601001'],
+      ['1785753601000', 'KycAddressEvidenceAndLifetime1785753601000'],
+    ] as const;
+    expectedTail.forEach(([timestamp, name], index) => {
+      expect(migrations.at(-(index + 1))).toMatchObject({ timestamp, name });
     });
   });
 
@@ -251,8 +203,9 @@ describe('migration inventory', () => {
     // contributed by PR #33 (0813), the inert Nigeria mobile-money reference migration (0814),
     // the Monnify Bank→Wallet journey (0900) and its governed return refunds (0901), the
     // settlement-report reconciliation migration contributed by Arena 10 (0910), the governed
-    // Banking credential profiles (0920), address evidence (1000), and Rewards proposal links (1100). Any additional or missing
-    // file fails this assertion.
+    // Banking credential profiles (0920), address evidence (1000), Rewards proposal links (1100),
+    // audit-delete revocation (1200), shared daily outbound allowance (1300), and Customer 360
+    // one-to-one notifications (1301). Any additional or missing file fails this assertion.
     expect(migrations).toContainEqual({
       timestamp: '1785753600506',
       name: 'FeeRuleTargeting1785753600506',
@@ -338,7 +291,41 @@ describe('migration inventory', () => {
       name: 'SharedCustomerDailyOutboundAllowance1785753601300',
       file: '1785753601300-SharedCustomerDailyOutboundAllowance.ts',
     });
-    expect(migrations.length).toBe(185);
+    expect(migrations).toContainEqual({
+      timestamp: '1785753601301',
+      name: 'CustomerOneToOneNotifications1785753601301',
+      file: '1785753601301-CustomerOneToOneNotifications.ts',
+    });
+    // This branch's additive pair, pinned file-for-file between the push chain and 1301.
+    expect(migrations).toContainEqual({
+      timestamp: '1785753601400',
+      name: 'BankRecipientIdentityAndSavingPreference1785753601400',
+      file: '1785753601400-BankRecipientIdentityAndSavingPreference.ts',
+    });
+    expect(migrations).toContainEqual({
+      timestamp: '1785753601401',
+      name: 'ValidateBankRecipientIdentity1785753601401',
+      file: '1785753601401-ValidateBankRecipientIdentity.ts',
+    });
+    // ARENA 22 push chain, pinned file-for-file so a skipped identity fails here too.
+    for (const [timestamp, name] of [
+      ['1785753601001', 'CreatePushDeviceTokens'],
+      ['1785753601002', 'PushNotificationProviderChannel'],
+      ['1785753602000', 'BindPushTokenToInstallationSession'],
+      ['1785753602001', 'AuthenticationSessionLineage'],
+      ['1785753602002', 'PushPendingRevocations'],
+      ['1785753602003', 'ExpandPushAppScopesAndAudiences'],
+      ['1785753602004', 'WorkforcePushSendPreviews'],
+      ['1785753602005', 'WorkforcePushMessageEvent'],
+      ['1785753602006', 'InstallationBindingSecret'],
+    ] as const) {
+      expect(migrations).toContainEqual({
+        timestamp,
+        name: `${name}${timestamp}`,
+        file: `${timestamp}-${name}.ts`,
+      });
+    }
+    expect(migrations.length).toBe(197);
   });
 
   it('orders the adopted Arena 2 evidence migrations before the institutional chain', () => {

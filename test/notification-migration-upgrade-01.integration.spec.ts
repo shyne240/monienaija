@@ -10,6 +10,12 @@ import { AddEmailNotificationChannel1785753600097 } from '../src/migrations/1785
 import { CreateNotificationTemplateRegistry1785753600098 } from '../src/migrations/1785753600098-CreateNotificationTemplateRegistry';
 import { AllowPhoneNotificationRecipients1785753600099 } from '../src/migrations/1785753600099-AllowPhoneNotificationRecipients';
 import { NotificationReliability1785753600101 } from '../src/migrations/1785753600101-NotificationReliability';
+import {
+  NOTIFICATION_DEFAULTS_V1,
+  NOTIFICATION_SECURITY_DEFAULTS_V1,
+} from '../src/notification/notification-defaults-v1';
+import { NOTIFICATION_ADDITIONAL_DEFAULTS_V2 } from '../src/notification/notification-defaults-v2';
+import { NOTIFICATION_STAFF_MESSAGE_DEFAULT } from '../src/notification/notification-defaults-v3';
 
 /**
  * ARENA 3 INTEGRATION (Phase 2) — upgrade-from-baseline on real PostgreSQL.
@@ -204,25 +210,68 @@ describe('NOTIFICATION-MIGRATION-UPGRADE-01 baseline upgrade (real PostgreSQL)',
           (SELECT count(*)::text FROM notification_templates) AS templates,
           (SELECT count(*)::text FROM notification_templates WHERE is_active AND version=1) AS active_templates
       `);
-    // 28 ordinary events each have EVENT/SMS/EMAIL rows (20 from V1 + 8 from V2 including
-    // external_bank_transfer.pending/settled/reversed); 4 SECURITY retains two locked channels.
-    // 28*3 + 4*2 = 92 configs, 28*2 = 56 templates. New deposit/withdrawal controls start
-    // disabled; transfer.unknown inherits the earlier transfer.failed channel settings once
-    // during the upgrade.
-    //
-    // Arena 4 added one SECURITY-class event, `customer.credentials.recovery_otp`
-    // (src/notification/notification-security.constants.ts), which the seeding migration reads from
-    // the constant list at run time: +2 configuration rows (SMS + EMAIL), +2 locked-security rows and
-    // +1 enabled SMS channel. Nothing was unlocked and no delivery channel was widened — the recovery
-    // OTP is locked and SMS-only exactly like the other three security events.
+    // V1 (20) + V2 (8) ordinary events each have EVENT/SMS/EMAIL/PUSH rows (ARENA 22 adds the
+    // PUSH channel, seeded disabled with the same approved plain text). Migration 01301 seeds the
+    // staff-message EVENT control and SMS row plus its SMS template; migration 0103's frozen
+    // snapshot predates the event. The 4 SECURITY events retain two locked channel rows each and
+    // deliberately have NO push row: 28*4 + 2 + 4*2 = 122 configurations and 28*3 + 1 = 85 active
+    // templates.
+    // SMS-enabled rows are the 20 V1 SMS defaults, 4 locked SECURITY SMS defaults, the one
+    // transfer.unknown SMS row inherited from transfer.failed, and the staff-message SMS row.
+    const ordinaryChannelEvents =
+      NOTIFICATION_DEFAULTS_V1.length + NOTIFICATION_ADDITIONAL_DEFAULTS_V2.length;
+    const staffMessageConfigurationChannels = ['EVENT', 'SMS'] as const;
+    const staffMessageTemplateChannels = ['SMS'] as const;
+    // ARENA 22 adds the workforce-message event: an EVENT control row, a DISABLED PUSH row, and a
+    // PUSH registry template. Its PUSH row is disabled, so it must not move the enabled counts.
+    const workforceMessageConfigurationChannels = ['EVENT', 'PUSH'] as const;
+    const workforceMessageTemplateChannels = ['PUSH'] as const;
+    // The workforce PUSH row must exist and be disabled: shipping the event is not enabling it.
+    const workforcePushEnabled = 0;
+    const inheritedSmsDefaults = NOTIFICATION_ADDITIONAL_DEFAULTS_V2.filter(
+      (item) => item.eventType === 'transfer.unknown',
+    ).length;
+    const expectedTemplates =
+      ordinaryChannelEvents * 3 +
+      staffMessageTemplateChannels.length +
+      workforceMessageTemplateChannels.length;
     expect(counts[0]).toEqual({
-      configs: '92',
-      sms_enabled: '25',
+      configs: String(
+        ordinaryChannelEvents * 4 +
+          staffMessageConfigurationChannels.length +
+          workforceMessageConfigurationChannels.length +
+          NOTIFICATION_SECURITY_DEFAULTS_V1.length * 2,
+      ),
+      // The workforce event contributes NO enabled SMS row, and its PUSH row is disabled, so the
+      // enabled SMS count is unchanged by ARENA 22.
+      sms_enabled: String(
+        NOTIFICATION_DEFAULTS_V1.length +
+          NOTIFICATION_SECURITY_DEFAULTS_V1.length +
+          inheritedSmsDefaults +
+          staffMessageConfigurationChannels.filter((channel) => channel === 'SMS').length +
+          workforcePushEnabled,
+      ),
       email_enabled: '0',
-      locked_security: '8',
-      templates: '56',
-      active_templates: '56',
+      locked_security: String(NOTIFICATION_SECURITY_DEFAULTS_V1.length * 2),
+      templates: String(expectedTemplates),
+      active_templates: String(expectedTemplates),
     });
+    const staffConfigurations = await dataSource.query<
+      Array<{ channel: string; is_enabled: boolean }>
+    >(
+      `SELECT channel, is_enabled FROM notification_event_configurations
+        WHERE event_type=$1 ORDER BY channel`,
+      [NOTIFICATION_STAFF_MESSAGE_DEFAULT.eventType],
+    );
+    expect(staffConfigurations).toEqual([
+      { channel: 'EVENT', is_enabled: true },
+      { channel: 'SMS', is_enabled: true },
+    ]);
+    const staffTemplates = await dataSource.query<Array<{ channel: string }>>(
+      `SELECT channel FROM notification_templates WHERE event_type=$1 ORDER BY channel`,
+      [NOTIFICATION_STAFF_MESSAGE_DEFAULT.eventType],
+    );
+    expect(staffTemplates).toEqual([{ channel: 'SMS' }]);
   }, 240_000);
 
   it('2. rollback safety — every down() refuses to destroy delivery evidence or governed registry state; 099 round-trips when clean', async () => {
