@@ -10,7 +10,9 @@ component driven through the app's own navigation, with responses from the real 
 
 Harness: `apps/agent-mobile/scripts/capture-browser-states.cjs`.
 Manifest (per-step expected marker, match result, on-screen text): `capture-manifest.json`.
-**22 steps captured · 22 expected markers matched.**
+**26 images · 22 in-sequence steps, 22 expected markers matched**, plus 4 journey steps captured in
+follow-up passes (A074, A074b, A075, A075b) that mutate the database and so were run deliberately
+rather than as part of the read-only sweep.
 
 ## Why these were previously uncaptured
 
@@ -42,13 +44,33 @@ The earlier round's blockers were data blockers, not code blockers:
 | `A089-support-empty` | Support, no requests | **Closes a former open blocker.** |
 | `A072-support-create-empty` | Support request form, empty | |
 | `A072b-support-create-validation` | Support request form, blank submit | Nothing submitted — no ticket created. |
-| `A073-support-create-filled` | Support request form, filled | Filled only; not submitted. |
+| `A073-support-create-filled` | Support request form, filled | Filled only in that step; submitted in the journey below. |
+| `A074-support-create-success` | Support request submitted | Real `POST /api/v1/agents/me/support/tickets` → `SUP-5afc03cd-…`. |
+| `A074b-support-list-with-ticket` | Support list with one open request | Real list read back from the database. |
+| `A075-support-ticket-detail` | Support ticket detail | Real `GET` of the created ticket. **Closes a former open blocker.** |
+| `A075b-support-ticket-reply` | Support ticket with an agent reply | Real `POST …/messages`; message persisted and re-read. |
 | `ACCOUNT-overview` | Account overview | Reference / Agent ID / class blurred. |
 | `A067-account-security` | Account security section | |
 | `A068-transaction-pin-manage` | Transaction PIN management | **Contract check:** no PIN is displayed anywhere. The screen shows status only. |
 | `ACCOUNT-services-limits` | Services & limits | |
 | `ACCOUNT-outlets-terminals` | Outlets & terminals | |
 | `ACCOUNT-contact-details` | Contact details | |
+
+## End-to-end Agent journey: support ticket (real APIs, isolated data)
+
+This is the one journey that can be driven to completion with the synthetic data available:
+
+| Step | Request | Verified outcome |
+|---|---|---|
+| Sign in | `POST /api/v1/agents/sessions` | 6-digit passcode accepted |
+| Open form | none | `A072` empty, `A072b` validation, `A073` filled |
+| Submit | `POST /api/v1/agents/me/support/tickets` | `A074` success with reference `SUP-5afc03cd-804f-4c43-bf48-4108cb02087a` |
+| List | `GET …/support/tickets` | `A074b` shows `1 request`, status `OPEN` |
+| Open | `GET …/support/tickets/{id}` | `A075` detail with category `TERMINAL`, priority `MEDIUM` |
+| Reply | `POST …/support/tickets/{id}/messages` | `A075b` shows the message under "Conversation" |
+
+Confirmed in the scratch database afterwards: exactly **1** ticket and **1** message, both on
+`mn_push_verify`. No financial record was created and no customer data exists in this database.
 
 ## Preservation checks visible in these captures
 
