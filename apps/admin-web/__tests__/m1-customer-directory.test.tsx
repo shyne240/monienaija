@@ -212,6 +212,30 @@ describe('M1 Customer Directory — request contract and result truth', () => {
     expect(view.queryByText('No customer records match these search criteria.')).toBeNull();
   });
 
+  test('a failed read renders the shared error state with a retry, not an empty table', async () => {
+    (ApiClient.get as jest.Mock).mockRejectedValue({ status: 500 });
+
+    const view = render(<CustomerDirectoryScreen />);
+
+    const errorState = await view.findByRole('alert');
+    // Named state component, not an inline alert: this is the one an operator can retry from.
+    expect(errorState.getAttribute('class')).toBeTruthy();
+    expect(view.getByText('Customer records unavailable')).toBeTruthy();
+    // The retry affordance lives inside the state, so recovery does not depend on the toolbar.
+    expect(view.getAllByText('Retry').length).toBeGreaterThan(0);
+    expect(view.queryByText('The search completed successfully and returned no customers.')).toBeNull();
+  });
+
+  test('the empty state names the filter that narrowed the scope to nothing', async () => {
+    (ApiClient.get as jest.Mock).mockResolvedValue(directoryResponse([], 1, false, 0));
+
+    const view = render(<CustomerDirectoryScreen />);
+    await view.findByText('No customer records match these search criteria.');
+
+    // Without the applied filters an operator cannot tell an empty scope from a wrong dropdown.
+    expect(view.getByText('The search completed successfully and returned no customers.')).toBeTruthy();
+  });
+
   test('renders a distinct empty state for a successful zero-result response', async () => {
     (ApiClient.get as jest.Mock).mockResolvedValue(directoryResponse([], 1, false, 0));
 

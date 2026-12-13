@@ -1,0 +1,82 @@
+{
+  "generatedAt": "2026-12-13T18:53:47.953Z",
+  "revision": "d258b4c",
+  "api": {
+    "origin": "stubbed at the browser network layer",
+    "backendBooted": false
+  },
+  "viewport": "1440x900",
+  "checks": [
+    {
+      "id": "FAILURE-RENDERS-ERROR-STATE",
+      "ok": true,
+      "detail": "title=\"Customer records unavailable\" role=alert"
+    },
+    {
+      "id": "FAILURE-NEVER-RENDERS-EMPTY-STATE",
+      "ok": true,
+      "detail": "empty state present=false (must be false)"
+    },
+    {
+      "id": "FAILURE-OFFERS-RETRY",
+      "ok": true,
+      "detail": "retry button in error state=true"
+    },
+    {
+      "id": "FAILURE-NEVER-SAYS-ZERO-CUSTOMERS",
+      "ok": true,
+      "detail": "count label=\"Customer count unavailable\""
+    },
+    {
+      "id": "RETRY-RECOVERS-TO-ROWS",
+      "ok": true,
+      "detail": "2 rows after retry, error state cleared=true"
+    },
+    {
+      "id": "FAILED-REFRESH-KEEPS-ROWS-AND-LABELS-THEM",
+      "ok": true,
+      "detail": "2 rows kept, alert=\"Customer records unconfirmedCustomer records could not be loaded. Try …\""
+    },
+    {
+      "id": "EMPTY-CLAIMS-SUCCESSFUL-READ",
+      "ok": true,
+      "detail": "description says the search completed successfully=true"
+    },
+    {
+      "id": "EMPTY-IS-NOT-A-FAILURE",
+      "ok": true,
+      "detail": "error state present=false (must be false)"
+    },
+    {
+      "id": "EMPTY-COUNTS-AS-ZERO-NOT-UNKNOWN",
+      "ok": true,
+      "detail": "count label=\"0 customers\""
+    },
+    {
+      "id": "FILTERED-EMPTY-NAMES-THE-FILTER",
+      "ok": true,
+      "detail": "filter chips shown: [\"Search: “Ngozi”\"]"
+    },
+    {
+      "id": "NO-UNEXPECTED-CONSOLE-ERRORS",
+      "ok": true,
+      "detail": "none; 2 deliberate 500 resource message(s) from the injected fixtures"
+    },
+    {
+      "id": "NO-PAGE-ERRORS",
+      "ok": true,
+      "detail": "none"
+    }
+  ],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+  ],
+  "deliberateFixture500Messages": [
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+  ],
+  "pageErrors": [],
+  "passed": 12,
+  "failed": 0
+}

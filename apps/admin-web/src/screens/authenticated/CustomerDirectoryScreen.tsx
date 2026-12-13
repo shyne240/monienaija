@@ -13,6 +13,7 @@ import {
   type StatusShape,
   type StatusTone,
 } from '../../design-system/primitives';
+import { EmptyState, ErrorState } from '../../design-system/workflow-states';
 import {
   CustomerRegistrationWizard,
   type CustomerRegistrationWizardHandle,
@@ -372,6 +373,16 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
   };
 
   const activeFilterCount = [searchInput, status, type, kycLevel, kycStatus].filter(Boolean).length;
+  // Named filters, so the empty state can show what narrowed the scope to nothing. Without this
+  // the operator sees "no customers" and cannot tell whether the scope is genuinely empty or one
+  // dropdown is wrong.
+  const appliedFilterLabels = [
+    searchInput.trim() ? `Search: “${searchInput.trim()}”` : null,
+    status ? `Status: ${status}` : null,
+    type ? `Type: ${type}` : null,
+    kycLevel ? `KYC level: ${kycLevel}` : null,
+    kycStatus ? `KYC status: ${kycStatus}` : null,
+  ].filter((label): label is string => Boolean(label));
   const filtersPending = searchInput.trim() !== search;
   const previousDataVisible =
     Boolean(directory) &&
@@ -626,18 +637,19 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
             </div>
           </div>
 
-          {error && (
+          {error && hasRows && (
             <Alert
               className="mn-dir-alert"
               tone="danger"
-              title="Customer records unavailable"
+              title="Customer records unconfirmed"
               action={
                 <Button variant="secondary" size="sm" onClick={retry}>
                   Retry
                 </Button>
               }
             >
-              {error}
+              <span>{error}</span>{' '}
+              <span>Previously loaded records are still shown below and may be out of date.</span>
             </Alert>
           )}
           {selectionError && (
@@ -696,25 +708,36 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                 </tr>
               </thead>
               <tbody>
+                {error && !hasRows && (
+                  <tr>
+                    <td colSpan={8} className="mn-dir-table__empty">
+                      <ErrorState
+                        title="Customer records unavailable"
+                        description={
+                          error ||
+                          'The directory could not be read. This is a failure to load, not an empty result.'
+                        }
+                        onRetry={retry}
+                        retryLabel="Retry"
+                      />
+                    </td>
+                  </tr>
+                )}
                 {!isLoading && !error && directory?.data?.length === 0 && (
                   <tr>
                     <td colSpan={8} className="mn-dir-table__empty">
-                      <div className="mn-dir-state">
-                        <span className="mn-dir-state__glyph" aria-hidden="true">
-                          ⌕
-                        </span>
-                        <p className="mn-dir-state__title">
-                          No customer records match these search criteria.
-                        </p>
-                        <p className="mn-dir-state__hint">
-                          Adjust the search or filters to widen the results.
-                        </p>
-                        {activeFilterCount > 0 ? (
-                          <Button variant="secondary" size="sm" onClick={clearFilters}>
-                            Clear filters
-                          </Button>
-                        ) : null}
-                      </div>
+                      <EmptyState
+                        title="No customer records match these search criteria."
+                        description="The search completed successfully and returned no customers."
+                        appliedFilters={appliedFilterLabels}
+                        action={
+                          activeFilterCount > 0 ? (
+                            <Button variant="secondary" size="sm" onClick={clearFilters}>
+                              Clear filters
+                            </Button>
+                          ) : undefined
+                        }
+                      />
                     </td>
                   </tr>
                 )}
