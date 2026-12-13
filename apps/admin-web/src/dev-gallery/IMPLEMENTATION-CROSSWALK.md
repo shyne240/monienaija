@@ -1,7 +1,7 @@
 # Frame / workflow crosswalk
 
 **Branch:** `arena/2e7ff539-monienaija` · **base:** `aa6e706`
-**Last updated at:** `2564ad6` (Slice A + B directory adoption)
+**Last updated at:** `345912c` (Slices A, B, and C read side)
 
 Two independent fields per row, as required. They are not the same question and must not be
 collapsed into one status:
@@ -44,10 +44,18 @@ backend cannot boot here (see *Environment*).
 | Agent Network Directory | implemented | real-browser integrated | 4 outcomes; 9 checks; unnamed Agent labelled not guessed |
 | Directory detail panels (agent record, outlets, limits) | partial | not verified | inline boxes remain; not yet migrated |
 
-## Customer journeys (Slice C) — not started
+## Customer journeys (Slice C)
 
-Customer 360 completion, permitted servicing, confirmation, persisted/reopened result: **not
-started**. Customer 360's existing depth is intact and untouched.
+| Capability | Implementation | Acceptance | Notes |
+|---|---|---|---|
+| Customer 360 record depth | implemented | real-browser integrated | profile, KYC, eligibility, class, readiness, wallet, transactions, notifications |
+| Exact naira in record | implemented | real-browser integrated | ₦157,500.50 balance, ₦25,000.00 transaction |
+| Class of service resolution | implemented | real-browser integrated | **defect fixed**: printed `undefined (undefined)` on an unexpected envelope |
+| Permission-scoped panels | implemented | real-browser integrated | restricted is named, never blank or zeroed |
+| Reopen in a fresh session | implemented | real-browser integrated | same confirmed values, 1 history row |
+| Servicing writes (status, class, notification send) | partial | not verified | read-side panels verified; **write journeys need a persisting backend and are not claimed** |
+| Confirmation before send | implemented | fixture-tested | preview panel exists; not exercised end to end |
+| Persisted/reopened result of a WRITE | partial | blocked | requires backend persistence; fixtures cannot prove it |
 
 ## Agent journeys (Slice D) — not started
 

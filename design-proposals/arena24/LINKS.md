@@ -84,3 +84,19 @@ CI          Admin Web: success. Backend (isolated PostgreSQL suites): failure,
             not attributable to this branch (zero backend files changed), cause
             unreadable from this sandbox.
 ```
+
+---
+
+## Implementation — Slice C (Customer 360, read side)
+
+Revision `345912c`, branch `arena/2e7ff539-monienaija`. Anyone with the link → Viewer.
+
+```text
+https://drive.google.com/drive/folders/1sJQLtyeYkS-oCxQtoxqLwwKPZcfNzZVO
+```
+
+Contents: Slice C summary, results JSON (four runs, exact scopes), and three real-browser
+screenshots — full functions, narrow functions, and the malformed-envelope case.
+
+Read side only. Write journeys are **not** claimed: they need a backend that can persist and
+refuse, which this environment does not have.
