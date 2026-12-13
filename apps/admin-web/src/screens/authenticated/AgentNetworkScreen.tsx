@@ -16,6 +16,7 @@ import {
 } from '../../services/ordinary-agent-admin-api';
 import { useAuthStore } from '../../store/auth-store';
 import { AgentFundingPanel } from './AgentFundingPanel';
+import { AgentFundingDenied, capabilitiesFromScopes } from './AgentFundingDenied';
 import { AgentCredentialPanel } from './AgentCredentialPanel';
 import {
   AgentClassAssignmentPanel,
@@ -2828,6 +2829,22 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
   };
 
   if (!canView) {
+    /*
+     * Approved frame B5. A role that holds neither `agent.view` nor a funding function has reached
+     * this view some other way — normally a shared link. The frame's whole point is to say the job
+     * belongs to someone else rather than render a form that could never be submitted, so that is
+     * what this branch renders instead of a bare "not entitled" line.
+     */
+    if (!canManageFunding) {
+      return (
+        <div className="mn-operational" style={wrap} data-testid="agent-funding-denied-workspace">
+          <AgentFundingDenied
+            roleLabel={principal?.roles[0]?.replace(/_/g, ' ') ?? 'your role'}
+            heldCapabilities={capabilitiesFromScopes(principal?.scopes ?? [])}
+          />
+        </div>
+      );
+    }
     return (
       <div className="mn-operational" style={wrap} data-testid="agent-funding-only-workspace">
         {canManageFunding ? (
