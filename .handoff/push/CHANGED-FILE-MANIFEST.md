@@ -42,9 +42,13 @@ working copy with `node_modules` excluded, result count 0.
 
 | File | Bytes | SHA-256 |
 |---|---|---|
-| `.handoff/push/PUSH-INTEGRATION-BLOCKED.md` | 15094 | `cdc1421d1b6a06a35fd2e955b1e74c76c12b2cc556cdb3d632c72e0258d8ac75` |
+| `.handoff/push/PUSH-INTEGRATION-BLOCKED.md` | 15097 | `fa1107736336c5f50d9182bb212a5e66761b24efaea1d03ddd1442f7279839cd` |
 | `.handoff/push/ADAPTATION-MATRIX.md` | 8076 | `2fbe3cad7fc87ea802707fa18b8d9b39f72a7c4d5d6d1c78f5f5e4be969bd56a` |
 | `.handoff/push/NATIVE-PUSH-ACCEPTANCE.md` | 6202 | `a4e2ab8b4488a18b59479c15dcd6ba5bc52b3404356e9fa8327423564320be18` |
+
+Hashes are of the files as published, taken **after** the commit and after one redaction: a
+shared-services port number was removed from `PUSH-INTEGRATION-BLOCKED.md` §8 before upload. That
+edit is documentation-only and is committed immediately after `3caff24f`.
 
 ## Automated verification run against this revision
 

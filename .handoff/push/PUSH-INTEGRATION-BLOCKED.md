@@ -226,7 +226,7 @@ Recorded so the next round starts from a plan, not a blank page.
 | Preserve `f62e0286` | `git merge-base --is-ancestor` passes |
 | No push / merge / deploy / APK | nothing pushed; no build run; no provider activated |
 | No capability grants | `PUSH_TOKEN_DEPENDENCY_MISSING` path untouched |
-| Preserve shared services and databases | no process stopped; no migration run; `:55441` etc. untouched |
+| Preserve shared services and databases | no process stopped; no migration run; all shared ports untouched |
 | Preserve design | zero design or layout files changed |
 | Source stays in workspace | no source uploaded; only this sanitised document set |
 
