@@ -181,6 +181,41 @@ describe('environment configuration inventory', () => {
     }
   });
 
+  it('accepts the blank value it documents for an optional variable', () => {
+    // A committed example file is an executable contract, not documentation. `optional()` alone
+    // still rejects `''` against a `.min(N)` refinement, which is easy to miss: the variable reads
+    // as optional in the schema and as blank in `.env.example`, yet copying the example makes the
+    // application fail to boot. Every optional string must therefore treat '' as unset.
+    //
+    // Validated in `development`, not `production`: the production profile layers on unrelated
+    // cross-field requirements (a real SMS provider, 16-character secrets) that would make every
+    // value fail for reasons that have nothing to do with this key and hide the real assertion.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { validateEnvironment } = require('../src/config/environment') as {
+      validateEnvironment: (env: Record<string, string | undefined>) => unknown;
+    };
+    const check = (value: string): string | undefined => {
+      try {
+        validateEnvironment({
+          NODE_ENV: 'development',
+          DB_HOST: 'localhost',
+          DB_NAME: 'monienaija',
+          DB_USER: 'app',
+          DB_PASSWORD: 'not-a-real-password',
+          NOTIFICATION_PUSH_LINK_KEY: value,
+        });
+        return undefined;
+      } catch (error) {
+        return (error as Error).message;
+      }
+    };
+    expect({ blank: check('') }).toEqual({ blank: undefined });
+    // ...while a real value is still held to the documented strength, so tolerating '' above has
+    // not weakened the key itself.
+    expect(check('x'.repeat(31))).toContain('NOTIFICATION_PUSH_LINK_KEY');
+    expect({ valid: check('x'.repeat(32)) }).toEqual({ valid: undefined });
+  });
+
   it('starts every money-moving capability disabled', () => {
     const entries = exampleEntries();
     // A deployment that copies this file verbatim must not begin moving money. Each of these toggles

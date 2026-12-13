@@ -60,7 +60,8 @@ describe('H-04/H-06 additive notification controls upgrade (real PostgreSQL)', (
     const transferFailedBefore = await ds.query<
       Array<Record<string, unknown>>
     >(`SELECT channel,is_enabled,is_locked,version,updated_by
-      FROM notification_event_configurations WHERE event_type='transfer.failed' ORDER BY channel`);
+      FROM notification_event_configurations WHERE event_type='transfer.failed' AND channel <> 'PUSH'
+      ORDER BY channel`);
     const templatesBefore = await ds.query<
       Array<Record<string, unknown>>
     >(`SELECT id,version,is_active,subject,body FROM notification_templates
@@ -90,13 +91,18 @@ describe('H-04/H-06 additive notification controls upgrade (real PostgreSQL)', (
       FROM notification_event_configurations WHERE event_type='agent.desk.customer_otp' ORDER BY channel`),
     ).toEqual(securityBefore);
     expect(
+      // ARENA 22 legitimately adds a PUSH row to this pre-existing event, so the "untouched legacy
+      // choices" comparison excludes it; that row is asserted separately below.
       await ds.query(`SELECT channel,is_enabled,is_locked,version,updated_by
-      FROM notification_event_configurations WHERE event_type='transfer.failed' AND channel <> 'EVENT' ORDER BY channel`),
+      FROM notification_event_configurations
+      WHERE event_type='transfer.failed' AND channel NOT IN ('EVENT','PUSH') ORDER BY channel`),
     ).toEqual(transferFailedBefore);
     expect(
+      // ARENA 22 seeds a disabled PUSH template per ordinary event; exclude it from the
+      // "pre-existing templates untouched" comparison.
       await ds.query(`SELECT id,version,is_active,subject,body FROM notification_templates
-      WHERE event_type='transfer.completed' ORDER BY channel,version`),
-    ).toEqual(templatesBefore);
+      WHERE event_type='transfer.completed' AND channel <> 'PUSH' ORDER BY channel,version`),
+    ).toEqual(templatesBefore.filter((row) => (row as { channel?: string }).channel !== 'PUSH'));
     expect(
       await ds.query(`SELECT delivery_class,is_enabled,is_locked,version,updated_by
       FROM notification_event_configurations WHERE event_type='transfer.completed' AND channel='SMS'`),
@@ -133,6 +139,9 @@ describe('H-04/H-06 additive notification controls upgrade (real PostgreSQL)', (
     ).toEqual([
       { channel: 'EMAIL', is_enabled: true },
       { channel: 'EVENT', is_enabled: true },
+      // ARENA 22 seeds a PUSH row per ordinary event; like EMAIL-enabled cases it starts dark
+      // unless the pre-existing choice said otherwise.
+      { channel: 'PUSH', is_enabled: false },
       { channel: 'SMS', is_enabled: false },
     ]);
     const configs = await ds.query<
@@ -141,12 +150,13 @@ describe('H-04/H-06 additive notification controls upgrade (real PostgreSQL)', (
       `SELECT event_type,channel,is_locked FROM notification_event_configurations WHERE event_type=ANY($1::text[])`,
       [FINANCIAL_NOTIFICATION_EVENT_TYPES],
     );
-    expect(configs).toHaveLength(FINANCIAL_NOTIFICATION_EVENT_TYPES.length * 3);
+    // ARENA 22 adds the PUSH channel row per financial event, so four channels per event.
+    expect(configs).toHaveLength(FINANCIAL_NOTIFICATION_EVENT_TYPES.length * 4);
     expect(configs.every((row) => !row.is_locked)).toBe(true);
     expect(
       await ds.query(`SELECT event_type,channel,is_enabled FROM notification_event_configurations
       WHERE event_type IN ('deposit.completed','deposit.failed','withdrawal.completed','withdrawal.failed') ORDER BY event_type,channel`),
-    ).toHaveLength(12);
+    ).toHaveLength(16);
     const paymentEnabled = await ds.query<
       Array<{ n: number }>
     >(`SELECT COUNT(*)::int AS n FROM notification_event_configurations

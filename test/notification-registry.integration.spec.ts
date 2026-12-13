@@ -21,6 +21,7 @@ import {
 } from '../src/notification/notification-defaults-v2';
 import { NOTIFICATION_STAFF_MESSAGE_DEFAULT } from '../src/notification/notification-defaults-v3';
 import { NOTIFICATION_EVENT_CATALOGUE } from '../src/notification/notification-event-map';
+import { seedNotificationDefaultsV4 } from '../src/notification/notification-defaults-v4';
 import { NotificationDispatcherService } from '../src/notification/notification-dispatcher.service';
 import { TestNotificationProvider } from '../src/notification/notification-provider.interface';
 import { NotificationWorkerService } from '../src/notification/notification-worker.service';
@@ -75,6 +76,10 @@ describe('notification template/configuration foundation — real PostgreSQL and
 
   beforeEach(async () => {
     await truncateAllTables(db);
+    // ARENA 22 — migration 01305 seeds the workforce-push registry rows (EVENT + PUSH + template).
+    // This suite truncates reference data per test, so re-seed them to match the chain: without
+    // them `listEvents` correctly fails closed with 500 because an ordinary event has no rows.
+    await seedNotificationDefaultsV4(db);
     provider.clear();
     maker = await provision(['SUPER_ADMIN']);
     checker = await provision(['FINANCE_CONTROLLER']);
@@ -187,12 +192,17 @@ describe('notification template/configuration foundation — real PostgreSQL and
     // Migration 01301 seeds the staff-message EVENT control and SMS row plus its SMS template;
     // migration 0103's frozen snapshot predates the event. Neither the full migration chain nor
     // this reset path seeds EMAIL.
-    const staffMessageConfigurationRows = 2;
-    const staffMessageTemplateRows = 1;
+    // ARENA 22 — migration 01305 also seeds the workforce-push EVENT + PUSH configuration rows and
+    // its PUSH template (all re-seeded per test above), so the later-event totals are 4 and 2.
+    const staffMessageConfigurationRows = 4;
+    const staffMessageTemplateRows = 2;
+    // ARENA 22 adds a governed PUSH channel row (disabled) and its approved plain-text template
+    // for every ordinary event — the same additive shape EMAIL has. Security events deliberately
+    // still have NO push row, so their multiplier stays at 2.
     expect(counts[0]).toEqual({
-      templates: ordinary * 2 + staffMessageTemplateRows,
+      templates: ordinary * 3 + staffMessageTemplateRows,
       configurations:
-        ordinary * 3 + NOTIFICATION_SECURITY_DEFAULTS_V1.length * 2 + staffMessageConfigurationRows,
+        ordinary * 4 + NOTIFICATION_SECURITY_DEFAULTS_V1.length * 2 + staffMessageConfigurationRows,
     });
     const noAuth = await request(app.getHttpServer()).get(`${base}/events`);
     expect(noAuth.status).toBe(401);
@@ -307,7 +317,11 @@ describe('notification template/configuration foundation — real PostgreSQL and
       expect(item).toMatchObject({
         eventLocked: false,
         eventConfigurationVersion: 1,
-        channels: { SMS: { locked: false }, EMAIL: { locked: false } },
+        channels: {
+          SMS: { locked: false },
+          EMAIL: { locked: false },
+          PUSH: { locked: false, enabled: false },
+        },
       });
       expect(
         NOTIFICATION_EVENT_CATALOGUE.find((value) => value.eventType === financial)?.required,
@@ -316,7 +330,7 @@ describe('notification template/configuration foundation — real PostgreSQL and
     const peer = before.body.items.find((value: any) => value.eventType === 'withdrawal.completed');
     expect(peer).toMatchObject({
       eventEnabled: false,
-      channels: { SMS: { enabled: false }, EMAIL: { enabled: false } },
+      channels: { SMS: { enabled: false }, EMAIL: { enabled: false }, PUSH: { enabled: false } },
     });
     const proposal = (
       channel: 'EVENT' | 'SMS' | 'EMAIL',
@@ -666,6 +680,7 @@ describe('notification template/configuration foundation — real PostgreSQL and
     );
     expect(rows).toEqual([
       { channel: 'EMAIL', version: 2, subject: 'Funding update' },
+      { channel: 'PUSH', version: 1, subject: null },
       { channel: 'SMS', version: 1, subject: null },
     ]);
     const customerId = await customer();

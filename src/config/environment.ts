@@ -414,6 +414,26 @@ export const environmentSchema = z
     NOTIFICATION_EMAIL_PROVIDER: z
       .enum(['none', 'console', 'brevo', 'resend', 'managed'])
       .default('none'),
+    // ARENA 22 — V1 Android push (direct FCM). 'console' is a NON-PRODUCTION simulation only:
+    // it performs no network call and is persisted with simulated_delivery=true, so it can never
+    // be reported as handset receipt. 'managed' is the only way to reach real FCM: the service
+    // account lives in the governed, encrypted provider-configuration row and is NEVER read from
+    // the environment.
+    NOTIFICATION_PUSH_PROVIDER: z.enum(['none', 'console', 'managed']).default('none'),
+    /**
+     * ARENA 22 — server-only key for the opaque `registrationLink` digest in push payloads. It
+     * binds a notification to the registration that produced it so a handset can discard one
+     * left over from an earlier account. Optional: when unset, no link is attached and the app
+     * falls back to authentication-state checks rather than guessing. Never exposed to a client.
+     */
+    // Must tolerate an empty value the way every other optional string in this schema does: the
+    // committed `.env.example` documents it as blank, and `optional()` alone still rejects '' against
+    // a `.min()` refinement, so a copied example would fail to boot. Same preprocess shape as
+    // optionalEnvironmentString, with this key's own strength floor.
+    NOTIFICATION_PUSH_LINK_KEY: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().trim().min(32).max(512).optional(),
+    ),
     BREVO_API_BASE_URL: z.string().trim().url().max(2048).default('https://api.brevo.com'),
     BREVO_API_KEY: optionalEnvironmentSecret,
     BREVO_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(60_000).default(10_000),
@@ -503,6 +523,14 @@ export const environmentSchema = z
 
     // SMS-V1-01: when the Robase provider is selected, credentials must be present at startup.
     // Safety property: fail configuration validation fast instead of silently degrading to no delivery.
+    if (config.NODE_ENV === 'production' && config.NOTIFICATION_PUSH_PROVIDER === 'console') {
+      context.addIssue({
+        code: 'custom',
+        path: ['NOTIFICATION_PUSH_PROVIDER'],
+        message:
+          'NOTIFICATION_PUSH_PROVIDER=console is a non-production simulation and must not be used in production. Use managed (governed encrypted FCM service account).',
+      });
+    }
     if (config.NOTIFICATION_SMS_PROVIDER === 'robase') {
       if (!config.ROBASE_API_KEY) {
         context.addIssue({

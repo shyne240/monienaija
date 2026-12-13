@@ -140,17 +140,44 @@ export const NOTIFICATION_SECURITY_DEFAULTS_V1 = [
   'customer.credentials.recovery_otp',
 ] as const;
 
+/**
+ * ARENA 22 — the PUSH channel is only seeded once the registry actually accepts it
+ * (migration 1785753601002 widens the channel CHECK). This migration-chain ordering matters:
+ * 1785753600098 seeds the registry BEFORE the PUSH migration runs, so seeding PUSH there would
+ * violate the then-current constraint. The probe keeps one seeder valid at every point in the
+ * chain instead of forking the code path.
+ */
+async function pushChannelSeededInRegistry(
+  query: Pick<EntityManager | QueryRunner, 'query'>,
+): Promise<boolean> {
+  const rows = (await query.query(
+    `SELECT pg_get_constraintdef(c.oid) AS def FROM pg_constraint c
+       JOIN pg_class t ON t.oid = c.conrelid
+      WHERE t.relname = 'notification_event_configurations' AND c.contype = 'c'`,
+  )) as Array<{ def: string }>;
+  return rows.some((row) => typeof row.def === 'string' && row.def.includes('PUSH'));
+}
+
 /** Used by the migration and the test harness after it truncates reference data. */
 export async function seedNotificationDefaultsV1(
   query: Pick<EntityManager | QueryRunner, 'query'>,
 ): Promise<void> {
+  const channelList: ReadonlyArray<'SMS' | 'EMAIL' | 'PUSH'> = (await pushChannelSeededInRegistry(
+    query,
+  ))
+    ? (['SMS', 'EMAIL', 'PUSH'] as const)
+    : (['SMS', 'EMAIL'] as const);
   for (const item of NOTIFICATION_DEFAULTS_V1) {
-    for (const channel of ['SMS', 'EMAIL'] as const) {
+    // ARENA 22: ordinary events also get a PUSH row, seeded DISABLED with the same approved
+    // plain-text body as SMS. Security events below deliberately get NO push row at all — an
+    // OTP/credential must never be pushable.
+    for (const channel of channelList) {
       await query.query(
         `INSERT INTO notification_event_configurations
            (event_type, channel, delivery_class, is_enabled, is_locked, version, updated_by)
          VALUES ($1,$2,$3,$4,false,1,'SYSTEM_SEED')
          ON CONFLICT (event_type, channel) DO NOTHING`,
+        // PUSH is seeded disabled exactly like EMAIL: enabling a channel is a governed action.
         [item.eventType, channel, item.kind, channel === 'SMS'],
       );
       await query.query(

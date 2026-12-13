@@ -2,6 +2,7 @@ import type { EntityManager, QueryRunner } from 'typeorm';
 
 import { NOTIFICATION_DEFAULTS_V1 } from './notification-defaults-v1';
 import { NOTIFICATION_STAFF_MESSAGE_DEFAULT } from './notification-defaults-v3';
+import { NOTIFICATION_WORKFORCE_PUSH_DEFAULT } from './notification-defaults-v4';
 
 /**
  * Migration-0103's additive snapshot. The 0098 defaults remain frozen.
@@ -74,6 +75,7 @@ export const NOTIFICATION_ORDINARY_DEFAULTS_AT_0103 = [
 export const NOTIFICATION_ORDINARY_DEFAULTS = [
   ...NOTIFICATION_ORDINARY_DEFAULTS_AT_0103,
   NOTIFICATION_STAFF_MESSAGE_DEFAULT,
+  NOTIFICATION_WORKFORCE_PUSH_DEFAULT,
 ] as const;
 
 /** Only financial outcomes are affected by the owner-approved removal of legacy locks. */
@@ -107,8 +109,20 @@ export const NEW_PAYMENT_NOTIFICATION_EVENTS: ReadonlySet<string> = new Set([
 export async function seedNotificationDefaultsV2(
   query: Pick<EntityManager | QueryRunner, 'query'>,
 ): Promise<void> {
+  const registryAcceptsPush = (
+    (await query.query(
+      `SELECT pg_get_constraintdef(c.oid) AS def FROM pg_constraint c
+         JOIN pg_class t ON t.oid = c.conrelid
+        WHERE t.relname = 'notification_event_configurations' AND c.contype = 'c'`,
+    )) as Array<{ def: string }>
+  ).some((row) => typeof row.def === 'string' && row.def.includes('PUSH'));
   for (const item of NOTIFICATION_ADDITIONAL_DEFAULTS_V2) {
-    for (const channel of ['SMS', 'EMAIL'] as const) {
+    // ARENA 22: PUSH is seeded exactly like EMAIL — a disabled channel row (and its approved
+    // plain-text template) for every event that has one, so the governed registry can evaluate
+    // the channel without a second, parallel configuration system.
+    for (const channel of registryAcceptsPush
+      ? (['SMS', 'EMAIL', 'PUSH'] as const)
+      : (['SMS', 'EMAIL'] as const)) {
       // Before 0103, transfer.unknown used transfer.failed's channel configuration.
       // Copy its current setting once so upgrades preserve behavior, then decouple them.
       const inherited =

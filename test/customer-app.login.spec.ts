@@ -54,6 +54,8 @@ describe('CustomerAppController Login & Sessions (Unit Tests)', () => {
       {} as any,
       {} as any,
       {} as any,
+      // ARENA 22 — push device-token lifecycle (logout revocation); not exercised by these cases.
+      { revokeAllForCustomer: jest.fn().mockResolvedValue(0) } as any,
     );
   });
 

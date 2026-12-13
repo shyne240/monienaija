@@ -200,10 +200,10 @@ describe('Agent application submitter attribution — identity renumber upgrade 
         ...completeInventory.filter((migration) => migration.name !== NEW_NAME),
       );
 
-      // This simulates the integration database with the full current chain through 1301, but
-      // without the 0809 attribution identity being repaired (186 - 1 = 185 migrations).
+      // This simulates the integration database with the full current chain through 2006, but
+      // without the 0809 attribution identity being repaired (195 - 1 = 194 migrations).
       const baseRun = await upgrade.runMigrations({ transaction: 'all' });
-      expect(baseRun).toHaveLength(185);
+      expect(baseRun).toHaveLength(194);
       const beforeColumn: Array<{ count: string }> = await upgrade.query(
         `SELECT count(*)::text AS count FROM information_schema.columns
           WHERE table_schema='public' AND table_name='agent_applications' AND column_name='submitted_by'`,
@@ -213,8 +213,8 @@ describe('Agent application submitter attribution — identity renumber upgrade 
         `SELECT timestamp::text AS timestamp, name FROM typeorm_migrations ORDER BY timestamp DESC LIMIT 1`,
       );
       expect(baseHead[0]).toEqual({
-        timestamp: '1785753601301',
-        name: 'CustomerOneToOneNotifications1785753601301',
+        timestamp: '1785753602006',
+        name: 'InstallationBindingSecret1785753602006',
       });
 
       upgrade.migrations.splice(0, upgrade.migrations.length, ...completeInventory);
@@ -224,7 +224,7 @@ describe('Agent application submitter attribution — identity renumber upgrade 
       const inventory: Array<{ count: string }> = await upgrade.query(
         `SELECT count(*)::text AS count FROM typeorm_migrations`,
       );
-      expect(inventory[0]!.count).toBe('186');
+      expect(inventory[0]!.count).toBe('195');
       const upgradedColumn: Array<{ count: string }> = await upgrade.query(
         `SELECT count(*)::text AS count FROM information_schema.columns
           WHERE table_schema='public' AND table_name='agent_applications' AND column_name='submitted_by'`,

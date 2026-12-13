@@ -303,6 +303,12 @@ export const ProfileScreen: React.FC = () => {
             onPress={() => navigation.navigate('TransactionPin')}
           />
           <Button
+            label="Notifications"
+            style={styles.actionBtn}
+            variant="outline"
+            onPress={() => navigation.navigate('Notifications')}
+          />
+          <Button
             label="Support"
             style={styles.actionBtn}
             variant="outline"
