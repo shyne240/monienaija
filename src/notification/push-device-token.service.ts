@@ -263,12 +263,50 @@ export class PushDeviceTokenService {
     return this.registerForOwner({ kind: 'CUSTOMER', customerId }, input);
   }
 
+  /**
+   * ARENA 22 (round 8) — the STAFF_WEB fail-closed guard.
+   *
+   * The staff browser is being moved to WebAuthn: user verification for binding AND handover, with
+   * server-validated single-use challenges bound to (principal, operation, destination), and both
+   * origin and RP ID verified. That implementation does not exist yet.
+   *
+   * Until it does, a browser destination must not be creatable at all. The route currently accepts
+   * the NATIVE bearer-binding DTO — the same `bindingSecret` / `resetBinding` contract the Android
+   * clients use — and "no client calls it yet" is not the same as "disabled". A future, forgotten or
+   * third-party caller would otherwise get a working bearer-bound STAFF_WEB destination, which is
+   * exactly the weaker mechanism this decision rejected.
+   *
+   * The guard lives here rather than in the controller on purpose: `registerForOwner` is the single
+   * funnel every registration path reaches (`register` for customers, the agent controller, the
+   * staff controller, and any future caller). A controller-only check would leave the service
+   * reachable, which is how guards quietly stop guarding.
+   *
+   * Scope, precisely: only the *browser* destination is refused. Customer and Agent native
+   * registration are untouched — they are a different scope and a different, already-tested
+   * mechanism. Revocation and listing are untouched too, so a browser can always clean up after
+   * itself even while registration is closed.
+   */
+  private assertRegistrationScopeOpen(scope: PushDestinationScope): void {
+    if (scope !== 'STAFF_WEB') return;
+    throw new ServiceUnavailableException({
+      statusCode: 503,
+      error: 'Service Unavailable',
+      code: 'STAFF_WEB_BINDING_NOT_AVAILABLE',
+      message:
+        'Staff browser push registration is unavailable until WebAuthn installation binding is ' +
+        'implemented and verified. No bearer-secret fallback is offered.',
+    });
+  }
+
   /** Register or refresh a destination for an explicit owner. See `register`. */
   async registerForOwner(
     owner: PushOwner,
     input: RegisterPushTokenInput,
   ): Promise<RegisteredPushToken> {
     const scope = scopeForOwner(owner);
+    // Refused before any input validation, lock, transaction or write: a closed surface does not
+    // get to depend on whether the payload happened to parse.
+    this.assertRegistrationScopeOpen(scope);
     const ownerId = ownerIdOf(owner);
     const installationId = this.requireInstallationId(input.installationId);
     const token = this.requireToken(input.token);

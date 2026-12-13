@@ -11,15 +11,15 @@ staff browser. WebCrypto is NOT a fallback and will not be implemented as one.**
 
 ## 1. The decision
 
-| Question                 | Answer                                                                                    |
-| ------------------------ | ----------------------------------------------------------------------------------------- |
-| Protocol                 | **WebAuthn** — `navigator.credentials.create()` / `.get()` with a server-issued challenge |
-| Authenticator attachment | Platform authenticator **preferred**, cross-platform (roaming) **allowed**                |
-| User verification        | `preferred`, and a passkey that returns `userVerification: true` is recorded as such      |
-| WebCrypto fallback       | **NO. Explicitly refused.** See §4.                                                       |
-| Client-side secret       | **None exists.** Nothing secret is ever transmitted or stored by the origin.              |
-| Server-stored credential | `credentialId` + COSE public key only. No shared secret, no bearer hash.                  |
-| Registration state today | **Disabled**, pending the server implementation in §6.                                    |
+| Question                 | Answer                                                                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Protocol                 | **WebAuthn** — `navigator.credentials.create()` / `.get()` with a server-issued challenge                                        |
+| Authenticator attachment | Platform authenticator **preferred**, cross-platform (roaming) **allowed**                                                       |
+| User verification        | **REQUIRED** — `userVerification: 'required'` on every bind and every handover; an assertion whose `uv` flag is false is refused |
+| WebCrypto fallback       | **NO. Explicitly refused.** See §4.                                                                                              |
+| Client-side secret       | **None exists.** Nothing secret is ever transmitted or stored by the origin.                                                     |
+| Server-stored credential | `credentialId` + COSE public key only. No shared secret, no bearer hash.                                                         |
+| Registration state today | **Disabled**, pending the server implementation in §6.                                                                           |
 
 The browser row therefore stores `installation_binding_webauthn` and sets
 `installation_binding_hash` to **NULL**. The existing `chk_push_binding_single_verifier` constraint
@@ -111,37 +111,79 @@ the key cannot be exported. It is still **not equivalent**, and it is not a fall
 | Safari (iOS 16+)             | Yes                              | Yes                    | **Supported**                                     |
 | Older browsers / no WebAuthn | —                                | —                      | **Refused**, `WEBAUTHN_UNAVAILABLE`, unregistered |
 
-`userVerification: 'preferred'` is deliberate: requiring it outright would exclude security keys
-without a PIN, and staff consoles are commonly used with a roaming key. The assertion's actual `uv`
-flag is **recorded** so an operator can see which rows are user-verified; it is not silently upgraded.
+`userVerification: 'required'`, amended on the owner's instruction. An earlier draft used
+`'preferred'` to accommodate security keys without a PIN; that accommodation is withdrawn, because it
+allowed a possession-only assertion to bind a destination. User verification is now mandatory on
+**both** binding and handover, and the server refuses any assertion whose `uv` flag is false — the
+client-side request flag is a hint, not the control.
+
+Consequence, stated plainly: a roaming authenticator without a PIN cannot bind a staff browser
+destination. That is the intended trade. Staff consoles should use a platform authenticator (Touch ID
+/ Windows Hello) or a PIN-protected key.
 
 ---
 
 ## 6. What must exist before registration is enabled
 
-Browser registration is **disabled now** and stays disabled until all of the following are true and
-tested:
+Browser registration is **disabled now** — enforced in the server, not merely by the absence of a
+client (see §8). It stays disabled until every one of the following is implemented **and tested**:
 
-1. **Challenge issue endpoint** — CSPRNG challenge, stored with `(principal, installationId,
-challengeId, expiresAt ≤ 120 s)`, single-use.
-2. **Verification in the write transaction** — `type === 'webauthn.create'`, challenge matches,
-   exact `origin`, `rpIdHash` matches, challenge consumed atomically with the row write.
-3. **Handover signature path** — signature must verify against the credential **currently bound to
-   the installation**, not the incoming principal's new one.
-4. **Single-verifier constraint honoured** — browser rows write `installation_binding_webauthn` and
-   NULL `installation_binding_hash`.
-5. **Tests** covering: first bind; replay of a redeemed challenge (`409`); expired challenge
-   (`409`); wrong-origin assertion (`409`); handover by a credential that is not the bound one
-   (`409`, victim untouched); concurrent handover (exactly one winner); logout unbounding the
-   credential; and the `WEBAUTHN_UNAVAILABLE` client path leaving the browser unregistered.
-6. **Server and client agree on the reason vocabulary** — the same
-   `PUSH_INSTALLATION_BINDING_UNPROVEN` / `_INVALID` codes the native path uses.
+### 6.1 User verification is mandatory
 
-Until then the staff browser route remains what it is today: functional for an ordinary
-bearer-style registration, with **no browser client shipped and no UI affordance**. See §8 for why
-that is a real gap rather than a neutral state.
+- `userVerification: 'required'` is passed on both `create()` and `get()`.
+- The server **refuses** any assertion whose authenticator data reports `uv = false`. The client flag
+  is a request, not a control; the flag in the signed authenticator data is what is checked.
+- Applies equally to **binding and handover**. A possession-only assertion can do neither.
 
----
+### 6.2 Challenges are server-validated, single-use, expiring, and bound
+
+Every challenge must be issued by the server and persisted with all four bindings before it can be
+redeemed:
+
+| Binding         | Why it is required                                                                      |
+| --------------- | --------------------------------------------------------------------------------------- |
+| **Principal**   | A challenge issued to principal A must not be redeemable by principal B                 |
+| **Operation**   | A `create`-challenge must not be usable for a `get` (handover), or vice versa           |
+| **Destination** | Bound to the `installationId`; redeeming it for another installation must fail          |
+| **Expiry**      | Short TTL (≤ 120 s), checked server-side; expired means `409`, never silently refreshed |
+
+Additional properties: CSPRNG ≥ 128 bits; **single use**, consumed inside the same transaction that
+writes the row so a replay finds it already redeemed; and a failed verification must **not** burn the
+challenge in a way that lets an attacker grief a legitimate holder out of registering.
+
+### 6.3 Origin and RP ID are verified
+
+- `clientDataJSON.origin` is matched against an **exact** allowlist entry. No wildcard, no suffix
+  match, no "starts with".
+- `authenticatorData.rpIdHash === SHA-256(configured RP ID)`.
+- A mismatch is a refusal, never a warning.
+
+### 6.4 No WebCrypto and no bearer-secret fallback
+
+- No WebCrypto key is ever created for this purpose.
+- No `bindingSecret` is ever accepted from a browser, and no browser row may carry
+  `installation_binding_hash`.
+- If WebAuthn is unavailable, the outcome is `WEBAUTHN_UNAVAILABLE` and the browser stays
+  **unregistered**. Degrading to a weaker mechanism is not permitted.
+
+### 6.5 Handover specifics
+
+- The signature must verify against the credential **currently bound to the installation**, not the
+  incoming principal's new credential. A fresh credential proves nothing about an existing binding.
+- On success: old row revoked, its verifier cleared, new row written — in one transaction.
+- On failure: `409`, nothing evicted, victim left live.
+
+### 6.6 Tests required before the guard is lifted
+
+First bind; replay of a redeemed challenge (`409`); expired challenge (`409`); challenge redeemed by a
+different principal (`409`); challenge of the wrong operation (`409`); challenge for a different
+installation (`409`); wrong-origin assertion (`409`); wrong RP ID (`409`); `uv = false` assertion
+(`409`); handover by a credential that is not the bound one (`409`, victim untouched); concurrent
+handover (exactly one winner); logout unbinding the credential; and `WEBAUTHN_UNAVAILABLE` leaving the
+browser unregistered.
+
+**Lifting the guard requires all of the above green.** The guard is removed in the same commit that
+proves the replacement, never before it.
 
 ## 7. Registration, logout, account switching, recovery, replay
 
@@ -166,27 +208,38 @@ the five required flows:
 
 ---
 
-## 8. The current gap, stated plainly
+## 8. The gap this round closed — enforced, not assumed
 
-The server's staff push route **is reachable over HTTP today** and accepts a bearer-style
-registration, because `StaffPushTokenController` speaks the native DTO. There is **no browser client
-and no UI**, so nothing in production can call it — but "nobody has built the caller yet" is not the
-same as "disabled", and the instruction was the latter.
+The server's staff push route was **reachable over HTTP** and spoke the native bearer DTO. Round 7
+recorded that honestly as a gap: "no browser client ships yet" is not the same as "disabled", and a
+future, forgotten or third-party caller would have received a working bearer-bound `STAFF_WEB`
+destination — the weaker mechanism this decision rejects.
 
-Two honest options, and I am not choosing between them unilaterally:
+**That is now closed in the server.** `PushDeviceTokenService.registerForOwner` refuses any
+`STAFF_WEB` registration with:
 
-- **(i) Enforce at the server.** Make the STAFF_WEB registration path refuse any request that does
-  not carry a WebAuthn assertion, so the route cannot be used before the protocol exists. This is the
-  stricter reading and matches "keep browser registration disabled".
-- **(ii) Keep it as-is.** Rely on the absence of a client. Weaker, and a future or forgotten caller
-  would silently get the bearer path.
+```
+503  STAFF_WEB_BINDING_NOT_AVAILABLE
+```
 
-I recommend **(i)**, and it is a small, additive guard. It is not implemented in this round because
-it changes the server contract that the staff tests currently pin, and I would rather change it
-deliberately with its tests in the same commit than slip it in. **This is called out as an
-unexecuted item, not a completed one.**
+The check lives in the service, not the controller, because `registerForOwner` is the single funnel
+every registration path reaches — a controller-only guard would leave the service callable by any
+future job, helper or endpoint. It fires **before** input validation, locking and any write, so the
+refusal does not depend on whether the payload happened to parse.
 
----
+Scope is deliberately narrow:
+
+| Behaviour                | State after the guard                                 |
+| ------------------------ | ----------------------------------------------------- |
+| Staff browser REGISTER   | **Refused, 503**, nothing written                     |
+| Staff browser LIST       | Allowed (returns its own destinations)                |
+| Staff browser REVOKE     | **Allowed** — a closed surface must still be exitable |
+| Customer native register | Unchanged, 201                                        |
+| Agent native register    | Unchanged, 201                                        |
+
+Covered by 11 real-HTTP tests in `test/arena22-staff-web-guard.integration.spec.ts`, including the two
+bypass attempts that matter most: a request carrying a `bindingSecret`, and a request carrying
+`resetBinding`. Both are refused. Negative control: removing the guard fails 5 of the 11.
 
 ## 9. Coordination and non-redesign commitments
 

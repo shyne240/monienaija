@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import type { DataSource } from 'typeorm';
 
@@ -28,6 +28,37 @@ import { createIntegrationDataSource, destroyIntegrationDataSource } from './sup
 
 function fcmToken(suffix: string): string {
   return `fcm_${suffix.padEnd(60, 'x')}:APA91b`;
+}
+
+/**
+ * ARENA 22 (round 8) — seed a STAFF_WEB row without registering it.
+ *
+ * Browser registration is fail-closed until WebAuthn binding exists. These tests assert PROPERTIES
+ * that are independent of how the row was created — scope isolation, revocation scoping, session
+ * eligibility — so the row is written directly. The refusal itself is covered by
+ * arena22-staff-web-guard.integration.spec.ts.
+ */
+async function seedStaff(
+  db: DataSource,
+  principalId: string,
+  installationId: string,
+  token: string,
+  sessionId: string,
+): Promise<void> {
+  await db.query(
+    `INSERT INTO push_device_tokens
+       (customer_id, agent_id, staff_principal_id, app_scope, platform, device_token, token_hash,
+        installation_id, registered_at, last_seen_at, last_refreshed_at,
+        installation_binding_hash, installation_binding_issued_at, session_id)
+     VALUES (NULL, NULL, $1, 'STAFF_WEB', 'WEB', $2, $3, $4, NOW(), NOW(), NOW(), NULL, NULL, $5)`,
+    [
+      principalId,
+      token,
+      createHash('sha256').update(token, 'utf8').digest('hex'),
+      installationId,
+      sessionId,
+    ],
+  );
 }
 
 describe('ARENA 22 — push self-registration and cross-principal boundaries (real PostgreSQL)', () => {
@@ -146,14 +177,30 @@ describe('ARENA 22 — push self-registration and cross-principal boundaries (re
     expect(rows[0]!.staff_principal_id).toBeNull();
   });
 
-  it('a staff registration is scoped to STAFF_WEB under the workforce principal id', async () => {
+  it('a STAFF_WEB destination is scoped to the workforce principal id (row shape)', async () => {
+    // ARENA 22 round 8: registering a browser destination is fail-closed until WebAuthn binding
+    // exists, so it can no longer be created through registerForOwner. The SCOPE-ATTRIBUTION
+    // property this test exists for — a staff row carries the workforce principal id, the STAFF_WEB
+    // scope, and no agent id — is unchanged and still worth pinning, so the row is seeded directly.
+    // The refusal itself is covered in arena22-staff-web-guard.integration.spec.ts.
     const principalId = `staff-${randomUUID()}`;
     const sessionId = await staffSession(principalId);
     const installationId = randomUUID();
+    const token = fcmToken('owner-staff');
 
-    await tokens.registerForOwner(
-      { kind: 'STAFF', staffPrincipalId: principalId },
-      { installationId, token: fcmToken('owner-staff'), sessionId },
+    await dataSource.query(
+      `INSERT INTO push_device_tokens
+         (customer_id, agent_id, staff_principal_id, app_scope, platform, device_token, token_hash,
+          installation_id, registered_at, last_seen_at, last_refreshed_at,
+          installation_binding_hash, installation_binding_issued_at, session_id)
+       VALUES (NULL, NULL, $1, 'STAFF_WEB', 'WEB', $2, $3, $4, NOW(), NOW(), NOW(), NULL, NULL, $5)`,
+      [
+        principalId,
+        token,
+        createHash('sha256').update(token, 'utf8').digest('hex'),
+        installationId,
+        sessionId,
+      ],
     );
 
     const rows = await rowsForInstallation(installationId);
@@ -184,7 +231,7 @@ describe('ARENA 22 — push self-registration and cross-principal boundaries (re
         { kind: 'STAFF', staffPrincipalId: principalId },
         { installationId, token: fcmToken('swap-s'), sessionId: staffSess },
       ),
-    ).rejects.toMatchObject({ response: { code: 'PUSH_INSTALLATION_BINDING_UNPROVEN' } });
+    ).rejects.toMatchObject({ response: { code: 'STAFF_WEB_BINDING_NOT_AVAILABLE' } });
 
     const rows = await rowsForInstallation(installationId);
     // One row only: the agent's, still live, still agent-scoped. No staff destination exists.
@@ -217,10 +264,7 @@ describe('ARENA 22 — push self-registration and cross-principal boundaries (re
     const principalId = `staff-${randomUUID()}`;
     const sessionId = await staffSession(principalId);
     const installationId = randomUUID();
-    await tokens.registerForOwner(
-      { kind: 'STAFF', staffPrincipalId: principalId },
-      { installationId, token: fcmToken('branch-staff'), sessionId },
-    );
+    await seedStaff(dataSource, principalId, installationId, fcmToken('branch-staff'), sessionId);
 
     expect((await resolver.resolve('AGENT', principalId, 'PUSH')).destination).toBeNull();
     expect((await resolver.resolve('STAFF', principalId, 'PUSH')).destination).toBe(
@@ -265,10 +309,7 @@ describe('ARENA 22 — push self-registration and cross-principal boundaries (re
     const principalId = `staff-${randomUUID()}`;
     const staffSess = await staffSession(principalId);
     const installationId = randomUUID();
-    await tokens.registerForOwner(
-      { kind: 'STAFF', staffPrincipalId: principalId },
-      { installationId, token: fcmToken('scope-bound'), sessionId: staffSess },
-    );
+    await seedStaff(dataSource, principalId, installationId, fcmToken('scope-bound'), staffSess);
 
     const agentId = await createAgent();
     await agentSession(agentId);
@@ -302,9 +343,12 @@ describe('ARENA 22 — push self-registration and cross-principal boundaries (re
     const expiredSession = await staffSession(principalId, { expiresInMinutes: -1 });
     const installationId = randomUUID();
 
-    await tokens.registerForOwner(
-      { kind: 'STAFF', staffPrincipalId: principalId },
-      { installationId, token: fcmToken('dead-staff'), sessionId: expiredSession },
+    await seedStaff(
+      dataSource,
+      principalId,
+      installationId,
+      fcmToken('dead-staff'),
+      expiredSession,
     );
 
     const resolved = await resolver.resolve('STAFF', principalId, 'PUSH');

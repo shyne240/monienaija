@@ -233,23 +233,21 @@ describe('ARENA 22 — push self-registration over real HTTP (real PostgreSQL)',
     expect(JSON.stringify(res.body)).not.toContain(LIVE_TOKEN('http-agent'));
   });
 
-  it('an authenticated workforce principal registers a staff browser destination', async () => {
+  it('a staff browser destination is REFUSED while registration is closed', async () => {
+    // ARENA 22 round 8 — the STAFF_WEB fail-closed guard. This test previously asserted 201, which
+    // was correct at the time: the guard did not exist and "no browser client ships yet" was the
+    // only thing standing between this route and a bearer-bound browser destination. That was not
+    // an acceptable control, so the route now refuses and this test pins the refusal.
     const principalId = `staff-${randomUUID()}`;
     const token = await mintStaffSession(principalId);
     const installationId = randomUUID();
 
     const res = await staffPost(token, { installationId, token: LIVE_TOKEN('http-staff') });
-    expect(res.status).toBe(201);
 
-    const rows = await dataSource.query<Array<{ staff_principal_id: string; app_scope: string }>>(
-      `SELECT staff_principal_id, app_scope FROM push_device_tokens
-        WHERE installation_id = $1::uuid`,
-      [installationId],
-    );
-    expect(rows[0]).toMatchObject({
-      staff_principal_id: principalId,
-      app_scope: 'STAFF_WEB',
-    });
+    expect(res.status).toBe(503);
+    expect(res.body.code).toBe('STAFF_WEB_BINDING_NOT_AVAILABLE');
+    // The refusal is not a soft failure: nothing may be written.
+    expect(await countRows(installationId)).toBe(0);
   });
 
   // ── Wrong principal ──────────────────────────────────────────────────────────────────────

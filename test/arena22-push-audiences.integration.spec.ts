@@ -28,6 +28,35 @@ function fcmToken(suffix: string): string {
   return `fcm_${suffix.padEnd(60, 'x')}:APA91b`;
 }
 
+/**
+ * ARENA 22 (round 8) — seed a STAFF_WEB destination WITHOUT registering it.
+ *
+ * Registration for the browser is fail-closed until WebAuthn binding exists, so
+ * `registerForOwner({kind:'STAFF'})` correctly throws. That must not delete the coverage these
+ * tests provide: what they assert is RESOLUTION and SESSION LIFECYCLE — that a live session resolves
+ * a destination, and that logout/expiry end eligibility without the browser cooperating. Those
+ * semantics are unchanged and still matter.
+ *
+ * So the ROW is written directly, which is exactly what the eventual WebAuthn registration path will
+ * do once its verifier is established. The guard is tested separately in
+ * arena22-staff-web-guard.integration.spec.ts.
+ */
+async function seedStaffDestination(
+  dataSource: DataSource,
+  input: { principalId: string; installationId: string; token: string; sessionId: string },
+): Promise<void> {
+  const { createHash } = await import('node:crypto');
+  const hash = createHash('sha256').update(input.token, 'utf8').digest('hex');
+  await dataSource.query(
+    `INSERT INTO push_device_tokens
+       (customer_id, agent_id, staff_principal_id, app_scope, platform, device_token, token_hash,
+        installation_id, registered_at, last_seen_at, last_refreshed_at,
+        installation_binding_hash, installation_binding_issued_at, session_id)
+     VALUES (NULL, NULL, $1, 'STAFF_WEB', 'WEB', $2, $3, $4, NOW(), NOW(), NOW(), NULL, NULL, $5)`,
+    [input.principalId, input.token, hash, input.installationId, input.sessionId],
+  );
+}
+
 class RecordingPushProvider implements NotificationProvider {
   constructor(readonly name: string = 'fcm') {}
   public readonly sent: Array<{ destination: string; message: string; scope?: string }> = [];
@@ -268,10 +297,12 @@ describe('ARENA 22 — approved push audiences: lifecycle proofs (real PostgreSQ
     const principalId = 'staff.operator.001';
     const sessionId = await staffSession(principalId);
     const token = fcmToken('staff-live');
-    await tokens.registerForOwner(
-      { kind: 'STAFF', staffPrincipalId: principalId },
-      { installationId: randomUUID(), token, sessionId },
-    );
+    await seedStaffDestination(dataSource, {
+      principalId,
+      installationId: randomUUID(),
+      token,
+      sessionId,
+    });
 
     const resolved = await resolve('STAFF', principalId);
     expect(resolved.destination).toBe(token);
@@ -285,10 +316,12 @@ describe('ARENA 22 — approved push audiences: lifecycle proofs (real PostgreSQ
     ] as const) {
       const principalId = `staff.operator.${label}`;
       const sessionId = await staffSession(principalId);
-      await tokens.registerForOwner(
-        { kind: 'STAFF', staffPrincipalId: principalId },
-        { installationId: randomUUID(), token: fcmToken(`staff-${label}`), sessionId },
-      );
+      await seedStaffDestination(dataSource, {
+        principalId,
+        installationId: randomUUID(),
+        token: fcmToken(`staff-${label}`),
+        sessionId,
+      });
       expect((await resolve('STAFF', principalId)).destination).toBeTruthy();
 
       // The browser may never call back (tab closed, laptop shut). Server authority must not
@@ -309,14 +342,12 @@ describe('ARENA 22 — approved push audiences: lifecycle proofs (real PostgreSQ
     const installationId = randomUUID();
     const firstPrincipal = 'staff.operator.first';
     const secondPrincipal = 'staff.operator.second';
-    await tokens.registerForOwner(
-      { kind: 'STAFF', staffPrincipalId: firstPrincipal },
-      {
-        installationId,
-        token: fcmToken('staff-first'),
-        sessionId: await staffSession(firstPrincipal),
-      },
-    );
+    await seedStaffDestination(dataSource, {
+      principalId: firstPrincipal,
+      installationId,
+      token: fcmToken('staff-first'),
+      sessionId: await staffSession(firstPrincipal),
+    });
 
     await expect(
       tokens.registerForOwner(
@@ -327,8 +358,11 @@ describe('ARENA 22 — approved push audiences: lifecycle proofs (real PostgreSQ
           sessionId: await staffSession(secondPrincipal),
         },
       ),
-    ).rejects.toMatchObject({ response: { code: 'PUSH_INSTALLATION_BINDING_UNPROVEN' } });
+    ).rejects.toMatchObject({ response: { code: 'STAFF_WEB_BINDING_NOT_AVAILABLE' } });
 
+    // The property under test is unchanged even though the reason is now different: naming another
+    // principal's installation cannot retire it. Registration being closed makes eviction strictly
+    // impossible rather than merely refused, which is a stronger form of the same guarantee.
     expect((await resolve('STAFF', firstPrincipal)).destination).toBe(fcmToken('staff-first'));
     expect((await resolve('STAFF', secondPrincipal)).destination).toBeNull();
   });
@@ -495,14 +529,12 @@ describe('ARENA 22 — approved push audiences: lifecycle proofs (real PostgreSQ
       { kind: 'AGENT', agentId },
       { installationId: randomUUID(), token: fcmToken('sweep-agent'), sessionId: agentLogin },
     );
-    await tokens.registerForOwner(
-      { kind: 'STAFF', staffPrincipalId: principalId },
-      {
-        installationId: randomUUID(),
-        token: fcmToken('sweep-staff'),
-        sessionId: await staffSession(principalId),
-      },
-    );
+    await seedStaffDestination(dataSource, {
+      principalId,
+      installationId: randomUUID(),
+      token: fcmToken('sweep-staff'),
+      sessionId: await staffSession(principalId),
+    });
 
     // Every login ends — as if cleanup never reached the server.
     await dataSource.query(
