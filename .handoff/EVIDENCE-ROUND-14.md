@@ -51,7 +51,7 @@ File: `vp412-strip-end.png`.
 
 ## 3. Nonfinancial states captured by ordinary navigation
 
-One browser run, no writes, **zero console errors**. 15 frames moved from unverified to verified:
+Two browser runs, no writes, **zero console errors**. 16 frames moved from unverified to verified:
 
 | Frame | Screen | Captured as |
 |---|---|---|
@@ -70,6 +70,9 @@ One browser run, no writes, **zero console errors**. 15 frames moved from unveri
 | A059 | Filter: defunding | `A052plus-filter-agent_defunding.png` |
 | A070 | Support list (populated, 4 tickets) | `A070-support-list.png` |
 | A071 | Support create (empty) | `A071-support-create-empty.png` |
+| A065 | Transaction PIN status (ACTIVE, v1) | `A065-pin-manage.png` |
+| A066 | Change PIN form | `A066-pin-change-form.png` |
+| A067 | PIN validation — induced refusal | `A067-pin-validation.png` |
 
 ### Filter captures were verified, not assumed
 
@@ -93,8 +96,11 @@ images would have been nine copies of the same unfiltered list.
 - **A075 Support ticket detail** — needs an existing ticket; creating one is the write at A074.
 - **A089 Support empty** — needs an agent with zero tickets; this one has four, and producing the
   state would mean deleting records.
-- **A077 / A078 send-money and bank-withdrawal** — the Home entries were absent in this run because no
-  quoted-send recipient exists for this agent.
+- **A077 / A078 send-money and bank-withdrawal** — the Home entries were absent. **Corrected mid-round:**
+  this is not a missing recipient. `nav-send-money` renders only when the capability evaluation allows
+  `WALLET_TRANSFER`, and `nav-bank-withdrawal` only for `EXTERNAL_BANK_TRANSFER`. This agent's class
+  permits neither, so the screens are unreachable here — a **policy gate**, not data and not a
+  fixture. Reaching them needs an agent whose class allows the service.
 
 These are environment gaps, **not** money-movement blockers. That distinction is the whole point of
 the reclassification in `.handoff/DESIGN-STATUS-CROSSWALK.md`.
@@ -109,3 +115,16 @@ the reclassification in `.handoff/DESIGN-STATUS-CROSSWALK.md`.
 | Backend targeted spec | `agent-cash-to-cash-precondition-codes` 9/9 |
 
 Still open, unchanged: **native Android acceptance**, and **no CI run** backs any figure here.
+
+## 6. Evidence taxonomy — what kind of proof each capture is
+
+| Kind | Frames here | Why |
+|---|---|---|
+| **Integrated** | A065, A066, A070, A071, A051–A059, A047, A025, A013, A035 | Real app, real API, real DB, ordinary navigation. Nothing substituted. |
+| **Induced** | A067 | The state was provoked: a two-digit PIN submitted to the real form, refused by the real validator ("must be exactly 4 digits"). |
+| **Fixture-only** | none in this round | The three money-outcome states (A048, A084, A088, A090) remain from the earlier round and stay labelled as fixture. |
+| **Native-only** | A001, A080 — still open | Splash→sign-in transition and GIF motion. A web still cannot prove either. |
+
+A067 is deliberately counted as separate from A065/A066: the first two prove a screen renders, the
+third proves the screen *refuses* something. Those are different claims and the taxonomy keeps them
+apart.

@@ -21,8 +21,8 @@ inflated.
 | **Blocked** | Why the remaining axis cannot be satisfied. |
 
 **Totals — counted from the table, with each `yes` traced to a file on disk:** 90 frames ·
-88 implemented · **2 partial** (A086, A088) · 90 covered by local tests · **38 browser-verified**
-(23 from the previous round + **15 captured this round**) · **4 fixture-only** · **48 with no
+88 implemented · **2 partial** (A086, A088) · 90 covered by local tests · **39 browser-verified**
+(23 from the previous round + **16 captured this round**) · **4 fixture-only** · **47 with no
 screenshot of that specific state** · 0 unimplemented.
 
 ### Reconciling 63 against 67
@@ -34,9 +34,9 @@ things:
 
 | Figure | Meaning | Before | After this round |
 |---|---|---:|---:|
-| Frames with no live-browser screenshot | includes fixture-only frames | **67** | **52** |
-| Frames with **no visual evidence of any kind** | no live, no fixture | **63** | **48** |
-| Frames with some visual evidence | live + fixture | **27** | **42** |
+| Frames with no live-browser screenshot | includes fixture-only frames | **67** | **51** |
+| Frames with **no visual evidence of any kind** | no live, no fixture | **63** | **47** |
+| Frames with some visual evidence | live + fixture | **27** | **43** |
 
 ### Why the 63 are missing — classified, not assumed
 
@@ -48,20 +48,49 @@ frame by frame, only 6 of 63 require a financial execution:
 | **Ordinary navigation/read** | **28** | Nothing but taps. No write, no special data. These were simply never driven. 14 of them were captured this round. |
 | **Controlled error/validation** | **19** | A deliberate invalid input, or a server read that returns NOT_FOUND / over-limit. No write. |
 | **Disposable financial execution** | **6** | A real money posting: the three success states (A024, A034, A046) and the two claim settlements (A049, A050), plus A074's support-ticket write. |
-| **Unavailable API/policy** | **4** | A129-style paths where the app is designed to refuse: durable-storage-unavailable (A033, A045, A047) and the A086 policy gap. |
-| **Isolated labeled fixture** | **4** | Credential-mutating or recipient-gated entries (A068, A069, A077, A078). |
+| **Unavailable API/policy** | **6** | Paths the app is designed to refuse or that this environment cannot offer: durable-storage-unavailable (A033, A045, A047), the A086 policy gap, and two service-capability gates (A077, A078) where this agent's class does not permit `WALLET_TRANSFER` / `EXTERNAL_BANK_TRANSFER`. |
+| **Isolated labeled fixture** | **2** | Credential-mutating PIN states (A068 create, A069 rotate). |
 | **Native device** | **2** | A001 (splash→sign-in transition) and A080 (GIF motion). A web still cannot prove either. |
 
 **The correction that matters:** 47 of the 63 needed no financial write at all — 28 pure navigation
 and 19 controlled-input states. The bulk of the gap was *unperformed work*, not a constraint.
 Presenting it as "blocked by money-movement rules" excused 47 frames that were never attempted.
 
-This round then captured **15** of those low-cost frames by ordinary navigation (A013, A017, A025,
-A035, A047 entry, A052–A059, A071, A087), which is the practical test of that claim: they cost one
-browser run and no money. The remaining navigation/read frames are unphotographed, not blocked.
+This round then captured **16** of those low-cost frames by ordinary navigation (A013, A017, A025,
+A035, A047 entry, A052–A059, A065, A066, A067, A071, A087), which is the practical test of that
+claim: they cost two browser runs and no money. The remaining navigation/read frames are
+unphotographed, not blocked.
 
 Of the six that genuinely need execution, all are terminal success screens that the existing Jest
 suites already assert; capturing them would mean moving real money to obtain a screenshot.
+
+---
+
+## Evidence taxonomy — four kinds, never merged
+
+A screenshot is not one kind of proof. These four labels are used throughout, and a frame is only
+ever assigned one:
+
+| Label | Means | Trusts |
+|---|---|---|
+| **Integrated** | Real app, real API, real database, reached by ordinary navigation. No substitution anywhere. | The whole stack end to end. |
+| **Induced** | Real app, real API, but the *state* was provoked deliberately — an invalid input, an expired bearer, a rejected submit. | The app's handling of a condition the server genuinely produced. |
+| **Fixture-only** | Real app screens and real client logic, **`fetch` replaced** with canned responses. Fails closed; labelled in every image. | UI behaviour for a given response. **Not** that the server returns it. |
+| **Native-only** | Only observable on a physical/native build — motion, OS reduce-motion, platform storage. A web still cannot prove it. | Nothing on web. Recorded as open. |
+
+**Why this matters more than a percentage.** "39 of 90 verified" hides that 23 integrated captures and
+4 fixture captures are not comparable evidence. A fixture image proves the screen renders a message
+correctly; it does not prove a claim was refused. The crosswalk's `Fixture` column exists so those can
+never be added to the browser total silently.
+
+Current split: **39 live-browser** (mix of integrated and induced) · **4 fixture-only**
+(A048, A084, A088, A090) · **2 native-only open** (A001 transition, A080 GIF motion) · **47 with no
+capture of that state**.
+
+Per-frame: integrated frames are the read-only navigation states (Account 062–064, 081–083; History
+051–059; Support 070–071, 076; PIN status 065; claim entry 047). Induced frames are 004, 005, 010,
+011, 013, 017, 025, 035, 067, 087 — states showing an empty, invalid, unavailable or refused
+condition that the real server or the real client produced.
 
 ---
 
@@ -133,9 +162,9 @@ suites already assert; capturing them would mean moving real money to obtain a s
 | A062 | Account overview | `AccountScreen` | yes | yes | yes | - |  |
 | A063 | Account logout control | `AccountScreen` | yes | yes | yes | - |  |
 | A064 | Signed out | `LoginScreen` | yes | yes | yes | - |  |
-| A065 | PIN manage | `TransactionPinManageScreen` | yes | yes | yes | - | Four-digit PIN |
-| A066 | PIN change form | `SetTransactionPinScreen` | yes | yes | yes | - |  |
-| A067 | PIN change validation | `SetTransactionPinScreen` | yes | yes | no | - |  |
+| A065 | PIN manage | `TransactionPinManageScreen` | yes | yes | yes | - | Four-digit PIN Captured this round. |
+| A066 | PIN change form | `SetTransactionPinScreen` | yes | yes | yes | - | Captured this round. |
+| A067 | PIN change validation | `SetTransactionPinScreen` | yes | yes | yes | - | Captured this round. |
 | A068 | Transaction PIN create (fixture) | `SetTransactionPinScreen` | yes | yes | no | - |  |
 | A069 | Transaction PIN rotate (fixture) | `SetTransactionPinScreen` | yes | yes | no | - |  |
 | A070 | Support list | `SupportScreen` | yes | yes | yes | - |  |
@@ -218,7 +247,7 @@ Class vocabulary is fixed: **Ordinary navigation/read** · **Controlled error/va
 | A059 | Transactions filter defunding | Ordinary navigation/read | CAPTURED this round. | yes |
 | A060 | Transactions filter cleared | Ordinary navigation/read | Filter strip scroll/render state; same run, not separately shot. | no |
 | A061 | Transaction receipt | Ordinary navigation/read | BLOCKED BY DATA: no receipt row exists to open. This agent's history holds only cancelled sends, so the list has no tappable row. Not a money-movement blocker. | no |
-| A067 | PIN change validation | Controlled error/validation | Client-side validation on the PIN form; no write. | no |
+| A067 | PIN change validation | Controlled error/validation | Client-side validation on the PIN form; no write. | yes |
 | A068 | Transaction PIN create (fixture) | Isolated labeled fixture | First-PIN creation changes durable credential state; captured through the labelled harness. | no |
 | A069 | Transaction PIN rotate (fixture) | Isolated labeled fixture | As A068; rotation of an existing PIN. | no |
 | A071 | Support create empty | Ordinary navigation/read | CAPTURED this round. | yes |
@@ -226,8 +255,8 @@ Class vocabulary is fixed: **Ordinary navigation/read** · **Controlled error/va
 | A073 | Support create filled | Ordinary navigation/read | Form fill; no write. | no |
 | A074 | Support create success | Disposable financial execution | Creates a real support ticket - a durable write though not financial. | no |
 | A075 | Support ticket detail | Ordinary navigation/read | BLOCKED BY DATA: needs an existing ticket to open; creating one is the write at A074. Support list WITH tickets was captured earlier (A076). | no |
-| A077 | Send money (fixture) | Isolated labeled fixture | The send-money entry only appears when a quoted-send recipient exists; with none the route is not offered. NOT captured this round: the nav control was absent. | no |
-| A078 | Bank withdrawal (fixture) | Isolated labeled fixture | Same as A077 - the entry was absent in this run. | no |
+| A077 | Send money (fixture) | Unavailable API/policy | CORRECTED: the earlier draft said this was gated on a quoted-send recipient. It is not. `nav-send-money` renders only when the agent's capability evaluation allows `WALLET_TRANSFER`. This disposable agent's class does not, so the entry is absent and the screen is unreachable in this environment — a policy gate, not a missing recipient. | no |
+| A078 | Bank withdrawal (fixture) | Unavailable API/policy | CORRECTED: gated on `EXTERNAL_BANK_TRANSFER` capability, not on data. Absent for this agent's class. Reaching it needs an agent whose class permits the service — an environment change, not a fixture. | no |
 | A080 | Startup animation | Native device | An animated GIF; a still proves one frame, not the motion. Native verification remains open. | no |
 | A085 | Posting failed | Controlled error/validation | Reachable via a definitive server rejection on a claim. Not captured this round. | no |
 | A086 | Claim verification | Unavailable API/policy | The notice renders and is tested; a screenshot needs the recipient step in that state. Partial by product decision, not by capture. | no |
