@@ -371,6 +371,20 @@ export const Layout: React.FC = () => {
   // Seven sections; only implemented menu routes are exposed.
   const sections = [
     {
+      // Approved frame C1 makes the checker queue a primary destination, not an administrative
+      // afterthought. A Controller signs in to decide, and used to have to open Administration to
+      // find the queue they were signed in for. It stays hidden for every role without the grant.
+      id: 'decide',
+      title: 'Decide',
+      items: [
+        {
+          key: 'approvalsInbox' as View,
+          label: 'Approvals inbox',
+          visible: isVisible('approvalsInbox'),
+        },
+      ],
+    },
+    {
       id: 'home',
       title: 'Overview',
       items: [
@@ -507,7 +521,6 @@ export const Layout: React.FC = () => {
           label: 'Role governance',
           visible: isVisible('roleGovernance'),
         },
-        { key: 'approvalsInbox' as View, label: 'Approvals', visible: isVisible('approvalsInbox') },
         {
           key: 'superAdminRecovery' as View,
           label: 'Admin recovery',

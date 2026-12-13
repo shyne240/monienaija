@@ -309,6 +309,8 @@ function AgentFundingWorkspace({
    * never be inferred from the funding grant.
    */
   const canReadJournal = principal?.scopes.includes('ledger.view') === true;
+  /** `GET /internal/agents` requires agent.view; without it the picker can only 403. */
+  const canReadAgentDirectory = principal?.scopes.includes('agent.view') === true;
   const mfa = principal?.assuranceLevel === 'MFA';
   const canWrite = !principal?.readOnlyPrincipal;
 
@@ -845,7 +847,14 @@ function AgentFundingWorkspace({
           </button>
         </div>
       )}
-      {!suppliedAgentId && (
+      {/*
+        The Agent picker is the MAKER's surface: it exists to start a funding request, and it needs
+        `agent.view` to search the directory. A Finance Controller reviewing requests has neither
+        the maker role nor necessarily that grant, so mounting it in the checker workspace produced
+        a 403 on every load and offered an action the operator cannot take. The checker reaches a
+        request through the queue or a handoff token instead.
+      */}
+      {!suppliedAgentId && isMaker && canReadAgentDirectory && (
         <AgentFundingEligibilitySelector
           selectedAgentId={trimmedAgentId || null}
           disabled={busy || !mfa}
