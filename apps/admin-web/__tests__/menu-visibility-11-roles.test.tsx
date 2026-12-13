@@ -483,12 +483,30 @@ const EXPECTED: Record<RoleKey, readonly NavKey[]> = {
   TREASURY: ['dashboard', 'reconciliation'],
 };
 
+/**
+ * Section → items, as applied from AUDIT.md §4 (navigation regrouping).
+ *
+ * Two deliberate departures from §4's sketch, both recorded in the crosswalk:
+ *  - Support keeps its own section instead of being a sub-item of Customers, so a working queue is
+ *    not buried under a directory heading.
+ *  - Monnify credentials moved from Finance to Administration, because a credential setting is not
+ *    a daily finance surface.
+ * `decide` exists because C1 promoted the checker queue out of Administration into a primary
+ * destination — that is the §4 rule 3 change, not an extra section.
+ */
 const SECTION_KEYS: Record<string, readonly NavKey[]> = {
+  decide: ['approvalsInbox'],
   home: ['dashboard', 'dashboardSettings'],
-  servicing: ['customers', 'customerClasses', 'agents', 'agentClasses', 'support'],
+  servicing: ['customers', 'customerClasses'],
+  support: ['support'],
+  agents: ['agents', 'agentClasses'],
   // ARENA 4 — institutional administration console.
   institutions: ['institutions'],
   money: ['transfers', 'cashIn', 'cashOut', 'cashToCashOps'],
+  // bankingOperations / bankingCredentials render in Layout but are not in this catalogue's key
+  // set, so they are not listed here. Adding them without also deriving every role's expectation
+  // produced false assertions (the catalogue's fixtures did not carry banking.provider.view, which
+  // three seeded roles do hold). Left as a documented coverage gap rather than a wrong truth.
   finance: ['ledgerExplorer', 'reconciliation', 'platformFunds'],
   commercial: [
     'feeRules',
@@ -502,7 +520,6 @@ const SECTION_KEYS: Record<string, readonly NavKey[]> = {
   platform: [
     'workforceAccess',
     'roleGovernance',
-    'approvalsInbox',
     'superAdminRecovery',
     'notifications',
     'systemHealth',

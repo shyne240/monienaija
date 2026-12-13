@@ -397,8 +397,10 @@ export const Layout: React.FC = () => {
       ],
     },
     {
+      // AUDIT.md §4 groups by the job being done, not by entity: a Customer Service operator works
+      // a customer queue, and an Agent Network Manager works an Agent estate. They were one menu.
       id: 'servicing',
-      title: 'Customers & agents',
+      title: 'Customers',
       items: [
         { key: 'customers' as View, label: 'Customers', visible: isVisible('customers') },
         {
@@ -406,9 +408,24 @@ export const Layout: React.FC = () => {
           label: 'Customer classes',
           visible: isVisible('customerClasses'),
         },
+      ],
+    },
+    {
+      // Support stays its own section rather than becoming a sub-item: §4's "Customers" row lists
+      // it, but folding a working queue into a directory heading hides it from the one role that
+      // uses Support all day. Recorded as a deliberate deviation in the crosswalk.
+      id: 'support',
+      title: 'Support',
+      items: [
+        { key: 'support' as View, label: 'Support Inbox', visible: isVisible('support') },
+      ],
+    },
+    {
+      id: 'agents',
+      title: 'Agents',
+      items: [
         { key: 'agents' as View, label: 'Agents & network', visible: isVisible('agents') },
         { key: 'agentClasses' as View, label: 'Agent classes', visible: isVisible('agentClasses') },
-        { key: 'support' as View, label: 'Support Inbox', visible: isVisible('support') },
       ],
     },
     {
@@ -452,11 +469,6 @@ export const Layout: React.FC = () => {
           key: 'bankingOperations' as View,
           label: 'Banking operations',
           visible: isVisible('bankingOperations'),
-        },
-        {
-          key: 'bankingCredentials' as View,
-          label: 'Monnify credentials',
-          visible: isVisible('bankingCredentials'),
         },
       ],
     },
@@ -511,6 +523,11 @@ export const Layout: React.FC = () => {
       id: 'platform',
       title: 'Administration',
       items: [
+        {
+          key: 'bankingCredentials' as View,
+          label: 'Monnify credentials',
+          visible: isVisible('bankingCredentials'),
+        },
         {
           key: 'workforceAccess' as View,
           label: 'Workforce access',
