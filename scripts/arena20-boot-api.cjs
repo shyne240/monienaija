@@ -31,7 +31,7 @@ const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
-const { pbkdf2Sync, randomBytes, randomUUID } = require('node:crypto');
+const { createHmac, pbkdf2Sync, randomBytes, randomUUID } = require('node:crypto');
 const EmbeddedPostgres = require('embedded-postgres').default;
 
 const API_PORT = Number(process.env.ARENA20_API_PORT || 3000);
@@ -71,7 +71,7 @@ async function main() {
     persistent: false,
     // Socket-only: no TCP listener at all — the provenance contract requires it.
     postgresFlags: ['-c', 'listen_addresses=', '-c', `unix_socket_directories=${socketDirectory}`],
-    onLog: () => {},
+    onLog: (m) => console.log('[pg]', m),
     onError: (m) => console.error('[pg]', m),
   });
 
@@ -472,10 +472,329 @@ async function main() {
     if (!rows.length) throw new Error('active credential not found for customer');
     return { ok: true, credentialId: rows[0].id };
   };
+  /*
+   * Capture tooling (outside the product): mint a real workforce session exactly the way the
+   * staff-claim integration journey does (an interim role assignment row + the platform's own
+   * A2WorkforceSessionService.establish with MFA claims), so the ordinary staff HTTP endpoints
+   * can create a claimable customer for the N07 browser capture. No product code is bypassed:
+   * every subsequent call is a normal authenticated API request.
+   */
+  const { A2FinanceRoleAssignment } = require('../src/authorization/workforce-authentication.entity');
+  const { A2WorkforceSessionService } = require('../src/authorization/workforce-session.service');
+  const staffToken = async (roleKey, label) => {
+    const principalId = `arena20:${label}:${randomUUID()}`.slice(0, 160);
+    const now = new Date();
+    await dataSource.getRepository(A2FinanceRoleAssignment).save({
+      id: randomUUID(),
+      assignmentReference: `arena20:${randomUUID()}`,
+      assignmentVersion: 1,
+      principalId,
+      roleKey,
+      scopes: [],
+      status: 'ACTIVE',
+      initiatedScope: 'SUPER_ADMIN_SCOPE',
+      interim: true,
+      effectiveFrom: new Date(now.getTime() - 60_000),
+      effectiveTo: new Date(now.getTime() + 3_600_000),
+      assignedBy: 'arena20-capture',
+      assignedAt: now,
+      revokedBy: null,
+      revokedAt: null,
+      bootstrapReference: null,
+      approvalIds: [],
+      auditReferences: [],
+    });
+    const sessions = mod.get(A2WorkforceSessionService, { strict: false });
+    const established = await sessions.establish({
+      issuer: 'https://local-dev-identity.monienaija.invalid',
+      subject: principalId,
+      principalId,
+      audience: ['workforce-admin'],
+      issuedAt: now.toISOString(),
+      expiresAt: new Date(now.getTime() + 3_600_000).toISOString(),
+      authenticatedAt: now.toISOString(),
+      assuranceLevel: 'MFA',
+      amr: ['pwd', 'otp'],
+      acr: null,
+      signingKeyId: 'arena20-capture-key',
+    });
+    return { token: established.accessToken, principalId, roleKey };
+  };
+  const apiCall = async (method, path, token, body) => {
+    const res = await fetch(`http://127.0.0.1:${API_PORT}/api/v1${path}`, {
+      method,
+      headers: {
+        'content-type': 'application/json',
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await res.text();
+    let json;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      json = { raw: text };
+    }
+    if (!res.ok) {
+      throw new Error(`${method} ${path} -> ${res.status} ${text.slice(0, 300)}`);
+    }
+    return json;
+  };
+  const lastOtpFor = (phone) => {
+    const entries = JSON.parse(fs.readFileSync(NOTIFICATIONS_FILE, 'utf8'));
+    const digits = String(phone).replace(/\D/g, '');
+    for (let i = entries.length - 1; i >= 0; i -= 1) {
+      const entry = entries[i];
+      const dest = String(entry.destination || '').replace(/\D/g, '');
+      if (dest.endsWith(digits.slice(-10)) || dest === digits) {
+        const match = /code is (\d{6})/.exec(entry.message || '');
+        if (match) return match[1];
+      }
+    }
+    throw new Error(`no OTP code found in notifications for ${phone}`);
+  };
+  /*
+   * Mirrors test/v1-staff-account-claim-journey's registerDraftCustomerByStaff + verifyBvn over
+   * the real HTTP API (staff tokens above), producing a customer that is ready for the mobile
+   * CLAIM journey: profile + verified phone + address + verified BVN evidence + approved Level 1
+   * KYC + ACTIVE status, with no credentials and no wallet.
+   */
+  let staffEnvReady = false;
+  /*
+   * One-time staff-journey environment: the activation commercial fixture (same helper the
+   * staff-claim integration journey seeds), the governed Tier 1 policy and the default Tier 1
+   * customer class — each through its own real governed endpoint or fixture, exactly as the
+   * journey does. Failures are logged, never hidden: register-claimable then fails loudly.
+   */
+  const ensureStaffEnvironment = async () => {
+    if (staffEnvReady) return;
+    const { seedActivationCommercialConfig } = require('../test/support/activation-config-fixture');
+    await seedActivationCommercialConfig(dataSource, { actor: 'arena20-capture' });
+    const superAdmin = await staffToken('SUPER_ADMIN', 'super-admin');
+    const comp = await staffToken('COMPLIANCE', 'comp-env');
+    const tierRules = {
+      LEVEL_1: { all: [], any: [['BVN', 'NIN']] },
+      LEVEL_2: { all: ['BVN', 'NIN'], any: [] },
+    };
+    try {
+      const proposal = await apiCall(
+        'POST',
+        '/internal/kyc/tier-policies/proposals',
+        superAdmin.token,
+        {
+          requestId: randomUUID(),
+          expectedVersion: 0,
+          definition: {
+            regulatoryRequirementsConfirmed: true,
+            effectiveFrom: new Date(Date.now() - 60_000).toISOString(),
+            effectiveUntil: null,
+            regulatory: tierRules,
+            operator: tierRules,
+          },
+        },
+      );
+      await apiCall(
+        'POST',
+        `/internal/kyc/tier-policies/proposals/${proposal.id}/approve`,
+        comp.token,
+        {},
+      );
+      console.log('ARENA20_TIER_POLICY version=1');
+    } catch (error) {
+      console.log('ARENA20_TIER_POLICY', String(error.message).slice(0, 200));
+    }
+    try {
+      await apiCall('POST', '/internal/customer-classes', superAdmin.token, {
+        code: 'TIER_1_STANDARD',
+        name: 'Tier 1 Standard Individual',
+        description: 'Default class for verified Tier 1 retail customers',
+        status: 'ACTIVE',
+        enabled: true,
+        configurationStatus: 'CONFIGURED',
+        isDefault: true,
+      });
+      console.log('ARENA20_TIER_CLASS TIER_1_STANDARD');
+    } catch (error) {
+      console.log('ARENA20_TIER_CLASS', String(error.message).slice(0, 200));
+    }
+    // The mobile claim path refuses to compare an identifier MAC unless the singleton ownership
+    // key state exists and matches the configured key (same proof the KYC store writes on a real
+    // provider reservation). Seeded idempotently from the capture environment's own key env.
+    const ownershipKey = Buffer.from(process.env.KYC_OWNERSHIP_KEY_BASE64, 'base64');
+    const ownershipProof = createHmac('sha256', ownershipKey)
+      .update('kyc-ownership-key-proof-v1')
+      .digest('hex');
+    await dataSource.query(
+      `INSERT INTO kyc_ownership_key_state(singleton,key_version,key_proof) VALUES(true,$1,$2)
+       ON CONFLICT DO NOTHING`,
+      [process.env.KYC_OWNERSHIP_KEY_VERSION, ownershipProof],
+    );
+    staffEnvReady = true;
+  };
+  /*
+   * Claim-compatible trusted evidence for the N07 staff-claim browser capture. One consent +
+   * MATCH attempt + VERIFIED claim + workforce audit set that satisfies BOTH readers at once:
+   *   - the capture environment's test-evidence reader (identity MAC over the effective stored
+   *     profile + primary phone, key version from the handle), which drives the onboarding
+   *     `identity_evidence` requirement; and
+   *   - the strict mobile claim-match provenance (PREMBLY route, current identity revision on
+   *     consent and attempt, workforce MFA consent audit, identifier MAC = the ownership-key
+   *     HMAC of the BVN the customer types).
+   * Seeded after the staff registration writes (so the identity revision is stable) and before
+   * the assessment call; nothing in product code is bypassed.
+   */
+  const seedClaimEvidence = async (customerId, bvn) => {
+    const profiles = await dataSource.query(
+      `SELECT first_name,last_name,date_of_birth::text AS date_of_birth
+         FROM customer_profiles WHERE customer_id=$1 AND is_active=true AND deleted_at IS NULL`,
+      [customerId],
+    );
+    const phones = await dataSource.query(
+      `SELECT normalized_value FROM customer_contact_methods
+        WHERE customer_id=$1 AND type='PHONE' AND is_primary=true
+          AND verified_at IS NOT NULL AND deleted_at IS NULL`,
+      [customerId],
+    );
+    const profile = profiles[0];
+    const phone = phones[0];
+    if (!profile?.first_name || !profile.last_name || !profile.date_of_birth || !phone) {
+      throw new Error('identity incomplete for claim evidence seed');
+    }
+    const identityMac = kycEvidence.identityMacFor(customerId, {
+      firstName: profile.first_name,
+      lastName: profile.last_name,
+      dateOfBirth: profile.date_of_birth,
+      phone: phone.normalized_value,
+    });
+    const revisions = await dataSource.query(
+      'SELECT revision FROM kyc_customer_identity_revisions WHERE customer_id=$1',
+      [customerId],
+    );
+    if (!revisions.length) throw new Error('identity revision missing for claim evidence');
+    const revision = Number(revisions[0].revision);
+    const ownershipKey = Buffer.from(process.env.KYC_OWNERSHIP_KEY_BASE64, 'base64');
+    const identifierMac = createHmac('sha256', ownershipKey)
+      .update('kyc-identifier-v1\0')
+      .update('BVN')
+      .update('\0')
+      .update(String(bvn))
+      .digest('hex');
+    const now = new Date();
+    const granted = new Date(now.getTime() - 2_000);
+    const expires = new Date(now.getTime() + 3_600_000);
+    const consentId = randomUUID();
+    const attemptId = randomUUID();
+    const actor = randomUUID();
+    await dataSource.query(
+      `INSERT INTO kyc_consents
+         (id, customer_id, kind, notice_version, actor_id, granted_at, expires_at, withdrawn_at,
+          session_id, request_id, provider, route_version, identity_revision)
+       VALUES ($1, $2, 'BVN', 'v1.0-ng', $3, $4, $5, NULL, NULL, $6, 'PREMBLY', 1, $7)`,
+      [consentId, customerId, actor, granted, expires, randomUUID(), revision],
+    );
+    await dataSource.query(
+      `INSERT INTO kyc_verification_attempts
+         (id, customer_id, consent_id, request_id, kind, provider, policy_version,
+          request_mac, identity_mac, mac_key_version, outcome, completed_at, expires_at,
+          identity_revision, provider_route_version, created_at)
+       VALUES ($1, $2, $3, $4, 'BVN', 'PREMBLY', 'v1', $5, $6, $7, 'MATCH', $8, $9, $10, 1, $8)`,
+      [
+        attemptId,
+        customerId,
+        consentId,
+        randomUUID(),
+        randomBytes(32).toString('hex'),
+        identityMac,
+        kycEvidence.keyVersion,
+        now,
+        expires,
+        revision,
+      ],
+    );
+    await dataSource.query(
+      `INSERT INTO kyc_identity_claims
+         (id, kind, identifier_mac, customer_id, attempt_id, status, created_at)
+       VALUES ($1, 'BVN', $2, $3, $4, 'VERIFIED', $5)`,
+      [randomUUID(), identifierMac, customerId, attemptId, now],
+    );
+    await dataSource.query(
+      `INSERT INTO kyc_private_audit
+         (id, customer_id, resource_id, action, actor_id, outcome, occurred_at)
+       VALUES ($1, $2, $3, 'CONSENT_GRANTED', $4, 'WORKFORCE_MFA', $5)`,
+      [randomUUID(), customerId, consentId, actor, now],
+    );
+    return { revision };
+  };
+  const registerClaimable = async ({
+    phone,
+    bvn,
+    firstName = 'Amina',
+    lastName = 'Bello',
+    dateOfBirth = '1994-06-15',
+    activate = true,
+  }) => {
+    await ensureStaffEnvironment();
+    const ops = await staffToken('OPERATIONS', 'ops');
+    const comp = await staffToken('COMPLIANCE', 'comp');
+    const customer = await apiCall('POST', '/customers', ops.token, { type: 'INDIVIDUAL' });
+    const id = customer.id;
+    await apiCall('POST', `/customers/${id}/registration-profile`, ops.token, {
+      firstName,
+      lastName,
+      dateOfBirth,
+      nationality: 'NG',
+    });
+    const contact = await apiCall('POST', `/customers/${id}/contact-method`, ops.token, {
+      type: 'PHONE',
+      value: phone,
+      isPrimary: true,
+    });
+    await apiCall('POST', '/customers/registration/otp', ops.token, { phone });
+    const code = lastOtpFor(phone);
+    const otpVerified = await apiCall('POST', '/customers/registration/otp/verify', ops.token, {
+      phone,
+      code,
+    });
+    await apiCall('PATCH', `/customers/${id}/contact-methods/${contact.id}`, ops.token, {
+      verificationToken: otpVerified.verificationToken,
+    });
+    await apiCall('POST', `/customers/${id}/address`, ops.token, {
+      type: 'RESIDENTIAL',
+      lineOne: '14 Zoo Road',
+      city: 'Kano',
+      state: 'Kano',
+      country: 'NG',
+      postalCode: '700213',
+      isPrimary: true,
+    });
+    await apiCall('POST', `/customers/${id}/identity-document`, comp.token, {
+      type: 'BVN',
+      documentNumber: bvn,
+      issuingCountry: 'NG',
+    });
+    await seedClaimEvidence(id, bvn);
+    await apiCall('POST', `/customers/${id}/kyc-assessment`, comp.token, {
+      level: 'LEVEL_1',
+      status: 'APPROVED',
+      assessedBy: comp.principalId,
+      reason: 'Verified BVN matches Tier 1 requirements',
+    });
+    // The N07 capture claims while DRAFT (v8 p34 shows the saved-progress checklist only when
+    // the account is not yet ACTIVE); staff journeys that continue to sign-in activate first.
+    if (activate) {
+      await apiCall('PATCH', `/customers/${id}`, ops.token, { status: 'ACTIVE' });
+    }
+    return { customerId: id, phone, bvn, opsToken: ops.token };
+  };
   const sidecar = require('node:http').createServer((req, res) => {
     if (
       req.method !== 'POST' ||
-      (req.url !== '/fund' && req.url !== '/provision' && req.url !== '/rotate')
+      (req.url !== '/fund' &&
+        req.url !== '/provision' &&
+        req.url !== '/rotate' &&
+        req.url !== '/staff-token' &&
+        req.url !== '/register-claimable')
     ) {
       res.writeHead(404).end();
       return;
@@ -490,7 +809,11 @@ async function main() {
             ? await fundWallet(String(payload.walletId), String(payload.amountMinor))
             : req.url === '/rotate'
               ? await rotateCredential(payload)
-              : await provision(payload);
+              : req.url === '/staff-token'
+                ? await staffToken(String(payload.role || 'OPERATIONS'), String(payload.label || 'cap'))
+                : req.url === '/register-claimable'
+                  ? await registerClaimable(payload)
+                  : await provision(payload);
         res
           .writeHead(200, { 'content-type': 'application/json' })
           .end(JSON.stringify(result ?? { ok: true }));

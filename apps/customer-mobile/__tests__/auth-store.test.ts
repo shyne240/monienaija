@@ -1,29 +1,53 @@
-import { useAuthStore } from '../src/store/auth-store';
-import { ApiClient, ApiError } from '../src/services/api-client';
+import { useAuthStore, isSessionOperationActive } from '../src/store/auth-store';
+import { ApiClient, ApiError, onCustomerSessionExpired } from '../src/services/api-client';
 import { SecureStorage } from '../src/services/secure-storage';
 
-jest.mock('../src/services/api-client', () => ({
-  ApiClient: {
-    post: jest.fn(),
-    get: jest.fn(),
-    delete: jest.fn(),
-  },
-  ApiError: class extends Error {
-    status: number;
-    constructor(message: string, status: number) {
-      super(message);
-      this.status = status;
-    }
-  },
-}));
+jest.mock('../src/services/api-client', () => {
+  // ARENA 20 — N39: the store registers its session-expiry listener against this at import.
+  // The holder lives outside the jest.fn so `clearAllMocks` between tests cannot lose it.
+  const holder: { listener: (() => void) | null } = { listener: null };
+  return {
+    ApiClient: {
+      post: jest.fn(),
+      get: jest.fn(),
+      delete: jest.fn(),
+    },
+    ApiError: class extends Error {
+      status: number;
+      constructor(message: string, status: number) {
+        super(message);
+        this.status = status;
+      }
+    },
+    onCustomerSessionExpired: Object.assign(
+      jest.fn((listener: () => void) => {
+        holder.listener = listener;
+        return () => {
+          holder.listener = null;
+        };
+      }),
+      { holder },
+    ),
+  };
+});
 
-jest.mock('../src/services/secure-storage', () => ({
-  SecureStorage: {
-    get: jest.fn(),
-    set: jest.fn(),
-    remove: jest.fn(),
-  },
-}));
+jest.mock('../src/services/secure-storage', () => {
+  const get = jest.fn();
+  const set = jest.fn();
+  const remove = jest.fn();
+  return {
+    SecureStorage: {
+      get,
+      set,
+      remove,
+      // ARENA 20: session keys moved to the durable API (web localStorage); the same
+      // mock instances back both names so assertions cover either call path.
+      getDurable: get,
+      setDurable: set,
+      removeDurable: remove,
+    },
+  };
+});
 
 /**
  * V1-CUSTOMER-02 — rewritten against the REAL backend session contract:
@@ -45,8 +69,41 @@ describe('Auth Store (Zustand) tests', () => {
       session: null,
       customerId: null,
       error: null,
+      sessionEnded: false,
       rotationRequired: false,
     });
+  });
+
+  // ARENA 20 — N39 (v8 p64): a rejected session must surface the honest "session ended" flag
+  // the sign-in screen renders; the flag clears only through a new sign-in or clearError.
+  test('session expiry sets sessionEnded and never restores the rejected session', () => {
+    useAuthStore.setState({
+      isAuthenticated: true,
+      session: {
+        accessToken: 'rejected-token',
+        sessionId: 'session-1',
+        expiresAt: new Date(Date.now() + 60000).toISOString(),
+        customerId: 'customer-1',
+        audience: 'customer-api',
+      },
+      customerId: 'customer-1',
+      sessionEnded: false,
+    });
+    const holder = (
+      onCustomerSessionExpired as unknown as { holder: { listener: (() => void) | null } }
+    ).holder;
+    expect(typeof holder.listener).toBe('function');
+    holder.listener!();
+
+    const state = useAuthStore.getState();
+    expect(state.isAuthenticated).toBe(false);
+    expect(state.session).toBeNull();
+    expect(state.customerId).toBeNull();
+    expect(state.sessionEnded).toBe(true);
+    expect(state.error).toBe('Your session has expired. Please log in again.');
+
+    useAuthStore.getState().clearError();
+    expect(useAuthStore.getState().sessionEnded).toBe(false);
   });
 
   test('should have initial state correctly configured', () => {
@@ -320,6 +377,143 @@ describe('Auth Store real-authentication guarantees', () => {
 
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(useAuthStore.getState().session).toBeNull();
+    expect(SecureStorage.remove).toHaveBeenCalledWith('auth_session_token');
+    expect(SecureStorage.remove).toHaveBeenCalledWith('auth_customer_id');
+    expect(SecureStorage.remove).toHaveBeenCalledWith('auth_session_data');
+  });
+});
+
+/**
+ * ARENA 20 — startup latch + restoration-failure regressions.
+ *
+ * The startup GIF's `restoreSession()` call is guarded by `isSessionOperationActive()`
+ * so it can never own the same transition as login/logout/rotate/restore. These tests pin
+ * the latch itself (it previously leaked `true` after a *failed* login, which skipped the
+ * post-login screen forever) and the fail-safe restore paths, independent of any browser run.
+ */
+describe('session-operation latch (ARENA 20)', () => {
+  test('latch is held while login is in flight and released after success', async () => {
+    expect(isSessionOperationActive()).toBe(false);
+
+    let settleLogin!: (value: unknown) => void;
+    (ApiClient.post as jest.Mock).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          settleLogin = resolve;
+        }),
+    );
+
+    const loginPromise = useAuthStore.getState().login('08033333333', '112233');
+    expect(useAuthStore.getState().isLoading).toBe(true);
+    expect(isSessionOperationActive()).toBe(true);
+
+    settleLogin({
+      accessToken: 'tok-latch',
+      tokenType: 'Bearer',
+      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+      customerId: 'cust-latch',
+      sessionId: 'sess-latch',
+    });
+    await loginPromise;
+
+    expect(isSessionOperationActive()).toBe(false);
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  });
+
+  test('latch is released after a FAILED login (login failure cannot skip startup restore)', async () => {
+    (ApiClient.post as jest.Mock).mockRejectedValue(new ApiError('invalid credentials', 401));
+
+    const loginPromise = useAuthStore.getState().login('08033333333', 'wrong');
+    expect(isSessionOperationActive()).toBe(true);
+
+    await expect(loginPromise).rejects.toBeInstanceOf(ApiError);
+    expect(isSessionOperationActive()).toBe(false);
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    expect(useAuthStore.getState().isLoading).toBe(false);
+  });
+
+  test('latch is held while logout is in flight and released afterwards', async () => {
+    // logout only revokes server-side when a session is present; seed one so the
+    // request path (and the pending promise the latch must outlive) is exercised.
+    useAuthStore.setState({
+      session: {
+        accessToken: 'tok-logout',
+        customerId: 'cust-logout',
+        sessionId: 'sess-logout',
+        expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+        audience: 'customer-api',
+      },
+      customerId: 'cust-logout',
+      isAuthenticated: true,
+    });
+
+    let settleLogout!: (value: unknown) => void;
+    (ApiClient.post as jest.Mock).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          settleLogout = resolve;
+        }),
+    );
+
+    const logoutPromise = useAuthStore.getState().logout();
+    expect(isSessionOperationActive()).toBe(true);
+
+    settleLogout({ ok: true });
+    await logoutPromise;
+
+    expect(isSessionOperationActive()).toBe(false);
+    expect(SecureStorage.remove).toHaveBeenCalledWith('auth_session_token');
+    expect(SecureStorage.remove).toHaveBeenCalledWith('auth_session_data');
+  });
+});
+
+describe('restoreSession failure regressions (ARENA 20)', () => {
+  test('corrupt stored session JSON fails safe: unauthenticated and not stuck loading', async () => {
+    (SecureStorage.get as jest.Mock).mockImplementation((key) => {
+      if (key === 'auth_session_token') return Promise.resolve('tok-corrupt');
+      if (key === 'auth_customer_id') return Promise.resolve('cust-corrupt');
+      if (key === 'auth_session_data') return Promise.resolve('{not-valid-json');
+      return Promise.resolve(null);
+    });
+
+    await expect(useAuthStore.getState().restoreSession()).resolves.toBeUndefined();
+
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    expect(useAuthStore.getState().session).toBeNull();
+    expect(useAuthStore.getState().isLoading).toBe(false);
+  });
+
+  test('storage read failure fails safe: unauthenticated and not stuck loading', async () => {
+    (SecureStorage.get as jest.Mock).mockRejectedValue(new Error('storage unavailable'));
+
+    await expect(useAuthStore.getState().restoreSession()).resolves.toBeUndefined();
+
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    expect(useAuthStore.getState().session).toBeNull();
+    expect(useAuthStore.getState().isLoading).toBe(false);
+  });
+
+  test('expired stored session is purged, not restored, and not stuck loading', async () => {
+    const expiredSession = {
+      accessToken: 'tok-expired',
+      sessionId: 'sess-expired',
+      expiresAt: new Date(Date.now() - 1_000).toISOString(),
+      customerId: 'cust-expired',
+      audience: 'customer-api',
+    };
+
+    (SecureStorage.get as jest.Mock).mockImplementation((key) => {
+      if (key === 'auth_session_token') return Promise.resolve('tok-expired');
+      if (key === 'auth_customer_id') return Promise.resolve('cust-expired');
+      if (key === 'auth_session_data') return Promise.resolve(JSON.stringify(expiredSession));
+      return Promise.resolve(null);
+    });
+
+    await useAuthStore.getState().restoreSession();
+
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    expect(useAuthStore.getState().session).toBeNull();
+    expect(useAuthStore.getState().isLoading).toBe(false);
     expect(SecureStorage.remove).toHaveBeenCalledWith('auth_session_token');
     expect(SecureStorage.remove).toHaveBeenCalledWith('auth_customer_id');
     expect(SecureStorage.remove).toHaveBeenCalledWith('auth_session_data');

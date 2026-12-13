@@ -126,7 +126,8 @@ export const TransferStatusScreen: React.FC<Props> = ({ route, navigation }) => 
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.eyebrow}>Transfer status</Text>
+        {/* ARENA 20 — O11 (v8 p15): the approved artwork header for this screen. */}
+        <Text style={styles.eyebrow}>Track transfer</Text>
         <Text style={styles.title}>
           {state === 'SUCCESSFUL'
             ? 'Transfer completed'

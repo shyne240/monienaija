@@ -2,30 +2,30 @@
   "result": "PASS",
   "task": "Arena 3 / B11 — Wallet to Bank investigation workflow",
   "testedSha": "0f7cce698faa285cdf6890194e9e5ea15f31e6a5",
-  "executedAt": "2026-12-05T20:10:28.852Z",
+  "executedAt": "2026-12-13T08:41:59.636Z",
   "workingTree": {
-    "commit": "e032770f46b3e1bdc56422b34ef281a8914e16a0",
-    "clean": true
+    "commit": "8322d2a4ad410d1dce20f103bdd7ef3d9d149bf6",
+    "clean": false
   },
   "browser": false,
   "realWorkforceSignIn": false,
   "liveProviderExecution": "disabled — BANKING_ENABLED=false and no provider transport injected",
   "fixtureSetup": {
     "note": "Runs before any browser opens; reported separately from operator actions.",
-    "agent": "60b2f0e7-bd1a-4953-95d2-e62d82907150",
-    "operatorInstitution": "df699935-3d39-49bf-8ee8-00697206fc92",
-    "foreignInstitution": "0199c3c4-89f9-4626-b90d-7998920180bd",
-    "commitment": "c1befd02-3615-4a74-8363-7f25918dfa39",
-    "reference": "c1befd02-3615-4a74-8363-7f25918dfa39",
+    "agent": "ec047e46-e3b0-4e29-849b-832521c11581",
+    "operatorInstitution": "2cae23c8-49db-4c34-9dca-9e73280e456d",
+    "foreignInstitution": "8bd4859f-73bc-45c7-b86f-dfc525c99d27",
+    "commitment": "19509bdb-c995-404e-bfdd-45ce717fd2ab",
+    "reference": "19509bdb-c995-404e-bfdd-45ce717fd2ab",
     "state": "RESERVED",
     "withdrawalStatus": "PENDING",
-    "foreignCommitment": "e2e93376-d29b-430f-82e5-698260c6020c"
+    "foreignCommitment": "7fd4781e-0a23-4d76-84ef-7997d0645b94"
   },
   "pendingState": {
     "commitmentState": "RESERVED",
     "withdrawalStatus": "PENDING",
     "withdrawalJournal": null,
-    "reservationJournal": "1e07a511-594e-4b4a-aee3-3172c1ca8ad5",
+    "reservationJournal": "77b0f4f6-d5c6-4b73-b011-668e644bd065",
     "resolutionJournal": null,
     "dispatchIntentRows": 0,
     "commissionSnapshots": 0,
@@ -38,7 +38,7 @@
     "currency": "NGN",
     "feeMinor": null,
     "journals": [
-      "1e07a511-594e-4b4a-aee3-3172c1ca8ad5",
+      "77b0f4f6-d5c6-4b73-b011-668e644bd065",
       null
     ],
     "providerState": null,
@@ -47,7 +47,7 @@
   },
   "amountSubstantiation": {
     "reservedWithoutFeeBinding": {
-      "commitment": "c1befd02-3615-4a74-8363-7f25918dfa39",
+      "commitment": "19509bdb-c995-404e-bfdd-45ce717fd2ab",
       "feeMinor": null,
       "totalDebitMinor": null,
       "label": "Transfer amount",
@@ -55,7 +55,7 @@
       "note": "No fee, tax or debit is recorded for this transfer, so the amount the customer was debited is not established. This is the transfer amount only."
     },
     "reservedWithPricedBinding": {
-      "commitment": "92cc2e0a-7512-43c4-8465-fb8a96314bf2",
+      "commitment": "d8f9a722-9dfd-4f47-84f1-ebd59e7ad5a1",
       "beneficiaryAmountMinor": "250000",
       "serviceFeeMinor": "5000",
       "taxMinor": "375",
@@ -67,16 +67,16 @@
     "rule": "The headline is \"Total debited\" only when History publishes the binding's customer_debit_minor. Otherwise it is \"Transfer amount\", with a line stating that the debit is not established. An absent fee renders as \"Not recorded\"; a recorded zero renders as \"0\"; neither is treated as a debit."
   },
   "returnLink": {
-    "journal": "1e07a511-594e-4b4a-aee3-3172c1ca8ad5",
+    "journal": "77b0f4f6-d5c6-4b73-b011-668e644bd065",
     "source": {
       "type": "WALLET_TO_BANK",
-      "id": "c1befd02-3615-4a74-8363-7f25918dfa39",
-      "reference": "c1befd02-3615-4a74-8363-7f25918dfa39",
+      "id": "19509bdb-c995-404e-bfdd-45ce717fd2ab",
+      "reference": "19509bdb-c995-404e-bfdd-45ce717fd2ab",
       "status": "RESERVED",
       "linkedBy": "JOURNAL_ID",
       "navigable": true
     },
-    "historyHash": "#transaction-history/WALLET_TO_BANK/c1befd02-3615-4a74-8363-7f25918dfa39",
+    "historyHash": "#transaction-history/WALLET_TO_BANK/19509bdb-c995-404e-bfdd-45ce717fd2ab",
     "note": "Both the reservation journal and the resolution journal resolve the same commitment; the resolution journal only exists once settlement writes it."
   },
   "defect": {
@@ -98,8 +98,8 @@
     "detailAfterWithdrawal": 404,
     "nonexistent": 404,
     "bodiesIdentical": true,
-    "foreignInstitution": "0199c3c4-89f9-4626-b90d-7998920180bd",
-    "foreignCommitment": "e2e93376-d29b-430f-82e5-698260c6020c",
+    "foreignInstitution": "8bd4859f-73bc-45c7-b86f-dfc525c99d27",
+    "foreignCommitment": "7fd4781e-0a23-4d76-84ef-7997d0645b94",
     "note": "Wallet to Bank rows carry the reservation journal institution, which is null for every customer and agent wallet in this tree; the foreign case is therefore asserted at the History scope predicate rather than produced from an attributed wallet."
   },
   "browserChecks": [

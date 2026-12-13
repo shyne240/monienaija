@@ -43,7 +43,7 @@ const { PHONE, PASSCODE } = {
   }
   await page.getByPlaceholder('e.g. 08012345678').waitFor({ timeout: 30000 });
   await page.getByPlaceholder('e.g. 08012345678').fill(PHONE);
-  await page.getByPlaceholder('••••••••').fill(PASSCODE);
+  await page.getByPlaceholder('••••••').fill(PASSCODE);
   await page.getByTestId('login-submit').click();
   await page.getByLabel('Open settings').waitFor({ timeout: 45000 });
   console.log('HOME OK');

@@ -1,0 +1,96 @@
+{
+  "round": "arena20-round3",
+  "capturedAt": "2026-12-12T23:49:41.787Z",
+  "head": "8322d2a4ad410d1dce20f103bdd7ef3d9d149bf6",
+  "expo": "http://127.0.0.1:8081",
+  "elapsedSeconds": 22,
+  "o11Note": "O11 'Track transfer' not captured: no customer entry to BankWithdrawal/TransferStatus (approved launch-scope correction 19505b27; bank execution disabled pending the bank identity/saving proposal). Screen verified by unit tests + design-frame diff only; integrated journey acceptance remains open.",
+  "notes": [],
+  "failures": [],
+  "files": [
+    {
+      "file": "01-n40-connection-unavailable.png",
+      "page": "n40-connection-unavailable",
+      "board": "N40 v8 p65 Connection unavailable (login transport failure)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "02-n39-session-ended.png",
+      "page": "n39-session-ended",
+      "board": "N39 v8 p64 Session ended — sign in again banner",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "03-n39-session-ended-cont1.png",
+      "page": "n39-session-ended-cont1",
+      "board": "N39 v8 p64 Session ended — sign in again banner (continued — scrolled to end)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "04-o24-saved-beneficiaries-list.png",
+      "page": "o24-saved-beneficiaries-list",
+      "board": "O24 v8 p13 Saved beneficiaries (list)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "05-o24-saved-beneficiaries-manage.png",
+      "page": "o24-saved-beneficiaries-manage",
+      "board": "O24 v8 p13 Saved beneficiaries (Manage mode)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "06-n26-verification-unavailable.png",
+      "page": "n26-verification-unavailable",
+      "board": "N26 v8 p51 Verification status unavailable",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "07-n18-quote-expired.png",
+      "page": "n18-quote-expired",
+      "board": "N18 v8 p43 Quote expired — refresh state (fixture quote payload)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "08-n18-quote-expired-cont1.png",
+      "page": "n18-quote-expired-cont1",
+      "board": "N18 v8 p43 Quote expired — refresh state (fixture quote payload) (continued — scrolled to end)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "09-n35-recovery-expired.png",
+      "page": "n35-recovery-expired",
+      "board": "N35 v8 p60 Recovery code expired (aged challenge + elapsed lifetime)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "10-n07-claim-entry.png",
+      "page": "n07-claim-entry",
+      "board": "N07 claim step — existing account found (identifier not entered)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "11-n07-claim-credentials.png",
+      "page": "n07-claim-credentials",
+      "board": "N07 claim credentials step (no secrets entered)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "12-n07-progress-saved.png",
+      "page": "n07-progress-saved",
+      "board": "N07 v8 p34 Onboarding saved, access pending",
+      "status": "ok",
+      "detail": ""
+    }
+  ]
+}

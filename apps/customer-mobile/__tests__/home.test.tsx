@@ -249,15 +249,19 @@ describe('HomeScreen banking dashboard', () => {
     expect(queryByText(/unmet|failed requirement/i)).toBeNull();
   });
 
-  test('reports a load failure and offers retry rather than showing a balance', async () => {
+  test('reports a wallet load failure with the approved design state and offers refresh, not a balance', async () => {
     (ApiClient.get as jest.Mock).mockRejectedValue(new Error('Network request failed'));
 
     const { getByText, queryByText } = render(<HomeScreen />);
 
-    await waitFor(() => expect(getByText('Network request failed')).toBeTruthy());
+    await waitFor(() => expect(getByText('Your wallet couldn’t load')).toBeTruthy());
 
+    expect(getByText('We can’t show your balance right now.')).toBeTruthy();
+    expect(getByText('Check before you transact')).toBeTruthy();
+    expect(getByText('Refresh your wallet before starting a payment.')).toBeTruthy();
+    expect(getByText('Refresh wallet')).toBeTruthy();
+    expect(getByText('Get help')).toBeTruthy();
     expect(queryByText('Available balance')).toBeNull();
-    expect(getByText('Retry')).toBeTruthy();
   });
 });
 
@@ -379,5 +383,22 @@ describe('HomeScreen customer-owned wallet activation', () => {
     fireEvent.press(getByText('Set up my wallet'));
 
     await waitFor(() => expect(getByText(/activation by MonieNaija is required/i)).toBeTruthy());
+  });
+
+  test('ARENA 20: separate transfer shortcuts open their own routes and the footer tabs render', async () => {
+    routeGet({ dashboard: dashboardFixture(), kyc: kycFixture() });
+    const screen = render(<HomeScreen />);
+    await waitFor(() => expect(screen.getByText('To MonieNaija')).toBeTruthy());
+    expect(screen.getByText('To Banks')).toBeTruthy();
+    expect(screen.getByText('Add money')).toBeTruthy();
+    fireEvent.press(screen.getByText('To MonieNaija'));
+    expect(mockNavigate).toHaveBeenCalledWith('SendMoney');
+    fireEvent.press(screen.getByText('To Banks'));
+    expect(mockNavigate).toHaveBeenCalledWith('BankTransfer');
+    // Approved footer: Home / Transfer / History / Profile (History also exists as a tile).
+    expect(screen.getByText('Home')).toBeTruthy();
+    expect(screen.getAllByText('Transfer').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('History').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Profile')).toBeTruthy();
   });
 });

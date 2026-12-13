@@ -1,0 +1,137 @@
+{
+  "results": [
+    {
+      "file": null,
+      "name": "login",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": null,
+      "name": "home: separate shortcuts + Add money",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": "01-home-shortcuts-footer.png",
+      "name": "shot:home-shortcuts-footer",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": null,
+      "name": "footer Transfer opens the chooser (two routes, no toggle)",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": "02-transfer-chooser.png",
+      "name": "shot:transfer-chooser",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": "03-internal-match-auto.png",
+      "name": "shot:internal-match-auto",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": null,
+      "name": "To MonieNaija: automatic match, no Verify button, explicit selection",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": "04-internal-match-selected.png",
+      "name": "shot:internal-match-selected",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": null,
+      "name": "incomplete input issues no lookup request",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": null,
+      "name": "definitive no-match appears automatically",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": "05-internal-no-match.png",
+      "name": "shot:internal-no-match",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": null,
+      "name": "To Banks: honest empty directory in the disposable env",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": "06-bank-directory-empty-live.png",
+      "name": "shot:bank-directory-empty-live",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": null,
+      "name": "To Banks: directory select + outage state (labeled directory fixture)",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": "07-bank-outage-live.png",
+      "name": "shot:bank-outage-live",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": null,
+      "name": "bank no-match state (route fixture)",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": "08-bank-notfound-route-fixture.png",
+      "name": "shot:bank-notfound-route-fixture",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": "09-bank-verified-route-fixture.png",
+      "name": "shot:bank-verified-route-fixture",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": null,
+      "name": "verified → amount → fixture review with execution disabled",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": "10-bank-fixture-review.png",
+      "name": "shot:bank-fixture-review",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": null,
+      "name": "footer History and Profile navigate",
+      "status": "ok",
+      "detail": null
+    },
+    {
+      "file": "11-footer-cycle-home.png",
+      "name": "shot:footer-cycle-home",
+      "status": "ok",
+      "detail": null
+    }
+  ],
+  "failures": []
+}

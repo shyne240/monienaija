@@ -1,5 +1,8 @@
 import { NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { QueryFailedError } from 'typeorm';
+import { PaymentQuoteStatus } from '../src/quote/quote.enums';
+import type { LockedTransferQuote } from '../src/transfer/transfer-quote.service';
 import type {
   DataSource,
   DeepPartial,
@@ -470,6 +473,105 @@ describe('TransferService', () => {
     ).rejects.toMatchObject({ status: 409 });
     expect(fixture.transfers.records.size).toBe(1);
     expect(fixture.ledger.calls).toHaveLength(1);
+  });
+
+  // ARENA 17 reconciliation (from 089f2af4): authoritative same-key confirmation outcome.
+  it('resolves the authoritative result for the owner-scoped original confirmation key', async () => {
+    const fixture = makeFixture();
+    const quote: LockedTransferQuote = {
+      quoteId: '00000000-0000-4000-8000-000000000003',
+      sourceWalletId: SOURCE_WALLET_ID,
+      destinationWalletId: DESTINATION_WALLET_ID,
+      recipientType: 'CUSTOMER',
+      recipientId: '00000000-0000-4000-8000-000000000101',
+      amountMinor: '50000',
+      currency: 'NGN',
+      feeMinor: '0',
+      vatMinor: '0',
+      totalDebitMinor: '50000',
+      expiresAt: new Date('2099-01-01T00:00:00.000Z'),
+      status: PaymentQuoteStatus.ACTIVE,
+      principalType: 'CUSTOMER',
+      principalId: '00000000-0000-4000-8000-000000000100',
+      sessionId: '00000000-0000-4000-8000-000000000102',
+      sourceLedgerId: SOURCE_LEDGER_ACCOUNT_ID,
+      destinationLedgerId: DESTINATION_LEDGER_ACCOUNT_ID,
+      institutionId: null,
+      pricingHash: 'pricing-hash',
+      transferId: null,
+    };
+    const key = 'confirm:quote-3';
+    const scopedKey = `self-transfer:${createHash('sha256')
+      .update(`CUSTOMER:${quote.principalId}:${key}`)
+      .digest('hex')}`;
+    const requestHash = createHash('sha256')
+      .update(
+        JSON.stringify({
+          amountMinor: quote.amountMinor,
+          currency: quote.currency,
+          destinationWalletId: quote.destinationWalletId,
+          narration: null,
+          quoteId: quote.quoteId,
+          reference: null,
+          sourceWalletId: quote.sourceWalletId,
+        }),
+      )
+      .digest('hex');
+
+    expect(await fixture.service.getConfirmationOutcomeForQuote(quote, key)).toEqual({
+      state: 'NOT_FOUND',
+    });
+
+    fixture.transfers.records.set(
+      '00000000-0000-4000-8000-000000000103',
+      Object.assign(new Transfer(), {
+        id: '00000000-0000-4000-8000-000000000103',
+        status: TransferStatus.FAILED,
+        idempotencyKey: scopedKey,
+        requestHash,
+        failureCode: 'INSUFFICIENT_FUNDS',
+        failureStatusCode: 422,
+      }),
+    );
+
+    expect(await fixture.service.getConfirmationOutcomeForQuote(quote, key)).toEqual({
+      state: 'FAILED',
+      failureCode: 'INSUFFICIENT_FUNDS',
+      failureStatusCode: 422,
+    });
+    expect(await fixture.service.getConfirmationOutcomeForQuote(quote, 'another-key')).toEqual({
+      state: 'NOT_FOUND',
+    });
+    expect(
+      await fixture.service.getConfirmationOutcomeForQuote({ ...quote, amountMinor: '50001' }, key),
+    ).toEqual({ state: 'KEY_CONFLICT' });
+
+    // Owner scoping: the same raw key under a different principal resolves to NOT_FOUND.
+    expect(
+      await fixture.service.getConfirmationOutcomeForQuote(
+        { ...quote, principalId: '00000000-0000-4000-8000-000000000104' },
+        key,
+      ),
+    ).toEqual({ state: 'NOT_FOUND' });
+
+    const transfer = fixture.transfers.records.get('00000000-0000-4000-8000-000000000103')!;
+    transfer.status = TransferStatus.COMPLETED;
+    transfer.paymentReference = 'MN-TRANSFER-3';
+    transfer.completedAt = new Date('2026-12-10T12:00:00.000Z');
+    expect(await fixture.service.getConfirmationOutcomeForQuote(quote, key)).toEqual({
+      state: 'COMPLETED',
+      receipt: {
+        id: transfer.id,
+        status: TransferStatus.COMPLETED,
+        paymentReference: 'MN-TRANSFER-3',
+        completedAt: transfer.completedAt,
+      },
+    });
+
+    transfer.status = TransferStatus.PENDING;
+    expect(await fixture.service.getConfirmationOutcomeForQuote(quote, key)).toEqual({
+      state: 'IN_PROGRESS',
+    });
   });
 
   it('recovers the committed result when the retry budget is exhausted by a competing request', async () => {

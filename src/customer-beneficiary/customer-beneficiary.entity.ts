@@ -14,12 +14,23 @@ import { CustomerBeneficiaryStatus, CustomerBeneficiaryType } from './customer-b
 
 @Entity({ name: 'customer_beneficiaries' })
 @Index('uq_customer_beneficiaries_reference', ['reference'], { unique: true })
+// ARENA 20 (BANK-IDENTITY-SAVING-PROPOSAL v2): destination identity is namespaced —
+// non-bank rows keep identifier-only uniqueness; BANK_ACCOUNT rows are unique on
+// (owner, identifier, canonical bank code). Mirrors migration 1785753601400.
 @Index(
-  'uq_customer_beneficiaries_customer_destination',
+  'uq_customer_beneficiaries_customer_destination_nonbank',
   ['customerId', 'normalizedDestinationIdentifier'],
   {
     unique: true,
-    where: 'deleted_at IS NULL',
+    where: "deleted_at IS NULL AND beneficiary_type <> 'BANK_ACCOUNT'",
+  },
+)
+@Index(
+  'uq_customer_beneficiaries_customer_bank_destination',
+  ['customerId', 'normalizedDestinationIdentifier', 'destinationInstitution'],
+  {
+    unique: true,
+    where: "deleted_at IS NULL AND beneficiary_type = 'BANK_ACCOUNT'",
   },
 )
 @Index('idx_customer_beneficiaries_customer_status', ['customerId', 'status'])
@@ -78,6 +89,10 @@ export class CustomerBeneficiary {
 
   @Column({ type: 'boolean', default: false })
   verified!: boolean;
+
+  /** Saving preference only — never eligibility/status (BANK-IDENTITY-SAVING-PROPOSAL v2, Part B). */
+  @Column({ name: 'saved_at', type: 'timestamptz', nullable: true })
+  savedAt!: Date | null;
 
   @VersionColumn({ type: 'integer', default: 1 })
   version!: number;

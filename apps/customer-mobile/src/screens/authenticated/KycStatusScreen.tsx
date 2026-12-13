@@ -1,11 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { Feather } from '@expo/vector-icons';
 import { theme } from '../../theme';
 import { Button } from '../../components/Button';
 import { LoadingState } from '../../components/LoadingState';
 import { StatusBadge } from '../../components/StatusBadge';
+import type { RootStackParamList } from '../../navigation/types';
 import { CustomerKycVerificationPanel } from '../../components/CustomerKycVerificationPanel';
 import {
   customerKycWorkflowApi,
@@ -56,6 +59,7 @@ function requirementGroups(projection: CustomerKycProjection | null): Requiremen
  * an identity-provider result is not treated as a tier change until the governed transition applies.
  */
 export const KycStatusScreen: React.FC = () => {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList, 'KycStatus'>>();
   const [kyc, setKyc] = useState<CustomerKycProjection | null>(null);
   const [workflow, setWorkflow] = useState<CustomerKycWorkflowStatus | null>(null);
   const [limits, setLimits] = useState<CustomerLimits | null>(null);
@@ -113,6 +117,31 @@ export const KycStatusScreen: React.FC = () => {
     return <LoadingState message="Loading your verification…" />;
   }
 
+  // ARENA 20 — N26 (v8 p51): when the status projection itself could not load, show the
+  // dedicated honest state instead of a dashboard of unknown values. Nothing about access
+  // changes; the only action is to re-read the authoritative status (or get help).
+  if (error && !kyc) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text style={styles.eyebrow}>Verification</Text>
+          <View style={styles.unavailableCard} accessibilityRole="alert">
+            <Text style={styles.unavailableTitle}>Your status couldn't load</Text>
+            <Text style={styles.cardBody}>Try again before submitting more information.</Text>
+            <Text style={styles.unavailableTitle}>We haven't changed your access</Text>
+            <Text style={styles.cardBody}>Your existing account eligibility still applies.</Text>
+            <Button label="Refresh status" loading={isRefreshing} onPress={onRefresh} />
+            <Button
+              label="Get help"
+              variant="outline"
+              onPress={() => navigation.navigate('Support')}
+            />
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
   const tierLabel = KYC_LEVEL_LABELS[kyc?.kycLevel ?? ''] ?? 'Tier unavailable';
   const statusLabelText = KYC_STATUS_LABELS[kyc?.kycStatus ?? ''] ?? kyc?.kycStatus ?? 'Unknown';
   const pathway = workflow?.verificationEnabled
@@ -157,13 +186,6 @@ export const KycStatusScreen: React.FC = () => {
             <Text style={styles.levelBody}>Your current wallet tier</Text>
           </View>
         </View>
-
-        {!!error && (
-          <View style={styles.errorBanner} accessibilityRole="alert">
-            <Text style={styles.errorText}>{error}</Text>
-            <Button label="Retry" variant="text" size="small" onPress={onRefresh} />
-          </View>
-        )}
 
         <View style={styles.card}>
           <View style={styles.cardHeader}>
@@ -404,13 +426,20 @@ const styles = StyleSheet.create({
     color: theme.colors.board.greenDeep,
     marginTop: 2,
   },
-  errorBanner: {
-    backgroundColor: theme.colors.feedback.errorLight,
-    borderRadius: 10,
-    padding: theme.spacing.md,
-    marginBottom: theme.spacing.md,
+  // ARENA 20 — N26 unavailable-status state (v8 p51).
+  unavailableCard: {
+    backgroundColor: theme.colors.surface.white,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: theme.colors.board.hairline,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.sm,
   },
-  errorText: { color: theme.colors.feedback.error, fontSize: theme.typography.sizes.sm },
+  unavailableTitle: {
+    fontSize: theme.typography.sizes.md,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.board.ink,
+  },
   card: {
     backgroundColor: theme.colors.surface.white,
     borderRadius: 16,

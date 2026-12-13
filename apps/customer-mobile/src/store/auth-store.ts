@@ -4,6 +4,19 @@ import { ApiClient, onCustomerSessionExpired } from '../services/api-client';
 import { SecureStorage } from '../services/secure-storage';
 
 export const ORDINARY_CUSTOMER_AUDIENCE = 'customer-api';
+
+/**
+ * ARENA 20 — the splash screen renders only while `isHydrating` (the initial
+ * `restoreSession`), never while a session operation (login, credential rotation, logout)
+ * owns the `isLoading` transition: remounting the navigator mid-operation raced
+ * `restoreSession` (React "maximum update depth" crash) and unmounted the sign-in screen
+ * before its own failure state (N40 connection-unavailable, N10 sign-in error) could
+ * render. `isLoading` remains the in-screen spinner flag; the operation settles the
+ * routing when it finishes. Cold start is unaffected: with no operation in flight the
+ * splash restores the session immediately, with no artificial delay.
+ */
+let sessionOperationActive = false;
+export const isSessionOperationActive = (): boolean => sessionOperationActive;
 export const ONBOARDING_TOKEN_STORAGE_KEY = 'synthetic_onboarding_token_v1';
 
 export interface UserSession {
@@ -17,9 +30,21 @@ export interface UserSession {
 interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
+  /**
+   * True only until the initial `restoreSession` settles. The navigator shows the splash
+   * exclusively on this flag so a login attempt's `isLoading` never unmounts the screen
+   * that must render the attempt's outcome (N40 / N10).
+   */
+  isHydrating: boolean;
   session: UserSession | null;
   customerId: string | null;
   error: string | null;
+  /**
+   * ARENA 20 — N39 (v8 p64): true only when the backend rejected the active session (401) and
+   * the session was ended. The sign-in screen shows the "Please sign in again" state from this
+   * flag; it never claims a payment outcome and never restores the rejected session.
+   */
+  sessionEnded: boolean;
   rotationRequired: boolean;
   /** Set only when the backend proved a workforce-issued temporary credential. */
   rotationCustomerId: string | null;
@@ -48,14 +73,23 @@ interface AuthState {
 export const useAuthStore = create<AuthState>((set) => ({
   isAuthenticated: false,
   isLoading: true,
+  isHydrating: true,
   session: null,
   customerId: null,
   error: null,
+  sessionEnded: false,
   rotationRequired: false,
   rotationCustomerId: null,
 
   login: async (identifier: string, password: string) => {
-    set({ isLoading: true, error: null, rotationRequired: false, rotationCustomerId: null });
+    sessionOperationActive = true;
+    set({
+      isLoading: true,
+      error: null,
+      rotationRequired: false,
+      rotationCustomerId: null,
+      sessionEnded: false,
+    });
     try {
       const trimmedIdentifier = identifier.trim();
 
@@ -93,10 +127,10 @@ export const useAuthStore = create<AuthState>((set) => ({
         audience: ORDINARY_CUSTOMER_AUDIENCE,
       };
 
-      await SecureStorage.set('auth_session_token', sessionData.accessToken);
-      await SecureStorage.set('auth_customer_id', sessionData.customerId);
-      await SecureStorage.set('auth_session_data', JSON.stringify(sessionData));
-      await SecureStorage.remove(ONBOARDING_TOKEN_STORAGE_KEY);
+      await SecureStorage.setDurable('auth_session_token', sessionData.accessToken);
+      await SecureStorage.setDurable('auth_customer_id', sessionData.customerId);
+      await SecureStorage.setDurable('auth_session_data', JSON.stringify(sessionData));
+      await SecureStorage.removeDurable(ONBOARDING_TOKEN_STORAGE_KEY);
 
       set({
         isAuthenticated: true,
@@ -114,6 +148,8 @@ export const useAuthStore = create<AuthState>((set) => ({
         customerId: null,
       });
       throw err;
+    } finally {
+      sessionOperationActive = false;
     }
   },
 
@@ -130,10 +166,10 @@ export const useAuthStore = create<AuthState>((set) => ({
       throw new Error('Invalid ordinary customer session handoff');
     }
 
-    await SecureStorage.set('auth_session_token', sessionData.accessToken);
-    await SecureStorage.set('auth_customer_id', sessionData.customerId);
-    await SecureStorage.set('auth_session_data', JSON.stringify(sessionData));
-    await SecureStorage.remove(ONBOARDING_TOKEN_STORAGE_KEY);
+    await SecureStorage.setDurable('auth_session_token', sessionData.accessToken);
+    await SecureStorage.setDurable('auth_customer_id', sessionData.customerId);
+    await SecureStorage.setDurable('auth_session_data', JSON.stringify(sessionData));
+    await SecureStorage.removeDurable(ONBOARDING_TOKEN_STORAGE_KEY);
 
     set({
       isAuthenticated: true,
@@ -155,6 +191,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     if (!customerId) {
       throw new Error('Start signing in again: no pending credential rotation was found.');
     }
+    sessionOperationActive = true;
     set({ isLoading: true, error: null });
     try {
       const response = await ApiClient.post<{
@@ -177,12 +214,15 @@ export const useAuthStore = create<AuthState>((set) => ({
       const message = err instanceof Error ? err.message : 'Credential rotation failed';
       set({ isLoading: false, rotationRequired: true, error: message });
       throw err;
+    } finally {
+      sessionOperationActive = false;
     }
   },
 
   clearRotation: () => set({ rotationRequired: false, rotationCustomerId: null, error: null }),
 
   logout: async () => {
+    sessionOperationActive = true;
     set({ isLoading: true });
     try {
       const session = useAuthStore.getState().session;
@@ -196,9 +236,9 @@ export const useAuthStore = create<AuthState>((set) => ({
         }
       }
     } finally {
-      await SecureStorage.remove('auth_session_token');
-      await SecureStorage.remove('auth_customer_id');
-      await SecureStorage.remove('auth_session_data');
+      await SecureStorage.removeDurable('auth_session_token');
+      await SecureStorage.removeDurable('auth_customer_id');
+      await SecureStorage.removeDurable('auth_session_data');
       // V1-MOBILE-REAL-WORLD-VALIDATION-01: logout deliberately does NOT clear this customer's
       // pending Wallet-to-Wallet transfer intent. A pending intent only ever exists because the
       // last attempt ended AMBIGUOUSLY (every definitive outcome — success or a 4xx rejection —
@@ -220,16 +260,18 @@ export const useAuthStore = create<AuthState>((set) => ({
         session: null,
         customerId: null,
         error: null,
+        sessionEnded: false,
       });
+      sessionOperationActive = false;
     }
   },
 
   restoreSession: async () => {
     set({ isLoading: true });
     try {
-      const token = await SecureStorage.get('auth_session_token');
-      const customerId = await SecureStorage.get('auth_customer_id');
-      const sessionDataStr = await SecureStorage.get('auth_session_data');
+      const token = await SecureStorage.getDurable('auth_session_token');
+      const customerId = await SecureStorage.getDurable('auth_customer_id');
+      const sessionDataStr = await SecureStorage.getDurable('auth_session_data');
 
       if (token && customerId && sessionDataStr) {
         const sessionData = JSON.parse(sessionDataStr) as UserSession;
@@ -250,19 +292,19 @@ export const useAuthStore = create<AuthState>((set) => ({
           });
         } else {
           // Token expired or invalid scope/state
-          await SecureStorage.remove('auth_session_token');
-          await SecureStorage.remove('auth_customer_id');
-          await SecureStorage.remove('auth_session_data');
+          await SecureStorage.removeDurable('auth_session_token');
+          await SecureStorage.removeDurable('auth_customer_id');
+          await SecureStorage.removeDurable('auth_session_data');
         }
       }
     } catch (err) {
       console.warn('Failed to restore session from storage:', err);
     } finally {
-      set({ isLoading: false });
+      set({ isLoading: false, isHydrating: false });
     }
   },
 
-  clearError: () => set({ error: null }),
+  clearError: () => set({ error: null, sessionEnded: false }),
 }));
 
 if (typeof onCustomerSessionExpired === 'function') {
@@ -273,6 +315,8 @@ if (typeof onCustomerSessionExpired === 'function') {
       session: null,
       customerId: null,
       error: 'Your session has expired. Please log in again.',
+      // N39: the sign-in screen surfaces this as the "Please sign in again" state.
+      sessionEnded: true,
     });
   });
 }

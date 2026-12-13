@@ -1,0 +1,382 @@
+{
+  "manifest": [
+    {
+      "file": "01-startup.png",
+      "page": "startup",
+      "board": "01 Welcome — duplicate of 02-welcome.png (byte-identical); the capture cadence landed both shots on Welcome after the sub-second startup loader. The loader itself is proven by 01a/01b and startup-recording.webm.",
+      "status": "ok",
+      "detail": "DUPLICATE: md5 identical to 02-welcome.png (7c4551dbf8e9d467fa5b9a122a14a840). Not a distinct startup frame."
+    },
+    {
+      "file": "02-welcome.png",
+      "page": "welcome",
+      "board": "01 Welcome",
+      "status": "ok",
+      "detail": "Byte-identical to 01-startup.png; see 01-startup.png note."
+    },
+    {
+      "file": "01a-startup-loader.png",
+      "page": "startup-loader",
+      "board": "06 Startup (approved animated loader) — cold launch frame extracted from startup-recording.webm",
+      "status": "ok",
+      "detail": "Genuine loader frame: approved brand artwork + 'Loading MonieNaija...' on cold start; no artificial delay."
+    },
+    {
+      "file": "01b-startup-loader-restore.png",
+      "page": "startup-loader-restore",
+      "board": "06 Startup (approved animated loader) — session-restore frame extracted from startup-recording.webm",
+      "status": "ok",
+      "detail": "Genuine loader frame during reload session restore ('Loading your MonieNaija account…')."
+    },
+    {
+      "file": "03-sign-in.png",
+      "page": "sign-in",
+      "board": "01 Sign in",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "04-sign-in-cont1.png",
+      "page": "sign-in-cont1",
+      "board": "01 Sign in (continued — scrolled to end)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "05-login-validation-error.png",
+      "page": "login-validation-error",
+      "board": "01 Sign in (validation error)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "06-login-validation-error-cont1.png",
+      "page": "login-validation-error-cont1",
+      "board": "01 Sign in (validation error) (continued — scrolled to end)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "07-registration-phone.png",
+      "page": "registration-phone",
+      "board": "01 Registration (phone)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "08-registration-verify-phone.png",
+      "page": "registration-verify-phone",
+      "board": "01 Registration (code entry — code not entered)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "09-registration-details.png",
+      "page": "registration-details",
+      "board": "01 Registration (details)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "10-registration-synthetic.png",
+      "page": "registration-synthetic",
+      "board": "01 Registration (synthetic identity)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "11-registration-credentials.png",
+      "page": "registration-credentials",
+      "board": "01 Registration (credentials)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "12-onboarding-only.png",
+      "page": "onboarding-only",
+      "board": "01 Onboarding-only state (synthetic customer)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "13-onboarding-kyc-error.png",
+      "page": "onboarding-kyc-error",
+      "board": "01b Onboarding-only KYC status failure (retry state)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "14-transfer-initial.png",
+      "page": "transfer-initial",
+      "board": "03 Transfer (10-digit field + recipients)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "15-transfer-match.png",
+      "page": "transfer-match",
+      "board": "03 Transfer (verified match: icon, name, masked number)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "16-transfer-no-match.png",
+      "page": "transfer-no-match",
+      "board": "03 Transfer (confirmed no-match)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "17-transfer-beneficiary-search.png",
+      "page": "transfer-beneficiary-search",
+      "board": "03 Transfer (beneficiary search)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "18-transfer-review.png",
+      "page": "transfer-review",
+      "board": "03 Transfer (fee review)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "19-transfer-unfunded-rejection.png",
+      "page": "transfer-unfunded-rejection",
+      "board": "03 Transfer (unfunded — definitive rejection)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "20-transfer-receipt.png",
+      "page": "transfer-receipt",
+      "board": "02 Receipt (after completed transfer)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "21-history.png",
+      "page": "history",
+      "board": "02 Transaction history",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "22-history-no-match.png",
+      "page": "history-no-match",
+      "board": "02 History (no results)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "23-transaction-detail.png",
+      "page": "transaction-detail",
+      "board": "02 Transaction details",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "24-receipt.png",
+      "page": "receipt",
+      "board": "02 Receipt",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "25-home.png",
+      "page": "home",
+      "board": "02 Home (funded balance + recent activity)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "26-home-cont1.png",
+      "page": "home-cont1",
+      "board": "02 Home (funded balance + recent activity) (continued — scrolled to end)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "27-history-reopened-failed-row.png",
+      "page": "history-reopened-failed-row",
+      "board": "02 History (reopened — rejected row, close-up)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "28-transaction-detail-failed.png",
+      "page": "transaction-detail-failed",
+      "board": "02 Transaction details (rejected)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "29-cards-empty.png",
+      "page": "cards-empty",
+      "board": "02 Cards (empty)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "30-add-money.png",
+      "page": "add-money",
+      "board": "04 Add money (receiving number + Copy/Share)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "31-add-money-copied.png",
+      "page": "add-money-copied",
+      "board": "04 Add money (copied confirmation state)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "32-profile.png",
+      "page": "profile",
+      "board": "05 Profile",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "33-profile-cont1.png",
+      "page": "profile-cont1",
+      "board": "05 Profile (continued — scrolled to end)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "34-verification.png",
+      "page": "verification",
+      "board": "04 Verify identity",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "35-verification-cont1.png",
+      "page": "verification-cont1",
+      "board": "04 Verify identity (continued — scrolled to end)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "36-transaction-pin.png",
+      "page": "transaction-pin",
+      "board": "04 Transaction PIN",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "37-support.png",
+      "page": "support",
+      "board": "05 Help and support",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "38-report-a-problem.png",
+      "page": "report-a-problem",
+      "board": "05 Report a problem",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "39-support-list-with-case.png",
+      "page": "support-list-with-case",
+      "board": "05 Help and support (one case listed)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "40-support-ticket-detail.png",
+      "page": "support-ticket-detail",
+      "board": "05 Support ticket detail (reference masked)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "41-support-ticket-conversation.png",
+      "page": "support-ticket-conversation",
+      "board": "05 Support ticket conversation (customer reply)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "42-transfer-pending-recovery.png",
+      "page": "transfer-pending-recovery",
+      "board": "03 Transfer (pending recovery after interrupted confirm)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "43-transfer-pending-status.png",
+      "page": "transfer-pending-status",
+      "board": "03 Transfer (pending recovery — status check)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "44-credential-recovery.png",
+      "page": "credential-recovery",
+      "board": "01 Recovery",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "45-credential-recovery-verify.png",
+      "page": "credential-recovery-verify",
+      "board": "01 Recovery (code step — code not entered)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "46-credential-recovery-set-password.png",
+      "page": "credential-recovery-set-password",
+      "board": "01 Recovery (choose new passcode — empty)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "47-credential-recovery-pin.png",
+      "page": "credential-recovery-pin",
+      "board": "01 Recovery (transaction PIN purpose)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "48-home-secondary-empty.png",
+      "page": "home-secondary-empty",
+      "board": "02 Home (secondary, no activity)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "49-history-empty.png",
+      "page": "history-empty",
+      "board": "02 History (empty state)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "50-credential-rotation.png",
+      "page": "credential-rotation",
+      "board": "01 Rotation (first login with temporary password)",
+      "status": "ok",
+      "detail": ""
+    }
+  ],
+  "failures": [],
+  "notes": [
+    "Startup evidence corrected (2026-12-12): startup-recording.webm re-recorded after LoadingState web first-paint fix (defaultSource + asset priming) — the recording now contains the approved animated loader (frames at cold boot and session restore). startup-recording-pre-fix-blank-loader.webm preserves the original capture in which the loader surface flashed blank. 01-startup.png and 02-welcome.png are byte-identical Welcome shots; genuine loader stills are 01a/01b."
+  ],
+  "confirmResponses": [
+    {
+      "status": 422,
+      "body": "{\"message\":\"Ledger account 11c431a6-3ffa-473b-8216-b1f23d98b417 does not have sufficient balance for this journal\",\"error\":\"INSUFFICIENT_FUNDS\"}"
+    },
+    {
+      "status": 201,
+      "body": "{\"id\":\"b8923c73-11a8-4edb-b12b-3c376db8af15\",\"sourceWalletId\":\"835b34a5-185b-4391-86db-d474343767f6\",\"destinationWalletId\":\"45c3e5ec-a1b6-4bb8-aabf-225faed55f13\",\"journalId\":\"87ea1706-c183-408c-8874-70e6f0beeab4\",\"paymentReference\":\"MN000000000004\",\"journalReference\":null,\"amountMinor\":\"50000\",\"currency\":\"NGN\",\"status\":\"COMPLETED\",\"idempotencyKey\":\"self-transfer:ccd34ce207740a4bc2c9bb00162dc652d57d29f22a434e13b98da3f1a41dd70f\",\"reference\":null,\"narration\":null,\"failureCode\":null,\"failureMessage\":null,\"failureStatusCode\":null,\"createdAt\":\"2026-12-12T12:23:15.814Z\",\"completedAt\":\"2026-12-12T12:23:15.859Z\"}"
+    }
+  ]
+}

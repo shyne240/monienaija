@@ -16,7 +16,12 @@ jest.mock('../src/services/api-client', () => ({
   },
 }));
 jest.mock('../src/services/secure-storage', () => ({
-  SecureStorage: { get: jest.fn(), set: jest.fn(), remove: jest.fn() },
+  SecureStorage: (() => {
+    const get = jest.fn();
+    const set = jest.fn();
+    const remove = jest.fn();
+    return { get, set, remove, getDurable: get, setDurable: set, removeDurable: remove };
+  })(),
 }));
 jest.mock('expo-crypto', () => ({
   getRandomBytesAsync: jest.fn(async () => new Uint8Array(16).fill(7)),
@@ -84,13 +89,13 @@ test.each(['BVN', 'NIN'])(
     expect(await v.findByText(/Synthetic DRAFT created/)).toBeTruthy();
     fireEvent.changeText(v.getByTestId('test-passcode'), '112233');
     fireEvent.changeText(v.getByTestId('test-passcode-confirm'), '112233');
-    fireEvent.changeText(v.getByTestId('test-pin'), '334455');
-    fireEvent.changeText(v.getByTestId('test-pin-confirm'), '334455');
+    fireEvent.changeText(v.getByTestId('test-pin'), '4488');
+    fireEvent.changeText(v.getByTestId('test-pin-confirm'), '4488');
     fireEvent.press(v.getByText('Save test credentials'));
     expect(await v.findByText(/Test credentials saved/)).toBeTruthy();
     const stored = JSON.stringify((SecureStorage.set as jest.Mock).mock.calls);
     expect(stored).not.toContain('112233');
-    expect(stored).not.toContain('334455');
+    expect(stored).not.toContain('4488');
     expect(post).toHaveBeenCalledWith(
       expect.stringContaining('/synthetic-complete'),
       { sessionId: 'session-id', attemptId: 'attempt-id' },
@@ -252,13 +257,13 @@ test.each(['BVN', 'NIN'])(
     fireEvent.press(v.getByText('Match verified identifier'));
     expect(
       await v.findByText(
-        'Account matched. Choose a six-digit passcode and a separate transaction PIN.',
+        'Account matched. Choose a six-digit passcode and a separate four-digit transaction PIN.',
       ),
     ).toBeTruthy();
     fireEvent.changeText(v.getByTestId('test-passcode'), '112233');
     fireEvent.changeText(v.getByTestId('test-passcode-confirm'), '112233');
-    fireEvent.changeText(v.getByTestId('test-pin'), '334455');
-    fireEvent.changeText(v.getByTestId('test-pin-confirm'), '334455');
+    fireEvent.changeText(v.getByTestId('test-pin'), '4488');
+    fireEvent.changeText(v.getByTestId('test-pin-confirm'), '4488');
     fireEvent.press(v.getByText('Save credentials'));
     fireEvent.press(await v.findByText('Continue to onboarding sign in'));
     fireEvent.changeText(await v.findByTestId('onboarding-passcode'), '112233');
@@ -276,9 +281,70 @@ test.each(['BVN', 'NIN'])(
     const saved = JSON.stringify((SecureStorage.set as jest.Mock).mock.calls);
     expect(saved).not.toContain('12345678901');
     expect(saved).not.toContain('112233');
-    expect(saved).not.toContain('334455');
+    expect(saved).not.toContain('4488');
   },
 );
+
+// ARENA 20 — N07: the saved / access-pending registration state (v8 p34) mapped onto the
+// registration result. Credentials exist; only the account review (financial access) remains.
+test('shows the saved, access-pending progress state after claiming without financial access', async () => {
+  (SecureStorage.get as jest.Mock).mockImplementation(verifiedSessionStorage);
+  let credentialsSaved = false;
+  post.mockImplementation(async (path: string) => {
+    if (path.endsWith('/simulation-availability')) return { available: false };
+    if (path.endsWith('/onboarding-route')) return { next: 'RESUME_CLAIM' };
+    if (path.endsWith('/claim-credentials')) {
+      credentialsSaved = true;
+      return { status: 'SET_UP' };
+    }
+    if (path.endsWith('/onboarding-state')) {
+      // Before credentials exist the projection is unavailable so the flow falls back to the
+      // RESUME_CLAIM route (existing behaviour); afterwards the authoritative state is readable.
+      if (!credentialsSaved) throw new Error('onboarding-state not available yet');
+      return onboardingState('CLAIM');
+    }
+    return { status: 'VERIFIED', expiresAt: future };
+  });
+  const v = render(<RegistrationScreen />);
+  expect(
+    await v.findByText(
+      'Account matched. Choose a six-digit passcode and a separate four-digit transaction PIN.',
+    ),
+  ).toBeTruthy();
+  fireEvent.changeText(v.getByTestId('test-passcode'), '112233');
+  fireEvent.changeText(v.getByTestId('test-passcode-confirm'), '112233');
+  fireEvent.changeText(v.getByTestId('test-pin'), '4488');
+  fireEvent.changeText(v.getByTestId('test-pin-confirm'), '4488');
+  fireEvent.press(v.getByText('Save credentials'));
+
+  expect(await v.findByTestId('registration-progress-saved')).toBeTruthy();
+  // v8 p34 copy, verbatim.
+  expect(v.getByText('Your progress is saved')).toBeTruthy();
+  expect(v.getByText("There's one more account review before you can transact.")).toBeTruthy();
+  expect(v.getByText('Phone verified')).toBeTruthy();
+  expect(v.getByText('Credentials created')).toBeTruthy();
+  expect(v.getByText('Financial access')).toBeTruthy();
+  expect(v.getByText('Account eligibility pending')).toBeTruthy();
+  expect(v.getAllByText('Completed')).toHaveLength(2);
+  expect(v.getAllByText('Done')).toHaveLength(2);
+  expect(v.getAllByText('Pending')).toHaveLength(1);
+  expect(v.getByText('Check verification status')).toBeTruthy();
+  expect(v.getByText('Sign out')).toBeTruthy();
+  // The existing pending-claim journey action is retained, not substituted.
+  expect(v.getByText('Continue to onboarding sign in')).toBeTruthy();
+  // Financial sign-in is never offered while access is pending.
+  expect(v.queryByText('Continue to sign in')).toBeNull();
+
+  // "Check verification status" re-reads the authoritative server state.
+  fireEvent.press(v.getByText('Check verification status'));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      expect.stringContaining('/onboarding-state'),
+      expect.anything(),
+      expect.anything(),
+    ),
+  );
+});
 
 test('unverified evidence is shown as pending', async () => {
   (SecureStorage.get as jest.Mock).mockImplementation(async (key: string) =>
@@ -349,7 +415,7 @@ test('resumes a previously matched claim from the server', async () => {
   const v = render(<RegistrationScreen />);
   expect(
     await v.findByText(
-      'Account matched. Choose a six-digit passcode and a separate transaction PIN.',
+      'Account matched. Choose a six-digit passcode and a separate four-digit transaction PIN.',
     ),
   ).toBeTruthy();
   expect(post.mock.calls.some(([path]: [string]) => path.endsWith('/claim-match'))).toBe(false);
@@ -593,8 +659,8 @@ test('shows approved post-claim status and signs into customer-api when claiming
   fireEvent.press(v.getByText('Match verified identifier'));
   fireEvent.changeText(await v.findByTestId('test-passcode'), '112233');
   fireEvent.changeText(v.getByTestId('test-passcode-confirm'), '112233');
-  fireEvent.changeText(v.getByTestId('test-pin'), '334455');
-  fireEvent.changeText(v.getByTestId('test-pin-confirm'), '334455');
+  fireEvent.changeText(v.getByTestId('test-pin'), '4488');
+  fireEvent.changeText(v.getByTestId('test-pin-confirm'), '4488');
   fireEvent.press(v.getByText('Save credentials'));
   expect(
     await v.findByText(

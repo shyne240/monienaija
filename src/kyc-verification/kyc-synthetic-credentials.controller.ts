@@ -20,8 +20,9 @@ class SessionDto {
 class SetupDto extends SessionDto {
   @Matches(/^\d{6}$/) passcode!: string;
   @Matches(/^\d{6}$/) passcodeConfirmation!: string;
-  @Matches(/^\d{6}$/) pin!: string;
-  @Matches(/^\d{6}$/) pinConfirmation!: string;
+  // ARENA 20: transaction PIN issuance is exactly four numeric digits (passcode stays six).
+  @Matches(/^\d{4}$/) pin!: string;
+  @Matches(/^\d{4}$/) pinConfirmation!: string;
 }
 @Controller('customers/registration-sessions')
 export class KycSyntheticCredentialsController {

@@ -51,8 +51,9 @@ describe('Navigation flow tests', () => {
     fireEvent.press(getByText('Create account'));
     expect(mockNavigate).toHaveBeenCalledWith('Registration');
   });
-  test('should render SplashScreen when auth store isLoading is true', () => {
+  test('should render SplashScreen only while the initial hydration is in flight', () => {
     useAuthStore.setState({
+      isHydrating: true,
       isLoading: true,
       isAuthenticated: false,
     });
@@ -64,8 +65,25 @@ describe('Navigation flow tests', () => {
     expect(screens[0].props.name).toBe('Splash');
   });
 
+  test('a login attempt isLoading must NOT remount the navigator to Splash (N40)', () => {
+    // The sign-in screen stays mounted during the attempt so its own failure state
+    // (connection-unavailable / sign-in error) can render in place.
+    useAuthStore.setState({
+      isHydrating: false,
+      isLoading: true,
+      isAuthenticated: false,
+    });
+
+    const { root } = render(<AppNavigator />);
+    const screens = root.findAllByType('mock-screen');
+
+    expect(screens.length).toBeGreaterThanOrEqual(1);
+    expect(screens[0].props.name).toBe('Welcome');
+  });
+
   test('should render Unauthenticated stack when user is not authenticated', () => {
     useAuthStore.setState({
+      isHydrating: false,
       isLoading: false,
       isAuthenticated: false,
     });
@@ -79,6 +97,7 @@ describe('Navigation flow tests', () => {
 
   test('should render Authenticated stack when user is authenticated', () => {
     useAuthStore.setState({
+      isHydrating: false,
       isLoading: false,
       isAuthenticated: true,
     });

@@ -7,6 +7,9 @@ import { ApiClient } from '../src/services/api-client';
 jest.mock('../src/services/api-client', () => ({
   ApiClient: { get: jest.fn(), post: jest.fn() },
 }));
+jest.mock('@react-navigation/native', () => ({
+  useNavigation: () => ({ navigate: jest.fn() }),
+}));
 
 const kycProjection = (overrides: Record<string, unknown> = {}) => ({
   customerId: 'customer-1',
@@ -205,13 +208,21 @@ describe('KycStatusScreen (real backend policy projection)', () => {
     expect(queryByText(/What Tier/)).toBeNull();
   });
 
-  test('degrades to an explicit error when the KYC read fails', async () => {
+  // ARENA 20 — N26 (v8 p51): a failed status read shows the dedicated honest state.
+  test('shows the dedicated status-couldnt-load state when the KYC read fails', async () => {
     route(new Error('Verification status is temporarily unavailable.'), new Error('down'));
-    const { getByText } = render(<KycStatusScreen />);
+    const { getByText, queryByText } = render(<KycStatusScreen />);
 
-    await waitFor(() =>
-      expect(getByText('Verification status is temporarily unavailable.')).toBeTruthy(),
-    );
-    expect(getByText(/Transaction limits could not be loaded/)).toBeTruthy();
+    await waitFor(() => expect(getByText("Your status couldn't load")).toBeTruthy());
+    expect(getByText('Try again before submitting more information.')).toBeTruthy();
+    expect(getByText("We haven't changed your access")).toBeTruthy();
+    expect(getByText('Your existing account eligibility still applies.')).toBeTruthy();
+    expect(getByText('Refresh status')).toBeTruthy();
+    expect(getByText('Get help')).toBeTruthy();
+    // No dashboard of unknown values and no invented tier while the read has failed.
+    expect(queryByText(/Current level/)).toBeNull();
+    expect(queryByText('Tier unavailable')).toBeNull();
+    // The raw transport message is not shown as if it were customer guidance.
+    expect(queryByText('Verification status is temporarily unavailable.')).toBeNull();
   });
 });

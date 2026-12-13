@@ -28,8 +28,10 @@ export const CardsScreen: React.FC = () => {
         </View>
         <Text style={styles.title}>No cards yet</Text>
         <Text style={styles.body}>
-          MonieNaija has not issued a card for your account. When cards become available they will
-          appear here with their own controls.
+          When a card is available for your account, you’ll find it here.
+        </Text>
+        <Text style={styles.supportLine}>
+          Need help with your wallet? Our support team is here.
         </Text>
         <View style={styles.actions}>
           <Button
@@ -39,7 +41,7 @@ export const CardsScreen: React.FC = () => {
             onPress={() => navigation.navigate('Support')}
           />
           <Button
-            label="Back to home"
+            label="Back to Home"
             variant="outline"
             onPress={() => navigation.navigate('Home')}
           />
@@ -72,6 +74,12 @@ const styles = StyleSheet.create({
     color: theme.colors.board.ink,
   },
   body: {
+    fontSize: theme.typography.sizes.sm,
+    color: theme.colors.neutral.slate,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  supportLine: {
     fontSize: theme.typography.sizes.sm,
     color: theme.colors.neutral.slate,
     textAlign: 'center',

@@ -692,7 +692,10 @@ describe('V1 Staff-Created Account Claim Journey (Real HTTP + PostgreSQL)', () =
       credentials: { passcodeSet: false, pinSet: false },
     });
 
-    // Passcode and transaction PIN must be distinct; identical values fail closed without consuming the match
+    // ARENA 20: the transaction PIN contract is exactly four numeric digits, so a
+    // six-digit pin is now rejected at the contract boundary (400). The passcode
+    // remains six digits. The successful setup below proves the failed attempt did
+    // not consume the match.
     await request(app.getHttpServer())
       .post('/api/v1/customers/registration-sessions/claim-credentials')
       .set('Authorization', `Bearer ${mobileSession.token}`)
@@ -703,7 +706,7 @@ describe('V1 Staff-Created Account Claim Journey (Real HTTP + PostgreSQL)', () =
         pin: '246810',
         pinConfirmation: '246810',
       })
-      .expect(401);
+      .expect(400);
 
     const setupRes = await request(app.getHttpServer())
       .post('/api/v1/customers/registration-sessions/claim-credentials')
@@ -712,8 +715,8 @@ describe('V1 Staff-Created Account Claim Journey (Real HTTP + PostgreSQL)', () =
         sessionId: mobileSession.sessionId,
         passcode: '246810',
         passcodeConfirmation: '246810',
-        pin: '135791',
-        pinConfirmation: '135791',
+        pin: '1357',
+        pinConfirmation: '1357',
       })
       .expect(200);
     expect(setupRes.body).toEqual({ status: 'SET_UP' });
@@ -967,7 +970,7 @@ describe('V1 Staff-Created Account Claim Journey (Real HTTP + PostgreSQL)', () =
     });
 
     // Customer rotates temporary password to permanent password, sets PIN, and provisions wallet
-    const permanentPassword = 'Perm#Pass9482!';
+    const permanentPassword = '654321';
     await request(app.getHttpServer())
       .post('/api/v1/customers/credentials/rotate')
       .send({
@@ -987,7 +990,7 @@ describe('V1 Staff-Created Account Claim Journey (Real HTTP + PostgreSQL)', () =
     await request(app.getHttpServer())
       .post('/api/v1/customers/me/transaction-pin')
       .set('Authorization', `Bearer ${accessToken}`)
-      .send({ pin: '482915' })
+      .send({ pin: '4829' })
       .expect(200);
 
     const walletRes = await request(app.getHttpServer())
@@ -1097,8 +1100,8 @@ describe('V1 Staff-Created Account Claim Journey (Real HTTP + PostgreSQL)', () =
         sessionId: wrongBvnSession.sessionId,
         passcode: '112233',
         passcodeConfirmation: '112233',
-        pin: '445566',
-        pinConfirmation: '445566',
+        pin: '4455',
+        pinConfirmation: '4455',
       })
       .expect(401);
 
@@ -1227,8 +1230,8 @@ describe('V1 Staff-Created Account Claim Journey (Real HTTP + PostgreSQL)', () =
         sessionId: interruptedSession.sessionId,
         passcode: '334455',
         passcodeConfirmation: '334455',
-        pin: '667788',
-        pinConfirmation: '667788',
+        pin: '6677',
+        pinConfirmation: '6677',
       })
       .expect(401);
 

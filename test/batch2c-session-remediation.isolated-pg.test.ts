@@ -593,7 +593,7 @@ describe('Batch 2C CD-12 & CD-13 Session and Authentication Remediation (Isolate
       headers: { authorization: `Bearer ${deviceA.accessToken}` },
       payload: {
         currentPassword: 'InitialSelfPass!1',
-        newPassword: 'UpdatedSelfPass!2',
+        newPassword: '654321',
       },
     });
     expect(changeRes.statusCode).toBe(200);
@@ -637,7 +637,7 @@ describe('Batch 2C CD-12 & CD-13 Session and Authentication Remediation (Isolate
       payload: {
         customerId,
         currentPassword: 'TempInitPass!1',
-        newPassword: 'PermanentCustomerPass!2',
+        newPassword: '654321',
       },
     });
     expect(failedRotate.statusCode).toBe(401);
@@ -678,7 +678,7 @@ describe('Batch 2C CD-12 & CD-13 Session and Authentication Remediation (Isolate
       payload: {
         customerId,
         currentPassword: 'TempInitPass!1',
-        newPassword: 'PermanentCustomerPass!2',
+        newPassword: '654321',
       },
     });
     expect(abortedRotate.statusCode).toBe(500);
@@ -700,7 +700,7 @@ describe('Batch 2C CD-12 & CD-13 Session and Authentication Remediation (Isolate
       payload: {
         customerId,
         currentPassword: 'TempInitPass!1',
-        newPassword: 'PermanentCustomerPass!2',
+        newPassword: '654321',
       },
     });
     expect(succeededRotate.statusCode).toBe(200);

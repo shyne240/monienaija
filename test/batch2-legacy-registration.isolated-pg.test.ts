@@ -112,7 +112,7 @@ test('legacy HTTP completion cannot consume phone proof, create a customer, cred
         payload: {
           phone,
           verificationToken,
-          ...(withPassword ? { password: 'SyntheticPassword123!' } : {}),
+          ...(withPassword ? { password: '445566' } : {}),
         },
       }),
     ),
@@ -214,8 +214,8 @@ test.each(['BVN', 'NIN'] as const)(
         sessionId: s.id,
         passcode: '112233',
         passcodeConfirmation: '112233',
-        pin: '334455',
-        pinConfirmation: '334455',
+        pin: '4488',
+        pinConfirmation: '4488',
       };
       expect((await send('synthetic-credentials', isolatedOnly, authorization)).statusCode).toBe(
         503,
@@ -318,8 +318,8 @@ test.each(['BVN', 'NIN'] as const)(
       sessionId: s.id,
       passcode: '112233',
       passcodeConfirmation: '112233',
-      pin: '334455',
-      pinConfirmation: '334455',
+      pin: '4488',
+      pinConfirmation: '4488',
     };
     expect((await send('synthetic-credentials', setupBody, 'x'.repeat(43))).statusCode).toBe(401);
     expect(
@@ -361,14 +361,14 @@ test.each(['BVN', 'NIN'] as const)(
     expect(
       verify.verify('112233', PasswordHashAlgorithm.PBKDF2, stored[0]!.password_hash).verified,
     ).toBe(true);
-    expect(
-      verify.verify('334455', PasswordHashAlgorithm.PBKDF2, stored[0]!.pin_hash).verified,
-    ).toBe(true);
+    expect(verify.verify('4488', PasswordHashAlgorithm.PBKDF2, stored[0]!.pin_hash).verified).toBe(
+      true,
+    );
     expect(
       verify.verify('112233', PasswordHashAlgorithm.PBKDF2, stored[0]!.pin_hash).verified,
     ).toBe(false);
     expect(stored[0]!.password_hash).not.toContain('112233');
-    expect(stored[0]!.pin_hash).not.toContain('334455');
+    expect(stored[0]!.pin_hash).not.toContain('4488');
     const pinService = app.get(CustomerTransactionPinService);
     const overwrites = await Promise.allSettled(
       Array.from({ length: 2 }, () =>
@@ -391,7 +391,7 @@ test.each(['BVN', 'NIN'] as const)(
       (
         await pinService.verifyTransactionPin(
           customerId,
-          { pin: '334455', actor: 'synthetic-test' },
+          { pin: '4488', actor: 'synthetic-test' },
           pinVerifier,
         )
       ).verified,
@@ -414,7 +414,7 @@ test.each(['BVN', 'NIN'] as const)(
     expect(
       await pinService.verifyTransactionPin(
         customerId,
-        { pin: '334455', actor: 'synthetic-test' },
+        { pin: '4488', actor: 'synthetic-test' },
         pinVerifier,
       ),
     ).toMatchObject({ verified: false, locked: true });
@@ -912,8 +912,8 @@ test.each(['BVN', 'NIN'] as const)(
         sessionId: s.id,
         passcode: '112233',
         passcodeConfirmation: '112233',
-        pin: '334455',
-        pinConfirmation: '334455',
+        pin: '4488',
+        pinConfirmation: '4488',
       };
       process.env.KYC_OWNERSHIP_KEY_BASE64 = Buffer.alloc(32, 8).toString('base64');
       expect((await send('claim-credentials', body, auth)).statusCode).toBe(401);

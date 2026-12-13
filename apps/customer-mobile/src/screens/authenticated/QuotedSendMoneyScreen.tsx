@@ -1,9 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { theme } from '../../theme';
-import { ApiClient } from '../../services/api-client';
+import { ApiClient, ApiError } from '../../services/api-client';
 import { SecureStorage } from '../../services/secure-storage';
 import { useAuthStore } from '../../store/auth-store';
 import { Button } from '../../components/Button';
@@ -53,10 +61,20 @@ interface Pending {
   quote: Quote;
   recipient: Recipient;
   key: string;
+  /** ARENA 17: server-confirmed terminal rejection persisted before cleanup attempts. */
+  definitiveRejection?: 'INSUFFICIENT_FUNDS';
+}
+/** ARENA 17: authoritative result of the original owner-scoped confirmation key. */
+interface ConfirmationOutcome {
+  state: 'NOT_FOUND' | 'KEY_CONFLICT' | 'FAILED' | 'COMPLETED' | 'IN_PROGRESS';
+  failureCode?: string | null;
+  failureStatusCode?: number | null;
+  receipt?: Receipt;
 }
 interface QuoteStatus extends Quote {
   sessionMatches: boolean;
   receipt: Receipt | null;
+  confirmationOutcome?: ConfirmationOutcome;
 }
 
 // Decimal string conversion avoids floating point and unsafe integer rounding.
@@ -89,15 +107,53 @@ function validPending(value: unknown, ownerId: string): value is Pending {
     typeof p.quote.feeMinor === 'string' &&
     typeof p.quote.vatMinor === 'string' &&
     !!p.recipient &&
-    typeof p.recipient.display === 'string'
+    typeof p.recipient.display === 'string' &&
+    (p.definitiveRejection === undefined || p.definitiveRejection === 'INSUFFICIENT_FUNDS')
   );
+}
+
+const INSUFFICIENT_FUNDS_MESSAGE =
+  'Insufficient funds. Add money to your wallet or lower the amount, then request a new quote.';
+const REJECTED_QUOTE_NOTICE =
+  'This quote was rejected for insufficient funds and cannot be retried. Check its status before starting another transfer.';
+
+function isDefinitivelyRejected(pending: Pending | null | undefined): boolean {
+  return pending?.definitiveRejection === 'INSUFFICIENT_FUNDS';
+}
+
+function isDefinitiveInsufficientFundsOutcome(outcome?: ConfirmationOutcome): boolean {
+  return (
+    outcome?.state === 'FAILED' &&
+    outcome.failureCode === 'INSUFFICIENT_FUNDS' &&
+    outcome.failureStatusCode === 422
+  );
+}
+
+function isDefinitiveInsufficientFunds(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 422 &&
+    (error.responseError === 'INSUFFICIENT_FUNDS' || error.code === 'INSUFFICIENT_FUNDS')
+  );
+}
+
+function currentCustomerSessionId(): string | null {
+  const sessionId = useAuthStore.getState().session?.sessionId;
+  return typeof sessionId === 'string' && sessionId.length > 0 ? sessionId : null;
 }
 
 /** One outstanding confirmation per owner. No PIN is persisted or put in navigation state. */
 export const QuotedSendMoneyScreen: React.FC = () => {
   const ownerId = useAuthStore((s) => s.customerId);
-  // Discard all in-memory recipient, receipt and PIN state when the signed-in owner changes.
-  return <QuotedSendMoneyForOwner key={ownerId ?? 'missing'} ownerId={ownerId} />;
+  const sessionId = useAuthStore((s) => s.session?.sessionId ?? null);
+  // Discard all in-memory recipient, receipt and PIN state when the owner or session changes:
+  // a NOT_FOUND retry authorization must die with the session that earned it (ARENA 17).
+  return (
+    <QuotedSendMoneyForOwner
+      key={`${ownerId ?? 'missing'}:${sessionId ?? 'missing'}`}
+      ownerId={ownerId}
+    />
+  );
 };
 
 const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> = ({ ownerId }) => {
@@ -114,14 +170,36 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   const [canRetry, setCanRetry] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // ARENA 20 — N18 (v8 p43): an expired quote is never silently confirmable. The state flips
+  // when the quote's own server-issued `expiresAt` has passed (checked at render and again at
+  // confirm time), and the review area switches to the refresh/cancel actions instead of PIN entry.
+  const [quoteExpired, setQuoteExpired] = useState(false);
   const inFlight = useRef(false);
+  // ARENA 17: a NOT_FOUND read authorizes a retry only for the exact session that performed it.
+  const retryAuthorizedSessionId = useRef<string | null>(null);
   const [walletId, setWalletId] = useState('');
   const [beneficiaries, setBeneficiaries] = useState<SavedBeneficiary[]>([]);
   const [recent, setRecent] = useState<RecentRecipient[]>([]);
   const [selectedSaved, setSelectedSaved] = useState<SavedBeneficiary | null>(null);
   const [search, setSearch] = useState('');
+  /**
+   * ARENA 20 F01 — automatic lookup replaces the manual "Verify recipient" button.
+   * Distinct states: idle (incomplete input), checking, verified, noMatch (definitive 404),
+   * unavailable (transport/server trouble — never a no-match). Progression stays closed until
+   * the customer explicitly selects the matched holder (F02).
+   */
+  const [lookup, setLookup] = useState<
+    'idle' | 'checking' | 'verified' | 'noMatch' | 'unavailable'
+  >('idle');
+  const [selected, setSelected] = useState(false);
+  // Monotonic token + issued key: responses bound to a different identifier (or an older
+  // request for the same one) are discarded — stale/out-of-order results never render.
+  const lookupSeq = useRef(0);
+  const lookupKey = useRef<string | null>(null);
   const storageKey = `p2p.confirm.${ownerId ?? 'missing'}`;
   const base = '/customers/me';
+  const quoteExpiredEffective =
+    quoteExpired || (quote !== null && new Date(quote.expiresAt).getTime() <= Date.now());
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -134,10 +212,12 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
           if (alive) {
             // A restored record may belong to a previous login. Require a fresh status
             // check before offering a PIN retry, even when this owner is signed in again.
+            // A recorded definitive rejection stays blocked regardless of a later ACTIVE status.
             setCanRetry(false);
             setPending(value);
             setQuote(value.quote);
             setRecipient(value.recipient);
+            if (isDefinitivelyRejected(value)) setError(REJECTED_QUOTE_NOTICE);
           }
         }
         try {
@@ -202,44 +282,65 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
     };
   }, [ownerId, storageKey]);
 
-  const verify = async () => {
-    if (inFlight.current || pending) return;
+  useEffect(() => {
+    // Recovery and receipt states own the screen; the entry field is not rendered there.
+    if (pending || receipt || storageError) return;
     const candidate = identifier.trim();
-    // Launch scope: MonieNaija accounts only — a 10-digit account number.
+    // F01 — nothing is queried until a complete 10-digit MonieNaija account number exists.
     if (!/^\d{10}$/.test(candidate)) {
-      setError('Enter the 10-digit MonieNaija account number.');
+      lookupSeq.current += 1;
+      lookupKey.current = null;
+      setLookup('idle');
+      setSelected(false);
+      setRecipient(null);
+      setQuote(null);
+      setError('');
       return;
     }
-    inFlight.current = true;
-    setBusy(true);
-    setError('');
+    // Duplicate suppression: the same identifier (+ saved binding) never issues a second
+    // concurrent lookup; a changed identifier or saved selection supersedes the old request
+    // without waiting for its response.
+    const savedTag = selectedSaved?.recipientId ? `:${selectedSaved.recipientId}` : '';
+    const issuedKey = `${candidate}${savedTag}`;
+    if (lookupKey.current === issuedKey) return;
+    const seq = ++lookupSeq.current;
+    lookupKey.current = issuedKey;
+    setLookup('checking');
+    setSelected(false);
     setRecipient(null);
     setQuote(null);
-    try {
-      const r = await ApiClient.get<Recipient>(
-        `${base}/transfer-recipient?identifier=${encodeURIComponent(candidate)}&currency=NGN`,
-      );
-      if (r.status !== 'ACTIVE' || !r.walletId || !r.ownerId)
-        throw new Error('Recipient unavailable');
-      if (
-        selectedSaved?.recipientId &&
-        (selectedSaved.recipientId !== r.ownerId || selectedSaved.recipientType !== r.ownerType)
-      )
-        throw new Error('Saved recipient identity changed');
-      setRecipient(r);
-    } catch (err) {
-      // Confirmed no-match from the resolver (HTTP 404): the number is not a MonieNaija account.
-      const status = (err as { status?: number } | null)?.status;
-      if (status === 404) {
-        setError('No MonieNaija account found');
-      } else {
-        setError('Could not verify this recipient. Check the number and try again.');
+    setError('');
+    (async () => {
+      try {
+        const r = await ApiClient.get<Recipient>(
+          `${base}/transfer-recipient?identifier=${encodeURIComponent(candidate)}&currency=NGN`,
+        );
+        if (seq !== lookupSeq.current) return; // stale / out-of-order response
+        if (r.status !== 'ACTIVE' || !r.walletId || !r.ownerId)
+          throw new Error('Recipient unavailable');
+        if (
+          selectedSaved?.recipientId &&
+          (selectedSaved.recipientId !== r.ownerId || selectedSaved.recipientType !== r.ownerType)
+        )
+          throw new Error('Saved recipient identity changed');
+        setRecipient(r);
+        setLookup('verified');
+      } catch (err) {
+        if (seq !== lookupSeq.current) return; // stale / out-of-order failure
+        const status = (err as { status?: number } | null)?.status;
+        if (status === 404) {
+          // F03 — definitive no-match from the resolver: not a MonieNaija account.
+          setLookup('noMatch');
+          setError('No MonieNaija account found');
+        } else {
+          // F07-class: could not check — never presented as a no-match.
+          setLookup('unavailable');
+          setError('Could not verify this recipient. Check the number and try again.');
+        }
       }
-    } finally {
-      setBusy(false);
-      inFlight.current = false;
-    }
-  };
+    })();
+    // selectedSaved is in the dependency list so clearing it re-verifies the same number.
+  }, [identifier, selectedSaved, pending, receipt, storageError]);
   const saveRecipient = async () => {
     if (inFlight.current || pending || !recipient) return;
     inFlight.current = true;
@@ -295,6 +396,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
       )
         throw new Error('Recipient mismatch');
       setQuote(q);
+      setQuoteExpired(false);
     } catch {
       setError('Could not prepare a transfer quote. Verify the recipient and try again.');
     } finally {
@@ -304,6 +406,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   };
   const finish = async (record: Pending, r: Receipt) => {
     if (r.status !== 'COMPLETED') throw new Error('Transfer not completed');
+    retryAuthorizedSessionId.current = null;
     setReceipt(r);
     try {
       await SecureStorage.removeDurable(storageKey);
@@ -314,8 +417,81 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
       );
     }
   };
+  /**
+   * ARENA 17 — a definitive 422 INSUFFICIENT_FUNDS rejection is terminal for this quote.
+   * Persist the marker BEFORE attempting deletion so a cleanup failure can never restore a
+   * retryable quote; if both writes fail, the in-session block plus the server's keyed
+   * outcome (read on the next status check, including after restart) keep it non-retryable.
+   */
+  const recordInsufficientFundsRejection = async (record: Pending) => {
+    retryAuthorizedSessionId.current = null;
+    const rejectedRecord: Pending = { ...record, definitiveRejection: 'INSUFFICIENT_FUNDS' };
+    setPending(rejectedRecord);
+    setQuote(rejectedRecord.quote);
+    setRecipient(rejectedRecord.recipient);
+    setCanRetry(false);
+    setPin('');
+
+    let rejectionSaved = false;
+    try {
+      await SecureStorage.setDurable(storageKey, JSON.stringify(rejectedRecord));
+      rejectionSaved = true;
+    } catch {
+      // Still try removal: deletion is the other safe way to prevent restoring this quote.
+    }
+
+    try {
+      await SecureStorage.removeDurable(storageKey);
+      setPending(null);
+      setQuote(null);
+      setCanRetry(true);
+      setError(INSUFFICIENT_FUNDS_MESSAGE);
+    } catch {
+      if (!rejectionSaved) {
+        try {
+          // Retry once in case the first write failed transiently with the delete.
+          await SecureStorage.setDurable(storageKey, JSON.stringify(rejectedRecord));
+          rejectionSaved = true;
+        } catch {
+          // The in-memory/server-confirmed block still prevents a retry for this session.
+        }
+      }
+      setError(
+        rejectionSaved
+          ? `${INSUFFICIENT_FUNDS_MESSAGE} This quote cannot be retried; recovery storage could not be cleared. Check its status before starting another transfer.`
+          : `${INSUFFICIENT_FUNDS_MESSAGE} This quote is blocked for this session, but its rejection could not be saved or cleared. Keep the app open and contact support before closing it.`,
+      );
+    }
+  };
   const confirm = async () => {
-    if (inFlight.current || !quote || !recipient || !ownerId || !canRetry) return;
+    if (
+      inFlight.current ||
+      !quote ||
+      !recipient ||
+      !ownerId ||
+      !canRetry ||
+      isDefinitivelyRejected(pending)
+    )
+      return;
+    // N18: refuse to confirm expired pricing before anything is persisted or posted.
+    if (quote && new Date(quote.expiresAt).getTime() <= Date.now()) {
+      setQuoteExpired(true);
+      setPin('');
+      return;
+    }
+    if (
+      pending &&
+      (!retryAuthorizedSessionId.current ||
+        retryAuthorizedSessionId.current !== currentCustomerSessionId())
+    ) {
+      retryAuthorizedSessionId.current = null;
+      setCanRetry(false);
+      setPin('');
+      setError(
+        'Your session changed after status was checked. Check status again before retrying this confirmation.',
+      );
+      return;
+    }
     if (!/^\d{4,12}$/.test(pin)) {
       setError('Enter your 4–12 digit transaction PIN.');
       return;
@@ -325,17 +501,21 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
     setError('');
     const secret = pin;
     setPin('');
+    const record: Pending = pending ?? {
+      ownerId,
+      quote,
+      recipient,
+      key: `confirm:${quote.quoteId}`,
+    };
+    let posted = false;
     try {
-      const record: Pending = pending ?? {
-        ownerId,
-        quote,
-        recipient,
-        key: `confirm:${quote.quoteId}`,
-      };
       if (!pending) {
         await SecureStorage.setDurable(storageKey, JSON.stringify(record));
         setPending(record);
       }
+      setCanRetry(false);
+      retryAuthorizedSessionId.current = null;
+      posted = true;
       const result = await ApiClient.post<Receipt>(
         `${base}/transfer-quotes/${encodeURIComponent(record.quote.quoteId)}/confirm`,
         { pin: secret },
@@ -343,33 +523,20 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
       );
       await finish(record, result);
     } catch (err) {
-      // ARENA 20 correction — an unfunded confirm is a DEFINITIVE rejection, not an unknown
-      // outcome: the backend recorded the failed transfer and rolled the journal back, so
-      // nothing was debited (verified live — HTTP 422, error code INSUFFICIENT_FUNDS).
-      // Clear the recovery record so the customer can send again with a fresh quote once the
-      // wallet is funded; every other failure keeps genuine unknown-outcome recovery.
-      const failure = err as { status?: number; code?: string } | null;
-      if (failure?.status === 422 && failure?.code === 'INSUFFICIENT_FUNDS') {
-        try {
-          await SecureStorage.removeDurable(storageKey);
-        } catch {
-          setError(
-            'This transfer was rejected for insufficient balance and nothing was debited. Check transaction history before trying again.',
-          );
-          return;
-        }
-        setPending(null);
-        setQuote(null);
+      if (isDefinitiveInsufficientFunds(err)) {
+        await recordInsufficientFundsRejection(record);
+      } else if (posted) {
+        setCanRetry(false);
         setPin('');
+        setError(
+          'The outcome may be unknown. Check transfer status first; retry this exact confirmation only if the server confirms no result is recorded. Do not start a new transfer.',
+        );
+      } else {
         setCanRetry(true);
         setError(
-          'This transfer was rejected: your wallet does not have enough money. Nothing was debited. Check your balance and start the transfer again when you are ready.',
+          'Recovery storage could not be saved, so the confirmation was not sent. Try again.',
         );
-        return;
       }
-      setError(
-        'The outcome may be unknown. Check status or retry this exact confirmation; do not start a new transfer.',
-      );
     } finally {
       setBusy(false);
       inFlight.current = false;
@@ -377,20 +544,85 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   };
   const check = async () => {
     if (inFlight.current || !pending) return;
+    const sessionIdAtCheck = currentCustomerSessionId();
+    retryAuthorizedSessionId.current = null;
     inFlight.current = true;
     setBusy(true);
     setError('');
+    setCanRetry(false);
+    setPin('');
     try {
+      // ARENA 17: reconcile the ORIGINAL owner-scoped idempotency key on every status read.
       const status = await ApiClient.get<QuoteStatus>(
         `${base}/transfer-quotes/${encodeURIComponent(pending.quote.quoteId)}`,
+        { idempotencyKey: pending.key },
       );
-      if (status.status === 'USED' && status.receipt) await finish(pending, status.receipt);
-      else if (status.status === 'ACTIVE') {
-        setCanRetry(status.sessionMatches);
+      const outcome = status.confirmationOutcome;
+      if (status.status === 'USED' && status.receipt) {
+        await finish(pending, status.receipt);
+        return;
+      }
+      if (outcome?.state === 'COMPLETED' && outcome.receipt) {
+        await finish(pending, outcome.receipt);
+        return;
+      }
+
+      if (status.status === 'ACTIVE') {
+        if (isDefinitivelyRejected(pending)) {
+          // A persisted local rejection remains terminal even if a status response is inconsistent.
+          try {
+            await SecureStorage.removeDurable(storageKey);
+          } catch {
+            setError(
+              'This quote was rejected for insufficient funds and cannot be retried. Recovery storage could not be cleared; check status again before starting another transfer.',
+            );
+            return;
+          }
+          setPending(null);
+          setQuote(null);
+          setCanRetry(true);
+          setError(INSUFFICIENT_FUNDS_MESSAGE);
+          return;
+        }
+
+        if (isDefinitiveInsufficientFundsOutcome(outcome)) {
+          await recordInsufficientFundsRejection(pending);
+          return;
+        }
+        if (outcome?.state === 'FAILED') {
+          setError(
+            'The server has recorded a failed confirmation for this key. It cannot be retried; check history or contact support before starting a new transfer.',
+          );
+          return;
+        }
+        if (outcome?.state === 'NOT_FOUND') {
+          const sessionStillMatches =
+            status.sessionMatches &&
+            sessionIdAtCheck !== null &&
+            currentCustomerSessionId() === sessionIdAtCheck;
+          if (sessionStillMatches) {
+            retryAuthorizedSessionId.current = sessionIdAtCheck;
+            setCanRetry(true);
+            setError(
+              'Not completed yet. The server has no recorded result for this key; you may retry this same confirmation with your PIN.',
+            );
+          } else if (!status.sessionMatches) {
+            setError(
+              'This quote belongs to an earlier session. Confirmation cannot move to a new session.',
+            );
+          } else {
+            setError(
+              'Your session changed while checking status. PIN retry remains locked; check status again in the current session.',
+            );
+          }
+          return;
+        }
+
+        // ACTIVE alone (or FAILED/KEY_CONFLICT/IN_PROGRESS without a usable result) cannot
+        // distinguish a previously rejected key from an unknown outcome. Fail closed unless
+        // the server explicitly reports that this exact key has no result.
         setError(
-          status.sessionMatches
-            ? 'Not completed yet. You may retry this same confirmation with your PIN.'
-            : 'This quote belongs to an earlier session. Check status again after it expires; confirmation cannot move to a new session.',
+          'The confirmation outcome could not be verified for this key. PIN retry remains locked; check status again and do not start a new transfer.',
         );
       } else if (status.status === 'EXPIRED' && !status.receipt) {
         // Server observed expiry with the quote locked, so this quote can no longer post.
@@ -412,8 +644,10 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
           'This quote is no longer active. Check transaction history and contact support before trying again.',
         );
     } catch {
+      setCanRetry(false);
+      setPin('');
       setError(
-        'Status is unavailable for this session. Check history or contact support before trying again.',
+        'Status is unavailable for this session. PIN retry remains locked until the server resolves this key; check history or contact support.',
       );
     } finally {
       setBusy(false);
@@ -425,11 +659,15 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
     setReceipt(null);
     setCanRetry(true);
     setQuote(null);
+    setQuoteExpired(false);
     setRecipient(null);
     setIdentifier('');
     setAmount('');
     setPin('');
     setError('');
+    setLookup('idle');
+    setSelected(false);
+    lookupKey.current = null;
   };
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
@@ -462,11 +700,21 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
                 onChangeText={(v) => {
                   setIdentifier(v);
                   setSelectedSaved(null);
+                  setSelected(false);
                   setRecipient(null);
                   setQuote(null);
                 }}
               />
-              <Button label="Verify recipient" onPress={verify} loading={busy} />
+              {lookup === 'checking' && (
+                <View style={styles.checkingRow} testID="lookup-checking">
+                  <ActivityIndicator
+                    size="small"
+                    color={theme.colors.board.green}
+                    accessibilityLabel="Checking recipient"
+                  />
+                  <Text style={styles.muted}>Checking this account…</Text>
+                </View>
+              )}
 
               {/* Searchable Recent + Saved beneficiaries — launch scope is MonieNaija accounts. */}
               <Text style={styles.fieldLabel}>Recipients</Text>
@@ -549,7 +797,15 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
               </View>
             </View>
           )}
-          {recipient && !pending && (
+          {/* F02 — the matched holder is shown, then explicitly selected before any amount. */}
+          {recipient && !selected && !pending && (
+            <Button
+              testID="select-recipient"
+              label="Use this recipient"
+              onPress={() => setSelected(true)}
+            />
+          )}
+          {recipient && selected && !pending && (
             <>
               <Button
                 label="Save recipient"
@@ -610,22 +866,54 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
               <Text style={styles.reviewExpiry}>
                 Quote expires: {new Date(quote.expiresAt).toLocaleString()}
               </Text>
-              <Text style={styles.fieldLabel}>Transaction PIN</Text>
-              <TextInput
-                testID="send-pin"
-                style={styles.input}
-                secureTextEntry
-                keyboardType="number-pad"
-                maxLength={12}
-                value={pin}
-                onChangeText={setPin}
-              />
-              <Button
-                label={pending ? 'Retry same confirmation' : 'Confirm transfer'}
-                onPress={confirm}
-                disabled={!canRetry}
-                loading={busy}
-              />
+              {quoteExpiredEffective ? (
+                // ARENA 20 — N18 (v8 p43): expired pricing is surfaced for review, never
+                // silently confirmed. "Get updated quote" re-quotes the same recipient/amount.
+                <View testID="quote-expired-refresh">
+                  <Text style={styles.refreshTitle}>Let's refresh your quote</Text>
+                  <Text style={styles.refreshBody}>
+                    This quote has expired. Review the updated amount and fees before confirming.
+                  </Text>
+                  <Button
+                    label="Get updated quote"
+                    loading={busy}
+                    onPress={() => {
+                      setQuoteExpired(false);
+                      void getQuote();
+                    }}
+                  />
+                  <Button label="Cancel" variant="outline" disabled={busy} onPress={reset} />
+                </View>
+              ) : isDefinitivelyRejected(pending) ? (
+                <Text testID="rejected-confirmation">
+                  This quote cannot be confirmed again. Check status to clear its recovery record;
+                  request a fresh quote before any later attempt.
+                </Text>
+              ) : pending && !canRetry ? (
+                <Text testID="confirmation-blocked">
+                  PIN retry is locked until the server confirms that no result is recorded for this
+                  confirmation key.
+                </Text>
+              ) : (
+                <>
+                  <Text style={styles.fieldLabel}>Transaction PIN</Text>
+                  <TextInput
+                    testID="send-pin"
+                    style={styles.input}
+                    secureTextEntry
+                    keyboardType="number-pad"
+                    maxLength={12}
+                    value={pin}
+                    onChangeText={setPin}
+                  />
+                  <Button
+                    label={pending ? 'Retry same confirmation' : 'Confirm transfer'}
+                    onPress={confirm}
+                    disabled={!canRetry}
+                    loading={busy}
+                  />
+                </>
+              )}
             </View>
           )}
           {pending && (
@@ -683,6 +971,19 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
     color: theme.colors.board.ink,
+  },
+  // ARENA 20 — N18 expired-quote refresh state (v8 p43).
+  refreshTitle: {
+    fontSize: theme.typography.sizes.md,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.board.ink,
+    marginBottom: theme.spacing.xs,
+  },
+  refreshBody: {
+    fontSize: theme.typography.sizes.sm,
+    color: theme.colors.neutral.slate,
+    lineHeight: 20,
+    marginBottom: theme.spacing.sm,
   },
   input: {
     borderWidth: 1,
@@ -830,4 +1131,10 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   error: { color: theme.colors.feedback.error, fontSize: theme.typography.sizes.sm },
+  checkingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 4,
+  },
 });

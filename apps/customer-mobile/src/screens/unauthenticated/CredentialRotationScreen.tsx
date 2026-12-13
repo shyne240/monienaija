@@ -36,7 +36,7 @@ export function describeRotationFailure(error: unknown): RotationFeedback {
       case 400:
         return {
           title: 'Check the new password',
-          body: 'The new password must differ from the temporary one and meet the length rule shown below.',
+          body: 'The new passcode must be exactly six numeric digits and differ from the temporary password.',
           tone: 'error',
         };
       case 401:
@@ -114,16 +114,18 @@ export const CredentialRotationScreen: React.FC = () => {
       setValidationError('Enter the temporary password you signed in with');
       return;
     }
-    if (newPassword.length < 8) {
-      setValidationError('The new password must be at least 8 characters');
+    // ARENA 20 credential contract: the replacement login credential is exactly
+    // six numeric digits (authoritatively enforced by the rotation endpoint too).
+    if (!/^\d{6}$/.test(newPassword)) {
+      setValidationError('The new login passcode must be exactly six numeric digits');
       return;
     }
     if (newPassword === currentPassword) {
-      setValidationError('The new password must be different from the temporary password');
+      setValidationError('The new login passcode must be different from the temporary password');
       return;
     }
     if (newPassword !== confirmation) {
-      setValidationError('The two new passwords do not match');
+      setValidationError('The two new passcodes do not match');
       return;
     }
 
@@ -148,11 +150,11 @@ export const CredentialRotationScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <Text style={styles.eyebrow}>First sign-in</Text>
-          <Text style={styles.title}>Set new password</Text>
+          <Text style={styles.title}>Set login passcode</Text>
           <Text style={styles.subtitle}>
-            Choose a strong password for your account. MonieNaija gave you a temporary password —
-            replace it now, because until you do no session can exist and nothing on your account
-            can be used.
+            Choose a six-digit login passcode for your account. MonieNaija gave you a temporary
+            password — replace it now, because until you do no session can exist and nothing on your
+            account can be used.
           </Text>
         </View>
 
@@ -187,7 +189,7 @@ export const CredentialRotationScreen: React.FC = () => {
           <Input
             autoCapitalize="none"
             autoCorrect={false}
-            label="Temporary password"
+            label="Temporary access credential"
             placeholder="From your MonieNaija message"
             secureTextEntry
             value={currentPassword}
@@ -199,9 +201,10 @@ export const CredentialRotationScreen: React.FC = () => {
           <Input
             autoCapitalize="none"
             autoCorrect={false}
-            label="New password"
-            placeholder="At least 8 characters"
+            label="New login passcode"
+            placeholder="6-digit login passcode"
             secureTextEntry
+            maxLength={6}
             value={newPassword}
             onChangeText={(text) => {
               setNewPassword(text);
@@ -212,7 +215,7 @@ export const CredentialRotationScreen: React.FC = () => {
           <View style={styles.rulesCard}>
             <View style={styles.ruleRow}>
               <Text style={styles.ruleCheck}>✓</Text>
-              <Text style={styles.ruleText}>At least 8 characters</Text>
+              <Text style={styles.ruleText}>Exactly six numeric digits</Text>
             </View>
             <View style={styles.ruleRow}>
               <Text style={styles.ruleCheck}>✓</Text>
@@ -226,9 +229,10 @@ export const CredentialRotationScreen: React.FC = () => {
           <Input
             autoCapitalize="none"
             autoCorrect={false}
-            label="Confirm new password"
-            placeholder="Repeat the new password"
+            label="Confirm new login passcode"
+            placeholder="Repeat the passcode"
             secureTextEntry
+            maxLength={6}
             value={confirmation}
             onChangeText={(text) => {
               setConfirmation(text);
@@ -238,7 +242,7 @@ export const CredentialRotationScreen: React.FC = () => {
           <Button
             disabled={!rotationCustomerId}
             loading={isLoading}
-            label="Change password and sign in"
+            label="Set passcode"
             style={styles.button}
             onPress={handleSubmit}
           />

@@ -52,7 +52,7 @@ const ACTOR = 'CUSTOMER_CREDENTIAL_RECOVERY';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RECOVERY_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const PASSCODE_PATTERN = /^\d{6}$/;
-const PIN_PATTERN = /^\d{6}$/;
+const PIN_PATTERN = /^\d{4}$/; // ARENA 20: transaction PIN issuance is exactly four digits
 
 export interface RecoveryPolicyView {
   policyVersion: string;
@@ -411,7 +411,7 @@ export class CustomerCredentialRecoveryService {
         throw new BadRequestException('newSecret must be a six-digit login passcode');
       }
       if (challenge.purpose === 'TRANSACTION_PIN' && !PIN_PATTERN.test(newSecret)) {
-        throw new BadRequestException('newSecret must be a six-digit transaction PIN');
+        throw new BadRequestException('newSecret must be a four-digit transaction PIN');
       }
       if (newSecret !== confirmation) {
         throw new BadRequestException('newSecret and confirmation must match');

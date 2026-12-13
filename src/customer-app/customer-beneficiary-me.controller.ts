@@ -68,6 +68,8 @@ function toSafeProjection(view: BeneficiaryView, beneficiaryCustomerId: string |
     destinationName: isBankAccount ? (view.destinationName ?? null) : null,
     receivingNumber: view.destinationIdentifier ?? view.normalizedDestinationIdentifier ?? null,
     isVerified: !!view.verified,
+    // v2 Part B — saving preference only; never eligibility/status.
+    saved: view.saved,
     isActive: view.status === CustomerBeneficiaryStatus.ACTIVE,
     status: view.status,
     createdAt: view.createdAt,
@@ -159,6 +161,7 @@ export class CustomerBeneficiaryMeController {
       displayName?: string;
       identifier?: string;
       receivingNumber?: string;
+      saveRecipient?: boolean;
     },
   ) {
     const principal = requireCustomerPrincipal(req);
@@ -166,6 +169,9 @@ export class CustomerBeneficiaryMeController {
     const identifierRaw = dto?.beneficiaryIdentifier ?? dto?.identifier ?? dto?.receivingNumber;
     if (typeof identifierRaw !== 'string' || identifierRaw.trim().length === 0) {
       throw new BadRequestException('beneficiaryIdentifier is required');
+    }
+    if (dto?.saveRecipient !== undefined && typeof dto.saveRecipient !== 'boolean') {
+      throw new BadRequestException('saveRecipient must be a boolean');
     }
     const beneficiaryIdentifier = String(identifierRaw).trim();
     let nickname: string | undefined = undefined;
@@ -192,6 +198,7 @@ export class CustomerBeneficiaryMeController {
       { type: 'CUSTOMER', id: principal.customerId! },
       resolution,
       nickname,
+      dto?.saveRecipient ?? true,
     );
     return toSafeProjection(view, resolution.ownerType === 'CUSTOMER' ? resolution.ownerId : null);
   }
@@ -249,12 +256,15 @@ export class CustomerBeneficiaryMeController {
     ) {
       throw new BadRequestException('Invalid beneficiaryId');
     }
-    const allowed = new Set(['nickname', 'isActive', 'status', 'is_active']);
+    const allowed = new Set(['nickname', 'isActive', 'status', 'is_active', 'saved']);
     const keys = Object.keys(dto ?? {});
     for (const k of keys) {
       if (!allowed.has(k)) {
         throw new BadRequestException(`Field '${k}' is not allowed`);
       }
+    }
+    if (dto?.saved !== undefined && typeof dto.saved !== 'boolean') {
+      throw new BadRequestException('saved must be a boolean');
     }
     // Fetch ownership enforced
     let current: BeneficiaryView;
@@ -297,14 +307,21 @@ export class CustomerBeneficiaryMeController {
     let desiredStatus: CustomerBeneficiaryStatus | undefined = undefined;
     if (dto.status !== undefined) {
       // Preserve the existing string conversion before checking the allowed statuses.
+      // O24 · Saved beneficiaries — optional management (v8 p13 "Remove"): DELETED is the
+      // designed removal action. It travels the same audited service transition as any
+      // other status change (soft-delete, history STATUS_CHANGED, immutable afterwards) —
+      // never a silent row drop, and never conflated with SUSPENDED (which stays the
+      // reversible isActive=false path; a transfer's Save option being off must never
+      // suspend an existing saved beneficiary).
       const rawStatus = String(dto.status as string)
         .trim()
         .toUpperCase();
       if (
         rawStatus !== (CustomerBeneficiaryStatus.ACTIVE as string) &&
-        rawStatus !== (CustomerBeneficiaryStatus.SUSPENDED as string)
+        rawStatus !== (CustomerBeneficiaryStatus.SUSPENDED as string) &&
+        rawStatus !== (CustomerBeneficiaryStatus.DELETED as string)
       ) {
-        throw new BadRequestException('status must be ACTIVE or SUSPENDED');
+        throw new BadRequestException('status must be ACTIVE, SUSPENDED or DELETED');
       }
       desiredStatus = rawStatus as CustomerBeneficiaryStatus;
     } else if (dto.isActive !== undefined || dto.is_active !== undefined) {
@@ -313,22 +330,30 @@ export class CustomerBeneficiaryMeController {
       desiredStatus = raw ? CustomerBeneficiaryStatus.ACTIVE : CustomerBeneficiaryStatus.SUSPENDED;
     }
 
-    if (desiredStatus && desiredStatus !== current.status) {
+    // v2 — `saved` rides a status change only when a status change is present; a
+    // preference-only request is delegated to the dedicated owner-scoped primitive,
+    // which structurally cannot mutate status or verification.
+    const savedToggle: boolean | undefined = dto.saved !== undefined ? dto.saved : undefined;
+    const statusChanging = !!desiredStatus && desiredStatus !== current.status;
+    if (statusChanging || savedToggle !== undefined) {
       // If nickname was updated, need fresh version
       const fresh = await this.beneficiaryService.getBeneficiary(
         principal.customerId!,
         beneficiaryId,
       );
       try {
-        updatedView = await this.beneficiaryService.updateBeneficiary(
-          principal.customerId!,
-          beneficiaryId,
-          {
-            status: desiredStatus,
-            actor: principal.customerId!,
-            version: fresh.version,
-          },
-        );
+        updatedView = statusChanging
+          ? await this.beneficiaryService.updateBeneficiary(principal.customerId!, beneficiaryId, {
+              status: desiredStatus as CustomerBeneficiaryStatus,
+              actor: principal.customerId!,
+              version: fresh.version,
+              ...(savedToggle !== undefined ? { saved: savedToggle } : {}),
+            })
+          : await this.beneficiaryService.setSavedPreference(
+              { type: 'CUSTOMER', id: principal.customerId! },
+              beneficiaryId,
+              { saved: savedToggle!, actor: principal.customerId!, version: fresh.version },
+            );
         didUpdate = true;
       } catch (e: unknown) {
         if (e instanceof ConflictException || e instanceof BadRequestException) throw e;
@@ -360,5 +385,71 @@ export class CustomerBeneficiaryMeController {
       // Keep an unresolved customer ID when resolution fails.
     }
     return toSafeProjection(updatedView, beneficiaryCustomerId);
+  }
+
+  // PATCH /customers/me/beneficiaries/:beneficiaryId/saved — owner-scoped,
+  // preference-ONLY update (v2 verification, point 2). The whitelist accepts exactly
+  // {saved, version?}: status/verification fields are rejected outright, and this
+  // handler has no code path that can touch them.
+  @Patch(':beneficiaryId/saved')
+  async patchSaved(
+    @Req() req: AuthenticatedRequest,
+    @Param('beneficiaryId') beneficiaryId: string,
+    @Body() dto: Record<string, unknown>,
+  ) {
+    const principal = requireCustomerPrincipal(req);
+    if (
+      !beneficiaryId ||
+      typeof beneficiaryId !== 'string' ||
+      !/^[0-9a-fA-F-]{36}$/.test(beneficiaryId.trim())
+    ) {
+      throw new BadRequestException('Invalid beneficiaryId');
+    }
+    const allowed = new Set(['saved', 'version']);
+    for (const k of Object.keys(dto ?? {})) {
+      if (!allowed.has(k)) {
+        throw new BadRequestException(`Field '${k}' is not allowed`);
+      }
+    }
+    if (typeof dto.saved !== 'boolean') {
+      throw new BadRequestException('saved must be a boolean');
+    }
+    let version: number | undefined;
+    if (dto.version !== undefined) {
+      if (typeof dto.version !== 'number' || !Number.isInteger(dto.version) || dto.version < 1) {
+        throw new BadRequestException('version must be a positive integer');
+      }
+      version = dto.version;
+    }
+    let updated: BeneficiaryView;
+    try {
+      updated = await this.beneficiaryService.setSavedPreference(
+        { type: 'CUSTOMER', id: principal.customerId! },
+        beneficiaryId.trim(),
+        { saved: dto.saved, actor: principal.customerId!, version },
+      );
+    } catch (e: unknown) {
+      if (e instanceof ConflictException || e instanceof BadRequestException) throw e;
+      if (e instanceof NotFoundException) throw new NotFoundException('Beneficiary not found');
+      throw e;
+    }
+    // Same beneficiaryCustomerId resolution as the other me-surface responses.
+    let beneficiaryCustomerId: string | null = null;
+    try {
+      const dest = updated.destinationIdentifier ?? updated.normalizedDestinationIdentifier;
+      if (dest) {
+        const res = await this.recipientService.resolve(String(dest));
+        if (
+          res.ownerType === 'CUSTOMER' &&
+          (!updated.walletRecipientId ||
+            (updated.walletRecipientType === res.ownerType &&
+              updated.walletRecipientId === res.ownerId))
+        )
+          beneficiaryCustomerId = res.ownerId;
+      }
+    } catch {
+      // Keep an unresolved customer ID when resolution fails.
+    }
+    return toSafeProjection(updated, beneficiaryCustomerId);
   }
 }

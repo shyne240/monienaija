@@ -74,16 +74,25 @@ export class CustomerBankBeneficiaryController {
   async createBankAccount(
     @Req() req: AuthenticatedRequest,
     @Body()
-    body: { bankCode?: string; accountNumber?: string; nickname?: string; walletId?: string },
+    body: {
+      bankCode?: string;
+      accountNumber?: string;
+      nickname?: string;
+      walletId?: string;
+      saveRecipient?: boolean;
+    },
   ) {
     const customerId = requireCustomer(req);
     if (!body || typeof body !== 'object' || Array.isArray(body))
       throw new BadRequestException('Invalid request body');
+    if (body.saveRecipient !== undefined && typeof body.saveRecipient !== 'boolean')
+      throw new BadRequestException('saveRecipient must be a boolean');
     return this.creation.createForCustomer(customerId, {
       bankCode: body.bankCode as string,
       accountNumber: body.accountNumber as string,
       nickname: body.nickname,
       walletId: body.walletId,
+      saveRecipient: body.saveRecipient ?? true,
     });
   }
 
@@ -104,9 +113,11 @@ export class CustomerBankBeneficiaryController {
     const customerId = requireCustomer(req);
     if (!UUID_PREFIX.test(beneficiaryId))
       throw new BadRequestException('beneficiaryId must be a UUID');
-    const allowed = new Set(['nickname', 'isActive', 'status']);
+    const allowed = new Set(['nickname', 'isActive', 'status', 'saved']);
     for (const k of Object.keys(dto ?? {}))
       if (!allowed.has(k)) throw new BadRequestException(`Field '${k}' is not allowed`);
+    if (dto.saved !== undefined && typeof dto.saved !== 'boolean')
+      throw new BadRequestException('saved must be a boolean');
     const current = await this.beneficiaries.getBeneficiary(customerId, beneficiaryId);
     let didPatchNickname = false;
     if (dto.nickname !== undefined) {
@@ -137,12 +148,16 @@ export class CustomerBankBeneficiaryController {
         ? CustomerBeneficiaryStatus.ACTIVE
         : CustomerBeneficiaryStatus.SUSPENDED;
     }
-    if (desiredStatus && desiredStatus !== current.status) {
+    // v2 Part B — `saved` toggles saving preference only (never status/eligibility).
+    const savedToggle = dto.saved !== undefined ? dto.saved : undefined;
+    const statusChanging = !!desiredStatus && desiredStatus !== current.status;
+    if (statusChanging || savedToggle !== undefined) {
       const fresh = await this.beneficiaries.getBeneficiary(customerId, beneficiaryId);
       return this.beneficiaries.updateBeneficiary(customerId, beneficiaryId, {
-        status: desiredStatus,
+        status: statusChanging ? (desiredStatus as CustomerBeneficiaryStatus) : current.status,
         actor: customerId,
         version: fresh.version,
+        ...(savedToggle !== undefined ? { saved: savedToggle } : {}),
       });
     }
     if (didPatchNickname) return this.beneficiaries.getBeneficiary(customerId, beneficiaryId);
@@ -169,16 +184,25 @@ export class AgentBankBeneficiaryController {
   async createBankAccount(
     @Req() req: AuthenticatedRequest,
     @Body()
-    body: { bankCode?: string; accountNumber?: string; nickname?: string; walletId?: string },
+    body: {
+      bankCode?: string;
+      accountNumber?: string;
+      nickname?: string;
+      walletId?: string;
+      saveRecipient?: boolean;
+    },
   ) {
     const agentId = requireAgent(req);
     if (!body || typeof body !== 'object' || Array.isArray(body))
       throw new BadRequestException('Invalid request body');
+    if (body.saveRecipient !== undefined && typeof body.saveRecipient !== 'boolean')
+      throw new BadRequestException('saveRecipient must be a boolean');
     return this.creation.createForAgent(agentId, {
       bankCode: body.bankCode as string,
       accountNumber: body.accountNumber as string,
       nickname: body.nickname,
       walletId: body.walletId,
+      saveRecipient: body.saveRecipient ?? true,
     });
   }
 
@@ -199,9 +223,11 @@ export class AgentBankBeneficiaryController {
     const agentId = requireAgent(req);
     if (!UUID_PREFIX.test(beneficiaryId))
       throw new BadRequestException('beneficiaryId must be a UUID');
-    const allowed = new Set(['nickname', 'isActive', 'status']);
+    const allowed = new Set(['nickname', 'isActive', 'status', 'saved']);
     for (const k of Object.keys(dto ?? {}))
       if (!allowed.has(k)) throw new BadRequestException(`Field '${k}' is not allowed`);
+    if (dto.saved !== undefined && typeof dto.saved !== 'boolean')
+      throw new BadRequestException('saved must be a boolean');
     const current = await this.beneficiaries.getAgentBeneficiary(agentId, beneficiaryId);
     let didPatchNickname = false;
     if (dto.nickname !== undefined) {
@@ -232,8 +258,16 @@ export class AgentBankBeneficiaryController {
         ? CustomerBeneficiaryStatus.ACTIVE
         : CustomerBeneficiaryStatus.SUSPENDED;
     }
-    if (desiredStatus && desiredStatus !== current.status) {
-      return this.beneficiaries.updateAgentBeneficiary(agentId, beneficiaryId, desiredStatus);
+    // v2 Part B — `saved` toggles saving preference only (never status/eligibility).
+    const savedToggle = dto.saved !== undefined ? dto.saved : undefined;
+    const statusChanging = !!desiredStatus && desiredStatus !== current.status;
+    if (statusChanging || savedToggle !== undefined) {
+      return this.beneficiaries.updateAgentBeneficiary(
+        agentId,
+        beneficiaryId,
+        statusChanging ? (desiredStatus as CustomerBeneficiaryStatus) : current.status,
+        savedToggle,
+      );
     }
     if (didPatchNickname) return this.beneficiaries.getAgentBeneficiary(agentId, beneficiaryId);
     return current;

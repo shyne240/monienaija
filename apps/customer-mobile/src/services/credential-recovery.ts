@@ -58,7 +58,23 @@ export interface CompleteRecoveryView {
   deviceVerification: 'OTP_AND_IDENTITY_EVIDENCE';
 }
 
-export type RecoveryStep = 'PHONE' | 'OTP' | 'SECRET' | 'DONE';
+/**
+ * ARENA 20 — N35: `EXPIRED` is the dedicated state for a challenge (or recovery token) whose
+ * server-supplied lifetime has elapsed. The backend answers every expiry with the same 401
+ * `INVALID_OR_EXPIRED` body it uses for a wrong code, so the screen only enters this step when
+ * elapsed time against the server's own `expiresInSeconds` proves expiry — never on a wrong code.
+ */
+export type RecoveryStep = 'PHONE' | 'OTP' | 'SECRET' | 'EXPIRED' | 'DONE';
+
+/**
+ * True when a server-issued lifetime (recorded at issuance) has fully elapsed. This reads the
+ * clock only — it never extends, shortens or fabricates any server-side expiry.
+ */
+export const isRecoveryChallengeExpired = (issuedAtMs: number, expiresInSeconds: number): boolean =>
+  Number.isFinite(issuedAtMs) &&
+  Number.isFinite(expiresInSeconds) &&
+  expiresInSeconds > 0 &&
+  Date.now() >= issuedAtMs + expiresInSeconds * 1000;
 
 export interface RecoveryFeedback {
   title: string;
@@ -190,6 +206,10 @@ export function isPlausibleRecoveryPhone(value: string): boolean {
   return /^\+?234\d{10}$/.test(compact) || /^0\d{10}$/.test(compact) || /^\d{10}$/.test(compact);
 }
 
-export function isValidNewSecret(value: string): boolean {
-  return /^\d{6}$/.test(value);
+export function isValidNewSecret(
+  value: string,
+  purpose: 'LOGIN_PASSCODE' | 'TRANSACTION_PIN' = 'LOGIN_PASSCODE',
+): boolean {
+  // ARENA 20 credential contract: login passcodes are six digits, transaction PINs are four.
+  return purpose === 'TRANSACTION_PIN' ? /^\d{4}$/.test(value) : /^\d{6}$/.test(value);
 }

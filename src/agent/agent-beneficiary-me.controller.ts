@@ -35,6 +35,8 @@ function safe(view: CustomerBeneficiaryView) {
     recipientId: view.walletRecipientId,
     isActive: view.status === CustomerBeneficiaryStatus.ACTIVE,
     isVerified: view.verified,
+    // v2 Part B — saving preference only; never eligibility/status.
+    saved: view.saved,
     status: view.status,
     createdAt: view.createdAt,
   };
@@ -64,11 +66,13 @@ export class AgentBeneficiaryMeController {
   }
   @Post() async create(@Req() req: AgentRequest, @Body() raw: unknown) {
     const agentId = requireAgent(req);
-    const body = bodyObject(raw, ['beneficiaryIdentifier', 'nickname']);
+    const body = bodyObject(raw, ['beneficiaryIdentifier', 'nickname', 'saveRecipient']);
     if (typeof body.beneficiaryIdentifier !== 'string' || !body.beneficiaryIdentifier.trim())
       throw new BadRequestException('beneficiaryIdentifier is required');
     if (body.nickname !== undefined && (typeof body.nickname !== 'string' || !body.nickname.trim()))
       throw new BadRequestException('nickname must not be empty');
+    if (body.saveRecipient !== undefined && typeof body.saveRecipient !== 'boolean')
+      throw new BadRequestException('saveRecipient must be a boolean');
     let resolved;
     try {
       resolved = await this.recipients.resolve(body.beneficiaryIdentifier);
@@ -82,6 +86,7 @@ export class AgentBeneficiaryMeController {
         { type: 'AGENT', id: agentId },
         resolved,
         body.nickname,
+        body.saveRecipient ?? true,
       ),
     );
   }
@@ -90,15 +95,43 @@ export class AgentBeneficiaryMeController {
     @Param('beneficiaryId') id: string,
     @Body() raw: unknown,
   ) {
-    const body = bodyObject(raw, ['status']);
+    const body = bodyObject(raw, ['status', 'saved']);
     if (body.status !== 'ACTIVE' && body.status !== 'SUSPENDED' && body.status !== 'DELETED')
       throw new BadRequestException('Invalid beneficiary status');
+    if (body.saved !== undefined && typeof body.saved !== 'boolean')
+      throw new BadRequestException('saved must be a boolean');
     return safe(
       await this.beneficiaries.updateAgentBeneficiary(
         requireAgent(req),
         id,
         body.status as CustomerBeneficiaryStatus,
+        body.saved,
       ),
+    );
+  }
+  // PATCH /agents/me/beneficiaries/:beneficiaryId/saved — owner-scoped, preference-ONLY
+  // (v2 verification, point 2): accepts exactly {saved, version?}; status/verification
+  // fields are rejected and this handler cannot touch them.
+  @Patch(':beneficiaryId/saved') async patchSaved(
+    @Req() req: AgentRequest,
+    @Param('beneficiaryId') id: string,
+    @Body() raw: unknown,
+  ) {
+    const body = bodyObject(raw, ['saved', 'version']);
+    if (typeof body.saved !== 'boolean') throw new BadRequestException('saved must be a boolean');
+    let version: number | undefined;
+    if (body.version !== undefined) {
+      if (typeof body.version !== 'number' || !Number.isInteger(body.version) || body.version < 1)
+        throw new BadRequestException('version must be a positive integer');
+      version = body.version;
+    }
+    const agentId = requireAgent(req);
+    return safe(
+      await this.beneficiaries.setSavedPreference({ type: 'AGENT', id: agentId }, id, {
+        saved: body.saved,
+        actor: agentId,
+        version,
+      }),
     );
   }
 }

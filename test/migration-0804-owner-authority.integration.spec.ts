@@ -31,6 +31,13 @@ describe('Migration 0804 owner authority (real PostgreSQL)', () => {
       `INSERT INTO customers(id,reference,customer_type,status,kyc_level,kyc_status) VALUES($1,$2,'INDIVIDUAL','ACTIVE','LEVEL_1','APPROVED')`,
       [customerId, `it.owner.${Date.now()}.${Math.floor(Math.random() * 1e6)}`],
     );
+    // Fixture bank for the governed-directory FK (migration 1785753601400) — test-only
+    // directory row; migrations themselves never insert bank records.
+    await dataSource.query(
+      `INSERT INTO banks(bank_code,bank_name,short_name,nip_supported,status)
+       VALUES('BANKA','Migration fixture bank','MIGA',true,'ACTIVE')
+       ON CONFLICT (bank_code) DO NOTHING`,
+    );
     const benId = randomUUID();
     await dataSource.query(
       `INSERT INTO customer_beneficiaries(id,customer_id,beneficiary_type,display_name,reference,destination_identifier,normalized_destination_identifier,destination_name,destination_institution,nickname,status,verified,version,created_at,updated_at)
@@ -81,81 +88,44 @@ describe('Migration 0804 owner authority (real PostgreSQL)', () => {
   });
 
   it('migration 0804 remains beneath the shared allowance and the published migration tail', async () => {
+    // Published migration tail (newest first). Extended by this branch's additive
+    // pair: 1785753601400 (bank recipient identity + saving preference) and
+    // 1785753601401 (identity validation), above the previously published 1300.
+    const expectedTail: Array<{ timestamp: string; name: string }> = [
+      { timestamp: '1785753601401', name: 'ValidateBankRecipientIdentity1785753601401' },
+      {
+        timestamp: '1785753601400',
+        name: 'BankRecipientIdentityAndSavingPreference1785753601400',
+      },
+      { timestamp: '1785753601300', name: 'SharedCustomerDailyOutboundAllowance1785753601300' },
+      { timestamp: '1785753601200', name: 'RevokeRuntimeAuditEventDelete1785753601200' },
+      { timestamp: '1785753601100', name: 'RewardRuleProposalLinks1785753601100' },
+      { timestamp: '1785753601000', name: 'KycAddressEvidenceAndLifetime1785753601000' },
+      { timestamp: '1785753600920', name: 'BankingCredentialProfiles1785753600920' },
+      { timestamp: '1785753600910', name: 'SettlementReportReconciliation1785753600910' },
+      { timestamp: '1785753600901', name: 'BankToWalletReturnRefunds1785753600901' },
+      { timestamp: '1785753600900', name: 'BankToWalletMonnifyJourney1785753600900' },
+      {
+        timestamp: '1785753600814',
+        name: 'SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814',
+      },
+      { timestamp: '1785753600813', name: 'CreatePlatformFundsBankComparisons1785753600813' },
+      {
+        timestamp: '1785753600812',
+        name: 'CustomerRestrictionConfigurationReview1785753600812',
+      },
+      { timestamp: '1785753600811', name: 'LimitRuleUnlimited1785753600811' },
+      { timestamp: '1785753600810', name: 'CustomerTierDefaultClassMappings1785753600810' },
+      { timestamp: '1785753600809', name: 'AgentApplicationSubmitterAttribution1785753600809' },
+      { timestamp: '1785753600807', name: 'CaptureCustomerFundingScope1785753600807' },
+      { timestamp: '1785753600806', name: 'DurableInboundIdentity1785753600806' },
+      { timestamp: '1785753600805', name: 'CreateCustomerClasses1785753600805' },
+      { timestamp: '1785753600804', name: 'GeneralizeExternalOperationsForAgents1785753600804' },
+    ];
     const rows: Array<{ timestamp: string; name: string }> = await dataSource.query(
-      `SELECT timestamp::text AS timestamp, name FROM typeorm_migrations ORDER BY timestamp DESC LIMIT 18`,
+      `SELECT timestamp::text AS timestamp, name FROM typeorm_migrations ORDER BY timestamp DESC LIMIT ${expectedTail.length}`,
     );
-    expect(rows[0]).toEqual({
-      timestamp: '1785753601300',
-      name: 'SharedCustomerDailyOutboundAllowance1785753601300',
-    });
-    expect(rows[1]).toEqual({
-      timestamp: '1785753601200',
-      name: 'RevokeRuntimeAuditEventDelete1785753601200',
-    });
-    expect(rows[2]).toEqual({
-      timestamp: '1785753601100',
-      name: 'RewardRuleProposalLinks1785753601100',
-    });
-    expect(rows[3]).toEqual({
-      timestamp: '1785753601000',
-      name: 'KycAddressEvidenceAndLifetime1785753601000',
-    });
-    expect(rows[4]).toEqual({
-      timestamp: '1785753600920',
-      name: 'BankingCredentialProfiles1785753600920',
-    });
-    expect(rows[5]).toEqual({
-      timestamp: '1785753600910',
-      name: 'SettlementReportReconciliation1785753600910',
-    });
-    expect(rows[6]).toEqual({
-      timestamp: '1785753600901',
-      name: 'BankToWalletReturnRefunds1785753600901',
-    });
-    expect(rows[7]).toEqual({
-      timestamp: '1785753600900',
-      name: 'BankToWalletMonnifyJourney1785753600900',
-    });
-    expect(rows[8]).toEqual({
-      timestamp: '1785753600814',
-      name: 'SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814',
-    });
-    expect(rows[9]).toEqual({
-      timestamp: '1785753600813',
-      name: 'CreatePlatformFundsBankComparisons1785753600813',
-    });
-    expect(rows[10]).toEqual({
-      timestamp: '1785753600812',
-      name: 'CustomerRestrictionConfigurationReview1785753600812',
-    });
-    expect(rows[11]).toEqual({
-      timestamp: '1785753600811',
-      name: 'LimitRuleUnlimited1785753600811',
-    });
-    expect(rows[12]).toEqual({
-      timestamp: '1785753600810',
-      name: 'CustomerTierDefaultClassMappings1785753600810',
-    });
-    expect(rows[13]).toEqual({
-      timestamp: '1785753600809',
-      name: 'AgentApplicationSubmitterAttribution1785753600809',
-    });
-    expect(rows[14]).toEqual({
-      timestamp: '1785753600807',
-      name: 'CaptureCustomerFundingScope1785753600807',
-    });
-    expect(rows[15]).toEqual({
-      timestamp: '1785753600806',
-      name: 'DurableInboundIdentity1785753600806',
-    });
-    expect(rows[16]).toEqual({
-      timestamp: '1785753600805',
-      name: 'CreateCustomerClasses1785753600805',
-    });
-    expect(rows[17]).toEqual({
-      timestamp: '1785753600804',
-      name: 'GeneralizeExternalOperationsForAgents1785753600804',
-    });
+    expect(rows).toEqual(expectedTail);
   });
 
   it('historical customer financial_authorizations still readable', async () => {

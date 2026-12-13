@@ -24,8 +24,12 @@ class MatchDto extends RouteDto {
 class SetupDto extends RouteDto {
   @Matches(/^\d{6}$/) passcode!: string;
   @Matches(/^\d{6}$/) passcodeConfirmation!: string;
-  @Matches(/^\d{6}$/) pin!: string;
-  @Matches(/^\d{6}$/) pinConfirmation!: string;
+  // ARENA 20 credential contract: the transaction PIN is exactly four numeric digits
+  // (issuance tightened authoritatively; login passcode stays six). Verification of
+  // existing PINs and transfer authorisation keep the legacy 4-12 acceptance below
+  // in the customer-app surface so pre-transition PINs keep working.
+  @Matches(/^\d{4}$/) pin!: string;
+  @Matches(/^\d{4}$/) pinConfirmation!: string;
 }
 class LoginDto {
   @IsUUID() sessionId!: string;

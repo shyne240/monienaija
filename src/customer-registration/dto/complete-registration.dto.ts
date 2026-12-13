@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, MaxLength, MinLength, Validate } from 'class-validator';
+import { IsOptional, IsString, Matches, MaxLength, MinLength, Validate } from 'class-validator';
 
 import { normalizeCustomerText } from '../../customer/customer-validation';
 import { CustomerFieldPolicyConstraint } from '../../customer/customer-validation.constraints';
@@ -22,10 +22,13 @@ export class CompleteRegistrationDto {
   @MaxLength(128)
   verificationToken!: string;
 
-  /** Password for customer self-service authentication. Min 8 characters. */
+  /** Login credential for customer self-service authentication.
+   *  ARENA 20 credential contract: exactly six numeric digits (the login passcode).
+   *  Issuance is validated authoritatively here; verification of existing credentials
+   *  stays permissive so pre-transition users are not stranded. */
   @IsOptional()
   @IsString()
-  @MinLength(8)
+  @Matches(/^\d{6}$/)
   @MaxLength(128)
   password?: string;
 

@@ -40,8 +40,8 @@ import {
 
 const PASSCODE = '123456';
 const RECOVERED_PASSCODE = '246810';
-const PIN = '654321';
-const RECOVERED_PIN = '135790';
+const PIN = '4488';
+const RECOVERED_PIN = '1357';
 
 class CapturingSmsProvider implements NotificationProvider {
   readonly name = 'capturing-sms';
@@ -520,6 +520,122 @@ describe('ARENA 4 customer journey (real backend + PostgreSQL)', () => {
     expect(serialized).not.toContain(RECOVERED_PIN);
   }, 180000);
 
+  // N35 — an expired challenge or recovery token cannot change credentials. The row's own
+  // `expires_at`/`token_expires_at` is aged into the past (fixture-only negative setup: moving an
+  // expiry earlier, never extending one), and even the correct SMS code must not change anything.
+  it('13b. refuses an expired recovery challenge and an expired recovery token without changing credentials', async () => {
+    const { customerId, phone: storedPhone } = await enrolCustomer();
+
+    const hashBefore: Array<{ password_hash: string }> = await dataSource.query(
+      `SELECT password_hash FROM customer_authentication_credentials
+        WHERE customer_id = $1 AND deleted_at IS NULL`,
+      [customerId],
+    );
+    expect(hashBefore[0]!.password_hash).toBeTruthy();
+    const historyBefore: Array<{ count: string }> = await dataSource.query(
+      `SELECT count(*)::text AS count FROM password_histories h
+         JOIN customer_authentication_credentials c ON c.id = h.credential_id
+        WHERE c.customer_id = $1`,
+      [customerId],
+    );
+
+    // --- Expired challenge: the server's401 wins even with the real SMS code. ---
+    const requested = await request(server())
+      .post('/api/v1/customers/credential-recovery/challenges')
+      .send({ phone: storedPhone, purpose: 'LOGIN_PASSCODE' })
+      .expect(202);
+    const challengeId = requested.body.challengeId as string;
+    expect(requested.body.expiresInSeconds).toBeGreaterThan(0);
+
+    await dataSource.query(
+      `UPDATE customer_credential_recovery_challenges
+          SET expires_at = now() - interval '1 second'
+        WHERE id = $1`,
+      [challengeId],
+    );
+
+    const otp = sms.lastCodeFor('recovery');
+    expect(otp).toBeTruthy();
+    const expiredVerify = await request(server())
+      .post('/api/v1/customers/credential-recovery/challenges/verify')
+      .send({ challengeId, code: otp })
+      .expect(401);
+    expect(expiredVerify.body).toMatchObject({ status: 'INVALID_OR_EXPIRED' });
+    expect(expiredVerify.body).not.toHaveProperty('recoveryToken');
+
+    const afterExpiredVerify: Array<{ status: string; token_hash: string | null }> =
+      await dataSource.query(
+        'SELECT status, token_hash FROM customer_credential_recovery_challenges WHERE id = $1',
+        [challengeId],
+      );
+    expect(afterExpiredVerify[0]!.status).toBe('EXPIRED');
+    expect(afterExpiredVerify[0]!.token_hash).toBeNull();
+
+    const hashAfterExpired: Array<{ password_hash: string }> = await dataSource.query(
+      `SELECT password_hash FROM customer_authentication_credentials
+        WHERE customer_id = $1 AND deleted_at IS NULL`,
+      [customerId],
+    );
+    expect(hashAfterExpired[0]!.password_hash).toBe(hashBefore[0]!.password_hash);
+
+    // --- Expired recovery token: a VERIFIED challenge whose token lifetime has elapsed. ---
+    const second = await request(server())
+      .post('/api/v1/customers/credential-recovery/challenges')
+      .send({ phone: storedPhone, purpose: 'LOGIN_PASSCODE' })
+      .expect(202);
+    const secondChallengeId = second.body.challengeId as string;
+
+    const freshOtp = sms.lastCodeFor('recovery');
+    expect(freshOtp).toBeTruthy();
+    const verified = await request(server())
+      .post('/api/v1/customers/credential-recovery/challenges/verify')
+      .send({ challengeId: secondChallengeId, code: freshOtp })
+      .expect(200);
+    expect(verified.body.status).toBe('VERIFIED');
+    const recoveryToken = verified.body.recoveryToken as string;
+    expect(recoveryToken).toBeTruthy();
+
+    await dataSource.query(
+      `UPDATE customer_credential_recovery_challenges
+          SET token_expires_at = now() - interval '1 second'
+        WHERE id = $1`,
+      [secondChallengeId],
+    );
+
+    const expiredComplete = await request(server())
+      .post('/api/v1/customers/credential-recovery/complete')
+      .send({ recoveryToken, newSecret: '734951', confirmation: '734951' })
+      .expect(401);
+    expect(expiredComplete.body).toMatchObject({ status: 'INVALID_OR_EXPIRED' });
+    expect(expiredComplete.body).not.toHaveProperty('purpose');
+
+    const afterExpiredComplete: Array<{ status: string }> = await dataSource.query(
+      'SELECT status FROM customer_credential_recovery_challenges WHERE id = $1',
+      [secondChallengeId],
+    );
+    // A refused completion never consumes the challenge (status stays ACTIVE, never CONSUMED)
+    // and never writes a credential.
+    expect(afterExpiredComplete[0]!.status).toBe('ACTIVE');
+
+    const hashFinal: Array<{ password_hash: string }> = await dataSource.query(
+      `SELECT password_hash FROM customer_authentication_credentials
+        WHERE customer_id = $1 AND deleted_at IS NULL`,
+      [customerId],
+    );
+    expect(hashFinal[0]!.password_hash).toBe(hashBefore[0]!.password_hash);
+
+    const historyAfter: Array<{ count: string }> = await dataSource.query(
+      `SELECT count(*)::text AS count FROM password_histories h
+         JOIN customer_authentication_credentials c ON c.id = h.credential_id
+        WHERE c.customer_id = $1`,
+      [customerId],
+    );
+    expect(Number(historyAfter[0]!.count)).toBe(Number(historyBefore[0]!.count));
+
+    // The old passcode still works — nothing changed through either expired path.
+    expect((await login(storedPhone, PASSCODE)).status).toBe(200);
+  }, 180000);
+
   // 15. Eligibility loss revokes financial access permanently (no silent reactivation).
   it('15. denies financial access after eligibility loss and never restores the withdrawn session', async () => {
     const { customerId, phone: storedPhone } = await enrolCustomer();
@@ -714,7 +830,7 @@ describe('ARENA 4 customer journey (real backend + PostgreSQL)', () => {
     // A wrong current password cannot rotate, and the new value must actually differ.
     await request(server())
       .post('/api/v1/customers/credentials/rotate')
-      .send({ customerId, currentPassword: '000000', newPassword: 'RotatedPasscode1' })
+      .send({ customerId, currentPassword: '000000', newPassword: '654321' })
       .expect(401);
     await request(server())
       .post('/api/v1/customers/credentials/rotate')
@@ -723,7 +839,7 @@ describe('ARENA 4 customer journey (real backend + PostgreSQL)', () => {
 
     const rotated = await request(server())
       .post('/api/v1/customers/credentials/rotate')
-      .send({ customerId, currentPassword: PASSCODE, newPassword: 'RotatedPasscode1' })
+      .send({ customerId, currentPassword: PASSCODE, newPassword: '654321' })
       .expect(200);
     expect(rotated.body.accessToken).toBeTruthy();
     expect(rotated.body.customerId).toBe(customerId);
@@ -731,7 +847,7 @@ describe('ARENA 4 customer journey (real backend + PostgreSQL)', () => {
 
     // The rotated credential is the only one that authenticates now.
     await login(storedPhone, PASSCODE).expect(401);
-    const fresh = await login(storedPhone, 'RotatedPasscode1').expect(200);
+    const fresh = await login(storedPhone, '654321').expect(200);
     expect(fresh.body.accessToken).toBeTruthy();
 
     const [credential]: Array<{
@@ -759,7 +875,7 @@ describe('ARENA 4 customer journey (real backend + PostgreSQL)', () => {
     // Rotation is not a second password-management path: a normal credential is refused.
     await request(server())
       .post('/api/v1/customers/credentials/rotate')
-      .send({ customerId, currentPassword: 'RotatedPasscode1', newPassword: 'AnotherPasscode2' })
+      .send({ customerId, currentPassword: '654321', newPassword: '121212' })
       .expect(403);
   }, 120000);
 

@@ -102,6 +102,11 @@ describe('CredentialRecoveryScreen', () => {
     mockParams = { purpose: 'LOGIN_PASSCODE' };
   });
 
+  afterEach(() => {
+    // N35 tests spy on Date.now; always restore so a failing assertion cannot leak the clock.
+    jest.restoreAllMocks();
+  });
+
   test('shows the support pathway when the approved recovery policy is disabled', async () => {
     api.policy.mockResolvedValue({ ...POLICY, enabled: false });
     const { getByText, queryByPlaceholderText } = render(<CredentialRecoveryScreen />);
@@ -207,6 +212,106 @@ describe('CredentialRecoveryScreen', () => {
     await waitFor(() => expect(getByText('Check your details')).toBeTruthy());
     expect(api.requestChallenge).not.toHaveBeenCalled();
   });
+
+  // N35 — expired challenge cannot change credentials (v8 p60).
+  test('shows the expired-code state only when the server-supplied lifetime has elapsed', async () => {
+    const now = jest.spyOn(Date, 'now');
+    let clock = 1_700_000_000_000;
+    now.mockImplementation(() => clock);
+
+    api.policy.mockResolvedValue(POLICY);
+    api.requestChallenge.mockResolvedValue({
+      status: 'ACCEPTED',
+      purpose: 'LOGIN_PASSCODE',
+      challengeId: '21111111-1111-4111-8111-111111111111',
+      resendAfterSeconds: 60,
+      expiresInSeconds: 600,
+    });
+    // The backend's expiry refusal is byte-identical to a wrong-code refusal.
+    api.verifyChallenge.mockRejectedValue(
+      new ApiError('This recovery request is invalid or has expired.', 401),
+    );
+
+    const { getByText, getByPlaceholderText, queryByText } = render(<CredentialRecoveryScreen />);
+    await waitFor(() => expect(getByText('Send recovery code')).toBeTruthy());
+    fireEvent.changeText(getByPlaceholderText('e.g. 08012345678'), '08012345678');
+    fireEvent.press(getByText('Send recovery code'));
+    await waitFor(() => expect(getByText('Verify code')).toBeTruthy());
+
+    // Still inside the server's 600s window → honest wrong-code feedback, NOT the expiry state.
+    clock += 5_000;
+    fireEvent.changeText(getByPlaceholderText('123456'), '000000');
+    fireEvent.press(getByText('Verify code'));
+    await waitFor(() => expect(getByText('That code did not match')).toBeTruthy());
+    expect(queryByText('Let\u2019s send a new code')).toBeNull();
+    expect(queryByText("Let's send a new code")).toBeNull();
+
+    // Past the server-issued lifetime → dedicated expired state, credential untouched.
+    clock += 700_000;
+    api.verifyChallenge.mockRejectedValue(
+      new ApiError('This recovery request is invalid or has expired.', 401),
+    );
+    fireEvent.changeText(getByPlaceholderText('123456'), '482913');
+    fireEvent.press(getByText('Verify code'));
+    await waitFor(() => expect(getByText("Let's send a new code")).toBeTruthy());
+    expect(
+      getByText('Your recovery code has expired. Request a fresh code to continue.'),
+    ).toBeTruthy();
+    expect(getByText('Your credential has not been changed.')).toBeTruthy();
+    expect(getByText('Send a new code')).toBeTruthy();
+    expect(getByText('Back to sign in')).toBeTruthy();
+    // A fresh code restarts the challenge; no credential step was ever reachable from EXPIRED.
+    expect(queryByText('Replace credential')).toBeNull();
+    expect(api.complete).not.toHaveBeenCalled();
+
+    now.mockRestore();
+  });
+
+  test('an elapsed recovery token on completion also lands on the expired state with nothing changed', async () => {
+    const now = jest.spyOn(Date, 'now');
+    let clock = 1_710_000_000_000;
+    now.mockImplementation(() => clock);
+
+    api.policy.mockResolvedValue(POLICY);
+    api.requestChallenge.mockResolvedValue({
+      status: 'ACCEPTED',
+      purpose: 'LOGIN_PASSCODE',
+      challengeId: '31111111-1111-4111-8111-111111111111',
+      resendAfterSeconds: 60,
+      expiresInSeconds: 600,
+    });
+    api.verifyChallenge.mockResolvedValue({
+      status: 'VERIFIED',
+      purpose: 'LOGIN_PASSCODE',
+      recoveryToken: 'B'.repeat(43),
+      expiresInSeconds: 600,
+      deviceVerification: 'OTP_AND_IDENTITY_EVIDENCE',
+    });
+    api.complete.mockRejectedValue(
+      new ApiError('This recovery request is invalid or has expired.', 401),
+    );
+
+    const { getByText, getByPlaceholderText, queryByText } = render(<CredentialRecoveryScreen />);
+    await waitFor(() => expect(getByText('Send recovery code')).toBeTruthy());
+    fireEvent.changeText(getByPlaceholderText('e.g. 08012345678'), '08012345678');
+    fireEvent.press(getByText('Send recovery code'));
+    await waitFor(() => expect(getByText('Verify code')).toBeTruthy());
+    fireEvent.changeText(getByPlaceholderText('123456'), '482913');
+    fireEvent.press(getByText('Verify code'));
+    await waitFor(() => expect(getByText('Replace credential')).toBeTruthy());
+
+    // The token's server-issued 600s lifetime elapses before completion.
+    clock += 601_000;
+    fireEvent.changeText(getByPlaceholderText('Enter six digits'), '246810');
+    fireEvent.changeText(getByPlaceholderText('Repeat six digits'), '246810');
+    fireEvent.press(getByText('Replace credential'));
+
+    await waitFor(() => expect(getByText("Let's send a new code")).toBeTruthy());
+    expect(getByText('Your credential has not been changed.')).toBeTruthy();
+    expect(queryByText('Credential replaced')).toBeNull();
+
+    now.mockRestore();
+  });
 });
 
 describe('CredentialRotationScreen', () => {
@@ -219,21 +324,21 @@ describe('CredentialRotationScreen', () => {
     };
   });
 
-  test('requires an 8-character new password that differs from the temporary one', async () => {
+  test('requires a six-digit login passcode that differs from the temporary one', async () => {
     const { getByText, getByPlaceholderText } = render(<CredentialRotationScreen />);
 
-    fireEvent.changeText(getByPlaceholderText('From your MonieNaija message'), 'Temp#12345');
-    fireEvent.changeText(getByPlaceholderText('At least 8 characters'), 'short');
-    fireEvent.press(getByText('Change password and sign in'));
+    fireEvent.changeText(getByPlaceholderText('From your MonieNaija message'), '112233');
+    fireEvent.changeText(getByPlaceholderText('6-digit login passcode'), 'short');
+    fireEvent.press(getByText('Set passcode'));
 
     await waitFor(() => expect(getByText('Check your details')).toBeTruthy());
     expect(mockRotate).not.toHaveBeenCalled();
 
-    fireEvent.changeText(getByPlaceholderText('At least 8 characters'), 'Temp#12345');
-    fireEvent.press(getByText('Change password and sign in'));
+    fireEvent.changeText(getByPlaceholderText('6-digit login passcode'), '112233');
+    fireEvent.press(getByText('Set passcode'));
     await waitFor(() =>
       expect(
-        getByText('The new password must be different from the temporary password'),
+        getByText('The new login passcode must be different from the temporary password'),
       ).toBeTruthy(),
     );
     expect(mockRotate).not.toHaveBeenCalled();
@@ -244,12 +349,12 @@ describe('CredentialRotationScreen', () => {
     const { getByText, getByPlaceholderText } = render(<CredentialRotationScreen />);
 
     fireEvent.changeText(getByPlaceholderText('From your MonieNaija message'), 'Temp#12345');
-    fireEvent.changeText(getByPlaceholderText('At least 8 characters'), 'NewPass#2026');
-    fireEvent.changeText(getByPlaceholderText('Repeat the new password'), 'NewPass#2026');
-    fireEvent.press(getByText('Change password and sign in'));
+    fireEvent.changeText(getByPlaceholderText('6-digit login passcode'), '654321');
+    fireEvent.changeText(getByPlaceholderText('Repeat the passcode'), '654321');
+    fireEvent.press(getByText('Set passcode'));
 
     await waitFor(() => expect(getByText('Financial access not yet available')).toBeTruthy());
-    expect(mockRotate).toHaveBeenCalledWith('Temp#12345', 'NewPass#2026');
+    expect(mockRotate).toHaveBeenCalledWith('Temp#12345', '654321');
   });
 
   test('refuses to rotate without a pending rotation attempt', async () => {
@@ -262,9 +367,9 @@ describe('CredentialRotationScreen', () => {
 
     await waitFor(() => expect(getByText('Start signing in again')).toBeTruthy());
     fireEvent.changeText(getByPlaceholderText('From your MonieNaija message'), 'Temp#12345');
-    fireEvent.changeText(getByPlaceholderText('At least 8 characters'), 'NewPass#2026');
-    fireEvent.changeText(getByPlaceholderText('Repeat the new password'), 'NewPass#2026');
-    fireEvent.press(getByText('Change password and sign in'));
+    fireEvent.changeText(getByPlaceholderText('6-digit login passcode'), '654321');
+    fireEvent.changeText(getByPlaceholderText('Repeat the passcode'), '654321');
+    fireEvent.press(getByText('Set passcode'));
     expect(mockRotate).not.toHaveBeenCalled();
   });
 });

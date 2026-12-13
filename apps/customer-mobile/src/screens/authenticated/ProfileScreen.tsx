@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { theme } from '../../theme';
+import { TabBar } from '../../components/TabBar';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { LoadingState } from '../../components/LoadingState';
@@ -183,7 +184,9 @@ export const ProfileScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.content}>
+      {/* ARENA 20 (O15): the profile is taller than the viewport — scroll the content so
+          the lower actions (Support, Log out) can never sit underneath the fixed footer. */}
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>{(displayName || 'M').charAt(0).toUpperCase()}</Text>
@@ -218,6 +221,19 @@ export const ProfileScreen: React.FC = () => {
                 <Text style={styles.menuChipText}>Verified</Text>
               </View>
             ) : null}
+            <Feather name="chevron-right" size={18} color={theme.colors.neutral.slate} />
+          </TouchableOpacity>
+          <View style={styles.menuDivider} />
+          {/* ARENA 20 — O24: saved-beneficiary management entry (v8 p13). */}
+          <TouchableOpacity
+            style={styles.menuRow}
+            onPress={() => navigation.navigate('SavedBeneficiaries')}
+            testID="profile-menu-beneficiaries"
+          >
+            <View style={styles.menuIcon}>
+              <Feather name="users" size={16} color={theme.colors.board.green} />
+            </View>
+            <Text style={styles.menuLabel}>Saved beneficiaries</Text>
             <Feather name="chevron-right" size={18} color={theme.colors.neutral.slate} />
           </TouchableOpacity>
           <View style={styles.menuDivider} />
@@ -377,7 +393,8 @@ export const ProfileScreen: React.FC = () => {
           variant="outline"
           onPress={logout}
         />
-      </View>
+      </ScrollView>
+      <TabBar active="Profile" />
     </SafeAreaView>
   );
 };

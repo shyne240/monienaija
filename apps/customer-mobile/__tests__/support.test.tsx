@@ -463,4 +463,35 @@ describe('CreateSupportTicketScreen — prefill, idempotency, transaction linkag
       resolvePost({ id: 'ticket-new' });
     });
   });
+
+  // N33 · Case submission failed: a rejected create surfaces an honest error, keeps the
+  // form (no phantom ticket, no navigation away) and stays retryable under the same key.
+  test('a failed submit shows a server-surfaced error, does not navigate away and keeps the form', async () => {
+    (ApiClient.post as jest.Mock).mockRejectedValueOnce(new ApiError('Service unavailable.', 503));
+
+    const { getByPlaceholderText, getByTestId, findByText } = render(<CreateSupportTicketScreen />);
+    fireEvent.changeText(
+      getByPlaceholderText('Brief summary of the issue'),
+      'Transfer stuck pending',
+    );
+    fireEvent.changeText(
+      getByPlaceholderText('Describe what happened, including dates/amounts if relevant'),
+      'The transfer never completed and I want to know its status.',
+    );
+
+    await act(async () => {
+      fireEvent.press(getByTestId('support-submit-button'));
+    });
+
+    expect(await findByText('Service unavailable.')).toBeTruthy();
+    expect(mockGoBack).not.toHaveBeenCalled();
+    expect(
+      (getByPlaceholderText('Brief summary of the issue') as { props: { value: string } }).props
+        .value,
+    ).toBe('Transfer stuck pending');
+    expect(ApiClient.post).toHaveBeenCalledTimes(1);
+    // The failed attempt kept its idempotency key: a deliberate retry reuses it.
+    const [, , options] = (ApiClient.post as jest.Mock).mock.calls[0];
+    expect(options?.idempotencyKey).toEqual(expect.any(String));
+  });
 });

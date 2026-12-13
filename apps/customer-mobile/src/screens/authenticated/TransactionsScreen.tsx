@@ -14,6 +14,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { theme } from '../../theme';
+import { TabBar } from '../../components/TabBar';
 import { TransactionRow } from '../../components/TransactionRow';
 import { Button } from '../../components/Button';
 import { LoadingState } from '../../components/LoadingState';
@@ -433,12 +434,14 @@ export const TransactionsScreen: React.FC = () => {
                 </View>
               ) : null}
               <Text style={styles.emptyTitle}>
-                {hasActiveFilters ? 'No matching transactions' : 'No transaction records found.'}
+                {hasActiveFilters
+                  ? 'No matching transactions'
+                  : 'Your first transaction starts here'}
               </Text>
               <Text style={styles.stateText}>
                 {hasActiveFilters
                   ? 'Try a different recipient, reference, amount, date or status.'
-                  : 'Your recorded wallet and banking activity will appear here.'}
+                  : 'Your wallet activity will appear here when you send or receive money.'}
               </Text>
               {hasActiveFilters ? (
                 <Button
@@ -464,6 +467,7 @@ export const TransactionsScreen: React.FC = () => {
         }
         contentContainerStyle={styles.listContent}
       />
+      <TabBar active="History" />
     </SafeAreaView>
   );
 };

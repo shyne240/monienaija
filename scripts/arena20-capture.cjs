@@ -315,6 +315,91 @@ async function sidecar(pathname, payload) {
 }
 
 /**
+ * Provisioning is idempotent for re-runs against a live disposable database: a duplicate
+ * key means the fixture already exists, so resolve its ids from the database instead of
+ * failing (the sidecar's insert-only recipe cannot answer a repeat call).
+ */
+async function ensureProvisioned(payload) {
+  try {
+    return await sidecar('/provision', payload);
+  } catch (error) {
+    if (!String(error && error.message).includes('duplicate key')) throw error;
+    const { Client } = require(path.join(ROOT, 'node_modules/pg'));
+    // Locate the live embedded cluster: the postgres process started by arena20-boot-api.
+    let socketDir = null;
+    for (const pid of fs.readdirSync('/proc')) {
+      if (!/^\d+$/.test(pid)) continue;
+      let cmd = '';
+      try {
+        // cmdline entries are NUL-separated; normalize before matching.
+        cmd = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').replace(/\0/g, ' ');
+      } catch {
+        continue;
+      }
+      const match = cmd.match(/-D\s+(\/tmp\/arena20-kyc-[A-Za-z0-9]+)\/pgdata/);
+      if (match) {
+        socketDir = `${match[1]}/socket`;
+        break;
+      }
+    }
+    if (!socketDir) throw error;
+    let cluster = {};
+    try {
+      cluster = JSON.parse(
+        fs.readFileSync(path.join(socketDir, '..', 'cluster.json'), 'utf8'),
+      );
+    } catch {
+      /* port comes from the cmdline when cluster.json is unreadable */
+    }
+    const port = cluster.port || Number((cmd.match(/-p\s+(\d+)/) || [])[1]);
+    const client = new Client({
+      host: socketDir,
+      port,
+      user: cluster.role || 'kyc_synthetic',
+      database: 'postgres',
+    });
+    await client.connect();
+    let dbName = null;
+    try {
+      const dbs = await client.query(
+        "SELECT datname FROM pg_database WHERE datname LIKE 'kyc_batch2_%'",
+      );
+      dbName = dbs.rows[0] && dbs.rows[0].datname;
+    } finally {
+      await client.end();
+    }
+    if (!dbName) throw error;
+    const dbClient = new Client({
+      host: socketDir,
+      port,
+      user: cluster.role || 'kyc_synthetic',
+      database: dbName,
+    });
+    await dbClient.connect();
+    try {
+      const customers = await dbClient.query(
+        'SELECT id FROM customers WHERE reference = $1 AND deleted_at IS NULL',
+        [payload.reference],
+      );
+      const customerId = customers.rows[0] && customers.rows[0].id;
+      if (!customerId) throw error;
+      const wallets = await dbClient.query(
+        "SELECT id FROM wallet_accounts WHERE customer_id = $1 AND currency = 'NGN' LIMIT 1",
+        [customerId],
+      );
+      return {
+        customerId,
+        walletId: wallets.rows[0] && wallets.rows[0].id,
+        reference: payload.reference,
+        reused: true,
+      };
+    } finally {
+      await dbClient.end();
+    }
+  }
+}
+
+/**
  * Drives the real registration UI end to end for capture, then signs the onboarding-only
  * customer out and lands on the Login screen. Never used for authenticated screens — the
  * synthetic customer is DRAFT/onboarding-only by design.
@@ -505,9 +590,9 @@ async function login(page, phone) {
     void signIn;
   }
   await fillByPlaceholder(page, 'e.g. 08012345678', phone);
-  await page.getByPlaceholder('••••••••').fill(PASSCODE);
+  await page.getByPlaceholder('••••••').fill(PASSCODE);
   await page.getByTestId('login-submit').click();
-  await page.getByText('Transfer', { exact: true }).first().waitFor({ timeout: 45000 });
+  await page.getByText('To MonieNaija', { exact: true }).first().waitFor({ timeout: 45000 });
 }
 
 async function main() {
@@ -520,21 +605,21 @@ async function main() {
 
   // Financially real customers (ACTIVE + KYC-approved + governed NGN wallet + passcode/PIN).
   const customers = {};
-  customers.A = await sidecar('/provision', {
+  customers.A = await ensureProvisioned({
     phone: PHONES.A,
     displayName: 'Amaka Obi',
     passcode: PASSCODE,
     pin: PIN,
     reference: 'mn-8011111111',
   });
-  customers.B = await sidecar('/provision', {
+  customers.B = await ensureProvisioned({
     phone: PHONES.B,
     displayName: 'Chidi Okeke',
     passcode: PASSCODE,
     pin: PIN,
     reference: 'mn-8022222222',
   });
-  customers.D = await sidecar('/provision', {
+  customers.D = await ensureProvisioned({
     phone: PHONES.D,
     displayName: 'Ngozi Eze',
     passcode: PASSCODE,
@@ -607,18 +692,18 @@ async function main() {
     await login(page, PHONES.A);
 
     /* ── transfer: initial, match, search, review, unfunded attempt ─ */
-    await pressText(page, 'Transfer');
+    await pressText(page, 'To MonieNaija');
     await page.getByTestId('recipient-number').waitFor({ timeout: 30000 });
     await shot(page, 'transfer-initial', '03 Transfer (10-digit field + recipients)');
 
     await page.getByTestId('recipient-number').fill(PHONES.B.replace(/^0/, ''));
-    await pressText(page, 'Verify recipient');
+    // ARENA 20 F01 — the lookup is automatic; F02 — the holder is explicitly selected.
     await page.getByTestId('recipient-name').waitFor({ timeout: 30000 });
+    await pressText(page, 'Use this recipient');
     await shot(page, 'transfer-match', '03 Transfer (verified match: icon, name, masked number)');
 
     // Confirmed no-match: valid10-digit canonical shape (starts7–9), no such customer.
     await page.getByTestId('recipient-number').fill('7055555555');
-    await pressText(page, 'Verify recipient');
     await page
       .getByText('No MonieNaija account found', { exact: true })
       .waitFor({ timeout: 30000 });
@@ -626,8 +711,8 @@ async function main() {
 
     // Back to the match for the rest of the flow.
     await page.getByTestId('recipient-number').fill(PHONES.B.replace(/^0/, ''));
-    await pressText(page, 'Verify recipient');
     await page.getByTestId('recipient-name').waitFor({ timeout: 30000 });
+    await pressText(page, 'Use this recipient');
     await pressText(page, 'Save recipient');
     await page
       .getByText(/Saved: /)
@@ -863,11 +948,11 @@ async function main() {
     /* ── pending recovery: interrupt a confirm mid-flight (designed state) ── */
     try {
       await goBackToHome(page);
-      await pressText(page, 'Transfer', 15000);
+      await pressText(page, 'To MonieNaija', 15000);
       await page.getByTestId('recipient-number').waitFor({ timeout: 30000 });
       await page.getByTestId('recipient-number').fill(PHONES.B.replace(/^0/, ''));
-      await pressText(page, 'Verify recipient');
       await page.getByTestId('recipient-name').waitFor({ timeout: 30000 });
+      await pressText(page, 'Use this recipient');
       await page.getByTestId('send-amount').fill('250.00');
       await pressText(page, 'Review fees');
       await page.getByTestId('quote-summary').waitFor({ timeout: 30000 });
@@ -990,7 +1075,7 @@ async function main() {
     const TEMP_PASSWORD = 'TempPass2026!';
     await sidecar('/rotate', { customerId: customers.D.customerId, tempPassword: TEMP_PASSWORD });
     await fillByPlaceholder(page, 'e.g. 08012345678', PHONES.D);
-    (await waitForVisiblePlaceholder(page, '••••••••', 20000)).fill(TEMP_PASSWORD);
+    (await waitForVisiblePlaceholder(page, '••••••', 20000)).fill(TEMP_PASSWORD);
     await page.getByTestId('login-submit').click();
     // While the login request is in flight AppNavigator swaps to Splash; when it settles the
     // unauthenticated stack remounts at Welcome with `rotationRequired` still held in the store.
@@ -1003,8 +1088,10 @@ async function main() {
       .first()
       .waitFor({ timeout: 30000 });
     await pressText(page, 'Change my temporary password');
+    // O05 rotation copy (six-digit passcode contract): heading is "Set login passcode".
     await page
-      .getByText('Change password and sign in', { exact: true })
+      .getByText('Set login passcode', { exact: true })
+      .first()
       .waitFor({ timeout: 30000 });
     await shot(page, 'credential-rotation', '01 Rotation (first login with temporary password)');
 

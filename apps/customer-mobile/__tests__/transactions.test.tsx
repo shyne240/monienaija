@@ -183,14 +183,19 @@ describe('Transactions Screen History Tests', () => {
     });
   });
 
-  test('should render empty state correctly', async () => {
+  test('renders the distinct zero-activity state with the approved design copy', async () => {
     (ApiClient.get as jest.Mock).mockResolvedValueOnce({ items: [] });
 
-    const { getByText } = render(<TransactionsScreen />);
+    const { getByText, queryByText } = render(<TransactionsScreen />);
 
     await waitFor(() => {
-      expect(getByText('No transaction records found.')).toBeTruthy();
+      expect(getByText('Your first transaction starts here')).toBeTruthy();
     });
+    expect(
+      getByText('Your wallet activity will appear here when you send or receive money.'),
+    ).toBeTruthy();
+    // The zero-activity state must never borrow the no-search-results copy.
+    expect(queryByText('No matching transactions')).toBeNull();
   });
 
   test('should render an error banner when the request fails, without crashing', async () => {

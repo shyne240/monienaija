@@ -19,6 +19,21 @@ export type RootStackParamList = {
   // Authenticated screens
   Home: undefined;
   SendMoney: undefined;
+  /**
+   * ARENA 20 (O06) — the Transfer footer entry. Exposes the two separate transfer routes
+   * (To MonieNaija, To Banks) as distinct choices; never a shared Wallet/Bank mode toggle.
+   */
+  TransferChooser: undefined;
+  /**
+   * ARENA 20 (F05/F09/F06) — To Banks external journey entry: account number + searchable
+   * bank directory with automatic name enquiry. No manual "Verify recipient" step.
+   */
+  BankTransfer: undefined;
+  /**
+   * ARENA 20 (O24) — saved-beneficiary management (v8 p13). Remove is the approved per-row
+   * action; renaming stays disabled until its audit/migration proposal is approved.
+   */
+  SavedBeneficiaries: undefined;
   // INTEGRATION (integration/main-backend-frontend-20261030): `main` ships FundWalletScreen and
   // WithdrawScreen (and had these two route keys); the backend lineage's navigator never registers
   // them and its own screen set uses the /customers/me/* contract instead. Both screens therefore

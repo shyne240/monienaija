@@ -16,6 +16,8 @@ import { CredentialRotationScreen } from '../screens/unauthenticated/CredentialR
 import { HomeScreen } from '../screens/authenticated/HomeScreen';
 import { CardsScreen } from '../screens/authenticated/CardsScreen';
 import { QuotedSendMoneyScreen as SendMoneyScreen } from '../screens/authenticated/QuotedSendMoneyScreen';
+import { TransferChooserScreen } from '../screens/authenticated/TransferChooserScreen';
+import { BankTransferScreen } from '../screens/authenticated/BankTransferScreen';
 import { TransactionsScreen } from '../screens/authenticated/TransactionsScreen';
 import { ProfileScreen } from '../screens/authenticated/ProfileScreen';
 import { TransactionPinScreen } from '../screens/authenticated/TransactionPinScreen';
@@ -28,13 +30,17 @@ import { KycStatusScreen } from '../screens/authenticated/KycStatusScreen';
 import { AddMoneyScreen } from '../screens/authenticated/AddMoneyScreen';
 import { TransferStatusScreen } from '../screens/authenticated/TransferStatusScreen';
 import { BankWithdrawalScreen } from '../screens/authenticated/BankWithdrawalScreen';
+import { SavedBeneficiariesScreen } from '../screens/authenticated/SavedBeneficiariesScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export const AppNavigator: React.FC = () => {
-  const { isAuthenticated, isLoading } = useAuthStore();
+  const { isAuthenticated, isHydrating } = useAuthStore();
 
-  if (isLoading) {
+  // Splash only while the initial session restore runs. A session operation's
+  // `isLoading` must NOT remount the navigator: the sign-in screen has to stay mounted
+  // to render its own attempt outcome (N40 connection-unavailable, N10 sign-in error).
+  if (isHydrating) {
     return (
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Splash" component={SplashScreen} />
@@ -88,7 +94,22 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="SendMoney"
             component={SendMoneyScreen}
-            options={{ title: 'Send Money' }}
+            options={{ title: 'To MonieNaija' }}
+          />
+          <Stack.Screen
+            name="TransferChooser"
+            component={TransferChooserScreen}
+            options={{ title: 'Transfer', headerTitleAlign: 'center' }}
+          />
+          <Stack.Screen
+            name="BankTransfer"
+            component={BankTransferScreen}
+            options={{ title: 'To Banks' }}
+          />
+          <Stack.Screen
+            name="SavedBeneficiaries"
+            component={SavedBeneficiariesScreen}
+            options={{ title: 'Saved beneficiaries' }}
           />
           <Stack.Screen
             name="Transactions"

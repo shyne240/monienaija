@@ -23,6 +23,7 @@ describe('LoadingState motion preference', () => {
     const still = require('../assets/monienaija-loading-static.png');
     const animated = require('../assets/monienaija-loading-logo.gif');
     expect(screen.getByTestId('brand-loader').props.source).toEqual(still);
+    expect(screen.getByTestId('brand-loader').props.defaultSource).toEqual(still);
     await waitFor(() => expect(screen.getByTestId('brand-loader').props.source).toEqual(animated));
     act(() => onChange(true));
     expect(screen.getByTestId('brand-loader').props.source).toEqual(still);

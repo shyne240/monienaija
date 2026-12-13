@@ -15,6 +15,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
 
 import { theme } from '../../theme';
+import { TabBar } from '../../components/TabBar';
 import { LoadingState } from '../../components/LoadingState';
 import { BrandWordmark } from '../../components/BrandWordmark';
 import { Button } from '../../components/Button';
@@ -252,10 +253,22 @@ export const HomeScreen: React.FC = () => {
 
         {!!error && (
           <View style={styles.errorBanner} accessibilityRole="alert">
-            <Text style={styles.errorText}>{error}</Text>
-            <TouchableOpacity onPress={onRefresh} accessibilityRole="button" hitSlop={8}>
-              <Text style={styles.retryLink}>Retry</Text>
-            </TouchableOpacity>
+            <Text style={styles.errorTitle}>Your wallet couldn’t load</Text>
+            <Text style={styles.errorText}>We can’t show your balance right now.</Text>
+            <Text style={styles.errorText}>Check before you transact</Text>
+            <Text style={styles.errorText}>Refresh your wallet before starting a payment.</Text>
+            <View style={styles.errorActions}>
+              <TouchableOpacity onPress={onRefresh} accessibilityRole="button" hitSlop={8}>
+                <Text style={styles.retryLink}>Refresh wallet</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Support')}
+                accessibilityRole="button"
+                hitSlop={8}
+              >
+                <Text style={styles.retryLink}>Get help</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
 
@@ -363,12 +376,19 @@ export const HomeScreen: React.FC = () => {
           </View>
         )}
 
+        {/* ARENA 20 (O06): two separate transfer routes — never one shared mode toggle. */}
         <View style={styles.actionsRow}>
           <Button
-            label="Transfer"
+            label="To MonieNaija"
             icon="send"
             style={styles.primaryAction}
             onPress={() => navigation.navigate('SendMoney')}
+          />
+          <Button
+            label="To Banks"
+            icon="grid"
+            style={styles.primaryAction}
+            onPress={() => navigation.navigate('BankTransfer')}
           />
           <Button
             label="Add money"
@@ -528,6 +548,7 @@ export const HomeScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
       </ScrollView>
+      <TabBar active="Home" />
     </SafeAreaView>
   );
 };
@@ -600,19 +621,27 @@ const styles = StyleSheet.create({
     color: theme.colors.board.greenDeep,
   },
   errorBanner: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
     backgroundColor: theme.colors.feedback.errorLight,
     borderRadius: 10,
     padding: theme.spacing.md,
     marginBottom: theme.spacing.md,
+    gap: theme.spacing.xs,
+  },
+  errorTitle: {
+    color: theme.colors.feedback.error,
+    fontWeight: theme.typography.weights.bold,
+    fontSize: theme.typography.sizes.sm,
   },
   errorText: {
-    flex: 1,
     color: theme.colors.feedback.error,
     fontSize: theme.typography.sizes.xs,
-    marginRight: theme.spacing.sm,
+  },
+  errorActions: {
+    flexDirection: 'row',
+    gap: theme.spacing.lg,
+    marginTop: theme.spacing.xs,
   },
   retryLink: {
     color: theme.colors.feedback.error,

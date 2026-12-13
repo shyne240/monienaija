@@ -96,4 +96,22 @@ describe('TransferStatusScreen — recovery without repeating a payment', () => 
     expect(ApiClient.get).toHaveBeenCalledWith('/customers/me/banking/transfers/op-ref-1');
     expect(ApiClient.post).not.toHaveBeenCalled();
   });
+
+  // ARENA 20 — O11 (v8 p15): the approved Track-transfer artwork copy, rendered verbatim.
+  test('renders the approved Track transfer artwork copy over the server-derived timeline', async () => {
+    (ApiClient.get as jest.Mock).mockResolvedValue(
+      statusResponse({ state: 'PROCESSING', bankCode: 'Access Bank' }),
+    );
+    const { getByText } = render(<TransferStatusScreen {...screenProps()} />);
+    await waitFor(() => expect(getByText('Track transfer')).toBeTruthy());
+    expect(getByText('Transfer initiated')).toBeTruthy();
+    expect(getByText('Processing')).toBeTruthy();
+    expect(getByText("We're sending the money to the bank.")).toBeTruthy();
+    expect(getByText("At the recipient's bank")).toBeTruthy();
+    expect(getByText('Awaiting confirmation from Access Bank.')).toBeTruthy();
+    expect(getByText('Completed')).toBeTruthy();
+    expect(getByText("You'll see a confirmation shortly.")).toBeTruthy();
+    expect(getByText('Transaction reference')).toBeTruthy();
+    expect(getByText('Get help')).toBeTruthy();
+  });
 });

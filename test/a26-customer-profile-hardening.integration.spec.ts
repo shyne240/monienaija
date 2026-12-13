@@ -325,7 +325,7 @@ describe('A26 Customer Profile & Settings Hardening (real PostgreSQL)', () => {
       token,
       password: oldPass,
     } = await createCustomer({ password: 'oldpass-123' });
-    const newPass = 'newpass-45678';
+    const newPass = '765432';
     const change = await request(app.getHttpServer())
       .post('/api/v1/customers/me/password')
       .set('Authorization', `Bearer ${token}`)
@@ -357,7 +357,7 @@ describe('A26 Customer Profile & Settings Hardening (real PostgreSQL)', () => {
     await request(app.getHttpServer())
       .post('/api/v1/customers/me/password')
       .set('Authorization', `Bearer ${token}`)
-      .send({ currentPassword: 'wrong-pass', newPassword: 'new-pass-123456' })
+      .send({ currentPassword: 'wrong-pass', newPassword: '654321' })
       .expect(401);
     await request(app.getHttpServer())
       .post('/api/v1/customers/me/password')
@@ -367,7 +367,7 @@ describe('A26 Customer Profile & Settings Hardening (real PostgreSQL)', () => {
     await request(app.getHttpServer())
       .post('/api/v1/customers/me/password')
       .set('Authorization', `Bearer ${token}`)
-      .send({ currentPassword: 'real-pass-123', newPassword: 'real-pass-123' })
+      .send({ currentPassword: '112233', newPassword: '112233' })
       .expect(400);
     // missing fields
     await request(app.getHttpServer())
@@ -402,7 +402,7 @@ describe('A26 Customer Profile & Settings Hardening (real PostgreSQL)', () => {
     const change = await request(app.getHttpServer())
       .post('/api/v1/customers/me/password')
       .set('Authorization', `Bearer ${token}`)
-      .send({ currentPassword: password, newPassword: 'another-pass-123' })
+      .send({ currentPassword: password, newPassword: '987654' })
       .expect(200);
     const changeLower = JSON.stringify(change.body).toLowerCase();
     // passwordVersion is allowed (not secret), but password hash / plaintext must not appear
@@ -416,7 +416,7 @@ describe('A26 Customer Profile & Settings Hardening (real PostgreSQL)', () => {
       .post('/api/v1/customers/sessions')
       .send({
         customerId: (await dataSource.query(`SELECT id FROM customers LIMIT 1`))[0].id,
-        password: 'another-pass-123',
+        password: '987654',
       })
       .catch(() => null);
     // not needed
@@ -425,7 +425,7 @@ describe('A26 Customer Profile & Settings Hardening (real PostgreSQL)', () => {
   // J. Password/PIN secrets are never persisted in plaintext (hash only)
   it('J. Password/PIN secrets are never persisted in plaintext', async () => {
     const { customerId, token, password } = await createCustomer({ password: 'plain-check-123' });
-    const newPass = 'new-plain-789012';
+    const newPass = '654321';
     await request(app.getHttpServer())
       .post('/api/v1/customers/me/password')
       .set('Authorization', `Bearer ${token}`)
@@ -452,7 +452,7 @@ describe('A26 Customer Profile & Settings Hardening (real PostgreSQL)', () => {
   // K. Security events contain no secrets
   it('K. Security events contain no secrets', async () => {
     const { customerId, token, password } = await createCustomer({ password: 'sec-event-123' });
-    const newPass = 'sec-event-45678';
+    const newPass = '445566';
     await request(app.getHttpServer())
       .post('/api/v1/customers/me/password')
       .set('Authorization', `Bearer ${token}`)
@@ -788,7 +788,7 @@ describe('A26 Customer Profile & Settings Hardening (real PostgreSQL)', () => {
     await request(app.getHttpServer())
       .post('/api/v1/customers/me/password')
       .set('Authorization', `Bearer ${token}`)
-      .send({ currentPassword: 'r-pass-123', newPassword: 'r-newpass-12345' })
+      .send({ currentPassword: 'r-pass-123', newPassword: '321654' })
       .expect(200);
     await request(app.getHttpServer())
       .get('/api/v1/customers/me/sessions')

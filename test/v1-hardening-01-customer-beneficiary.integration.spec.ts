@@ -484,6 +484,213 @@ describe('V1-HARDENING-01 Customer Beneficiary Exposure + Wallet→Wallet Transf
       .expect(400);
   });
 
+  // O24 · Saved beneficiaries — optional management (v8 p13 "Remove").
+  it('11b. PATCH status DELETED removes the saved beneficiary: audited soft-delete, gone for owner and foreign, zero ledger', async () => {
+    const a = await createCustomer();
+    const b = await createCustomer();
+    const create = await request(app.getHttpServer())
+      .post('/api/v1/customers/me/beneficiaries')
+      .set('Authorization', `Bearer ${a.token}`)
+      .send({ nickname: 'to-remove', beneficiaryIdentifier: b.phone })
+      .expect(201);
+    const id = create.body.id as string;
+    const beforeJ = await countJournals();
+
+    const removed = await request(app.getHttpServer())
+      .patch(`/api/v1/customers/me/beneficiaries/${id}`)
+      .set('Authorization', `Bearer ${a.token}`)
+      .send({ status: 'DELETED' })
+      .expect(200);
+    expect(removed.body.status).toBe('DELETED');
+    expect(removed.body.isActive).toBe(false);
+
+    // Gone for the owner afterwards…
+    await request(app.getHttpServer())
+      .get(`/api/v1/customers/me/beneficiaries/${id}`)
+      .set('Authorization', `Bearer ${a.token}`)
+      .expect(404);
+    // …and for a foreign customer (no existence leak), and it can never be reactivated.
+    const c = await createCustomer();
+    await request(app.getHttpServer())
+      .get(`/api/v1/customers/me/beneficiaries/${id}`)
+      .set('Authorization', `Bearer ${c.token}`)
+      .expect(404);
+    await request(app.getHttpServer())
+      .patch(`/api/v1/customers/me/beneficiaries/${id}`)
+      .set('Authorization', `Bearer ${a.token}`)
+      .send({ status: 'ACTIVE' })
+      .expect(404);
+
+    // Removal is never a ledger event, and the audited history records the transition.
+    expect(await countJournals()).toBe(beforeJ);
+    const history: Array<{ action: string; new_status: string }> = await dataSource.query(
+      `SELECT action, new_status FROM beneficiary_histories WHERE beneficiary_id=$1 ORDER BY created_at DESC, id DESC`,
+      [id],
+    );
+    expect(history[0]).toEqual(
+      expect.objectContaining({ action: 'STATUS_CHANGED', new_status: 'DELETED' }),
+    );
+
+    // Still-reversible SUSPENDED remains a distinct contract (never conflated with Remove).
+    const d = await createCustomer();
+    const kept = await request(app.getHttpServer())
+      .post('/api/v1/customers/me/beneficiaries')
+      .set('Authorization', `Bearer ${a.token}`)
+      .send({ nickname: 'kept-suspended', beneficiaryIdentifier: d.phone })
+      .expect(201);
+    const suspended = await request(app.getHttpServer())
+      .patch(`/api/v1/customers/me/beneficiaries/${kept.body.id as string}`)
+      .set('Authorization', `Bearer ${a.token}`)
+      .send({ status: 'SUSPENDED' })
+      .expect(200);
+    expect(suspended.body.status).toBe('SUSPENDED');
+    expect(suspended.body.isActive).toBe(false);
+    await request(app.getHttpServer())
+      .get(`/api/v1/customers/me/beneficiaries/${kept.body.id as string}`)
+      .set('Authorization', `Bearer ${a.token}`)
+      .expect(200);
+
+    // Unknown status values stay rejected.
+    await request(app.getHttpServer())
+      .patch(`/api/v1/customers/me/beneficiaries/${kept.body.id as string}`)
+      .set('Authorization', `Bearer ${a.token}`)
+      .send({ status: 'ARCHIVED' })
+      .expect(400);
+  });
+
+  // O24 · pending-row removal: a PENDING beneficiary is removable through the same audited
+  // PATCH contract (PENDING → DELETED is an allowed transition), never stranded as unmanageable.
+  it('11d. a PENDING beneficiary row can be removed through the audited PATCH contract', async () => {
+    const a = await createCustomer();
+    const pendingId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO customer_beneficiaries
+         (id, customer_id, beneficiary_type, display_name, reference,
+          destination_identifier, normalized_destination_identifier, status, verified, version)
+       VALUES ($1, $2, 'INTERNAL_CUSTOMER', 'pending-row', $3, '08099990001', '08099990001', 'PENDING', false, 1)`,
+      [pendingId, a.customerId, `pending-removal-${pendingId}`],
+    );
+
+    const removed = await request(app.getHttpServer())
+      .patch(`/api/v1/customers/me/beneficiaries/${pendingId}`)
+      .set('Authorization', `Bearer ${a.token}`)
+      .send({ status: 'DELETED' })
+      .expect(200);
+    expect(removed.body.status).toBe('DELETED');
+    expect(removed.body.isActive).toBe(false);
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/customers/me/beneficiaries/${pendingId}`)
+      .set('Authorization', `Bearer ${a.token}`)
+      .expect(404);
+    const history: Array<{ action: string; new_status: string }> = await dataSource.query(
+      `SELECT action, new_status FROM beneficiary_histories WHERE beneficiary_id=$1 ORDER BY created_at DESC, id DESC`,
+      [pendingId],
+    );
+    expect(history[0]).toEqual(
+      expect.objectContaining({ action: 'STATUS_CHANGED', new_status: 'DELETED' }),
+    );
+  });
+
+  // O24 · referenced-row removal: removing a beneficiary that a COMMITTED transfer used must
+  // leave the historical transaction untouched, must not cancel the committed operation, and
+  // must block any stale reuse of that beneficiary for verification or a new transfer.
+  it('11c. removing a beneficiary referenced by a committed transfer preserves history and blocks stale reuse', async () => {
+    const src = await createCustomer();
+    const dst = await createCustomer();
+    await setPin(src.customerId, src.token, '1234');
+    await fundWallet(src.customerId, '200000');
+    const srcWallet = await getWalletId(src.customerId);
+    const dstWallet = await getWalletId(dst.customerId);
+    const ben = await request(app.getHttpServer())
+      .post('/api/v1/customers/me/beneficiaries')
+      .set('Authorization', `Bearer ${src.token}`)
+      .send({ nickname: 'referenced', beneficiaryIdentifier: dst.phone })
+      .expect(201);
+    const benId = ben.body.id as string;
+
+    const transfer = await request(app.getHttpServer())
+      .post('/api/v1/customers/me/transfers')
+      .set('Authorization', `Bearer ${src.token}`)
+      .set('Idempotency-Key', `idem-${randomUUID()}`)
+      .send({
+        sourceWalletId: srcWallet,
+        beneficiaryId: benId,
+        amountMinor: '15000',
+        currency: 'NGN',
+        reference: `ref-${randomUUID()}`,
+        pin: '1234',
+      })
+      .expect(201);
+    const transferId = transfer.body.id as string;
+    expect(transfer.body.destinationWalletId).toBe(dstWallet);
+
+    // Snapshot the committed operation and the customer-visible history before removal.
+    const transferBefore: Array<{ status: string }> = await dataSource.query(
+      'SELECT status FROM transfers WHERE id=$1',
+      [transferId],
+    );
+    expect(transferBefore[0]!.status).toBe('COMPLETED');
+    const journalsBefore = await countJournals();
+    const linesBefore = await countLines();
+    const historyBefore = await request(app.getHttpServer())
+      .get('/api/v1/customers/me/transactions')
+      .set('Authorization', `Bearer ${src.token}`)
+      .expect(200);
+    const historyIdsBefore = (historyBefore.body.items as Array<{ id: string }>).map((t) => t.id);
+    expect(historyIdsBefore).toContain(transferId);
+
+    // Remove the referenced beneficiary.
+    await request(app.getHttpServer())
+      .patch(`/api/v1/customers/me/beneficiaries/${benId}`)
+      .set('Authorization', `Bearer ${src.token}`)
+      .send({ status: 'DELETED' })
+      .expect(200);
+
+    // (a) Historical transactions are unchanged — same list, same transfer.
+    const historyAfter = await request(app.getHttpServer())
+      .get('/api/v1/customers/me/transactions')
+      .set('Authorization', `Bearer ${src.token}`)
+      .expect(200);
+    const historyIdsAfter = (historyAfter.body.items as Array<{ id: string }>).map((t) => t.id);
+    expect(historyIdsAfter).toEqual(historyIdsBefore);
+
+    // (b) The committed operation is not cancelled or mutated by the removal.
+    const transferAfter: Array<{ status: string }> = await dataSource.query(
+      'SELECT status FROM transfers WHERE id=$1',
+      [transferId],
+    );
+    expect(transferAfter[0]!.status).toBe('COMPLETED');
+    expect(await countJournals()).toBe(journalsBefore);
+    expect(await countLines()).toBe(linesBefore);
+    const dstBalRows: Array<{ bal: string }> = await dataSource.query(
+      `SELECT COALESCE(SUM(CASE WHEN ll.direction='CREDIT' THEN ll.amount_minor ELSE -ll.amount_minor END),0)::text as bal FROM ledger_lines ll JOIN wallet_accounts wa ON wa.ledger_account_id=ll.ledger_account_id WHERE wa.id=$1`,
+      [dstWallet],
+    );
+    expect(Number(dstBalRows[0]!.bal)).toBe(15000);
+
+    // (c) Stale verification/reuse is blocked: the removed beneficiary cannot start a new
+    // transfer, and the transfer itself is still readable by id for status checks.
+    await request(app.getHttpServer())
+      .post('/api/v1/customers/me/transfers')
+      .set('Authorization', `Bearer ${src.token}`)
+      .set('Idempotency-Key', `idem-${randomUUID()}`)
+      .send({
+        sourceWalletId: srcWallet,
+        beneficiaryId: benId,
+        amountMinor: '5000',
+        currency: 'NGN',
+        pin: '1234',
+      })
+      .expect(404);
+    const detail = await request(app.getHttpServer())
+      .get(`/api/v1/customers/me/transactions/${transferId}`)
+      .set('Authorization', `Bearer ${src.token}`)
+      .expect(200);
+    expect(detail.body.id).toBe(transferId);
+    expect(await countJournals()).toBe(journalsBefore);
+  });
+
   it('13. Security: customer and agent beneficiary routes are principal scoped', async () => {
     const a = await createCustomer();
     // create agent token via direct insert like a23

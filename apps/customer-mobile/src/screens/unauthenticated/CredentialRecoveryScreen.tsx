@@ -6,6 +6,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { theme } from '../../theme';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
+import { ApiError } from '../../services/api-client';
 import { RootStackParamList } from '../../navigation/types';
 import {
   CredentialRecoveryApi,
@@ -15,6 +16,7 @@ import {
   RecoveryStep,
   describeRecoveryFailure,
   isPlausibleRecoveryPhone,
+  isRecoveryChallengeExpired,
   isValidNewSecret,
 } from '../../services/credential-recovery';
 
@@ -30,7 +32,7 @@ const PURPOSE_COPY: Record<RecoveryPurpose, { title: string; secretLabel: string
     },
     TRANSACTION_PIN: {
       title: 'Reset your transaction PIN',
-      secretLabel: 'New six-digit transaction PIN',
+      secretLabel: 'New four-digit transaction PIN',
       done: 'Your transaction PIN was replaced. Sign in again — recovery closed every open session, so the app will ask you to log in.',
     },
   };
@@ -52,6 +54,9 @@ export const CredentialRecoveryScreen: React.FC = () => {
   const route = useRoute<RouteType>();
   const purpose: RecoveryPurpose = route.params?.purpose ?? 'LOGIN_PASSCODE';
   const copy = PURPOSE_COPY[purpose];
+  // ARENA 20: passcode = six digits, transaction PIN = four digits (matches backend issuance).
+  const secretLength = purpose === 'TRANSACTION_PIN' ? 4 : 6;
+  const secretWord = secretLength === 4 ? 'four' : 'six';
 
   const [policy, setPolicy] = useState<RecoveryPolicyView | null>(null);
   const [policyError, setPolicyError] = useState<string>('');
@@ -65,6 +70,12 @@ export const CredentialRecoveryScreen: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [validationError, setValidationError] = useState('');
   const [feedback, setFeedback] = useState<RecoveryFeedback | null>(null);
+  // N35: server-supplied lifetimes, recorded the moment each response arrives so a 401 can be
+  // attributed to real elapsed expiry (the server's 401 body is identical for a wrong code).
+  const [challengeIssuedAtMs, setChallengeIssuedAtMs] = useState<number | null>(null);
+  const [challengeExpiresInSeconds, setChallengeExpiresInSeconds] = useState(0);
+  const [tokenIssuedAtMs, setTokenIssuedAtMs] = useState<number | null>(null);
+  const [tokenExpiresInSeconds, setTokenExpiresInSeconds] = useState(0);
 
   const loadPolicy = useCallback(async () => {
     setPolicyError('');
@@ -98,6 +109,8 @@ export const CredentialRecoveryScreen: React.FC = () => {
       // ACCEPTED is deliberately identical whether or not the number is recoverable: never state
       // that an account exists — only what happens next if it does.
       setChallengeId(response.challengeId);
+      setChallengeIssuedAtMs(Date.now());
+      setChallengeExpiresInSeconds(response.expiresInSeconds);
       setCode('');
       setStep('OTP');
     } catch (error) {
@@ -118,19 +131,37 @@ export const CredentialRecoveryScreen: React.FC = () => {
     try {
       const response = await CredentialRecoveryApi.verifyChallenge(challengeId, code);
       setRecoveryToken(response.recoveryToken);
+      setTokenIssuedAtMs(Date.now());
+      setTokenExpiresInSeconds(response.expiresInSeconds);
       setCode('');
       setStep('SECRET');
     } catch (error) {
       setCode('');
-      fail(error, 'OTP');
+      // N35: the server's 401 is identical for a wrong code and an expired challenge. Only when
+      // the challenge's own server-supplied lifetime has fully elapsed do we show the expiry state;
+      // a wrong code keeps the existing honest "did not match" feedback and attempt counting.
+      if (
+        error instanceof ApiError &&
+        error.status === 401 &&
+        challengeIssuedAtMs !== null &&
+        isRecoveryChallengeExpired(challengeIssuedAtMs, challengeExpiresInSeconds)
+      ) {
+        setFeedback(null);
+        setValidationError('');
+        setStep('EXPIRED');
+      } else {
+        fail(error, 'OTP');
+      }
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleComplete = async () => {
-    if (!isValidNewSecret(secret)) {
-      setValidationError(`Enter exactly six digits for the ${copy.secretLabel.toLowerCase()}`);
+    if (!isValidNewSecret(secret, purpose)) {
+      setValidationError(
+        `Enter exactly ${secretLength} digits for the ${copy.secretLabel.toLowerCase()}`,
+      );
       return;
     }
     if (secret !== confirmation) {
@@ -149,7 +180,21 @@ export const CredentialRecoveryScreen: React.FC = () => {
     } catch (error) {
       setSecret('');
       setConfirmation('');
-      fail(error, 'SECRET');
+      // N35: an expired recovery token is the same server-side expiry rule as the challenge —
+      // elapsed time past the server-issued `expiresInSeconds` proves it; nothing was changed.
+      if (
+        error instanceof ApiError &&
+        error.status === 401 &&
+        tokenIssuedAtMs !== null &&
+        isRecoveryChallengeExpired(tokenIssuedAtMs, tokenExpiresInSeconds)
+      ) {
+        setRecoveryToken('');
+        setFeedback(null);
+        setValidationError('');
+        setStep('EXPIRED');
+      } else {
+        fail(error, 'SECRET');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -215,6 +260,38 @@ export const CredentialRecoveryScreen: React.FC = () => {
           <Button
             label="Go to sign in"
             style={styles.button}
+            onPress={() => navigation.navigate('Login')}
+          />
+        </View>
+      );
+    }
+
+    // N35 — v8 p60: expired OTP/session state, in design copy. Reached only after the server
+    // refused with401 and the server-supplied lifetime has provably elapsed (see handlers).
+    if (step === 'EXPIRED') {
+      return (
+        <View style={styles.form}>
+          <Text style={styles.helperText}>Let's send a new code</Text>
+          <Text style={styles.helperText}>
+            Your recovery code has expired. Request a fresh code to continue.
+          </Text>
+          <View accessibilityRole="alert" style={[styles.banner, styles.bannerWarning]}>
+            <Text style={styles.bannerTitle}>Your credential has not been changed.</Text>
+            <Text style={styles.bannerBody}>
+              The expired code cannot reset anything. Request a fresh code to continue.
+            </Text>
+          </View>
+          <Button
+            loading={submitting}
+            label="Send a new code"
+            variant="accent"
+            style={styles.button}
+            onPress={handleRequestChallenge}
+          />
+          <Button
+            label="Back to sign in"
+            variant="text"
+            disabled={submitting}
             onPress={() => navigation.navigate('Login')}
           />
         </View>
@@ -301,8 +378,8 @@ export const CredentialRecoveryScreen: React.FC = () => {
           autoCorrect={false}
           keyboardType="number-pad"
           label={copy.secretLabel}
-          maxLength={6}
-          placeholder="Enter six digits"
+          maxLength={secretLength}
+          placeholder={`Enter ${secretWord} digits`}
           secureTextEntry
           value={secret}
           onChangeText={(text) => {
@@ -315,8 +392,8 @@ export const CredentialRecoveryScreen: React.FC = () => {
           autoCorrect={false}
           keyboardType="number-pad"
           label="Confirm new value"
-          maxLength={6}
-          placeholder="Repeat six digits"
+          maxLength={secretLength}
+          placeholder={`Repeat ${secretWord} digits`}
           secureTextEntry
           value={confirmation}
           onChangeText={(text) => {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { ProfileScreen } from '../src/screens/authenticated/ProfileScreen';
 import { ApiClient, ApiError } from '../src/services/api-client';
 
@@ -23,9 +23,10 @@ jest.mock('../src/store/auth-store', () => ({
   }),
 }));
 
+const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({
-    navigate: jest.fn(),
+    navigate: mockNavigate,
   }),
 }));
 
@@ -241,5 +242,28 @@ describe('Profile Screen Account Tests', () => {
     });
     expect(queryByText('cust-uuid-888')).toBeNull();
     expect(queryByText('Transaction Limits')).toBeNull();
+  });
+
+  // ARENA 20 — O24: the account menu exposes the saved-beneficiary management surface.
+  test('offers the saved-beneficiaries management entry that opens the O24 screen', async () => {
+    (ApiClient.get as jest.Mock).mockImplementation((url: string) => {
+      if (url === '/customers/me')
+        return Promise.resolve({
+          id: 'cust-uuid-888',
+          reference: 'MN-08012345678',
+          type: 'INDIVIDUAL',
+          status: 'ACTIVE',
+          createdAt: new Date().toISOString(),
+        });
+      if (url === '/customers/me/profile')
+        return Promise.resolve({ profile: { displayName: 'Femi Kuti' } });
+      if (url === '/customers/me/limits') return Promise.resolve({ products: [] });
+      return Promise.reject(new Error('unexpected url'));
+    });
+    const v = render(<ProfileScreen />);
+    expect(await v.findByTestId('profile-menu-beneficiaries')).toBeTruthy();
+    expect(v.getByText('Saved beneficiaries')).toBeTruthy();
+    fireEvent.press(v.getByTestId('profile-menu-beneficiaries'));
+    expect(mockNavigate).toHaveBeenCalledWith('SavedBeneficiaries');
   });
 });

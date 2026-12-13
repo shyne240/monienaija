@@ -612,7 +612,8 @@ export const RegistrationScreen: React.FC = () => {
         !session ||
         !/^\d{6}$/.test(passcode) ||
         passcode !== passcodeConfirmation ||
-        !/^\d{6}$/.test(pin) ||
+        // ARENA 20: the transaction PIN is exactly four numeric digits (issuance).
+        !/^\d{4}$/.test(pin) ||
         pin !== pinConfirmation ||
         pin === passcode
       ) {
@@ -918,11 +919,11 @@ export const RegistrationScreen: React.FC = () => {
       )}
       {step === 'CREDENTIALS' && (
         <View>
-          <Text>Step 5 of 5: Set password</Text>
+          <Text>Step 5 of 5: Secure account</Text>
           <Text style={styles.message}>
             {claimFlow
-              ? 'Account matched. Choose a six-digit passcode and a separate transaction PIN.'
-              : 'Synthetic DRAFT created. Choose separate six-digit test passcode and PIN. Financial services remain unavailable.'}
+              ? 'Account matched. Choose a six-digit passcode and a separate four-digit transaction PIN.'
+              : 'Synthetic DRAFT created. Choose a six-digit test passcode and a separate four-digit PIN. Financial services remain unavailable.'}
           </Text>
           <Input
             testID="test-passcode"
@@ -947,7 +948,7 @@ export const RegistrationScreen: React.FC = () => {
             label={claimFlow ? 'Transaction PIN' : 'Test transaction PIN'}
             secureTextEntry
             keyboardType="number-pad"
-            maxLength={6}
+            maxLength={4}
             value={pin}
             onChangeText={setPin}
           />
@@ -956,7 +957,7 @@ export const RegistrationScreen: React.FC = () => {
             label={claimFlow ? 'Confirm transaction PIN' : 'Confirm test transaction PIN'}
             secureTextEntry
             keyboardType="number-pad"
-            maxLength={6}
+            maxLength={4}
             value={pinConfirmation}
             onChangeText={setPinConfirmation}
           />
@@ -1167,41 +1168,108 @@ export const RegistrationScreen: React.FC = () => {
           {(result.startsWith('Test credentials saved') ||
             result.startsWith('Credentials saved')) && (
             <>
-              <RemainingRequirements
-                rows={
-                  claimFlow && onboardingState?.customer?.status === 'ACTIVE'
-                    ? [
-                        { label: 'Login passcode set', done: true },
-                        { label: 'Transaction PIN set', done: true },
-                        ...onboardingState.requirements.map((requirement) => ({
-                          label: requirement.label,
-                          done: requirement.state === 'MET',
-                        })),
-                      ]
-                    : [
-                        { label: 'Phone verified', done: true },
-                        {
-                          label: 'Identity (BVN/NIN) verified',
-                          done: claimFlow || !!session?.matchedAttemptId,
-                        },
-                        { label: 'Verification consent recorded', done: true },
-                        { label: 'Login passcode set', done: true },
-                        { label: 'Transaction PIN set', done: true },
-                        {
-                          label: 'KYC assessment approved (financial access)',
-                          done: false,
-                        },
-                      ]
-                }
-              />
-              <Button
-                label={
-                  claimFlow && onboardingState?.customer?.status === 'ACTIVE'
-                    ? 'Continue to sign in'
-                    : 'Continue to onboarding sign in'
-                }
-                onPress={() => setStep('ONBOARDING_LOGIN')}
-              />
+              {claimFlow &&
+              result.startsWith('Credentials saved') &&
+              onboardingState?.customer?.status !== 'ACTIVE' ? (
+                // ARENA 20 — N07 (v8 p34): the saved / access-pending registration state, mapped
+                // onto this registration result. Credentials are already created; only the
+                // account-review (financial access) step remains, exactly as the design shows.
+                <View testID="registration-progress-saved">
+                  <Text style={styles.progressTitle}>Your progress is saved</Text>
+                  <Text style={styles.message}>
+                    There's one more account review before you can transact.
+                  </Text>
+                  <View style={styles.progressList}>
+                    <View style={styles.progressRow}>
+                      <View style={styles.progressRowText}>
+                        <Text style={styles.message}>Phone verified</Text>
+                        <Text style={styles.progressStatus}>Completed</Text>
+                      </View>
+                      <Text style={styles.progressChipDone}>Done</Text>
+                    </View>
+                    <View style={styles.progressRow}>
+                      <View style={styles.progressRowText}>
+                        <Text style={styles.message}>Credentials created</Text>
+                        <Text style={styles.progressStatus}>Completed</Text>
+                      </View>
+                      <Text style={styles.progressChipDone}>Done</Text>
+                    </View>
+                    <View style={styles.progressRow}>
+                      <View style={styles.progressRowText}>
+                        <Text style={styles.message}>Financial access</Text>
+                        <Text style={styles.progressStatus}>Account eligibility pending</Text>
+                      </View>
+                      <Text style={styles.progressChipPending}>Pending</Text>
+                    </View>
+                  </View>
+                  {onboardingState?.customer ? (
+                    <Text style={styles.message}>
+                      Reference {onboardingState.customer.referenceMasked} · KYC{' '}
+                      {onboardingState.customer.kycStatus} {onboardingState.customer.kycLevel}
+                    </Text>
+                  ) : null}
+                  {onboardingStateError ? (
+                    <Text style={styles.error}>{onboardingStateError}</Text>
+                  ) : null}
+                  {/* Existing journey action, kept: the pending claim must still reach onboarding
+                      sign-in (the approved Phase C path); v8's actions are added, not substituted. */}
+                  <Button
+                    label="Continue to onboarding sign in"
+                    onPress={() => setStep('ONBOARDING_LOGIN')}
+                  />
+                  <Button
+                    label="Check verification status"
+                    variant="outline"
+                    loading={busy}
+                    onPress={() => void refreshOnboardingState()}
+                  />
+                  <Button
+                    label="Sign out"
+                    variant="text"
+                    onPress={() => {
+                      void reset().then(() => navigation.navigate('Login'));
+                    }}
+                  />
+                </View>
+              ) : (
+                <>
+                  <RemainingRequirements
+                    rows={
+                      claimFlow && onboardingState?.customer?.status === 'ACTIVE'
+                        ? [
+                            { label: 'Login passcode set', done: true },
+                            { label: 'Transaction PIN set', done: true },
+                            ...onboardingState.requirements.map((requirement) => ({
+                              label: requirement.label,
+                              done: requirement.state === 'MET',
+                            })),
+                          ]
+                        : [
+                            { label: 'Phone verified', done: true },
+                            {
+                              label: 'Identity (BVN/NIN) verified',
+                              done: claimFlow || !!session?.matchedAttemptId,
+                            },
+                            { label: 'Verification consent recorded', done: true },
+                            { label: 'Login passcode set', done: true },
+                            { label: 'Transaction PIN set', done: true },
+                            {
+                              label: 'KYC assessment approved (financial access)',
+                              done: false,
+                            },
+                          ]
+                    }
+                  />
+                  <Button
+                    label={
+                      claimFlow && onboardingState?.customer?.status === 'ACTIVE'
+                        ? 'Continue to sign in'
+                        : 'Continue to onboarding sign in'
+                    }
+                    onPress={() => setStep('ONBOARDING_LOGIN')}
+                  />
+                </>
+              )}
             </>
           )}
           {result.startsWith('Synthetic identity matched') && (
@@ -1300,6 +1368,41 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.base,
     color: theme.colors.neutral.slate,
     marginVertical: theme.spacing.md,
+  },
+  // ARENA 20 — N07 saved / access-pending checklist (v8 p34).
+  progressTitle: {
+    fontSize: theme.typography.sizes.lg ?? theme.typography.sizes.base,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.neutral.charcoal,
+    marginTop: theme.spacing.sm,
+  },
+  progressList: {
+    backgroundColor: theme.colors.surface.cream,
+    borderRadius: 10,
+    padding: theme.spacing.md,
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.sm,
+  },
+  progressRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing.sm,
+  },
+  progressRowText: { flex: 1, gap: 2 },
+  progressStatus: {
+    fontSize: theme.typography.sizes.xs,
+    color: theme.colors.neutral.slate,
+  },
+  progressChipDone: {
+    fontSize: theme.typography.sizes.xs,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.feedback.success,
+  },
+  progressChipPending: {
+    fontSize: theme.typography.sizes.xs,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.feedback.warning,
   },
   error: { color: theme.colors.feedback.error, marginVertical: theme.spacing.md },
   checklist: {

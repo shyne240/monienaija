@@ -489,11 +489,14 @@ export class CustomerAppController {
       throw new BadRequestException('newPassword is required');
     if (currentPassword.length > 1024 || newPassword.length > 128)
       throw new BadRequestException('Password length is invalid');
-    if (newPassword.length < 8)
-      throw new BadRequestException('newPassword must be at least 8 characters');
+    // ARENA 20 credential contract: a changed login credential is exactly six numeric
+    // digits (authoritative, not client-only). currentPassword verification stays
+    // permissive so existing non-conforming credentials keep working until changed.
+    if (!/^\d{6}$/.test(newPassword))
+      throw new BadRequestException('newPassword must be exactly 6 numeric digits');
     if (currentPassword === newPassword)
       throw new BadRequestException('newPassword must be different from currentPassword');
-    // Basic policy: at least 8, not trivially same, no leading/trailing spaces? preserve as-is
+    // Contract: exactly six digits, not trivially same. Preserved policy checks live above.
     // Verify current credential via existing execution service (PBKDF2/lockout, audit, timingSafeEqual)
     const authResult = await this.executionService.authenticate({
       customerId: principal.customerId!,
@@ -1351,8 +1354,8 @@ export class CustomerAppController {
   @HttpCode(200)
   async setTransactionPin(@Req() req: AuthenticatedRequest, @Body() dto: { pin: string }) {
     const principal = this.requireCustomerPrincipal(req);
-    if (!dto?.pin || typeof dto.pin !== 'string' || !/^\d{4,12}$/.test(dto.pin)) {
-      throw new BadRequestException('pin must be 4-12 digits');
+    if (!dto?.pin || typeof dto.pin !== 'string' || !/^\d{4}$/.test(dto.pin)) {
+      throw new BadRequestException('pin must be exactly 4 numeric digits');
     }
     // FIRST-TIME CREATION ONLY — a customer who already has a PIN (active or
     // locked) must use the change endpoint, which proves knowledge of the
@@ -1405,8 +1408,10 @@ export class CustomerAppController {
     if (typeof currentPin !== 'string' || !/^\d{4,12}$/.test(currentPin)) {
       throw new BadRequestException('currentPin must be 4-12 digits');
     }
-    if (typeof newPin !== 'string' || !/^\d{4,12}$/.test(newPin)) {
-      throw new BadRequestException('newPin must be 4-12 digits');
+    // ARENA 20: newly issued transaction PINs are exactly four numeric digits.
+    // currentPin keeps 4-12 so pre-transition PINs can still prove knowledge and be replaced.
+    if (typeof newPin !== 'string' || !/^\d{4}$/.test(newPin)) {
+      throw new BadRequestException('newPin must be exactly 4 numeric digits');
     }
     if (currentPin === newPin) {
       throw new BadRequestException('newPin must be different from currentPin');

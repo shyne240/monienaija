@@ -395,7 +395,7 @@ describe('V1-CUSTOMER-CREDENTIALS-01 (real PG) — customer first-credential lif
 
   it('J/K/L: rotation clears rotation-required, mints the first session; old credential dies; new credential logs in', async () => {
     const { customerId, credentialId, temporaryPassword } = await issueForActive();
-    const newPassword = 'Cust0m3r!NewPass-9xZ';
+    const newPassword = '654321';
 
     const rotateRes = await rotate(customerId, temporaryPassword, newPassword).expect(200);
     expect(rotateRes.body.accessToken).toBeDefined();
@@ -435,14 +435,14 @@ describe('V1-CUSTOMER-CREDENTIALS-01 (real PG) — customer first-credential lif
     const { customerId, temporaryPassword } = await issueForActive();
     await rotate(customerId, temporaryPassword, 'short').expect(400);
     await rotate(customerId, temporaryPassword, temporaryPassword).expect(400);
-    await rotate(customerId, 'wrong-temporary-password', 'NeuSecret!2345').expect(401); // lockout-accounted failure
+    await rotate(customerId, 'wrong-temporary-password', '654321').expect(401); // lockout-accounted failure
 
     // Wrong current password consumed failed-attempt budget; still 3 attempts left of 5.
-    const ok = await rotate(customerId, temporaryPassword, 'NeuSecret!2345').expect(200);
+    const ok = await rotate(customerId, temporaryPassword, '654321').expect(200);
     expect(ok.body.accessToken).toBeDefined();
 
     // Now a normal credential — the rotation surface must reject it.
-    await rotate(customerId, 'NeuSecret!2345', 'Another!23456').expect(403);
+    await rotate(customerId, '654321', '445566').expect(403);
   });
 
   it('M: invalid credentials follow the existing lockout behavior (5 attempts then locked)', async () => {
@@ -456,7 +456,7 @@ describe('V1-CUSTOMER-CREDENTIALS-01 (real PG) — customer first-credential lif
 
     // Credential unavailable — even the correct temporary password no longer authenticates.
     await loginAttempt(customerId, temporaryPassword).expect(401);
-    await rotate(customerId, temporaryPassword, 'NeuSecret!2345').expect(401);
+    await rotate(customerId, temporaryPassword, '654321').expect(401);
 
     const events: Array<any> = await dataSource.query(
       `SELECT event_type FROM security_event_histories WHERE customer_id = $1 ORDER BY occurred_at`,
@@ -474,7 +474,7 @@ describe('V1-CUSTOMER-CREDENTIALS-01 (real PG) — customer first-credential lif
       temporaryPassword: firstPassword,
     } = await issueForActive(SERVICE);
     // Move through rotation so the FIRST credential owns a live session.
-    const rotated = await rotate(customerId, firstPassword, 'NeuSecret!2345').expect(200);
+    const rotated = await rotate(customerId, firstPassword, '654321').expect(200);
     const oldToken = rotated.body.accessToken;
 
     const reissue = await request(app.getHttpServer())
@@ -502,8 +502,8 @@ describe('V1-CUSTOMER-CREDENTIALS-01 (real PG) — customer first-credential lif
 
     // A new SMS delivered the NEW temporary credential; the prior one is dead.
     const { plaintext } = await secondSmsFor(customerId);
-    await rotate(customerId, firstPassword, 'NeuSecret!9999').expect(401);
-    const rotated2 = await rotate(customerId, plaintext, 'NeuSecret!9999').expect(200);
+    await rotate(customerId, firstPassword, '998877').expect(401);
+    const rotated2 = await rotate(customerId, plaintext, '998877').expect(200);
     expect(rotated2.body.accessToken).toBeDefined();
 
     async function secondSmsFor(cid: string): Promise<{ plaintext: string }> {

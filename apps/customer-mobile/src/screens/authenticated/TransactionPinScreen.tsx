@@ -11,7 +11,10 @@ import { LoadingState } from '../../components/LoadingState';
 import { ApiClient, ApiError } from '../../services/api-client';
 import { RootStackParamList } from '../../navigation/types';
 
+// Verification of an existing PIN accepts the legacy 4-12 range (pre-transition PINs
+// keep working); newly issued PINs are exactly four digits (ARENA 20 contract).
 const PIN_REGEX = /^\d{4,12}$/;
+const NEW_PIN_REGEX = /^\d{4}$/;
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'TransactionPin'>;
 
@@ -106,8 +109,8 @@ export const TransactionPinScreen: React.FC = () => {
     setError('');
     setSuccess('');
 
-    if (!PIN_REGEX.test(newPin.trim())) {
-      setError('PIN must be 4 to 12 numeric digits.');
+    if (!NEW_PIN_REGEX.test(newPin.trim())) {
+      setError('Transaction PIN must be exactly 4 numeric digits.');
       return;
     }
     if (newPin.trim() !== confirmPin.trim()) {
@@ -140,8 +143,8 @@ export const TransactionPinScreen: React.FC = () => {
       setError('Current PIN must be 4 to 12 numeric digits.');
       return;
     }
-    if (!PIN_REGEX.test(newPin.trim())) {
-      setError('New PIN must be 4 to 12 numeric digits.');
+    if (!NEW_PIN_REGEX.test(newPin.trim())) {
+      setError('New PIN must be exactly 4 numeric digits.');
       return;
     }
     if (newPin.trim() !== confirmPin.trim()) {
@@ -260,7 +263,7 @@ export const TransactionPinScreen: React.FC = () => {
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="number-pad"
-              maxLength={12}
+              maxLength={4}
               label="New Transaction PIN"
               placeholder="Enter new PIN"
               value={newPin}
@@ -274,7 +277,7 @@ export const TransactionPinScreen: React.FC = () => {
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="number-pad"
-              maxLength={12}
+              maxLength={4}
               label="Confirm Transaction PIN"
               placeholder="Confirm new PIN"
               value={confirmPin}
@@ -320,7 +323,7 @@ export const TransactionPinScreen: React.FC = () => {
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="number-pad"
-              maxLength={12}
+              maxLength={4}
               label="New Transaction PIN"
               placeholder="Enter new PIN"
               value={newPin}
@@ -334,7 +337,7 @@ export const TransactionPinScreen: React.FC = () => {
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="number-pad"
-              maxLength={12}
+              maxLength={4}
               label="Confirm New Transaction PIN"
               placeholder="Confirm new PIN"
               value={confirmPin}

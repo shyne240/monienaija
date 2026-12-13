@@ -60,7 +60,8 @@ export class KycSyntheticCredentialsService {
       !/^[A-Za-z0-9_-]{43}$/.test(command.authorization) ||
       !/^\d{6}$/.test(command.passcode) ||
       command.passcode !== command.passcodeConfirmation ||
-      !/^\d{6}$/.test(command.pin) ||
+      // ARENA 20: transaction PIN issuance is exactly four numeric digits.
+      !/^\d{4}$/.test(command.pin) ||
       command.pin !== command.pinConfirmation ||
       command.pin === command.passcode
     )
