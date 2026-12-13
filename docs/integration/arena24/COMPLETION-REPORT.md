@@ -149,6 +149,8 @@ the data layer.
 | Preparer `POST …/funding-requests/…/execute` | `403 ROLE_MISSING` |
 | Re-execute an already-consumed request | `201 {"status":"REPLAYED"}` — **same** journal, executed total unchanged at 3 |
 | Execute control before approval (UI) | not rendered at all (count 0) |
+| Execute an approved request **after its window lapsed** | `403` "Agent funding approval cannot be consumed: EXPIRED", no journal posted; server had already moved the request to `EXPIRED` by itself |
+| C2 viewed against an expired request | `EXPIRED` pill, "window closed", "Not posted" — the operator is told the request needs replacing, not left to discover it by failing a write |
 
 The replay result is the recovery guarantee: a double submit cannot post twice.
 
