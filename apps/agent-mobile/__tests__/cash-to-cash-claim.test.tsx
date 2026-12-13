@@ -10,7 +10,6 @@ import { SecureStorage } from '../src/services/secure-storage';
 import * as pendingOperation from '../src/services/pending-operation';
 import { useAuthStore } from '../src/store/auth-store';
 import {
-  describeApiError,
   describeCashToCashClaimError,
   type ResolvedCustomerRecipientView,
   type AgentCashToCashClaimResult,

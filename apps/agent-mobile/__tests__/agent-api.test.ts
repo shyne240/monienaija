@@ -1,4 +1,4 @@
-import { ApiClient, ApiError, NetworkError } from '../src/services/api-client';
+import { ApiError, NetworkError } from '../src/services/api-client';
 import {
   agentCashIn,
   agentCashToCash,
@@ -812,8 +812,6 @@ describe('Agent operating-context API bindings', () => {
  * through to `describeApiError` for network errors, so testing it here covers every financial flow.
  */
 describe('network-error copy distinguishes a timeout from a refusal', () => {
-  const FRESH = 'The request did not reach MonieNaija';
-
   test('a timed-out financial request says the outcome is unknown', () => {
     const message = describeApiError(new NetworkError('request timed out', 'timeout'));
     expect(message).toMatch(/not yet known whether this went through/i);

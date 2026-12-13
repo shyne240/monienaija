@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AccountSectionNav, type AccountSection } from '../src/components/AccountSectionNav';
 import { AgentTabBar, type AgentTabKey } from '../src/components/AgentTabBar';
 
 const METRICS = {
@@ -78,12 +79,9 @@ describe('AgentTabBar (Home · History · Support · Account)', () => {
  * split ADDS navigation without removing or reordering any existing information.
  */
 describe('AccountSectionNav', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const { AccountSectionNav } = require('../src/components/AccountSectionNav');
-
   // Kept in the same order and wording as AccountScreen's SECTIONS so this suite fails if the
   // chip list drifts from the page it describes.
-  const SECTIONS = [
+  const SECTIONS: AccountSection[] = [
     { key: 'overview', label: 'Overview', icon: 'account-outline' },
     { key: 'security', label: 'Security', icon: 'shield-account-outline' },
     { key: 'contact', label: 'Contact details', icon: 'phone-outline' },

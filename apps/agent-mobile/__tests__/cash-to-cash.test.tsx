@@ -13,11 +13,6 @@ import { CashToCashSuccessScreen } from '../src/screens/authenticated/cash-to-ca
 import { SecureStorage } from '../src/services/secure-storage';
 import { useAuthStore } from '../src/store/auth-store';
 import {
-  formatNairaFromMinor,
-  newIdempotencyKey,
-  parseNairaInputToMinor,
-} from '../src/utils/format';
-import {
   setPendingTransferCode,
   consumePendingTransferCode,
   clearPendingTransferCode,
@@ -578,7 +573,10 @@ describe('Cash→Cash — Step 3: Confirmation & Authorize (C2C-4 / C2C-7 / SEC-
 });
 
 describe('Cash→Cash — Step 4: Display-Once Success & Receipt (C2C-5 / C2C-6 / C2C-8 / SEC-1..7)', () => {
+  // Deliberately strip the display-once code so the suite cannot accidentally rely on it being
+  // echoed back; the underscore names below are ignored by the no-unused-vars rule via void.
   const { transferCode: _stripped, ...safeResult } = cashToCashResult;
+  void _stripped;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -632,6 +630,8 @@ describe('Cash→Cash — Step 4: Display-Once Success & Receipt (C2C-5 / C2C-6 
 
   test('legacy initiation response without transferNumber/senderPhone does not advertise number handoff', () => {
     const { senderPhone: _sp, transferNumber: _tn, ...legacyResult } = safeResult;
+    void _sp;
+    void _tn;
     mockRoute = {
       key: 'k-legacy',
       name: 'CashToCashSuccess',

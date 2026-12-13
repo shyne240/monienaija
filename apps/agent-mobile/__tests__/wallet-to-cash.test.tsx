@@ -10,8 +10,6 @@ import { WalletToCashSuccessScreen } from '../src/screens/authenticated/cash-out
 import { SecureStorage } from '../src/services/secure-storage';
 import { useAuthStore } from '../src/store/auth-store';
 import {
-  describeApiError,
-  describeCashOutError,
   type ResolvedCustomerRecipientView,
   type AgentCashOutResult,
   type AgentMfaChallenge,

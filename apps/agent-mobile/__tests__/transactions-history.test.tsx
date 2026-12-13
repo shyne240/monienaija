@@ -190,7 +190,7 @@ describe('TransactionsScreen (unified Agent history)', () => {
 
   test('B.wallet claim history uses an unsigned amount and safe Customer counterparty', async () => {
     mockApi.getAgentTransactions.mockResolvedValue(pageOf([c2cClaimRow]));
-    const { getAllByText, getByTestId, getByText, queryByText } = wrap(<TransactionsScreen />);
+    const { getByTestId, getByText, queryByText } = wrap(<TransactionsScreen />);
 
     await waitFor(() =>
       expect(getByTestId('transaction-row-claim-journal-internal-uuid-4')).toBeTruthy(),

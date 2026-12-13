@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { TransactionPinManageScreen } from '../src/screens/authenticated/pin/TransactionPinManageScreen';
@@ -7,8 +7,6 @@ import { SetTransactionPinScreen } from '../src/screens/authenticated/pin/SetTra
 import { SecureStorage } from '../src/services/secure-storage';
 import { useAuthStore } from '../src/store/auth-store';
 import {
-  describeApiError,
-  describeTransactionPinError,
   type AgentTransactionPinStatus,
   type AgentSetPinResult,
 } from '../src/services/agent-api';
@@ -88,7 +86,7 @@ describe('Agent Transaction PIN Management — Status Screen', () => {
 
   test('renders ACTIVE status, version, and Change PIN action', async () => {
     mockApi.getAgentTransactionPinStatus.mockResolvedValue(activePinStatus);
-    const { getByTestId, getByText } = wrap(<TransactionPinManageScreen />);
+    const { getByTestId } = wrap(<TransactionPinManageScreen />);
 
     await waitFor(() => expect(getByTestId('pin-status-card')).toBeTruthy());
     expect(getByTestId('pin-status-badge').props.children).toBe('ACTIVE');

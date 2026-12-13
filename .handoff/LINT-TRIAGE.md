@@ -56,3 +56,62 @@ each remaining file is either a bundler constraint or a typed-env gap that deser
   `config/index.ts`. Verified at this commit; the fixture harness does not appear in that list.
 - Backend `npm run lint:src` remains OOM-killed on this machine (pre-existing, not a regression).
 - No CI run backs any of this. These are local results only.
+
+---
+
+## Test-lint findings, classified by rule (round 14)
+
+Scope: `apps/agent-mobile/__tests__/**`. Measured at this commit: **554 findings**, down from 576
+before this round's cleanups. **`src` is at 0** and is not part of this table.
+
+"Baseline" means the finding exists in a file this round did not author. "New" means it was
+introduced by work in this round. Nothing here is silenced; where a finding was *removed* it was
+because the underlying code changed.
+
+| Rule | Count | Baseline / New | Correctness risk | Action taken |
+|---|---:|---|---|---|
+| `no-unsafe-member-access` | 273 | baseline | **Low.** Almost all are `expect(mock.fn.mock.calls[0][0].field)`-style assertions on untyped jest mocks. The rule fires because `jest.Mock` is untyped, not because an assertion is wrong. | None — would need typed mock factories across 31 files, which is mass refactoring and out of scope. |
+| `no-unsafe-assignment` | 78 | baseline | Low, same cause as above. | None. |
+| `no-explicit-any` | 54 | baseline | **Low, occasionally real.** Some are `as any` on navigation route params; a few could hide a genuinely wrong param. | None this round. |
+| `no-unsafe-call` | 42 | baseline | Low; same untyped-mock cause. | None. |
+| `require-await` | 34 | baseline | **Watched, not dismissed.** An `async` callback that never awaits can make a test pass before promises settle. Six of these sit inside `act(async () => …)`. **All six are followed by `await waitFor(...)`**, so settlement is still asserted; `act(async …)` also flushes the microtask queue even with no inner await. Verified individually, not assumed. | None. |
+| `no-unsafe-return` | 28 | baseline | Low; same cause. | None. |
+| `no-unnecessary-type-assertion` | 23 | baseline | None (cosmetic). | None. |
+| `no-require-imports` | 11 | baseline | Low; CommonJS `require` in tests. | Reduced by 1 (see below). |
+| `no-unsafe-argument` | 6 | baseline | Low. | None. |
+| `consistent-type-imports` | 5 | baseline | None (style). | None. |
+| `no-unused-vars` | **0** | was 18 | **This is the one class that can hide a real defect** — an unused assertion helper often means an assertion was dropped. | **All 18 removed** (see below). |
+| unused eslint-disable directive | **0** | was 1 | Same class: a stale directive suppresses a rule that reports nothing. | **Removed** (see below). |
+
+### The two classes that were actually fixed
+
+**Unused variables (18 → 0).** Each was checked for intent before deletion, because an unused
+assertion helper usually means someone deleted the assertion and left the import:
+
+- **One was a real dead assertion.** `agent-api.test.ts` declared
+  `const FRESH = 'The request did not reach MonieNaija'` in the network-copy suite and never used it.
+  The copy it describes does not exist — the `not-sent` branch actually says "No network connection.
+  Check your connection and retry." That branch **is** covered by two other tests, so no behaviour was
+  untested; the constant was a leftover from an earlier wording. Removed, not "used to satisfy the
+  rule".
+- The rest were unused imports (`ApiClient`, `ApiError`, `NetworkError`, `describeApiError`,
+  `describeTransactionPinError`, three `format` helpers, `act`) and two unused destructured helpers
+  (`getByText`, `getAllByText`). Removed.
+- Three were deliberate `_`-prefixed strips (`_stripped`, `_sp`, `_tn`) used to omit a field. Rather
+  than change the shared lint config to add `varsIgnorePattern`, they are marked `void _x;`, which
+  states the intent in the file itself and keeps the config untouched.
+
+**Stale eslint-disable (1 → 0).** `agent-tab-bar.test.tsx` carried
+`// eslint-disable-next-line @typescript-eslint/no-var-requires` above a `require()`. Removing the
+directive alone made it fail `no-require-imports` — i.e. **the stale directive had been hiding a real
+violation of a different rule**. Converting to a static `import` fixed both, and it exposed a latent
+type error: with `require` the sections array was `any`, so `AccountSection[]` was never checked.
+Typing it surfaced that the icon strings needed `AccountSection['icon']`. That is a small but genuine
+correctness gain, found only because the blanket suppression was removed.
+
+### Not claimed
+
+- Test lint **does not pass**: 554 findings remain, all baseline, all in the untyped-mock and explicit
+  `any` families.
+- No blanket suppression was added, and `eslint.config.mjs` was **not** modified this round.
+- `src` is at **0** and backend `lint:src` remains OOM-killed (pre-existing).

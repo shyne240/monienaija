@@ -6,7 +6,6 @@ import {
   AGENT_SESSION_KEYS,
   ApiClient,
   ApiError,
-  NetworkError,
   isBearerSessionExpired401Message,
   setBaseUrl,
 } from '../src/services/api-client';
