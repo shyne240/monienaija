@@ -1,7 +1,7 @@
 # Arena 3 — Agent Android push: integration closeout
 
 - **Branch** `arena/843c38d0-monienaija`
-- **Agent commit (HEAD)** `0bc3545602d94b5ca1c9be38251e90b84ceae77f`
+- **Agent commit (HEAD)** `717dcc268f58559daa62a906425c83a778f0342a`
 - **Arena 22 server tested** `1d8669d7f2de35cc86a38624f3f5ac6e2e1ad971`, `refs/heads/arena/b27181af-monienaija`
 - **Commit is local.** Nothing pushed. No merge, deployment, capability grant, provider activation, real message or APK.
 
@@ -21,11 +21,27 @@ Fixed in `0bc35456`: `PushNotificationBridge` now registers when a session becom
 
 Eight new tests cover it, and **six of the eight fail against the pre-fix source** — so the test is pinned to the defect, not to the implementation.
 
-### 0.2 A second defect, REPORTED NOT FIXED: token refresh is never started
+### 0.2 The token-refresh defect: CLOSED in `717dcc26`
 
-`startTokenRefreshListener()` is public, implemented, and **never called**. When FCM rotates a token — app restore, reinstall, provider-initiated rotation — nothing re-registers the new token. The old one eventually fails delivery and the Agent silently stops being addressable.
+`startTokenRefreshListener()` was public, implemented and **never called**, so an FCM rotation re-registered nothing and the Agent silently stopped being addressable.
 
-Deliberately left unfixed. It is a bounded gap only while push is inactive (nothing is sending, so no delivery is lost), and wiring it properly needs a device to observe rotation. **It must be fixed before push is activated.**
+It is now owned by the same effect that performs registration, because the two halves are not independent: a token can only be refreshed for an installation the server has accepted, and the refresh must die when its session does.
+
+| Requirement | How it is met |
+|---|---|
+| Start once when eligible | after `register()` settles `REGISTERED`/`ALREADY_REGISTERED`, for `(agentId, sessionId)` on Android |
+| Re-register with the current owner and durable binding | `getCurrent()` is read at delivery time; `reRegisterToken` uses the durable installation id |
+| Remove on logout, account switch, unmount | every path that ends eligibility calls `stopTokenRefreshListener()` |
+| No duplicate listeners, no stale callbacks | generation counter, bumped on every start/stop; a callback from a superseded generation is dropped on arrival |
+| No unhandled rejections | work and observer callback both guarded; `reRegisterToken` returns a typed result |
+| Preserve pending records and secret recovery | untouched — the listener never reads or writes them |
+| No repeated permission, no provider | module-scoped permission latch; the registration call site is the only asker |
+
+Three hazards were fixed in the client rather than pushed onto callers. **Stale callback:** checking the current session alone was insufficient — it returns whoever is signed in *now*, which would bind a new Agent's session to a rotation belonging to the previous one, so a generation counter does the real work. **Concurrent rotations:** serialised through a promise chain, oldest first, so an older token's request cannot land last and re-bind a superseded token. **Missing native module:** now degrades to "no rotation handling" and returns `null` instead of a no-op teardown, so a caller cannot record a subscription that never existed.
+
+A real ordering bug surfaced while writing this: the gateway was resolved *after* `stop()`, which had already bumped the generation, so the guard compared 0 against 0 and never armed. Fixed by resolving first. The test that caught it was itself wrong first — it delivered the current handler instead of the superseded one, because a single capture slot was overwritten by the second subscription.
+
+**Still not proven:** that FCM rotates a token on a real handset and the device re-registers. See §5, check 6.
 
 ### 0.3 One claim of mine corrected against the server log
 
@@ -96,6 +112,8 @@ The reason this matters: a table with rows in it looks like delivery capability.
 | `__tests__/push-binding.test.ts` | new test file, 20 tests |
 | `__tests__/push-navigation-agent.test.ts` | new test file, 12 tests |
 | `__tests__/push-bridge-registration.test.tsx` | new test file, 8 tests |
+| `__tests__/push-token-refresh-lifecycle.test.tsx` | new test file, 12 tests |
+| `scripts/push-token-refresh-live.js` | new harness — real client against a real server |
 
 **Dependencies added**, all Expo SDK 52-compatible: `expo-notifications ^0.29.14`, `expo-device ~7.0.0`, `expo-application ~6.0.0`, `expo-crypto ~14.0.2`.
 
@@ -109,15 +127,16 @@ Three tiers, kept apart on purpose. Only tier B involves a server.
 
 No native module, no network, no server. The platform gateway and secret store are injected, so these assert the client's *decision procedure*.
 
-- `push-binding.test.ts` — **20 tests.** Four-case recovery, 409 terminality, durable-vs-degrading storage, permission gates, emulator refusal, logout preserving pending operations, account switching, token rotation, installation identity.
+- `push-binding.test.ts` — **28 tests.** Four-case recovery, 409 terminality, durable-vs-degrading storage, permission gates, emulator refusal, logout preserving pending operations, account switching, token rotation, installation identity.
 - `push-navigation-agent.test.ts` — **12 tests.** Allowlist, money-movement refusal, signed-out and different-Agent drops, cold-start ordering, and a guard that the client never claims to verify an uncomputable digest.
 - `push-bridge-registration.test.tsx` — **8 tests, MOCKED.** The call site: registers once per `(agent, session)`, not on unrelated updates, re-registers on a new session, releases retryable failures, does not retry terminal ones, inert off Android.
+- `push-token-refresh-lifecycle.test.tsx` — **12 tests, MOCKED PLATFORM.** The refresh wiring: starts after registration settles, stops on logout, moves on account switch, removed on unmount, survives repeated mounting, exposed session is the live one, no listener after a terminal failure or a denied permission, permission asked once per process. **8 of the 12 fail against the unwired bridge.**
 
 ### Tier B — the real client against the real server
 
 `scripts/push-live-integration.js` loads the app's **actually compiled** `AgentPushClient`, `ApiClient` and `SecureStorage` (compiled by `scripts/compile-live-integration.sh`) and drives them against the live Arena 22 build over real HTTP and real Postgres. Only three platform edges are replaced: `react-native` → `Platform.OS='android'`; `expo-secure-store` → a **file-backed** store, so "durable" means it survives a process; `expo-notifications` → a controllable FCM token, because no device exists to mint one. Everything else is the shipped code path.
 
-Server-side observation: **11** requests to `/agents/me/push-tokens`, **7** answered `201`, the rest `401`. Counts come from watching the server, not from trusting a returned outcome.
+Server-side observation across the two harnesses: **17** requests to `/agents/me/push-tokens`, **11** answered `201`, the rest `401`. Counts come from watching the server, not from trusting a returned outcome.
 
 | Item 3 requirement | Result through the real client |
 |---|---|
@@ -127,6 +146,8 @@ Server-side observation: **11** requests to `/agents/me/push-tokens`, **7** answ
 | Logout revokes while preserving pending operations | `revokeBeforeSignOut` settled; `pending_agent_operation:<agent>:CASH_IN` **intact**; live destinations after `0` |
 | Account switching revokes the right destination | A binds, then B: both `REGISTERED`; server retires A's row as `ACCOUNT_SWITCH` |
 | Authentication respected | No token → server `401` → terminal `NOT_AUTHENTICATED`, not retried |
+| Rotation re-registers for the live owner | simulated FCM callback → 1 new request → server holds the rotated token (`tokenMask` suffix matched) |
+| Rotation after logout registers nothing | `0` push-token requests after logout, then live rows `0` |
 
 **Foreground and tap decisions** are Tier A only. `decideAgentForegroundPresentation` and `decideAgentPushNavigation` are pure functions, exercised exhaustively there; they were not driven end-to-end because doing so needs a device to deliver a notification.
 
@@ -138,7 +159,7 @@ Server-side observation: **11** requests to `/agents/me/push-tokens`, **7** answ
 
 ### Full-suite state
 
-**40 suites / 534 tests passing.** `tsc --noEmit` clean. `eslint apps/agent-mobile/src` clean — that is the only scope the repository's ESLint config claims, so it does not cover `App.tsx`.
+**41 suites / 554 tests passing.** `tsc --noEmit` clean. `eslint apps/agent-mobile/src` clean — that is the only scope the repository's ESLint config claims, so it does not cover `App.tsx`.
 
 ## 4. What is preserved
 
@@ -161,7 +182,7 @@ Unchanged and unperformed. Each needs a Firebase project bound to `ng.monienaija
 3. **Foreground delivery** — one notification renders once, with no double render.
 4. **Backgrounded tap** opens the intended destination.
 5. **Cold-start tap** waits for session restore and routes to the correct Agent's record.
-6. **Token rotation** — FCM rotates the token, the server binding updates, the old token stops being addressable.
+6. **Token rotation** — FCM rotates the token, the server binding updates, the old token stops being addressable. **Code defect closed in `717dcc26`** and verified with a simulated FCM callback against the real server (§3 Tier B). The native rotation itself is still unobserved: no device, no Firebase project.
 7. **Device restart and reinstall** — binding survives a restart without duplicate registration; an uninstall invalidates the old row server-side rather than orphaning it.
 
 A notification **tap after logout** and **after an account switch** are covered at Tier A (both drop the tap) but are listed under 4–5 as device confirmations, because only a device stages the real ordering.
@@ -173,4 +194,8 @@ Push implementation is **stopped** here, pending Firebase/build configuration an
 1. Firebase project + `google-services.json` + EAS `projectId` + deep-link `scheme`.
 2. A physical Android device available for the seven checks above.
 
-Before activation, the token-refresh gap (§0.2) must be closed. Until then the only defensible claim is: **the client is wired, it has been driven against the real server, and no notification has ever been delivered to any device.**
+The token-refresh gap (§0.2) is now closed and verified as far as this environment allows. What remains is unchanged, and is not code: **Firebase/build configuration and physical-device acceptance.**
+
+Absent infrastructure: a Firebase project bound to `ng.monienaija.agent`, a `google-services.json`, an EAS `projectId`, a deep-link `scheme`, and an Android handset. APK distribution is prohibited on this branch.
+
+Until those exist, the only defensible claim is: **the client is wired, its registration and refresh paths have both been driven against the real server, and no notification has ever been delivered to any device.**

@@ -1,6 +1,7 @@
 # Arena 3 — seven outstanding physical-device checks
 
 **Status: none performed. Zero physical-device push evidence exists.**
+**Code defect from the previous round (check 6) is closed; device acceptance of it is not.**
 
 Every check below is blocked by the same three missing prerequisites, and it is worth being blunt
 about them because they are not test failures — they are absent infrastructure:
@@ -64,9 +65,13 @@ Force FCM to rotate the token — reinstall the app, or restore it from a device
 
 - **Expect:** the server's live row for this installation carries the new token, and the old token is
   no longer addressable.
-- **KNOWN GAP — expected to FAIL today.** `startTokenRefreshListener()` is implemented but never
-  called, so nothing re-registers on rotation. Record the failure; it is a real defect, not a test
-  error, and it must be closed before push is activated.
+- **Code path: CLOSED** in `717dcc26`. The listener is now started when a session becomes eligible
+  and torn down on logout, account switch and unmount. It was driven with a **simulated** FCM
+  callback through the real client against the real server (see the closeout §3 Tier B): the server
+  ended up holding the rotated token, and a rotation arriving after logout registered nothing.
+- **Still NOT PERFORMED on a device.** A simulated callback is not a native rotation. What remains
+  unverified is that FCM actually emits a rotation on this handset and that the app re-registers as
+  a result. That distinction is the whole reason this line is still open.
 
 ### 7. Restart and reinstall
 - **Restart the device:** the binding survives; relaunching does not create a second live row for the
