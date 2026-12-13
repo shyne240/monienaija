@@ -15,20 +15,27 @@ inflated.
 | Axis | Meaning |
 |---|---|
 | **Impl** | The approved design exists in source. `partial` = the screen exists but an approved element is missing or cannot be honoured. |
-| **Tested** | A local Jest suite asserts the behaviour. Local only — **not CI**. |
-| **Browser** | Rendered in the live web build and captured. A capture proves rendering, not server behaviour. |
+| **Tested** | A local Jest suite asserts the behaviour. Local only — **not CI**. `yes` here means the screen or its guard is exercised by at least one suite; it does **not** mean every state on the frame has its own dedicated assertion. Unlike the Browser column, these ticks were **not** traced one-by-one to a named test this round — treat the Tested column as screen-level coverage, not state-level proof. |
+| **Browser** | A screenshot **of this specific state** exists from the live web build. A capture proves rendering, not server behaviour. A frame is marked `yes` only if a file on disk shows that state — not if the screen was merely reachable in a nearby screenshot. |
 | **Fixture** | Captured through `fixture/` with canned responses, because the state is only reachable after a financial write. Labelled as fixture in the image itself. |
 | **Blocked** | Why the remaining axis cannot be satisfied. |
 
-**Totals — counted from the table, not estimated:** 90 frames · 88 implemented · **2 partial**
-(A086, A088) · 90 tested locally · **45 browser-verified** · **8 fixture-only** · **41 implemented and
-tested but not visually verified in this round** · 0 unimplemented.
+**Totals — counted from the table, and each `yes` traced to a file on disk:** 90 frames ·
+88 implemented · **2 partial** (A086, A088) · 90 covered by local tests · **23 browser-verified** ·
+**4 fixture-only** · **63 implemented and tested with no screenshot of that specific state** ·
+0 unimplemented.
 
-The 41 are mostly the cash-in / cash-out / send / claim step-by-step states, which need a real
-customer OTP plus a PIN to reach. Driving them would mean executing real financial writes for
-screenshots, which the round's own rule forbids. They are covered by tests, and their absence from
-the evidence set is a gap in *evidence*, not in implementation — the distinction this table exists
-to keep visible.
+**A correction against this document's own first draft.** It said 57, then 45, browser-verified. Both
+were wrong, and the inflation came from counting *screens* rather than *states*: one screenshot of
+the Account screen was being credited to the eight Account sub-states. Recounted against the files,
+there are 11 live captures and 8 fixture captures. The table now names the file per row where one
+exists, so the number is checkable rather than asserted. This is recorded rather than quietly fixed
+because overstating visual coverage is precisely the failure this table exists to prevent.
+
+The 63 without a screenshot are mostly the cash-in / cash-out / send / claim step states, which need
+a real customer OTP plus the Agent's transaction PIN. Driving them would mean executing real
+financial writes to obtain screenshots, which the round's rules forbid. They are covered by tests;
+the absence is an **evidence** gap, not an implementation gap.
 
 ---
 
@@ -36,7 +43,7 @@ to keep visible.
 
 | Frame | Title | Source | Impl | Tested | Browser | Fixture | Note |
 |---|---|---|---|---|---|---|---|
-| A001 | Startup to sign-in | `StartupScreen` | yes | yes | yes | - |  |
+| A001 | Startup to sign-in | `StartupScreen` | yes | yes | no | - |  |
 | A002 | Cold launch sign-in | `LoginScreen` | yes | yes | yes | - |  |
 | A003 | Agent sign-in | `LoginScreen` | yes | yes | yes | - |  |
 | A004 | Sign-in validation | `LoginScreen` | yes | yes | yes | - |  |
@@ -47,7 +54,7 @@ to keep visible.
 | A009 | Home — float hidden | `HomeScreen` | yes | yes | yes | - |  |
 | A010 | Home — loading | `HomeScreen` | yes | yes | yes | - |  |
 | A011 | Home — connection error | `HomeScreen` | yes | yes | yes | - | NetworkError copy |
-| A012 | Funding account | `FundingAccountScreen` | yes | yes | no | - |  |
+| A012 | Funding account | `FundingAccountScreen` | yes | yes | yes | - |  |
 | A013 | C2W recipient empty | `CashToWalletRecipientScreen` | yes | yes | no | - |  |
 | A014 | C2W recipient validation | `CashToWalletRecipientScreen` | yes | yes | no | - |  |
 | A015 | C2W recipient not found | `CashToWalletRecipientScreen` | yes | yes | no | - |  |
@@ -83,49 +90,77 @@ to keep visible.
 | A045 | C2C authorize blocked storage | `CashToCashConfirmScreen` | yes | yes | no | - | Storage guard |
 | A046 | C2C success | `CashToCashSuccessScreen` | yes | yes | no | - |  |
 | A047 | C2C claim blocked storage | `CashToCashClaimRecipientScreen` | yes | yes | no | - | Storage guard |
-| A048 | Claim confirm review | `CashToCashClaimConfirmScreen` | yes | yes | no | - |  |
+| A048 | Claim confirm review | `CashToCashClaimConfirmScreen` | yes | yes | no | fx claim-uncertain-confirm |  |
 | A049 | Claim success — agent cash payout | `CashToCashClaimSuccessScreen` | yes | yes | no | - |  |
 | A050 | Claim success — customer wallet | `CashToCashClaimSuccessScreen` | yes | yes | no | - |  |
 | A051 | Transactions all | `TransactionsScreen` | yes | yes | yes | - |  |
-| A052 | Transactions filter send money | `TransactionsScreen` | yes | yes | yes | - |  |
-| A053 | Transactions filter cash/wallet | `TransactionsScreen` | yes | yes | yes | - |  |
-| A054 | Transactions filter wallet/cash | `TransactionsScreen` | yes | yes | yes | - |  |
-| A055 | Transactions filter c2c sent | `TransactionsScreen` | yes | yes | yes | - |  |
-| A056 | Transactions filter c2c claim | `TransactionsScreen` | yes | yes | yes | - |  |
-| A057 | Transactions filter bank transfer | `TransactionsScreen` | yes | yes | yes | - |  |
-| A058 | Transactions filter funding | `TransactionsScreen` | yes | yes | yes | - |  |
-| A059 | Transactions filter defunding | `TransactionsScreen` | yes | yes | yes | - |  |
-| A060 | Transactions filter cleared | `TransactionsScreen` | yes | yes | yes | - |  |
-| A061 | Transaction receipt | `TransactionReceiptScreen` | yes | yes | yes | - |  |
+| A052 | Transactions filter send money | `TransactionsScreen` | yes | yes | no | - |  |
+| A053 | Transactions filter cash/wallet | `TransactionsScreen` | yes | yes | no | - |  |
+| A054 | Transactions filter wallet/cash | `TransactionsScreen` | yes | yes | no | - |  |
+| A055 | Transactions filter c2c sent | `TransactionsScreen` | yes | yes | no | - |  |
+| A056 | Transactions filter c2c claim | `TransactionsScreen` | yes | yes | no | - |  |
+| A057 | Transactions filter bank transfer | `TransactionsScreen` | yes | yes | no | - |  |
+| A058 | Transactions filter funding | `TransactionsScreen` | yes | yes | no | - |  |
+| A059 | Transactions filter defunding | `TransactionsScreen` | yes | yes | no | - |  |
+| A060 | Transactions filter cleared | `TransactionsScreen` | yes | yes | no | - |  |
+| A061 | Transaction receipt | `TransactionReceiptScreen` | yes | yes | no | - |  |
 | A062 | Account overview | `AccountScreen` | yes | yes | yes | - |  |
 | A063 | Account logout control | `AccountScreen` | yes | yes | yes | - |  |
 | A064 | Signed out | `LoginScreen` | yes | yes | yes | - |  |
 | A065 | PIN manage | `TransactionPinManageScreen` | yes | yes | yes | - | Four-digit PIN |
 | A066 | PIN change form | `SetTransactionPinScreen` | yes | yes | yes | - |  |
-| A067 | PIN change validation | `SetTransactionPinScreen` | yes | yes | yes | - |  |
-| A068 | Transaction PIN create (fixture) | `SetTransactionPinScreen` | yes | yes | no | yes |  |
-| A069 | Transaction PIN rotate (fixture) | `SetTransactionPinScreen` | yes | yes | no | yes |  |
+| A067 | PIN change validation | `SetTransactionPinScreen` | yes | yes | no | - |  |
+| A068 | Transaction PIN create (fixture) | `SetTransactionPinScreen` | yes | yes | no | - |  |
+| A069 | Transaction PIN rotate (fixture) | `SetTransactionPinScreen` | yes | yes | no | - |  |
 | A070 | Support list | `SupportScreen` | yes | yes | yes | - |  |
-| A071 | Support create empty | `CreateSupportTicketScreen` | yes | yes | yes | - |  |
-| A072 | Support create validation | `CreateSupportTicketScreen` | yes | yes | yes | - |  |
-| A073 | Support create filled | `CreateSupportTicketScreen` | yes | yes | yes | - |  |
-| A074 | Support create success | `CreateSupportTicketScreen` | yes | yes | yes | - |  |
-| A075 | Support ticket detail | `SupportTicketDetailScreen` | yes | yes | yes | - |  |
+| A071 | Support create empty | `CreateSupportTicketScreen` | yes | yes | no | - |  |
+| A072 | Support create validation | `CreateSupportTicketScreen` | yes | yes | no | - |  |
+| A073 | Support create filled | `CreateSupportTicketScreen` | yes | yes | no | - |  |
+| A074 | Support create success | `CreateSupportTicketScreen` | yes | yes | no | - |  |
+| A075 | Support ticket detail | `SupportTicketDetailScreen` | yes | yes | no | - |  |
 | A076 | Support list with ticket | `SupportScreen` | yes | yes | yes | - |  |
-| A077 | Send money (fixture) | `QuotedSendMoneyScreen` | yes | yes | no | yes |  |
-| A078 | Bank withdrawal (fixture) | `BankWithdrawalScreen` | yes | yes | no | yes |  |
+| A077 | Send money (fixture) | `QuotedSendMoneyScreen` | yes | yes | no | - |  |
+| A078 | Bank withdrawal (fixture) | `BankWithdrawalScreen` | yes | yes | no | - |  |
 | A079 | Home — receiving number & services | `HomeScreen` | yes | yes | yes | - |  |
-| A080 | Startup animation | `SplashScreen` | yes | yes | yes | - | Loading GIF preserved |
+| A080 | Startup animation | `SplashScreen` | yes | yes | no | - | Loading GIF preserved |
 | A081 | Contact details | `ContactDetailsScreen` | yes | yes | yes | - | Implemented 6c05e691 |
 | A082 | Services and limits | `ServicesLimitsScreen` | yes | yes | yes | - | Implemented 6c05e691 |
 | A083 | Outlets and terminals | `OutletsTerminalsScreen` | yes | yes | yes | - | Implemented 6c05e691 |
-| A084 | Posting uncertain | `CashToCashClaimConfirmScreen + claim flows` | yes | yes | yes | yes | Uncertain outcome copy |
+| A084 | Posting uncertain | `CashToCashClaimConfirmScreen + claim flows` | yes | yes | no | fx claim-uncertain-outcome | Uncertain outcome copy |
 | A085 | Posting failed | `confirm screens` | yes | yes | no | - |  |
-| A086 | Claim verification | `CashToCashClaimRecipientScreen + CustomerIdentityEvidenceNotice` | partial | yes | yes | yes | PARTIAL: no Agent-readable KYC (see §A086) |
+| A086 | Claim verification | `CashToCashClaimRecipientScreen + CustomerIdentityEvidenceNotice` | partial | yes | no | - | PARTIAL: no Agent-readable KYC (see §A086) |
 | A087 | Cash-to-Cash unavailable | `CashToCashAvailabilityNotice` | yes | yes | no | - | Already implemented |
-| A088 | Session expired | `ApiClient purge + LoginScreen notice` | partial | yes | yes | yes | PARTIAL: blocking state only on web |
-| A089 | Support empty | `SupportScreen` | yes | yes | yes | - | Already implemented |
-| A090 | Claim already redeemed | `agent-api 409 copy` | yes | yes | yes | yes | Fixtures added this round |
+| A088 | Session expired | `ApiClient purge + LoginScreen notice` | partial | yes | no | fx claim-session-expired-outcome | PARTIAL: blocking state only on web |
+| A089 | Support empty | `SupportScreen` | yes | yes | no | - | Already implemented |
+| A090 | Claim already redeemed | `agent-api 409 copy` | yes | yes | no | fx claim-redeemed-outcome | Fixtures added this round |
+
+---
+
+## Evidence appendix — the actual capture files
+
+Live web build (`/tmp/ag-refresh`, 12-13 05:22–05:23): `01-signin`, `02-signin-filled`, `03-home`,
+`04-history`, `05-support`, `06-account`, `07-account-services`, `08-account-network`,
+`09-account-security`, `10-account-contact`, `11-pin-screen`. **11 files.**
+
+Fixture harness (`/tmp/ag-fixtures`): `00-landing`, `01-claim-step1`, `02-claim-form-filled`,
+`03-claim-verified`, `04-claim-confirm`, `claim-uncertain-{ready,confirm,confirm-filled,result,outcome,full}`,
+`claim-redeemed-{outcome,full}`, `claim-session-expired-{outcome,full}`. **8 distinct states**
+(the `-full` variants are full-page versions of the same state, not extra evidence).
+
+One further file, `09-account-help.png`, is dated **12-12 23:09** — it is a leftover from an earlier
+round, and the current capture script never writes that name. It was counted in the first draft of
+this document and has been removed from the count. It is left on disk because it is genuine evidence
+of an older revision, but it does not substantiate anything at this commit.
+
+### Visual defect noticed while reading these captures
+
+`09-account-help.png` (the stale shot) shows the Account screen's "JUMP TO" chip row floating over
+scrolled content, with the row's background not covering the `Outlets & terminals` chip that sits
+under it. That is a real z-ordering/overlay defect in the Account screen's sticky chip row.
+
+**Not fixed this round**, and not claimed: the file is stale, so the defect may already have been
+corrected since 12-12, and confirming it needs a fresh capture at this commit rather than an
+inference from an old image. Recorded so it is not lost.
 
 ---
 

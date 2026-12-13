@@ -124,12 +124,16 @@ independent axes (implemented / tested / browser-verified / fixture-only / block
 "81/90 mapped, 9 unmapped" count is superseded: it counted only frames with a *captured* screenshot,
 which conflated "no screenshot" with "no implementation".
 
-Counted from that table: 88 fully implemented, **2 partial** (A086 no Agent-readable KYC;
-A088 no in-place reauthentication), 90 covered by local tests, **45 browser-verified**, **8
-fixture-only**, and **41 implemented-and-tested but not visually verified** this round. Those 41
-need a real customer OTP and PIN to reach; driving them would mean executing real financial writes
-for screenshots, which the round forbids. That is an evidence gap, not an implementation gap, and
-the crosswalk keeps the two visibly separate rather than collapsing them into one tick.
+Counted from that table, with each tick traced to a file on disk: 88 fully implemented, **2 partial**
+(A086 no Agent-readable KYC; A088 no in-place reauthentication), 90 covered by local tests,
+**23 browser-verified**, **4 fixture-only**, and **63 with no screenshot of that specific state**.
+Those 63 are mostly the cash-in / cash-out / send / claim step states, which need a real customer OTP
+plus the Agent's PIN; driving them would mean executing real financial writes for screenshots, which
+the round forbids. That is an evidence gap, not an implementation gap.
+
+An earlier draft of this section claimed 57 and then 45 browser-verified frames. Both were wrong —
+the count had credited one screenshot of the Account screen to its eight sub-states. Corrected here
+and in the crosswalk rather than quietly restated.
 
 ---
 
