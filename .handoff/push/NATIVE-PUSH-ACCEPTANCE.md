@@ -1,3 +1,12 @@
+# ⚠ SUPERSEDED — see ARENA3-CLOSEOUT.md
+
+This document was written BEFORE any push code existed. Its Part A ("no push code exists")
+and Part B ("no channel declared", "no permission flow", "no rotation path") are now false.
+It is kept only as the record of what was planned. The current, measured state is in
+`ARENA3-CLOSEOUT.md` §3 and §5.
+
+---
+
 # Android push — native acceptance, and what is automated vs device-only
 
 Two things this table exists to keep apart:

@@ -1,0 +1,123 @@
+[
+  {
+    "check": "1_A_registers",
+    "status": 201,
+    "secretIssued": true
+  },
+  {
+    "check": "1_rows_after_A",
+    "label": "after A",
+    "totalRows": 1,
+    "liveRows": 1,
+    "detail": [
+      {
+        "agent": "A",
+        "revoked": false,
+        "reason": null,
+        "hasVerifier": true
+      }
+    ]
+  },
+  {
+    "check": "2_B_handover_valid_secret",
+    "status": 201,
+    "handover": true,
+    "revokedPreviousOwner": true,
+    "newSecretIssued": true
+  },
+  {
+    "check": "2_rows_after_handover",
+    "label": "after handover",
+    "totalRows": 2,
+    "liveRows": 1,
+    "detail": [
+      {
+        "agent": "A",
+        "revoked": true,
+        "reason": "ACCOUNT_SWITCH",
+        "hasVerifier": false
+      },
+      {
+        "agent": "B",
+        "revoked": false,
+        "reason": null,
+        "hasVerifier": true
+      }
+    ]
+  },
+  {
+    "check": "2_previous_retired",
+    "aRowRevoked": true,
+    "aReason": "ACCOUNT_SWITCH",
+    "aVerifierCleared": true,
+    "exactlyOneLive": true,
+    "liveIsNewOwner": true
+  },
+  {
+    "check": "2_A_no_longer_eligible",
+    "eligibleRowsForA": 0
+  },
+  {
+    "check": "2_B_now_eligible",
+    "eligibleRowsForB": 1
+  },
+  {
+    "check": "3_C_replays_DEAD_secret",
+    "status": 409,
+    "code": "CONFLICT",
+    "refused": true
+  },
+  {
+    "check": "3_destination_unchanged",
+    "totalRowsUnchanged": true,
+    "liveRowsUnchanged": true,
+    "stillB": true,
+    "eligibleRowsForB": 1
+  },
+  {
+    "check": "4_C_handover_with_CURRENT_secret",
+    "status": 201,
+    "handover": true,
+    "revokedPreviousOwner": true
+  },
+  {
+    "check": "4_rows",
+    "label": "after second handover",
+    "totalRows": 3,
+    "liveRows": 1,
+    "detail": [
+      {
+        "agent": "A",
+        "revoked": true,
+        "reason": "ACCOUNT_SWITCH",
+        "hasVerifier": false
+      },
+      {
+        "agent": "B",
+        "revoked": true,
+        "reason": "ACCOUNT_SWITCH",
+        "hasVerifier": false
+      },
+      {
+        "agent": "C",
+        "revoked": false,
+        "reason": null,
+        "hasVerifier": true
+      }
+    ]
+  },
+  {
+    "check": "4_b_retired",
+    "bRowRevoked": true,
+    "bReason": "ACCOUNT_SWITCH",
+    "exactlyOneLive": true,
+    "eligibleRowsForB": 0
+  },
+  {
+    "check": "5_row_accounting",
+    "rows": 3,
+    "live": 1,
+    "historical": 2,
+    "note": "historical rows accumulate and are evidence; only live rows can be dispatched to"
+  }
+]
