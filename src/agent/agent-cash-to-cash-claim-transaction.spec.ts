@@ -6,6 +6,7 @@ jest.mock('./cash-to-cash-claim-authorization', () => ({
   recordCashOutOtpFailure: jest.fn().mockResolvedValue(undefined),
 }));
 import { AgentCashToCashClaimService } from './agent-cash-to-cash-claim.service';
+import { IdentityEligibilityService } from './identity-eligibility.service';
 
 const transferId = '11111111-1111-4111-8111-111111111111';
 const customerId = '22222222-2222-4222-8222-222222222222';
@@ -92,6 +93,9 @@ function harness(verified: boolean) {
     {} as never,
     mfa as never,
     { require: jest.fn().mockResolvedValue(undefined) } as never,
+    // A086: the shared identity-eligibility predicate. Real instance, backed by the same fake
+    // data source, so this spec exercises the actual settlement gate rather than a stub of it.
+    new IdentityEligibilityService(ds as never),
   );
   const internal = service as unknown as Record<string, jest.Mock>;
   internal.claimFinancialContext = {} as jest.Mock;

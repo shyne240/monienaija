@@ -9,6 +9,7 @@ import { CashToCashClaimSuccessScreen } from '../src/screens/authenticated/cash-
 import { SecureStorage } from '../src/services/secure-storage';
 import * as pendingOperation from '../src/services/pending-operation';
 import { useAuthStore } from '../src/store/auth-store';
+import type * as AgentApi from '../src/services/agent-api';
 import {
   describeCashToCashClaimError,
   type ResolvedCustomerRecipientView,
@@ -23,7 +24,13 @@ jest.mock('../src/services/agent-api', () => ({
   agentCashToCashClaimByNumber: jest.fn(),
   getAgentCashToCashClaim: jest.fn(),
   recoverAgentCashToCashClaimByNumber: jest.fn(),
+  // A086 advisory preflight. Present so the screen's effect resolves; these tests assert the claim
+  // flow itself, so the verdict is left unremarkable.
+  preflightIdentityEligibility: jest.fn(),
   describeApiError: jest.requireActual('../src/services/agent-api').describeApiError,
+  describeIdentityEligibility: jest.requireActual<typeof AgentApi>(
+    '../src/services/agent-api',
+  ).describeIdentityEligibility,
   describeCashToCashClaimError: jest.requireActual('../src/services/agent-api')
     .describeCashToCashClaimError,
 }));
@@ -35,6 +42,7 @@ const mockApi = jest.requireMock('../src/services/agent-api') as {
   agentCashToCashClaimByNumber: jest.Mock;
   getAgentCashToCashClaim: jest.Mock;
   recoverAgentCashToCashClaimByNumber: jest.Mock;
+  preflightIdentityEligibility: jest.Mock;
 };
 
 const mockNavigate = jest.fn();
@@ -114,6 +122,19 @@ describe('Cash→Cash Claim — Step 1: Beneficiary Identification, Sender Phone
   beforeEach(() => {
     jest.clearAllMocks();
     useAuthStore.setState({ agentId: 'recipient-test-agent' });
+    // Advisory preflight: resolved to ELIGIBLE by default so it never interferes. Its own suite
+    // (a086-identity-eligibility-preflight) covers the verdicts and the fail-open behaviour.
+    mockApi.preflightIdentityEligibility.mockResolvedValue({
+      receivingNumber: '8012345678',
+      display: 'Emeka Obi',
+      redemptionMethod: 'AGENT_CASH',
+      eligibility: {
+        verdict: 'ELIGIBLE',
+        reason: 'CURRENT_APPROVED_ASSESSMENT',
+        checkedAt: new Date().toISOString(),
+        advisory: true,
+      },
+    });
   });
 
   test('valid beneficiary phone, sender phone, and 6-digit transfer number resolves and renders identity', async () => {
@@ -244,6 +265,17 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
   beforeEach(() => {
     jest.clearAllMocks();
     useAuthStore.setState({ agentId: 'agent-uuid-claim-1' });
+    mockApi.preflightIdentityEligibility.mockResolvedValue({
+      receivingNumber: '8012345678',
+      display: 'Emeka Obi',
+      redemptionMethod: 'AGENT_CASH',
+      eligibility: {
+        verdict: 'ELIGIBLE',
+        reason: 'CURRENT_APPROVED_ASSESSMENT',
+        checkedAt: new Date().toISOString(),
+        advisory: true,
+      },
+    });
     mockApi.getAgentCashToCashClaim.mockRejectedValue(
       apiError('Cash-to-Cash claim not found for this Agent', 404),
     );

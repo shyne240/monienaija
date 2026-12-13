@@ -1,6 +1,7 @@
 import type { ForbiddenException } from '@nestjs/common';
 
 import { AgentCashToCashClaimService } from '../src/agent/agent-cash-to-cash-claim.service';
+import { IdentityEligibilityService } from '../src/agent/identity-eligibility.service';
 
 /**
  * Cash-to-Cash precondition machine codes.
@@ -133,9 +134,24 @@ describe('Cash-to-Cash precondition machine codes', () => {
       assertCurrentApprovedKyc: (q: unknown, id: string) => Promise<unknown>;
       assertWalletAssessmentUnexpired: (q: unknown, id: string) => Promise<unknown>;
     };
-    const identityService = Object.create(
+    // The gates now delegate to the shared IdentityEligibilityService, so the object under test
+    // must carry that collaborator too — otherwise these would pass by exercising nothing.
+    const claimService = Object.create(
       AgentCashToCashClaimService.prototype,
-    ) as unknown as KycGates;
+    ) as unknown as KycGates & {
+      identityEligibility: unknown;
+      preconditionFailure: (code: string, message: string) => Error;
+    };
+    claimService.identityEligibility = new IdentityEligibilityService(
+      {} as never,
+    );
+    // bind the private code helper so the refusals carry machine codes as in production
+    (claimService as unknown as { preconditionFailure: unknown }).preconditionFailure = (
+      AgentCashToCashClaimService.prototype as unknown as {
+        preconditionFailure: (code: string, message: string) => Error;
+      }
+    ).preconditionFailure;
+    const identityService = claimService;
 
     const rowQueryable = (rows: unknown[]) => ({
       query: () => Promise.resolve(rows),

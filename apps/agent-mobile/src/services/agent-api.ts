@@ -386,6 +386,62 @@ export async function resolveAgentRecipient(identifier: string): Promise<Resolve
   };
 }
 
+/**
+ * A086 — advisory identity-eligibility preflight.
+ *
+ * Sits on the SAME authorized beneficiary-resolution path, so entitlement and recipient binding are
+ * enforced server-side exactly as for `resolveCustomerRecipient`. The app uses it to tell an Agent
+ * up front whether a claim is worth starting, and — critically — to distinguish "the customer is not
+ * eligible" from "we could not find out".
+ *
+ * It is ADVISORY. It never authorizes anything and must never gate a cash handover: settlement
+ * revalidates independently, and a stale ELIGIBLE here is caught there.
+ */
+export type IdentityEligibilityVerdict = 'ELIGIBLE' | 'INELIGIBLE' | 'UNABLE_TO_DETERMINE';
+
+export interface IdentityEligibilityView {
+  verdict: IdentityEligibilityVerdict;
+  reason: string;
+  checkedAt: string;
+  advisory: true;
+}
+
+export interface IdentityEligibilityPreflight {
+  receivingNumber: string;
+  display: string;
+  redemptionMethod: 'CUSTOMER_WALLET' | 'AGENT_CASH';
+  eligibility: IdentityEligibilityView;
+}
+
+export async function preflightIdentityEligibility(
+  identifier: string,
+  redemptionMethod: 'CUSTOMER_WALLET' | 'AGENT_CASH',
+): Promise<IdentityEligibilityPreflight> {
+  return ApiClient.get<IdentityEligibilityPreflight>(
+    `${RECIPIENT_RESOLUTION_PATH}/identity-eligibility?identifier=${encodeURIComponent(
+      identifier.trim(),
+    )}&redemptionMethod=${redemptionMethod}`,
+  );
+}
+
+/**
+ * Agent-facing copy for a preflight verdict.
+ *
+ * `UNABLE_TO_DETERMINE` deliberately does NOT read as a refusal: telling an Agent a real customer is
+ * ineligible when the check simply failed is a false statement about that customer, and would invite
+ * turning them away. It also does not read as approval.
+ */
+export function describeIdentityEligibility(result: IdentityEligibilityView): string {
+  switch (result.verdict) {
+    case 'ELIGIBLE':
+      return 'Identity evidence looks eligible. Final checks run again when you authorize — this is not permission to hand over cash.';
+    case 'INELIGIBLE':
+      return 'This beneficiary is not currently eligible for this payout. Ask them to complete verification before paying out.';
+    default:
+      return 'Eligibility could not be confirmed right now. Do not treat this as approved or as refused; check again before authorizing.';
+  }
+}
+
 export async function resolveCustomerRecipient(
   identifier: string,
 ): Promise<ResolvedCustomerRecipientView> {

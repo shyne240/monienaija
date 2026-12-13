@@ -13,8 +13,11 @@ import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import {
   describeApiError,
+  describeIdentityEligibility,
+  preflightIdentityEligibility,
   recoverAgentCashToCashClaimByNumber,
   resolveCustomerRecipient,
+  type IdentityEligibilityView,
   type ResolvedCustomerRecipientView,
 } from '../../../services/agent-api';
 import { canonicalizePhoneNumber } from './CashToCashRecipientScreen';
@@ -174,6 +177,52 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
     };
   };
 
+  /**
+   * A086 advisory preflight. Runs AFTER the beneficiary resolves, purely to inform the Agent.
+   *
+   * Deliberately not wired into `handleProceed`: it must never block or authorize. If it fails or
+   * returns UNABLE_TO_DETERMINE, the Agent can still proceed — settlement revalidates and is the only
+   * thing that decides. Treating this as a gate would let a transient read failure stop a valid
+   * claim, and treating it as approval is exactly what the design forbids.
+   */
+  const [identityEligibility, setIdentityEligibility] = useState<IdentityEligibilityView | null>(
+    null,
+  );
+  const [eligibilityUnavailable, setEligibilityUnavailable] = useState(false);
+  useEffect(() => {
+    const phone = customer?.receivingNumber;
+    if (!customer || !phone) {
+      setIdentityEligibility(null);
+      setEligibilityUnavailable(false);
+      return;
+    }
+    let active = true;
+    setEligibilityUnavailable(false);
+    const fail = () => {
+      // A failed preflight is not a refusal. Surface it as "could not determine" so the Agent is
+      // never told a real customer is ineligible on the strength of a broken check.
+      if (active) {
+        setIdentityEligibility(null);
+        setEligibilityUnavailable(true);
+      }
+    };
+    try {
+      // An advisory call must never be able to take the claim screen down with it — that would
+      // turn a nice-to-have hint into an outage. Both the sync throw (transport missing) and the
+      // async rejection land in the same benign "could not determine" state.
+      void preflightIdentityEligibility(phone, 'AGENT_CASH')
+        .then((result) => {
+          if (active) setIdentityEligibility(result.eligibility);
+        })
+        .catch(fail);
+    } catch {
+      fail();
+    }
+    return () => {
+      active = false;
+    };
+  }, [customer]);
+
   const handleVerify = () => {
     if (!pendingChecked || pending) return;
     const validated = validateLocatorInputs();
@@ -310,6 +359,21 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
               verified — it never invents an approval.
             */}
             <CustomerIdentityEvidenceNotice requiresApprovedAssessment />
+            {identityEligibility && (
+              <Text style={styles.eligibilityText} testID="c2c-claim-identity-eligibility">
+                {describeIdentityEligibility(identityEligibility)}
+              </Text>
+            )}
+            {eligibilityUnavailable && (
+              <Text style={styles.eligibilityText} testID="c2c-claim-identity-eligibility-unknown">
+                {describeIdentityEligibility({
+                  verdict: 'UNABLE_TO_DETERMINE',
+                  reason: 'SYSTEM_UNAVAILABLE',
+                  checkedAt: '',
+                  advisory: true,
+                })}
+              </Text>
+            )}
           </Card>
         )}
 
@@ -377,6 +441,12 @@ function describeBeneficiaryLookupError(error: unknown): string {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: brand.surface.page },
+  // Advisory only — visually secondary to the outcome, never a success/error colour.
+  eligibilityText: {
+    fontSize: theme.typography.sizes.sm,
+    color: brand.ink.muted,
+    lineHeight: 20,
+  },
   container: {
     flexGrow: 1,
     padding: theme.spacing.xl,
