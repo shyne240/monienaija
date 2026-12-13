@@ -2,6 +2,7 @@ import './operational-surfaces.css';
 import './agent-network-redesign.css';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollRegion } from '../../design-system/primitives';
+import { EmptyState, ErrorState, LoadingState } from '../../design-system/workflow-states';
 import { WorkspaceDrawer, WorkspaceFilterTabs } from '../../design-system/WorkspaceDrawer';
 import { formatMinorUnits } from '../../utils/financial-display';
 import { ApiClient } from '../../services/api-client';
@@ -3836,16 +3837,43 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         </button>
       </div>
 
-      {error && (
-        <div style={errBox} role="alert">
-          {error}
+      {/*
+        Three outcomes that must not be mistakable for one another: a failed read, a read that
+        succeeded and returned nothing, and a read still in flight. The directory previously drew
+        an empty table for a failure and said only "Loading agents…" while a page of rows stayed
+        on screen.
+      */}
+      {error && agents.length === 0 ? (
+        <ErrorState
+          title="Agent records could not be loaded"
+          description={error}
+          onRetry={() => void fetchAgents()}
+        />
+      ) : error ? (
+        <div style={errBox} role="alert" data-testid="agent-directory-stale">
+          {error} The agent rows below are the last confirmed read and may be out of date.
         </div>
-      )}
-      {loading ? (
-        <div style={loadingBox}>Loading agents…</div>
-      ) : error ? null : agents.length === 0 ? (
-        <div style={empty}>No agents found for this filter.</div>
-      ) : (
+      ) : null}
+      {loading && agents.length === 0 ? (
+        <LoadingState label="Loading agents…" rows={6} />
+      ) : loading ? (
+        <div style={loadingBox} role="status" aria-live="polite">
+          Refreshing agent records — the rows below are the last confirmed read.
+        </div>
+      ) : null}
+      {!loading && !error && agents.length === 0 ? (
+        <EmptyState
+          title="No agents match the current filters"
+          description="The agent read completed successfully and returned no records for this scope."
+          appliedFilters={[
+            statusFilter ? `Status: ${statusFilter}` : null,
+            directoryFilters.search ? `Search: “${directoryFilters.search}”` : null,
+            directoryFilters.agentClassId ? 'Agent class filter applied' : null,
+            directoryFilters.aggregatorId ? 'Aggregator filter applied' : null,
+          ].filter((label): label is string => Boolean(label))}
+        />
+      ) : null}
+      {error && agents.length === 0 ? null : agents.length === 0 ? null : (
         <ScrollRegion label="Agent records" hint="Scroll horizontally to see all columns.">
           <table className="mn-data-table agent-network-directory-table" style={table}>
             <thead>

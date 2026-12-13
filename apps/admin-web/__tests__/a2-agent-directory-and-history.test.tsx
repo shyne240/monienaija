@@ -144,7 +144,9 @@ test('directory rows show the recorded business name and keep same-named rows ap
 test('business-name search sends the term the staff typed, unmodified, as the directory search', async () => {
   get.mockImplementation(async () => list(1, [], 0));
   render(<AgentNetworkScreen />);
-  await screen.findByText('No agents found for this filter.');
+  // Copy changed when the shared empty state was adopted: the state now says the read succeeded
+  // and names the applied filters, rather than a bare "no agents" that reads like a failure.
+  await screen.findByText('No agents match the current filters');
   fireEvent.change(screen.getByLabelText('Agent business name, reference or ID'), {
     target: { value: '  Zuru Kad' },
   });

@@ -23,6 +23,7 @@ import {
   formatTimestamp,
   hasAnyScope,
 } from './institution-console-support';
+import { EmptyState, ErrorState, LoadingState } from '../../design-system/workflow-states';
 import '../../design-system/tokens.css';
 import './institution-console.css';
 
@@ -484,16 +485,22 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
           </div>
         </div>
 
-        {loadError ? (
-          <Alert tone="danger" title="Could not load institutions">
-            {loadError}
+        {/* A failed load keeps its own component and its own words. The table below renders an
+            empty body either way, so without this an outage and an empty scope look identical. */}
+        {loadError && rows === null ? (
+          <ErrorState
+            title="Institutions could not be loaded"
+            description={loadError}
+            onRetry={() => void load()}
+          />
+        ) : loadError && rows !== null ? (
+          <Alert tone="danger" title="Institution list unconfirmed">
+            {loadError} The institutions below are the last confirmed read and may be out of date.
           </Alert>
         ) : null}
 
         {loading && rows === null ? (
-          <p className="mn-inst__hint" role="status">
-            Loading institutions…
-          </p>
+          <LoadingState label="Loading institutions…" rows={6} />
         ) : rows && rows.length === 0 ? (
           <div className="mn-inst__empty">
             <p>No institutions are registered in your scope yet.</p>
@@ -504,19 +511,26 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
             ) : null}
           </div>
         ) : rows && filtered.length === 0 ? (
-          <div className="mn-inst__empty">
-            <p>No institution matches the current search and status filter.</p>
-            <Button
-              variant="quiet"
-              onClick={() => {
-                setSearch('');
-                setStatusFilter('ALL');
-              }}
-            >
-              Clear filters
-            </Button>
-          </div>
-        ) : (
+          <EmptyState
+            title="No institution matches the current search and status filter"
+            description={`The directory read completed successfully and returned ${rows.length} institution(s); the filters below narrowed that to none.`}
+            appliedFilters={[
+              search.trim() ? `Search: “${search.trim()}”` : null,
+              statusFilter !== 'ALL' ? `Status: ${statusFilter.replace(/_/g, ' ')}` : null,
+            ].filter((label): label is string => Boolean(label))}
+            action={
+              <Button
+                variant="quiet"
+                onClick={() => {
+                  setSearch('');
+                  setStatusFilter('ALL');
+                }}
+              >
+                Clear filters
+              </Button>
+            }
+          />
+        ) : loadError && rows === null ? null : (
           <ScrollRegion label="Institutions table" hint="Scroll horizontally for all columns.">
             <table className="mn-inst__table">
               <thead>
