@@ -1,0 +1,64 @@
+[
+  {
+    "k": "A_first_register",
+    "status": 201,
+    "secretIssued": true,
+    "secretLen": 43,
+    "sessionBound": true,
+    "mask": "****96Eu"
+  },
+  {
+    "k": "B_retry_with_verifier",
+    "status": 201,
+    "secretIssued": null,
+    "disclosed": false
+  },
+  {
+    "k": "C_retry_without_verifier",
+    "status": 201,
+    "secretIssued": null,
+    "note": "null here is what strands a naive client"
+  },
+  {
+    "k": "D_reset",
+    "status": 201,
+    "secretIssued": true,
+    "rotated": true
+  },
+  {
+    "k": "E_old_secret_after_reset",
+    "status": 201,
+    "rejected": false
+  },
+  {
+    "k": "F_invalid_token",
+    "status": 400,
+    "refused": true
+  },
+  {
+    "k": "G_bad_installation",
+    "status": 400,
+    "refused": true
+  },
+  {
+    "k": "H_list",
+    "status": 200,
+    "count": null,
+    "rawTokenLeaked": false
+  },
+  {
+    "k": "I_revoke",
+    "status": 200,
+    "revoked": true
+  },
+  {
+    "k": "J_list_after_revoke",
+    "status": 200,
+    "liveRows": 0
+  },
+  {
+    "k": "K_after_logout",
+    "status": 401,
+    "refused": true
+  }
+]

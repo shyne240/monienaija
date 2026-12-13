@@ -1,0 +1,22 @@
+[
+  {
+    "k": "1_after_register_eligible",
+    "rows": 1,
+    "sessionOfRow": "85c2c313-8c71-44e1-889f-03c80446c949"
+  },
+  {
+    "k": "2_row_bound_to_session",
+    "boundToSession": true,
+    "distinctFromAgent": true
+  },
+  {
+    "k": "3_after_logout_eligible",
+    "rows": 0,
+    "stillAddressable": false
+  },
+  {
+    "k": "4_rows_whose_session_is_revoked",
+    "count": 1,
+    "note": "these are excluded by the EXISTS subquery, not by a sweep"
+  }
+]
