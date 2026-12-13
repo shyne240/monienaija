@@ -513,6 +513,25 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
                           <td style={styles.td}>
                             <span style={styles.badge}>{item.status}</span>{' '}
                             <span style={styles.subBadge}>{item.approvalStatus}</span>
+                            {/*
+                              Approved frame C3 is the executed state: a posting without its journal
+                              receipt leaves the checker unable to prove money moved, and the receipt
+                              used to exist only inside the inspect drawer. The API already returns
+                              the journal id to the Controller recorded on the posting, so it is
+                              shown where the decision is read rather than one click away.
+                            */}
+                            {item.journalId ? (
+                              <div style={styles.muted} data-testid={`funding-journal-${item.id}`}>
+                                Journal: <code>{item.journalId}</code>
+                              </div>
+                            ) : item.status === 'EXECUTED' ? (
+                              <div style={styles.muted}>
+                                Journal withheld — only the recording checker can read it.
+                              </div>
+                            ) : null}
+                            {item.executedAt ? (
+                              <div style={styles.muted}>Executed {formatTimestamp(item.executedAt)}</div>
+                            ) : null}
                           </td>
                           <td style={styles.td}>
                             <div>{item.reason}</div>
