@@ -1,0 +1,475 @@
+{
+  "task": "Handover concurrency against the real server (Arena 4, gap 1)",
+  "executedAt": "2026-12-13T22:43:05.930Z",
+  "server": {
+    "base": "http://127.0.0.1:8120",
+    "commit": "1d8669d7f2de35cc86a38624f3f5ac6e2e1ad971",
+    "note": "shipped build, source verified clean against checkout"
+  },
+  "scenario": "One Agent registers an installation; three DIFFERENT principals then present the SAME valid binding secret simultaneously.",
+  "invariants": [
+    "exactly one 201",
+    "all others 409 CONFLICT",
+    "exactly one live row",
+    "winner owns the live row",
+    "that row carries a verifier",
+    "the winner reports revokedPreviousOwner=true (proves the handover branch ran)"
+  ],
+  "summary": {
+    "rounds": 12,
+    "roundsPassed": 12,
+    "invariantFailures": 0,
+    "statusDistribution": {
+      "201,409,409": 7,
+      "409,201,409": 3,
+      "409,409,201": 2
+    },
+    "deadSecretRace": {
+      "statuses": [
+        409,
+        409
+      ],
+      "allRefused": true,
+      "destinationUnchanged": true
+    },
+    "verdict": "PASS — exactly one winner in every round, never two live rows"
+  },
+  "handoverConfirmedPerRound": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+  ],
+  "codesPerRound": [
+    [
+      null,
+      "CONFLICT",
+      "CONFLICT"
+    ],
+    [
+      null,
+      "CONFLICT",
+      "CONFLICT"
+    ],
+    [
+      "CONFLICT",
+      null,
+      "CONFLICT"
+    ],
+    [
+      null,
+      "CONFLICT",
+      "CONFLICT"
+    ],
+    [
+      null,
+      "CONFLICT",
+      "CONFLICT"
+    ],
+    [
+      null,
+      "CONFLICT",
+      "CONFLICT"
+    ],
+    [
+      "CONFLICT",
+      "CONFLICT",
+      null
+    ],
+    [
+      null,
+      "CONFLICT",
+      "CONFLICT"
+    ],
+    [
+      "CONFLICT",
+      "CONFLICT",
+      null
+    ],
+    [
+      "CONFLICT",
+      null,
+      "CONFLICT"
+    ],
+    [
+      null,
+      "CONFLICT",
+      "CONFLICT"
+    ],
+    [
+      "CONFLICT",
+      null,
+      "CONFLICT"
+    ]
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "statuses": [
+        201,
+        409,
+        409
+      ],
+      "codes": [
+        null,
+        "CONFLICT",
+        "CONFLICT"
+      ],
+      "handoverConfirmed": 1,
+      "winners": 1,
+      "refused": 2,
+      "liveRows": 1,
+      "liveOwners": [
+        "5f7d1e2a"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": true,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true,
+        "winnerTookOverFromPreviousOwner": true
+      },
+      "passed": true
+    },
+    {
+      "round": 2,
+      "statuses": [
+        201,
+        409,
+        409
+      ],
+      "codes": [
+        null,
+        "CONFLICT",
+        "CONFLICT"
+      ],
+      "handoverConfirmed": 1,
+      "winners": 1,
+      "refused": 2,
+      "liveRows": 1,
+      "liveOwners": [
+        "5f7d1e2a"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": true,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true,
+        "winnerTookOverFromPreviousOwner": true
+      },
+      "passed": true
+    },
+    {
+      "round": 3,
+      "statuses": [
+        409,
+        201,
+        409
+      ],
+      "codes": [
+        "CONFLICT",
+        null,
+        "CONFLICT"
+      ],
+      "handoverConfirmed": 1,
+      "winners": 1,
+      "refused": 2,
+      "liveRows": 1,
+      "liveOwners": [
+        "7e8f9a0b"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": true,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true,
+        "winnerTookOverFromPreviousOwner": true
+      },
+      "passed": true
+    },
+    {
+      "round": 4,
+      "statuses": [
+        201,
+        409,
+        409
+      ],
+      "codes": [
+        null,
+        "CONFLICT",
+        "CONFLICT"
+      ],
+      "handoverConfirmed": 1,
+      "winners": 1,
+      "refused": 2,
+      "liveRows": 1,
+      "liveOwners": [
+        "5f7d1e2a"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": true,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true,
+        "winnerTookOverFromPreviousOwner": true
+      },
+      "passed": true
+    },
+    {
+      "round": 5,
+      "statuses": [
+        201,
+        409,
+        409
+      ],
+      "codes": [
+        null,
+        "CONFLICT",
+        "CONFLICT"
+      ],
+      "handoverConfirmed": 1,
+      "winners": 1,
+      "refused": 2,
+      "liveRows": 1,
+      "liveOwners": [
+        "5f7d1e2a"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": true,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true,
+        "winnerTookOverFromPreviousOwner": true
+      },
+      "passed": true
+    },
+    {
+      "round": 6,
+      "statuses": [
+        201,
+        409,
+        409
+      ],
+      "codes": [
+        null,
+        "CONFLICT",
+        "CONFLICT"
+      ],
+      "handoverConfirmed": 1,
+      "winners": 1,
+      "refused": 2,
+      "liveRows": 1,
+      "liveOwners": [
+        "5f7d1e2a"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": true,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true,
+        "winnerTookOverFromPreviousOwner": true
+      },
+      "passed": true
+    },
+    {
+      "round": 7,
+      "statuses": [
+        409,
+        409,
+        201
+      ],
+      "codes": [
+        "CONFLICT",
+        "CONFLICT",
+        null
+      ],
+      "handoverConfirmed": 1,
+      "winners": 1,
+      "refused": 2,
+      "liveRows": 1,
+      "liveOwners": [
+        "9a1b2c3d"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": true,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true,
+        "winnerTookOverFromPreviousOwner": true
+      },
+      "passed": true
+    },
+    {
+      "round": 8,
+      "statuses": [
+        201,
+        409,
+        409
+      ],
+      "codes": [
+        null,
+        "CONFLICT",
+        "CONFLICT"
+      ],
+      "handoverConfirmed": 1,
+      "winners": 1,
+      "refused": 2,
+      "liveRows": 1,
+      "liveOwners": [
+        "5f7d1e2a"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": true,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true,
+        "winnerTookOverFromPreviousOwner": true
+      },
+      "passed": true
+    },
+    {
+      "round": 9,
+      "statuses": [
+        409,
+        409,
+        201
+      ],
+      "codes": [
+        "CONFLICT",
+        "CONFLICT",
+        null
+      ],
+      "handoverConfirmed": 1,
+      "winners": 1,
+      "refused": 2,
+      "liveRows": 1,
+      "liveOwners": [
+        "9a1b2c3d"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": true,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true,
+        "winnerTookOverFromPreviousOwner": true
+      },
+      "passed": true
+    },
+    {
+      "round": 10,
+      "statuses": [
+        409,
+        201,
+        409
+      ],
+      "codes": [
+        "CONFLICT",
+        null,
+        "CONFLICT"
+      ],
+      "handoverConfirmed": 1,
+      "winners": 1,
+      "refused": 2,
+      "liveRows": 1,
+      "liveOwners": [
+        "7e8f9a0b"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": true,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true,
+        "winnerTookOverFromPreviousOwner": true
+      },
+      "passed": true
+    },
+    {
+      "round": 11,
+      "statuses": [
+        201,
+        409,
+        409
+      ],
+      "codes": [
+        null,
+        "CONFLICT",
+        "CONFLICT"
+      ],
+      "handoverConfirmed": 1,
+      "winners": 1,
+      "refused": 2,
+      "liveRows": 1,
+      "liveOwners": [
+        "5f7d1e2a"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": true,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true,
+        "winnerTookOverFromPreviousOwner": true
+      },
+      "passed": true
+    },
+    {
+      "round": 12,
+      "statuses": [
+        409,
+        201,
+        409
+      ],
+      "codes": [
+        "CONFLICT",
+        null,
+        "CONFLICT"
+      ],
+      "handoverConfirmed": 1,
+      "winners": 1,
+      "refused": 2,
+      "liveRows": 1,
+      "liveOwners": [
+        "7e8f9a0b"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": true,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true,
+        "winnerTookOverFromPreviousOwner": true
+      },
+      "passed": true
+    }
+  ]
+}
