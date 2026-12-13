@@ -1,0 +1,10 @@
+const fs = require('fs');
+const path = process.argv[2];
+let s = fs.readFileSync(path, 'utf8');
+const start = s.indexOf('const ROLE_PRINCIPALS = {');
+const tail = s.indexOf('} as const;', start);
+let block = s.slice(s.indexOf('{', start), tail + 1);
+block = block.replace(/\/\/[^\n]*/g, '');
+const obj = eval('(' + block + ')');
+fs.writeFileSync('/tmp/principals.json', JSON.stringify(obj, null, 1));
+for (const k in obj) console.log(k.padEnd(22), obj[k].scopes.length, obj[k].roles.join(','));

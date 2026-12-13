@@ -30,3 +30,9 @@ junit.xml
 
 data/private-poa/
 data/
+
+# ARENA 24 design-proposal build artefacts (regenerate with `npm install && node build.js`)
+design-proposals/arena24/node_modules/
+design-proposals/arena24/out/
+design-proposals/arena24/revision/
+design-proposals/arena24/impl/

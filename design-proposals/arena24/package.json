@@ -1,0 +1,16 @@
+{
+  "name": "monienaija-arena24-proposed-designs",
+  "private": true,
+  "version": "1.0.0",
+  "description": "ARENA 24 proposed Admin Web designs — PROPOSED DESIGN, NOT IMPLEMENTED. Rendering toolchain only; no product source is imported or executed.",
+  "scripts": {
+    "screens": "node build-screens.js",
+    "report": "node build-report.js"
+  },
+  "dependencies": {
+    "@fontsource/inter": "5.0.20",
+    "@resvg/resvg-js": "2.6.2",
+    "jspdf": "^2.5.2",
+    "satori": "0.10.14"
+  }
+}

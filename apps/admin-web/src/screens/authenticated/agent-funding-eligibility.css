@@ -1,0 +1,310 @@
+/*
+ * Approved frame B1 — Agent funding eligibility selector.
+ *
+ * Local class names are `mn-fund*`, namespaced to this panel. Tokens are inherited from the
+ * enclosing pilot scope (`tokens.css` declares them only on four scopes, and that isolation is
+ * enforced by m1-style-isolation.test.tsx); every var() below carries a literal fallback so the
+ * panel still renders if it is ever mounted outside one.
+ */
+
+.mn-fund {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mn-space-4, 16px);
+  padding: var(--mn-space-5, 20px) 0;
+}
+
+.mn-fund__intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mn-space-2, 8px);
+}
+
+.mn-fund__title {
+  margin: 0;
+  font-size: var(--mn-font-size-2xl, 28px);
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-fund__lede {
+  margin: 0;
+  max-width: 78ch;
+  font-size: var(--mn-font-size-base, 15px);
+  line-height: 1.55;
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-fund__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mn-space-3, 12px);
+  align-items: flex-end;
+}
+
+.mn-fund__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 320px;
+}
+
+.mn-fund__field--narrow {
+  flex: 0 1 200px;
+}
+
+.mn-fund__label {
+  font-size: var(--mn-font-size-xs, 12px);
+  font-weight: 600;
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-fund__input {
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: var(--mn-font-size-base, 15px);
+  color: var(--mn-text-primary, #16211c);
+  background: var(--mn-surface, #ffffff);
+  border: 1px solid var(--mn-border, #d6ded8);
+  border-radius: var(--mn-radius-md, 8px);
+}
+
+.mn-fund__input:focus-visible {
+  outline: 2px solid var(--mn-focus, #1f6f4a);
+  outline-offset: 1px;
+}
+
+/* --- states --------------------------------------------------------------------------------- */
+
+.mn-fund__hint {
+  margin: 0;
+  font-size: var(--mn-font-size-sm, 14px);
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-fund__state {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--mn-space-4, 16px);
+  background: var(--mn-surface-sunken, #f5f8f6);
+  border: 1px solid var(--mn-border, #d6ded8);
+  border-radius: var(--mn-radius-lg, 12px);
+}
+
+.mn-fund__state-title {
+  margin: 0;
+  font-weight: 650;
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-fund__state-body {
+  margin: 0;
+  font-size: var(--mn-font-size-sm, 14px);
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-fund__retry {
+  align-self: flex-start;
+  margin-top: 4px;
+  min-height: 34px;
+  padding: 0 14px;
+  font-weight: 600;
+  color: var(--mn-text-primary, #16211c);
+  background: var(--mn-surface, #ffffff);
+  border: 1px solid var(--mn-border-strong, #b9c6bd);
+  border-radius: var(--mn-radius-md, 8px);
+  cursor: pointer;
+  margin: 0;
+  font-weight: 400;
+}
+
+/* --- candidate rows ------------------------------------------------------------------------- */
+
+.mn-fund__candidates {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mn-space-2, 8px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mn-fund__candidates .mn-fund__candidate {
+  display: grid;
+  grid-template-columns: auto auto minmax(200px, 1.6fr) minmax(120px, 0.8fr) minmax(180px, 1.4fr);
+  align-items: center;
+  gap: var(--mn-space-3, 12px);
+  padding: 12px 15px;
+  background: var(--mn-surface, #ffffff);
+  border: 1px solid var(--mn-border, #d6ded8);
+  border-radius: var(--mn-radius-md, 8px);
+  cursor: pointer;
+  /* The host panel styles every label as a stacked column with 12px vertical margins; this row is
+     a grid, so it resets both rather than fighting them. */
+  margin: 0;
+  font-weight: 400;
+}
+
+/* Selection is stated by the radio mark first; tint is a secondary cue only, so a colour-blind
+   operator or a screenshot in greyscale still reads which row is chosen. */
+.mn-fund__candidates .mn-fund__candidate--selected {
+  background: var(--mn-mint, #e8f3ec);
+  border-color: var(--mn-mint-strong, #9cc9ae);
+}
+
+.mn-fund__candidates .mn-fund__candidate--blocked {
+  background: var(--mn-surface-sunken, #f5f8f6);
+  cursor: not-allowed;
+}
+
+.mn-fund__candidates .mn-fund__candidate--blocked .mn-fund__name,
+.mn-fund__candidates .mn-fund__candidate--blocked .mn-fund__float-value {
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+/* The host funding panel styles every label as a stacked flex column and every input as
+   full-width with a 520px cap. Both would wreck this grid, so the selector states its own
+   layout at a higher specificity and resets the input sizing it inherits. */
+/* The host rule is `.mn-funding input:not([type="checkbox"])` — a pseudo-class plus :not() — so an
+   attribute selector is needed to match its specificity and then out-order it by load position. */
+.mn-fund__candidates .mn-fund__radio[type='radio'] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  max-width: none;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--mn-action-primary, #1f6f4a);
+}
+
+.mn-fund__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: var(--mn-font-size-xs, 12px);
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  color: var(--mn-text-primary, #16211c);
+  background: var(--mn-gold-soft, #f2e6c9);
+}
+
+.mn-fund__identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mn-fund__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--mn-font-size-md, 16px);
+  font-weight: 650;
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-fund__unnamed {
+  font-weight: 500;
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-fund__ref {
+  font-size: var(--mn-font-size-xs, 12px);
+  font-weight: 600;
+  color: var(--mn-text-secondary, #4b5a53);
+  background: var(--mn-surface-sunken, #f5f8f6);
+  border: 1px solid var(--mn-border, #d6ded8);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.mn-fund__meta {
+  font-size: var(--mn-font-size-xs, 12px);
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-fund__float {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mn-fund__float-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--mn-text-tertiary, #7a8a81);
+}
+
+.mn-fund__float-value {
+  font-size: var(--mn-font-size-base, 15px);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-fund__flag {
+  justify-self: start;
+  font-size: var(--mn-font-size-xs, 12px);
+  font-weight: 600;
+  line-height: 1.45;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.mn-fund__flag--eligible {
+  color: var(--mn-text-primary, #16211c);
+  background: var(--mn-status-success-bg, #e4f2ea);
+}
+
+.mn-fund__flag--ineligible {
+  color: var(--mn-status-warning-fg, #7a4b00);
+  background: var(--mn-status-warning-bg, #fdf0d5);
+}
+
+/* Unconfirmed is deliberately NOT styled as an error. Nothing is broken; the platform simply has
+   not been told enough to promise the request will be accepted. */
+.mn-fund__flag--unknown {
+  color: var(--mn-text-secondary, #4b5a53);
+  background: var(--mn-surface-sunken, #f5f8f6);
+  border: 1px dashed var(--mn-border-strong, #b9c6bd);
+}
+
+.mn-fund__footer-note {
+  margin: 0;
+  font-size: var(--mn-font-size-xs, 12px);
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+@media (max-width: 900px) {
+  .mn-fund__candidate {
+    grid-template-columns: auto auto 1fr;
+    row-gap: var(--mn-space-2, 8px);
+  }
+
+  .mn-fund__float,
+  .mn-fund__flag {
+    grid-column: 1 / -1;
+  }
+}
+
+.mn-fund__footer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* The un-readable-rules note is quieter than the eligibility note on purpose: it is a statement of
+   what this screen did not check, not a warning that something is wrong. */
+.mn-fund__footer-note--limit {
+  color: var(--mn-text-tertiary, #7a8a81);
+}

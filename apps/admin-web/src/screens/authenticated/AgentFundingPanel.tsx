@@ -2,6 +2,7 @@ import './agent-funding.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
+import { AgentFundingEligibilitySelector } from './AgentFundingEligibilitySelector';
 
 interface Instruction {
   agentId: string;
@@ -807,27 +808,59 @@ function AgentFundingWorkspace({
         </div>
       )}
       {!suppliedAgentId && (
-        <label>
-          Agent ID
-          <input
-            aria-label="Funding Agent ID"
-            value={agentId}
-            onChange={(event) => {
-              if (
-                (amount.trim() || reason.trim() || rejectionReason.trim() || reviewLock) &&
-                !window.confirm(
-                  'Change Agent? Unsaved fields will be replaced. Any earlier funding action may have occurred; retain its key and review funding, approval, ledger and audit records.',
-                )
+        <AgentFundingEligibilitySelector
+          selectedAgentId={trimmedAgentId || null}
+          disabled={busy || !mfa}
+          onSelect={(candidate) => {
+            if (
+              (amount.trim() || reason.trim() || rejectionReason.trim() || reviewLock) &&
+              !window.confirm(
+                'Change Agent? Unsaved fields will be replaced. Any earlier funding action may have occurred; retain its key and review funding, approval, ledger and audit records.',
               )
-                return;
-              setAgentId(event.target.value);
-            }}
-            disabled={busy}
-          />
-        </label>
+            )
+              return;
+            setAgentId(candidate.id);
+            void guarded(() => loadForAgent(candidate.id));
+          }}
+        />
       )}
-      <button disabled={busy || !trimmedAgentId || !mfa} onClick={() => void guarded(() => load())}>
-        Load funding instructions
+      {/*
+        Approved frame B1 keeps the identifier behind the screen, so the Agent picker above is the
+        primary path. This direct entry remains for the two cases that genuinely need it: a checker
+        acting on a handoff token for an Agent they cannot browse, and integration harnesses that
+        target a specific known Agent. It is disclosed rather than dominant, and it does not imply
+        the design's name-based flow.
+      */}
+      {!suppliedAgentId && (
+        <details className="mn-funding__direct">
+          <summary>Enter an Agent reference or ID directly</summary>
+          <label>
+            Agent ID
+            <input
+              aria-label="Funding Agent ID"
+              value={agentId}
+              onChange={(event) => {
+                if (
+                  (amount.trim() || reason.trim() || rejectionReason.trim() || reviewLock) &&
+                  !window.confirm(
+                    'Change Agent? Unsaved fields will be replaced. Any earlier funding action may have occurred; retain its key and review funding, approval, ledger and audit records.',
+                  )
+                )
+                  return;
+                setAgentId(event.target.value);
+              }}
+              disabled={busy}
+            />
+          </label>
+        </details>
+      )}
+      {/* Choosing an Agent in the picker loads its instructions immediately; this button remains as
+          the recovery path after a failed read and for the direct-entry field above. */}
+      <button
+        disabled={busy || !trimmedAgentId || !mfa}
+        onClick={() => void guarded(() => load())}
+      >
+        {selected ? 'Reload funding instructions' : 'Load funding instructions'}
       </button>
 
       {reviewLock && (
