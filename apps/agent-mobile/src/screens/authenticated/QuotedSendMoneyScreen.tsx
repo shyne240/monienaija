@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../../navigation/types';
 import { ApiClient } from '../../services/api-client';
 import { SecureStorage } from '../../services/secure-storage';
 import { useAuthStore } from '../../store/auth-store';
@@ -93,7 +95,7 @@ export const QuotedSendMoneyScreen: React.FC = () => {
 };
 
 const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> = ({ ownerId }) => {
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState('');
   const [pending, setPending] = useState<Pending | null>(null);
@@ -114,7 +116,9 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   const base = 'api/v1/agents/me';
   useEffect(() => {
     let alive = true;
-    (async () => {
+    // Not a floating promise: restore failures must land in the visible storage-error state
+    // rather than becoming an unhandled rejection after the effect has already returned.
+    void (async () => {
       try {
         if (!ownerId) throw new Error('Missing signed-in owner');
         const raw = await SecureStorage.getDurable(storageKey);

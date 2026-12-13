@@ -144,8 +144,13 @@ export type RootStackParamList = {
   };
 };
 
+// React Navigation's documented global augmentation. It must be a `namespace` with an interface
+// that only extends RootStackParamList — that inheritance IS the registration, so the "empty body"
+// is the mechanism, not a placeholder. Rewriting it as a type alias breaks the augmentation.
+/* eslint-disable @typescript-eslint/no-namespace, @typescript-eslint/no-empty-object-type -- required shape for React Navigation global typing */
 declare global {
   namespace ReactNavigation {
     interface RootParamList extends RootStackParamList {}
   }
 }
+/* eslint-enable @typescript-eslint/no-namespace, @typescript-eslint/no-empty-object-type */

@@ -17,6 +17,7 @@ import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import { isBearerSessionExpired401Message } from '../../../services/api-client';
+import { isSessionExpiryError, mustPreservePendingOperation } from '../../../utils/session-expiry';
 import {
   agentCashIn,
   describeApiError,
@@ -65,6 +66,8 @@ export const CashToWalletConfirmScreen: React.FC = () => {
 
   const [pin, setPin] = useState('');
   const [clientError, setClientError] = useState('');
+  // A088: an expired session blocks authorization until the Agent signs in again.
+  const [sessionExpired, setSessionExpired] = useState(false);
   // The key actually sent on the wire — may be overridden from a persisted pending
   // operation inside handleSubmit before the mutation fires (see V1-AGENT-MOBILE-
   // IDEMPOTENCY-PERSISTENCE-01).
@@ -97,13 +100,14 @@ export const CashToWalletConfirmScreen: React.FC = () => {
     },
     onError: async (err) => {
       setPin('');
-      if (agentId && !isAmbiguousOperationOutcome(err)) {
-        // Definitive rejection: nothing was committed, safe to retire the pending record.
+      if (agentId && !mustPreservePendingOperation(err, isAmbiguousOperationOutcome)) {
+        // Definitive business rejection: nothing was committed, safe to retire the record.
         await clearPendingAgentOperation(agentId, 'CASH_IN');
       }
-      // Ambiguous outcome: the pending record saved before the request was sent is
-      // deliberately left in place so a later retry (this session or after a restart)
-      // reuses the same key.
+      // Ambiguous outcome (may have committed) and session expiry (never evaluated) both leave
+      // the pending record saved before the request was sent, so a later retry — this session,
+      // after reauthentication, or after a restart — reuses the same idempotency key.
+      if (isSessionExpiryError(err)) setSessionExpired(true);
     },
   });
 
@@ -111,6 +115,10 @@ export const CashToWalletConfirmScreen: React.FC = () => {
   useEffect(() => () => setPin(''), []);
 
   const handleSubmit = async () => {
+    if (sessionExpired) {
+      setClientError('Your session has expired. Sign in again before crediting a wallet.');
+      return;
+    }
     if (!pin.trim()) {
       setClientError('Enter your transaction PIN');
       return;
@@ -218,8 +226,36 @@ export const CashToWalletConfirmScreen: React.FC = () => {
             </Text>
           )}
 
+          {sessionExpired && (
+            <View style={styles.expiredBanner} testID="cash-in-session-expired">
+              <Text style={styles.expiredTitle}>Your session has expired</Text>
+              <Text style={styles.expiredBody}>
+                This transfer was not authorized and nothing was submitted. The attempt and its
+                original key are preserved.
+              </Text>
+              <Text style={styles.expiredBody}>
+                Sign in again to continue. Check the operation status before you retry, so you do
+                not submit a replacement for work that may already be recorded.
+              </Text>
+              <Button
+                label="Sign in again"
+                variant="outline"
+                onPress={() => {
+                  useAuthStore
+                    .getState()
+                    .logout()
+                    .catch(() => {
+                      setClientError('Could not sign out cleanly. Close the app and sign in again.');
+                    });
+                }}
+                testID="cash-in-session-reauth"
+              />
+            </View>
+          )}
+
           <Button
             loading={cashInMutation.isPending}
+            disabled={sessionExpired}
             label={cashInMutation.isPending ? 'Processing…' : 'Credit wallet'}
             onPress={toPressHandler(handleSubmit)}
             testID="confirm-submit"
@@ -315,6 +351,23 @@ const styles = StyleSheet.create({
     color: brand.ink.muted,
     lineHeight: 17,
     marginBottom: theme.spacing.sm,
+  },
+  expiredBanner: {
+    backgroundColor: brand.alert.amberWash,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.sm,
+  },
+  expiredTitle: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.alert.amberInk,
+  },
+  expiredBody: {
+    fontSize: theme.typography.sizes.sm,
+    color: brand.ink.body,
+    lineHeight: 20,
   },
   errorText: {
     color: theme.colors.feedback.error,

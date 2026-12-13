@@ -42,6 +42,7 @@ import {
   savePendingCashToCashLocatorClaim,
 } from '../../../services/pending-operation';
 import { newIdempotencyKey } from '../../../utils/format';
+import { isSessionExpiryError } from '../../../utils/session-expiry';
 import { useAuthStore } from '../../../store/auth-store';
 import type { RootStackParamList } from '../../../navigation/types';
 
@@ -99,12 +100,15 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
   const [postSubmitRecoveryUnknown, setPostSubmitRecoveryUnknown] = useState(false);
   const [postSubmitRecoveryNoticeError, setPostSubmitRecoveryNoticeError] = useState('');
   const [postSubmitChecking, setPostSubmitChecking] = useState(false);
+  // A088: session expiry blocks this claim until the Agent signs in again.
+  const [sessionExpired, setSessionExpired] = useState(false);
   const submitInFlightRef = useRef(false);
 
   // Exactly ONE idempotency key per attempt (survives navigation + retries).
   const idempotencyKeyRef = useRef<string>(newIdempotencyKey('c2c-claim'));
 
-  const completeClaimSuccess = async (result: AgentCashToCashClaimResult) => {
+  const completeClaimSuccess = (result: AgentCashToCashClaimResult) => {
+    setSessionExpired(false);
     setTransferCode('');
     setOtp('');
     setAgentPin('');
@@ -129,7 +133,7 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
     });
   };
 
-  const checkPostSubmitClaimRecovery = async (_triggerError?: unknown) => {
+  const checkPostSubmitClaimRecovery = async () => {
     if (!agentId) return;
     setPostSubmitChecking(true);
     setPostSubmitRecoveryNoticeError('');
@@ -142,7 +146,7 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
           })
         : await getAgentCashToCashClaim(legacyTransferId!);
       setRollbackRetryReady(false);
-      await completeClaimSuccess(recovered);
+      completeClaimSuccess(recovered);
     } catch (lookupError: unknown) {
       if (isApiNotFound(lookupError)) {
         // A missing receipt is not proof that a submitted claim cannot still commit.
@@ -201,8 +205,8 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
         ...(redemptionMethod === 'AGENT_CASH' ? { agentPin } : {}),
       });
     },
-    onSuccess: async (result) => {
-      await completeClaimSuccess(result);
+    onSuccess: (result) => {
+      completeClaimSuccess(result);
     },
     onError: async (err) => {
       setTransferCode('');
@@ -221,10 +225,17 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
         if (isAmbiguousLocatorClaimError(err)) {
           setHasAmbiguousHistory(true);
           setLockedRedemptionMethod(redemptionMethod);
-          await checkPostSubmitClaimRecovery(err);
+          await checkPostSubmitClaimRecovery();
           return;
         }
-        // Definitive < 500 failure (including uniform 404 C2C_CLAIM_NOT_AVAILABLE, 400, 401, 403):
+        // A088: session expiry blocks authorization but must NOT destroy recovery state.
+        if (isSessionExpiryError(err)) {
+          setLockedRedemptionMethod(redemptionMethod);
+          setSessionExpired(true);
+          return;
+        }
+        // Definitive < 500 failure (including uniform 404 C2C_CLAIM_NOT_AVAILABLE, 400, 403).
+        // 401 is handled above and never reaches the pending-record clear below.
         // Retain same idempotencyKey + locked method per ARENA 1 §3 ("retry unchanged financial parameters/key"),
         // and invalidate MFA challenge when 404 C2C_CLAIM_NOT_AVAILABLE or consumed/expired OTP occurred.
         if (isLocatorNotAvailableError(err) || isOtpChallengeInvalidatedError(err)) {
@@ -243,12 +254,19 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
         setChallenge(null);
         setMfaInvalidatedRevision((rev) => rev + 1);
       }
+      // A088: expiry applies to both claim modes. Nothing was authorized, so there is nothing to
+      // reconcile yet — but the method stays locked so a retry cannot fork the key.
+      if (isSessionExpiryError(err)) {
+        setLockedRedemptionMethod(redemptionMethod);
+        setSessionExpired(true);
+        return;
+      }
       if (shouldRecoverAfterLegacyClaimError(err)) {
         if (isAmbiguousLegacyClaimError(err)) {
           setHasAmbiguousHistory(true);
         }
         setLockedRedemptionMethod(redemptionMethod);
-        await checkPostSubmitClaimRecovery(err);
+        await checkPostSubmitClaimRecovery();
       }
     },
   });
@@ -318,7 +336,7 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
             idempotencyKey: existing.idempotencyKey,
           });
           if (!active) return;
-          await completeClaimSuccess(recovered);
+          completeClaimSuccess(recovered);
         } catch (error: unknown) {
           if (!active) return;
           if (isApiNotFound(error)) {
@@ -343,7 +361,7 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
     void getAgentCashToCashClaim(legacyTransferId!)
       .then((result) => {
         if (!active) return;
-        void completeClaimSuccess(result);
+        completeClaimSuccess(result);
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -384,6 +402,11 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
   );
 
   const handleSubmit = () => {
+    if (sessionExpired) {
+      // A088: expiry blocks authorization. Nothing may be submitted until the Agent signs in again.
+      setClientError('Your session has expired. Sign in again before authorizing this claim.');
+      return;
+    }
     if (postSubmitRecoveryUnknown) {
       setClientError(
         'Confirm whether the previous claim attempt completed before submitting again.',
@@ -747,9 +770,42 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
                 </View>
               )}
 
+              {/*
+                A088 Session expiry — BLOCKING, and deliberately placed above the action it blocks.
+                The pending attempt (original idempotency key + locked payout method) stays on disk.
+                Reauthentication is required before anything is authorized again, and the existing
+                pre-submit reconciliation must still run, so a retry can never fork the key.
+              */}
+              {sessionExpired && (
+                <View style={styles.expiredBanner} testID="c2c-claim-session-expired">
+                  <Text style={styles.expiredTitle}>Your session has expired</Text>
+                  <Text style={styles.expiredBody}>
+                    This claim was not authorized. Nothing was submitted, and the attempt and its
+                    original key are preserved.
+                  </Text>
+                  <Text style={styles.expiredBody}>
+                    Sign in again to continue. Before you execute, check the claim status shown
+                    above so you do not submit a replacement for work that may already be recorded.
+                  </Text>
+                  <Button
+                    label="Sign in again"
+                    variant="outline"
+                    onPress={() => {
+                      useAuthStore
+                        .getState()
+                        .logout()
+                        .catch(() => {
+                          setClientError('Could not sign out cleanly. Close the app and sign in again.');
+                        });
+                    }}
+                    testID="c2c-claim-session-reauth"
+                  />
+                </View>
+              )}
+
               <Button
                 loading={claimMutation.isPending}
-                disabled={postSubmitRecoveryUnknown || postSubmitChecking}
+                disabled={postSubmitRecoveryUnknown || postSubmitChecking || sessionExpired}
                 label={claimMutation.isPending ? 'Processing Claim…' : 'Execute Claim'}
                 onPress={handleSubmit}
                 testID="c2c-claim-submit"
@@ -926,6 +982,22 @@ const styles = StyleSheet.create({
     color: brand.ink.muted,
     lineHeight: 17,
     marginBottom: theme.spacing.sm,
+  },
+  expiredBanner: {
+    backgroundColor: brand.alert.amberWash,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    gap: theme.spacing.sm,
+  },
+  expiredTitle: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.alert.amberInk,
+  },
+  expiredBody: {
+    fontSize: theme.typography.sizes.sm,
+    color: brand.ink.body,
+    lineHeight: 20,
   },
   errorText: {
     color: theme.colors.feedback.error,

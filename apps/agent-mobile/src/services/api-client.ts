@@ -40,6 +40,48 @@ export interface ApiClientOptions {
 /** How long any single Agent API call may wait before it is treated as unreachable. */
 export const DEFAULT_REQUEST_TIMEOUT_MS = 20_000;
 
+/**
+ * Narrow an untrusted error body into the fields this client actually reads.
+ *
+ * Everything is optional and string-only: a server (or an intercepting proxy) that returns an
+ * array, a number or a nested object for `message` must not be able to inject a non-string into
+ * `ApiError`, because 401 handling classifies the session by matching that message.
+ */
+function asErrorEnvelope(data: unknown): {
+  message?: string | string[];
+  code?: string;
+  validationErrors?: Record<string, string[]>;
+} {
+  if (typeof data !== 'object' || data === null) return {};
+  const record = data as Record<string, unknown>;
+
+  const rawMessage = record.message;
+  const message = Array.isArray(rawMessage)
+    ? rawMessage.filter((part): part is string => typeof part === 'string')
+    : typeof rawMessage === 'string'
+      ? rawMessage
+      : undefined;
+
+  const rawCode = record.code ?? record.error;
+  const code = typeof rawCode === 'string' && rawCode.length > 0 ? rawCode : undefined;
+
+  const rawValidation = record.validationErrors ?? record.errors;
+  let validationErrors: Record<string, string[]> | undefined;
+  if (typeof rawValidation === 'object' && rawValidation !== null && !Array.isArray(rawValidation)) {
+    const collected: Record<string, string[]> = {};
+    for (const [field, value] of Object.entries(rawValidation)) {
+      if (Array.isArray(value)) {
+        collected[field] = value.filter((part): part is string => typeof part === 'string');
+      } else if (typeof value === 'string') {
+        collected[field] = [value];
+      }
+    }
+    validationErrors = collected;
+  }
+
+  return { message, code, validationErrors };
+}
+
 export class ApiError extends Error {
   constructor(
     public override readonly message: string,
@@ -204,10 +246,13 @@ export async function request<T>(endpoint: string, options: ApiClientOptions = {
   try {
     const response = await fetch(url, config);
 
-    let data: any = null;
+    // The response body is untrusted. It used to be read as `any`, which let an unexpected
+    // payload reach `ApiError.message` unvalidated — and that message is what the 401 classifier
+    // reads to decide whether a session expired. Keep it `unknown` and narrow before use.
+    let data: unknown = null;
     const contentType = response.headers.get('content-type');
     if (contentType && contentType.includes('application/json')) {
-      data = await response.json();
+      data = (await response.json()) as unknown;
     } else {
       const text = await response.text();
       if (text) {
@@ -217,9 +262,10 @@ export async function request<T>(endpoint: string, options: ApiClientOptions = {
 
     if (!response.ok) {
       const status = response.status;
-      const message = data?.message || `Request failed with status ${status}`;
-      const code = data?.code || data?.error || 'UNKNOWN_ERROR';
-      const validationErrors = data?.validationErrors || data?.errors || undefined;
+      const envelope = asErrorEnvelope(data);
+      const message = envelope.message ?? `Request failed with status ${status}`;
+      const code = envelope.code ?? 'UNKNOWN_ERROR';
+      const validationErrors = envelope.validationErrors;
 
       const normalizedMessage = Array.isArray(message) ? message.join(', ') : String(message);
 

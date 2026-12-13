@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
@@ -28,6 +29,7 @@ import {
   formatNairaFromMinor,
   formatUpdatedAt,
 } from '../../utils/format';
+import type { RootStackParamList } from '../../navigation/types';
 import { useAuthStore } from '../../store/auth-store';
 
 const { brand } = theme;
@@ -53,7 +55,9 @@ type ServiceKey =
  * Money remains server-authoritative: the client formats minor units and never computes balances.
  */
 export const HomeScreen: React.FC = () => {
-  const navigation = useNavigation<any>();
+  // Typed rather than `any`: every route below is declared in RootStackParamList, so a
+  // destination that stops existing becomes a compile error instead of a silent no-op.
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { agentId } = useAuthStore();
   const [floatHidden, setFloatHidden] = useState(false);
 

@@ -30,14 +30,18 @@ export const Input: React.FC<InputProps> = ({
 }) => {
   const [isFocused, setIsFocused] = React.useState(false);
 
-  const handleFocus = (e: any) => {
+  // Typed from TextInputProps rather than `any`: these handlers are forwarded straight to the
+  // caller's onFocus/onBlur, so an untyped value silently widened their signatures too.
+  type FocusEvent = Parameters<NonNullable<TextInputProps['onFocus']>>[0];
+
+  const handleFocus = (e: FocusEvent) => {
     setIsFocused(true);
     if (onFocus) {
       onFocus(e);
     }
   };
 
-  const handleBlur = (e: any) => {
+  const handleBlur = (e: FocusEvent) => {
     setIsFocused(false);
     if (onBlur) {
       onBlur(e);

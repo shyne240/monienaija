@@ -1,0 +1,39 @@
+import { isBearerSessionExpired401Message } from '../services/api-client';
+
+/**
+ * A088 — session expiry, distinguished from every other 401.
+ *
+ * A 401 in the Agent App is overloaded. Cash→Wallet and Wallet→Cash return 401 for a wrong or
+ * locked transaction PIN, and those endpoints deliberately opt out of automatic session purge for
+ * exactly that reason. Only the bearer-session messages mean the session itself lapsed, and
+ * `isBearerSessionExpired401Message` is the single place that classification already lives.
+ *
+ * Why this needs its own predicate rather than reusing `isAmbiguousOperationOutcome`:
+ *
+ *  - Ambiguity asks "might this have committed?". Expiry answers "no — an expired session cannot
+ *    authorize anything", so it is NOT ambiguous and must not be treated as an uncertain outcome.
+ *  - But it is also NOT a definitive business rejection, and that is the trap. The financial
+ *    confirm screens treat "not ambiguous" as "safe to retire the pending record". Doing that on
+ *    expiry destroys the original idempotency key and the locked parameters, so an Agent who signs
+ *    back in and retries would submit a fresh key for work that may already have committed.
+ *
+ * Expiry is therefore a third state: submission blocked, recovery state preserved, reauthentication
+ * required, reconciliation still owed before any retry.
+ */
+export function isSessionExpiryError(error: unknown): boolean {
+  if (!(error instanceof Error) || error.name !== 'ApiError') return false;
+  const status = (error as Error & { status?: number }).status;
+  return status === 401 && isBearerSessionExpired401Message(error.message);
+}
+
+/**
+ * True when a failed financial submission must leave the pending-operation record (and therefore
+ * the original idempotency key) on disk.
+ *
+ * Both cases preserve it, for different reasons: an ambiguous outcome may have committed, and an
+ * expired session has not been evaluated at all. Only a definitive business rejection is safe to
+ * retire.
+ */
+export function mustPreservePendingOperation(error: unknown, isAmbiguous: (e: unknown) => boolean) {
+  return isSessionExpiryError(error) || isAmbiguous(error);
+}

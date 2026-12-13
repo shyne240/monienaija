@@ -87,7 +87,12 @@ export const CashToCashConfirmScreen: React.FC = () => {
       // NEVER pass transferCode in navigation parameters (SEC-1 / C2C-5 / C2C-6).
       setPendingTransferCode(result.transferCode);
 
-      const { transferCode: _stripped, ...safeResult } = result;
+      // The server-issued transfer code is deliberately not carried into the success screen, so it
+      // cannot be re-read or shared from a receipt. Naming it and explicitly dropping it keeps the
+      // intent visible, and keeps the remaining payload exactly as the server sent it — narrowing
+      // by hand would silently lose fields whenever the result shape grows.
+      const { transferCode: droppedTransferCode, ...safeResult } = result;
+      void droppedTransferCode;
       const safeParams: SafeCashToCashResult = safeResult;
 
       navigation.reset({
@@ -95,7 +100,7 @@ export const CashToCashConfirmScreen: React.FC = () => {
         routes: [{ name: 'CashToCashSuccess', params: { result: safeParams, amountMinor } }],
       });
     },
-    onError: async (error) => {
+    onError: (error) => {
       // A response alone cannot establish that a previous ambiguous attempt did not commit.
       // Keep the key until authoritative recovery or reconciliation can resolve it.
       setPin('');

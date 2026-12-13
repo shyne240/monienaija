@@ -848,8 +848,11 @@ const SIX_DIGIT_TRANSFER_NUMBER_REGEX = /^[0-9]{6}$/;
 export async function agentCashToCashClaimByNumber(
   request: AgentCashToCashClaimByNumberRequest,
 ): Promise<AgentCashToCashClaimResult> {
-  const { transferId: _forbiddenTransferId, ...rest } =
+  // Strip any stray `transferId` so a caller can never smuggle a UUID into the locator endpoint.
+  // The binding is named and dropped explicitly; the rest of the payload is forwarded unchanged.
+  const { transferId: droppedTransferId, ...rest } =
     request as AgentCashToCashClaimByNumberRequest & { transferId?: unknown };
+  void droppedTransferId;
   const trimmedTransferNumber = String(rest.transferNumber ?? '').trim();
   if (!SIX_DIGIT_TRANSFER_NUMBER_REGEX.test(trimmedTransferNumber)) {
     throw new Error('Transfer number must be an exact 6-digit string (e.g. 000042).');

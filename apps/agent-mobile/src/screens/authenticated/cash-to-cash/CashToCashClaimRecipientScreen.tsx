@@ -8,6 +8,7 @@ import { theme } from '../../../theme';
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { CustomerIdentityEvidenceNotice } from '../../../components/CustomerIdentityEvidenceNotice';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import {
@@ -302,6 +303,13 @@ export const CashToCashClaimRecipientScreen: React.FC = () => {
               onPress={handleVerify}
               testID="c2c-claim-verify-button"
             />
+
+            {/*
+              A086: the approved identity-evidence notice. The Agent App has no Agent-readable KYC
+              read, so this states the rule and explicitly declines to claim the customer is
+              verified — it never invents an approval.
+            */}
+            <CustomerIdentityEvidenceNotice requiresApprovedAssessment />
           </Card>
         )}
 
