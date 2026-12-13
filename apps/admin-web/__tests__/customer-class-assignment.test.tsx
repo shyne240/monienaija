@@ -190,3 +190,25 @@ test('a refused switch does not claim the class changed', async () => {
   await screen.findByRole('alert');
   expect(onClassChanged).not.toHaveBeenCalled();
 });
+
+test('an unexpected effective-class envelope is reported as unresolved, never printed', async () => {
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) =>
+    Promise.resolve(
+      path.endsWith('/history')
+        ? history
+        : // Right shape of transport, wrong shape of payload: what a partially deployed backend,
+          // a proxy error envelope, or a version skew actually returns.
+          path.endsWith('/class')
+          ? { unexpected: 'shape', version: 'not-a-number' }
+          : options,
+    ),
+  );
+
+  render(<CustomerClassAssignmentPanel customerId="c1" canManage={false} />);
+
+  await screen.findByText(/Unresolved class/);
+  // The defect this pins: the panel used to interpolate the payload directly and render the
+  // literal string "Currently: undefined (undefined)" — a real-looking class with no name.
+  expect(screen.queryByText(/Currently:/)).toBeNull();
+  expect(document.body.textContent).not.toContain('undefined');
+});

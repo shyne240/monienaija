@@ -36,6 +36,27 @@ const SOURCE_LABELS: Record<string, string> = {
   BACKFILL: 'backfill',
 };
 
+/**
+ * Accepts the effective-class projection only when it is the shape this build understands.
+ *
+ * Without this the panel trusted whatever came back: a partially-deployed backend, a proxy error
+ * envelope, or any unexpected payload rendered the literal text "Currently: undefined (undefined)"
+ * to an operator. That is worse than saying the class is unavailable, because it looks like a real
+ * class with a real name. The rest of this codebase already holds this line — the review panel
+ * renders "unavailable" rather than a half-empty table — and this component was the exception.
+ */
+function isEffectiveClass(value: unknown): value is Effective {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.classCode === 'string' &&
+    candidate.classCode.trim() !== '' &&
+    typeof candidate.className === 'string' &&
+    candidate.className.trim() !== '' &&
+    typeof candidate.version === 'number'
+  );
+}
+
 function sourceLabel(effective: Effective): string | null {
   if (effective.resolution === 'TIER_DEFAULT') return SOURCE_LABELS.TIER_DEFAULT;
   const source = (effective.source ?? '').toUpperCase();
@@ -115,9 +136,11 @@ export const CustomerClassAssignmentPanel: React.FC<{
         ApiClient.get<Assignment[]>(`${base}/history`),
       ]);
       if (request !== generation.current) return;
-      setClasses(c);
-      setEffective(e);
-      setHistory(h);
+      setClasses(Array.isArray(c) ? c : []);
+      // A response that is not a class projection becomes `null`, which the panel already renders
+      // as "Unresolved class — no class is in force". `null` over a guessed object, always.
+      setEffective(isEffectiveClass(e) ? e : null);
+      setHistory(Array.isArray(h) ? h : []);
       setState('ready');
     },
     [customerId],

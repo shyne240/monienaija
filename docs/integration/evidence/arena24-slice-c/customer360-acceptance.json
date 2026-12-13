@@ -1,0 +1,146 @@
+{
+  "generatedAt": "2026-12-13T19:26:00.627Z",
+  "revision": "d05ea3c",
+  "api": {
+    "origin": "stubbed at the browser network layer",
+    "backendBooted": false,
+    "note": "Production bundle driven by fixtures. Client acceptance only. No write was persisted server-side and this run does not claim one was."
+  },
+  "runs": [
+    {
+      "name": "RUN 1",
+      "roles": [
+        "CUSTOMER_SERVICING_OFFICER"
+      ],
+      "scopes": [
+        "workforce.dashboard.view",
+        "customer.view",
+        "customer.view_wallets",
+        "customer.view_transactions",
+        "customer.view_contact_methods",
+        "notification.view_deliveries",
+        "agent.view"
+      ]
+    },
+    {
+      "name": "RUN 2",
+      "roles": [
+        "CUSTOMER_SERVICING_OFFICER"
+      ],
+      "scopes": [
+        "workforce.dashboard.view",
+        "customer.view",
+        "agent.view"
+      ]
+    },
+    {
+      "name": "REOPEN",
+      "roles": [
+        "CUSTOMER_SERVICING_OFFICER"
+      ],
+      "scopes": [
+        "workforce.dashboard.view",
+        "customer.view",
+        "customer.view_wallets",
+        "customer.view_transactions",
+        "customer.view_contact_methods",
+        "notification.view_deliveries",
+        "agent.view"
+      ],
+      "note": "fresh context, fresh login"
+    }
+  ],
+  "viewport": "1440x900",
+  "checks": [
+    {
+      "id": "C360-RECORD-IDENTITY-VISIBLE",
+      "ok": true,
+      "detail": "name and reference both rendered"
+    },
+    {
+      "id": "C360-WALLET-BALANCE-EXACT-NAIRA",
+      "ok": true,
+      "detail": "wallet panel shows exact naira: NGNACTIVE₦157,500.50Ledger-derived balanceView details"
+    },
+    {
+      "id": "C360-TRANSACTIONS-PRESENT-WITH-EXACT-AMOUNT",
+      "ok": true,
+      "detail": "transaction row shows exact naira: WALLET CREDIT2 Mar 2026, 08:15 · CREDIT₦25,000.00COMPLETED"
+    },
+    {
+      "id": "C360-CLASS-OF-SERVICE-RESOLVES",
+      "ok": true,
+      "detail": "class line reads: \"Currently: Standard Agent (STANDARD) — staff assignment\""
+    },
+    {
+      "id": "C360-NO-UNDEFINED-LEAKS-INTO-TEXT",
+      "ok": true,
+      "detail": "no literal \"undefined\" anywhere in the rendered record"
+    },
+    {
+      "id": "C360-NOTIFICATION-HISTORY-PRESENT",
+      "ok": true,
+      "detail": "history section rendered without exposing internal delivery ids in body text"
+    },
+    {
+      "id": "C360-SIMULATION-IS-DISCLOSED",
+      "ok": true,
+      "detail": "simulated delivery mode is stated in the UI, not hidden"
+    },
+    {
+      "id": "C360-NARROW-CANNOT-SEE-WALLETS",
+      "ok": true,
+      "detail": "wallet grid rendered for a principal without customer.view_wallets: false"
+    },
+    {
+      "id": "C360-RESTRICTION-IS-NAMED-NOT-BLANK",
+      "ok": true,
+      "detail": "restricted wallet note=true, restricted transaction note=true"
+    },
+    {
+      "id": "C360-RESTRICTED-IS-NOT-ZERO",
+      "ok": true,
+      "detail": "a restricted wallet panel never claims the customer has no wallet"
+    },
+    {
+      "id": "C360-NARROW-STILL-SEES-RECORD-IDENTITY",
+      "ok": true,
+      "detail": "the permitted part of the record is still fully rendered"
+    },
+    {
+      "id": "C360-REOPENED-IN-NEW-SESSION-SHOWS-SAME-CONFIRMED-VALUE",
+      "ok": true,
+      "detail": "wallet balance identical after a fresh login in a new browser context"
+    },
+    {
+      "id": "C360-REOPENED-SHOWS-HISTORY-ROW",
+      "ok": true,
+      "detail": "1 notification history row(s) after reopen"
+    },
+    {
+      "id": "C360-MALFORMED-CLASS-DOES-NOT-PRINT-UNDEFINED",
+      "ok": true,
+      "detail": "no literal \"undefined\" with a malformed class projection"
+    },
+    {
+      "id": "C360-MALFORMED-CLASS-SAYS-UNRESOLVED",
+      "ok": true,
+      "detail": "the panel states no class is in force rather than guessing one"
+    },
+    {
+      "id": "NO-UNEXPECTED-CONSOLE-ERRORS",
+      "ok": true,
+      "detail": "none; 0 deliberate 403 resource message(s) from the narrow-function run"
+    },
+    {
+      "id": "NO-PAGE-ERRORS",
+      "ok": true,
+      "detail": "none"
+    }
+  ],
+  "consoleErrors": [],
+  "deliberate500Messages": [],
+  "pageErrors": [],
+  "passed": 17,
+  "failed": 0
+}
