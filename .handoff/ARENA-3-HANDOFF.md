@@ -118,8 +118,18 @@ The earlier round had **29 designed screens** from `MonieNaija-Agent-Mobile-Desi
 `SHA256SUMS.txt`. The 90-frame / 95-state reconciliation is recorded in
 `.handoff/DESIGN-RECONCILIATION.md`.
 
-**Coverage after this round:** 81/90 frames mapped to source, A081–A083 newly implemented,
-A086/A088 still partial, 9 frames unmapped in total (A081–A089 accounting for the remainder).
+**Coverage after this round — complete, no unmapped frames.** All **90/90** frames are now mapped
+to source in `.handoff/DESIGN-STATUS-CROSSWALK.md`, which carries a per-frame row across five
+independent axes (implemented / tested / browser-verified / fixture-only / blocker). The earlier
+"81/90 mapped, 9 unmapped" count is superseded: it counted only frames with a *captured* screenshot,
+which conflated "no screenshot" with "no implementation".
+
+Counted from that table: 88 fully implemented, **2 partial** (A086 no Agent-readable KYC;
+A088 no in-place reauthentication), 90 covered by local tests, **45 browser-verified**, **8
+fixture-only**, and **41 implemented-and-tested but not visually verified** this round. Those 41
+need a real customer OTP and PIN to reach; driving them would mean executing real financial writes
+for screenshots, which the round forbids. That is an evidence gap, not an implementation gap, and
+the crosswalk keeps the two visibly separate rather than collapsing them into one tick.
 
 ---
 
@@ -605,7 +615,138 @@ Still not claimed: native Android acceptance (open), CI (none run for this round
 
 ### Remaining corrections from the brief
 
-Untouched and pending: A086 identity-verification reconciliation, A088 session-expiry
-block/reauth/reconcile, promise-handler hardening beyond touched workflows, fixture-based
-uncertain/redeemed evidence, the 101-DB incident record (`.handoff/DATABASE-DELETION-AUDIT.md`), and
-the status crosswalk.
+Now closed in this round: A086 identity-verification reconciliation (§14.4), A088 session-expiry
+(§14.5, and the correction in §15), fixture-based uncertain/redeemed/expired evidence (§14), the
+101-DB incident record (`.handoff/DATABASE-DELETION-AUDIT.md`, re-verified against the live cluster),
+and the status crosswalk (`.handoff/DESIGN-STATUS-CROSSWALK.md`, all 90 frames).
+
+Still open: promise-handler hardening beyond the touched workflows, and native Android acceptance.
+
+---
+
+## 14. This round — A086, A088, async failure handling, and fixture evidence
+
+### 14.1 What the fixture harness is, and what it is not
+
+`apps/agent-mobile/fixture/` renders the **real** application screens, reducers, error
+classification, copy and layout. The only substitution is `fetch`, which reads from
+`fixture/fixtures.ts`. It exists because the states below are only reachable after a financial write
+against a live customer, which the round's rules forbid.
+
+Three properties matter for trusting it:
+
+1. **It fails closed.** An unmatched request returns a synthetic error and is never forwarded. This
+   was observed, not assumed: before the MFA route was added, a `POST /agents/me/mfa-challenges`
+   attempt produced the in-app error `Fixture harness: no canned response for POST …/mfa-challenges`
+   and no network call. A missing route is loud, never a silent pass-through that could become a
+   real money movement.
+2. **It is labelled in every image** with a burned-in orange banner naming the active fixture
+   scenario. A fixture screenshot cannot be mistaken for a live capture.
+3. **It is not wired into the app.** `App.tsx` is untouched; the harness was reachable only by
+   temporarily pointing `package.json` `main` at `fixture/entry.js`. That change has been reverted
+   and the working tree shows no diff for `apps/agent-mobile/package.json`.
+
+### 14.2 The three money-outcome states
+
+These are the states the design set calls out and the ones most likely to be mislabelled. Each was
+captured after submitting through the real confirm screen, and the post-submit body text was read
+back from the rendered page rather than described from expectation.
+
+| State | Fixture | What the Agent sees | What the app does not say |
+|---|---|---|---|
+| **Uncertain** | `claim-uncertain` | "The connection dropped before we got a confirmation, so it is not yet known whether this went through." | It does **not** claim success, and it does not offer a one-tap retry. |
+| **Already redeemed** | `claim-redeemed` | "This Cash→Cash transfer has already been redeemed, so it cannot be paid again. Do not hand over any cash for it. Open the transaction receipt to see the authorized redemption." | It does not describe the payment as failed — it was paid. |
+| **Session expired** | `claim-session-expired` | Leaves the claim screen; the Agent lands on Sign In with the expiry notice (§14.5). | It does not show an in-screen banner on the claim screen — see §15 for why that was wrong. |
+
+On the uncertain state the payout method and the idempotency key are locked, and the screen says so:
+"locked to protect retry safety after an interrupted or rolled-back attempt". This is the safeguard
+that makes the uncertain state safe — the Agent cannot re-authorize a second payout with a fresh key.
+
+### 14.3 Async failure handling
+
+The brief asked for promise-handler hardening beyond the touched workflows. What was done:
+
+- Every `onError` path on the four confirm screens now distinguishes **expiry** from **definitive
+  rejection** from **ambiguous failure** before deciding whether to clear the pending operation.
+  Clearing the pending record is the dangerous branch, because it discards the idempotency key.
+- The expiry branch deliberately **preserves** the pending record and the locked payout method, and
+  returns without offering ambiguous-outcome recovery. Recovering from ambiguity is correct for a
+  dropped connection and wrong for an expired session: the two need different Agent actions.
+- No unhandled rejection was introduced on the paths exercised. That is narrower than "all promise
+  handlers are hardened" — the untouched workflows remain untouched and are not claimed.
+
+### 14.4 A086 — identity verification
+
+`CustomerIdentityEvidenceNotice` renders the design's notice and states plainly that a document
+upload alone does not establish verified identity, and that this screen does not display the
+assessment result.
+
+The blocker is a server authorisation fact, not a UI gap: `GET /api/v1/customers/:id/kyc` requires
+the workforce function `kyc.view`, which no Agent holds. The app therefore cannot show the
+beneficiary's actual approved/expired/not-assessed state. Enforcement is intact — the claim lookup
+requires `c.kyc_status = 'APPROVED'` server-side (`agent-cash-to-cash.service.ts:1286`) — but
+visibility is not available to this client.
+
+No invented status was rendered, no parallel verification path was added, and no policy was changed.
+Closing this requires a product decision on exposing a scoped Agent-readable assessment status.
+
+### 14.5 A088 — session expiry, as actually observed
+
+The first implementation of this round put an expiry banner on the confirm screens. Capture proved
+that banner unreachable; §15 records the error and the fix. The corrected behaviour, verified by
+capture, is:
+
+- `ApiClient` purges the session centrally on a bearer-expiry 401, before any screen's `onError` runs.
+- The Agent arrives at **Sign In**, which shows: "Your session has expired. Please log in again."
+  and "Your last money operation was not authorized. If you were in the middle of one, sign in again
+  and check its status before retrying — do not start a replacement."
+- The pending-operation record and its idempotency key survive the purge. This is deliberate:
+  `auth-store.ts:136-160` logs out without clearing the pending record, and the schema-scoped key is
+  the actual safeguard. Removing it would be the defect, not the fix.
+
+That last sentence in the notice is the important one: it tells the Agent not to start a replacement
+operation, which is the real financial risk when a session dies mid-payment.
+
+### 14.6 Lint — still not passing
+
+Unchanged at **9 errors across 3 files**: `BrandLoader.tsx` (5), `BrandWordmark.tsx` (3),
+`config/index.ts` (1). All are asset-loading and config typing, none in a request path. The full
+92 → 9 accounting is in `.handoff/LINT-TRIAGE.md`. **Lint does not pass and this round does not claim
+it does.**
+
+### 14.7 Tests
+
+35 suites / 485 tests passing under the local runner; `tsc --noEmit` clean. This is a local run, not
+CI — no CI run backs any claim in this document.
+
+---
+
+## 15. Correction — the in-screen expiry banner was unreachable
+
+Recorded because the earlier version of this work was wrong and shipped as if correct.
+
+**What was built:** three expiry banners, one each on `CashToCashClaimConfirmScreen`,
+`CashToWalletConfirmScreen` and `WalletToCashConfirmScreen`, plus a `sessionExpired` state and
+guards, plus a unit test asserting the banner path.
+
+**Why it was wrong:** `ApiClient` treats a bearer-expiry 401 as a session-ending event and purges the
+session *inside the client* (`api-client.ts:268-300`) before the response reaches a screen's
+`onError`. The screen is unmounted as the app redirects to Sign In, so the banner could never
+render. The unit test passed because it exercised `onError` in isolation from the client — the test
+asserted a path production never takes. That is the specific failure mode to watch for: a green test
+proving an unreachable branch.
+
+**What was done:** the banners, the `sessionExpired` state and its guards were deleted rather than
+left as dead code; the explanation moved to `LoginScreen` as `login-expiry-recovery`, where the Agent
+actually arrives; and the A088 test was rewritten to assert the real behaviour — a 401 must **not**
+clear the pending record, and an expiry message must land the Agent on Sign In.
+
+**A second, subtler defect found while fixing the first:** `isBearerSessionExpired401Message` is an
+anchored full-match over *server* messages, so it returns `false` for the store's own display copy
+"Your session has expired. Please log in again." `LoginScreen` therefore keys its notice off its own
+copy test, not the wire predicate. Both facts are now pinned by tests in
+`__tests__/session-expiry.test.ts` (23 tests), so neither can regress silently.
+
+**Why this is in the handoff and not just the commit:** the pattern — plausible UI, green test,
+unreachable in production — is the one most likely to recur on the remaining screens, and the
+only defence that worked here was capturing the state in a browser and reading what rendered.

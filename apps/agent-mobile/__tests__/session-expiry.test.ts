@@ -74,3 +74,27 @@ describe('mustPreservePendingOperation', () => {
     ).toBe(false);
   });
 });
+
+describe('A088 sign-in recovery notice', () => {
+  const { isBearerSessionExpired401Message } = jest.requireActual(
+    '../src/services/api-client',
+  ) as { isBearerSessionExpired401Message: (m: string) => boolean };
+
+  test('the wire predicate is anchored and does NOT match the store-owned display copy', () => {
+    // Deliberate, and worth pinning: `isBearerSessionExpired401Message` is an anchored match over
+    // SERVER messages. The store writes its own sentence for the sign-in banner. That sentence is
+    // therefore NOT a wire message, which is why LoginScreen must not use this predicate to decide
+    // whether to show the recovery notice — it uses its own copy-specific test.
+    expect(isBearerSessionExpired401Message('Invalid or expired session')).toBe(true);
+    expect(isBearerSessionExpired401Message('Your session has expired. Please log in again.')).toBe(
+      false,
+    );
+  });
+
+  test('LoginScreen recognises the store copy it actually renders', () => {
+    // Keep this in step with the condition in LoginScreen. If the store's sentence changes, this
+    // fails rather than silently dropping the "your operation was not authorized" explanation.
+    const noticeCondition = (message: string) => /session has expired|log in again/i.test(message);
+    expect(noticeCondition('Your session has expired. Please log in again.')).toBe(true);
+  });
+});

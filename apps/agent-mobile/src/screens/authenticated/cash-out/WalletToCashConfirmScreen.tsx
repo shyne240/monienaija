@@ -28,7 +28,7 @@ import {
 } from '../../../services/agent-api';
 import { isChallengeExpired } from '../../../services/mfa-challenge';
 import { formatNairaFromMinor } from '../../../utils/format';
-import { isSessionExpiryError, mustPreservePendingOperation } from '../../../utils/session-expiry';
+import { mustPreservePendingOperation } from '../../../utils/session-expiry';
 import { useAuthStore } from '../../../store/auth-store';
 import {
   clearPendingAgentOperation,
@@ -70,8 +70,6 @@ export const WalletToCashConfirmScreen: React.FC = () => {
   const effectiveKeyRef = useRef<string>(idempotencyKey);
   const [operationKey, setOperationKey] = useState<string | null>(null);
   const [recoveryPending, setRecoveryPending] = useState(false);
-  // A088: an expired session blocks authorization until the Agent signs in again.
-  const [sessionExpired, setSessionExpired] = useState(false);
   const [recoveryError, setRecoveryError] = useState('');
   const [pendingMismatch, setPendingMismatch] = useState(false);
   const [pendingKey, setPendingKey] = useState<string | null>(null);
@@ -343,7 +341,6 @@ export const WalletToCashConfirmScreen: React.FC = () => {
         await clearPendingAgentOperation(agentId, 'CASH_OUT');
       }
       // A088: expiry blocks authorization; the key above is preserved for reconciliation.
-      if (isSessionExpiryError(err)) setSessionExpired(true);
     },
   });
 
@@ -358,10 +355,6 @@ export const WalletToCashConfirmScreen: React.FC = () => {
   );
 
   const handleSubmit = async () => {
-    if (sessionExpired) {
-      setClientError('Your session has expired. Sign in again before authorizing this cash-out.');
-      return;
-    }
     if (recoveryPending || pendingMismatch) {
       setClientError('Recover the previous receipt before submitting another cash-out.');
       return;
@@ -647,41 +640,12 @@ export const WalletToCashConfirmScreen: React.FC = () => {
             </Text>
           )}
 
-          {sessionExpired && (
-            <View style={styles.expiredBanner} testID="cash-out-session-expired">
-              <Text style={styles.expiredTitle}>Your session has expired</Text>
-              <Text style={styles.expiredBody}>
-                This cash-out was not authorized and nothing was submitted. The attempt and its
-                original key are preserved.
-              </Text>
-              <Text style={styles.expiredBody}>
-                Sign in again to continue. Check the operation status before you retry, so you do
-                not submit a replacement for work that may already be recorded.
-              </Text>
-              <Button
-                label="Sign in again"
-                variant="outline"
-                onPress={() => {
-                  useAuthStore
-                    .getState()
-                    .logout()
-                    .catch(() => {
-                      setClientError('Could not sign out cleanly. Close the app and sign in again.');
-                    });
-                }}
-                testID="cash-out-session-reauth"
-              />
-            </View>
-          )}
-
+          {/* A088: expiry is handled centrally — the session purge returns the operator to Sign
+              In before this banner could ever render. See session-expiry.ts. */}
           <Button
             loading={cashOutMutation.isPending}
             disabled={
-              cashOutMutation.isPending ||
-              !operationKey ||
-              recoveryPending ||
-              pendingMismatch ||
-              sessionExpired
+              cashOutMutation.isPending || !operationKey || recoveryPending || pendingMismatch
             }
             label={cashOutMutation.isPending ? 'Processing…' : 'Authorize cash-out'}
             onPress={toPressHandler(handleSubmit)}

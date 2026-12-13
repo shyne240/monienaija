@@ -148,6 +148,19 @@ export const LoginScreen: React.FC = () => {
         {(!!validationError || !!error) && (
           <View style={styles.errorBanner} testID="login-error">
             <Text style={styles.errorText}>{validationError || error}</Text>
+            {/*
+              A088. A bearer-expired 401 purges the session inside the API client, so this screen —
+              not the confirmation screen the Agent was on — is where they learn what happened.
+              Without this line, "Your session has expired" reads as though the claim itself failed.
+              It did not: expiry proves nothing was authorized, and the original attempt is kept so
+              the retry reconciles the same key instead of forking a new one.
+            */}
+            {/session has expired|log in again/i.test(validationError || error || '') && (
+              <Text style={styles.errorText} testID="login-expiry-recovery">
+                Your last money operation was not authorized. If you were in the middle of one,
+                sign in again and check its status before retrying — do not start a replacement.
+              </Text>
+            )}
           </View>
         )}
 

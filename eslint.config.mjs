@@ -36,7 +36,11 @@ export default tseslint.config(
    * same severity rather than relaxed.
    */
   {
-    files: ['apps/agent-mobile/src/**/*.{ts,tsx}', 'apps/agent-mobile/__tests__/**/*.{ts,tsx}'],
+    files: [
+      'apps/agent-mobile/src/**/*.{ts,tsx}',
+      'apps/agent-mobile/__tests__/**/*.{ts,tsx}',
+      'apps/agent-mobile/fixture/**/*.{ts,tsx}'
+    ],
     languageOptions: {
       parserOptions: {
         projectService: true,

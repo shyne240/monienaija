@@ -17,7 +17,7 @@ import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import { isBearerSessionExpired401Message } from '../../../services/api-client';
-import { isSessionExpiryError, mustPreservePendingOperation } from '../../../utils/session-expiry';
+import { mustPreservePendingOperation } from '../../../utils/session-expiry';
 import {
   agentCashIn,
   describeApiError,
@@ -66,8 +66,6 @@ export const CashToWalletConfirmScreen: React.FC = () => {
 
   const [pin, setPin] = useState('');
   const [clientError, setClientError] = useState('');
-  // A088: an expired session blocks authorization until the Agent signs in again.
-  const [sessionExpired, setSessionExpired] = useState(false);
   // The key actually sent on the wire — may be overridden from a persisted pending
   // operation inside handleSubmit before the mutation fires (see V1-AGENT-MOBILE-
   // IDEMPOTENCY-PERSISTENCE-01).
@@ -107,7 +105,6 @@ export const CashToWalletConfirmScreen: React.FC = () => {
       // Ambiguous outcome (may have committed) and session expiry (never evaluated) both leave
       // the pending record saved before the request was sent, so a later retry — this session,
       // after reauthentication, or after a restart — reuses the same idempotency key.
-      if (isSessionExpiryError(err)) setSessionExpired(true);
     },
   });
 
@@ -115,10 +112,6 @@ export const CashToWalletConfirmScreen: React.FC = () => {
   useEffect(() => () => setPin(''), []);
 
   const handleSubmit = async () => {
-    if (sessionExpired) {
-      setClientError('Your session has expired. Sign in again before crediting a wallet.');
-      return;
-    }
     if (!pin.trim()) {
       setClientError('Enter your transaction PIN');
       return;
@@ -226,36 +219,10 @@ export const CashToWalletConfirmScreen: React.FC = () => {
             </Text>
           )}
 
-          {sessionExpired && (
-            <View style={styles.expiredBanner} testID="cash-in-session-expired">
-              <Text style={styles.expiredTitle}>Your session has expired</Text>
-              <Text style={styles.expiredBody}>
-                This transfer was not authorized and nothing was submitted. The attempt and its
-                original key are preserved.
-              </Text>
-              <Text style={styles.expiredBody}>
-                Sign in again to continue. Check the operation status before you retry, so you do
-                not submit a replacement for work that may already be recorded.
-              </Text>
-              <Button
-                label="Sign in again"
-                variant="outline"
-                onPress={() => {
-                  useAuthStore
-                    .getState()
-                    .logout()
-                    .catch(() => {
-                      setClientError('Could not sign out cleanly. Close the app and sign in again.');
-                    });
-                }}
-                testID="cash-in-session-reauth"
-              />
-            </View>
-          )}
-
+          {/* A088: expiry is handled centrally — the session purge returns the operator to Sign
+              In before this banner could ever render. See session-expiry.ts. */}
           <Button
             loading={cashInMutation.isPending}
-            disabled={sessionExpired}
             label={cashInMutation.isPending ? 'Processing…' : 'Credit wallet'}
             onPress={toPressHandler(handleSubmit)}
             testID="confirm-submit"

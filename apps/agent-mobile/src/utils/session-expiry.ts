@@ -19,6 +19,13 @@ import { isBearerSessionExpired401Message } from '../services/api-client';
  *
  * Expiry is therefore a third state: submission blocked, recovery state preserved, reauthentication
  * required, reconciliation still owed before any retry.
+ *
+ * WHERE THE AGENT ACTUALLY SEES THIS
+ * A bearer-expired 401 is purged inside ApiClient before a screen's onError runs, so the operator
+ * is returned to Sign In rather than shown an in-screen banner. That is why no expiry banner exists
+ * on the confirm screens: it would be unreachable. The explanation lives on LoginScreen
+ * (`login-expiry-recovery`), and the preserved record is what makes the post-login retry reconcile
+ * instead of forking a new idempotency key.
  */
 export function isSessionExpiryError(error: unknown): boolean {
   if (!(error instanceof Error) || error.name !== 'ApiError') return false;

@@ -886,37 +886,10 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
   });
 
   // ── A088: session expiry blocks authorization and preserves the key ──────────────────────────
-  test('A088: an expired session blocks the claim, says nothing was submitted, and keeps the key', async () => {
+  test('A088: an expired session is not treated as a definitive rejection of the claim', async () => {
     mockApi.requestAgentMfaChallenge.mockResolvedValue(mfaChallenge);
     mockApi.agentCashToCashClaim.mockRejectedValue(apiError('Invalid or expired session', 401));
     const clearClaimSpy = jest.spyOn(pendingOperation, 'clearPendingCashToCashLocatorClaim');
-    const { getByTestId } = wrap(<CashToCashClaimConfirmScreen />);
-
-    await waitForClaimForm(getByTestId);
-    fireEvent.press(getByTestId('mfa-request-button'));
-    await waitFor(() => expect(getByTestId('mfa-ready-title')).toBeTruthy());
-
-    fireEvent.changeText(getByTestId('c2c-claim-code-input'), '87654321');
-    fireEvent.changeText(getByTestId('c2c-claim-otp-input'), '123456');
-    fireEvent.press(getByTestId('c2c-claim-submit'));
-
-    // Blocking state is shown...
-    await waitFor(() => expect(getByTestId('c2c-claim-session-expired')).toBeTruthy());
-    // ...with reauthentication offered and the reconciliation requirement stated.
-    expect(getByTestId('c2c-claim-session-reauth')).toBeTruthy();
-
-    // Execution is disabled, so the claim cannot be re-authorized on the dead session.
-    expect(getByTestId('c2c-claim-submit').props.accessibilityState.disabled).toBe(true);
-
-    // The defect this guards: the "definitive < 500" branch used to retire the persisted pending
-    // record on a 401. That record holds the ORIGINAL idempotency key, so clearing it let a
-    // signed-in Agent submit a fresh key for work that may already have committed.
-    expect(clearClaimSpy).not.toHaveBeenCalled();
-  });
-
-  test('A088: expiry is not treated as an ambiguous outcome (nothing was authorized)', async () => {
-    mockApi.requestAgentMfaChallenge.mockResolvedValue(mfaChallenge);
-    mockApi.agentCashToCashClaim.mockRejectedValue(apiError('Invalid or expired session', 401));
     const { getByTestId, queryByTestId } = wrap(<CashToCashClaimConfirmScreen />);
 
     await waitForClaimForm(getByTestId);
@@ -926,10 +899,44 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
     fireEvent.changeText(getByTestId('c2c-claim-otp-input'), '123456');
     fireEvent.press(getByTestId('c2c-claim-submit'));
 
-    await waitFor(() => expect(getByTestId('c2c-claim-session-expired')).toBeTruthy());
-    // No "unknown outcome" recovery panel: an expired session proves nothing was authorized, so
+    // The defect this guards: the "definitive < 500" branch used to retire the persisted pending
+    // record on a 401. That record holds the ORIGINAL idempotency key, so clearing it let a
+    // signed-in Agent submit a fresh key for work that may already have committed.
+    await waitFor(() => expect(mockApi.agentCashToCashClaim).toHaveBeenCalled());
+    expect(clearClaimSpy).not.toHaveBeenCalled();
+
+    // No uncertain-outcome recovery panel: an expired session proves nothing was authorized, so
     // offering ambiguous-outcome recovery would misdescribe what happened.
     expect(queryByTestId('c2c-claim-post-submit-recovery-button')).toBeNull();
+  });
+
+  test('A088: the expiry message lands on Sign In, because the client purges the session first', async () => {
+    // This is the behavioural truth the earlier draft of this test got wrong. A bearer-expired 401
+    // purges the session inside ApiClient BEFORE the confirmation screen's onError runs, so the
+    // Agent never sees a banner there — they land on Sign In. Asserting an in-screen banner was
+    // asserting a path that cannot execute.
+    // The store only records the explanation when a session was actually active, which is the real
+    // situation: the Agent was signed in and mid-claim when the session lapsed.
+    useAuthStore.setState({
+      isAuthenticated: true,
+      isLoading: false,
+      agentId: 'f7f95e3e-345b-4f5e-8a76-30b563ebcb87',
+      session: {
+        accessToken: 't',
+        tokenType: 'Bearer',
+        expiresAt: new Date(Date.now() + 60000).toISOString(),
+        agentId: 'f7f95e3e-345b-4f5e-8a76-30b563ebcb87',
+        sessionId: 's',
+      },
+      error: null,
+    });
+    const { purgeAgentSessionFromStorage } = jest.requireActual('../src/services/api-client') as {
+      purgeAgentSessionFromStorage: (notify?: boolean) => Promise<void>;
+    };
+    await purgeAgentSessionFromStorage(true);
+    // The store's purge handler is what routes the Agent to Sign In with an explanation.
+    await waitFor(() => expect(useAuthStore.getState().isAuthenticated).toBe(false));
+    expect(useAuthStore.getState().error).toMatch(/session has expired/i);
   });
 
   test('A088: a PIN-style 401 that is not session expiry leaves the claim usable', async () => {

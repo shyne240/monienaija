@@ -100,15 +100,12 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
   const [postSubmitRecoveryUnknown, setPostSubmitRecoveryUnknown] = useState(false);
   const [postSubmitRecoveryNoticeError, setPostSubmitRecoveryNoticeError] = useState('');
   const [postSubmitChecking, setPostSubmitChecking] = useState(false);
-  // A088: session expiry blocks this claim until the Agent signs in again.
-  const [sessionExpired, setSessionExpired] = useState(false);
   const submitInFlightRef = useRef(false);
 
   // Exactly ONE idempotency key per attempt (survives navigation + retries).
   const idempotencyKeyRef = useRef<string>(newIdempotencyKey('c2c-claim'));
 
   const completeClaimSuccess = (result: AgentCashToCashClaimResult) => {
-    setSessionExpired(false);
     setTransferCode('');
     setOtp('');
     setAgentPin('');
@@ -228,10 +225,11 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
           await checkPostSubmitClaimRecovery();
           return;
         }
-        // A088: session expiry blocks authorization but must NOT destroy recovery state.
+        // A088: session expiry must NOT destroy recovery state. Returning here keeps the locked
+        // payout method and the persisted idempotency key; the client has already purged the
+        // session, so the operator is on Sign In and cannot authorize anything further.
         if (isSessionExpiryError(err)) {
           setLockedRedemptionMethod(redemptionMethod);
-          setSessionExpired(true);
           return;
         }
         // Definitive < 500 failure (including uniform 404 C2C_CLAIM_NOT_AVAILABLE, 400, 403).
@@ -256,11 +254,6 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
       }
       // A088: expiry applies to both claim modes. Nothing was authorized, so there is nothing to
       // reconcile yet — but the method stays locked so a retry cannot fork the key.
-      if (isSessionExpiryError(err)) {
-        setLockedRedemptionMethod(redemptionMethod);
-        setSessionExpired(true);
-        return;
-      }
       if (shouldRecoverAfterLegacyClaimError(err)) {
         if (isAmbiguousLegacyClaimError(err)) {
           setHasAmbiguousHistory(true);
@@ -402,11 +395,6 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
   );
 
   const handleSubmit = () => {
-    if (sessionExpired) {
-      // A088: expiry blocks authorization. Nothing may be submitted until the Agent signs in again.
-      setClientError('Your session has expired. Sign in again before authorizing this claim.');
-      return;
-    }
     if (postSubmitRecoveryUnknown) {
       setClientError(
         'Confirm whether the previous claim attempt completed before submitting again.',
@@ -771,41 +759,15 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
               )}
 
               {/*
-                A088 Session expiry — BLOCKING, and deliberately placed above the action it blocks.
-                The pending attempt (original idempotency key + locked payout method) stays on disk.
-                Reauthentication is required before anything is authorized again, and the existing
-                pre-submit reconciliation must still run, so a retry can never fork the key.
+                A088: no expiry banner here on purpose. ApiClient purges a bearer-expired session
+                before this screen's onError runs, so the operator lands on Sign In. The banner
+                that used to sit here was unreachable; the true statement lives on the login
+                screen instead. What matters is preserved below and in the onError branches: the
+                locked payout method, the original idempotency key, and the disabled action.
               */}
-              {sessionExpired && (
-                <View style={styles.expiredBanner} testID="c2c-claim-session-expired">
-                  <Text style={styles.expiredTitle}>Your session has expired</Text>
-                  <Text style={styles.expiredBody}>
-                    This claim was not authorized. Nothing was submitted, and the attempt and its
-                    original key are preserved.
-                  </Text>
-                  <Text style={styles.expiredBody}>
-                    Sign in again to continue. Before you execute, check the claim status shown
-                    above so you do not submit a replacement for work that may already be recorded.
-                  </Text>
-                  <Button
-                    label="Sign in again"
-                    variant="outline"
-                    onPress={() => {
-                      useAuthStore
-                        .getState()
-                        .logout()
-                        .catch(() => {
-                          setClientError('Could not sign out cleanly. Close the app and sign in again.');
-                        });
-                    }}
-                    testID="c2c-claim-session-reauth"
-                  />
-                </View>
-              )}
-
               <Button
                 loading={claimMutation.isPending}
-                disabled={postSubmitRecoveryUnknown || postSubmitChecking || sessionExpired}
+                disabled={postSubmitRecoveryUnknown || postSubmitChecking}
                 label={claimMutation.isPending ? 'Processing Claim…' : 'Execute Claim'}
                 onPress={handleSubmit}
                 testID="c2c-claim-submit"
