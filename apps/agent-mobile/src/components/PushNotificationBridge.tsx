@@ -45,6 +45,14 @@ import {
 
 const AGENT_CHANNEL_ID = 'agent-alerts';
 
+/**
+ * Whether this process has already asked for notification permission. Module-level rather than a
+ * ref because the bridge can be unmounted and remounted (navigation remounts, Fast Refresh), and a
+ * per-instance ref would re-prompt each time. It is deliberately not persisted: a fresh process is
+ * entitled to ask once, and the OS decides whether the prompt is actually shown.
+ */
+const permissionRequestedRef = { value: false };
+
 function loadNotifications(): typeof Notifications | null {
   // The module is imported statically, but every member call is gated on Android, so web and Jest
   // never reach a native call path.
@@ -181,50 +189,129 @@ export function PushNotificationBridge() {
     return unsubscribe;
   }, []);
 
-  // Registration: bind this installation to the CURRENT session.
+  // ── The authenticated push lifecycle ────────────────────────────────────────────────────────
   //
-  // Keyed on (agentId, sessionId), not on `isAuthenticated`, because the server binds the
-  // destination to the session. A re-login issues a new session id, so the row must be
-  // re-established; a mere re-render or an unrelated store update must not re-POST. `register()`
-  // itself has no short-circuit, so the dedupe has to live here — without it, every store update
-  // would fire another registration request.
+  // One effect owns BOTH halves of the lifecycle, because they are not independent: a token can
+  // only be refreshed for an installation that has been registered, and the refresh must be torn
+  // down at exactly the moment the session it belongs to ends. Splitting them is what left
+  // `startTokenRefreshListener()` uncalled.
   //
-  // This is inert without Firebase configuration: `getDevicePushTokenAsync` rejects, `register()`
-  // maps that to TOKEN_UNAVAILABLE, and nothing is written. It performs no send and grants no
-  // capability.
+  // Eligibility is (signed in) && (agentId) && (sessionId) && (Android). Keyed on
+  // `agentId:sessionId`, not on `isAuthenticated`, because the server binds the destination to the
+  // session: a re-login issues a new session id and must re-register, while an unrelated store
+  // update must not. `register()` has no short-circuit of its own, so the dedupe lives here.
+  //
+  // Teardown runs on logout, account switch and unmount. Every path that ends eligibility stops
+  // the listener; nothing keeps a subscription alive past the session that justified it.
+  //
+  // Inert without Firebase configuration: `getDevicePushTokenAsync` rejects, `register()` maps
+  // that to TOKEN_UNAVAILABLE, nothing is written and the listener is never started. No send, no
+  // capability, no provider activation.
   const attemptedRef = useRef<string | null>(null);
 
   useEffect(() => {
+    if (Platform.OS !== 'android') return;
+
+    let activeKey: string | null = null;
+
+    const stopRefresh = () => {
+      if (activeKey === null) return;
+      agentPushClient.stopTokenRefreshListener();
+      activeKey = null;
+    };
+
     const attempt = (state: ReturnType<typeof useAuthStore.getState>) => {
       const agentId = state.agentId;
       const sessionId = state.session?.sessionId;
-      if (!state.isAuthenticated || !agentId || !sessionId) return;
-      if (Platform.OS !== 'android') return;
+
+      if (!state.isAuthenticated || !agentId || !sessionId) {
+        // Signed out, or an expired session purged the store. Tear down before anything else so a
+        // rotation arriving microseconds later cannot register against a dead session.
+        stopRefresh();
+        attemptedRef.current = null;
+        return;
+      }
 
       const key = `${agentId}:${sessionId}`;
-      if (attemptedRef.current === key) return;
+      if (attemptedRef.current === key) return; // already handled for this session
       attemptedRef.current = key;
 
       void agentPushClient
-        .register(agentId, sessionId, { requestPermission: true })
+        .register(agentId, sessionId, {
+          // Asked once per process, not once per mount: repeated mounting must not re-prompt a
+          // user who already answered. Android ignores a second prompt anyway.
+          requestPermission: !permissionRequestedRef.value,
+        })
         .then((result) => {
-          // Terminal outcomes are recorded as done: re-asking a denied permission or retrying a
-          // 409 on every store update achieves nothing. Retryable failures release the key so the
-          // next session change or store update can try again.
-          if (result.retryable && attemptedRef.current === key) {
-            attemptedRef.current = null;
+          if (result.outcome === 'PERMISSION_DENIED') permissionRequestedRef.value = true;
+
+          if (result.retryable) {
+            // Release the key so the next store update can retry, and leave no listener behind.
+            if (attemptedRef.current === key) attemptedRef.current = null;
+            stopRefresh();
+            return;
+          }
+
+          // A terminal outcome other than success can never yield a usable destination, so a
+          // refresh listener would only produce guaranteed-failing requests.
+          const registered = result.outcome === 'REGISTERED' || result.outcome === 'ALREADY_REGISTERED';
+          if (!registered) {
+            stopRefresh();
+            return;
+          }
+
+          // The session may have ended while registration was in flight. Starting a listener now
+          // would attach it to a session that no longer exists.
+          const settled = useAuthStore.getState();
+          if (
+            !settled.isAuthenticated ||
+            settled.agentId !== agentId ||
+            settled.session?.sessionId !== sessionId
+          ) {
+            return;
+          }
+
+          if (activeKey !== key) {
+            const teardown = agentPushClient.startTokenRefreshListener(() => {
+              // Read at delivery time: a rotation is registered only for whoever is signed in when
+              // it arrives. `startTokenRefreshListener` also guards the generation, so a callback
+              // queued before a sign-out is dropped rather than applied to the next login.
+              const live = useAuthStore.getState();
+              const id = live.session?.sessionId;
+              if (!live.isAuthenticated || !live.agentId || !id) return null;
+              return { agentId: live.agentId, sessionId: id };
+            });
+
+            if (teardown) {
+              activeKey = key;
+            } else {
+              // Nothing was subscribed: the build lacks a usable token-refresh source (no native
+              // module linked, or a platform that cannot deliver rotations). That is a capability
+              // absence, not a transient failure — retrying on the next store update would re-POST
+              // registration forever and never succeed. So the dedupe key is deliberately KEPT:
+              // this session is registered but not refresh-aware. The next sign-in re-evaluates it.
+              activeKey = null;
+            }
           }
         })
         .catch(() => {
-          // A failed registration must never block sign-in, and must not be remembered as done.
           if (attemptedRef.current === key) attemptedRef.current = null;
+          stopRefresh();
         });
     };
 
     attempt(useAuthStore.getState());
-    return useAuthStore.subscribe((state) => {
+    const unsubscribe = useAuthStore.subscribe((state) => {
       attempt(state);
     });
+
+    return () => {
+      unsubscribe();
+      // Unmount is a teardown path in its own right. The generation guard inside the client also
+      // invalidates anything still in flight, so a remount cannot be served by a stale callback.
+      agentPushClient.stopTokenRefreshListener();
+      activeKey = null;
+    };
   }, []);
 
   return null;

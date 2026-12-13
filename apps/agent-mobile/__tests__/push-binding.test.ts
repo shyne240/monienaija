@@ -403,3 +403,182 @@ describe('ARENA 3 — installation identity', () => {
     expect(await instance.ensureInstallationId()).toBeNull();
   });
 });
+
+/**
+ * The refresh listener's own guards. These are the failure modes a caller gets wrong by default,
+ * so they are asserted here rather than left to the component that happens to use them.
+ */
+describe('ARENA 3 — token-refresh listener guards', () => {
+  /** Captures the handler so a test can deliver a "rotation" at a chosen moment. */
+  function listenerGateway() {
+    let deliver: ((token: string) => void) | null = null;
+    const remove = jest.fn();
+    const gw = gateway({
+      onTokenRefresh: (handler) => {
+        deliver = handler;
+        return remove;
+      },
+    });
+    return { gw, remove, deliver: (t: string) => deliver?.(t) };
+  }
+
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  beforeEach(() => {
+    mockMemory.set('agent_push_installation_id_v1', INSTALLATION);
+    ApiClient.post.mockReset();
+  });
+
+  it('registers a refreshed token for the current owner', async () => {
+    const { gw, deliver } = listenerGateway();
+    const instance = new AgentPushClient({ gateway: gw, mintInstallationId: async () => INSTALLATION });
+    const results: any[] = [];
+    ApiClient.post.mockResolvedValue({ bindingSecretIssued: null });
+
+    instance.startTokenRefreshListener(() => ({ agentId: AGENT, sessionId: SESSION }), (r) =>
+      results.push(r),
+    );
+    deliver(TOKEN);
+    await flush();
+
+    expect(ApiClient.post).toHaveBeenCalledTimes(1);
+    expect(ApiClient.post.mock.calls[0][1]).toMatchObject({ installationId: INSTALLATION, token: TOKEN });
+    expect(results[0].outcome).toBe('REGISTERED');
+  });
+
+  it('drops a callback from a listener that was stopped (stale generation)', async () => {
+    const { gw, deliver } = listenerGateway();
+    const instance = new AgentPushClient({ gateway: gw, mintInstallationId: async () => INSTALLATION });
+    ApiClient.post.mockResolvedValue({ bindingSecretIssued: null });
+
+    instance.startTokenRefreshListener(() => ({ agentId: AGENT, sessionId: SESSION }));
+    instance.stopTokenRefreshListener();
+
+    deliver(TOKEN);
+    await flush();
+
+    // No request: a rotation queued before sign-out must not register under a later login.
+    expect(ApiClient.post).not.toHaveBeenCalled();
+  });
+
+  it('drops a callback delivered after a RESTART of the listener', async () => {
+    const { gw } = listenerGateway();
+    const instance = new AgentPushClient({ gateway: gw, mintInstallationId: async () => INSTALLATION });
+    ApiClient.post.mockResolvedValue({ bindingSecretIssued: null });
+
+    // Capture EVERY handler, keyed by subscription order, so "the old one" cannot be confused
+    // with the current one. (A single slot was silently overwritten by the second subscription,
+    // which made an earlier version of this test deliver the live handler and pass for the wrong
+    // reason.)
+    const handlers: Array<(t: string) => void> = [];
+    const gw2 = gateway({
+      onTokenRefresh: (handler) => {
+        handlers.push(handler);
+        return jest.fn();
+      },
+    });
+    const inst2 = new AgentPushClient({ gateway: gw2, mintInstallationId: async () => INSTALLATION });
+    inst2.startTokenRefreshListener(() => ({ agentId: AGENT, sessionId: SESSION }));
+    // Account switch: restart with a different owner.
+    inst2.startTokenRefreshListener(() => ({ agentId: OTHER_AGENT, sessionId: SESSION }));
+
+    expect(handlers).toHaveLength(2);
+    handlers[0](TOKEN); // the FIRST subscription's callback, arriving after the restart
+    await flush();
+
+    // Dropped: it was captured under a superseded generation, so it cannot register anything.
+    expect(ApiClient.post).not.toHaveBeenCalled();
+
+    // The live subscription still works, which proves the drop was the generation guard and not
+    // the listener being dead.
+    handlers[1](TOKEN);
+    await flush();
+    expect(ApiClient.post).toHaveBeenCalledTimes(1);
+    expect(ApiClient.post.mock.calls[0][1]).toMatchObject({ installationId: INSTALLATION });
+    expect(instance).toBeDefined();
+  });
+
+  it('serialises two rotations so an older token cannot land last', async () => {
+    const { gw, deliver } = listenerGateway();
+    const instance = new AgentPushClient({ gateway: gw, mintInstallationId: async () => INSTALLATION });
+    const order: string[] = [];
+    let releaseFirst: (() => void) | null = null;
+    ApiClient.post.mockImplementation((_p: string, body: any) => {
+      order.push(body.token);
+      if (order.length === 1) {
+        return new Promise<void>((resolve) => {
+          releaseFirst = resolve;
+        }).then(() => undefined);
+      }
+      return Promise.resolve(undefined);
+    });
+
+    instance.startTokenRefreshListener(() => ({ agentId: AGENT, sessionId: SESSION }));
+    deliver('fMcHqOLDtoken000000000000000000000000000000000000');
+    deliver('fMcHqNEWtoken000000000000000000000000000000000000');
+    await flush();
+
+    // The second request must not have started while the first is in flight.
+    expect(order).toHaveLength(1);
+    releaseFirst!();
+    await flush();
+    await flush();
+    expect(order).toHaveLength(2);
+    expect(order[1]).toContain('NEW');
+  });
+
+  it('never leaves an unhandled rejection when registration throws', async () => {
+    const { gw, deliver } = listenerGateway();
+    const instance = new AgentPushClient({ gateway: gw, mintInstallationId: async () => INSTALLATION });
+    ApiClient.post.mockRejectedValue(new Error('network exploded'));
+    const results: any[] = [];
+
+    instance.startTokenRefreshListener(() => ({ agentId: AGENT, sessionId: SESSION }), (r) =>
+      results.push(r),
+    );
+    deliver(TOKEN);
+    await flush();
+
+    expect(results[0].outcome).toBe('NETWORK_FAILED');
+  });
+
+  it('survives a throwing observer callback', async () => {
+    const { gw, deliver } = listenerGateway();
+    const instance = new AgentPushClient({ gateway: gw, mintInstallationId: async () => INSTALLATION });
+    ApiClient.post.mockResolvedValue({ bindingSecretIssued: null });
+
+    instance.startTokenRefreshListener(
+      () => ({ agentId: AGENT, sessionId: SESSION }),
+      () => {
+        throw new Error('observer blew up');
+      },
+    );
+    deliver(TOKEN);
+    await flush();
+    // A second rotation still works: the chain was not poisoned.
+    deliver(TOKEN);
+    await flush();
+    expect(ApiClient.post).toHaveBeenCalledTimes(2);
+  });
+
+  it('returns null and subscribes nothing when the platform cannot deliver rotations', () => {
+    const instance = new AgentPushClient({
+      gateway: gateway({ onTokenRefresh: undefined as never }),
+      mintInstallationId: async () => INSTALLATION,
+    });
+    const teardown = instance.startTokenRefreshListener(() => null);
+    expect(teardown).toBeNull();
+  });
+
+  it('reports null rather than a no-op when subscribing throws', () => {
+    const instance = new AgentPushClient({
+      gateway: gateway({
+        onTokenRefresh: () => {
+          throw new Error('native module missing');
+        },
+      }),
+      mintInstallationId: async () => INSTALLATION,
+    });
+    expect(instance.startTokenRefreshListener(() => null)).toBeNull();
+  });
+});

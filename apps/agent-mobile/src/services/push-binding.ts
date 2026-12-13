@@ -204,6 +204,10 @@ export class AgentPushClient {
   private readonly mintInstallationId: () => Promise<string>;
   private readonly secrets: PushGateways;
   private unsubscribeTokenRefresh: (() => void) | null = null;
+  /** Bumped on every start/stop; a callback from an older generation is ignored on arrival. */
+  private refreshGeneration = 0;
+  /** Serialises rotations so an older token's request cannot land after a newer one. */
+  private refreshChain: Promise<void> = Promise.resolve();
 
   constructor(options: PushClientOptions = {}) {
     this.injectedGateway = options.gateway ?? null;
@@ -501,29 +505,113 @@ export class AgentPushClient {
   }
 
   /**
-   * FCM rotates a device token periodically. The new token is re-registered for the same
-   * signed-in Agent and session; the server revokes the superseded one. A rotation that arrives
-   * with no session is dropped rather than guessed at.
+   * FCM rotates a device token periodically. The new token is re-registered for the Agent and
+   * session that are signed in *at the moment the rotation arrives*.
+   *
+   * Three hazards are handled here rather than left to the caller, because a caller gets all three
+   * wrong by default:
+   *
+   * 1. **Stale callbacks.** A rotation that was already queued when the user signed out, or when a
+   *    different Agent signed in, must not register under the new login. Every start bumps
+   *    `refreshGeneration`; a callback captured under an older generation is dropped on arrival.
+   *    Checking `getCurrent()` alone is NOT enough — it returns whoever is signed in *now*, so a
+   *    late callback would happily bind the new Agent's session to a token rotation that belonged
+   *    to the previous one.
+   *
+   * 2. **Concurrent rotations.** FCM can deliver two rotations close together. Registering them in
+   *    parallel lets the older token's request land last and re-bind the superseded token. Calls
+   *    are therefore serialised through `refreshChain`, oldest first.
+   *
+   * 3. **Unhandled rejection.** `reRegisterToken` returns a typed result instead of throwing, but
+   *    an unexpected throw (or a throwing `onResult`) would otherwise surface as an unhandled
+   *    promise rejection and, on some React Native builds, take the process down. Both the work and
+   *    the callback are guarded.
+   *
+   * A rotation that arrives while no session is live is dropped, not queued: the token it carries
+   * would be re-registered by the next successful `register()` anyway.
    */
   startTokenRefreshListener(
     getCurrent: () => { agentId: string; sessionId: string } | null,
     onResult?: (result: PushRegistrationResult) => void,
-  ): () => void {
+  ): (() => void) | null {
+    // Resolved BEFORE stopping the previous listener, because `stopTokenRefreshListener()` bumps
+    // the generation counter that the rest of this method depends on.
+    const gateway = (() => {
+      try {
+        return this.resolveGateway();
+      } catch {
+        // No usable platform (web, or a native module that failed to load). Not an error: push is
+        // simply inert, and callers must not have to special-case this platform.
+        return null;
+      }
+    })();
+    if (!gateway || typeof gateway.onTokenRefresh !== 'function') {
+      this.stopTokenRefreshListener();
+      return null;
+    }
+
     this.stopTokenRefreshListener();
-    const gateway = this.resolveGateway();
-    this.unsubscribeTokenRefresh = gateway.onTokenRefresh((freshToken) => {
+    const generation = ++this.refreshGeneration;
+
+    let subscription: (() => void) | undefined;
+    try {
+      subscription = gateway.onTokenRefresh((freshToken) => {
+      // Captured synchronously, at delivery time, so the registration can only ever use the owner
+      // that was signed in when this rotation arrived.
+      if (generation !== this.refreshGeneration) return;
       const current = getCurrent();
       if (!current) return;
-      void this.reRegisterToken(freshToken, current.agentId, current.sessionId).then((result) =>
-        onResult?.(result),
-      );
-    });
+
+      this.refreshChain = this.refreshChain
+        .then(async () => {
+          // Re-checked inside the queue: this callback may have waited behind an earlier rotation
+          // while the user signed out.
+          if (generation !== this.refreshGeneration) return;
+          try {
+            const result = await this.reRegisterToken(freshToken, current.agentId, current.sessionId);
+            if (generation !== this.refreshGeneration) return;
+            try {
+              onResult?.(result);
+            } catch {
+              // A throwing observer must never break the refresh chain.
+            }
+          } catch {
+            // reRegisterToken is typed not to throw; if it somehow does, swallow it here so the
+            // chain stays resolvable and no unhandled rejection escapes.
+          }
+        })
+        .catch(() => undefined);
+      });
+    } catch {
+      // `onTokenRefresh` reaches a native module. A build without expo-notifications linked, or a
+      // platform that cannot deliver rotations, must degrade to "no rotation handling" — not throw
+      // during component mount. The next start() attempt can retry once the module is present.
+      subscription = undefined;
+    }
+
+    this.unsubscribeTokenRefresh =
+      typeof subscription === 'function' ? subscription : null;
+
+    // `null` means nothing was actually subscribed, so the caller knows not to consider the
+    // refresh lifecycle live. Returning a no-op teardown instead would let the caller record
+    // "listener started" for a subscription that never existed — which is precisely how the
+    // original defect stayed invisible.
+    if (!this.unsubscribeTokenRefresh) return null;
     return () => this.stopTokenRefreshListener();
   }
 
   stopTokenRefreshListener(): void {
-    this.unsubscribeTokenRefresh?.();
+    // Bumping the generation invalidates any callback already in flight, so a rotation that lands
+    // after sign-out cannot register under the next login.
+    this.refreshGeneration += 1;
+    try {
+      this.unsubscribeTokenRefresh?.();
+    } catch {
+      // Unsubscribing is best-effort; the generation guard above is the actual protection.
+    }
     this.unsubscribeTokenRefresh = null;
+    // The queue itself is deliberately NOT cleared: a pending re-registration may still be in
+    // flight, and abandoning it would leave the server holding a superseded token.
   }
 
   private async reRegisterToken(
