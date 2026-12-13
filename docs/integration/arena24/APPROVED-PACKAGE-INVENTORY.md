@@ -20,14 +20,14 @@ and the pack's own `AUDIT.md` §5 states "Thirteen frames" and lists the same se
 |---|---|---|---|
 | A1 | Customer search | `a1SearchResults` | implemented · real-browser integrated (Slice A) |
 | A2 | Customer 360 | `a2Customer360` | implemented · real-browser integrated (Slice C, read side) |
-| M1 | Customer 360 at 390px | `m1Customer360Mobile` | implemented · not re-verified in Slice D |
+| M1 | Customer 360 at 390px | `m1Customer360Mobile` | implemented · mobile shell re-verified at 390px this session (nav opens, zero horizontal overflow, zero console errors) |
 | B1 | Find the Agent | `b1AgentSelection` | implemented · real-backend integrated (Slice D) |
 | B2 | Prepare the request | `b2RequestForm` | implemented · real-backend integrated (Slice D) |
 | B3 | Review | `b3ReviewAndSubmit` | implemented · real-backend integrated (Slice D) |
-| B4 | Submitted | `b4Submitted` | **in progress (this slice)** |
-| B5 | Denied (Finance Preparer) | `b5DeniedForPreparer` | **in progress (this slice)** |
+| B4 | Submitted | `b4Submitted` | implemented · real-backend integrated (`bea6851`) |
+| B5 | Denied (Finance Preparer) | `b5DeniedForPreparer` | implemented (`b15db73`) |
 | C1 | Approvals inbox | `c1ApprovalsInbox` | implemented · real-backend integrated (Slice D) |
-| C2 | Request detail | `c2RequestDetail` | **in progress (this slice)** |
+| C2 | Request detail | `c2RequestDetail` | implemented · real-backend integrated (`3a87754`) |
 | C3 | Approved → execute | `c3ApprovedThenExecuted` | implemented · real-backend integrated (Slice D) |
 | S1 | Design system | `tokenSheet` | reference sheet — not a screen |
 | S2 | State library | `statesSheet` | reference sheet — adopted as the shared state components (Slice A) |
@@ -65,13 +65,13 @@ permissions, endpoints, financial values"; "preserve all its design… boundarie
 
 The work that *is* authorised and independently executable is therefore:
 
-- **A.** Finish the frames that do exist and are unfinished: B4, B5, C2. ← this slice
-- **B.** Apply the approved **navigation regrouping** from `AUDIT.md` §4, which is a genuine
+- **A.** Finish the frames that do exist and are unfinished: B4, B5, C2. ← **done**
+- **B.** ✅ **Applied** (`39c00cc`). Apply the approved **navigation regrouping** from `AUDIT.md` §4, which is a genuine
   approved design decision covering exactly those modules, and which fixes the defect the pack
   says is worst (a Controller's daily queue buried under Platform). Its rule — "nothing that is
   rendered is dead" — also requires either giving `cashToCashOps`/`cashIn`/`cashOut` screens or
   removing their entries.
-- **C.** Close the Slice D acceptance gaps that need no new design: reopened persisted results,
+- **C.** ← **in progress.** Close the Slice D acceptance gaps that need no new design: reopened persisted results,
   refusal paths, independent approval distinct from execution.
 
 Anything beyond this — new screen designs for eleven modules — needs an owner decision, and is
