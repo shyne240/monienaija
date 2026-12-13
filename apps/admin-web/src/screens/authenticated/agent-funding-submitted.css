@@ -1,0 +1,281 @@
+/*
+ * Approved frame B4 — submitted / waiting on Finance. Namespaced `mn-fsub*`.
+ * Mounted under `.mn-funding`, so the host's label-as-column and 520px input cap are reset where
+ * they would apply.
+ */
+
+.mn-fsub {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mn-space-4, 16px);
+  padding: var(--mn-space-4, 16px);
+  background: var(--mn-surface-sunken, #f5f8f6);
+  border: 1px solid var(--mn-border, #d6ded8);
+  border-radius: var(--mn-radius-lg, 12px);
+}
+
+.mn-fsub__title {
+  margin: 0;
+  font-size: var(--mn-font-size-xl, 24px);
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-fsub__lede {
+  margin: 6px 0 0;
+  max-width: 82ch;
+  font-size: var(--mn-font-size-base, 15px);
+  line-height: 1.55;
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-fsub__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr);
+  gap: var(--mn-space-4, 16px);
+  align-items: start;
+}
+
+.mn-fsub__main,
+.mn-fsub__aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mn-space-3, 12px);
+  min-width: 0;
+}
+
+.mn-fsub__card {
+  padding: var(--mn-space-4, 16px);
+  background: var(--mn-surface, #ffffff);
+  border: 1px solid var(--mn-border, #d6ded8);
+  border-radius: var(--mn-radius-lg, 12px);
+}
+
+.mn-fsub__card-title {
+  margin: 0 0 12px;
+  font-size: var(--mn-font-size-xs, 12px);
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+/* --- summary -------------------------------------------------------------------------------- */
+
+.mn-fsub__summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--mn-border-subtle, #eaeeeb);
+}
+
+.mn-fsub__summary-title {
+  margin: 0;
+  font-size: var(--mn-font-size-lg, 18px);
+  font-weight: 700;
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-fsub__summary-meta {
+  margin: 4px 0 0;
+  font-size: var(--mn-font-size-xs, 12px);
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-fsub__summary-right {
+  text-align: right;
+}
+
+.mn-fsub__summary-amount {
+  margin: 6px 0 0;
+  font-size: var(--mn-font-size-xl, 22px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-fsub__pill {
+  display: inline-block;
+  padding: 3px 10px;
+  font-size: var(--mn-font-size-xs, 12px);
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  border-radius: 999px;
+}
+
+.mn-fsub__pill--pending {
+  color: var(--mn-status-warning-fg, #7a4b00);
+  background: var(--mn-status-warning-bg, #fdf0d5);
+}
+
+.mn-fsub__pill--done {
+  color: var(--mn-text-primary, #16211c);
+  background: var(--mn-status-success-bg, #e4f2ea);
+}
+
+.mn-fsub__pill--failed {
+  color: var(--mn-status-danger-fg, #8a1c1c);
+  background: var(--mn-status-danger-bg, #fbe6e6);
+}
+
+/* --- ladder --------------------------------------------------------------------------------- */
+
+.mn-fsub__ladder {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mn-fsub__step {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 10px;
+  font-size: var(--mn-font-size-xs, 12px);
+  border-top: 3px solid var(--mn-border, #d6ded8);
+}
+
+.mn-fsub__step--done {
+  border-top-color: var(--mn-action-primary, #1f6f4a);
+}
+
+.mn-fsub__step--current {
+  border-top-color: var(--mn-gold, #b8860b);
+}
+
+.mn-fsub__step--failed {
+  border-top-color: var(--mn-status-danger-fg, #8a1c1c);
+}
+
+.mn-fsub__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mn-border, #d6ded8);
+}
+
+.mn-fsub__step--done .mn-fsub__dot {
+  background: var(--mn-action-primary, #1f6f4a);
+}
+
+.mn-fsub__step--current .mn-fsub__dot {
+  background: var(--mn-gold, #b8860b);
+}
+
+.mn-fsub__step--failed .mn-fsub__dot {
+  background: var(--mn-status-danger-fg, #8a1c1c);
+}
+
+.mn-fsub__step-title {
+  font-weight: 650;
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-fsub__step-detail {
+  color: var(--mn-text-secondary, #4b5a53);
+  line-height: 1.45;
+}
+
+.mn-fsub__note {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 16px;
+  padding: 11px 13px;
+  font-size: var(--mn-font-size-xs, 12px);
+  line-height: 1.5;
+  color: var(--mn-text-primary, #16211c);
+  background: var(--mn-status-info-bg, #e8eef7);
+  border-left: 3px solid var(--mn-status-info-fg, #2f5d9e);
+  border-radius: 4px;
+}
+
+/* --- aside ---------------------------------------------------------------------------------- */
+
+.mn-fsub__window {
+  margin: 0 0 6px;
+  font-size: var(--mn-font-size-lg, 18px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-fsub__muted {
+  margin: 0;
+  font-size: var(--mn-font-size-xs, 12px);
+  line-height: 1.5;
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-fsub__muted--strong {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--mn-border-subtle, #eaeeeb);
+}
+
+.mn-fsub__actions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mn-fsub__actions li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: var(--mn-font-size-sm, 13px);
+}
+
+.mn-fsub__actions strong {
+  display: block;
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-fsub__link,
+.mn-fsub__secondary {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: var(--mn-font-size-xs, 12px);
+  font-weight: 650;
+  color: var(--mn-text-primary, #16211c);
+  background: var(--mn-surface, #ffffff);
+  border: 1px solid var(--mn-border-control, #6d817a);
+  border-radius: var(--mn-radius-sm, 8px);
+  cursor: pointer;
+}
+
+.mn-fsub__secondary {
+  margin-top: 12px;
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: var(--mn-font-size-sm, 13px);
+}
+
+.mn-fsub__link:disabled,
+.mn-fsub__secondary:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+@media (max-width: 1100px) {
+  .mn-fsub__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .mn-fsub__ladder {
+    grid-template-columns: 1fr 1fr;
+  }
+}

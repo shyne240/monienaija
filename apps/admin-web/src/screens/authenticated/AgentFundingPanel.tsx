@@ -8,6 +8,7 @@ import {
   nairaToMinor,
 } from './AgentFundingRequestForm';
 import { AgentFundingReviewStep } from './AgentFundingReviewStep';
+import { AgentFundingSubmittedCard } from './AgentFundingSubmittedCard';
 
 interface Instruction {
   agentId: string;
@@ -50,6 +51,8 @@ interface FundingRequest {
   requesterPrincipalId: string;
   checkerPrincipalId: string | null;
   journalId: string | null;
+  /** Present once a Controller rejects; null while the request is open. */
+  rejectionReason?: string | null;
   policy: { requestDetails?: Partial<Instruction> };
 }
 
@@ -240,6 +243,12 @@ function AgentFundingWorkspace({
    * first — including the amount in both naira and minor units.
    */
   const [showReview, setShowReview] = useState(false);
+  /**
+   * Approved frame B4. Set only from a confirmed submission receipt, and cleared when the operator
+   * starts another request — the submitted card describes one specific request, not a mode.
+   */
+  const [submittedRequest, setSubmittedRequest] = useState<FundingRequest | null>(null);
+  const [submittedAt, setSubmittedAt] = useState<number>(() => Date.now());
   /** Business name/reference of the Agent chosen in the B1 picker, for the form and preview. */
   const [selectedCandidateName, setSelectedCandidateName] = useState<string | null>(null);
   const [selectedCandidateReference, setSelectedCandidateReference] = useState<string | null>(null);
@@ -581,6 +590,8 @@ function AgentFundingWorkspace({
     )
       throw new Error('Funding request receipt is not confirmed');
     setSelected(created);
+    setSubmittedRequest(created);
+    setSubmittedAt(Date.now());
     setItems((old) => [created, ...old.filter((row) => row.id !== created.id)]);
     setMessage(
       `Instruction ${created.id}: ${created.approvalStatus}. ${created.approvalStatus === 'REQUESTED' ? 'Await an independent checker.' : 'Review the current instruction state before any further action.'}`,
@@ -985,7 +996,45 @@ function AgentFundingWorkspace({
         </div>
       )}
 
-      {isMaker && (
+      {/*
+        Approved frame B4 replaces the prepare form once a submission receipt is confirmed. The
+        operator asked to prepare a request; the useful next thing is the state of that request and
+        who acts next, not an empty form inviting a duplicate.
+      */}
+      {isMaker && submittedRequest && !showReview ? (
+        <AgentFundingSubmittedCard
+          request={{
+            id: submittedRequest.id,
+            approvalId: submittedRequest.approvalId,
+            direction: submittedRequest.direction,
+            agentId: submittedRequest.agentId,
+            amountMinor: submittedRequest.amountMinor,
+            currency: submittedRequest.currency,
+            status: submittedRequest.status,
+            approvalStatus: submittedRequest.approvalStatus,
+            approvalExpiresAt: submittedRequest.approvalExpiresAt,
+            reference: submittedRequest.reference,
+            journalId: submittedRequest.journalId,
+            rejectionReason: submittedRequest.rejectionReason,
+          }}
+          now={submittedAt}
+          agentBusinessName={selectedCandidateName}
+          agentReference={selectedCandidateReference}
+          busy={busy}
+          onOpenRequest={() => {
+            setSubmittedRequest(null);
+            void guarded(() => loadForAgent(submittedRequest.agentId));
+          }}
+          onPrepareAnother={() => {
+            setSubmittedRequest(null);
+            setAmountNaira('');
+            setAmount('');
+            setReason('');
+            setReference('');
+          }}
+        />
+      ) : null}
+      {isMaker && !(submittedRequest && !showReview) && (
         <div>
           <AgentFundingRequestForm
             direction={direction}
