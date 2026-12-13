@@ -47,7 +47,12 @@ each remaining file is either a bundler constraint or a typed-env gap that deser
 ## Not claimed
 
 - Lint does **not** pass. 9 errors remain.
-- `lint:agent-mobile:tests` is still noisy (577 findings before this round's test additions) and is
-  pre-existing test-suite debt, not a signal about `src`.
+- `lint:agent-mobile:tests` is still noisy and is pre-existing test-suite debt, not a signal about
+  `src`. Measured at this commit: **576 problems (575 errors, 1 warning)** in
+  `apps/agent-mobile/__tests__` alone. Adding the fixture harness to the same lint scope brings the
+  combined figure to **585 problems (584 errors, 1 warning)**, i.e. the fixture contributes **9**
+  — it is in the count deliberately rather than exempted, so a real defect there cannot hide.
+- `src` is unchanged at **9 errors**: 5 in `BrandLoader.tsx`, 3 in `BrandWordmark.tsx`, 1 in
+  `config/index.ts`. Verified at this commit; the fixture harness does not appear in that list.
 - Backend `npm run lint:src` remains OOM-killed on this machine (pre-existing, not a regression).
 - No CI run backs any of this. These are local results only.
