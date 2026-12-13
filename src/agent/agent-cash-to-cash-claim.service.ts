@@ -471,7 +471,13 @@ export class AgentCashToCashClaimService {
         if (customer.status !== 'ACTIVE')
           throw new NotFoundException(`Customer ${customerId} not found`);
         if (customer.kyc_status !== 'APPROVED') {
-          throw new ForbiddenException('Claimant identity not verified (KYC not APPROVED)');
+          // Machine-readable, matching the Agent-side precondition convention: the Agent App must be
+          // able to tell "identity not approved" from "agent suspended" / "code locked" without
+          // parsing prose. States the boolean fact only — never the customer's full assessment.
+          throw this.preconditionFailure(
+            'CUSTOMER_IDENTITY_NOT_APPROVED',
+            'Claimant identity not verified (KYC not APPROVED)',
+          );
         }
         await this.assertWalletAssessmentUnexpired(this.dataSource, customerId);
       }
@@ -648,7 +654,10 @@ export class AgentCashToCashClaimService {
           } else if (customer2.kyc_status !== 'APPROVED') {
             // Re-check the authoritative status inside the settlement transaction; an identity
             // document row alone has no review state and is not proof of verified identity.
-            throw new ForbiddenException('Claimant identity not verified (KYC not APPROVED)');
+            throw this.preconditionFailure(
+              'CUSTOMER_IDENTITY_NOT_APPROVED',
+              'Claimant identity not verified (KYC not APPROVED)',
+            );
           }
 
           if (redemptionMethod === 'CUSTOMER_WALLET') {
@@ -1667,7 +1676,8 @@ export class AgentCashToCashClaimService {
       row.assessment_unexpired !== true ||
       !row.assessed_by?.trim()
     ) {
-      throw new ForbiddenException(
+      throw this.preconditionFailure(
+        'CUSTOMER_CASH_PAYOUT_KYC_NOT_CURRENT',
         'Cash payout requires a current approved Customer KYC assessment',
       );
     }

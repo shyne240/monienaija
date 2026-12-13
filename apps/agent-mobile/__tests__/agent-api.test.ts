@@ -422,6 +422,37 @@ describe('Agent operating-context API bindings', () => {
       );
     });
 
+    test('A086: the server precondition code alone selects identity copy, without prose matching', () => {
+      // The point is that the CODE is authoritative. Each case below uses deliberately unhelpful
+      // message text, so a prose-matching implementation would fall through to the generic refusal.
+      const vague = 'Forbidden';
+      expect(
+        describeCashToCashClaimError(
+          new ApiError(vague, 403, 'CUSTOMER_IDENTITY_NOT_APPROVED'),
+        ),
+      ).toBe(
+        'Beneficiary identity is not verified. Customer KYC approval is required for wallet redemption.',
+      );
+      expect(
+        describeCashToCashClaimError(
+          new ApiError(vague, 403, 'CUSTOMER_CASH_PAYOUT_KYC_NOT_CURRENT'),
+        ),
+      ).toBe(
+        'Cash payout requires a current approved Customer KYC assessment. Request a KYC review if needed; physical cash handover is separate.',
+      );
+      expect(
+        describeCashToCashClaimError(
+          new ApiError(vague, 403, 'CUSTOMER_KYC_ASSESSMENT_NOT_VALID'),
+        ),
+      ).toBe(
+        'Beneficiary wallet KYC assessment is not approved or has expired. A current approved KYC assessment is required for wallet redemption.',
+      );
+      // And an unknown code with unhelpful prose still falls back rather than guessing.
+      expect(describeCashToCashClaimError(new ApiError(vague, 403, 'SOMETHING_ELSE'))).toBe(
+        'You are not permitted to claim this transfer.',
+      );
+    });
+
     test('describeCashToCashClaimError maps all server responses correctly', () => {
       expect(describeCashToCashClaimError(new ApiError('Transfer code invalid', 401))).toBe(
         'Transfer code is invalid. Check the code and try again.',

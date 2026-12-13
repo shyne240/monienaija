@@ -971,13 +971,25 @@ export function describeCashToCashClaimError(error: unknown): string {
       if (/locked/i.test(msg)) {
         return 'Transfer code is locked due to too many failed attempts.';
       }
-      if (/current approved Customer KYC assessment/i.test(msg)) {
+      // A086: prefer the server's stable precondition code over pattern-matching its prose. The
+      // codes are the contract; the message text is not. Both are checked because older deployed
+      // servers may not send a code yet, but the code path is authoritative when present.
+      if (
+        code === 'CUSTOMER_CASH_PAYOUT_KYC_NOT_CURRENT' ||
+        /current approved Customer KYC assessment/i.test(msg)
+      ) {
         return 'Cash payout requires a current approved Customer KYC assessment. Request a KYC review if needed; physical cash handover is separate.';
       }
-      if (/Wallet redemption KYC assessment.*expired/i.test(msg)) {
+      if (
+        code === 'CUSTOMER_KYC_ASSESSMENT_NOT_VALID' ||
+        /Wallet redemption KYC assessment.*expired/i.test(msg)
+      ) {
         return 'Beneficiary wallet KYC assessment is not approved or has expired. A current approved KYC assessment is required for wallet redemption.';
       }
-      if (/identity not verified|KYC/i.test(msg)) {
+      if (
+        code === 'CUSTOMER_IDENTITY_NOT_APPROVED' ||
+        /identity not verified|KYC/i.test(msg)
+      ) {
         return 'Beneficiary identity is not verified. Customer KYC approval is required for wallet redemption.';
       }
       if (/Agent.*(eligible|class|permit)|CASH_TO_CASH/i.test(msg)) {

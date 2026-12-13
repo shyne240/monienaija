@@ -114,6 +114,95 @@ describe('Cash-to-Cash precondition machine codes', () => {
     expect(notPermitted.code).not.toBe(malformed.code);
   });
 
+  /**
+   * A086: the CUSTOMER-side identity refusals used to throw bare prose.
+   *
+   * The Agent App can then only pattern-match the message text, which is exactly the coupling the
+   * Agent-side codes above exist to avoid. These four gates are now coded too, so an Agent can be
+   * told "the customer's identity is not approved" specifically instead of a generic refusal.
+   *
+   * Each code states only a BOOLEAN eligibility fact. None of them exposes the customer's
+   * assessment record, assessor, or expiry timestamp — the Agent needs to know whether the payout
+   * may proceed, not what the customer's identity file contains. That distinction is what keeps
+   * A086 fail-closed rather than becoming a KYC read channel for Agents.
+   */
+  describe('A086 customer-identity refusals carry stable codes', () => {
+    // Reach the private gates through a narrow structural view. The methods exist and are exercised
+    // here directly so the codes cannot silently regress to bare prose.
+    type KycGates = {
+      assertCurrentApprovedKyc: (q: unknown, id: string) => Promise<unknown>;
+      assertWalletAssessmentUnexpired: (q: unknown, id: string) => Promise<unknown>;
+    };
+    const identityService = Object.create(
+      AgentCashToCashClaimService.prototype,
+    ) as unknown as KycGates;
+
+    const rowQueryable = (rows: unknown[]) => ({
+      query: () => Promise.resolve(rows),
+    });
+
+    const assessmentRow = (kycStatus: string) => ({
+      customer_status: 'ACTIVE',
+      customer_kyc_status: kycStatus,
+      deleted_at: null,
+      assessment_id: null,
+      assessment_kyc_status: null,
+      assessment_expires_at: null,
+      assessment_unexpired: null,
+      assessed_by: null,
+    });
+
+    it('cash payout: not-current KYC reports CUSTOMER_CASH_PAYOUT_KYC_NOT_CURRENT', async () => {
+      const result = await codeOf(
+        identityService.assertCurrentApprovedKyc(
+          rowQueryable([assessmentRow('APPROVED')]),
+          'cust-1',
+        ),
+      );
+      expect(result.status).toBe(403);
+      expect(result.code).toBe('CUSTOMER_CASH_PAYOUT_KYC_NOT_CURRENT');
+    });
+
+    it('wallet: expired assessment reports CUSTOMER_KYC_ASSESSMENT_NOT_VALID', async () => {
+      const result = await codeOf(
+        identityService.assertWalletAssessmentUnexpired(
+          rowQueryable([{ eligible: false }]),
+          'cust-1',
+        ),
+      );
+      expect(result.status).toBe(403);
+      expect(result.code).toBe('CUSTOMER_KYC_ASSESSMENT_NOT_VALID');
+    });
+
+    it('the two customer-identity codes are distinct', async () => {
+      // A single generic "identity refused" code would satisfy a naive test while recreating the
+      // ambiguity one level lower: the remedies differ (re-assess vs current assessment).
+      const payout = await codeOf(
+        identityService.assertCurrentApprovedKyc(
+          rowQueryable([assessmentRow('PENDING')]),
+          'cust-1',
+        ),
+      );
+      const wallet = await codeOf(
+        identityService.assertWalletAssessmentUnexpired(
+          rowQueryable([{ eligible: false }]),
+          'cust-1',
+        ),
+      );
+      expect(payout.code).not.toBe(wallet.code);
+    });
+
+    it('a not-approved customer row is refused, never reported as approved', async () => {
+      // Fail-closed check: with a PENDING customer the gate must reject rather than pass through.
+      await expect(
+        identityService.assertCurrentApprovedKyc(
+          rowQueryable([assessmentRow('PENDING')]),
+          'cust-1',
+        ),
+      ).rejects.toBeDefined();
+    });
+  });
+
   it('exposes every precondition code as both .code and body.error', async () => {
     const exception = await assert(manager(null, activeClass)).catch((error) => error as never);
     const typed = exception as unknown as { code?: string; getResponse: () => { error?: string } };
