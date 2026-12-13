@@ -1,10 +1,11 @@
 # MonieNaija Agent App — Arena 3 implementation handoff
 
-**Tested revision:** `arena/843c38d0-monienaija` @ `5849cd4b`
+**Tested revision:** `arena/843c38d0-monienaija` @ `6c05e691`
 **Branch base:** `c1274bca7de93355e6bcf2a3be757e445d588607` (`arena/5-main-web-integration`)
-**Final commit:** `5849cd4b` (A090 claim copy). Round sequence: `65dab2c5` (uncertain-outcome copy
-for timeout), `4a26aa33` (integration suite runnable + stale rotation payload), `850c9188` (lint
-coverage), `4fa2dea9` (uncertainty extended to lost-response/transport), `5849cd4b` (A090).
+**Final commit:** `6c05e691` (A081–A083 as real screens). Round sequence: `65dab2c5` (uncertain-outcome
+copy for timeout), `4a26aa33` (integration suite runnable + stale rotation payload), `850c9188` (lint
+coverage), `4fa2dea9` (uncertainty extended to lost-response/transport), `5849cd4b` (A090),
+`8407113d` (design reconciliation + refreshed evidence), `6c05e691` (A081–A083).
 **Screenshots were refreshed at `5849cd4b`** and now live in a separate folder from the earlier
 `4bd57ed4` set (section 11). The `4bd57ed4` package remains intact and unmodified; the new set
 supersedes it for visual currency without overwriting it. A screen-by-screen note on what was and was
@@ -92,7 +93,15 @@ neighbourhood only: rotation is already mandatory and enforced, but the TTL is u
 
 ## 3. Design-to-source coverage
 
-Only **29 designed screens** were available, not the 90 frames / 95 states the brief names.
+> **Revision note (`8407113d`, `6c05e691`).** This section originally said the 90-frame design
+> authority did not exist and that reconciliation "cannot be performed". That is no longer true and
+> has been corrected rather than deleted. Both PDFs were located, hashed and reconciled in the
+> `8407113d` round (section 12); the 95-state inventory crosswalks to 90 frames with 81 mapped and
+> 9 unmapped (A081–A089). A081, A082 and A083 are now implemented as screens (`6c05e691`). The
+> 29-screen count below remains accurate **only** as a description of the older zip review set.
+
+The earlier round had **29 designed screens** from `MonieNaija-Agent-Mobile-Design-Review-v2.zip`
+(7 boards), not the 90-frame authority.
 
 | Board | Screens | Implemented in | Verified |
 |---|---|---|---|
@@ -104,11 +113,13 @@ Only **29 designed screens** were available, not the 90 frames / 95 states the b
 | 06 Claim cash | 5 | `cash-to-cash/CashToCashClaim*` | No (needs a claim code) |
 | 07 History / receipts / support | 5 | `TransactionsScreen`, `SupportScreen`, receipts | **Yes** (web) |
 
-**Missing design authority — blocker.** `MonieNaija-Agent-App-Proposed-Designs-v1.pdf` and
-`Agent-Key-Screens-Review.pdf` do not exist in the repository, the workspace, or Drive (searched
-three ways). The only visual authority was `MonieNaija-Agent-Mobile-Design-Review-v2.zip`
-(7 boards, 29 screens). The 90-frame / 95-state reconciliation **cannot be performed** and is not
-claimed. States were implemented from the brief and the existing product, not from unseen frames.
+**Design authority — resolved.** `MonieNaija-Agent-App-Proposed-Designs-v1.pdf` (94 pages) and
+`Agent-Key-Screens-Review.pdf` (12 pages) are in `google_drive/design-inputs/` with
+`SHA256SUMS.txt`. The 90-frame / 95-state reconciliation is recorded in
+`.handoff/DESIGN-RECONCILIATION.md`.
+
+**Coverage after this round:** 81/90 frames mapped to source, A081–A083 newly implemented,
+A086/A088 still partial, 9 frames unmapped in total (A081–A089 accounting for the remainder).
 
 ---
 
@@ -518,3 +529,83 @@ up after itself.
 Everything in sections 10 and 12 is **local**. The integration suite passes locally under both
 runners; CI has different memory limits and its own cluster. Nothing here is a claim that CI is green.
 Native acceptance remains open — no device or emulator was used.
+
+---
+
+## 13. A081–A083 implemented as real screens (`6c05e691`)
+
+### What the correction was
+
+An earlier internal call treated "splitting Account further" as a redesign. That was wrong and is
+reversed. The approved designs put Contact details, Services & limits and Outlets & terminals on
+their own screens reached from Account. Account was rendering all of that inline, so the three
+frames had no implementation to point at and the jump list only scrolled. The prohibition is against
+inventing a new visual direction — not against implementing the approved information architecture.
+A jump list supplements; it never replaces a destination.
+
+### What now exists
+
+| Frame | Route | Screen |
+|---|---|---|
+| A081 Contact details | `AccountContactDetails` | `screens/authenticated/account/ContactDetailsScreen.tsx` |
+| A082 Services & limits | `AccountServicesLimits` | `screens/authenticated/account/ServicesLimitsScreen.tsx` |
+| A083 Outlets & terminals | `AccountOutletsTerminals` | `screens/authenticated/account/OutletsTerminalsScreen.tsx` |
+
+Account's jump list now **navigates** for `contact`, `services` and `network`, and still scrolls for
+`overview` and `security`. The four inline blocks that duplicated this content were deleted, along
+with the five queries that moved with them, so nothing renders twice.
+
+Shared presentation was extracted rather than copied, so there is one implementation each:
+`components/LimitsSummary.tsx` and `components/OutletTerminalRows.tsx`.
+
+### Frame constraints honoured
+
+- **A081** — "Existing phone verification only; no invented profile write." The screen reuses the
+  authoritative `AgentContactCard` verification journey. No editable contact field is introduced,
+  because a free-text form would let an Agent change contact details without proving ownership of
+  the number. The receiving number is read-only and labelled as assigned by MonieNaija.
+- **A082** — "Never substitute illustrative limits for configured values." Limits render only
+  server-configured buckets; the not-configured branch is a sentence, never a fabricated number.
+- **A083** — "Read-only existing capability. No create route invented." No add/edit/delete
+  affordance; copy states assignments are made by operations.
+
+### Defect found and fixed while testing
+
+`5849cd4b` changed the already-redeemed claim copy for A090 but left the assertion in
+`__tests__/cash-to-cash-claim.test.tsx` expecting the old sentence. That suite was **failing at
+`8407113d`**. The assertion now matches the shipped copy, including the "do not hand over any cash"
+and receipt-recovery clause, so the A090 guarantee is actually asserted again.
+
+### Local results (not CI)
+
+- App suite: **34/34 suites, 457/457 tests**.
+- `tsc --noEmit`: clean.
+- App `src` lint: **94 → 92** errors (measured after the extraction removed two dead-code findings).
+  The three new screens and two new components contribute **0** findings.
+- The new `account-sub-screens.test.tsx` contributes 0 findings; it mocks `describeApiError` with a
+  static string because these suites assert error *state*, not wording.
+- `account.test.tsx` dropped the content assertions that moved and now asserts the three chips
+  navigate to the three routes.
+- `agent-tab-bar.test.tsx` section fixture synced to the real six keys, so it fails if the chip list
+  drifts from the page.
+
+### Evidence
+
+11 shots recaptured at `6c05e691` with no console errors. A081–A083 published to
+`https://drive.google.com/drive/folders/1ms5UmrnvSoKfhvhk5hTFkFghIHdzPPog` (6 items, public reader).
+The earlier `1Mogx8wCqzG4XHaE4ozHepHlmFSk1ACSN` (`5849cd4b`) and `1tuWhWOQxEqnGxI8wYBAbCKiSpDB2_jzF`
+(`4bd57ed4`) folders are left intact and unmodified; this new folder supersedes them for visual
+currency on the Account screens without overwriting history.
+
+Screen state in the shots: receiving number `8000000000` is synthetic but number-shaped test data,
+not an anonymised real number. A083 shows empty states because this disposable test agent has no
+outlets or terminals; the populated join is covered by tests rather than by a fabricated screenshot.
+
+Still not claimed: native Android acceptance (open), CI (none run for this round).
+
+### Remaining corrections from the brief
+
+Untouched and pending: A086 identity-verification reconciliation, A088 session-expiry
+block/reauth/reconcile, promise-handler hardening beyond touched workflows, fixture-based
+uncertain/redeemed evidence, the 101-DB incident record (`.handoff/DATABASE-DELETION-AUDIT.md`), and
+the status crosswalk.
