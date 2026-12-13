@@ -21,7 +21,7 @@ inflated.
 | **Blocked** | Why the remaining axis cannot be satisfied. |
 
 **Totals — counted from the table, with each `yes` traced to a file on disk:** 90 frames ·
-88 implemented · **2 partial** (A086, A088) · 90 covered by local tests · **39 browser-verified**
+89 implemented · **1 partial** (A088) · 90 covered by local tests · **39 browser-verified**
 (23 from the previous round + **16 captured this round**) · **4 fixture-only** · **47 with no
 screenshot of that specific state** · 0 unimplemented.
 
@@ -48,7 +48,7 @@ frame by frame, only 6 of 63 require a financial execution:
 | **Ordinary navigation/read** | **28** | Nothing but taps. No write, no special data. These were simply never driven. 14 of them were captured this round. |
 | **Controlled error/validation** | **19** | A deliberate invalid input, or a server read that returns NOT_FOUND / over-limit. No write. |
 | **Disposable financial execution** | **6** | A real money posting: the three success states (A024, A034, A046) and the two claim settlements (A049, A050), plus A074's support-ticket write. |
-| **Unavailable API/policy** | **6** | Paths the app is designed to refuse or that this environment cannot offer: durable-storage-unavailable (A033, A045, A047), the A086 policy gap, and two service-capability gates (A077, A078) where this agent's class does not permit `WALLET_TRANSFER` / `EXTERNAL_BANK_TRANSFER`. |
+| **Unavailable API/policy** | **6** | Paths the app is designed to refuse or that this environment cannot offer: durable-storage-unavailable (A033, A045, A047, and now **A086**, whose recipient step is gated by the same native-only durable store), plus two service-capability gates (A077, A078) where this agent's class does not permit `WALLET_TRANSFER` / `EXTERNAL_BANK_TRANSFER`. **A086 is no longer a policy gap** — the preflight exists as of `f62e0286`; what remains is a web-capture limit. |
 | **Isolated labeled fixture** | **2** | Credential-mutating PIN states (A068 create, A069 rotate). |
 | **Native device** | **2** | A001 (splash→sign-in transition) and A080 (GIF motion). A web still cannot prove either. |
 
@@ -183,7 +183,7 @@ condition that the real server or the real client produced.
 | A083 | Outlets and terminals | `OutletsTerminalsScreen` | yes | yes | yes | - | Implemented 6c05e691 |
 | A084 | Posting uncertain | `CashToCashClaimConfirmScreen + claim flows` | yes | yes | no | fx claim-uncertain-outcome | Uncertain outcome copy |
 | A085 | Posting failed | `confirm screens` | yes | yes | no | - |  |
-| A086 | Claim verification | `CashToCashClaimRecipientScreen + CustomerIdentityEvidenceNotice` | partial | yes | no | - | PARTIAL: no Agent-readable KYC (see §A086) |
+| A086 | Claim verification | `CashToCashClaimRecipientScreen + CustomerIdentityEvidenceNotice` | yes | yes | no | - | Implemented f62e0286: tri-state preflight on the existing authorized recipient path. Screenshot blocked by the web durable-storage gate, not by policy. |
 | A087 | Cash-to-Cash unavailable | `CashToCashAvailabilityNotice` | yes | yes | yes | - | Already implemented Captured this round. |
 | A088 | Session expired | `ApiClient purge + LoginScreen notice` | partial | yes | no | fx claim-session-expired-outcome | PARTIAL: expiry blocks and the notice shows, but there is no in-place reauthentication back to the pending claim |
 | A089 | Support empty | `SupportScreen` | yes | yes | no | - | Already implemented |
@@ -259,7 +259,7 @@ Class vocabulary is fixed: **Ordinary navigation/read** · **Controlled error/va
 | A078 | Bank withdrawal (fixture) | Unavailable API/policy | CORRECTED: gated on `EXTERNAL_BANK_TRANSFER` capability, not on data. Absent for this agent's class. Reaching it needs an agent whose class permits the service — an environment change, not a fixture. | no |
 | A080 | Startup animation | Native device | An animated GIF; a still proves one frame, not the motion. Native verification remains open. | no |
 | A085 | Posting failed | Controlled error/validation | Reachable via a definitive server rejection on a claim. Not captured this round. | no |
-| A086 | Claim verification | Unavailable API/policy | The notice renders and is tested; a screenshot needs the recipient step in that state. Partial by product decision, not by capture. | no |
+| A086 | Claim verification | Unavailable API/policy | **Implemented `f62e0286`.** The preflight is verified end-to-end against the real API and real rows (`A086` evidence below), but the recipient step that would display it cannot mount in this web build: the claim form is gated on `SecureStorage.getDurable`, which throws on web because expo-secure-store is native-only. Captured blocker, not a product gap. | no |
 | A087 | Cash-to-Cash unavailable | Ordinary navigation/read | CAPTURED this round - the C2C preflight (A035) is the same screen showing the availability notice. | yes |
 | A089 | Support empty | Ordinary navigation/read | BLOCKED BY DATA: needs an agent with zero tickets. This agent has 4; producing it would require deleting records. | no |
 
