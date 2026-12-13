@@ -76,3 +76,43 @@ journal e2054959-38ba-4b98-bf32-252a18383fe5   status POSTED
 ```
 
 Balanced double entry — the write reached the ledger, not only the request row.
+
+---
+
+## 6. An approved request cannot be executed after its approval window lapses
+
+A fresh request (`70000` NGN) was submitted and approved, then deliberately left unexecuted until
+its window closed. That is the recovery path a checker actually hits in practice.
+
+Request `3c8762a9-6924-47cb-9072-391e81992d61` was approved with `approvalExpiresAt`
+`2026-12-13T23:08:02.887Z`. After the window passed, the server had transitioned it by itself:
+
+```text
+GET /api/v1/internal/agents/funding-requests?status=PENDING
+  3c8762a9  70000  approvalStatus EXPIRED  expires 2026-12-13T23:08:02.887Z
+```
+
+Executing it:
+
+```text
+POST /api/v1/internal/agents/funding-requests/3c8762a9-6924-47cb-9072-391e81992d61/execute
+HTTP 403
+{"statusCode":403,"code":"REQUEST_ERROR","message":"Agent funding approval cannot be consumed: EXPIRED","error":"Forbidden"}
+```
+
+No journal was posted. The C2 detail view states the same thing to the operator without needing to
+attempt the write: the status pill reads `EXPIRED`, the step panel says "window closed", and the
+posting line reads "Not posted". A checker is told the request needs replacing rather than being
+left to discover it by failing.
+
+---
+
+## 7. What these checks do and do not establish
+
+**Established:** authorization is enforced server-side for the funding domain; approval is a
+distinct step from execution and posts nothing on its own; re-execution replays rather than
+double-posting; an expired approval fails closed; and the UI states each of those outcomes honestly.
+
+**Not established here:** production readiness, provider connectivity (Monnify or any other),
+real notification delivery, or behaviour under concurrent checkers on separate hosts. Those are
+outside the disposable local environment used for these checks.
