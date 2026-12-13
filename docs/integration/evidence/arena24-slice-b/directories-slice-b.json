@@ -1,0 +1,139 @@
+{
+  "generatedAt": "2026-12-13T19:21:40.822Z",
+  "revision": "87160ac",
+  "api": {
+    "origin": "stubbed at the browser network layer",
+    "backendBooted": false,
+    "note": "A production frontend bundle driven by fixtures. Client acceptance only; no backend integration or persistence is proven by this run."
+  },
+  "staffRole": {
+    "roles": [
+      "INSTITUTION_ADMIN",
+      "AGENT_NETWORK_MANAGER"
+    ],
+    "scopes": [
+      "workforce.dashboard.view",
+      "customer.view",
+      "institution.view",
+      "institution.manage",
+      "institution.attribution.view",
+      "agent.view",
+      "agent.create",
+      "agent.activate",
+      "agent.suspend"
+    ]
+  },
+  "viewport": "1440x900",
+  "checks": [
+    {
+      "id": "INST-FAILURE-RENDERS-ERROR-STATE",
+      "ok": true,
+      "detail": "title=\"Institutions could not be loaded\" role=alert"
+    },
+    {
+      "id": "INST-FAILURE-OFFERS-RETRY",
+      "ok": true,
+      "detail": "retry present=true"
+    },
+    {
+      "id": "INST-FAILURE-DRAWS-NO-EMPTY-TABLE",
+      "ok": true,
+      "detail": "table rendered on failed first read=false (must be false)"
+    },
+    {
+      "id": "INST-FAILURE-NOT-EMPTY-STATE",
+      "ok": true,
+      "detail": "empty state present=false (must be false)"
+    },
+    {
+      "id": "INST-RETRY-RECOVERS-ROWS",
+      "ok": true,
+      "detail": "2 rows after retry"
+    },
+    {
+      "id": "INST-STATUS-DISTINGUISHES-AUTHORITY",
+      "ok": true,
+      "detail": "APPROVED shows operational authority; REGISTERED shows none"
+    },
+    {
+      "id": "INST-MISSING-EVIDENCE-IS-NAMED",
+      "ok": true,
+      "detail": "absent regulator and evidence are labelled, not left blank"
+    },
+    {
+      "id": "INST-FAILED-REFRESH-KEEPS-ROWS",
+      "ok": true,
+      "detail": "2 rows kept, labelled stale"
+    },
+    {
+      "id": "INST-FILTERED-EMPTY-NAMES-THE-FILTER",
+      "ok": true,
+      "detail": "filters shown: [\"Search: “Nonexistent Institution”\"]"
+    },
+    {
+      "id": "INST-EMPTY-CLAIMS-SUCCESSFUL-READ",
+      "ok": true,
+      "detail": "description claims success=true, no error state"
+    },
+    {
+      "id": "AGENT-FAILURE-RENDERS-ERROR-STATE",
+      "ok": true,
+      "detail": "title=\"Agent records could not be loaded\""
+    },
+    {
+      "id": "AGENT-FAILURE-OFFERS-RETRY",
+      "ok": true,
+      "detail": "retry present=true"
+    },
+    {
+      "id": "AGENT-FAILURE-SHOWS-NO-ROWS",
+      "ok": true,
+      "detail": "rows=0, empty state=false"
+    },
+    {
+      "id": "AGENT-RETRY-RECOVERS-ROWS",
+      "ok": true,
+      "detail": "2 rows after retry"
+    },
+    {
+      "id": "AGENT-UNNAMED-IS-LABELLED-NOT-GUESSED",
+      "ok": true,
+      "detail": "an Agent with no recorded business name shows \"Not recorded\", not another row's name"
+    },
+    {
+      "id": "AGENT-FAILED-REFRESH-KEEPS-ROWS",
+      "ok": true,
+      "detail": "2 rows kept, labelled stale"
+    },
+    {
+      "id": "AGENT-EMPTY-CLAIMS-SUCCESSFUL-READ",
+      "ok": true,
+      "detail": "title=\"No agents match the current filters\", claims success=true"
+    },
+    {
+      "id": "NO-UNEXPECTED-CONSOLE-ERRORS",
+      "ok": true,
+      "detail": "none; 4 deliberate 500 resource message(s) from injected fixtures"
+    },
+    {
+      "id": "NO-PAGE-ERRORS",
+      "ok": true,
+      "detail": "none"
+    }
+  ],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+  ],
+  "deliberateFixture500Messages": [
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+  ],
+  "pageErrors": [],
+  "passed": 19,
+  "failed": 0
+}

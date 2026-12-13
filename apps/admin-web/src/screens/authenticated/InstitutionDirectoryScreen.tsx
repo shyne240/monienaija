@@ -158,7 +158,13 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
       const data = await InstitutionAdminApi.listInstitutions();
       setRows(data);
     } catch (error) {
-      setRows(null);
+      /*
+       * Deliberately does NOT clear `rows`. Clearing them on a failed refresh destroys a list the
+       * operator was already reading and replaces it with "could not be loaded", which is a worse
+       * outcome than showing confirmed-but-possibly-stale rows with a label. `rows === null` is
+       * therefore reserved for "no successful read has happened yet", and that is the only case
+       * that renders the blocking error state.
+       */
       setLoadError(describeError(error, 'Institutions could not be loaded.'));
     } finally {
       setLoading(false);
@@ -495,7 +501,12 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
           />
         ) : loadError && rows !== null ? (
           <Alert tone="danger" title="Institution list unconfirmed">
-            {loadError} The institutions below are the last confirmed read and may be out of date.
+            {/* The server message carries no trailing period, so the two sentences are rendered
+                as separate blocks rather than concatenated into one run-on line. */}
+            <span>{loadError}</span>
+            <span>
+              The institutions below are the last confirmed read and may be out of date.
+            </span>
           </Alert>
         ) : null}
 

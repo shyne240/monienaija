@@ -325,6 +325,20 @@
   margin: 0;
 }
 
+/*
+ * Multi-sentence alert bodies. A server message and the console's own explanation of it are two
+ * distinct statements, and concatenating them into one inline run produces "…read failed The
+ * institutions below…" with no boundary. Each span becomes its own line so the operator can tell
+ * the server's words from ours.
+ */
+.mn-alert__text > span {
+  display: block;
+}
+
+.mn-alert__text > span + span {
+  margin-top: var(--mn-space-1, 4px);
+}
+
 .mn-alert__action {
   flex: 0 0 auto;
   align-self: center;
