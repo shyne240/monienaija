@@ -150,6 +150,26 @@ describe('ARENA 3 — registration', () => {
     expect(ApiClient.post.mock.calls[0][1].bindingSecret).toBe(SECRET);
   });
 
+  it('§3 a null response never overwrites the secret already stored', async () => {
+    // The precise claim item 3 asks about. A null `bindingSecretIssued` means "a verifier exists,
+    // undisclosed", NOT "no verifier". If the client wrote null over its stored secret it would
+    // destroy the only credential it can present, and the next registration would 409.
+    mockMemory.set('agent_push_binding_secret_v1', SECRET);
+    SecureStorage.setDurable.mockClear();
+    ApiClient.post.mockResolvedValue({ bindingSecretIssued: null });
+
+    const result = await client().register(AGENT, SESSION);
+
+    expect(result.outcome).toBe('REGISTERED');
+    // The stored value is untouched...
+    expect(mockMemory.get('agent_push_binding_secret_v1')).toBe(SECRET);
+    // ...and nothing wrote to the secret key at all, with null or otherwise.
+    expect(SecureStorage.setDurable).not.toHaveBeenCalledWith(
+      'agent_push_binding_secret_v1',
+      expect.anything(),
+    );
+  });
+
   it('§4(a) a lost initial response recovers by reset, and the secret is stored', async () => {
     // No stored secret; server reports it already holds one.
     ApiClient.post

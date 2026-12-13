@@ -29,9 +29,15 @@ import {
  * 3. Taps. A tap is navigation only, re-derived from a closed allowlist that excludes every
  *    money-movement route. Nothing here initiates a payment or reconstructs privileged params.
  *
- * Registration itself is deliberately NOT here: it needs a session id and a physical device, and
- * lives behind an explicit call so it can be driven from acceptance tests and from a screen that
- * explains the permission prompt.
+ * 4. Registration. A session becoming available is the only moment a destination can legitimately
+ *    be created, because the server binds the row to that session. Registration is driven from
+ *    here rather than from a screen so the binding follows the session, not a visit to a settings
+ *    tab: an Agent who never opens such a tab would otherwise never be addressable.
+ *
+ * `register()` is idempotent on the server and returns a closed-set outcome locally, so a repeat
+ * call for the same session is a no-op. The permission prompt is requested only on the first
+ * registration attempt; afterwards a denied permission is reported as PERMISSION_DENIED rather
+ * than re-prompted at every launch, which Android would ignore anyway.
  *
  * The whole component is inert off Android. `expo-notifications` is required lazily so that
  * importing this file on web or under Jest never loads a native module.
@@ -173,6 +179,52 @@ export function PushNotificationBridge() {
       wasAuthenticated = state.isAuthenticated;
     });
     return unsubscribe;
+  }, []);
+
+  // Registration: bind this installation to the CURRENT session.
+  //
+  // Keyed on (agentId, sessionId), not on `isAuthenticated`, because the server binds the
+  // destination to the session. A re-login issues a new session id, so the row must be
+  // re-established; a mere re-render or an unrelated store update must not re-POST. `register()`
+  // itself has no short-circuit, so the dedupe has to live here — without it, every store update
+  // would fire another registration request.
+  //
+  // This is inert without Firebase configuration: `getDevicePushTokenAsync` rejects, `register()`
+  // maps that to TOKEN_UNAVAILABLE, and nothing is written. It performs no send and grants no
+  // capability.
+  const attemptedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const attempt = (state: ReturnType<typeof useAuthStore.getState>) => {
+      const agentId = state.agentId;
+      const sessionId = state.session?.sessionId;
+      if (!state.isAuthenticated || !agentId || !sessionId) return;
+      if (Platform.OS !== 'android') return;
+
+      const key = `${agentId}:${sessionId}`;
+      if (attemptedRef.current === key) return;
+      attemptedRef.current = key;
+
+      void agentPushClient
+        .register(agentId, sessionId, { requestPermission: true })
+        .then((result) => {
+          // Terminal outcomes are recorded as done: re-asking a denied permission or retrying a
+          // 409 on every store update achieves nothing. Retryable failures release the key so the
+          // next session change or store update can try again.
+          if (result.retryable && attemptedRef.current === key) {
+            attemptedRef.current = null;
+          }
+        })
+        .catch(() => {
+          // A failed registration must never block sign-in, and must not be remembered as done.
+          if (attemptedRef.current === key) attemptedRef.current = null;
+        });
+    };
+
+    attempt(useAuthStore.getState());
+    return useAuthStore.subscribe((state) => {
+      attempt(state);
+    });
   }, []);
 
   return null;
