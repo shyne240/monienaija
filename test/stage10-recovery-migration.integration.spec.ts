@@ -87,8 +87,8 @@ describe('Stage 10 — recovery migration 0402 and historical upgrade (real Post
       expect(positions).toEqual([...positions].sort((left, right) => left - right));
       // Customer 360 notifications follow the shared outbound allowance as the newest migration.
       expect(rows.at(-1)).toEqual({
-        timestamp: '1785753601301',
-        name: 'CustomerOneToOneNotifications1785753601301',
+        timestamp: '1785753602006',
+        name: 'InstallationBindingSecret1785753602006',
       });
     });
 
@@ -206,17 +206,28 @@ describe('Stage 10 — recovery migration 0402 and historical upgrade (real Post
         const executed = await db.runMigrations({ transaction: 'all' });
         const applied = executed.map((migration) => String(migration.name));
         expect(applied).toContain('CreateCustomerCredentialRecoveryChallenges1785753600402');
-        expect(applied.at(-11)).toBe('CreatePlatformFundsBankComparisons1785753600813');
-        expect(applied.at(-10)).toBe('SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814');
-        expect(applied.at(-9)).toBe('BankToWalletMonnifyJourney1785753600900');
-        expect(applied.at(-8)).toBe('BankToWalletReturnRefunds1785753600901');
-        expect(applied.at(-7)).toBe('SettlementReportReconciliation1785753600910');
-        expect(applied.at(-6)).toBe('BankingCredentialProfiles1785753600920');
-        expect(applied.at(-5)).toBe('KycAddressEvidenceAndLifetime1785753601000');
-        expect(applied.at(-4)).toBe('RewardRuleProposalLinks1785753601100');
-        expect(applied.at(-3)).toBe('RevokeRuntimeAuditEventDelete1785753601200');
-        expect(applied.at(-2)).toBe('SharedCustomerDailyOutboundAllowance1785753601300');
-        expect(applied.at(-1)).toBe('CustomerOneToOneNotifications1785753601301');
+        expect(applied.at(-20)).toBe('CreatePlatformFundsBankComparisons1785753600813');
+        expect(applied.at(-19)).toBe('SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814');
+        expect(applied.at(-18)).toBe('BankToWalletMonnifyJourney1785753600900');
+        expect(applied.at(-17)).toBe('BankToWalletReturnRefunds1785753600901');
+        expect(applied.at(-16)).toBe('SettlementReportReconciliation1785753600910');
+        expect(applied.at(-15)).toBe('BankingCredentialProfiles1785753600920');
+        expect(applied.at(-14)).toBe('KycAddressEvidenceAndLifetime1785753601000');
+        // ARENA 22 push destinations and provider channel.
+        expect(applied.at(-13)).toBe('CreatePushDeviceTokens1785753601001');
+        expect(applied.at(-12)).toBe('PushNotificationProviderChannel1785753601002');
+        expect(applied.at(-11)).toBe('RewardRuleProposalLinks1785753601100');
+        expect(applied.at(-10)).toBe('RevokeRuntimeAuditEventDelete1785753601200');
+        expect(applied.at(-9)).toBe('SharedCustomerDailyOutboundAllowance1785753601300');
+        expect(applied.at(-8)).toBe('CustomerOneToOneNotifications1785753601301');
+        // ARENA 22 installation/session binding and workforce push chain.
+        expect(applied.at(-7)).toBe('BindPushTokenToInstallationSession1785753602000');
+        expect(applied.at(-6)).toBe('AuthenticationSessionLineage1785753602001');
+        expect(applied.at(-5)).toBe('PushPendingRevocations1785753602002');
+        expect(applied.at(-4)).toBe('ExpandPushAppScopesAndAudiences1785753602003');
+        expect(applied.at(-3)).toBe('WorkforcePushSendPreviews1785753602004');
+        expect(applied.at(-2)).toBe('WorkforcePushMessageEvent1785753602005');
+        expect(applied.at(-1)).toBe('InstallationBindingSecret1785753602006');
         expect(
           applied.indexOf('CreateCustomerCredentialRecoveryChallenges1785753600402'),
         ).toBeLessThan(applied.indexOf('InstitutionGovernanceExecutionIntegrity1785753600500'));
@@ -398,7 +409,7 @@ describe('Stage 10 — recovery migration 0402 and historical upgrade (real Post
       expect(result.migrations.missing).toEqual([]);
       expect(result.migrations.unexpected).toEqual([]);
       // Tracks the readiness service's expected parity head.
-      expect(result.migrations.latestTimestamp).toBe('1785753601301');
+      expect(result.migrations.latestTimestamp).toBe('1785753602006');
       expect(result.status).toBe('error');
       expect(result.reason).toBe('financial_dependencies_not_ready');
     }, 120_000);

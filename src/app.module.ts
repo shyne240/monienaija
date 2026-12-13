@@ -101,6 +101,7 @@ import { CustomerAppModule } from './customer-app/customer-app.module';
 import { CustomerCredentialRecoveryModule } from './customer-recovery/customer-credential-recovery.module';
 import { CustomerFundingModule } from './customer-funding/customer-funding.module';
 import { NotificationModule } from './notification/notification.module';
+import { WorkforcePushSendModule } from './notification/workforce-push-send.module';
 import { SupportModule } from './support/support.module';
 import { SupportAuthenticationModule } from './support-authentication/support-authentication.module';
 import { LocalAdminAuthenticationModule } from './local-admin-authentication/local-admin-authentication.module';
@@ -223,6 +224,7 @@ import { WorkforceVisibilityModule } from './workforce-visibility/workforce-visi
     CustomerCredentialRecoveryModule,
     CustomerFundingModule,
     NotificationModule,
+    WorkforcePushSendModule,
     SupportModule,
     SupportAuthenticationModule,
     LocalAdminAuthenticationModule,

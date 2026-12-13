@@ -24,6 +24,7 @@ import { AuditService } from '../operations/audit.service';
 import { NOTIFICATION_SECURITY_DEFAULTS_V1 } from './notification-defaults-v1';
 import { NOTIFICATION_ORDINARY_DEFAULTS } from './notification-defaults-v2';
 import { NOTIFICATION_STAFF_MESSAGE_DEFAULT } from './notification-defaults-v3';
+import { NOTIFICATION_WORKFORCE_PUSH_DEFAULT } from './notification-defaults-v4';
 import {
   NotificationTemplateService,
   type TemplateChannel,
@@ -140,10 +141,22 @@ export class NotificationRegistryService {
         // Some governed events are intentionally scoped to one channel. A missing EMAIL row
         // for the staff-authored one-customer event means EMAIL is unsupported, not that its
         // SMS registry state is unavailable; do not invent or enable an EMAIL configuration.
+        // ARENA 22 — PUSH is projected alongside SMS/EMAIL for every ordinary event. Its rows
+        // are seeded disabled, so an operator sees push as an existing, governed, OFF channel
+        // rather than a hidden one. Security events are excluded: an OTP/credential event has
+        // no push row (and must never have one), so projecting a channel there would fail.
+        // ARENA 22 — `workforce.push_message` is, by design, a PUSH-only event: its recipient is an
+        // app installation, and seeding SMS/EMAIL rows for it would invent channels nobody asked
+        // for and that no governance flow has reviewed. It is listed explicitly rather than
+        // inferred, because "editable" no longer implies "all three channels exist".
         const supportedChannels =
           definition.eventType === NOTIFICATION_STAFF_MESSAGE_DEFAULT.eventType
             ? (['SMS'] as const)
-            : (['SMS', 'EMAIL'] as const);
+            : definition.eventType === NOTIFICATION_WORKFORCE_PUSH_DEFAULT.eventType
+              ? (['PUSH'] as const)
+              : definition.editable
+                ? (['SMS', 'EMAIL', 'PUSH'] as const)
+                : (['SMS', 'EMAIL'] as const);
         const channels = Object.fromEntries(
           supportedChannels.map((channel) => {
             const row = rows.find(

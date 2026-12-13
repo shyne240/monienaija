@@ -210,31 +210,46 @@ describe('NOTIFICATION-MIGRATION-UPGRADE-01 baseline upgrade (real PostgreSQL)',
           (SELECT count(*)::text FROM notification_templates) AS templates,
           (SELECT count(*)::text FROM notification_templates WHERE is_active AND version=1) AS active_templates
       `);
-    // V1 (20) + V2 (8) ordinary events each have EVENT/SMS/EMAIL rows. Migration 01301 seeds the
+    // V1 (20) + V2 (8) ordinary events each have EVENT/SMS/EMAIL/PUSH rows (ARENA 22 adds the
+    // PUSH channel, seeded disabled with the same approved plain text). Migration 01301 seeds the
     // staff-message EVENT control and SMS row plus its SMS template; migration 0103's frozen
-    // snapshot predates the event. The 4 SECURITY events retain two locked channel rows each:
-    // 28*3 + 2 + 4*2 = 94 configurations and 28*2 + 1 = 57 active templates.
+    // snapshot predates the event. The 4 SECURITY events retain two locked channel rows each and
+    // deliberately have NO push row: 28*4 + 2 + 4*2 = 122 configurations and 28*3 + 1 = 85 active
+    // templates.
     // SMS-enabled rows are the 20 V1 SMS defaults, 4 locked SECURITY SMS defaults, the one
     // transfer.unknown SMS row inherited from transfer.failed, and the staff-message SMS row.
     const ordinaryChannelEvents =
       NOTIFICATION_DEFAULTS_V1.length + NOTIFICATION_ADDITIONAL_DEFAULTS_V2.length;
     const staffMessageConfigurationChannels = ['EVENT', 'SMS'] as const;
     const staffMessageTemplateChannels = ['SMS'] as const;
+    // ARENA 22 adds the workforce-message event: an EVENT control row, a DISABLED PUSH row, and a
+    // PUSH registry template. Its PUSH row is disabled, so it must not move the enabled counts.
+    const workforceMessageConfigurationChannels = ['EVENT', 'PUSH'] as const;
+    const workforceMessageTemplateChannels = ['PUSH'] as const;
+    // The workforce PUSH row must exist and be disabled: shipping the event is not enabling it.
+    const workforcePushEnabled = 0;
     const inheritedSmsDefaults = NOTIFICATION_ADDITIONAL_DEFAULTS_V2.filter(
       (item) => item.eventType === 'transfer.unknown',
     ).length;
-    const expectedTemplates = ordinaryChannelEvents * 2 + staffMessageTemplateChannels.length;
+    const expectedTemplates =
+      ordinaryChannelEvents * 3 +
+      staffMessageTemplateChannels.length +
+      workforceMessageTemplateChannels.length;
     expect(counts[0]).toEqual({
       configs: String(
-        ordinaryChannelEvents * 3 +
+        ordinaryChannelEvents * 4 +
           staffMessageConfigurationChannels.length +
+          workforceMessageConfigurationChannels.length +
           NOTIFICATION_SECURITY_DEFAULTS_V1.length * 2,
       ),
+      // The workforce event contributes NO enabled SMS row, and its PUSH row is disabled, so the
+      // enabled SMS count is unchanged by ARENA 22.
       sms_enabled: String(
         NOTIFICATION_DEFAULTS_V1.length +
           NOTIFICATION_SECURITY_DEFAULTS_V1.length +
           inheritedSmsDefaults +
-          staffMessageConfigurationChannels.filter((channel) => channel === 'SMS').length,
+          staffMessageConfigurationChannels.filter((channel) => channel === 'SMS').length +
+          workforcePushEnabled,
       ),
       email_enabled: '0',
       locked_security: String(NOTIFICATION_SECURITY_DEFAULTS_V1.length * 2),

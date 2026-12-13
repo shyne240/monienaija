@@ -37,6 +37,17 @@ export class AuthenticationSession {
   @Column({ name: 'onboarding_password_version', type: 'integer', nullable: true })
   onboardingPasswordVersion!: number | null;
 
+  /**
+   * ARENA 22 — the *login* this session belongs to, stable across access-token rotation.
+   *
+   * `rotate()` revokes the presented session row and issues a replacement, so `id` changes on
+   * every token refresh. Push destination eligibility must survive that (a rotation is not a
+   * logout), so push rows bind to this lineage instead of to a single session id. A rotation
+   * copies the value forward; a fresh login gets a new one.
+   */
+  @Column({ name: 'lineage_id', type: 'uuid', nullable: true })
+  lineageId!: string | null;
+
   @Column({ type: 'varchar', length: 20, default: AuthenticationSessionStatus.ACTIVE })
   status!: AuthenticationSessionStatus;
 

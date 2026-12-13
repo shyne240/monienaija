@@ -3,7 +3,14 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { NOTIFICATION_ORDINARY_DEFAULTS } from './notification-defaults-v2';
 import { isSecurityCriticalNotificationEvent } from './notification-security.constants';
 
-export type TemplateChannel = 'SMS' | 'EMAIL';
+/**
+ * ARENA 22 — PUSH joins the governed template/config inventory. The channel is *configurable*
+ * (an EVENT control row and a disabled PUSH row exist), but a message body for PUSH is never
+ * invented here: the dispatcher renders the approved SMS body for the same event, which is the
+ * plain text the push notification displays. `renderActive(..., 'PUSH')` therefore fails closed
+ * until an operator authors an approved PUSH template.
+ */
+export type TemplateChannel = 'SMS' | 'EMAIL' | 'PUSH';
 export type TemplateDefinition = (typeof NOTIFICATION_ORDINARY_DEFAULTS)[number];
 export interface TemplateContent {
   subject: string | null;
@@ -171,16 +178,18 @@ export class NotificationTemplateService {
     content: TemplateContent,
   ): string[] {
     const definition = this.requireDefinition(eventType);
-    if (channel !== 'SMS' && channel !== 'EMAIL')
+    if (channel !== 'SMS' && channel !== 'EMAIL' && channel !== 'PUSH')
       throw new BadRequestException('Unsupported template channel');
+    // ARENA 22: a PUSH body has the same shape as SMS — plain text, no subject, 1000 chars.
+    const plainText = channel === 'SMS' || channel === 'PUSH';
     if (
       typeof content.body !== 'string' ||
       !content.body.trim() ||
-      content.body.length > (channel === 'SMS' ? 1000 : 4000)
+      content.body.length > (plainText ? 1000 : 4000)
     ) {
       throw new BadRequestException('Invalid template body');
     }
-    if (channel === 'SMS' && content.subject !== null)
+    if (plainText && content.subject !== null)
       throw new BadRequestException('SMS must not have a subject');
     if (
       channel === 'EMAIL' &&
@@ -225,7 +234,7 @@ export class NotificationTemplateService {
       text.replace(/\{\{([a-z][a-z0-9_]*)\}\}/g, (_match, name: string) => maxima[name] ?? '')
         .length;
     if (
-      expandedLength(content.body) > (channel === 'SMS' ? 1000 : 4000) ||
+      expandedLength(content.body) > (plainText ? 1000 : 4000) ||
       (content.subject !== null && expandedLength(content.subject) > 200)
     ) {
       throw new BadRequestException('Template can exceed channel limits');
@@ -324,11 +333,26 @@ export class NotificationTemplateService {
     payload: Record<string, unknown>,
   ): Promise<RenderedTemplate> {
     this.requireDefinition(eventType);
+    // ARENA 22: a PUSH body IS the approved SMS plain text for the same event. Falling back is
+    // explicit and one-way (PUSH -> SMS only, never SMS -> PUSH), so push can never introduce
+    // wording the customer has not already been approved to receive, and SMS rendering is
+    // unchanged.
     const rows = (await query.query(
       `SELECT subject, body FROM notification_templates
         WHERE event_type=$1 AND channel=$2 AND locale='en-NG' AND is_active=true`,
-      [eventType, channel],
+      [eventType, channel === 'PUSH' ? 'PUSH' : channel],
     )) as Array<{ subject: string | null; body: string }>;
+    if (rows.length !== 1 && channel === 'PUSH') {
+      const smsRows = (await query.query(
+        `SELECT subject, body FROM notification_templates
+          WHERE event_type=$1 AND channel='SMS' AND locale='en-NG' AND is_active=true`,
+        [eventType],
+      )) as Array<{ subject: string | null; body: string }>;
+      if (smsRows.length !== 1) throw new Error('Active notification template unavailable');
+      // Re-rendered (not copied) so the payload projection, safety assertions and variable
+      // accounting are identical to the SMS path.
+      return this.render(eventType, 'SMS', smsRows[0]!, payload);
+    }
     if (rows.length !== 1) throw new Error('Active notification template unavailable');
     return this.render(eventType, channel, rows[0]!, payload);
   }

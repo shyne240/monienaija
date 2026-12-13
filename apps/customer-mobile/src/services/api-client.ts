@@ -209,4 +209,11 @@ export const ApiClient = {
 
   delete: <T>(endpoint: string, options?: Omit<ApiClientOptions, 'method' | 'body'>) =>
     request<T>(endpoint, { ...options, method: 'DELETE' }),
+
+  /**
+   * Escape hatch for the few endpoints whose DELETE needs a body (the push-token revocation is
+   * scoped by installation id, which must not sit in a URL). Identical session, 401 and
+   * idempotency behaviour as every other verb.
+   */
+  request: <T>(endpoint: string, options: ApiClientOptions = {}) => request<T>(endpoint, options),
 };

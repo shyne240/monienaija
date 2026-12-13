@@ -18,6 +18,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { pbkdf2Sync, randomBytes, timingSafeEqual } from 'node:crypto';
 
+import { PushDeviceTokenService } from '../notification/push-device-token.service';
 import { Customer } from '../customer/customer.entity';
 import { CustomerContactMethod } from '../customer/customer-contact-method.entity';
 import { ContactMethodType } from '../customer/customer.enums';
@@ -82,6 +83,12 @@ export class CustomerAppController {
     private readonly dataSource: DataSource,
     private readonly transactionHistoryService: CustomerTransactionHistoryService,
     private readonly customerLimitViewService: CustomerLimitViewService,
+    /**
+     * ARENA 22 — logout revokes this customer's push destinations, so a signed-out handset
+     * cannot keep receiving content. Optional binding: the module that provides this controller
+     * imports PushTokenModule, and every existing direct construction in the suites is unchanged.
+     */
+    private readonly pushDeviceTokenService: PushDeviceTokenService,
   ) {}
 
   // ──────────────────────────────────────────────
@@ -232,6 +239,19 @@ export class CustomerAppController {
     const principal = req.authorizationPrincipal;
     const actor = principal?.customerId ?? 'unknown-customer';
     await this.sessionService.revoke({ token, actor, reason: 'Customer logout' });
+    // ARENA 22: retire this customer's push destinations once the session is genuinely revoked.
+    // Failure here must not turn a successful logout into an error, and the app also revokes its
+    // own installation on logout — belt and braces for the "previous user's content" safeguard.
+    if (principal?.customerId && this.pushDeviceTokenService) {
+      try {
+        await this.pushDeviceTokenService.revokeAllForCustomer(
+          principal.customerId,
+          'SESSION_EXPIRED',
+        );
+      } catch {
+        /* logout already succeeded; push cleanup is best-effort */
+      }
+    }
     return { revoked: true };
   }
 
