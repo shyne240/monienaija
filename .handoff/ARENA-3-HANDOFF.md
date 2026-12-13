@@ -118,6 +118,15 @@ The earlier round had **29 designed screens** from `MonieNaija-Agent-Mobile-Desi
 `SHA256SUMS.txt`. The 90-frame / 95-state reconciliation is recorded in
 `.handoff/DESIGN-RECONCILIATION.md`.
 
+**Round 14 update (`80988d57`…`749bf05e`).** All 90 frames remain mapped. Browser-verified rises
+**23 → 38** after a navigation-only capture run (15 frames, zero console errors, no writes).
+No-evidence frames fall **63 → 48**. The 63 were also **classified frame by frame**, which
+overturned this document's earlier claim that they were "mostly money-movement states": 28 are
+ordinary navigation/read, 19 controlled error/validation, 6 disposable financial execution, 4
+unavailable API/policy, 4 isolated labeled fixture, 2 native device. See
+`.handoff/DESIGN-STATUS-CROSSWALK.md` for the full table, and `.handoff/EVIDENCE-ROUND-14.md` for the
+captures.
+
 **Coverage after this round — complete, no unmapped frames.** All **90/90** frames are now mapped
 to source in `.handoff/DESIGN-STATUS-CROSSWALK.md`, which carries a per-frame row across five
 independent axes (implemented / tested / browser-verified / fixture-only / blocker). The earlier
@@ -754,3 +763,102 @@ copy test, not the wire predicate. Both facts are now pinned by tests in
 **Why this is in the handoff and not just the commit:** the pattern — plausible UI, green test,
 unreachable in production — is the one most likely to recur on the remaining screens, and the
 only defence that worked here was capturing the state in a browser and reading what rendered.
+
+---
+
+## 16. Round 14 — the six-item follow-up
+
+Each item below states what was asked, what was done, and what remains. Nothing here is a claim that
+a problem is solved because it was described.
+
+### 16.1 Crosswalk reconciliation (item 1) — corrected and classified
+
+Two defects in the previous round's own reporting:
+
+1. **63 vs 67.** `23 browser + 4 fixture = 27` had evidence, so 67 lacked a live screenshot and 63
+   lacked any evidence at all. Quoting 63 alone made the subtraction look broken. Both were correct;
+   the doc now shows both, before and after this round.
+2. **"Mostly money-movement states" was false.** Classified frame by frame: **only 6 of 63** need a
+   financial execution. 28 are ordinary navigation/read and 19 are controlled error/validation —
+   **47 frames needed no write at all.** The earlier framing excused 47 frames that had simply never
+   been driven.
+
+The claim was then tested rather than restated: **15 frames were captured in one navigation-only run**
+(A013, A017, A025, A035, A047 entry, A051, A052–A059, A070, A071, A087), browser-verified 23 → 38.
+
+### 16.2 A088 end-to-end (item 2) — proven, not described
+
+`__tests__/a088-expiry-recovery-chain.test.tsx` walks review → expired bearer → key survives →
+re-auth → gated entry point → explicit recovery reusing the SAME key.
+
+The decisive test does **not** seed the pending record: the confirm screen writes it through
+production code before the call goes out, and after the 401 the stored key still equals the key
+actually transmitted. After re-authentication the claim **form inputs are not mounted** while a
+pending claim exists, so a replacement is structurally impossible, not merely discouraged by copy.
+Mounting the recovery screen submits nothing (zero calls, including after timers run).
+
+A harness defect was found and fixed while writing this: mocking `useNavigation` to return a fresh
+object per call made the screen's recovery effect re-run on every render, resetting its state and
+unmounting the MFA card. Real react-navigation returns a stable object. Fixed by mirroring production.
+
+### 16.3 A086 eligibility (item 3) — narrow codes, no KYC exposure
+
+No Agent was given `kyc.view`; no assessment record reaches the app. Inspection showed the claim
+path already enforced identity at four gates and failed closed — the defect was that three threw bare
+prose, so the app matched message text.
+
+Three stable codes now exist, reusing the convention the Agent-side preconditions already used:
+`CUSTOMER_IDENTITY_NOT_APPROVED`, `CUSTOMER_KYC_ASSESSMENT_NOT_VALID`,
+`CUSTOMER_CASH_PAYOUT_KYC_NOT_CURRENT`. Each reveals **one boolean eligibility fact**; none reveals
+assessment, assessor, status enum, timestamps, or documents. The app prefers the code and keeps prose
+matching only as a fallback for older servers.
+
+The remaining gap is a **product decision**, recorded in `.handoff/A086-ELIGIBILITY-PROPOSAL.md`:
+a positive "verified" state needs either a narrow `identityEligible` boolean on the existing
+beneficiary-resolution preflight, or nothing. Not implemented unilaterally.
+
+### 16.4 Nine source lint errors (item 4) — fixed without weakening rules
+
+`src` is at **0 errors** (was 9). `eslint.config.mjs` untouched; **no `eslint-disable` added**.
+Typed asset declarations replaced `require()`; typed `process.env` replaced an implicit `any`.
+
+Test lint: **576 → 554**, and the two classes capable of hiding defects are now at zero —
+18 unused vars (one of which was a genuine dead assertion) and 1 stale `eslint-disable` that was
+suppressing a real violation of a *different* rule. Full rule-by-rule classification with
+baseline/new status is in `.handoff/LINT-TRIAGE.md`. **Test lint still does not pass.**
+
+### 16.5 Account jump row (item 5) — NOT reproduced, no code changed
+
+Measured, not eyeballed: the nav occupies 64–138 and is `position: relative`; the ScrollView starts at
+exactly 138 and is clipped there; `elementFromPoint` at the nav's centre returns a nav element at rest
+and at maximum scroll (150 px at 412×915, 453 px at 360×640). The overlap cannot occur. No change
+made, because altering layout that measures correctly would be pure risk.
+
+One smaller real finding, recorded and deliberately not fixed: the chip strip is 906 px in a 372 px
+box, so the `network` and `help` chips start fully off-screen at 412 px. They scroll into view
+(verified) and the same destinations are reachable from the overview, so this is a native-acceptance
+observation rather than a defect.
+
+### 16.6 Nonfinancial captures (item 6)
+
+15 frames captured by ordinary navigation, zero console errors, no writes. Filter captures were
+verified by reading the active chip's computed background before and after each press — without that,
+nine "filter" images would have been nine copies of the unfiltered list.
+
+**Not captured, and why** — these are environment gaps, not money blockers: A061 (no receipt row
+exists to open), A075 (needs an existing ticket), A089 (needs an agent with zero tickets), A077/A078
+(the Home entries were absent because no quoted-send recipient exists).
+
+### 16.7 Verification at this commit
+
+| Check | Result |
+|---|---|
+| `tsc --noEmit` (agent app) | clean |
+| Jest (agent app) | **36 suites / 490 tests passing** |
+| `eslint apps/agent-mobile/src/**` | **0 errors** |
+| `eslint apps/agent-mobile/__tests__/**` | **554** (does not pass; all baseline) |
+| Backend `agent-cash-to-cash-precondition-codes` | 9/9 |
+| Backend `tsc --noEmit` | clean |
+
+**Still open and not claimed:** native Android acceptance; no CI run backs any figure here; backend
+`npm run lint:src` remains OOM-killed; no push, merge, deploy or APK distribution was performed.
