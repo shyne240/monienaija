@@ -90,7 +90,26 @@ Property 7 deserves a note: after a handover the previous owner presenting no se
 | `push-binding.test.ts` | 19 | four-case recovery, 409 terminality, durable-vs-degrading storage, permission gates, emulator refusal, logout preserves pending operations, account switch, token rotation, installation identity |
 | `push-navigation-agent.test.ts` | 12 | allowlist, money-movement refusal, signed-out and different-Agent drops, cold-start ordering, and a guard that stops anyone "verifying" an uncomputable digest |
 
-`tsc --noEmit` clean. `eslint` clean on all five changed source files. The Jest run emits a pre-existing post-run open-handle warning after reporting results; that is unchanged from the branch baseline.
+`tsc --noEmit` clean. `eslint apps/agent-mobile/src` clean — **and that scope deserves an honest
+label**: `apps/agent-mobile/src` is exactly the glob the repository's ESLint config claims
+(`eslint.config.mjs` lines 40-42), so "clean" means "clean within the only scope lint was ever
+configured to check", not "the app lints clean".
+
+I tried to widen that scope while writing this section and **backed the change out**. Pointing the
+config at `apps/agent-mobile/App.tsx` and the app's JS tooling files makes typed linting actually
+load, and it then reports **630 errors across the app** — mostly
+`Unsafe member access .props on an error typed value` in files I never touched, stemming from React
+types that do not resolve under the app's non-composite `tsconfig.json`. That is a real pre-existing
+gap worth its own piece of work; fixing it by hand-editing 630 sites, or by loosening the rule set
+mid-feature, would have been the wrong call. The config change was reverted and `eslint.config.mjs`
+is untouched at `c1274bca`.
+
+The two files I changed that lint **cannot** cover are therefore verified by `tsc` only:
+`App.tsx` (a 2-line call plus one component mount) and `app.json` (not code). The push feature's
+own logic lives entirely in `src/`, which does lint clean.
+
+The Jest run emits a pre-existing post-run open-handle warning after reporting results; that is
+unchanged from the branch baseline.
 
 The single most important test is `revokes the destination and leaves the pending-operation record intact` — it asserts the financial recovery key is byte-identical after push teardown.
 
