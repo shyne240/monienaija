@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { AppNavigator } from './src/navigation/AppNavigator';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
+import { PushNotificationBridge } from './src/components/PushNotificationBridge';
 import { useSessionRestore } from './src/hooks/use-session-restore';
 
 const queryClient = new QueryClient({
@@ -28,6 +29,9 @@ export default function App() {
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
           <NavigationContainer>
+            {/* Inert off Android. Owns the channel, the foreground gate and tap handling; it
+                never initiates money movement and never reconstructs privileged params. */}
+            <PushNotificationBridge />
             <AppNavigator />
             <StatusBar style="light" />
           </NavigationContainer>

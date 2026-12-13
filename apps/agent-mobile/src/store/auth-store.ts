@@ -13,6 +13,8 @@ import {
   isRotationRequired,
   type AgentSession,
 } from '../services/agent-api';
+import { agentPushClient } from '../services/push-binding';
+import { clearAgentNotifications } from '../services/push-navigation-agent';
 
 /**
  * Agent Mobile authentication store (spec V1-AGENT-MOBILE-01 §5/§6/§7).
@@ -128,6 +130,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       const session = get().session;
       if (session) {
+        // ARENA 3 — retire this installation's push destination BEFORE the session is
+        // discarded, because the DELETE is scoped to the authenticated Agent and becomes
+        // impossible afterwards. Failure here is not fatal: the row is bound to `session_id`
+        // and becomes ineligible when the session is revoked or expires (TTL 3600s), so an
+        // unreachable server is handled by expiry rather than by keeping a credential purely
+        // for cleanup. This touch is ADDITIVE — it never removes the pending-operation
+        // record described below.
+        try {
+          await agentPushClient.revokeBeforeSignOut(session.agentId, 'USER_LOGOUT');
+        } catch {
+          // Destructive push cleanup must never block a sign-out.
+        }
+        try {
+          await clearAgentNotifications();
+        } catch {
+          // Dismissal is best-effort and device-dependent.
+        }
         try {
           await agentLogout();
         } catch {
@@ -195,6 +214,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 onSessionPurged(() => {
   const current = useAuthStore.getState();
   if (current.isAuthenticated || current.session) {
+    // ARENA 3 — an expired session is not a logout: there is no live credential left to present
+    // a DELETE with, and the destination is already ineligible server-side because it is bound
+    // to the session that just ended. Only the local registration markers and the tray contents
+    // are cleared, so a notification for the old Agent cannot surface to the next holder.
+    void agentPushClient.clearRegistrationMarkers().catch(() => undefined);
+    void clearAgentNotifications().catch(() => undefined);
     useAuthStore.setState({
       isAuthenticated: false,
       isLoading: false,

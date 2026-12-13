@@ -21,8 +21,20 @@
       "adaptiveIcon": {
         "backgroundColor": "#0A3D25",
         "foregroundImage": "./assets/adaptive-icon.png"
-      }
+      },
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS"
+      ]
     },
-    "icon": "./assets/icon.png"
+    "icon": "./assets/icon.png",
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/adaptive-icon.png",
+          "color": "#0A3D25"
+        }
+      ]
+    ]
   }
 }
