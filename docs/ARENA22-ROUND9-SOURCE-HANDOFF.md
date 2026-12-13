@@ -11,26 +11,26 @@ commits are recorded below.
 
 ## 1. Delivered identity
 
-| Item                       | Value                                             |
-| -------------------------- | ------------------------------------------------- |
-| Base commit (prerequisite) | `aa6e706907fa42614e6367f40f8ed5daaa89dcfd`        |
-| Source head (round 8)      | `4d9874bd2154b7812b7230875817d215ac5d5c49`        |
-| Package head (delivered)   | `1fa0d88974184d01b6e308a752c14f74a1b3bcf7`        |
-| Commits carried            | `5fbb3e7e` → `55d2c8f0` → `4d9874bd` → `1fa0d889` |
-| Branch                     | `arena/b27181af-monienaija`                       |
-| Working tree at handoff    | clean, 0 changes                                  |
-| Repository history         | full, 1,642 commits, no shallow marker            |
-| Source head tree           | `d6988822cd3e514a1cd8b046039e0eb212f5ffc6`        |
-| Package head tree          | `1fafd7c2e083e6e9c6b6f5396c024f9e31289ab5`        |
-| Files at package head      | 5,964                                             |
-| Changed files base→head    | 118 (68 added, 50 modified)                       |
+| Item                                 | Value                                                      |
+| ------------------------------------ | ---------------------------------------------------------- |
+| Base commit (prerequisite)           | `aa6e706907fa42614e6367f40f8ed5daaa89dcfd`                 |
+| Source head (round 8 implementation) | `4d9874bd2154b7812b7230875817d215ac5d5c49`                 |
+| Source head tree                     | `d6988822cd3e514a1cd8b046039e0eb212f5ffc6`                 |
+| Package head and tree                | `MANIFEST.txt` beside the bundle (authoritative)           |
+| Commits: implementation              | `5fbb3e7e`, `55d2c8f0`, `4d9874bd`                         |
+| Commits: documentation               | the handoff record and its alignment; no source change     |
+| Branch                               | `arena/b27181af-monienaija`                                |
+| Working tree at handoff              | clean, 0 changes                                           |
+| Repository history                   | full, 1,642 commits at the round 8 head, no shallow marker |
+| Changed files base→source head       | 118 (68 added, 50 modified)                                |
 
 The commits, in order:
 
 1. `5fbb3e7e` — restore the rounds 6–7 push notification surface after a branch reset.
 2. `55d2c8f0` — fail-closed STAFF_WEB registration guard, plus its 11-test regression suite.
 3. `4d9874bd` — round 8 report: guard results, per-client table, published references.
-4. `1fa0d889` — this handoff record. Documentation only; it changes no source, test, or migration.
+4. Documentation commits — this handoff record and its alignment. They change no source, test, or
+   migration; the diff from `4d9874bd` to the package head touches only the handoff document.
 
 No push, merge, or deploy was performed. The branch exists only in the authoring workspace.
 
@@ -38,8 +38,10 @@ No push, merge, or deploy was performed. The branch exists only in the authoring
 
 ## 2. Transport
 
-**Artifact:** `arena22-base-to-head.bundle` — incremental Git bundle, 460,682 bytes.
-**SHA-256:** `4f400ce1cfa7cc36c12b523dd724201d5cb57f5d0431af04982413399c6347f2`
+**Artifact:** `arena22-base-to-head.bundle` — incremental Git bundle.
+**Size, SHA-256 and package head:** recorded in `MANIFEST.txt` and `SHA256SUMS.txt` beside the
+artifact. Those files are written after the bundle is built and are authoritative; quoting the
+values inside this tracked document would go stale on the next documentation commit.
 **Location:** `audit-artifacts/arena22-preservation/handoff/` in the authoring workspace
 (git-ignored, therefore never committed and never in Drive).
 **Restore instructions:** `RESTORE.md`, same directory. **Checksum file:** `SHA256SUMS.txt`.
@@ -60,7 +62,7 @@ Two routes remain, and one of them needs authorization this workspace does not h
 
 - **Route A — push authorization (not granted).** Push `arena/b27181af-monienaija` to the shared
   remote so the other sessions can fetch it. The exact ref that would need push authorization is:
-  `refs/heads/arena/b27181af-monienaija` (`1fa0d88974184d01b6e308a752c14f74a1b3bcf7`), pushed to
+  `refs/heads/arena/b27181af-monienaija` at the package head from `MANIFEST.txt`, pushed to
   `origin`, i.e. `git push origin arena/b27181af-monienaija`. This was **not** done: pushing was
   explicitly out of scope for this round.
 - **Route B — artifact upload by the operator.** Download
@@ -285,21 +287,21 @@ problem.
 Performed in a **separate checkout** that was proven to hold only the base commit and not to
 contain the delivered commits:
 
-| Check                                                      | Result                                             |
-| ---------------------------------------------------------- | -------------------------------------------------- |
-| receiver before restore: package and source heads present? | both absent — correct baseline                     |
-| `git bundle verify`                                        | okay; 2 refs at `1fa0d889`; requires `aa6e706`     |
-| fetch from bundle + checkout                               | clean                                              |
-| restored `HEAD`                                            | `1fa0d88974184d01b6e308a752c14f74a1b3bcf7` — exact |
-| restored `HEAD^{tree}`                                     | `1fafd7c2…` — identical to source                  |
-| recorded source head `4d9874bd^{tree}`                     | `d6988822…` — unchanged by the handoff commit      |
-| commits with ancestry                                      | 4 of 4                                             |
-| working tree                                               | 0 changes                                          |
-| files restored                                             | 5,964                                              |
-| `tsc --noEmit` in restored checkout                        | exit 0                                             |
-| guard suite in restored checkout                           | 11 / 11                                            |
-| customer e2e in restored checkout                          | 8 / 8                                              |
-| both suites in one restored run                            | 19 / 19, 2 suites passed                           |
+| Check                                                      | Result                                               |
+| ---------------------------------------------------------- | ---------------------------------------------------- |
+| receiver before restore: package and source heads present? | both absent — correct baseline                       |
+| `git bundle verify`                                        | okay; 2 refs at the package head; requires `aa6e706` |
+| fetch from bundle + checkout                               | clean                                                |
+| restored `HEAD`                                            | equals `package_head` in `MANIFEST.txt` — exact      |
+| restored `HEAD^{tree}`                                     | equals `package_tree` — identical to source          |
+| recorded source head `4d9874bd^{tree}`                     | `d6988822…` — unchanged by the handoff commit        |
+| commits with ancestry                                      | all, base commit through package head                |
+| working tree                                               | 0 changes                                            |
+| files restored                                             | 5,964                                                |
+| `tsc --noEmit` in restored checkout                        | exit 0                                               |
+| guard suite in restored checkout                           | 11 / 11                                              |
+| customer e2e in restored checkout                          | 8 / 8                                                |
+| both suites in one restored run                            | 19 / 19, 2 suites passed                             |
 
 Full procedure and commands: `RESTORE.md` beside the bundle.
 
