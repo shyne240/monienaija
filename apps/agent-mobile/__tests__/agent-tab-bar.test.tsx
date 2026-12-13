@@ -81,9 +81,12 @@ describe('AccountSectionNav', () => {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const { AccountSectionNav } = require('../src/components/AccountSectionNav');
 
+  // Kept in the same order and wording as AccountScreen's SECTIONS so this suite fails if the
+  // chip list drifts from the page it describes.
   const SECTIONS = [
-    { key: 'contact', label: 'Profile & security', icon: 'shield-account-outline' },
-    { key: 'receiving', label: 'Contact & receiving number', icon: 'phone-outline' },
+    { key: 'overview', label: 'Overview', icon: 'account-outline' },
+    { key: 'security', label: 'Security', icon: 'shield-account-outline' },
+    { key: 'contact', label: 'Contact details', icon: 'phone-outline' },
     { key: 'services', label: 'Services & limits', icon: 'view-grid-outline' },
     { key: 'network', label: 'Outlets & terminals', icon: 'store-marker-outline' },
     { key: 'help', label: 'Support & sign out', icon: 'lifebuoy' },
@@ -96,7 +99,7 @@ describe('AccountSectionNav', () => {
       </SafeAreaProvider>,
     );
 
-  test('offers a jump target for each of the five sections', () => {
+  test('offers a jump target for each of the six sections', () => {
     const { getByTestId } = renderNav();
     for (const section of SECTIONS) {
       expect(getByTestId(`account-section-${section.key}`)).toBeTruthy();

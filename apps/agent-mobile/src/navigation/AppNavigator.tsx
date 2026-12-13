@@ -14,6 +14,9 @@ import { RotateCredentialScreen } from '../screens/unauthenticated/RotateCredent
 import { HomeScreen } from '../screens/authenticated/HomeScreen';
 import { QuotedSendMoneyScreen } from '../screens/authenticated/QuotedSendMoneyScreen';
 import { AccountScreen } from '../screens/authenticated/AccountScreen';
+import { ContactDetailsScreen } from '../screens/authenticated/account/ContactDetailsScreen';
+import { ServicesLimitsScreen } from '../screens/authenticated/account/ServicesLimitsScreen';
+import { OutletsTerminalsScreen } from '../screens/authenticated/account/OutletsTerminalsScreen';
 import { FundingAccountScreen } from '../screens/authenticated/FundingAccountScreen';
 import { TransactionsScreen } from '../screens/authenticated/TransactionsScreen';
 import { TransactionReceiptScreen } from '../screens/authenticated/TransactionReceiptScreen';
@@ -131,6 +134,26 @@ export const AppNavigator: React.FC = () => {
             name="Account"
             component={AccountScreen}
             options={{ title: 'Agent Account', ...TAB_ROOT_OPTIONS }}
+          />
+          {/*
+            A081–A083: approved Account sub-screens. Registered as ordinary pushed screens inside
+            the authenticated stack, so they inherit the existing session guard and the same
+            permissions — navigation grants nothing.
+          */}
+          <Stack.Screen
+            name="AccountContactDetails"
+            component={ContactDetailsScreen}
+            options={{ title: 'Contact details' }}
+          />
+          <Stack.Screen
+            name="AccountServicesLimits"
+            component={ServicesLimitsScreen}
+            options={{ title: 'Services & limits' }}
+          />
+          <Stack.Screen
+            name="AccountOutletsTerminals"
+            component={OutletsTerminalsScreen}
+            options={{ title: 'Outlets & terminals' }}
           />
           <Stack.Screen
             name="FundingAccount"

@@ -5,21 +5,32 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { brand, theme } from '../theme';
 
 /**
- * Jump list for the long Account page.
+ * Navigation bar for the Account area.
  *
- * The approved design splits Account into navigable parts — contact and receiving-number details,
- * security, services and limits, outlets and terminals, support and sign out. This renders that
- * structure as a horizontally scrolling row of section chips that scroll the SAME page to the
- * matching block.
+ * REVISION NOTE — this component previously rendered a "jump list" that scrolled the one long
+ * Account page to an inline block, and its comment argued that the design's separate screens could
+ * not "hide content" or "drift out of sync". That reasoning was wrong, and it is why the approved
+ * A081/A082/A083 screens were not built.
  *
- * WHY NOT SEPARATE SCREENS: see the note in `AccountScreen`. Sections here cannot hide content,
- * cannot re-issue queries on tap, and cannot drift out of sync with their blocks, because there is
- * only one page and one set of cards. The user-visible outcome is what the design asks for —
- * a long page that is navigable in named parts rather than one undifferentiated scroll.
+ * The prohibition in the brief was against inventing another visual direction, not against
+ * implementing approved information architecture. A jump list supplements navigation; it does not
+ * replace the approved screens. So this bar now routes to real screens:
  *
- * Search is intentionally NOT offered here. There is nothing on this page to search that is not
- * already visible within two taps, and a search box that filters five sections would be a control
- * that looks like a feature without being one.
+ *   A081 Contact details      -> AccountContactDetails   (AgentContactCard + receiving number)
+ *   A082 Services & limits    -> AccountServicesLimits   (CapabilitiesList + LimitsSummary)
+ *   A083 Outlets & terminals  -> AccountOutletsTerminals (shared outlet/terminal rows)
+ *   Support                   -> Support
+ *
+ * Two chips still scroll this page, deliberately, because the design does not draw them as screens:
+ * the profile/security block (A062 renders it on the account overview itself) and sign out (a
+ * control, not a destination).
+ *
+ * Nothing is hidden by the split: every card that used to render inline still renders, either here
+ * or on the sub-screen that now owns it, from the SAME component implementation.
+ *
+ * Search is intentionally NOT offered here. There is nothing in this area to search that is not
+ * already visible within two taps, and a search box that filters four destinations would be a
+ * control that looks like a feature without being one.
  */
 
 export interface AccountSection {

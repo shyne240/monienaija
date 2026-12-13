@@ -20,6 +20,13 @@ export type RootStackParamList = {
   SendMoney: undefined;
   Account: undefined;
   /**
+   * A081–A083: approved Account sub-screens. Each is a destination for content that already
+   * existed on the Account page; none of them introduces a new write, route or permission.
+   */
+  AccountContactDetails: undefined;
+  AccountServicesLimits: undefined;
+  AccountOutletsTerminals: undefined;
+  /**
    * ARENA 3D: the bank account an agent's float arrives in, backed by
    * GET/POST /agents/me/banking/funding-account.
    */

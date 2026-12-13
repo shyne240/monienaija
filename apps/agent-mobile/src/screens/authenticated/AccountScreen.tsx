@@ -11,23 +11,13 @@ import { AccountSectionNav } from '../../components/AccountSectionNav';
 const { brand } = theme;
 import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
-import { CapabilitiesList } from '../../components/CapabilitiesList';
 import { AgentContactCard } from './AgentContactCard';
 import { toPressHandler } from '../../utils/press-handler';
 import {
   describeApiError,
-  getAgentCapabilities,
-  getAgentLimits,
-  getAgentOutlets,
   getAgentProfile,
-  getAgentReceivingNumber,
-  getAgentTerminals,
   getAgentTransactionPinStatus,
-  type AgentLimitProductView,
-  type AgentOutlet,
-  type AgentTerminal,
 } from '../../services/agent-api';
-import { formatNairaFromMinor } from '../../utils/format';
 import { useAuthStore } from '../../store/auth-store';
 import type { RootStackParamList } from '../../navigation/types';
 
@@ -53,98 +43,73 @@ export const AccountScreen: React.FC = () => {
     enabled: !!agentId,
     staleTime: 10_000,
   });
-  const receivingQuery = useQuery({
-    queryKey: ['agent-receiving-number', agentId],
-    queryFn: getAgentReceivingNumber,
-    enabled: !!agentId,
-    staleTime: 30_000,
-  });
-  const capabilitiesQuery = useQuery({
-    queryKey: ['agent-capabilities', agentId],
-    queryFn: getAgentCapabilities,
-    enabled: !!agentId,
-    staleTime: 30_000,
-  });
-  const outletsQuery = useQuery({
-    queryKey: ['agent-outlets', agentId],
-    queryFn: getAgentOutlets,
-    enabled: !!agentId,
-    staleTime: 60_000,
-  });
-  const terminalsQuery = useQuery({
-    queryKey: ['agent-terminals', agentId],
-    queryFn: getAgentTerminals,
-    enabled: !!agentId,
-    staleTime: 60_000,
-  });
   // GET /agents/me/limits — informational projection of the authoritative limit
   // catalogue; enforcement stays server-side. Never computed on the client.
-  const limitsQuery = useQuery({
-    queryKey: ['agent-limits', agentId],
-    queryFn: getAgentLimits,
-    enabled: !!agentId,
-    staleTime: 30_000,
-  });
 
   const profile = profileQuery.data;
   const pinStatus = pinStatusQuery.data;
-  const receiving = receivingQuery.data;
-
-  const outletLabelById = React.useMemo(() => {
-    const map = new Map<string, string>();
-    outletsQuery.data?.forEach((o) => map.set(o.id, o.displayName || o.name));
-    return map;
-  }, [outletsQuery.data]);
-
-  const isRefreshing =
-    profileQuery.isRefetching ||
-    pinStatusQuery.isRefetching ||
-    receivingQuery.isRefetching ||
-    capabilitiesQuery.isRefetching ||
-    limitsQuery.isRefetching ||
-    outletsQuery.isRefetching ||
-    terminalsQuery.isRefetching;
+  const isRefreshing = profileQuery.isRefetching || pinStatusQuery.isRefetching;
 
   const refreshAll = () => {
     void profileQuery.refetch();
     void pinStatusQuery.refetch();
-    void receivingQuery.refetch();
-    void capabilitiesQuery.refetch();
-    void limitsQuery.refetch();
-    void outletsQuery.refetch();
-    void terminalsQuery.refetch();
   };
 
   /**
-   * ACCOUNT SECTIONS — the approved design splits the long Account page into navigable parts
-   * while keeping every existing card, permission and action exactly where it was.
+   * ACCOUNT SECTIONS — corrected reading of the approved design.
    *
-   * This is a jump list over the same single scroll view rather than eight separate routes. That
-   * choice is deliberate:
-   *   - nothing is remounted, so a tap does not re-issue any of the six account queries;
-   *   - every existing testID, action and permission gate stays in one component, so no screen
-   *     can drift out of sync with another;
-   *   - "sections" therefore cannot hide content the way disconnected pages could.
+   * The design DOES split Account into separate screens (A081 contact details, A082 services &
+   * limits, A083 outlets & terminals). The earlier version of this file argued the split away and
+   * rendered a jump list over one long page instead; that was a misreading of the brief's
+   * "do not invent another visual direction", which never forbade approved information
+   * architecture.
    *
-   * Each offset is measured on layout, so it stays correct when a card grows (an error banner, a
-   * longer limits list) instead of relying on hard-coded pixel positions.
+   * So: three of these chips now NAVIGATE to the approved screens. Two still scroll this page,
+   * because the design renders them here (A062 shows profile and security on the overview) or
+   * because they are a control rather than a destination (sign out).
+   *
+   * Every query that used to run on this page still runs — the sub-screens issue their own, and
+   * profile/PIN stay here. No card, action, permission gate or testID was dropped; the content
+   * moved to the screen that now owns it.
    */
   const scrollRef = useRef<ScrollView>(null);
   const sectionOffsets = useRef<Record<string, number>>({});
 
-  const accountSections = [
-    // Order mirrors the page exactly, so the jump list never lies about where a section is.
-    { key: 'contact', label: 'Profile & security', icon: 'shield-account-outline' as const },
-    { key: 'receiving', label: 'Contact & receiving number', icon: 'phone-outline' as const },
+  type NavKey = 'overview' | 'security' | 'contact' | 'services' | 'network' | 'help';
+  const accountSections: Array<{
+    key: NavKey;
+    label: string;
+    icon: 'shield-account-outline' | 'phone-outline' | 'view-grid-outline' | 'store-marker-outline' | 'lifebuoy' | 'account-outline';
+  }> = [
+    { key: 'overview', label: 'Overview', icon: 'account-outline' as const },
+    { key: 'security', label: 'Security', icon: 'shield-account-outline' as const },
+    { key: 'contact', label: 'Contact details', icon: 'phone-outline' as const },
     { key: 'services', label: 'Services & limits', icon: 'view-grid-outline' as const },
     { key: 'network', label: 'Outlets & terminals', icon: 'store-marker-outline' as const },
     { key: 'help', label: 'Support & sign out', icon: 'lifebuoy' as const },
   ];
 
-  const jumpTo = (key: string) => {
-    const y = sectionOffsets.current[key];
-    if (typeof y === 'number') {
-      scrollRef.current?.scrollTo({ y: Math.max(y - theme.spacing.sm, 0), animated: true });
+  const onSectionPress = (key: string) => {
+    switch (key) {
+      case 'contact':
+        navigation.navigate('AccountContactDetails');
+        return;
+      case 'services':
+        navigation.navigate('AccountServicesLimits');
+        return;
+      case 'network':
+        navigation.navigate('AccountOutletsTerminals');
+        return;
+      case 'help':
+        // Support is a tab; sign out lives at the bottom of this page.
+        navigation.navigate('Support');
+        return;
+      default: {
+        const y = sectionOffsets.current[key];
+        if (typeof y === 'number') {
+          scrollRef.current?.scrollTo({ y: Math.max(y - theme.spacing.sm, 0), animated: true });
+        }
+      }
     }
   };
 
@@ -163,7 +128,7 @@ export const AccountScreen: React.FC = () => {
       the whole point of a jump list on a page this long. It is also outside the RefreshControl's
       pull area, so a pull-to-refresh drag on the list cannot be misread as a refresh.
     */}
-    <AccountSectionNav sections={accountSections} onJump={jumpTo} />
+    <AccountSectionNav sections={accountSections} onJump={onSectionPress} />
     <ScrollView
       ref={scrollRef}
       contentContainerStyle={styles.container}
@@ -293,158 +258,6 @@ export const AccountScreen: React.FC = () => {
         />
       </Card>
       </View>
-      <View onLayout={registerSection('receiving')}>
-
-      {/* Receiving number */}
-      <Card style={styles.card} testID="account-receiving-card">
-        <Text style={styles.sectionTitle}>Receiving Number</Text>
-        {receivingQuery.isLoading ? (
-          <Text style={styles.muted}>Loading receiving number...</Text>
-        ) : receivingQuery.isError ? (
-          <View>
-            <Text style={styles.errorText}>{describeApiError(receivingQuery.error)}</Text>
-            <Button
-              label="Retry"
-              variant="outline"
-              onPress={() => void receivingQuery.refetch()}
-              testID="account-receiving-retry"
-            />
-          </View>
-        ) : receiving ? (
-          <View>
-            <Text selectable style={styles.receivingNumber} testID="account-receiving-number">
-              {receiving.receivingNumber}
-            </Text>
-            <Text style={styles.muted}>
-              Status: {receiving.status} · assigned {formatDate(receiving.assignedAt)}. Long-press
-              to copy.
-            </Text>
-          </View>
-        ) : (
-          <Text style={styles.muted} testID="account-receiving-none">
-            No receiving number is assigned to this agent yet.
-          </Text>
-        )}
-      </Card>
-      </View>
-      <View onLayout={registerSection('services')}>
-
-      {/* Capabilities summary (fail-closed; backend authoritative) */}
-      <Card style={styles.card} testID="account-capabilities-card">
-        <Text style={styles.sectionTitle}>Enabled Services</Text>
-        {capabilitiesQuery.isLoading ? (
-          <Text style={styles.muted}>Loading services...</Text>
-        ) : capabilitiesQuery.isError ? (
-          <View>
-            <Text style={styles.errorText}>{describeApiError(capabilitiesQuery.error)}</Text>
-            <Button
-              label="Retry"
-              variant="outline"
-              onPress={() => void capabilitiesQuery.refetch()}
-              testID="account-capabilities-retry"
-            />
-          </View>
-        ) : capabilitiesQuery.data ? (
-          <CapabilitiesList
-            capabilities={capabilitiesQuery.data}
-            testID="account-capabilities-list"
-          />
-        ) : null}
-      </Card>
-
-      {/* Transaction limits (GET /agents/me/limits) — backend-authoritative, informational */}
-      <Card style={styles.card} testID="account-limits-card">
-        <Text style={styles.sectionTitle}>Transaction Limits</Text>
-        {limitsQuery.isLoading ? (
-          <Text style={styles.muted} testID="account-limits-loading">
-            Loading limits...
-          </Text>
-        ) : limitsQuery.isError ? (
-          <View>
-            <Text style={styles.errorText} testID="account-limits-error">
-              {describeApiError(limitsQuery.error)}
-            </Text>
-            <Button
-              label="Retry"
-              variant="outline"
-              onPress={() => void limitsQuery.refetch()}
-              testID="account-limits-retry"
-            />
-          </View>
-        ) : limitsQuery.data ? (
-          <LimitsSummary products={limitsQuery.data.products} />
-        ) : null}
-        <Text style={styles.helper}>
-          Limits are enforced by MonieNaija on every transaction. This view is informational and
-          refreshes with the server.
-        </Text>
-      </Card>
-      </View>
-      <View onLayout={registerSection('network')}>
-
-      {/* Outlets (read-only list; no management operations exist) */}
-      <Card style={styles.card} testID="account-outlets-card">
-        <Text style={styles.sectionTitle}>Outlets</Text>
-        {outletsQuery.isLoading ? (
-          <Text style={styles.muted}>Loading outlets...</Text>
-        ) : outletsQuery.isError ? (
-          <View>
-            <Text style={styles.errorText}>{describeApiError(outletsQuery.error)}</Text>
-            <Button
-              label="Retry"
-              variant="outline"
-              onPress={() => void outletsQuery.refetch()}
-              testID="account-outlets-retry"
-            />
-          </View>
-        ) : !outletsQuery.data || outletsQuery.data.length === 0 ? (
-          <Text style={styles.muted} testID="account-outlets-empty">
-            No outlets registered for this agent.
-          </Text>
-        ) : (
-          outletsQuery.data.map((outlet, idx) => (
-            <OutletRow
-              key={outlet.id}
-              outlet={outlet}
-              last={idx === outletsQuery.data.length - 1}
-            />
-          ))
-        )}
-      </Card>
-
-      {/* Terminals (read-only list; no management operations exist) */}
-      <Card style={styles.card} testID="account-terminals-card">
-        <Text style={styles.sectionTitle}>Terminals</Text>
-        {terminalsQuery.isLoading ? (
-          <Text style={styles.muted}>Loading terminals...</Text>
-        ) : terminalsQuery.isError ? (
-          <View>
-            <Text style={styles.errorText}>{describeApiError(terminalsQuery.error)}</Text>
-            <Button
-              label="Retry"
-              variant="outline"
-              onPress={() => void terminalsQuery.refetch()}
-              testID="account-terminals-retry"
-            />
-          </View>
-        ) : !terminalsQuery.data || terminalsQuery.data.length === 0 ? (
-          <Text style={styles.muted} testID="account-terminals-empty">
-            No terminals registered for this agent.
-          </Text>
-        ) : (
-          terminalsQuery.data.map((terminal, idx) => (
-            <TerminalRow
-              key={terminal.id}
-              terminal={terminal}
-              outletName={
-                terminal.outletId ? (outletLabelById.get(terminal.outletId) ?? null) : null
-              }
-              last={idx === terminalsQuery.data.length - 1}
-            />
-          ))
-        )}
-      </Card>
-      </View>
       <View onLayout={registerSection('help')}>
 
       <Button
@@ -491,120 +304,6 @@ const InfoRow: React.FC<InfoRowProps> = ({ label, value, selectable, testID }) =
  * agent product vocabulary, and an unconfigured bucket means no limit is assigned —
  * which is stated once, not invented per row.
  */
-const LIMIT_BUCKET_LABELS: Record<string, string> = {
-  'CASH_TO_WALLET|OUTGOING': 'Cash→Wallet — float spend',
-  'WALLET_TO_CASH|INCOMING': 'Wallet→Cash — float payout received',
-  'CASH_TO_CASH|OUTGOING': 'Cash→Cash sent',
-  'CASH_TO_CASH|INCOMING': 'Cash→Cash claim payout',
-  'WALLET_TRANSFER|OUTGOING': 'Wallet transfer out',
-  'WALLET_TRANSFER|INCOMING': 'Wallet transfer in',
-  'AGENT_FUNDING|INCOMING': 'Float funding',
-  'AGENT_DEFUNDING|OUTGOING': 'Float defunding',
-  'EXTERNAL_BANK_TRANSFER|OUTGOING': 'Bank transfer out',
-};
-
-const LimitsSummary: React.FC<{ products: AgentLimitProductView[] }> = ({ products }) => {
-  const configured = products.filter((p) => p.configured);
-  if (configured.length === 0) {
-    return (
-      <Text style={styles.muted} testID="account-limits-none">
-        No transaction limits are configured for your agent services yet. Cash→Wallet, Wallet→Cash
-        and Cash→Cash stay blocked until your institution assigns your limits — contact your
-        institution's operations team.
-      </Text>
-    );
-  }
-  return (
-    <View>
-      {configured.map((product, idx) => {
-        const label =
-          LIMIT_BUCKET_LABELS[`${product.product}|${product.direction}`] ??
-          `${product.product} (${product.direction})`;
-        return (
-          <View
-            key={`${product.product}-${product.direction}`}
-            style={[styles.listRow, idx === configured.length - 1 && styles.listRowLast]}
-            testID={`limit-bucket-${product.product.toLowerCase()}-${product.direction.toLowerCase()}`}
-          >
-            <View style={styles.listRowText}>
-              <Text style={styles.listRowTitle}>{label}</Text>
-              {product.perTransactionMaxMinor !== null && (
-                <Text style={styles.listRowMeta}>
-                  Max per transaction {formatNairaFromMinor(product.perTransactionMaxMinor)}
-                  {product.perTransactionMinMinor !== null
-                    ? ` · min ${formatNairaFromMinor(product.perTransactionMinMinor)}`
-                    : ''}
-                </Text>
-              )}
-              {product.windows.map((window) => (
-                <Text
-                  key={window.dimension}
-                  style={styles.listRowMeta}
-                  testID={`limit-window-${window.dimension.toLowerCase()}`}
-                >
-                  {window.period.charAt(0) + window.period.slice(1).toLowerCase()}
-                  {window.kind === 'COUNT'
-                    ? `: ${window.remainingCount ?? '—'} of ${window.limitCount ?? '—'} transactions left`
-                    : `: ${window.remainingMinor === null ? '—' : formatNairaFromMinor(window.remainingMinor)} left of ${window.limitMinor === null ? '—' : formatNairaFromMinor(window.limitMinor)}`}
-                  {window.usedMinor !== null && window.usedMinor !== '0'
-                    ? ` · used ${formatNairaFromMinor(window.usedMinor)}`
-                    : ''}
-                  {' · resets '}
-                  {new Date(window.windowResetsAt).toLocaleString('en-NG', {
-                    month: 'short',
-                    day: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </Text>
-              ))}
-            </View>
-          </View>
-        );
-      })}
-    </View>
-  );
-};
-
-const OutletRow: React.FC<{ outlet: AgentOutlet; last: boolean }> = ({ outlet, last }) => (
-  <View style={[styles.listRow, last && styles.listRowLast]} testID={`outlet-${outlet.id}`}>
-    <View style={styles.listRowText}>
-      <Text style={styles.listRowTitle}>{outlet.displayName || outlet.name}</Text>
-      <Text style={styles.listRowMeta}>
-        {outlet.code}
-        {outlet.addressLine ? ` · ${outlet.addressLine}` : ''}
-        {outlet.city ? `, ${outlet.city}` : ''}
-        {outlet.state ? `, ${outlet.state}` : ''}
-      </Text>
-    </View>
-    <Text style={styles.listRowStatus}>{outlet.status}</Text>
-  </View>
-);
-
-interface TerminalRowProps {
-  terminal: AgentTerminal;
-  outletName: string | null;
-  last: boolean;
-}
-
-const TerminalRow: React.FC<{
-  terminal: AgentTerminal;
-  outletName: string | null;
-  last: boolean;
-}> = ({ terminal, outletName, last }) => (
-  <View style={[styles.listRow, last && styles.listRowLast]} testID={`terminal-${terminal.id}`}>
-    <View style={styles.listRowText}>
-      <Text style={styles.listRowTitle}>{terminal.label || terminal.code}</Text>
-      <Text style={styles.listRowMeta}>
-        {terminal.code}
-        {outletName ? ` · ${outletName}` : ''}
-        {terminal.serialNumber ? `\nS/N ${terminal.serialNumber}` : ''}
-      </Text>
-    </View>
-    <Text style={styles.listRowStatus}>{terminal.status}</Text>
-  </View>
-);
-
 const styles = StyleSheet.create({
   /** Column so the tab bar sits below the scroll area. */
   screen: { flex: 1, backgroundColor: brand.surface.page },

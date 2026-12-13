@@ -517,7 +517,7 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
     );
   });
 
-  test('server error translations: already claimed (409)', async () => {
+  test('server error translations: already redeemed (409) forbids a second cash handover', async () => {
     mockApi.requestAgentMfaChallenge.mockResolvedValue(mfaChallenge);
     mockApi.agentCashToCashClaim.mockRejectedValue(apiError('Transfer already claimed', 409));
     const { getByTestId } = wrap(<CashToCashClaimConfirmScreen />);
@@ -532,7 +532,8 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
 
     await waitFor(() =>
       expect(getByTestId('c2c-claim-confirm-error').props.children).toBe(
-        'This Cash→Cash transfer has already been claimed.',
+        'This Cash→Cash transfer has already been redeemed, so it cannot be paid again. ' +
+          'Do not hand over any cash for it. Open the transaction receipt to see the authorized redemption.',
       ),
     );
   });
