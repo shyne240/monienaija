@@ -3,6 +3,7 @@ import './agent-workspaces.css';
 import { formatMinorUnits } from '../utils/financial-display';
 import { ApiClient } from '../services/api-client';
 import { WorkspaceDrawer } from '../design-system/WorkspaceDrawer';
+import { AgentFundingDetail } from '../screens/authenticated/AgentFundingDetail';
 
 export interface PendingFundingQueueItem {
   id: string;
@@ -31,6 +32,9 @@ export interface PendingFundingQueueItem {
   checkerRole?: string | null;
   checkerType?: string | null;
   journalId?: string | null;
+  /** Real SHA-256 digests the API returns; rendered masked in the C2 detail view. */
+  requestHash?: string;
+  approvalFingerprint?: string;
   rejectionReason?: string | null;
   createdAt?: string;
   approvedAt?: string | null;
@@ -74,6 +78,12 @@ export interface PendingFundingApprovalsQueueProps {
   refreshTrigger?: number;
   /** Currently selected request ID in the Checker execution panel below. */
   activeRequestId?: string | null;
+  /**
+   * The signed-in principal id, used by the C2 detail view to compute "maker ≠ checker" from the
+   * real requesterPrincipalId rather than asserting it. Omitted means the comparison cannot be
+   * made, and the view says so instead of claiming it passed.
+   */
+  callerPrincipalId?: string | null;
   /** Optional custom paginated loader; defaults to live GET /internal/agents/funding-requests. */
   loadInboxPage?: (query: AgentFundingInboxQuery) => Promise<AgentFundingInboxPage>;
   /** Legacy array loader compatibility for isolated component tests. */
@@ -142,6 +152,7 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
   unauthorizedReason = null,
   refreshTrigger = 0,
   activeRequestId = null,
+  callerPrincipalId = null,
   loadInboxPage,
   loadQueue,
   onSelectRequest,
@@ -170,6 +181,11 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
   const [forbiddenMessage, setForbiddenMessage] = useState('');
   const [unauthorizedSessionMessage, setUnauthorizedSessionMessage] = useState('');
   const [inspectedItem, setInspectedItem] = useState<PendingFundingQueueItem | null>(null);
+  /**
+   * Approved frame C2. The drawer below is the older technical view; this is the designed detail
+   * view and is opened from the same row. Both read the same item, so they cannot disagree.
+   */
+  const [detailItem, setDetailItem] = useState<PendingFundingQueueItem | null>(null);
   const [handoffCopiedId, setHandoffCopiedId] = useState<string | null>(null);
   const generation = useRef(0);
   const access = useRef({ canReviewFunding, canAccessGlobalInbox });
@@ -547,10 +563,10 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
                                 type="button"
                                 className="mn-agent-workspace__button"
                                 onClick={() =>
-                                  setInspectedItem((cur) => (cur?.id === item.id ? null : item))
+                                  setDetailItem((cur) => (cur?.id === item.id ? null : item))
                                 }
                               >
-                                {inspectedItem?.id === item.id ? 'Hide details' : 'Inspect details'}
+                                {detailItem?.id === item.id ? 'Close detail' : 'Inspect details'}
                               </button>
                               <button
                                 type="button"
@@ -605,6 +621,42 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
             </div>
           )}
 
+          {/*
+            Approved frame C2 renders in place of the queue while a request is open, because the
+            Controller's job at that moment is to read one instruction — not to keep scanning a list.
+          */}
+          {detailItem ? (
+            <AgentFundingDetail
+              now={now}
+              callerPrincipalId={callerPrincipalId}
+              agentBusinessName={null}
+              agentReference={detailItem.agentReference ?? null}
+              onBack={() => setDetailItem(null)}
+              request={{
+                id: detailItem.id,
+                approvalId: detailItem.approvalId,
+                direction: detailItem.direction,
+                agentId: detailItem.agentId,
+                amountMinor: detailItem.amountMinor,
+                currency: detailItem.currency,
+                status: detailItem.status,
+                approvalStatus: detailItem.approvalStatus,
+                approvalExpiresAt: detailItem.approvalExpiresAt ?? '',
+                approvalApprovedBy: detailItem.approvalApprovedBy ?? null,
+                approvedAt: detailItem.approvedAt ?? null,
+                executedAt: detailItem.executedAt ?? null,
+                journalId: detailItem.journalId ?? null,
+                requesterPrincipalId: detailItem.requesterPrincipalId,
+                checkerPrincipalId: detailItem.checkerPrincipalId ?? null,
+                requestHash: detailItem.requestHash ?? '',
+                approvalFingerprint: detailItem.approvalFingerprint ?? '',
+                reason: detailItem.reason,
+                reference: detailItem.reference ?? '',
+                createdAt: detailItem.createdAt ?? '',
+                rejectionReason: detailItem.rejectionReason ?? null,
+              }}
+            />
+          ) : null}
           {loaded && !loading && !error && inspectedItem && (
             <WorkspaceDrawer
               label="Inspected funding request details"

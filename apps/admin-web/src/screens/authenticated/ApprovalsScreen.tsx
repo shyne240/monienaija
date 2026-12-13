@@ -435,6 +435,7 @@ const ApprovalsWorkspace: React.FC<{
             unauthorizedReason={fundingInboxUnauthorizedReason}
             refreshTrigger={inboxRefreshTrigger}
             activeRequestId={selectedInboxTarget?.requestId ?? null}
+            callerPrincipalId={principal?.principalId ?? null}
             onSelectRequest={(targetAgentId, idemKey, selection) => {
               if (!mayChangeFundingTarget()) return false;
               setSelectedInboxTarget((prev) => ({
