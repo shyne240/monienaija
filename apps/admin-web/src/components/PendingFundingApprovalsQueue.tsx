@@ -113,6 +113,23 @@ function formatMinor(value: string, currency: string): string {
   }
 }
 
+/**
+ * Renders the decision window the way approved frame C1 does: remaining time, not a timestamp.
+ *
+ * An expired-but-still-PENDING row is stated plainly as "Expired" — the API rejects a decision on
+ * it, and a countdown that went negative would suggest the opposite.
+ */
+export function remainingWindow(expiresAt: string | null | undefined, now: number): string {
+  if (!expiresAt) return 'No expiry recorded';
+  const at = Date.parse(expiresAt);
+  if (Number.isNaN(at)) return 'Expiry unreadable';
+  const ms = at - now;
+  if (ms <= 0) return 'Expired';
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes >= 1) return `Expires in ${minutes} min`;
+  return `Expires in ${Math.max(1, Math.ceil(ms / 1000))} s`;
+}
+
 function formatTimestamp(raw?: string | null): string {
   if (!raw) return '—';
   const d = new Date(raw);
@@ -136,6 +153,16 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
   const [items, setItems] = useState<PendingFundingQueueItem[]>([]);
+  /**
+   * A single ticking clock for the whole queue. Deriving one timestamp per row per render would
+   * make the countdowns disagree with each other across a slow render, and re-reading Date.now()
+   * inside the map would make the same row show different values in the same paint.
+   */
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [total, setTotal] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -434,8 +461,15 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
                         <tr key={item.id} style={isActiveTarget ? styles.activeRow : undefined}>
                           <td style={styles.td}>
                             <div>{formatTimestamp(item.createdAt)}</div>
+                            {/*
+                              Frame C1 shows "Expires in 12 min" rather than a wall-clock instant,
+                              because the checker's real question is "can I still decide, and how
+                              long have I got?". The countdown is derived from the server's
+                              approvalExpiresAt — the same field the executor enforces — so it
+                              cannot disagree with whether a decision will be accepted.
+                            */}
                             <div style={styles.muted}>
-                              Exp: {formatTimestamp(item.approvalExpiresAt)}
+                              {remainingWindow(item.approvalExpiresAt, now)}
                             </div>
                           </td>
                           <td style={styles.td}>
@@ -445,11 +479,31 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
                             </div>
                           </td>
                           <td style={styles.td}>
-                            <strong>{item.agentReference || item.agentId}</strong>
-                            {item.agentReference && (
-                              <div style={styles.muted}>
-                                <code>{item.agentId}</code>
-                              </div>
+                            {/*
+                              Approved frame C1 promises the queue shows "the Agent, the maker and
+                              the time you have left — never a bare identifier". The Agent record
+                              read needs agent.view, which a Finance Controller does not hold, so
+                              the reference is genuinely unavailable here. Rendering the raw UUID
+                              as the headline would be exactly the bare identifier the frame rules
+                              out, so the short form is named as an identifier and explained.
+                            */}
+                            {item.agentReference ? (
+                              <>
+                                <strong>{item.agentReference}</strong>
+                                <div style={styles.muted}>
+                                  <code>{item.agentId}</code>
+                                </div>
+                              </>
+                            ) : (
+                              <>
+                                <strong data-testid={`funding-agent-unresolved-${item.id}`}>
+                                  Agent {item.agentId.slice(0, 8)}…
+                                </strong>
+                                <div style={styles.muted}>
+                                  Business name unavailable — the Agent directory needs{' '}
+                                  <code>agent.view</code>, which this role does not hold.
+                                </div>
+                              </>
                             )}
                           </td>
                           <td style={styles.td}>
