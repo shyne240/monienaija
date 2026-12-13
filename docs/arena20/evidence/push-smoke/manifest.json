@@ -1,0 +1,169 @@
+{
+  "round": "arena20-push-closeout-smoke",
+  "capturedAt": "2026-12-13T22:14:35.269Z",
+  "head": "f5b63f0337f6eb1686ff2e78aeeac669ce391716",
+  "expo": "http://127.0.0.1:8081",
+  "elapsedSeconds": 12,
+  "distinctions": {
+    "actualApi": "Every entry in \"network\" is a real /api/v1/** response observed by the browser (method, path, status).",
+    "fixture": "The single notification row (\"Transfer Completed\", reference SMOKE-REF-001) was INSERTed into the disposable database as a labeled fixture; it was not produced by a push.",
+    "native": "Browser evidence does not prove native registration or delivery. No push was sent; no device was involved."
+  },
+  "fixture": {
+    "table": "notification_deliveries",
+    "event_type": "transfer.completed",
+    "event_key": "closeout-smoke-1797200062491",
+    "recipient": "18ba52ee-1abc-436d-925a-636916741933",
+    "reference": "SMOKE-REF-001"
+  },
+  "assertions": [
+    {
+      "id": "login-six-digit-surface",
+      "ok": true,
+      "detail": "approved six-digit login passcode field visible"
+    },
+    {
+      "id": "home-rendered",
+      "ok": true,
+      "detail": "'To MonieNaija' home visible after sign-in"
+    },
+    {
+      "id": "profile-approved-actions",
+      "ok": true,
+      "detail": "Notifications/Log Out/Transaction PIN visible: [true,true,true]"
+    },
+    {
+      "id": "history-shows-seeded-fixture",
+      "ok": true,
+      "detail": "'Transfer Completed' is the SEEDED FIXTURE row (no push received)"
+    },
+    {
+      "id": "permitted-destination-history",
+      "ok": true,
+      "detail": "Transactions (History) rendered via approved TabBar navigation"
+    },
+    {
+      "id": "logout-returns-to-six-digit-sign-in",
+      "ok": true,
+      "detail": "signed out; six-digit sign-in surface intact"
+    }
+  ],
+  "network": [
+    {
+      "at": "2026-12-13T22:14:28.755Z",
+      "method": "POST",
+      "path": "/api/v1/customers/sessions",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T22:14:28.797Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T22:14:28.852Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T22:14:28.894Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T22:14:29.872Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T22:14:29.890Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/profile",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T22:14:29.912Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/limits",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T22:14:31.333Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/notifications",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T22:14:32.366Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/transactions",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T22:14:34.258Z",
+      "method": "POST",
+      "path": "/api/v1/customers/sessions/logout",
+      "status": 200,
+      "kind": "actual-api"
+    }
+  ],
+  "notes": [],
+  "failures": [],
+  "files": [
+    {
+      "file": "01-startup-gif-best-effort.png",
+      "name": "startup-gif-best-effort",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "02-login-six-digit.png",
+      "name": "login-six-digit",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "03-home.png",
+      "name": "home",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "04-profile.png",
+      "name": "profile",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "05-notification-history.png",
+      "name": "notification-history",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "06-permitted-destination-history.png",
+      "name": "permitted-destination-history",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "07-logout-signed-out.png",
+      "name": "logout-signed-out",
+      "status": "ok",
+      "detail": ""
+    }
+  ]
+}
