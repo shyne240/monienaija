@@ -130,7 +130,7 @@ the absence is an **evidence** gap, not an implementation gap.
 | A085 | Posting failed | `confirm screens` | yes | yes | no | - |  |
 | A086 | Claim verification | `CashToCashClaimRecipientScreen + CustomerIdentityEvidenceNotice` | partial | yes | no | - | PARTIAL: no Agent-readable KYC (see §A086) |
 | A087 | Cash-to-Cash unavailable | `CashToCashAvailabilityNotice` | yes | yes | no | - | Already implemented |
-| A088 | Session expired | `ApiClient purge + LoginScreen notice` | partial | yes | no | fx claim-session-expired-outcome | PARTIAL: blocking state only on web |
+| A088 | Session expired | `ApiClient purge + LoginScreen notice` | partial | yes | no | fx claim-session-expired-outcome | PARTIAL: expiry blocks and the notice shows, but there is no in-place reauthentication back to the pending claim |
 | A089 | Support empty | `SupportScreen` | yes | yes | no | - | Already implemented |
 | A090 | Claim already redeemed | `agent-api 409 copy` | yes | yes | no | fx claim-redeemed-outcome | Fixtures added this round |
 
