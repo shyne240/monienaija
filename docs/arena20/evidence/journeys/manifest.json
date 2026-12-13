@@ -1,0 +1,1235 @@
+{
+  "round": "arena20-customer-journey-verify",
+  "capturedAt": "2026-12-13T23:37:45.179Z",
+  "head": "80dbff38edc1184afa8c3e44b0e22faca91f8fb8",
+  "expo": "http://127.0.0.1:8081",
+  "elapsedSeconds": 56,
+  "distinctions": {
+    "actualApi": "Entries in \"network\" are real /api/v1/** responses observed by the browser (method, path, status).",
+    "harness": "Entries in \"sidecar\" are loopback harness calls (/provision synthetic customer creation, /fund synthetic ledger funding labeled ARENA20-FUND) — not app API traffic.",
+    "noFixturesInDb": "No database rows were inserted directly; all app-visible data was created through real app APIs (transfer, beneficiary, support, recovery).",
+    "eligibility": "No eligibility/consent/provider-evidence TTL was read or modified."
+  },
+  "assertions": [
+    {
+      "id": "journey1-signin",
+      "ok": true,
+      "detail": "signed in to Home"
+    },
+    {
+      "id": "journey1-funded-balance",
+      "ok": true,
+      "detail": "balance after harness funding = 5,000.00 (expect 5,000.00)"
+    },
+    {
+      "id": "journey1-transfer-receipt",
+      "ok": true,
+      "detail": "receipt rendered after confirm"
+    },
+    {
+      "id": "journey1-confirm-actual-201",
+      "ok": true,
+      "detail": "confirm statuses: [201]"
+    },
+    {
+      "id": "journey1-history-row",
+      "ok": true,
+      "detail": "sent ₦1,000.00 visible in History"
+    },
+    {
+      "id": "journey1-beneficiary-added",
+      "ok": true,
+      "detail": "saved beneficiary row rendered"
+    },
+    {
+      "id": "journey1-support-created",
+      "ok": true,
+      "detail": "support case visible in list after submit"
+    },
+    {
+      "id": "journey1-reopen-balance-persisted",
+      "ok": true,
+      "detail": "balance 5,000.00 → 4,000.00 (transfer debited, persisted)"
+    },
+    {
+      "id": "journey1-reopen-history-persisted",
+      "ok": true,
+      "detail": "transfer still listed after reopen"
+    },
+    {
+      "id": "journey1-reopen-beneficiary-persisted",
+      "ok": true,
+      "detail": "saved beneficiary still listed"
+    },
+    {
+      "id": "journey1-reopen-support-persisted",
+      "ok": true,
+      "detail": "support case still listed after reopen"
+    },
+    {
+      "id": "journey2-generic-refusal",
+      "ok": true,
+      "detail": "generic sign-in failure copy shown"
+    },
+    {
+      "id": "journey2-no-reason-disclosure",
+      "ok": true,
+      "detail": "no restriction/retry reason disclosed"
+    },
+    {
+      "id": "journey2-refusal-actual-401",
+      "ok": true,
+      "detail": "wrong passcode → actual HTTP 401"
+    },
+    {
+      "id": "journey2-recovery-completed",
+      "ok": true,
+      "detail": "credential replaced via OTP recovery"
+    },
+    {
+      "id": "journey2-old-passcode-refused",
+      "ok": true,
+      "detail": "pre-recovery passcode refused after replace"
+    },
+    {
+      "id": "journey2-new-passcode-works",
+      "ok": true,
+      "detail": "recovered passcode signs in (persisted)"
+    },
+    {
+      "id": "journey3-insufficient-funds-refused",
+      "ok": true,
+      "detail": "over-balance confirm rendered an honest refusal state"
+    },
+    {
+      "id": "journey3-balance-unchanged",
+      "ok": true,
+      "detail": "balance 4,000.00 → 4,000.00 (no debit on refusal)"
+    }
+  ],
+  "network": [
+    {
+      "at": "2026-12-13T23:36:51.002Z",
+      "method": "POST",
+      "path": "/api/v1/customers/sessions",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:36:51.038Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:36:51.067Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:36:51.107Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:36:52.882Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/wallets",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:36:52.897Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/beneficiaries",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:36:52.925Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/transactions",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:36:53.157Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/transfer-recipient",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:36:53.385Z",
+      "method": "POST",
+      "path": "/api/v1/customers/me/transfer-quotes",
+      "status": 201,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:36:53.610Z",
+      "method": "POST",
+      "path": "/api/v1/customers/me/transfer-quotes/7cb6e67e-72f0-47cc-903e-8c307aba9a07/confirm",
+      "status": 201,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:36:54.549Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/transactions",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:36:56.772Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:36:56.791Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/profile",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:36:56.811Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/limits",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:36:57.475Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/beneficiaries",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:36:57.755Z",
+      "method": "POST",
+      "path": "/api/v1/customers/me/beneficiaries",
+      "status": 201,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:36:59.252Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/support/tickets",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:36:59.484Z",
+      "method": "POST",
+      "path": "/api/v1/customers/me/support/tickets",
+      "status": 201,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:36:59.511Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/support/tickets",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:06.004Z",
+      "method": "POST",
+      "path": "/api/v1/customers/sessions/logout",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:06.400Z",
+      "method": "POST",
+      "path": "/api/v1/customers/sessions",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:06.428Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:06.461Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:06.476Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:07.457Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/transactions",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:08.761Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:08.778Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/profile",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:08.795Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/limits",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:09.435Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/beneficiaries",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:10.806Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/support/tickets",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:17.213Z",
+      "method": "POST",
+      "path": "/api/v1/customers/sessions/logout",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:17.613Z",
+      "method": "POST",
+      "path": "/api/v1/customers/sessions",
+      "status": 401,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:18.636Z",
+      "method": "GET",
+      "path": "/api/v1/customers/credential-recovery/policy",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:18.773Z",
+      "method": "POST",
+      "path": "/api/v1/customers/credential-recovery/challenges",
+      "status": 202,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:19.117Z",
+      "method": "POST",
+      "path": "/api/v1/customers/credential-recovery/challenges/verify",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:19.361Z",
+      "method": "POST",
+      "path": "/api/v1/customers/credential-recovery/complete",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:20.422Z",
+      "method": "POST",
+      "path": "/api/v1/customers/sessions",
+      "status": 401,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:21.407Z",
+      "method": "POST",
+      "path": "/api/v1/customers/sessions",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:21.448Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:21.476Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:21.493Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:23.011Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/wallets",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:23.029Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/beneficiaries",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:23.052Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/transactions",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:23.283Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/transfer-recipient",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:23.502Z",
+      "method": "POST",
+      "path": "/api/v1/customers/me/transfer-quotes",
+      "status": 201,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:23.711Z",
+      "method": "POST",
+      "path": "/api/v1/customers/me/transfer-quotes/05400c80-1454-4828-bac6-c576344c4dc7/confirm",
+      "status": 422,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:42.351Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:42.374Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200,
+      "kind": "actual-api"
+    },
+    {
+      "at": "2026-12-13T23:37:42.389Z",
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200,
+      "kind": "actual-api"
+    }
+  ],
+  "sidecar": [
+    {
+      "at": "2026-12-13T23:36:48.882Z",
+      "endpoint": "/provision",
+      "status": 200
+    },
+    {
+      "at": "2026-12-13T23:36:49.056Z",
+      "endpoint": "/provision",
+      "status": 200
+    },
+    {
+      "at": "2026-12-13T23:36:49.094Z",
+      "endpoint": "/fund",
+      "status": 200
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": [
+    {
+      "at": "2026-12-13T23:36:49.918Z",
+      "type": "warning",
+      "text": "\"shadow*\" style props are deprecated. Use \"boxShadow\"."
+    },
+    {
+      "at": "2026-12-13T23:36:50.838Z",
+      "type": "warning",
+      "text": "props.pointerEvents is deprecated. Use style.pointerEvents"
+    },
+    {
+      "at": "2026-12-13T23:36:50.840Z",
+      "type": "warning",
+      "text": "Image: style.resizeMode is deprecated. Please use props.resizeMode."
+    },
+    {
+      "at": "2026-12-13T23:36:50.840Z",
+      "type": "warning",
+      "text": "Image: style.tintColor is deprecated. Please use props.tintColor."
+    },
+    {
+      "at": "2026-12-13T23:36:54.560Z",
+      "type": "error",
+      "text": "Warning: validateDOMNesting(...): %s cannot appear as a descendant of <%s>.%s <button> button \n    at button\n    at http://127.0.0.1:8081/node_modules/expo/AppEntry.bundle?platform=web&dev=true&hot=false&transform.engine=hermes&transform.routerRoot=app&unstable_transformProfile=hermes-stable:35973:27\n    at TouchableOpacity (http://127.0.0.1:8081/node_modules/expo/AppEntry.bundle?platform=web&dev="
+    },
+    {
+      "at": "2026-12-13T23:36:58.890Z",
+      "type": "warning",
+      "text": "Animated: `useNativeDriver` is not supported because the native animated module is missing. Falling back to JS-based animation. To resolve this, add `RCTAnimation` module to this app, or remove `useNativeDriver`. Make sure to run `bundle exec pod install` first. Read more about autolinking: https://github.com/react-native-community/cli/blob/master/docs/autolinking.md"
+    },
+    {
+      "at": "2026-12-13T23:37:17.613Z",
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+      "at": "2026-12-13T23:37:20.422Z",
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+      "at": "2026-12-13T23:37:23.711Z",
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)"
+    }
+  ],
+  "sessionLosses": [],
+  "watcherHits": [],
+  "actions": [
+    {
+      "t": 1797205010719,
+      "a": "signIn",
+      "phone": "08055555555",
+      "step": "journey1-signin"
+    },
+    {
+      "t": 1797205010734,
+      "a": "pressText",
+      "text": "Sign in",
+      "step": "journey1-signin"
+    },
+    {
+      "t": 1797205012094,
+      "a": "tabTo",
+      "label": "Transfer",
+      "step": "journey1-transfer"
+    },
+    {
+      "t": 1797205012799,
+      "a": "pressText",
+      "text": "To MonieNaija",
+      "step": "journey1-transfer"
+    },
+    {
+      "t": 1797205013174,
+      "a": "pressTestId",
+      "testId": "select-recipient",
+      "step": "journey1-transfer"
+    },
+    {
+      "t": 1797205013263,
+      "a": "pressText",
+      "text": "Review fees",
+      "step": "journey1-transfer"
+    },
+    {
+      "t": 1797205013443,
+      "a": "pressText",
+      "text": "Confirm transfer",
+      "step": "journey1-transfer"
+    },
+    {
+      "t": 1797205014440,
+      "a": "pressText",
+      "text": "Transaction history",
+      "step": "journey1-history"
+    },
+    {
+      "t": 1797205016689,
+      "a": "tabTo",
+      "label": "Profile",
+      "step": "journey1-beneficiary"
+    },
+    {
+      "t": 1797205017375,
+      "a": "pressTestId",
+      "testId": "profile-menu-beneficiaries",
+      "step": "journey1-beneficiary"
+    },
+    {
+      "t": 1797205017485,
+      "a": "pressTestId",
+      "testId": "add-beneficiary-open",
+      "step": "journey1-beneficiary"
+    },
+    {
+      "t": 1797205017632,
+      "a": "pressText",
+      "text": "Save beneficiary",
+      "step": "journey1-beneficiary"
+    },
+    {
+      "t": 1797205018830,
+      "a": "inAppBack",
+      "label": "Go back",
+      "step": "journey1-support"
+    },
+    {
+      "t": 1797205019171,
+      "a": "pressText",
+      "text": "Support",
+      "step": "journey1-support"
+    },
+    {
+      "t": 1797205019268,
+      "a": "pressText",
+      "text": "Report a problem",
+      "step": "journey1-support"
+    },
+    {
+      "t": 1797205019387,
+      "a": "pressTestId",
+      "testId": "support-submit-button",
+      "step": "journey1-support"
+    },
+    {
+      "t": 1797205020368,
+      "a": "signOut:begin",
+      "step": "journey1-signout"
+    },
+    {
+      "t": 1797205025513,
+      "a": "signOut:back",
+      "attempt": 0,
+      "step": "journey1-signout"
+    },
+    {
+      "t": 1797205025589,
+      "a": "inAppBack",
+      "label": "Go back",
+      "step": "journey1-signout"
+    },
+    {
+      "t": 1797205025899,
+      "a": "signOut:on-profile",
+      "step": "journey1-signout"
+    },
+    {
+      "t": 1797205025909,
+      "a": "pressText",
+      "text": "Log Out of Session",
+      "step": "journey1-signout"
+    },
+    {
+      "t": 1797205026246,
+      "a": "signOut:done",
+      "step": "journey1-signout"
+    },
+    {
+      "t": 1797205026246,
+      "a": "signIn",
+      "phone": "08055555555",
+      "step": "journey1-reopen"
+    },
+    {
+      "t": 1797205026253,
+      "a": "pressText",
+      "text": "Sign in",
+      "step": "journey1-reopen"
+    },
+    {
+      "t": 1797205027329,
+      "a": "tabTo",
+      "label": "History",
+      "step": "journey1-reopen"
+    },
+    {
+      "t": 1797205028674,
+      "a": "tabTo",
+      "label": "Profile",
+      "step": "journey1-reopen"
+    },
+    {
+      "t": 1797205029350,
+      "a": "pressTestId",
+      "testId": "profile-menu-beneficiaries",
+      "step": "journey1-reopen"
+    },
+    {
+      "t": 1797205030376,
+      "a": "inAppBack",
+      "label": "Go back",
+      "step": "journey1-reopen"
+    },
+    {
+      "t": 1797205030708,
+      "a": "pressText",
+      "text": "Support",
+      "step": "journey1-reopen"
+    },
+    {
+      "t": 1797205031648,
+      "a": "signOut:begin",
+      "step": "journey2-signout"
+    },
+    {
+      "t": 1797205036763,
+      "a": "signOut:back",
+      "attempt": 0,
+      "step": "journey2-signout"
+    },
+    {
+      "t": 1797205036815,
+      "a": "inAppBack",
+      "label": "Go back",
+      "step": "journey2-signout"
+    },
+    {
+      "t": 1797205037130,
+      "a": "signOut:on-profile",
+      "step": "journey2-signout"
+    },
+    {
+      "t": 1797205037139,
+      "a": "pressText",
+      "text": "Log Out of Session",
+      "step": "journey2-signout"
+    },
+    {
+      "t": 1797205037458,
+      "a": "signOut:done",
+      "step": "journey2-signout"
+    },
+    {
+      "t": 1797205037458,
+      "a": "signIn",
+      "phone": "08055555555",
+      "step": "journey2-refusal"
+    },
+    {
+      "t": 1797205037464,
+      "a": "pressText",
+      "text": "Sign in",
+      "step": "journey2-refusal"
+    },
+    {
+      "t": 1797205038546,
+      "a": "pressText",
+      "text": "Forgot your login passcode?",
+      "step": "journey2-recovery"
+    },
+    {
+      "t": 1797205038653,
+      "a": "pressText",
+      "text": "Send recovery code",
+      "step": "journey2-recovery"
+    },
+    {
+      "t": 1797205039005,
+      "a": "pressText",
+      "text": "Verify code",
+      "step": "journey2-recovery"
+    },
+    {
+      "t": 1797205039187,
+      "a": "pressText",
+      "text": "Replace credential",
+      "step": "journey2-recovery"
+    },
+    {
+      "t": 1797205040193,
+      "a": "pressText",
+      "text": "Go to sign in",
+      "step": "journey2-old-refused"
+    },
+    {
+      "t": 1797205040274,
+      "a": "signIn",
+      "phone": "08055555555",
+      "step": "journey2-old-refused"
+    },
+    {
+      "t": 1797205041258,
+      "a": "signIn",
+      "phone": "08055555555",
+      "step": "journey2-old-refused"
+    },
+    {
+      "t": 1797205042253,
+      "a": "tabTo",
+      "label": "Transfer",
+      "step": "journey3"
+    },
+    {
+      "t": 1797205042937,
+      "a": "pressText",
+      "text": "To MonieNaija",
+      "step": "journey3"
+    },
+    {
+      "t": 1797205043294,
+      "a": "pressTestId",
+      "testId": "select-recipient",
+      "step": "journey3"
+    },
+    {
+      "t": 1797205043387,
+      "a": "pressText",
+      "text": "Review fees",
+      "step": "journey3"
+    },
+    {
+      "t": 1797205043567,
+      "a": "pressText",
+      "text": "Confirm transfer",
+      "step": "journey3"
+    },
+    {
+      "t": 1797205061955,
+      "a": "inAppBack",
+      "label": "Go back",
+      "step": "journey3"
+    },
+    {
+      "t": 1797205062262,
+      "a": "tabTo",
+      "label": "Home",
+      "step": "journey3"
+    }
+  ],
+  "fetchLog": [
+    {
+      "t": 1797205010999,
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/api/v1/customers/sessions",
+      "status": 200
+    },
+    {
+      "t": 1797205011037,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797205011066,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797205011107,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/kyc",
+      "status": 200
+    },
+    {
+      "t": 1797205012880,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/wallets",
+      "status": 200
+    },
+    {
+      "t": 1797205012896,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/beneficiaries",
+      "status": 200
+    },
+    {
+      "t": 1797205012924,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/transactions?page=1&limit=20",
+      "status": 200
+    },
+    {
+      "t": 1797205013156,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/transfer-recipient?identifier=8066666666&currency=NGN",
+      "status": 200
+    },
+    {
+      "t": 1797205013385,
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/transfer-quotes",
+      "status": 201
+    },
+    {
+      "t": 1797205013608,
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/transfer-quotes/7cb6e67e-72f0-47cc-903e-8c307aba9a07/confirm",
+      "status": 201
+    },
+    {
+      "t": 1797205014548,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/transactions?page=1&limit=15",
+      "status": 200
+    },
+    {
+      "t": 1797205016771,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me",
+      "status": 200
+    },
+    {
+      "t": 1797205016789,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/profile",
+      "status": 200
+    },
+    {
+      "t": 1797205016807,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/limits",
+      "status": 200
+    },
+    {
+      "t": 1797205017473,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/beneficiaries?limit=100",
+      "status": 200
+    },
+    {
+      "t": 1797205017754,
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/beneficiaries",
+      "status": 201
+    },
+    {
+      "t": 1797205019250,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/support/tickets?page=1&limit=50",
+      "status": 200
+    },
+    {
+      "t": 1797205019483,
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/support/tickets",
+      "status": 201
+    },
+    {
+      "t": 1797205019510,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/support/tickets?page=1&limit=50",
+      "status": 200
+    },
+    {
+      "t": 1797205026004,
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/api/v1/customers/sessions/logout",
+      "status": 200
+    },
+    {
+      "t": 1797205026399,
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/api/v1/customers/sessions",
+      "status": 200
+    },
+    {
+      "t": 1797205026428,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797205026460,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797205026475,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/kyc",
+      "status": 200
+    },
+    {
+      "t": 1797205027456,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/transactions?page=1&limit=15",
+      "status": 200
+    },
+    {
+      "t": 1797205028759,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me",
+      "status": 200
+    },
+    {
+      "t": 1797205028777,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/profile",
+      "status": 200
+    },
+    {
+      "t": 1797205028794,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/limits",
+      "status": 200
+    },
+    {
+      "t": 1797205029435,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/beneficiaries?limit=100",
+      "status": 200
+    },
+    {
+      "t": 1797205030805,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/support/tickets?page=1&limit=50",
+      "status": 200
+    },
+    {
+      "t": 1797205037212,
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/api/v1/customers/sessions/logout",
+      "status": 200
+    },
+    {
+      "t": 1797205037612,
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/api/v1/customers/sessions",
+      "status": 401
+    },
+    {
+      "t": 1797205038633,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/credential-recovery/policy",
+      "status": 200
+    },
+    {
+      "t": 1797205038771,
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/api/v1/customers/credential-recovery/challenges",
+      "status": 202
+    },
+    {
+      "t": 1797205039113,
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/api/v1/customers/credential-recovery/challenges/verify",
+      "status": 200
+    },
+    {
+      "t": 1797205039360,
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/api/v1/customers/credential-recovery/complete",
+      "status": 200
+    },
+    {
+      "t": 1797205040421,
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/api/v1/customers/sessions",
+      "status": 401
+    },
+    {
+      "t": 1797205041406,
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/api/v1/customers/sessions",
+      "status": 200
+    },
+    {
+      "t": 1797205041446,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797205041476,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797205041492,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/kyc",
+      "status": 200
+    },
+    {
+      "t": 1797205043010,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/wallets",
+      "status": 200
+    },
+    {
+      "t": 1797205043028,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/beneficiaries",
+      "status": 200
+    },
+    {
+      "t": 1797205043051,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/transactions?page=1&limit=20",
+      "status": 200
+    },
+    {
+      "t": 1797205043282,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/transfer-recipient?identifier=8066666666&currency=NGN",
+      "status": 200
+    },
+    {
+      "t": 1797205043501,
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/transfer-quotes",
+      "status": 201
+    },
+    {
+      "t": 1797205043711,
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/transfer-quotes/05400c80-1454-4828-bac6-c576344c4dc7/confirm",
+      "status": 422
+    },
+    {
+      "t": 1797205062350,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797205062373,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797205062388,
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/customers/me/kyc",
+      "status": 200
+    }
+  ],
+  "notes": [
+    "tabTo fail Home: count=2 [{\"i\":0,\"box\":null,\"over\":null},{\"i\":1,\"box\":null,\"over\":null}]"
+  ],
+  "failures": [],
+  "files": [
+    {
+      "file": "01-startup-welcome.png",
+      "name": "startup-welcome",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "02-home-funded.png",
+      "name": "home-funded",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "03-transfer-receipt.png",
+      "name": "transfer-receipt",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "04-history-transfer.png",
+      "name": "history-transfer",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "05-beneficiary-added.png",
+      "name": "beneficiary-added",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "06-support-created.png",
+      "name": "support-created",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "07-reopen-home-balance.png",
+      "name": "reopen-home-balance",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "08-reopen-history.png",
+      "name": "reopen-history",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "09-reopen-beneficiary.png",
+      "name": "reopen-beneficiary",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "10-reopen-support.png",
+      "name": "reopen-support",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "11-login-refused-generic.png",
+      "name": "login-refused-generic",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "12-recovery-replaced.png",
+      "name": "recovery-replaced",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "13-old-passcode-refused.png",
+      "name": "old-passcode-refused",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "14-new-passcode-works.png",
+      "name": "new-passcode-works",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "15-insufficient-funds-refused.png",
+      "name": "insufficient-funds-refused",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "16-insufficient-funds-balance-unchanged.png",
+      "name": "insufficient-funds-balance-unchanged",
+      "status": "ok",
+      "detail": ""
+    }
+  ]
+}
