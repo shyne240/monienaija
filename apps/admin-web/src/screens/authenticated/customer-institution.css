@@ -1,0 +1,21 @@
+/* C08 — Customer institution relationships table inside the Customer 360 tab. */
+.cm-institution-panel__table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0 4px;
+  font-size: 13px;
+}
+.cm-institution-panel__table th,
+.cm-institution-panel__table td {
+  text-align: left;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--cm-border, #dfe9e1);
+  vertical-align: top;
+}
+.cm-institution-panel__table th {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--cm-muted, #52655f);
+}
+.cm-institution-panel__table code { overflow-wrap: anywhere; }
