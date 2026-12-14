@@ -8,10 +8,12 @@ material or APKs.
 
 The branch diff contains **shared backend and documentation** work, so "all 78 commits" is not an
 Agent-API transport unit. Assessed against the already-pushed upstream tip
-`origin/arena/843c38d0-monienaija` = **`354a0459aac4c64b528fc98950901ad392dbed95`** (this session's
-branch is 65 commits ahead of it), and against the base `c1274bca` (78 commits ahead of base).
+`origin/arena/843c38d0-monienaija` = **`354a0459aac4c64b528fc98950901ad392dbed95`** (the branch stood
+65 commits ahead of it when this inventory was measured at `19c5bdb6`; later documentation-only
+commits sit above that and change no app, source, test or config file), and against the base `c1274bca`
+(78 commits ahead of base).
 
-### Area inventory (65 commits since the pushed tip)
+### Area inventory (measured at `19c5bdb6`, 65 commits since the pushed tip)
 
 | Area | Files changed | Notes |
 |---|---:|---|
