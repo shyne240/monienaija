@@ -221,7 +221,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Crumb/title + the frame's load-bearing rule 'assessment state is not account lifecycle' (a2ba31c)."
+    "notes": "KYC assessment review driven live as COMPLIANCE against the operational queue (4 customers across REJECTED/PENDING/MANUAL_REVIEW) and the KYC review queue; framing + 'assessment state is not account lifecycle' (a2ba31c)."
   },
   "S01": {
     "layout_interaction": "conforms",
@@ -294,5 +294,29 @@
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
     "notes": "General Trial Balance read live: REPORTED BALANCED, NGN/CUSTOMER_FUNDS debits = credits = NGN 5,325,050 exact minor units, per-account trial balance with closing balances. Amounts shown in exact server minor units with the unit explicit (no float conversion, matching the repo's exact-money convention)."
+  },
+  "K02": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none for the layout/read; the assessment decision POST was not driven (real backend write forbidden in this sandbox)",
+    "notes": "Review customer opens the full 12-section decision workspace: KYC assessment, Tier 3 address evidence & upgrade (honest blocked state with no approved validity period), consent & identity verification, dossier & tier progression, verification attempts, permission-bounded evidence, active policy & provider routing context, and 'Submit KYC assessment decision'."
+  },
+  "K04": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Compliance case lookup driven live: non-FRAUD queue with 3 real cases (cc-ops-kyc-0002, cc-ops-sanc-0003, cc-ops-aml-0001), counts (Total 3 / Escalated 1 / Open 1 / Under Review 1 / Unassigned 2 / Critical-High 2), status/severity/category/assignment filters, 'Authorized case categories' note and 'Open compliance case'. Frame's single-customer focus is one of two panes; the implementation also exposes a case queue (richer)."
+  },
+  "K05": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none for the layout/read; case-mutation POSTs were not driven (real backend write forbidden in this sandbox)",
+    "notes": "Manage case opens the authorized case record: status & resolution (only allowed transitions listed), investigator assignment, attach structured evidence, investigation comment, attached evidence (1 real PDF), comments, assignment history and immutable case history."
   }
 }
