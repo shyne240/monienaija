@@ -13,6 +13,7 @@ import { CustomerDirectoryScreen } from './CustomerDirectoryScreen';
 import { CustomerClassesScreen } from './CustomerClassesScreen';
 import { LedgerOperationsScreen } from './LedgerOperationsScreen';
 import { TransactionObservabilityScreen } from './TransactionObservabilityScreen';
+import { FinanceMoneyWorkspace } from './FinanceMoneyWorkspace';
 import { ReconciliationObservabilityScreen } from './ReconciliationObservabilityScreen';
 import { PlatformFundsScreen } from './PlatformFundsScreen';
 import { BankingOperationsScreen } from './BankingOperationsScreen';
@@ -810,8 +811,32 @@ export const Layout: React.FC = () => {
       case 'transfers':
         if (!navContext.customerId)
           return (
-            <TransactionHistoryScreen
+            /*
+              F01–F06 / F17 / F19. The unified Transaction History destination now hosts the
+              approved money-movement surfaces as contextual workspace tabs (History list /
+              Transaction trace / Cash-to-Cash). The rail still carries ONE destination — the
+              legacy cashIn / cashOut / cashToCashOps rail entries stay removed and their
+              regression tests stay green — while the trace and Cash-to-Cash screens become
+              genuinely reachable instead of dead code.
+            */
+            <FinanceMoneyWorkspace
+              initialTransactionId={navContext.transactionId}
+              initialTransactionType={navContext.transactionType}
               onOpenJournal={(journalId) => handleNav('ledgerExplorer', { journalId })}
+              onOpenSupport={(context) =>
+                handleNav(
+                  'support',
+                  context.customerId ? { customerId: context.customerId } : undefined,
+                )
+              }
+              onOpenCustomerActivity={
+                isVisible('customers')
+                  ? (customerId) => handleNav('customers', { customerId })
+                  : undefined
+              }
+              onBackToReconciliation={
+                isVisible('reconciliation') ? () => handleNav('reconciliation') : undefined
+              }
             />
           );
         return (

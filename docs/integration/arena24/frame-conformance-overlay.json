@@ -21,7 +21,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Two-column composition (Personal information + Phones & email left; Residential & mailing addresses + Identity-document metadata right) with the framed inset policy notes, the profile card's 'Review profile change' action, and the approved bottom action row (Edit profile / Add contact / Add address / Add identity metadata) duplicating the card-header handlers — the row shows 'Design preview · no request is sent until an action is saved' and every button uses the same guarded handler. Tab wording keeps 'Personal information & contact' (same deliberate deviation already recorded on C02). Driven live at 5185 as SUPER_ADMIN on the disposable stack (GET profile/contacts/addresses/identity), 0 console errors; r4-c03-personal-live.png, comparison montage comparisons/c03-approved-vs-implemented.png. Jest customer-personal-information 31/31. Kept extra: the full 8-field profile list and editable rows (the frame draws a 3-row summary)."
+    "notes": "Two-column composition (Personal information + Phones & email left; Residential & mailing addresses + Identity-document metadata right) with the framed inset policy notes, the profile card's 'Review profile change' action, and the approved bottom action row (Edit profile / Add contact / Add address / Add identity metadata) duplicating the card-header handlers \u2014 the row shows 'Design preview \u00b7 no request is sent until an action is saved' and every button uses the same guarded handler. Tab wording keeps 'Personal information & contact' (same deliberate deviation already recorded on C02). Driven live at 5185 as SUPER_ADMIN on the disposable stack (GET profile/contacts/addresses/identity), 0 console errors; r4-c03-personal-live.png, comparison montage comparisons/c03-approved-vs-implemented.png. Jest customer-personal-information 31/31. Kept extra: the full 8-field profile list and editable rows (the frame draws a 3-row summary)."
   },
   "C05": {
     "layout_interaction": "conforms",
@@ -181,7 +181,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Same commit 3726bf1 as F01."
+    "notes": "Trace screen retains F01/F02 framing ('Transaction investigation', 'No global listing promised') and now composes the recorded-state trace card with trace events and the 'Technical identifiers & request context' collapsible. Now reachable in-app through the Finance money-workspace Transaction trace tab; driven live as FINANCE_AUDITOR, 0 console errors."
   },
   "F07": {
     "layout_interaction": "partial",
@@ -229,15 +229,15 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Support inbox driven live as CUSTOMER_SERVICE against 4 real tickets (sup-ops-0001..0003 + SUP-…): ticket queue with status/priority/category/queue filters, counts (Total 4, Open 2, In Progress 1, Unassigned 2), assignee selection via GET /internal/support/assignable-staff, disclosure 'Queue controls follow the API'. Real tickets came from the local-dev fixture."
+    "notes": "Support inbox driven live as CUSTOMER_SERVICE against 4 real tickets (sup-ops-0001..0003 + SUP-\u2026): ticket queue with status/priority/category/queue filters, counts (Total 4, Open 2, In Progress 1, Unassigned 2), assignee selection via GET /internal/support/assignable-staff, disclosure 'Queue controls follow the API'. Real tickets came from the local-dev fixture."
   },
   "S02": {
     "layout_interaction": "partial",
     "api_wiring": "wired-write",
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
-    "remaining_dependency": "none for the disclosure; the message POST itself was not driven (real backend write forbidden in this sandbox) — verified at the wire level in jest (m2-support-lifecycle.test.tsx 17/17)",
-    "notes": "Both composer modes verified live on a real ticket: unticked → 'Customer-visible reply — The customer will be able to read this…'; ticked → 'Internal note — Visible to operators only — never sent to the customer, and not a reply.' Message history and status actions present."
+    "remaining_dependency": "none for the disclosure; the message POST itself was not driven (real backend write forbidden in this sandbox) \u2014 verified at the wire level in jest (m2-support-lifecycle.test.tsx 17/17)",
+    "notes": "Both composer modes verified live on a real ticket: unticked \u2192 'Customer-visible reply \u2014 The customer will be able to read this\u2026'; ticked \u2192 'Internal note \u2014 Visible to operators only \u2014 never sent to the customer, and not a reply.' Message history and status actions present."
   },
   "N01": {
     "layout_interaction": "conforms",
@@ -253,7 +253,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none (record is the existing Agent drawer, not a separate route)",
-    "notes": "Record summary band added in b1c65c7 (wallet balance, lifecycle, class) from already-loaded reads; live-verified as AGENT_NETWORK_MANAGER against the real Agent directory — NGN 0.00 / ACTIVE / class name. Frame's tab set (Overview/Services & limits/Outlets & terminals/Activity/Funding/Access & support) is not yet adopted: the drawer stacks 12 panels instead."
+    "notes": "Record summary band added in b1c65c7 (wallet balance, lifecycle, class) from already-loaded reads; live-verified as AGENT_NETWORK_MANAGER against the real Agent directory \u2014 NGN 0.00 / ACTIVE / class name. Frame's tab set (Overview/Services & limits/Outlets & terminals/Activity/Funding/Access & support) is not yet adopted: the drawer stacks 12 panels instead."
   },
   "G03": {
     "layout_interaction": "partial",
@@ -269,7 +269,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Posted journal detail reached via Inspect → Journal Audit & Compensations: real journal ID/status/description/accounting unit, double-entry postings with debit/credit, reversal state 'Original posting'. Frame's Posted-journal summary card is rendered inside the audit panel, not as a dedicated route."
+    "notes": "Posted journal detail reached via Inspect \u2192 Journal Audit & Compensations: real journal ID/status/description/accounting unit, double-entry postings with debit/credit, reversal state 'Original posting'. Frame's Posted-journal summary card is rendered inside the audit panel, not as a dedicated route."
   },
   "F09": {
     "layout_interaction": "partial",
@@ -277,7 +277,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none because FINANCE_AUDITOR is read-only; governed reversal is a maker/checker write owned by FINANCE_PREPARER/FINANCE_CONTROLLER",
-    "notes": "The audit panel renders the governed next-action honestly for a read-only principal: 'No reversal action available … this session holds only read-only catalogue roles' and names the maker/checker roles. No write was attempted."
+    "notes": "The audit panel renders the governed next-action honestly for a read-only principal: 'No reversal action available \u2026 this session holds only read-only catalogue roles' and names the maker/checker roles. No write was attempted."
   },
   "F12": {
     "layout_interaction": "partial",
@@ -365,7 +365,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "C07 composition implemented inside the Customer 360 Activity tab (tab context preserved per the brief; the standalone 'Customer activity' route is not created): 'Recorded activity' card with the frame's toolbar (search over returned customer records, All supported types type filter, 'Current page · 1') and table columns REFERENCE / TIME, TYPE, AMOUNT, STATE, Inspect; the blue 'Use the returned record' note states the search/filters cover only the returned page and not a global search; the customer-context deep link 'Open transaction workspace →' is kept in the card header. Driven live at 5185 as SUPER_ADMIN on the disposable stack: created a real PENDING customer funding request via POST /internal/customers/22222222-...-2201/funding-requests (CF-5ab16d53-75fb-461f-9a6d-5dcca0d35ad1, ₦50,000.00), re-opened Customer 360 for Amina Abdullahi, Activity tab rendered the real row (1 table row, 0 console errors); screenshot assets/r4-c07-activity-live.png, montage comparisons/c07-approved-vs-implemented.png. Empty/restricted/unavailable states unchanged. Jest 60/60 incl. new C07 test (filters only returned page, no-match copy, Inspect carries customer id)."
+    "notes": "C07 composition implemented inside the Customer 360 Activity tab (tab context preserved per the brief; the standalone 'Customer activity' route is not created): 'Recorded activity' card with the frame's toolbar (search over returned customer records, All supported types type filter, 'Current page \u00b7 1') and table columns REFERENCE / TIME, TYPE, AMOUNT, STATE, Inspect; the blue 'Use the returned record' note states the search/filters cover only the returned page and not a global search; the customer-context deep link 'Open transaction workspace \u2192' is kept in the card header. Driven live at 5185 as SUPER_ADMIN on the disposable stack: created a real PENDING customer funding request via POST /internal/customers/22222222-...-2201/funding-requests (CF-5ab16d53-75fb-461f-9a6d-5dcca0d35ad1, \u20a650,000.00), re-opened Customer 360 for Amina Abdullahi, Activity tab rendered the real row (1 table row, 0 console errors); screenshot assets/r4-c07-activity-live.png, montage comparisons/c07-approved-vs-implemented.png. Empty/restricted/unavailable states unchanged. Jest 60/60 incl. new C07 test (filters only returned page, no-match copy, Inspect carries customer id)."
   },
   "C17": {
     "layout_interaction": "conforms",
@@ -389,7 +389,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Review layout pairs the Before-and-after table with the framed 'Effect of this action' aside (Profile update only / Selected customer masked reference / Current version — Re-read before save) and is now entered from C03's 'Review profile change' action; Save profile persists through PATCH /customers/:id/profile and the C28 saved confirmation follows. Still partial: the frame is a standalone 'Review customer profile changes' route with a server-persisted Reason field; the implementation keeps the review inside the Personal information & contact tab, and UpdateProfileDto has no reason field so a Reason input would not be sent (not implied). Driven live at 5185 as SUPER_ADMIN on the disposable stack, 0 console errors; comparisons/c04-approved-vs-implemented.png. Jest customer-personal-information 31/31."
+    "notes": "Review layout pairs the Before-and-after table with the framed 'Effect of this action' aside (Profile update only / Selected customer masked reference / Current version \u2014 Re-read before save) and is now entered from C03's 'Review profile change' action; Save profile persists through PATCH /customers/:id/profile and the C28 saved confirmation follows. Still partial: the frame is a standalone 'Review customer profile changes' route with a server-persisted Reason field; the implementation keeps the review inside the Personal information & contact tab, and UpdateProfileDto has no reason field so a Reason input would not be sent (not implied). Driven live at 5185 as SUPER_ADMIN on the disposable stack, 0 console errors; comparisons/c04-approved-vs-implemented.png. Jest customer-personal-information 31/31."
   },
   "C16": {
     "layout_interaction": "conforms",
@@ -397,7 +397,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Driven live on the disposable stack at 0d65546 (super-admin, real browser, 0 console errors): on a real customer's Customer 360 Overview, the Proposed assignment review group showed Current class Standard (STANDARD) / Requested class Premium (PREMIUM) / Pricing effect Use applicable configured rules / Limit effect Not configured · requires review + the 'No default limits or fees' note; selecting a class alone did not write. After supplying a Reason the Assign class button enabled and the real assignment persisted — the card then read 'Currently: Premium (PREMIUM)'."
+    "notes": "Driven live on the disposable stack at 0d65546 (super-admin, real browser, 0 console errors): on a real customer's Customer 360 Overview, the Proposed assignment review group showed Current class Standard (STANDARD) / Requested class Premium (PREMIUM) / Pricing effect Use applicable configured rules / Limit effect Not configured \u00b7 requires review + the 'No default limits or fees' note; selecting a class alone did not write. After supplying a Reason the Assign class button enabled and the real assignment persisted \u2014 the card then read 'Currently: Premium (PREMIUM)'."
   },
   "C15": {
     "layout_interaction": "conforms",
@@ -405,7 +405,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none (Customer 360 tab context is not affected: C15 is the standalone Customer classes screen; C16 remains the per-customer assignment inside Customer 360)",
-    "notes": "C15 composition implemented on the standalone Customer classes screen: search/status/scope toolbar (Search visible customer classes, All statuses, 'Current scope · all visible classes'), then the frame's two-column layout — Class catalogue card on the left with the CLASS | CONFIGURATION table header and one row per class (name + code/status/version lines, configuration status, 'Review assignment' button) and the Dependency checklist card on the right (Products / services → Read from catalogue; Pricing → Resolve applicable rules; Limits → Named active profile; Eligibility → Separate current decision); the 'Configuration is not eligibility' note now sits at the foot of the catalogue card as framed. 'Review assignment' navigates to the Customer directory (where per-customer class assignment C16 lives inside Customer 360); omitted when the directory is not reachable (no dead button). All pre-existing governance controls kept: tier-default service classes (propose/approve/execute), create-class form with the 'Catalogue is not assignment' note, Review and result aside, enable/disable/make-default/deprecate, limits & policy panel. Driven live at 5185 as SUPER_ADMIN on the disposable stack (real GET /internal/customer-classes returning BUILT-IN classes STANDARD/PREMIUM/BUSINESS plus the live-created LIVE_C23): 4 Review assignment buttons, scope chip visible, click → Customer directory h1, 0 console errors. Screenshot assets/r4-c15-classes-live.png; montage comparisons/c15-approved-vs-implemented.png. Jest 8/8 (2 new)."
+    "notes": "C15 composition implemented on the standalone Customer classes screen: search/status/scope toolbar (Search visible customer classes, All statuses, 'Current scope \u00b7 all visible classes'), then the frame's two-column layout \u2014 Class catalogue card on the left with the CLASS | CONFIGURATION table header and one row per class (name + code/status/version lines, configuration status, 'Review assignment' button) and the Dependency checklist card on the right (Products / services \u2192 Read from catalogue; Pricing \u2192 Resolve applicable rules; Limits \u2192 Named active profile; Eligibility \u2192 Separate current decision); the 'Configuration is not eligibility' note now sits at the foot of the catalogue card as framed. 'Review assignment' navigates to the Customer directory (where per-customer class assignment C16 lives inside Customer 360); omitted when the directory is not reachable (no dead button). All pre-existing governance controls kept: tier-default service classes (propose/approve/execute), create-class form with the 'Catalogue is not assignment' note, Review and result aside, enable/disable/make-default/deprecate, limits & policy panel. Driven live at 5185 as SUPER_ADMIN on the disposable stack (real GET /internal/customer-classes returning BUILT-IN classes STANDARD/PREMIUM/BUSINESS plus the live-created LIVE_C23): 4 Review assignment buttons, scope chip visible, click \u2192 Customer directory h1, 0 console errors. Screenshot assets/r4-c15-classes-live.png; montage comparisons/c15-approved-vs-implemented.png. Jest 8/8 (2 new)."
   },
   "C14": {
     "layout_interaction": "conforms",
@@ -421,7 +421,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Driven live on the disposable stack at 949fb42 (super-admin, real browser, 0 console errors): contact editor added an EMAIL contact; the full address was not shown on screen (masked), notice 'Contact correction saved…', persisted and audit CUSTOMER_CONTACT_METHOD/CREATED."
+    "notes": "Driven live on the disposable stack at 949fb42 (super-admin, real browser, 0 console errors): contact editor added an EMAIL contact; the full address was not shown on screen (masked), notice 'Contact correction saved\u2026', persisted and audit CUSTOMER_CONTACT_METHOD/CREATED."
   },
   "C25": {
     "layout_interaction": "conforms",
@@ -437,7 +437,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Driven live on the disposable stack at 949fb42 (super-admin, real browser, 0 console errors): OTP requested via the UI (POST /customers/registration/otp, audit OTP_REQUESTED) and verified against the real verify endpoint (audit OTP_VERIFIED); the contact then showed 'Verified'. The OTP code itself was supplied to the disposable test database only because the console SMS provider deliberately never logs it — the verification endpoint, rate-limit refusal and UI path are real. A repeat request inside the cooldown returned the rate-limit refusal."
+    "notes": "Driven live on the disposable stack at 949fb42 (super-admin, real browser, 0 console errors): OTP requested via the UI (POST /customers/registration/otp, audit OTP_REQUESTED) and verified against the real verify endpoint (audit OTP_VERIFIED); the contact then showed 'Verified'. The OTP code itself was supplied to the disposable test database only because the console SMS provider deliberately never logs it \u2014 the verification endpoint, rate-limit refusal and UI path are real. A repeat request inside the cooldown returned the rate-limit refusal."
   },
   "C10": {
     "layout_interaction": "conforms",
@@ -469,7 +469,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Driven live on the disposable stack at 949fb42 (super-admin, real browser, 0 console errors): identity step saved a NIN; persisted via POST /customers/:id/identity-document (audit CUSTOMER_IDENTITY_DOCUMENT/CREATED) and the document number is masked on screen — raw value not shown."
+    "notes": "Driven live on the disposable stack at 949fb42 (super-admin, real browser, 0 console errors): identity step saved a NIN; persisted via POST /customers/:id/identity-document (audit CUSTOMER_IDENTITY_DOCUMENT/CREATED) and the document number is masked on screen \u2014 raw value not shown."
   },
   "C18": {
     "layout_interaction": "conforms",
@@ -477,7 +477,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "After a confirmed lifecycle write the Customer 360 shows a 'Customer change recorded' panel: masked ref, Account lifecycle A → B, recorded at, actor, Refresh and verify (re-reads GET /internal/customers/:id) and Dismiss. Driven live as OPERATIONS on the disposable stack (Zainab Ibrahim SUSPENDED, 0 console errors); screenshot r4-c18-recorded-change.png. Jest 55/55. Commit 63579a6."
+    "notes": "After a confirmed lifecycle write the Customer 360 shows a 'Customer change recorded' panel: masked ref, Account lifecycle A \u2192 B, recorded at, actor, Refresh and verify (re-reads GET /internal/customers/:id) and Dismiss. Driven live as OPERATIONS on the disposable stack (Zainab Ibrahim SUSPENDED, 0 console errors); screenshot r4-c18-recorded-change.png. Jest 55/55. Commit 63579a6."
   },
   "C19": {
     "layout_interaction": "conforms",
@@ -485,7 +485,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Reopen/verify after a lifecycle change: Refresh and verify re-GETs the customer and confirms the new status ('Reopened record shows SUSPENDED…'), or reports unconfirmed. Driven live as OPERATIONS on the disposable stack; 0 console errors. Commit 63579a6."
+    "notes": "Reopen/verify after a lifecycle change: Refresh and verify re-GETs the customer and confirms the new status ('Reopened record shows SUSPENDED\u2026'), or reports unconfirmed. Driven live as OPERATIONS on the disposable stack; 0 console errors. Commit 63579a6."
   },
   "C20": {
     "layout_interaction": "conforms",
@@ -493,7 +493,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Approved Overview composition: at-a-glance strip (Account / KYC assessment / Next action), then a two-column layout — Profile overview as a label/value list (Display name / Legal name / Customer type / Registered / KYC level / KYC status / Primary contact / Phone verification, collapsible 'Technical identifiers & request context') plus the frame's Recent activity card (REFERENCE / TYPE-AMOUNT / STATE, first three of the same GET /transactions?page=1&limit=5 page the Activity tab uses, 'Open activity →' hands over to the tab), and an aside with the grouped 'Readiness & operating decision' panel (Readiness, Operating decision, yellow 'No automatic Tier 3 upgrade' note, Inspect address evidence) and 'Wallet & service context' (ledger-derived NGN wallet balance, unavailable stays unavailable). Governance cards (Verification summary, Class of service, Configuration recovery, Tier 3 readiness, Activation readiness, Notifications) stay below both columns full-width. Driven live at 5185 as SUPER_ADMIN on the disposable stack, 0 console errors; r4-c20-overview-live.png, comparisons/c20-approved-vs-implemented.png. Jest customer-360-workspace 60/60."
+    "notes": "Approved Overview composition: at-a-glance strip (Account / KYC assessment / Next action), then a two-column layout \u2014 Profile overview as a label/value list (Display name / Legal name / Customer type / Registered / KYC level / KYC status / Primary contact / Phone verification, collapsible 'Technical identifiers & request context') plus the frame's Recent activity card (REFERENCE / TYPE-AMOUNT / STATE, first three of the same GET /transactions?page=1&limit=5 page the Activity tab uses, 'Open activity \u2192' hands over to the tab), and an aside with the grouped 'Readiness & operating decision' panel (Readiness, Operating decision, yellow 'No automatic Tier 3 upgrade' note, Inspect address evidence) and 'Wallet & service context' (ledger-derived NGN wallet balance, unavailable stays unavailable). Governance cards (Verification summary, Class of service, Configuration recovery, Tier 3 readiness, Activation readiness, Notifications) stay below both columns full-width. Driven live at 5185 as SUPER_ADMIN on the disposable stack, 0 console errors; r4-c20-overview-live.png, comparisons/c20-approved-vs-implemented.png. Jest customer-360-workspace 60/60."
   },
   "C21": {
     "layout_interaction": "conforms",
@@ -501,7 +501,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Same Overview composition reopened after a lifecycle suspension: the at-a-glance ACCOUNT card reads 'Suspended' from the saved lifecycle state, the recorded-change panel keeps the ACTIVE → SUSPENDED transition with Refresh and verify, and the Profile overview / Readiness & operating decision cards re-read the same customer. Driven live at 5185 as OPERATIONS on the disposable stack by suspending Amina Abdullahi through the exact-effect dialog, 0 console errors (two expected 404 reads on registration-review/notifications for a suspended record are surfaced as unavailable, not empty); r4-c21-suspended-overview.png, comparisons/c21-approved-vs-implemented.png."
+    "notes": "Same Overview composition reopened after a lifecycle suspension: the at-a-glance ACCOUNT card reads 'Suspended' from the saved lifecycle state, the recorded-change panel keeps the ACTIVE \u2192 SUSPENDED transition with Refresh and verify, and the Profile overview / Readiness & operating decision cards re-read the same customer. Driven live at 5185 as OPERATIONS on the disposable stack by suspending Amina Abdullahi through the exact-effect dialog, 0 console errors (two expected 404 reads on registration-review/notifications for a suspended record are surfaced as unavailable, not empty); r4-c21-suspended-overview.png, comparisons/c21-approved-vs-implemented.png."
   },
   "C22": {
     "layout_interaction": "conforms",
@@ -517,7 +517,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Customer classes screen styled to the approved frame's two-column composition (Class definition form left, Review and result aside right; measured 770px/496px live at 1600 viewport) with real card/input/button treatment and a 'Catalogue is not assignment' note. Driven live at 59ad48b: created class LIVE_C23 through the real POST /internal/customer-classes — it appeared in the catalogue as 'Live C23 Class (LIVE_C23) — ACTIVE, disabled, NOT_CONFIGURED (version 1)', 0 console errors. Class-configuration screen, distinct from per-customer assignment (C16, separately verified)."
+    "notes": "Customer classes screen styled to the approved frame's two-column composition (Class definition form left, Review and result aside right; measured 770px/496px live at 1600 viewport) with real card/input/button treatment and a 'Catalogue is not assignment' note. Driven live at 59ad48b: created class LIVE_C23 through the real POST /internal/customer-classes \u2014 it appeared in the catalogue as 'Live C23 Class (LIVE_C23) \u2014 ACTIVE, disabled, NOT_CONFIGURED (version 1)', 0 console errors. Class-configuration screen, distinct from per-customer assignment (C16, separately verified)."
   },
   "C26": {
     "layout_interaction": "conforms",
@@ -525,7 +525,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Driven live on the disposable stack at 949fb42 (super-admin, real browser, 0 console errors): identity metadata editor added a NIN; notice 'Identity metadata saved… document number remains masked', raw number not present in the page (checked), audit CUSTOMER_IDENTITY_DOCUMENT/CREATED."
+    "notes": "Driven live on the disposable stack at 949fb42 (super-admin, real browser, 0 console errors): identity metadata editor added a NIN; notice 'Identity metadata saved\u2026 document number remains masked', raw number not present in the page (checked), audit CUSTOMER_IDENTITY_DOCUMENT/CREATED."
   },
   "C28": {
     "layout_interaction": "conforms",
@@ -533,7 +533,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Saved-information confirmation now matches the frame's composition: left 'Saved information' card with Customer (name · masked reference), Changed section, Verification status 'Only the result actually returned', the green 'Reopen the saved section' inset stating no KYC/lifecycle/tier/eligibility is inferred, a 'Reopen profile|contacts|addresses|identity metadata' button that scrolls to that section, plus dismiss; right aside card 'Partial and uncertain writes'. Region text (role=section + aria-label 'Customer information saved') unchanged. Driven live at 5185 as SUPER_ADMIN: edited profile → saved → card rendered and Reopen scrolled to the Personal information section (scrollY 327), 0 console errors; r4-c28-saved.png, comparisons/c28-approved-vs-implemented.png. Jest customer-personal-information 31/31."
+    "notes": "Saved-information confirmation now matches the frame's composition: left 'Saved information' card with Customer (name \u00b7 masked reference), Changed section, Verification status 'Only the result actually returned', the green 'Reopen the saved section' inset stating no KYC/lifecycle/tier/eligibility is inferred, a 'Reopen profile|contacts|addresses|identity metadata' button that scrolls to that section, plus dismiss; right aside card 'Partial and uncertain writes'. Region text (role=section + aria-label 'Customer information saved') unchanged. Driven live at 5185 as SUPER_ADMIN: edited profile \u2192 saved \u2192 card rendered and Reopen scrolled to the Personal information section (scrollY 327), 0 console errors; r4-c28-saved.png, comparisons/c28-approved-vs-implemented.png. Jest customer-personal-information 31/31."
   },
   "C29": {
     "layout_interaction": "conforms",
@@ -565,7 +565,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Mobile Customer 360 composition implemented for viewports below 720px (CustomerMobileOverview, rendered only when matchMedia('(max-width: 720px)') matches, with CSS hiding the desktop Overview columns below 720px so the two compositions never both show): Next servicing task card (amber note + Review enrolment → Institutions tab when the next action is enrolment), Profile overview (Customer type / Phone / Readiness), NGN wallet (Ledger balance) and Activity (Latest transfer + state, View all → Activity tab). Every value reuses the reads the workspace already made — no added request, unavailable reads stay unavailable. Measured live at 390×844 on the disposable stack as SUPER_ADMIN: 0px horizontal overflow, tabs scroll, 0 console errors; r4-m01-mobile-overview.png / r4-m01-mobile-full.png, comparisons/m01-approved-vs-implemented.png. The frame's shell chrome (its own logo bar) is the same global Layout shell difference accepted on C02; no real-device matrix was run."
+    "notes": "Mobile Customer 360 composition implemented for viewports below 720px (CustomerMobileOverview, rendered only when matchMedia('(max-width: 720px)') matches, with CSS hiding the desktop Overview columns below 720px so the two compositions never both show): Next servicing task card (amber note + Review enrolment \u2192 Institutions tab when the next action is enrolment), Profile overview (Customer type / Phone / Readiness), NGN wallet (Ledger balance) and Activity (Latest transfer + state, View all \u2192 Activity tab). Every value reuses the reads the workspace already made \u2014 no added request, unavailable reads stay unavailable. Measured live at 390\u00d7844 on the disposable stack as SUPER_ADMIN: 0px horizontal overflow, tabs scroll, 0 console errors; r4-m01-mobile-overview.png / r4-m01-mobile-full.png, comparisons/m01-approved-vs-implemented.png. The frame's shell chrome (its own logo bar) is the same global Layout shell difference accepted on C02; no real-device matrix was run."
   },
   "U03": {
     "layout_interaction": "conforms",
@@ -573,6 +573,62 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Find a record or workspace: header + description, Search card with the full-width 'Name, business reference or permitted exact identifier' input, RESULT/CONTEXT table with masked reference and Open Customer 360 (normal guarded navigation), and the blue 'Search integration required' note. Matched server-side against the existing scoped GET /internal/customers?page=1&limit=5&search= endpoint (never an invented global search); unavailable/empty states are explicit. Driven live at 5185 as CUSTOMER_SERVICE: 'Zainab' → Zainab Ibrahim (cust-ops-kyc-003, Customer · Active · INDIVIDUAL) → opened Customer 360, 0 console errors; comparisons/u03-approved-vs-implemented.png. The only difference from the frame is real server-side matching (the frame shows a static illustrative row). Jest customer-record-search 3/3."
+    "notes": "Find a record or workspace: header + description, Search card with the full-width 'Name, business reference or permitted exact identifier' input, RESULT/CONTEXT table with masked reference and Open Customer 360 (normal guarded navigation), and the blue 'Search integration required' note. Matched server-side against the existing scoped GET /internal/customers?page=1&limit=5&search= endpoint (never an invented global search); unavailable/empty states are explicit. Driven live at 5185 as CUSTOMER_SERVICE: 'Zainab' \u2192 Zainab Ibrahim (cust-ops-kyc-003, Customer \u00b7 Active \u00b7 INDIVIDUAL) \u2192 opened Customer 360, 0 console errors; comparisons/u03-approved-vs-implemented.png. The only difference from the frame is real server-side matching (the frame shows a static illustrative row). Jest customer-record-search 3/3."
+  },
+  "F03": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Deposit trace now composes inside the transactional trace screen: recorded status / Provider outcome ('Not yet confirmed' for PENDING, never inferred from elapsed time) / Linked journal only when returned, machine identifiers behind a collapsible 'Technical identifiers & request context', and the amber 'Do not mark success from elapsed time' next-action callout with Support case. Reached via the new Finance money-workspace tabs (History list / Transaction trace / Cash-to-Cash) under the single Transaction History rail destination. Driven live as FINANCE_AUDITOR against the disposable stack: PENDING deposit DEP-F2-0001 showed 'Not yet confirmed', 0 console errors."
+  },
+  "F04": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Withdrawal trace uses the same recorded-state composition as F03: PROCESSING withdrawal WDR-F2-0001 rendered 'Withdrawal trace' with Provider outcome 'Not yet confirmed' and the amber next-action callout; 'Open customer activity' and 'Support case' buttons wired to navigation. Driven live as FINANCE_AUDITOR, 0 console errors."
+  },
+  "F05": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Cash-to-Cash screen now leads with the frame's three KPI tiles (Expiry worker / Overdue unclaimed / Expired total, each labelled as reported configuration or returned count), a single filter row (Reference, Transfer UUID, Agent UUID + status tabs), a Transfers card with Reference / Agent (+masked beneficiary) / Amount / State / Inspect receipt, and the blue 'Investigation only' note. Reachable via the Cash-to-Cash tab in the Finance money workspace. Driven live as FINANCE_AUDITOR: worker 'Disabled', counts 0, 0; 0 console errors."
+  },
+  "F06": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Cash-to-Cash receipt drawer restyled to the frame: 'CASH-TO-CASH RECEIPT' eyebrow + 'Transfer receipt and ledger references' heading (kept for existing tests), lede, key/value receipt card (Reference, Agent, Amount, State pill, 'Transfer code \u2014 Never shown to workforce', 'Initiation/claim journal', 'Expiry \u2014 As recorded by the service'), amber 'A screen is not proof of cash handover' aside, and footer with 'Back to Cash-to-Cash'. With nothing to inspect live on the empty disposable DB, the drawer composition is covered by the existing jest suite (m2-cash-to-cash 9/9, agent-classes-and-c2c 10/10 incl. focus return)."
+  },
+  "F11": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "jest",
+    "remaining_dependency": "a live maker/checker reversal needs a FINANCE_PREPARER + FINANCE_CONTROLLER pair on a POSTED journal with an approval",
+    "notes": "Reversal recorded card added to Ledger & reversals: 'Saved accounting result' rows Request / Original journal unchanged / Compensating journal Posted / Compensated amount / Decision-executor, the blue 'Accounting compensation only' note, and Inspect original/compensating journal actions. Additive to the existing reversalSuccess sentence. Jest ledger-operations 7/7 including the new F11 test."
+  },
+  "F17": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Posted journal composition added to the postings card: journal reference/description heading, Origin / Journal status / Currency-accounting-unit summary, debit/credit lines with a balanced 'Debit \u20a6X = credit \u20a6X' total row computed in exact BigInt minor units, and 'Original remains immutable' aside. Driven live as FINANCE_AUDITOR on real POSTED journal FUND-6d4af649 (\u20a62,000.00): Origin, POSTED, NGN/CUSTOMER_FUNDS, 0 console errors."
+  },
+  "F19": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Failed transfer investigation now shows the red 'Failed wallet transfer \u00b7 <reference>' banner with a Failed pill, a Recorded result block with failure reason, the blue 'Failure is not a refund instruction' callout, and Back to reconciliation / Open support context actions. Driven live as FINANCE_AUDITOR against seeded FAILED transfer MN-F2-FAIL-1 (INSUFFICIENT_FUNDS), 0 console errors."
   }
 }

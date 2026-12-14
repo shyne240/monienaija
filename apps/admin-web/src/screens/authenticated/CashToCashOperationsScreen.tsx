@@ -377,9 +377,9 @@ const CashToCashWorkspace: React.FC = () => {
   return (
     <div className="mn-operational mn-c2c" style={styles.wrap}>
       <PageHeader
-        eyebrow="Money movement"
+        breadcrumb={['Finance', 'Cash-to-Cash operations']}
         title="Cash-to-Cash Operations"
-        description="Paginated, read-only investigation and receipt references for Agent V1 transfers."
+        description="Inspect transfers and expiry-worker status; never reveal or reconstruct a transfer code."
         actions={
           <div className="mn-c2c__actions">
             <button
@@ -401,30 +401,76 @@ const CashToCashWorkspace: React.FC = () => {
           </div>
         }
       />
-      <div style={styles.notice} role="note">
-        This surface does not reveal transfer codes or internal idempotency/fingerprint data and
-        cannot claim, refund, release, or manually expire a transfer. Cash handover and unresolved
-        KYC/expiry policies remain separate operational decisions.
-      </div>
 
-      {(expiryStatus || expiryBoundaryMsg || expiryError) && (
-        <section style={styles.expiryPanel} aria-label="Cash-to-Cash expiry status">
-          <div style={styles.detailHeader}>
-            <strong style={{ fontSize: 13, color: 'var(--mn-nav-surface-deep, #082f23)' }}>
-              Expiry Worker &amp; Unclaimed Backlog Status (Read-Only)
-            </strong>
-          </div>
-          {expiryBoundaryMsg && (
-            <div style={styles.boundaryNote} role="note" data-testid="c2c-expiry-arena1-boundary">
-              <strong>Cross-Arena Integration Boundary:</strong> {expiryBoundaryMsg}
-            </div>
-          )}
-          {expiryError && (
-            <div style={{ ...styles.error, marginTop: 8, marginBottom: 0 }} role="alert">
-              {expiryError}
-            </div>
-          )}
-          {expiryStatus && (
+      {/*
+        F05 KPI strip. Three tiles lead: the expiry worker's reported configuration and the two
+        backlog counts. Each tile says what kind of fact it is — "Reported configuration" is not a
+        guarantee the worker is running, and "Returned count" is what the read endpoint returned,
+        not a claim about the whole estate. When the status endpoint refuses or is unrecognised the
+        honest state is shown instead of a zero.
+      */}
+      <section className="mn-c2c__kpis" aria-label="Cash-to-Cash expiry status">
+        <div className="mn-c2c__kpi">
+          <span className="mn-c2c__kpi-label">Expiry worker</span>
+          <strong className="mn-c2c__kpi-value">
+            {expiryStatus && expiryStatus.workerEnabled !== undefined
+              ? expiryStatus.workerEnabled
+                ? 'Enabled'
+                : 'Disabled'
+              : expiryLoading
+                ? 'Checking…'
+                : expiryError
+                  ? 'Unconfirmed'
+                  : expiryBoundaryMsg
+                    ? 'Not reported'
+                    : '—'}
+          </strong>
+          <span className="mn-c2c__kpi-sub">
+            {expiryBoundaryMsg
+              ? 'Read model unavailable for this session'
+              : expiryError
+                ? 'Status read failed'
+                : 'Reported configuration'}
+          </span>
+        </div>
+        <div className="mn-c2c__kpi">
+          <span className="mn-c2c__kpi-label">Overdue unclaimed</span>
+          <strong className="mn-c2c__kpi-value">
+            {expiryStatus && expiryStatus.dueUnclaimedCount !== undefined
+              ? expiryStatus.dueUnclaimedCount
+              : '—'}
+          </strong>
+          <span className="mn-c2c__kpi-sub">Returned count</span>
+        </div>
+        <div className="mn-c2c__kpi">
+          <span className="mn-c2c__kpi-label">Expired total</span>
+          <strong className="mn-c2c__kpi-value">
+            {expiryStatus && expiryStatus.expiredTotalCount !== undefined
+              ? expiryStatus.expiredTotalCount
+              : '—'}
+          </strong>
+          <span className="mn-c2c__kpi-sub">Returned count</span>
+        </div>
+      </section>
+
+      {expiryError && (
+        <div className="mn-c2c__kpi-note" role="alert">
+          {expiryError}
+        </div>
+      )}
+      {expiryBoundaryMsg && (
+        <div
+          className="mn-c2c__kpi-note"
+          role="note"
+          data-testid="c2c-expiry-arena1-boundary"
+        >
+          {expiryBoundaryMsg}
+        </div>
+      )}
+
+      {expiryStatus && (
+          <details className="mn-c2c__kpi-details">
+            <summary>More expiry-worker detail</summary>
             <div style={styles.expiryMetrics} data-testid="c2c-expiry-live-status">
               {expiryStatus.workerEnabled !== undefined && (
                 <div style={styles.metricTile}>
@@ -450,12 +496,6 @@ const CashToCashWorkspace: React.FC = () => {
                 <div style={styles.metricTile}>
                   <span style={styles.metricLabel}>Total unclaimed</span>
                   <strong style={styles.metricValue}>{expiryStatus.totalUnclaimedCount}</strong>
-                </div>
-              )}
-              {expiryStatus.expiredTotalCount !== undefined && (
-                <div style={styles.metricTile}>
-                  <span style={styles.metricLabel}>Total expired</span>
-                  <strong style={styles.metricValue}>{expiryStatus.expiredTotalCount}</strong>
                 </div>
               )}
               {expiryStatus.oldestDueExpiresAt !== undefined && (
@@ -485,20 +525,10 @@ const CashToCashWorkspace: React.FC = () => {
                 </div>
               )}
             </div>
-          )}
-        </section>
-      )}
+          </details>
+        )}
 
       <section className="mn-c2c__investigation" aria-label="Transfer investigation">
-        <header className="mn-c2c__section-header">
-          <div>
-            <p>TRANSFER INVESTIGATION</p>
-            <h2>Find a transfer</h2>
-            <span>
-              Search exact references or IDs, then inspect the recorded receipt and journal links.
-            </span>
-          </div>
-        </header>
         <WorkspaceFilterTabs
           label="Draft transfer status"
           value={filters.status}
@@ -511,15 +541,20 @@ const CashToCashWorkspace: React.FC = () => {
           ]}
           onChange={(value) => changeFilter('status', value)}
         />
+        {/*
+          F05 filter row: exact reference, recorded state and agent in one line. The Transfer UUID
+          field stays available for the exact-ID lookup the API supports but is not hoisted into
+          the primary row — a UUID is a diagnostic identifier, not the business question.
+        */}
         <form onSubmit={search} style={styles.filters} aria-label="Cash-to-Cash filters">
           <label style={styles.label}>
-            Agent UUID
+            Reference
             <input
-              aria-label="Agent UUID"
+              aria-label="Reference"
               style={styles.input}
-              value={filters.agentId}
-              onChange={(event) => changeFilter('agentId', event.target.value)}
-              placeholder="Filter by Agent"
+              value={filters.reference}
+              onChange={(event) => changeFilter('reference', event.target.value)}
+              placeholder="Exact business reference"
             />
           </label>
           <label style={styles.label}>
@@ -533,13 +568,13 @@ const CashToCashWorkspace: React.FC = () => {
             />
           </label>
           <label style={styles.label}>
-            Reference
+            Agent UUID
             <input
-              aria-label="Reference"
+              aria-label="Agent UUID"
               style={styles.input}
-              value={filters.reference}
-              onChange={(event) => changeFilter('reference', event.target.value)}
-              placeholder="Exact reference"
+              value={filters.agentId}
+              onChange={(event) => changeFilter('agentId', event.target.value)}
+              placeholder="Filter by Agent"
             />
           </label>
           <button type="submit" style={styles.primaryButton} disabled={loading}>
@@ -563,76 +598,79 @@ const CashToCashWorkspace: React.FC = () => {
             {error}
           </div>
         )}
-        {loading ? (
-          <div style={styles.empty}>Loading transfers…</div>
-        ) : error ? null : !result ? (
-          <div style={styles.empty}>Loading transfers…</div>
-        ) : result.data.length ? (
-          <div
-            style={styles.tableWrap}
-            role="region"
-            aria-label="Cash-to-cash transfers"
-            tabIndex={0}
-          >
-            <table style={styles.table}>
-              <thead>
-                <tr>
-                  <th>Created</th>
-                  <th>Transfer / Agent</th>
-                  <th>Beneficiary</th>
-                  <th>Status</th>
-                  <th>Principal</th>
-                  <th>Redemption</th>
-                  <th>Expires / claimed</th>
-                  <th>Receipt</th>
-                </tr>
-              </thead>
-              <tbody>
-                {result.data.map((item) => (
-                  <tr key={item.id}>
-                    <td>{formatDate(item.createdAt)}</td>
-                    <td>
-                      <code>{item.id}</code>
-                      <br />
-                      <span>{item.agentReference || item.agentId}</span>
-                    </td>
-                    <td>{item.beneficiaryPhoneMasked}</td>
-                    <td>
-                      <span style={statusStyle(item.status)}>{item.status}</span>
-                    </td>
-                    <td>{formatMinor(item.principalMinor, item.currency)}</td>
-                    <td>{item.redemptionMethod ?? '—'}</td>
-                    <td>
-                      {formatDate(item.expiresAt)}
-                      <br />
-                      {formatDate(item.claimedAt)}
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        style={styles.smallButton}
-                        onClick={(event) => {
-                          receiptTrigger.current = event.currentTarget;
-                          if (selected === item) receiptTitle.current?.focus();
-                          else {
-                            receiptFocusPending.current = true;
-                            setSelected(item);
-                          }
-                        }}
-                      >
-                        Inspect receipt
-                      </button>
-                    </td>
+
+        <section className="mn-c2c__transfers" aria-label="Transfers">
+          <h2 className="mn-c2c__transfers-title">Transfers</h2>
+          {loading ? (
+            <div style={styles.empty}>Loading transfers…</div>
+          ) : error ? null : !result ? (
+            <div style={styles.empty}>Loading transfers…</div>
+          ) : result.data.length ? (
+            <div
+              style={styles.tableWrap}
+              role="region"
+              aria-label="Cash-to-cash transfers"
+              tabIndex={0}
+            >
+              <table style={styles.table}>
+                <thead>
+                  <tr>
+                    <th>Reference</th>
+                    <th>Agent</th>
+                    <th>Amount</th>
+                    <th>State</th>
+                    <th>Receipt</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {result.data.map((item) => (
+                    <tr key={item.id}>
+                      <td>
+                        <code>{item.reference || item.id}</code>
+                      </td>
+                      <td>
+                        {item.agentReference || item.agentId}
+                        <span className="mn-c2c__beneficiary">{item.beneficiaryPhoneMasked}</span>
+                      </td>
+                      <td>{formatMinor(item.principalMinor, item.currency)}</td>
+                      <td>
+                        <span style={statusStyle(item.status)}>{item.status}</span>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          style={styles.smallButton}
+                          onClick={(event) => {
+                            receiptTrigger.current = event.currentTarget;
+                            if (selected === item) receiptTitle.current?.focus();
+                            else {
+                              receiptFocusPending.current = true;
+                              setSelected(item);
+                            }
+                          }}
+                        >
+                          Inspect receipt
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div style={styles.empty}>
+              {loading ? 'Loading transfers…' : 'No Cash-to-Cash transfers match these filters.'}
+            </div>
+          )}
+
+          <div className="mn-c2c__investigation-note" role="note">
+            <strong>Investigation only</strong>
+            <p>
+              This surface cannot claim, refund, release or manually expire cash. It never reveals
+              or reconstructs a transfer code.
+            </p>
           </div>
-        ) : (
-          <div style={styles.empty}>
-            {loading ? 'Loading transfers…' : 'No Cash-to-Cash transfers match these filters.'}
-          </div>
-        )}
+        </section>
 
         {!loading && !error && result && (
           <footer style={styles.pager}>
@@ -670,9 +708,16 @@ const CashToCashWorkspace: React.FC = () => {
         >
           <div className="mn-c2c__receipt" style={styles.detail}>
             <div className="mn-c2c__receipt-header" style={styles.detailHeader}>
-              <h3 ref={receiptTitle} tabIndex={-1} style={styles.detailTitle}>
-                Transfer receipt and ledger references
-              </h3>
+              <div>
+                <p className="mn-c2c__receipt-eyebrow">CASH-TO-CASH RECEIPT</p>
+                <h3 ref={receiptTitle} tabIndex={-1} style={styles.detailTitle}>
+                  Transfer receipt and ledger references
+                </h3>
+                <p className="mn-c2c__receipt-lede">
+                  Show recorded status, cash-handling responsibility and any posted-journal
+                  references.
+                </p>
+              </div>
               <button
                 type="button"
                 style={styles.button}
@@ -684,67 +729,64 @@ const CashToCashWorkspace: React.FC = () => {
                 Close
               </button>
             </div>
-            <dl style={styles.details}>
-              <div>
-                <dt>Transfer ID</dt>
-                <dd>
-                  <code>{selected.id}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>State</dt>
-                <dd>{selected.status}</dd>
-              </div>
-              <div>
-                <dt>Agent</dt>
-                <dd>
-                  {selected.agentReference || selected.agentId} · <code>{selected.agentId}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>Beneficiary</dt>
-                <dd>{selected.beneficiaryPhoneMasked} (masked)</dd>
-              </div>
-              <div>
-                <dt>Principal / fee / VAT / total</dt>
-                <dd>
-                  {formatMinor(selected.principalMinor, selected.currency)} /{' '}
-                  {formatMinor(selected.feeMinor, selected.currency)} /{' '}
-                  {formatMinor(selected.vatMinor, selected.currency)} /{' '}
-                  {formatMinor(selected.totalMinor, selected.currency)}
-                </dd>
-              </div>
-              <div>
-                <dt>Redemption method</dt>
-                <dd>{selected.redemptionMethod ?? 'Not recorded / legacy'}</dd>
-              </div>
-              <div>
-                <dt>Initiation journal</dt>
-                <dd>
-                  <code>{selected.journalId}</code>
-                  {canViewLedger && (
-                    <>
-                      {' '}
-                      <button
-                        type="button"
-                        style={styles.smallButton}
-                        disabled={journalLoading}
-                        onClick={() =>
-                          void inspectJournal(selected.journalId, 'Initiation journal')
-                        }
-                      >
-                        Inspect initiation journal
-                      </button>
-                    </>
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>Claim journal</dt>
-                <dd>
-                  {selected.claimJournalId ? (
-                    <>
-                      <code>{selected.claimJournalId}</code>
+            <div className="mn-c2c__receipt-body">
+              <section className="mn-c2c__receipt-card" aria-label="Receipt summary">
+                <dl className="mn-c2c__receipt-rows">
+                  <div>
+                    <dt>Transfer reference</dt>
+                    <dd>
+                      <code>{selected.reference || selected.id}</code>
+                      {selected.reference && selected.reference !== selected.id && (
+                        <span className="mn-c2c__receipt-tech">
+                          {' '}
+                          · <code>{selected.id}</code>
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Agent</dt>
+                    <dd>
+                      {selected.agentReference || selected.agentId} · <code>{selected.agentId}</code>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Amount</dt>
+                    <dd>{formatMinor(selected.totalMinor, selected.currency)}</dd>
+                  </div>
+                  <div>
+                    <dt>State</dt>
+                    <dd>
+                      <span style={statusStyle(selected.status)}>{selected.status}</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Beneficiary</dt>
+                    <dd>{selected.beneficiaryPhoneMasked} (masked)</dd>
+                  </div>
+                  <div>
+                    <dt>Principal / fee / VAT / total</dt>
+                    <dd>
+                      {formatMinor(selected.principalMinor, selected.currency)} /{' '}
+                      {formatMinor(selected.feeMinor, selected.currency)} /{' '}
+                      {formatMinor(selected.vatMinor, selected.currency)} /{' '}
+                      {formatMinor(selected.totalMinor, selected.currency)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Redemption method</dt>
+                    <dd>{selected.redemptionMethod ?? 'Not recorded / legacy'}</dd>
+                  </div>
+                  <div>
+                    <dt>Transfer code</dt>
+                    <dd>
+                      <span className="mn-c2c__never">Never shown to workforce</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Initiation journal</dt>
+                    <dd>
+                      <code>{selected.journalId}</code>
                       {canViewLedger && (
                         <>
                           {' '}
@@ -753,43 +795,82 @@ const CashToCashWorkspace: React.FC = () => {
                             style={styles.smallButton}
                             disabled={journalLoading}
                             onClick={() =>
-                              void inspectJournal(selected.claimJournalId!, 'Claim journal')
+                              void inspectJournal(selected.journalId, 'Initiation journal')
                             }
                           >
-                            Inspect claim journal
+                            Inspect initiation journal
                           </button>
                         </>
                       )}
-                    </>
-                  ) : (
-                    '—'
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>Claimant customer</dt>
-                <dd>
-                  {selected.claimantCustomerId ? <code>{selected.claimantCustomerId}</code> : '—'}
-                </dd>
-              </div>
-              <div>
-                <dt>Reference / claim reference</dt>
-                <dd>
-                  {selected.reference || '—'} / {selected.claimReference || '—'}
-                </dd>
-              </div>
-              <div>
-                <dt>Created / claimed / expired</dt>
-                <dd>
-                  {formatDate(selected.createdAt)} / {formatDate(selected.claimedAt)} /{' '}
-                  {formatDate(selected.expiredAt)}
-                </dd>
-              </div>
-              <div>
-                <dt>Expiry deadline</dt>
-                <dd>{formatDate(selected.expiresAt)}</dd>
-              </div>
-            </dl>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Claim journal</dt>
+                    <dd>
+                      {selected.claimJournalId ? (
+                        <>
+                          <code>{selected.claimJournalId}</code>
+                          {canViewLedger && (
+                            <>
+                              {' '}
+                              <button
+                                type="button"
+                                style={styles.smallButton}
+                                disabled={journalLoading}
+                                onClick={() =>
+                                  void inspectJournal(selected.claimJournalId!, 'Claim journal')
+                                }
+                              >
+                                Inspect claim journal
+                              </button>
+                            </>
+                          )}
+                        </>
+                      ) : (
+                        <span className="mn-c2c__never">Only the actual linked record</span>
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Claimant customer</dt>
+                    <dd>
+                      {selected.claimantCustomerId ? (
+                        <code>{selected.claimantCustomerId}</code>
+                      ) : (
+                        '—'
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Reference / claim reference</dt>
+                    <dd>
+                      {selected.reference || '—'} / {selected.claimReference || '—'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Created / claimed / expired</dt>
+                    <dd>
+                      {formatDate(selected.createdAt)} / {formatDate(selected.claimedAt)} /{' '}
+                      {formatDate(selected.expiredAt)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Expiry</dt>
+                    <dd>
+                      {formatDate(selected.expiresAt)}
+                      <span className="mn-c2c__never"> · As recorded by the service</span>
+                    </dd>
+                  </div>
+                </dl>
+              </section>
+              <aside className="mn-c2c__receipt-aside" aria-label="Cash handover">
+                <strong>A screen is not proof of cash handover</strong>
+                <p>
+                  A recorded state is not proof that cash moved. No claim or refund button is
+                  invented here — follow the supported Agent journey and record actual outcomes.
+                </p>
+              </aside>
+            </div>
             {canViewLedger && (journalLoading || journalError || inspectedJournal) && (
               <div
                 style={{
@@ -902,6 +983,21 @@ const CashToCashWorkspace: React.FC = () => {
                   })()}
               </div>
             )}
+            <div className="mn-c2c__receipt-footer">
+              <span className="mn-c2c__receipt-footer-note">
+                Read-only receipt · no request is sent from this panel
+              </span>
+              <button
+                type="button"
+                style={styles.button}
+                onClick={() => {
+                  restoreReceiptFocus.current = true;
+                  setSelected(null);
+                }}
+              >
+                Back to Cash-to-Cash
+              </button>
+            </div>
           </div>
         </WorkspaceDrawer>
       )}

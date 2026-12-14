@@ -357,3 +357,53 @@ describe('Admin Web Portal W3 Ledger Operations & Reversals Tests', () => {
     expect(container.textContent).toMatch(/The maker is refused/);
   });
 });
+
+test('F11 executed reversal keeps both journals inspectable in a recorded card', async () => {
+  const mockJournal = {
+    id: 'journal-uuid-999',
+    status: 'POSTED',
+    currency: 'NGN',
+    accountingUnit: 'LAGOS_BRANCH',
+    description: 'Pilot Wallet Funding',
+    lines: [
+      { id: 'line-1', accountId: 'a', direction: 'DEBIT', amountMinor: '50000' },
+      { id: 'line-2', accountId: 'b', direction: 'CREDIT', amountMinor: '50000' },
+    ],
+  };
+  (ApiClient.get as jest.Mock)
+    .mockResolvedValueOnce(DASHBOARD_FETCH_STUB)
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce(mockJournal)
+    .mockResolvedValueOnce(mockJournal);
+  (ApiClient.post as jest.Mock).mockImplementation((_url: string, body: any) =>
+    Promise.resolve({
+      ...mockJournal,
+      id: 'reversal-uuid',
+      idempotencyKey: body.idempotencyKey,
+      reversalOfJournalId: 'journal-uuid-999',
+      lines: [
+        { id: 'line-3', accountId: 'b', direction: 'DEBIT', amountMinor: '50000' },
+        { id: 'line-4', accountId: 'a', direction: 'CREDIT', amountMinor: '50000' },
+      ],
+    }),
+  );
+  const { getByText, getByPlaceholderText, findByText, findByTestId } = render(<App />);
+  fireEvent.click(getByText('Ledger & reversals'));
+  fireEvent.change(getByPlaceholderText('e.g. ecd61345-...'), {
+    target: { value: 'journal-uuid-999' },
+  });
+  fireEvent.click(getByText('Audit Journal'));
+  expect(await findByText('Execute Approved Reversal')).toBeTruthy();
+  fireEvent.change(getByPlaceholderText('e.g. Correct posting duplicate entry'), {
+    target: { value: 'Verified accounting correction' },
+  });
+  fireEvent.change(
+    getByPlaceholderText('e.g. 3f2c1a00-... (from the approved reversal request)'),
+    { target: { value: 'approval-uuid-1' } },
+  );
+  fireEvent.click(getByText('Execute Approved Reversal'));
+  fireEvent.click(getByText('Confirm reversal execution'));
+  expect(await findByTestId('reversal-recorded')).toBeTruthy();
+  expect(getByText('Accounting compensation only')).toBeTruthy();
+  expect(getByText('Inspect original journal')).toBeTruthy();
+});

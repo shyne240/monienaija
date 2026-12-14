@@ -1,0 +1,33 @@
+/* Finance — money movement workspace host (History / Trace / Cash-to-Cash). */
+.fin-money-workspace {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.fin-money-workspace__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 18px clamp(16px, 3vw, 32px) 0;
+}
+.fin-money-workspace__tab {
+  appearance: none;
+  border: 1px solid var(--mn-border-subtle, #dde7e2);
+  background: #ffffff;
+  color: var(--mn-text-secondary, #52655f);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fin-money-workspace__tab--active,
+.fin-money-workspace__tab[aria-selected='true'] {
+  background: #e7f4ed;
+  border-color: #1e6f52;
+  color: #14543e;
+}
+.fin-money-workspace__tab:focus-visible {
+  outline: 2px solid #1e6f52;
+  outline-offset: 2px;
+}

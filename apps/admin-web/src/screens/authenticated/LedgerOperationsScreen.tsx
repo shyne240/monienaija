@@ -213,6 +213,22 @@ const LedgerWorkspace: React.FC<{
   const [reversalApprovalId, setReversalApprovalId] = useState('');
   const [reversalError, setReversalError] = useState('');
   const [reversalSuccess, setReversalSuccess] = useState('');
+  /*
+   * F11 — Reversal recorded. A structured record of the accounting result so both journals and
+   * the original business instruction stay inspectable after the reversal completes. The
+   * unstructured reversalSuccess sentence stays authoritative for screen readers and existing
+   * regression tests; this card is additive context derived strictly from the API receipts.
+   */
+  const [reversalRecord, setReversalRecord] = useState<{
+    kind: 'executed' | 'requested';
+    originalJournalId: string;
+    originalReference: string | null;
+    compensatingJournalId?: string;
+    approvalId?: string;
+    reason?: string;
+    amountMinor?: string;
+    currency?: string;
+  } | null>(null);
   const [reversalLoading, setReversalLoading] = useState(false);
   const reversalLock = useRef(false);
   const [reversalReviews, setReversalReviews] = useState<
@@ -358,6 +374,7 @@ const LedgerWorkspace: React.FC<{
     setJournalDetailError('');
     setJournalLoading(true);
     setReversalSuccess('');
+    setReversalRecord(null);
     setReversalError('');
 
     try {
@@ -579,6 +596,19 @@ const LedgerWorkspace: React.FC<{
         setReviewedJournalReads((current) => ({ ...current, [journalId]: false }));
         setReversalReviews((current) => ({ ...current, [journalId]: 'executed' }));
         setReversalSuccess('Governed journal reversal executed from the approved request.');
+        setReversalRecord({
+          kind: 'executed',
+          originalJournalId: journalId,
+          originalReference: journal.reference ?? null,
+          compensatingJournalId: receipt.id,
+          approvalId: reversalApprovalId.trim(),
+          reason: reversalReason.trim(),
+          amountMinor: receipt.lines
+            .filter((line) => line.direction === 'DEBIT')
+            .reduce((acc, line) => acc + BigInt(line.amountMinor), 0n)
+            .toString(),
+          currency: receipt.currency,
+        });
         setReversalReason('');
         setReversalApprovalId('');
 
@@ -634,6 +664,13 @@ const LedgerWorkspace: React.FC<{
         setReversalSuccess(
           `Reversal maker request created (request ID ${request.approvalId}). Awaiting independent FINANCE_CONTROLLER approval.`,
         );
+        setReversalRecord({
+          kind: 'requested',
+          originalJournalId: journalId,
+          originalReference: journal.reference ?? null,
+          approvalId: request.approvalId,
+          reason: reversalReason.trim(),
+        });
         setReversalReason('');
         void refreshContext(journalId);
       } else {
@@ -673,6 +710,44 @@ const LedgerWorkspace: React.FC<{
       .toLocaleLowerCase()
       .includes(accountQuery.trim().toLocaleLowerCase()),
   );
+
+  /*
+   * F08 / F17 — Posted journal composition. The frame separates the journal's origin, status and
+   * accounting unit from the debit/credit postings, and states the balance as a single equation.
+   * Totals are computed from the exact server minor units in BigInt — never from a float.
+   */
+  const postingLines = journal
+    ? journalDetail
+      ? journalDetail.lines.map((l) => ({
+          key: l.id,
+          label: `${l.accountCode} ${l.accountName}`,
+          sub: `${l.accountType} · ${l.institutionalScope}${l.institutionId ? ` · ${l.institutionId}` : ''}`,
+          direction: l.direction,
+          amountMinor: l.amountMinor,
+          currency: l.currency,
+        }))
+      : (journal.lines || []).map((l) => ({
+          key: l.id,
+          label: l.accountId,
+          sub: '',
+          direction: l.direction,
+          amountMinor: l.amountMinor,
+          currency: journal.currency,
+        }))
+    : [];
+  const postingCurrency = journal?.currency ?? 'NGN';
+  const debitTotal = postingLines
+    .filter((l) => l.direction === 'DEBIT')
+    .reduce((acc, l) => acc + BigInt(l.amountMinor), 0n);
+  const creditTotal = postingLines
+    .filter((l) => l.direction === 'CREDIT')
+    .reduce((acc, l) => acc + BigInt(l.amountMinor), 0n);
+  const postingBalanced = postingLines.length > 0 && debitTotal === creditTotal;
+  const journalHeadingOrigin =
+    journalDetail?.source?.reference ||
+    (journalDetail?.source?.type ? journalDetail.source.type.replace(/_/g, ' ') : null) ||
+    journal?.reference ||
+    null;
 
   return (
     <div className="mn-operational mn-ledger" style={styles.container}>
@@ -1075,9 +1150,159 @@ const LedgerWorkspace: React.FC<{
             </div>
           )}
 
+          {/*
+            F11 — Reversal recorded. Keeps both journals and the original business instruction
+            available after reload; the accounting compensation is never reported as external
+            refund delivery.
+          */}
+          {reversalRecord && (
+            <section
+              className="mn-ledger__recorded"
+              aria-label="Reversal recorded"
+              data-testid="reversal-recorded"
+            >
+              <p className="mn-ledger__recorded-eyebrow">REVERSAL RECORDED</p>
+              <h3 className="mn-ledger__recorded-title">Reversal recorded</h3>
+              <p className="mn-ledger__recorded-lede">
+                Keep both journals and the original business instruction available after reload.
+              </p>
+              <div className="mn-ledger__recorded-card">
+                <p className="mn-ledger__recorded-head">Saved accounting result</p>
+                <dl className="mn-ledger__recorded-rows">
+                  <div>
+                    <dt>Request</dt>
+                    <dd>
+                      <code>{reversalRecord.approvalId || 'Not applicable'}</code>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Original journal</dt>
+                    <dd>
+                      <code>{reversalRecord.originalReference || reversalRecord.originalJournalId}</code>{' '}
+                      <span className="mn-ledger__recorded-note">unchanged</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Compensating journal</dt>
+                    <dd>
+                      {reversalRecord.kind === 'executed' &&
+                      reversalRecord.compensatingJournalId ? (
+                        <>
+                          <code>{reversalRecord.compensatingJournalId}</code>{' '}
+                          <span className="mn-ledger__recorded-pill">Posted</span>
+                        </>
+                      ) : (
+                        <span className="mn-ledger__recorded-note">
+                          Only on authorized execution
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Compensated amount</dt>
+                    <dd>
+                      {reversalRecord.kind === 'executed' &&
+                      reversalRecord.amountMinor &&
+                      reversalRecord.currency
+                        ? formatFinancialAmount(
+                            reversalRecord.amountMinor,
+                            reversalRecord.currency,
+                          )
+                        : 'Recorded on execution'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Decision-executor</dt>
+                    <dd>
+                      {reversalRecord.kind === 'executed'
+                        ? 'Independent approved context'
+                        : 'Awaiting independent FINANCE_CONTROLLER approval'}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+              <div className="mn-ledger__recorded-aside" role="note">
+                <strong>Accounting compensation only</strong>
+                <p>
+                  Do not report this as external refund delivery unless the corresponding
+                  provider/cash workflow proves it. Verification: reopen both journals and linked
+                  audit records.
+                </p>
+              </div>
+              <div className="mn-ledger__recorded-actions">
+                <button
+                  type="button"
+                  className="mn-ledger__detail-button"
+                  onClick={() => {
+                    if (reversalRecord.compensatingJournalId) {
+                      setSearchJournalId(reversalRecord.compensatingJournalId);
+                      setJournal(null);
+                      setReversalSuccess('');
+                      setReversalRecord(null);
+                      setReversalError('');
+                    }
+                  }}
+                  disabled={!reversalRecord.compensatingJournalId}
+                >
+                  Inspect compensating journal
+                </button>
+                <button
+                  type="button"
+                  className="mn-ledger__detail-button"
+                  onClick={() => {
+                    setSearchJournalId(reversalRecord.originalJournalId);
+                    setJournal(null);
+                    setReversalSuccess('');
+                    setReversalRecord(null);
+                    setReversalError('');
+                  }}
+                >
+                  Inspect original journal
+                </button>
+              </div>
+            </section>
+          )}
+
           {journal && (
             <div style={styles.journalCard}>
               <h4 style={styles.journalTitle}>Journal Entry Details</h4>
+              {/*
+                F08 / F17 — Posted journal heading. The journal reference and origin lead; the
+                debit = credit equation is stated in the postings footer below. The meta grid that
+                follows keeps every machine identifier the operator may need.
+              */}
+              <section className="mn-ledger__posted" aria-label="Posted journal">
+                <h3 className="mn-ledger__posted-title">
+                  {journal.reference || journal.id}
+                  {journal.description ? ` · ${journal.description}` : ''}
+                </h3>
+                <dl className="mn-ledger__posted-rows">
+                  <div>
+                    <dt>Origin</dt>
+                    <dd>{journalHeadingOrigin || 'Not recorded'}</dd>
+                  </div>
+                  <div>
+                    <dt>Journal status</dt>
+                    <dd>
+                      <span
+                        style={
+                          journal.status === 'POSTED'
+                            ? styles.postedStatus
+                            : styles.reversedStatus
+                        }
+                      >
+                        {journal.status}
+                      </span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Currency / accounting unit</dt>
+                    <dd>
+                      {journal.currency} / {journal.accountingUnit}
+                    </dd>
+                  </div>
+                </dl>
+              </section>
               <div style={styles.journalMetaGrid}>
                 <p style={styles.metaItem}>
                   <strong>ID:</strong> {journal.id}
@@ -1119,6 +1344,15 @@ const LedgerWorkspace: React.FC<{
                       : journalDetail
                         ? 'Original posting'
                         : 'Unavailable'}
+                </p>
+              </div>
+
+              <div className="mn-ledger__posted-aside" role="note">
+                <strong>Original remains immutable</strong>
+                <p>
+                  A reversal creates compensating accounting; it does not edit the original posted
+                  lines. A successful compensating journal does not prove external cash was
+                  returned.
                 </p>
               </div>
 
@@ -1270,44 +1504,51 @@ const LedgerWorkspace: React.FC<{
                     </tr>
                   </thead>
                   <tbody>
-                    {journalDetail
-                      ? journalDetail.lines.map((l) => (
-                          <tr key={l.id} style={styles.tableRow}>
-                            <td style={styles.td}>
-                              <code>{l.accountCode}</code> {l.accountName}
-                              <div style={styles.recordSubId}>
-                                {l.accountType} · {l.institutionalScope}
-                                {l.institutionId ? ` · ${l.institutionId}` : ''}
-                              </div>
-                            </td>
-                            <td style={styles.td}>
-                              {l.direction === 'DEBIT'
-                                ? formatFinancialAmount(l.amountMinor, l.currency)
-                                : '-'}
-                            </td>
-                            <td style={styles.td}>
-                              {l.direction === 'CREDIT'
-                                ? formatFinancialAmount(l.amountMinor, l.currency)
-                                : '-'}
-                            </td>
-                          </tr>
-                        ))
-                      : (journal.lines || []).map((l) => (
-                          <tr key={l.id} style={styles.tableRow}>
-                            <td style={styles.td}>{l.accountId}</td>
-                            <td style={styles.td}>
-                              {l.direction === 'DEBIT'
-                                ? formatFinancialAmount(l.amountMinor, journal.currency)
-                                : '-'}
-                            </td>
-                            <td style={styles.td}>
-                              {l.direction === 'CREDIT'
-                                ? formatFinancialAmount(l.amountMinor, journal.currency)
-                                : '-'}
-                            </td>
-                          </tr>
-                        ))}
+                    {postingLines.map((l) => (
+                      <tr key={l.key} style={styles.tableRow}>
+                        <td style={styles.td}>
+                          {l.label}
+                          {l.sub && <div style={styles.recordSubId}>{l.sub}</div>}
+                        </td>
+                        <td style={styles.td}>
+                          {l.direction === 'DEBIT'
+                            ? formatFinancialAmount(l.amountMinor, l.currency)
+                            : '-'}
+                        </td>
+                        <td style={styles.td}>
+                          {l.direction === 'CREDIT'
+                            ? formatFinancialAmount(l.amountMinor, l.currency)
+                            : '-'}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
+                  {postingLines.length > 0 && (
+                    <tfoot>
+                      <tr className="mn-ledger__posted-total">
+                        <td>
+                          <strong>Total</strong>
+                        </td>
+                        <td colSpan={2}>
+                          {postingBalanced
+                            ? `Debit ${formatFinancialAmount(
+                                debitTotal.toString(),
+                                postingCurrency,
+                              )} = credit ${formatFinancialAmount(
+                                creditTotal.toString(),
+                                postingCurrency,
+                              )}`
+                            : `Debit ${formatFinancialAmount(
+                                debitTotal.toString(),
+                                postingCurrency,
+                              )} · Credit ${formatFinancialAmount(
+                                creditTotal.toString(),
+                                postingCurrency,
+                              )} — not balanced`}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  )}
                 </table>
               </div>
 

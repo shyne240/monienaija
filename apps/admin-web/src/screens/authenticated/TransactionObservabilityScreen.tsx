@@ -24,6 +24,11 @@ interface TransactionDetail {
   createdAt: string;
   completedAt?: string;
   failureReason?: string;
+  failureCode?: string;
+  failureMessage?: string;
+  paymentReference?: string;
+  journalId?: string | null;
+  journalReference?: string | null;
 }
 
 interface FeeResult {
@@ -68,6 +73,12 @@ interface TransactionObservabilityProps {
   onBackToCustomer?: () => void;
   /** Navigate to the ledger journal record that recorded this transaction. */
   onOpenJournal?: (journalId: string) => void;
+  /** F03/F04/F19: hand this record's context to the Support workspace. */
+  onOpenSupport?: (context: { customerId?: string; agentId?: string; reference?: string }) => void;
+  /** F04: open the recorded customer's activity from a withdrawal trace. */
+  onOpenCustomerActivity?: (customerId: string) => void;
+  /** F19: return from a failed-transfer investigation to the reconciliation desk. */
+  onBackToReconciliation?: () => void;
 }
 
 /** Convert naira to kobo exactly, without binary floating-point rounding. */
@@ -85,6 +96,9 @@ export const TransactionObservabilityScreen: React.FC<TransactionObservabilityPr
   initialTransactionId,
   onBackToCustomer,
   onOpenJournal,
+  onOpenSupport,
+  onOpenCustomerActivity,
+  onBackToReconciliation,
 }) => {
   const { principal, sessionId } = useAuthStore();
   const canViewGlobalTransactions = principal?.scopes.includes('transaction.view') ?? false;
@@ -113,6 +127,9 @@ export const TransactionObservabilityScreen: React.FC<TransactionObservabilityPr
       initialTransactionId={initialTransactionId}
       onBackToCustomer={onBackToCustomer}
       onOpenJournal={onOpenJournal}
+      onOpenSupport={onOpenSupport}
+      onOpenCustomerActivity={onOpenCustomerActivity}
+      onBackToReconciliation={onBackToReconciliation}
       canSimulate={canSimulate}
       canViewGlobalTransactions={canViewGlobalTransactions}
       canViewCustomerTransactions={canViewCustomerTransactions}
@@ -131,6 +148,9 @@ const TransactionWorkspace: React.FC<
   initialTransactionId,
   onBackToCustomer,
   onOpenJournal,
+  onOpenSupport,
+  onOpenCustomerActivity,
+  onBackToReconciliation,
   canViewGlobalTransactions,
   canViewCustomerTransactions,
   canSimulate,
@@ -627,63 +647,148 @@ const TransactionWorkspace: React.FC<
               )}
 
               {txDetail && (
-                <div style={styles.txCard}>
-                  <h4 style={styles.txTitle}>{txType} Detail View</h4>
-                  <div style={styles.txMetaGrid}>
-                    <p style={styles.metaItem}>
-                      <strong>ID:</strong> {txDetail.id}
-                    </p>
-                    <p style={styles.metaItem}>
-                      <strong>Status:</strong>{' '}
-                      <span
-                        style={
-                          txDetail.status === 'SUCCESS' || txDetail.status === 'COMPLETED'
-                            ? styles.successStatus
-                            : styles.pendingStatus
-                        }
-                      >
-                        {txDetail.status}
-                      </span>
-                    </p>
-                    <p style={styles.metaItem}>
-                      <strong>Amount:</strong>{' '}
-                      {formatMinorUnits(txDetail.amountMinor, txDetail.currency)}
-                    </p>
-                    <p style={styles.metaItem}>
-                      <strong>Reference:</strong> {txDetail.reference || 'N/A'}
-                    </p>
+                <div style={styles.txCard} data-testid="transaction-trace-card">
+                  {/*
+                    F02 / F03 / F04 / F19. The recorded-state card leads with what the service
+                    actually knows: recorded status, the provider outcome (which is NOT inferred
+                    from elapsed time), and the linked journal only when one was returned.
+                    Identifiers and request plumbing move into the collapsible technical block so
+                    the operator reads the state before the database record.
+                  */}
+                  {txDetail.status === 'FAILED' && (
+                    <div style={styles.failBanner} role="status" data-testid="trace-failure-banner">
+                      <div>
+                        <strong>
+                          Failed {txType === 'TRANSFER' ? 'wallet transfer' : txType.toLowerCase()}
+                        </strong>
+                        <span style={styles.failBannerRef}>
+                          {' '}
+                          · {txDetail.paymentReference || txDetail.reference || txType}
+                        </span>
+                      </div>
+                      <span style={styles.failedPill}>Failed</span>
+                    </div>
+                  )}
+                  <p style={styles.txEyebrow}>{txType} Detail View</p>
+                  <h4 style={styles.txTitle}>
+                    {txType === 'DEPOSIT'
+                      ? 'Deposit trace'
+                      : txType === 'WITHDRAWAL'
+                        ? 'Withdrawal trace'
+                        : 'Wallet transfer'}
+                    {txDetail.paymentReference || txDetail.reference
+                      ? ` · ${txDetail.paymentReference || txDetail.reference}`
+                      : ''}
+                  </h4>
 
-                    {txDetail.walletId && (
-                      <p style={styles.metaItem}>
-                        <strong>Wallet:</strong> {txDetail.walletId}
-                      </p>
+                  <dl style={styles.traceRows}>
+                    <div style={styles.traceRow}>
+                      <dt style={styles.traceLabel}>Amount</dt>
+                      <dd style={styles.traceValue}>
+                        {formatFinancialAmount(txDetail.amountMinor, txDetail.currency)}
+                      </dd>
+                    </div>
+                    <div style={styles.traceRow}>
+                      <dt style={styles.traceLabel}>Recorded status</dt>
+                      <dd style={styles.traceValue}>
+                        <span
+                          style={
+                            txDetail.status === 'SUCCESS' || txDetail.status === 'COMPLETED'
+                              ? styles.successStatus
+                              : txDetail.status === 'FAILED' || txDetail.status === 'CANCELLED'
+                                ? styles.failedStatus
+                                : styles.pendingStatus
+                          }
+                        >
+                          {txDetail.status}
+                        </span>
+                      </dd>
+                    </div>
+                    {(txType === 'DEPOSIT' || txType === 'WITHDRAWAL') && (
+                      <div style={styles.traceRow}>
+                        <dt style={styles.traceLabel}>Provider outcome</dt>
+                        <dd style={styles.traceValue}>
+                          {txDetail.status === 'PENDING' || txDetail.status === 'PROCESSING'
+                            ? 'Not yet confirmed'
+                            : 'Recorded by the service · not independently confirmed here'}
+                        </dd>
+                      </div>
                     )}
-                    {txDetail.sourceWalletId && (
-                      <p style={styles.metaItem}>
-                        <strong>Source Wallet:</strong> {txDetail.sourceWalletId}
-                      </p>
+                    {txType === 'TRANSFER' && (
+                      <div style={styles.traceRow}>
+                        <dt style={styles.traceLabel}>Created</dt>
+                        <dd style={styles.traceValue}>
+                          {new Date(txDetail.createdAt).toLocaleString()}
+                        </dd>
+                      </div>
                     )}
-                    {txDetail.destinationWalletId && (
-                      <p style={styles.metaItem}>
-                        <strong>Dest Wallet:</strong> {txDetail.destinationWalletId}
-                      </p>
+                    {txDetail.status === 'FAILED' && (
+                      <div style={styles.traceRow}>
+                        <dt style={styles.traceLabel}>Failure reason</dt>
+                        <dd style={{ ...styles.traceValue, color: 'var(--mn-status-danger, #b3261e)' }}>
+                          {txDetail.failureReason ||
+                            txDetail.failureMessage ||
+                            txDetail.failureCode ||
+                            'Not recorded'}
+                        </dd>
+                      </div>
                     )}
-                    {txDetail.failureReason && (
-                      <p style={{ ...styles.metaItem, color: 'var(--mn-status-danger, #b3261e)' }}>
-                        <strong>Failure reason:</strong> {txDetail.failureReason}
-                      </p>
-                    )}
+                    <div style={styles.traceRow}>
+                      <dt style={styles.traceLabel}>Linked journal</dt>
+                      <dd style={styles.traceValue} data-testid="trace-linked-journal">
+                        {journalLinkLoading
+                          ? 'Resolving the ledger journal…'
+                          : journalLink?.journal
+                            ? journalLink.journal.reference || journalLink.journal.id
+                            : journalLink
+                              ? journalLink.outcome === 'NO_JOURNAL_POSTED'
+                                ? 'No journal returned'
+                                : journalLink.outcome === 'LEDGER_ACCESS_DENIED' ||
+                                    journalLink.ledgerAccess === 'DENIED_LEDGER_VIEW'
+                                  ? 'Withheld — ledger.view is not granted'
+                                  : 'Only if returned'
+                              : journalLinkError
+                                ? 'Unavailable'
+                                : 'Only if returned'}
+                      </dd>
+                    </div>
+                  </dl>
 
-                    <p style={styles.metaItem}>
-                      <strong>Created:</strong> {new Date(txDetail.createdAt).toLocaleString()}
-                    </p>
-                    {txDetail.completedAt && (
+                  <details style={styles.techDetails}>
+                    <summary style={styles.techSummary}>Technical identifiers &amp; request context</summary>
+                    <div style={styles.txMetaGrid}>
                       <p style={styles.metaItem}>
-                        <strong>Completed:</strong>{' '}
-                        {new Date(txDetail.completedAt).toLocaleString()}
+                        <strong>ID:</strong> {txDetail.id}
                       </p>
-                    )}
-                  </div>
+                      <p style={styles.metaItem}>
+                        <strong>Reference:</strong> {txDetail.reference || 'N/A'}
+                      </p>
+                      {txDetail.walletId && (
+                        <p style={styles.metaItem}>
+                          <strong>Wallet:</strong> {txDetail.walletId}
+                        </p>
+                      )}
+                      {txDetail.sourceWalletId && (
+                        <p style={styles.metaItem}>
+                          <strong>Source Wallet:</strong> {txDetail.sourceWalletId}
+                        </p>
+                      )}
+                      {txDetail.destinationWalletId && (
+                        <p style={styles.metaItem}>
+                          <strong>Dest Wallet:</strong> {txDetail.destinationWalletId}
+                        </p>
+                      )}
+                      <p style={styles.metaItem}>
+                        <strong>Created:</strong> {new Date(txDetail.createdAt).toLocaleString()}
+                      </p>
+                      {txDetail.completedAt && (
+                        <p style={styles.metaItem}>
+                          <strong>Completed:</strong>{' '}
+                          {new Date(txDetail.completedAt).toLocaleString()}
+                        </p>
+                      )}
+                    </div>
+                  </details>
 
                   <div style={styles.journalLinkBox} data-testid="transaction-journal-link">
                     <p style={styles.journalLinkHead}>Ledger posting</p>
@@ -752,6 +857,44 @@ const TransactionWorkspace: React.FC<
                     )}
                   </div>
 
+                  {/*
+                    F02 trace events / F03+F04 next-action guidance / F19 failure callout.
+                    Each is derived only from the recorded timestamps and journal link — nothing is
+                    inferred from elapsed time.
+                  */}
+                  {txDetail.status !== 'FAILED' && (
+                    <div style={styles.traceEvents} aria-label="Trace events">
+                      <p style={styles.journalLinkHead}>Trace events</p>
+                      <ol style={styles.traceEventList}>
+                        <li style={styles.traceEvent}>
+                          <strong>Request accepted</strong>
+                          <span>{new Date(txDetail.createdAt).toLocaleString()}</span>
+                        </li>
+                        {journalLink?.journal && (
+                          <li style={styles.traceEvent}>
+                            <strong>Posted</strong>
+                            <span>
+                              Journal linked by the service ·{' '}
+                              <code>{journalLink.journal.reference || journalLink.journal.id}</code>
+                            </span>
+                          </li>
+                        )}
+                        {txDetail.completedAt && (
+                          <li style={styles.traceEvent}>
+                            <strong>{txDetail.status === 'COMPLETED' ? 'Completed' : 'Recorded outcome'}</strong>
+                            <span>{new Date(txDetail.completedAt).toLocaleString()}</span>
+                          </li>
+                        )}
+                      </ol>
+                      {!txDetail.completedAt && (
+                        <p style={styles.traceEventNote}>
+                          No completion timestamp is recorded yet. A recorded state is not proof of
+                          settlement.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   {(txType === 'DEPOSIT' || txType === 'WITHDRAWAL') &&
                     txDetail.status === 'PENDING' && (
                       <div role="note" style={styles.readOnlyNotice}>
@@ -759,6 +902,77 @@ const TransactionWorkspace: React.FC<
                         evidence of external settlement.
                       </div>
                     )}
+
+                  {(txType === 'DEPOSIT' || txType === 'WITHDRAWAL') && (
+                    <div style={styles.nextAction} role="note" aria-label="Next action">
+                      <strong>Do not mark success from elapsed time</strong>
+                      <p>
+                        Provider acceptance, settlement and customer receipt are different facts. Use
+                        authorized operational endpoints only when the chosen revision supports them.
+                      </p>
+                      {onOpenSupport && (
+                        <button
+                          type="button"
+                          style={styles.secondaryBtn}
+                          onClick={() =>
+                            onOpenSupport({
+                              customerId: initialCustomerId,
+                              reference: txDetail.paymentReference || txDetail.reference,
+                            })
+                          }
+                        >
+                          Support case
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {txDetail.status === 'FAILED' && (
+                    <div style={styles.failCallout} role="note" aria-label="Failure investigation">
+                      <strong>Failure is not a refund instruction</strong>
+                      <p>
+                        Do not submit a replacement or reverse an unrelated completed transfer.
+                        Investigate the recorded failure against the reconciliation record.
+                      </p>
+                    </div>
+                  )}
+
+                  {(onOpenSupport || onOpenCustomerActivity || (txDetail.status === 'FAILED' && onBackToReconciliation)) && (
+                    <div style={styles.traceActions}>
+                      {txDetail.status === 'FAILED' && onBackToReconciliation && (
+                        <button
+                          type="button"
+                          style={styles.secondaryBtn}
+                          onClick={onBackToReconciliation}
+                        >
+                          Back to reconciliation
+                        </button>
+                      )}
+                      {onOpenCustomerActivity && initialCustomerId && (
+                        <button
+                          type="button"
+                          style={styles.secondaryBtn}
+                          onClick={() => onOpenCustomerActivity(initialCustomerId)}
+                        >
+                          Open customer activity
+                        </button>
+                      )}
+                      {txDetail.status === 'FAILED' && onOpenSupport && (
+                        <button
+                          type="button"
+                          style={styles.secondaryBtn}
+                          onClick={() =>
+                            onOpenSupport({
+                              customerId: initialCustomerId,
+                              reference: txDetail.paymentReference || txDetail.reference,
+                            })
+                          }
+                        >
+                          Open support context
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </section>
@@ -1150,6 +1364,148 @@ const styles = {
     borderWidth: '1px',
     borderStyle: 'solid',
     borderColor: 'var(--mn-status-danger, #b3261e)',
+  },
+  txEyebrow: {
+    margin: '0 0 4px',
+    fontSize: '11px',
+    fontWeight: 800,
+    letterSpacing: '0.08em',
+    textTransform: 'uppercase' as const,
+    color: '#386b53',
+  },
+  traceRows: {
+    margin: '0 0 12px',
+    borderTop: '1px solid #dfe9e1',
+  },
+  traceRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    gap: '16px',
+    padding: '10px 2px',
+    borderBottom: '1px solid #e6eee9',
+  },
+  traceLabel: {
+    fontSize: '12px',
+    color: 'var(--mn-text-secondary, #52655f)',
+  },
+  traceValue: {
+    margin: 0,
+    fontSize: '13px',
+    fontWeight: 600,
+    color: 'var(--mn-text-primary, #132b25)',
+    textAlign: 'right' as const,
+    wordBreak: 'break-word' as const,
+  },
+  techDetails: {
+    margin: '4px 0 12px',
+    borderTop: '1px solid #dfe9e1',
+    borderBottom: '1px solid #dfe9e1',
+    padding: '10px 0',
+  },
+  techSummary: {
+    cursor: 'pointer',
+    fontSize: '12px',
+    fontWeight: 700,
+    color: '#386b53',
+  },
+  failBanner: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '12px',
+    padding: '12px 14px',
+    marginBottom: '12px',
+    borderRadius: '8px',
+    background: '#fdeceb',
+    border: '1px solid #e5a39c',
+    color: '#7a1d15',
+    fontSize: '13px',
+  },
+  failBannerRef: {
+    fontWeight: 600,
+    color: '#7a1d15',
+  },
+  failedPill: {
+    background: '#f6d3cf',
+    color: '#7a1d15',
+    fontWeight: 800,
+    fontSize: '11px',
+    padding: '3px 10px',
+    borderRadius: '999px',
+  },
+  failedStatus: {
+    color: 'var(--mn-status-danger, #b3261e)',
+    fontWeight: 'bold',
+    backgroundColor: '#fbe6e4',
+    padding: '2px 6px',
+    borderRadius: '4px',
+  },
+  failCallout: {
+    marginTop: '14px',
+    padding: '12px 14px',
+    borderRadius: '8px',
+    background: '#eef4fb',
+    border: '1px solid #b9d2ec',
+    color: '#1d3f60',
+    fontSize: '12px',
+    lineHeight: '18px',
+  },
+  traceEvents: {
+    marginTop: '14px',
+    paddingTop: '12px',
+    borderTop: '1px solid #dfe9e1',
+  },
+  traceEventList: {
+    listStyle: 'none',
+    margin: '8px 0 0',
+    padding: '0 0 0 14px',
+    borderLeft: '2px solid #cfe2d6',
+    display: 'grid',
+    gap: '10px',
+  },
+  traceEvent: {
+    display: 'flex',
+    flexDirection: 'column' as const,
+    gap: '2px',
+    fontSize: '12px',
+    color: '#132b25',
+  },
+  traceEventNote: {
+    margin: '10px 0 0 14px',
+    fontSize: '11px',
+    color: 'var(--mn-text-secondary, #52655f)',
+  },
+  nextAction: {
+    marginTop: '14px',
+    padding: '12px 14px',
+    borderRadius: '8px',
+    background: '#fff6e0',
+    border: '1px solid #e6c27a',
+    color: '#6f4600',
+    fontSize: '12px',
+    lineHeight: '18px',
+    display: 'grid',
+    gap: '8px',
+    justifyItems: 'start' as const,
+  },
+  secondaryBtn: {
+    padding: '8px 14px',
+    borderRadius: '7px',
+    border: '1px solid #78978a',
+    background: '#ffffff',
+    color: '#006444',
+    fontWeight: 700,
+    fontSize: '13px',
+    cursor: 'pointer',
+  },
+  traceActions: {
+    display: 'flex',
+    flexWrap: 'wrap' as const,
+    gap: '8px',
+    marginTop: '14px',
+    paddingTop: '12px',
+    borderTop: '1px solid #dfe9e1',
   },
   txCard: {
     backgroundColor: 'var(--mn-surface-canvas, #f5f8f6)',

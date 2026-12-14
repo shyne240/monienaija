@@ -246,3 +246,64 @@ test('customer history detail drawer uses returned fields and restores focus', a
   expect(document.activeElement).toBe(trigger);
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
+
+test('F03/F04 deposit and withdrawal traces lead with recorded status and never infer success', async () => {
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path === '/deposits/dep-1')
+      return Promise.resolve({
+        id: 'dep-1',
+        status: 'PENDING',
+        currency: 'NGN',
+        amountMinor: '500000',
+        createdAt: '2026-01-01T10:00:00Z',
+        paymentReference: 'DEP-REF-1',
+      });
+    return Promise.resolve({ outcome: 'NO_JOURNAL_POSTED', message: 'No journal posted yet.' });
+  });
+  const onOpenSupport = jest.fn();
+  render(
+    <TransactionObservabilityScreen
+      initialType="DEPOSIT"
+      initialTransactionId="dep-1"
+      onOpenSupport={onOpenSupport}
+    />,
+  );
+  expect(await screen.findByText('Deposit trace · DEP-REF-1')).toBeTruthy();
+  expect(screen.getByText('Not yet confirmed')).toBeTruthy();
+  expect(screen.getByText('Do not mark success from elapsed time')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Support case' }));
+  expect(onOpenSupport).toHaveBeenCalledWith(
+    expect.objectContaining({ reference: 'DEP-REF-1' }),
+  );
+  expect(ApiClient.post).not.toHaveBeenCalled();
+});
+
+test('F19 failed transfer investigation shows a failure banner and no refund instruction', async () => {
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path === '/transfers/fail-1')
+      return Promise.resolve({
+        id: 'fail-1',
+        status: 'FAILED',
+        currency: 'NGN',
+        amountMinor: '1000000',
+        createdAt: '2026-01-01T10:00:00Z',
+        completedAt: '2026-01-01T10:01:00Z',
+        paymentReference: 'MN-FAIL-1',
+        failureCode: 'INSUFFICIENT_FUNDS',
+      });
+    return Promise.resolve({ outcome: 'NO_JOURNAL_POSTED', message: 'No journal posted.' });
+  });
+  const onBackToReconciliation = jest.fn();
+  render(
+    <TransactionObservabilityScreen
+      initialType="TRANSFER"
+      initialTransactionId="fail-1"
+      onBackToReconciliation={onBackToReconciliation}
+    />,
+  );
+  expect(await screen.findByTestId('trace-failure-banner')).toBeTruthy();
+  expect(screen.getByText('Failure is not a refund instruction')).toBeTruthy();
+  expect(screen.getByText('INSUFFICIENT_FUNDS')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Back to reconciliation' }));
+  expect(onBackToReconciliation).toHaveBeenCalledTimes(1);
+});
