@@ -1510,9 +1510,13 @@ const CustomerRegistrationWorkspace = forwardRef<
             unsupported country uses a safe length/character fallback. The saved address is marked
             primary.
           </p>
+          <p className="cm-policy-note" role="note" aria-label="Address data only">
+            <strong>Address data only.</strong> This saves the address, not Proof of Address or a
+            physical verification.
+          </p>
           <div className="cm-actions-row">
             <button className="cm-button cm-button-primary" type="submit" disabled={isSaving}>
-              {isSaving ? 'Saving…' : 'Save address & continue'}
+              {isSaving ? 'Saving…' : 'Save draft & continue'}
             </button>
             <button
               className="cm-button cm-button-secondary"

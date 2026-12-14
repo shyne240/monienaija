@@ -495,7 +495,7 @@ describe('CustomerRegistrationWizard', () => {
     });
     fireEvent.change(view.getByLabelText(/^City/), { target: { value: 'Abuja' } });
     fireEvent.change(view.getByLabelText(/State \/ province/), { target: { value: 'FCT' } });
-    fireEvent.click(view.getByRole('button', { name: 'Save address & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     expect(await view.findByText(/request outcome could not be confirmed/i)).toBeTruthy();
     expect(view.queryByLabelText(/Document number/)).toBeNull();
   });
@@ -529,7 +529,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.click(view.getByRole('button', { name: 'Save contact details' }));
     await view.findByText(/Contact details saved/);
     fireEvent.click(view.getByRole('button', { name: 'Continue to address' }));
-    fireEvent.click(view.getByRole('button', { name: 'Save address & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByLabelText(/Document number/);
     fireEvent.change(view.getByLabelText(/Document number/), { target: { value: '00000000001' } });
     fireEvent.click(view.getByRole('button', { name: 'Save this document' }));
@@ -604,7 +604,7 @@ describe('CustomerRegistrationWizard', () => {
     });
     fireEvent.change(view.getByLabelText(/^City/), { target: { value: 'Abuja' } });
     fireEvent.change(view.getByLabelText(/State \/ province/), { target: { value: 'FCT' } });
-    fireEvent.click(view.getByRole('button', { name: 'Save address & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByLabelText(/Document number/);
     fireEvent.change(view.getByLabelText(/Document number/), { target: { value: '00000000001' } });
     fireEvent.click(view.getByRole('button', { name: 'Save this document' }));
@@ -709,7 +709,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/^City/), { target: { value: 'Abuja' } });
     fireEvent.change(view.getByLabelText(/State \/ province/), { target: { value: 'FCT' } });
     await chooseCountry('Country', 'Kenya', 'Kenya (KE)');
-    fireEvent.click(view.getByRole('button', { name: 'Save address & continue' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByRole('heading', { name: 'Identity documents' });
     expect(ApiClient.post).toHaveBeenCalledWith(
       '/customers/synthetic-customer-id/address',
@@ -1005,4 +1005,27 @@ test('C10 draft context aside names the record state and the resume rule', async
   expect(aside.textContent).toMatch(/Record state\s*Not created yet/);
   expect(aside.textContent).toMatch(/Saved through\s*Not created yet/);
   expect(aside.textContent).toMatch(/If a request is uncertain, reopen its existing draft before creating another/);
+});
+
+
+test('C12 address step carries the Address data only note', async () => {
+  const view = render(
+    <CustomerRegistrationWizard
+      onClose={jest.fn()}
+      onCustomerCreated={jest.fn()}
+      onOpenCustomer={jest.fn()}
+    />,
+  );
+  fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
+  fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
+  fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+  await view.findByLabelText(/Primary phone number/);
+  fireEvent.change(view.getByLabelText(/Primary phone number/), {
+    target: { value: '+2348012340001' },
+  });
+  fireEvent.click(view.getByRole('button', { name: 'Save contact details' }));
+  await view.findByText(/Contact details saved/);
+  fireEvent.click(view.getByRole('button', { name: 'Continue to address' }));
+  const note = await view.findByRole('note', { name: 'Address data only' });
+  expect(note.textContent).toMatch(/This saves the address, not Proof of Address or a physical verification/);
 });
