@@ -41,12 +41,15 @@ describe('Group 30 — PostgreSQL acceptance inventory', () => {
     it('finds every isolated suite claimed by the separate CI runner', () => {
       /*
        * These suites do not match the integration config; a separate isolated-suite runner claims them and CI
-       * invokes it through its disposable-PostgreSQL wrapper. The current 16 include the existing isolated KYC /
+       * invokes it through its disposable-PostgreSQL wrapper. The current 17 include the existing isolated KYC /
        * governance suites, two Nigeria mobile-money suites for the preparer/checker workflow and tier defaults,
-       * plus the ARENA 20 credential-compat suite (arena20-credential-compat.isolated-pg.test.ts).
+       * plus the ARENA 20 credential-compat and bank-identity-saving suites
+       * (arena20-credential-compat.isolated-pg.test.ts, arena20-bank-identity-saving.isolated-pg.test.ts).
+       * Both ARENA 20 suites are claimed by the same suffix-matching runner (jest.isolated-kyc.config.js
+       * testRegex matches every *.isolated-pg.test.ts), so the inventory counts them as claimed.
        */
       const isolated = inventory.discovered.filter((suite) => suite.kind === 'ISOLATED_PG');
-      expect(isolated.length).toBe(16);
+      expect(isolated.length).toBe(17);
       for (const suite of isolated) {
         expect(suite.executedBy).toBe('npm run test:pg:isolated-kyc');
       }
@@ -81,7 +84,7 @@ describe('Group 30 — PostgreSQL acceptance inventory', () => {
       const broken = inventoryRepositorySuites(repoRoot, withoutScript, workflowText);
 
       expect(broken.verdict).toBe('ERROR');
-      expect(broken.unclaimed.length).toBe(16);
+      expect(broken.unclaimed.length).toBe(17);
       expect(broken.unclaimed.every((suite) => suite.kind === 'ISOLATED_PG')).toBe(true);
     });
 
@@ -97,7 +100,7 @@ describe('Group 30 — PostgreSQL acceptance inventory', () => {
       const broken = inventoryRepositorySuites(repoRoot, scripts, workflowWithout);
 
       expect(broken.verdict).toBe('ERROR');
-      expect(broken.unclaimed.length).toBe(16);
+      expect(broken.unclaimed.length).toBe(17);
     });
 
     it('reports an unclaimed file dropped into a synthetic test directory', () => {
