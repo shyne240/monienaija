@@ -283,3 +283,22 @@ test('C23 class configuration carries the Catalogue is not assignment note and r
   expect(aside.textContent).toMatch(/Before \/ after\s*Compare the exact version and services/);
   expect(aside.textContent).toMatch(/Reopen saved class; assignments separate/);
 });
+
+test('C15 catalogue renders card rows with Review assignment handing off to the customer directory', async () => {
+  principal(['customer.view', 'customer.manage_classes']);
+  const onOpenCustomerDirectory = jest.fn();
+  render(<CustomerClassesScreen onOpenCustomerDirectory={onOpenCustomerDirectory} />);
+  expect(await screen.findByRole('heading', { name: 'Class catalogue' })).toBeTruthy();
+  const review = screen.getAllByRole('button', { name: 'Review assignment' });
+  expect(review.length).toBeGreaterThan(0);
+  expect(screen.getByText('Current scope · all visible classes')).toBeTruthy();
+  fireEvent.click(review[0]);
+  expect(onOpenCustomerDirectory).toHaveBeenCalled();
+});
+
+test('C15 omits Review assignment when the directory is not reachable', async () => {
+  principal(['customer.view']);
+  render(<CustomerClassesScreen />);
+  await screen.findByRole('heading', { name: 'Class catalogue' });
+  expect(screen.queryByRole('button', { name: 'Review assignment' })).toBeNull();
+});

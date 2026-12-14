@@ -1920,3 +1920,47 @@
 .cm-activity-table .cm-activity-amount { font-weight: 700; white-space: nowrap; }
 .cm-activity-table td:last-child { text-align: right; white-space: nowrap; }
 .cm-activity-table .cm-status { white-space: nowrap; }
+/* C15 — Customer classes: match the approved frame's composition — a search/status/scope
+   toolbar, then a two-column layout with the Class catalogue card on the left (CLASS |
+   CONFIGURATION | Review assignment rows) and the Dependency checklist card on the right, with
+   the "Configuration is not eligibility" note at the foot of the catalogue card. Tier-default
+   governance and the class editor remain below as the real configuration surfaces. */
+.cm-class-toolbar { display: grid; grid-template-columns: 1fr; gap: 10px; margin: 14px 0; align-items: center; }
+@media (min-width: 900px) {
+  .cm-class-toolbar { grid-template-columns: minmax(0, 1fr) 190px 200px; }
+}
+.cm-class-toolbar input[type='search'] { width: 100%; padding: 11px 13px; border: 1px solid #cfe0d6; border-radius: 8px; font: inherit; font-weight: 400; background: #fff; }
+.cm-class-toolbar select { width: 100%; padding: 11px 12px; border: 1px solid #cfe0d6; border-radius: 8px; font: inherit; background: #fff; }
+.cm-class-scope { display: block; padding: 11px 12px; border: 1px solid #cfe0d6; border-radius: 8px; font-size: 12px; color: #33463f; background: #fbfdfc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.cm-class-layout { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; }
+@media (min-width: 1100px) {
+  .cm-class-layout { grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); }
+}
+.cm-class-layout > .cm-card[aria-label='Dependency checklist'] { margin: 0; padding: 18px 20px; background: #fff; border: 1px solid var(--cm-border, #e2e8f0); border-radius: 12px; }
+.cm-class-layout > .cm-card[aria-label='Dependency checklist'] h2 { margin: 2px 0 12px; font-size: 17px; color: #103a2b; }
+.cm-class-layout > .cm-card[aria-label='Dependency checklist'] .cm-detail-grid { grid-template-columns: 1fr; margin: 0; }
+.cm-class-layout > .cm-card[aria-label='Dependency checklist'] .cm-detail-grid > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-top: 1px solid #e4ece7; }
+.cm-class-layout > .cm-card[aria-label='Dependency checklist'] .cm-detail-grid > div:first-child { border-top: none; }
+.cm-class-layout > .cm-card[aria-label='Dependency checklist'] dt { font-size: 12px; font-weight: 600; color: #52655f; }
+.cm-class-layout > .cm-card[aria-label='Dependency checklist'] dd { margin: 0; font-size: 13px; font-weight: 700; color: #132b25; text-align: right; }
+.cm-class-catalogue-section { background: #fff; border: 1px solid var(--cm-border, #e2e8f0); border-radius: 12px; padding: 18px 20px; }
+.cm-class-catalogue-section > h2 { margin: 0 0 10px; font-size: 17px; color: #103a2b; }
+.cm-class-catalogue-head { display: none; }
+@media (min-width: 760px) {
+  .cm-class-catalogue-head { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 170px; gap: 16px; padding: 9px 12px; background: #f4f8f5; border-radius: 7px; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #52655f; }
+}
+.cm-class-catalogue-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 0; }
+.cm-class-catalogue-list > li { background: #fff; border: none; border-top: 1px solid #e4ece7; border-radius: 0; padding: 12px; font-size: 12.5px; line-height: 1.7; color: #2f4340; }
+.cm-class-catalogue-row { display: grid; grid-template-columns: 1fr; gap: 8px; align-items: start; }
+@media (min-width: 760px) {
+  .cm-class-catalogue-row { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 170px; gap: 16px; }
+}
+.cm-class-catalogue-class strong { display: block; font-size: 13px; color: #132b25; }
+.cm-class-catalogue-class .cm-secondary-line,
+.cm-class-catalogue-config .cm-secondary-line { display: block; font-size: 11.5px; color: #52655f; line-height: 1.5; }
+.cm-class-catalogue-config span { display: block; font-size: 12px; color: #33463f; }
+.cm-class-catalogue-label { display: none; }
+.cm-class-catalogue-action { justify-self: start; }
+@media (min-width: 760px) { .cm-class-catalogue-action { justify-self: end; } }
+.cm-class-catalogue-action .cm-button { padding: 8px 14px; border: 1px solid #cfe0d6; border-radius: 8px; background: #f7fbf9; color: #134a35; font-size: 12px; font-weight: 700; cursor: pointer; }
+.cm-class-catalogue-section > .cm-policy-note { margin: 14px 0 0; }

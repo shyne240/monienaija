@@ -75,8 +75,16 @@ interface TierDefaultProposalRecord {
   } | null;
 }
 
+interface CustomerClassesScreenProps {
+  /** C15 — "Review assignment" opens the customer directory, where per-customer class
+   * assignment (C16) lives inside Customer 360. Optional: without it the action is omitted. */
+  onOpenCustomerDirectory?: () => void;
+}
+
 /** Customer class governance catalogue surface wired into shared Admin Web navigation. */
-export const CustomerClassesScreen: React.FC = () => {
+export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
+  onOpenCustomerDirectory,
+}) => {
   const { principal } = useAuthStore();
   const scopes = principal?.scopes ?? [];
   const canView = Boolean(scopes.includes('customer.view'));
@@ -390,7 +398,147 @@ export const CustomerClassesScreen: React.FC = () => {
             <option value="DEPRECATED">Deprecated</option>
           </select>
         </label>
+        <span className="cm-class-scope" aria-label="Class scope">
+          Current scope · all visible classes
+        </span>
       </div>
+      <div className="cm-class-layout">
+      {!loaded ? (
+        <p>Class information unavailable or loading.</p>
+      ) : (
+        <section aria-labelledby="cm-class-catalogue-title" className="cm-class-catalogue-section">
+          <h2 id="cm-class-catalogue-title">Class catalogue</h2>
+          <div className="cm-class-catalogue-head" aria-hidden="true">
+            <span>Class</span>
+            <span>Configuration</span>
+            <span />
+          </div>
+          <ul className="cm-class-catalogue-list">
+          {classes
+            .filter((item) => {
+              const term = classSearch.trim().toLowerCase();
+              const matchesTerm =
+                !term ||
+                item.name.toLowerCase().includes(term) ||
+                item.code.toLowerCase().includes(term);
+              const matchesStatus =
+                classStatusFilter === 'ALL' || item.status === classStatusFilter;
+              return matchesTerm && matchesStatus;
+            })
+            .map((item) => (
+            <li key={item.id}>
+              <div className="cm-class-catalogue-row">
+                <div className="cm-class-catalogue-class">
+                  <strong>{item.name}</strong>
+                  <span className="cm-secondary-line">
+                    {item.name} ({item.code}) · {item.status} · {item.enabled ? 'enabled' : 'disabled'}
+                    {item.isDefault ? ' · default' : ''} · version {item.version}
+                  </span>
+                  {item.description ? (
+                    <span className="cm-secondary-line">{item.description}</span>
+                  ) : null}
+                </div>
+                <div className="cm-class-catalogue-config">
+                  <span>
+                    Configuration:{' '}
+                    <strong>
+                      {item.configurationStatus.replace(/_/g, ' ').toLowerCase()}
+                    </strong>
+                  </span>
+                  <span>
+                    Services &amp; limits: <strong>use Inspect limits &amp; policy below</strong>
+                  </span>
+                </div>
+                <div className="cm-class-catalogue-action">
+                  {onOpenCustomerDirectory && (
+                    <button
+                      type="button"
+                      className="cm-button cm-button-secondary"
+                      onClick={onOpenCustomerDirectory}
+                    >
+                      Review assignment
+                    </button>
+                  )}
+                </div>
+              </div>
+              {canManage && (
+                <span>
+                  {' '}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      update(item, {
+                        enabled: !item.enabled,
+                        configurationStatus: item.enabled ? item.configurationStatus : 'CONFIGURED',
+                      })
+                    }
+                  >
+                    {item.enabled ? 'Disable' : 'Configure and enable'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || item.isDefault}
+                    onClick={() => update(item, { isDefault: true })}
+                  >
+                    Make default
+                  </button>
+                  {item.status !== 'DEPRECATED' && !item.isDefault && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        update(item, {
+                          status: 'DEPRECATED',
+                          enabled: false,
+                          configurationStatus: 'DISABLED',
+                        })
+                      }
+                    >
+                      Deprecate
+                    </button>
+                  )}
+                </span>
+              )}
+              {(canViewLimits || canModifyLimits || canViewFees) && (
+                <span>
+                  {' '}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedCode((current) => (current === item.code ? null : item.code))
+                    }
+                  >
+                    {expandedCode === item.code
+                      ? `Hide limits & policy for ${item.code}`
+                      : `Inspect limits & policy for ${item.code}`}
+                  </button>
+                </span>
+              )}
+              {canManage && (
+                <CustomerClassNameEditor
+                  item={item}
+                  busy={busy}
+                  onSave={(name) => update(item, { name })}
+                />
+              )}
+              {expandedCode === item.code && (
+                <CustomerClassPolicyPanel
+                  classCode={item.code}
+                  canViewLimits={canViewLimits}
+                  canModifyLimits={canModifyLimits}
+                  canViewFees={canViewFees}
+                />
+              )}
+            </li>
+          ))}
+          </ul>
+          <p className="cm-policy-note" role="note">
+            <strong>Configuration is not eligibility.</strong> Class membership does not override
+            KYC, institution scope, account state or service availability.
+          </p>
+        </section>
+      )}
       <section className="cm-card" aria-label="Dependency checklist">
         <p className="cm-eyebrow">DEPENDENCY CHECKLIST</p>
         <h2>Commercial dependencies</h2>
@@ -413,6 +561,7 @@ export const CustomerClassesScreen: React.FC = () => {
           </div>
         </dl>
       </section>
+      </div>
       <section className="cm-card cm-tier-defaults" aria-labelledby="cm-tier-defaults-title" style={{ marginBottom: 16 }}>
         <h2 id="cm-tier-defaults-title">Tier default service classes</h2>
         <p>
@@ -555,109 +704,6 @@ export const CustomerClassesScreen: React.FC = () => {
           </>
         )}
       </section>
-      {!loaded ? (
-        <p>Class information unavailable or loading.</p>
-      ) : (
-        <section aria-labelledby="cm-class-catalogue-title">
-          <h2 id="cm-class-catalogue-title">Class catalogue</h2>
-          <p className="cm-policy-note" role="note">
-            <strong>Configuration is not eligibility.</strong> Class membership does not override
-            KYC, institution scope, account state or service availability.
-          </p>
-          <ul className="cm-class-catalogue-list">
-          {classes
-            .filter((item) => {
-              const term = classSearch.trim().toLowerCase();
-              const matchesTerm =
-                !term ||
-                item.name.toLowerCase().includes(term) ||
-                item.code.toLowerCase().includes(term);
-              const matchesStatus =
-                classStatusFilter === 'ALL' || item.status === classStatusFilter;
-              return matchesTerm && matchesStatus;
-            })
-            .map((item) => (
-            <li key={item.id}>
-              <strong>
-                {item.name} ({item.code})
-              </strong>{' '}
-              — {item.status}, {item.enabled ? 'enabled' : 'disabled'}, {item.configurationStatus}
-              {item.isDefault ? ', default' : ''} (version {item.version})
-              {item.description ? ` — ${item.description}` : ''}
-              {canManage && (
-                <span>
-                  {' '}
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      update(item, {
-                        enabled: !item.enabled,
-                        configurationStatus: item.enabled ? item.configurationStatus : 'CONFIGURED',
-                      })
-                    }
-                  >
-                    {item.enabled ? 'Disable' : 'Configure and enable'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy || item.isDefault}
-                    onClick={() => update(item, { isDefault: true })}
-                  >
-                    Make default
-                  </button>
-                  {item.status !== 'DEPRECATED' && !item.isDefault && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() =>
-                        update(item, {
-                          status: 'DEPRECATED',
-                          enabled: false,
-                          configurationStatus: 'DISABLED',
-                        })
-                      }
-                    >
-                      Deprecate
-                    </button>
-                  )}
-                </span>
-              )}
-              {(canViewLimits || canModifyLimits || canViewFees) && (
-                <span>
-                  {' '}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setExpandedCode((current) => (current === item.code ? null : item.code))
-                    }
-                  >
-                    {expandedCode === item.code
-                      ? `Hide limits & policy for ${item.code}`
-                      : `Inspect limits & policy for ${item.code}`}
-                  </button>
-                </span>
-              )}
-              {canManage && (
-                <CustomerClassNameEditor
-                  item={item}
-                  busy={busy}
-                  onSave={(name) => update(item, { name })}
-                />
-              )}
-              {expandedCode === item.code && (
-                <CustomerClassPolicyPanel
-                  classCode={item.code}
-                  canViewLimits={canViewLimits}
-                  canModifyLimits={canModifyLimits}
-                  canViewFees={canViewFees}
-                />
-              )}
-            </li>
-          ))}
-          </ul>
-        </section>
-      )}
       {canManage && loaded && (
         <div className="cm-class-config-grid">
         <form onSubmit={create} aria-label="Prepare customer-class configuration">

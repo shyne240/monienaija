@@ -752,7 +752,13 @@ export const Layout: React.FC = () => {
           />
         );
       case 'customerClasses':
-        return <CustomerClassesScreen />;
+        return (
+          <CustomerClassesScreen
+            onOpenCustomerDirectory={
+              isVisible('customers') ? () => handleNav('customers') : undefined
+            }
+          />
+        );
       case 'agents':
         return (
           <AgentNetworkScreen
