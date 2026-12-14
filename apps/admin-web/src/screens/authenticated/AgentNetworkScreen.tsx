@@ -4048,7 +4048,26 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
             </div>
           </div>
           <div className="agent-network-drawer__body" style={drawerBody}>
-            <div role="tablist" aria-label="Agent record sections" className="agent-record-tabs" data-testid="agent-record-tabs">
+            <div
+              role="tablist"
+              aria-label="Agent record sections"
+              className="agent-record-tabs"
+              data-testid="agent-record-tabs"
+              onKeyDown={(event) => {
+                const order = ['overview', 'services', 'outlets', 'activity', 'funding', 'access'] as const;
+                const current = order.indexOf(recordTab as (typeof order)[number]);
+                let next = -1;
+                if (event.key === 'ArrowRight') next = (current + 1) % order.length;
+                else if (event.key === 'ArrowLeft') next = (current - 1 + order.length) % order.length;
+                else if (event.key === 'Home') next = 0;
+                else if (event.key === 'End') next = order.length - 1;
+                if (next < 0) return;
+                event.preventDefault();
+                const key = order[next];
+                setRecordTab(key);
+                requestAnimationFrame(() => document.getElementById(`agent-record-tab-${key}`)?.focus());
+              }}
+            >
               <button
                 type="button"
                 role="tab"

@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { AgentNetworkScreen } from '../src/screens/authenticated/AgentNetworkScreen';
 import { useAuthStore } from '../src/store/auth-store';
 import { ApiClient } from '../src/services/api-client';
@@ -132,4 +132,42 @@ test('G03 six-tab Agent workspace: approved tab order, each block in its panel, 
   expect(screen.getByTestId('agent-record-tab-overview').getAttribute('aria-selected')).toBe('false');
   expect(panelFor('services').className).not.toContain('agent-record-tab-panel--inactive');
   expect(panelFor('overview').className).toContain('agent-record-tab-panel--inactive');
+});
+
+test('G03 tabs follow the WAI-ARIA keyboard pattern: Arrow keys, Home and End move selection and focus; the roving tabindex keeps one tab stop', async () => {
+  serve('cls-1', 'ok');
+  principal();
+  render(<AgentNetworkScreen />);
+  await screen.findByText('AG-agent');
+  fireEvent.click(screen.getByRole('button', { name: 'View' }));
+  const tablist = await screen.findByRole('tablist', { name: 'Agent record sections' });
+  const overview = screen.getByTestId('agent-record-tab-overview');
+  expect(overview.getAttribute('tabindex')).toBe('0');
+  expect(screen.getByTestId('agent-record-tab-services').getAttribute('tabindex')).toBe('-1');
+
+  fireEvent.keyDown(tablist, { key: 'ArrowRight' });
+  await waitFor(() =>
+    expect(screen.getByTestId('agent-record-tab-services').getAttribute('aria-selected')).toBe('true'),
+  );
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('agent-record-tab-services')));
+  expect(screen.getByTestId('agent-record-tab-services').getAttribute('tabindex')).toBe('0');
+
+  fireEvent.keyDown(tablist, { key: 'End' });
+  await waitFor(() =>
+    expect(screen.getByTestId('agent-record-tab-access').getAttribute('aria-selected')).toBe('true'),
+  );
+  fireEvent.keyDown(tablist, { key: 'ArrowRight' });
+  await waitFor(() =>
+    expect(screen.getByTestId('agent-record-tab-overview').getAttribute('aria-selected')).toBe('true'),
+  );
+  fireEvent.keyDown(tablist, { key: 'ArrowLeft' });
+  await waitFor(() =>
+    expect(screen.getByTestId('agent-record-tab-access').getAttribute('aria-selected')).toBe('true'),
+  );
+  fireEvent.keyDown(tablist, { key: 'Home' });
+  await waitFor(() =>
+    expect(screen.getByTestId('agent-record-tab-overview').getAttribute('aria-selected')).toBe('true'),
+  );
+  const tabStops = within(tablist).getAllByRole('tab').filter((t) => t.getAttribute('tabindex') === '0');
+  expect(tabStops).toHaveLength(1);
 });

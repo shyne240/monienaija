@@ -322,13 +322,13 @@ export class InstitutionWorkforceScopeService {
       const allowed = new Set(scope.institutionIds);
       const hasMatch = Array.from(recordInstitutionIds).some((id) => allowed.has(id));
       if (!hasMatch) {
-        throw new NotFoundException('Support ticket not found');
+        throw new NotFoundException('Record not found');
       }
       return;
     }
 
     if (recordInstitutionIds.size > 0) {
-      throw new NotFoundException('Support ticket not found');
+      throw new NotFoundException('Record not found');
     }
   }
 
