@@ -24,7 +24,7 @@ Approval state after the chain: `CONSUMED`.
 
 - **Separation of duties:** the checker and executor were one FINANCE_CONTROLLER session. The requester (SUPER_ADMIN) was separate from both. Rerun with `finance-controller-b@` once its password is provided by the owner.
 - **Checker and executor screens:** N05, N06 and N15 are not driven in the browser. They are API-only here.
-- **N03 layout:** the implemented editor is the existing `NotificationTemplateWorkspace` inside the Notification administration tab, not the standalone editor page shown by the frame. The frame's "Submit template proposal" label is "Submit for approval" in the implementation. Recorded as an **implemented deviation—pending owner review**. The frame's Overview / Events / SMS / Email / Approvals / Providers / Deliveries / Send message tab set is also not reproduced one-to-one.
+- **N03 layout:** the implemented editor is the existing `NotificationTemplateWorkspace` inside the Notification administration tab, not the standalone editor page shown by the frame. The frame's "Submit template proposal" label is "Submit SMS Template Version for Approval" in the implementation. The button is enabled only with MFA assurance; the SUPER_ADMIN session had it. Recorded as an **implemented deviation—pending owner review**. The frame's Overview / Events / SMS / Email / Approvals / Providers / Deliveries / Send message tab set is also not reproduced one-to-one.
 - **Reason:** the frame's "Reason" field maps to the change-summary field. The API `changeSummary` is persisted in the proposal record, so it is shown, not invented.
 
 ## Not claimed
