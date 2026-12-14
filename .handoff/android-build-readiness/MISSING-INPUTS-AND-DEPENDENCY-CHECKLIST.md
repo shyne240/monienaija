@@ -40,8 +40,10 @@ compilation.
 | A086 identity preflight | **present** | **absent** — client degrades to `UNABLE_TO_DETERMINE` |
 | Credential format (6-digit / 4-digit PIN) | present | **absent** |
 
-No single backend revision carries **both** push and A086/PIN server work. A086 device checks need
-the baseline; push needs Arena 22's. Both carry A088.
+No single existing backend revision carries **both** push and A086/PIN server work. A086 device checks
+need the baseline; push needs Arena 22's. Both carry A088. **Update 2026-12-14:** a local-only
+reconciliation candidate (`reconcile/agent-backend-arena22-push-scoped` @ `e134c3ee`) now carries both
+— not pushed, not merged, pending backend-owner review; see `TRANSPORT-AND-RECONCILIATION-EXECUTION.md`.
 
 ## APK-build vs acceptance vs push — separation
 

@@ -33,6 +33,12 @@ policy). A still screenshot cannot satisfy `NM-1` or `NM-2`.
 > "ineligible"). Do not run `A086` device checks against the push-integrated backend and call a
 > failure a defect.
 
+> **Update 2026-12-14:** a local-only reconciliation candidate (branch
+> `reconcile/agent-backend-arena22-push-scoped` @ `e134c3ee`; merge of the baseline Agent contracts
+> with Arena 22 push, 185 → 195 migrations, server scope only) passed `tsc` and the 30-suite / 576-test
+> integration set. It is **not pushed and not merged into any shared branch**; until a backend owner
+> reviews it, choose between the two existing revisions as above.
+
 ---
 
 ## 1. Priority A — Startup & motion (run first; needs no session)

@@ -3,8 +3,10 @@
 Sanitized build-readiness handoff. No secrets, tokens, credentials, source, signing material or
 APKs are included in this document or in anything published to Drive from it.
 
-**Published 2026-12-05. Local work only:** nothing pushed, merged, deployed, activated, uploaded,
-installed or distributed. No account was created and no charge was incurred.
+**Published 2026-12-05; updated 2026-12-14.** The authorized transport push is done —
+`refs/heads/handoff/agent3-test-apk` @ `9e3b6b88` is on `origin` (one new ref; see
+`TRANSPORT-AND-RECONCILIATION-EXECUTION.md`). No APK was built, no merge into a shared branch, no
+deployment, no activation, no distribution; no account was created and no charge was incurred.
 
 ## Revisions
 
@@ -67,10 +69,17 @@ named explicitly.
 | Client degradation | On `1d8669d7` the `A086` preflight call 404s and the client shows the honest `UNABLE_TO_DETERMINE` notice — it does **not** block the claim and does **not** claim the customer is ineligible. No crash. |
 | Suits | `PD-1`…`PD-7` once Firebase + server credentials exist; **not** `A086` device evidence |
 
-**Key collision to state plainly:** no single backend revision carries both push and the `A086`/PIN
-server work. Both revisions **do** carry the `A088` recovery endpoints (identical), so `A088` device
-checks work on either. `A086` device checks need the baseline; push needs Arena 22's. This is a real
-cross-arena gap, not a configuration detail.
+**Key collision to state plainly:** of the two existing revisions, no single one carries both push
+and the `A086`/PIN server work. Both revisions **do** carry the `A088` recovery endpoints (identical),
+so `A088` device checks work on either. `A086` device checks need the baseline; push needs Arena 22's.
+This is a real cross-arena gap, not a configuration detail.
+
+**Update 2026-12-14:** a **local-only reconciliation candidate** now exists — branch
+`reconcile/agent-backend-arena22-push-scoped` @ `e134c3ee` (true merge of `1d8669d7` into `a7fb62dc`,
+server scope only, 185 → 195 migrations), verified with `tsc` exit 0, 10 unit suites / 107 tests and
+30 real-PostgreSQL integration suites / 576 tests. It is **not pushed and not merged into any shared
+branch**, so the two-revision rule above still applies to any acceptance run until a backend owner
+reviews it. Record: `TRANSPORT-AND-RECONCILIATION-EXECUTION.md`.
 
 ### Migration parity
 
