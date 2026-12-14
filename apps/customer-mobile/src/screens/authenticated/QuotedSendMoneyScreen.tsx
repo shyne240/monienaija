@@ -288,13 +288,18 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
     const candidate = identifier.trim();
     // F01 — nothing is queried until a complete 10-digit MonieNaija account number exists.
     if (!/^\d{10}$/.test(candidate)) {
+      // Only a stale LOOKUP error may be discarded here. Status-lifecycle messages
+      // (expired quote, insufficient funds, unknown confirmation outcome) must survive
+      // until the customer acts on them — a reopened recovery screen has no lookup to
+      // clear, and wiping those messages would silently swallow the server's verdict.
+      const hadLookup = lookupKey.current !== null;
       lookupSeq.current += 1;
       lookupKey.current = null;
       setLookup('idle');
       setSelected(false);
       setRecipient(null);
       setQuote(null);
-      setError('');
+      if (hadLookup) setError('');
       return;
     }
     // Duplicate suppression: the same identifier (+ saved binding) never issues a second

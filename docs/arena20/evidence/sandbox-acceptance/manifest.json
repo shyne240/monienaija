@@ -1,0 +1,989 @@
+{
+  "round": "arena20-sandbox-acceptance-probe",
+  "capturedAt": "2026-12-14T22:23:57.353Z",
+  "head": "74b1b34e284d7046d0ef89436ecaa6fbc7f33fc6",
+  "expo": "http://127.0.0.1:8081",
+  "api": "http://127.0.0.1:3000",
+  "elapsedSeconds": 329,
+  "distinctions": {
+    "actualApi": "Entries in \"network\"/\"capturedBodies\" are REAL /api/v1/** responses observed by the browser — including the honest UNAVAILABLE account-enquiry outcomes (verbatim) and the real quote status/expiry reads.",
+    "harness": "Entries in \"sidecar\" are loopback harness calls: /provision (synthetic customer creation), /fund (synthetic ledger funding labeled ARENA20-FUND) and /seed-banking-fixture (ONE labeled disposable-DB directory row + one saved recipient so the directory/enquiry can be exercised at all) — never app API traffic, never provider evidence.",
+    "fixtureBank": "The fixture bank row exists ONLY in this throwaway cluster. It cannot make an enquiry succeed: every real enquiry still returns outcome=UNAVAILABLE because no usable provider exists in this environment.",
+    "mockedSeparation": "Provider-dependent contracts are covered ONLY by mocked unit tests, not by this probe: enquiry RESOLVED/NOT_FOUND rendering and withdrawal initiate/503/uncertain (bank-transfer.test.tsx 18/18), durable recovery helpers (bank-withdrawal-recovery.test.tsx), KYC consent/verify panel states (customer-kyc-verification.test.tsx 11/11), N18 expired-quote refresh (quoted-send-money.test.tsx 32/32). Those are mocked-provider tests — never presented as real-provider evidence.",
+    "commitment": "Review/PIN/commitment for To Banks were NOT reachable in this environment (real enquiry gate blocks first; the configured authority BANKING_ENABLED=false with zero provider credentials would refuse at Confirm). No successful provider response was manufactured, and RESERVED was never treated as a completed bank payment.",
+    "noGovernedRows": "No activation/consent/route/institution governed row was inserted, no flag was enabled, no eligibility/consent/provider-evidence TTL was read or modified, no real identity data was used, no real money moved."
+  },
+  "configFacts": {
+    "DOJAH_VERIFICATION_ENABLED": "false",
+    "KYC_CUSTOMER_VERIFICATION_ENABLED": "false",
+    "KYC_PROVIDER_CONTRACTS_REVIEWED": "false",
+    "KYC_PROVIDER_LIVE_CALLS_ENABLED": "false",
+    "BANKING_ENABLED": "false",
+    "BANKING_DISPATCH_WORKER_ENABLED": "false",
+    "DOJAH_VERIFICATION_ENV": "sandbox",
+    "BANKING_ENVIRONMENT": "sandbox",
+    "WALLET_TRANSFER_QUOTE_TTL_SECONDS": "",
+    "DOJAH_APP_ID": "empty",
+    "DOJAH_SECRET_KEY": "empty",
+    "BANKING_MONNIFY_API_KEY": "empty",
+    "BANKING_MONNIFY_CLIENT_SECRET": "empty",
+    "BANKING_MONNIFY_SECRET_KEY": "empty",
+    "BANKING_MONNIFY_CONTRACT_CODE": "empty",
+    "BANKING_MONNIFY_DISBURSEMENT_SOURCE_ACCOUNT_NUMBER": "empty",
+    "MONNIFY_API_KEY": "empty",
+    "MONNIFY_SECRET_KEY": "empty",
+    "KYC_CONSENT_NOTICE_VERSION": "empty",
+    "KYC_CONSENT_NOTICE_TEXT": "empty",
+    "KYC_VERIFICATION_POLICY_JSON": "empty"
+  },
+  "enquiryRealResponses": [
+    {
+      "t": 1797286717039,
+      "method": "POST",
+      "path": "/api/v1/customers/me/banking/account-enquiry",
+      "status": 201
+    },
+    {
+      "t": 1797286717968,
+      "method": "POST",
+      "path": "/api/v1/customers/me/banking/account-enquiry",
+      "status": 201
+    },
+    {
+      "t": 1797286719667,
+      "method": "POST",
+      "path": "/api/v1/customers/me/banking/account-enquiry",
+      "status": 201
+    }
+  ],
+  "assertions": [
+    {
+      "id": "svc-ready",
+      "ok": true,
+      "detail": "API :3000 + Expo web :8081 reachable"
+    },
+    {
+      "id": "harness-seed-fixture-bank",
+      "ok": true,
+      "detail": "fixture bank ARENA01, saved recipient 2495c796-36f2-4604-b69d-84e586f66c81 (labeled disposable-DB fixture)"
+    },
+    {
+      "id": "kyc-disabled-copy-real",
+      "ok": true,
+      "detail": "real workflow projection renders the disabled copy (no provider flags enabled)"
+    },
+    {
+      "id": "kyc-no-identity-input",
+      "ok": true,
+      "detail": "no BVN/NIN selector and no identity input rendered — nothing can be collected or sent"
+    },
+    {
+      "id": "kyc-workflow-captured-real",
+      "ok": true,
+      "detail": "3 real KYC status/projection response(s) captured"
+    },
+    {
+      "id": "chooser-two-routes",
+      "ok": true,
+      "detail": "To MonieNaija + To Banks both present"
+    },
+    {
+      "id": "enquiry-not-issued-without-bank",
+      "ok": true,
+      "detail": "account number alone never issues an enquiry"
+    },
+    {
+      "id": "continue-closed-before-lookup",
+      "ok": true,
+      "detail": "Continue to amount is disabled before a resolved lookup"
+    },
+    {
+      "id": "enquiry1-real-response-captured",
+      "ok": true,
+      "detail": "HTTP 201 captured for POST /customers/me/banking/account-enquiry"
+    },
+    {
+      "id": "enquiry1-outcome-unavailable",
+      "ok": true,
+      "detail": "real outcome=UNAVAILABLE (no usable provider — honest UNAVAILABLE, never a fabricated RESOLVED)"
+    },
+    {
+      "id": "unavailable-copy-rendered",
+      "ok": true,
+      "detail": "\"We couldn’t check this account\" card rendered; no recipient confirmed"
+    },
+    {
+      "id": "continue-closed-after-unavailable",
+      "ok": true,
+      "detail": "progression stays closed after provider-unavailable"
+    },
+    {
+      "id": "enquiry2-retry-real-reissued",
+      "ok": true,
+      "detail": "2 real enquiry responses so far (deliberate re-issue, still UNAVAILABLE)"
+    },
+    {
+      "id": "enquiry3-saved-fresh-real-enquiry",
+      "ok": true,
+      "detail": "saved recipient triggered enquiry #3 — fresh verification, never bypassed"
+    },
+    {
+      "id": "saved-path-still-blocked",
+      "ok": true,
+      "detail": "saved recipient cannot advance while the provider is unavailable"
+    },
+    {
+      "id": "commitment-stage-unreachable-behind-gate",
+      "ok": true,
+      "detail": "review/PIN/commitment never reached: real enquiry gate (UNAVAILABLE) blocks progression; the configured authority would additionally refuse at Confirm (BANKING_ENABLED=false, no provider credentials)"
+    },
+    {
+      "id": "no-bank-payment-claimed",
+      "ok": true,
+      "detail": "no bank transfer result rendered — RESERVED/completed is never asserted (no provider path exists)"
+    },
+    {
+      "id": "insufficient-confirm-real-422",
+      "ok": true,
+      "detail": "real confirm response HTTP 422 error=INSUFFICIENT_FUNDS — no transfer executed"
+    },
+    {
+      "id": "insufficient-state-honest",
+      "ok": true,
+      "detail": "approved refusal state: recovery cleared, fresh quote required (ARENA17 contract)"
+    },
+    {
+      "id": "insufficient-recovery-cleared-by-design",
+      "ok": true,
+      "detail": "definitive 422 clears the local recovery key — the server-keyed outcome blocks reuse of this quote"
+    },
+    {
+      "id": "quote2-real-issued-with-expiry",
+      "ok": true,
+      "detail": "quoteId=04cb2450-3840-40d2-b056-077629085256 expiresAt=2026-12-14T22:23:44.101Z (server-issued)"
+    },
+    {
+      "id": "wrong-pin-real-rejection-captured",
+      "ok": true,
+      "detail": "confirm HTTP 401 — wrong PIN rejected by the real server, no transfer executed"
+    },
+    {
+      "id": "durable-key-written-before-flight",
+      "ok": true,
+      "detail": "recovery key(s) persisted before the confirm request and still present after the failed attempt: [\"p2p.confirm.29f03b85-4e6a-486c-883d-882ba61ff04a\"]"
+    },
+    {
+      "id": "confirmation-blocked-rendered",
+      "ok": true,
+      "detail": "PIN retry locked pending server confirmation of the key (fail-closed)"
+    },
+    {
+      "id": "durable-key-survives-reload",
+      "ok": true,
+      "detail": "blocked recovery state + durable key restored after a full browser reload"
+    },
+    {
+      "id": "durable-key-survives-navigation",
+      "ok": true,
+      "detail": "same recovery state restored by navigating away and back (no reload)"
+    },
+    {
+      "id": "expired-quote-state-rendered",
+      "ok": true,
+      "detail": "\"Let’s refresh your quote / This quote has expired\" rendered after the real server TTL elapsed"
+    },
+    {
+      "id": "durable-key-preserved-across-expiry",
+      "ok": true,
+      "detail": "durable key still present after expiry — preserved until the server resolves it"
+    },
+    {
+      "id": "server-expiry-message-observed",
+      "ok": true,
+      "detail": "send-error evolution: [\"\",\"This quote expired without a completed transfer. Request a new quote.\"]"
+    },
+    {
+      "id": "server-status-expired-captured",
+      "ok": true,
+      "detail": "real GET quote status captured (1 response(s))"
+    },
+    {
+      "id": "durable-key-cleared-by-server-expiry",
+      "ok": true,
+      "detail": "durable key removed only after the server confirmed EXPIRED (never locally guessed)"
+    },
+    {
+      "id": "probe-no-money-moved",
+      "ok": true,
+      "detail": "balance 5,000.00 → 5,000.00 (no real-money movement anywhere in this probe)"
+    }
+  ],
+  "network": [
+    {
+      "t": 1797286710829,
+      "method": "POST",
+      "path": "/api/v1/customers/sessions",
+      "status": 200
+    },
+    {
+      "t": 1797286710873,
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797286710901,
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797286710935,
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200
+    },
+    {
+      "t": 1797286711910,
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200
+    },
+    {
+      "t": 1797286711934,
+      "method": "POST",
+      "path": "/api/v1/customers/me/kyc/status",
+      "status": 200
+    },
+    {
+      "t": 1797286711953,
+      "method": "GET",
+      "path": "/api/v1/customers/me/limits",
+      "status": 200
+    },
+    {
+      "t": 1797286712929,
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797286712950,
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797286712966,
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200
+    },
+    {
+      "t": 1797286714844,
+      "method": "GET",
+      "path": "/api/v1/customers/me/banking/banks",
+      "status": 200
+    },
+    {
+      "t": 1797286714854,
+      "method": "GET",
+      "path": "/api/v1/customers/me/beneficiaries?limit=100",
+      "status": 200
+    },
+    {
+      "t": 1797286714865,
+      "method": "GET",
+      "path": "/api/v1/customers/me/wallets",
+      "status": 200
+    },
+    {
+      "t": 1797286714876,
+      "method": "GET",
+      "path": "/api/v1/customers/me/transactions?page=1&limit=20",
+      "status": 200
+    },
+    {
+      "t": 1797286717039,
+      "method": "POST",
+      "path": "/api/v1/customers/me/banking/account-enquiry",
+      "status": 201
+    },
+    {
+      "t": 1797286717968,
+      "method": "POST",
+      "path": "/api/v1/customers/me/banking/account-enquiry",
+      "status": 201
+    },
+    {
+      "t": 1797286719667,
+      "method": "POST",
+      "path": "/api/v1/customers/me/banking/account-enquiry",
+      "status": 201
+    },
+    {
+      "t": 1797286721297,
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797286721322,
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797286721340,
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200
+    },
+    {
+      "t": 1797286722623,
+      "method": "GET",
+      "path": "/api/v1/customers/me/wallets",
+      "status": 200
+    },
+    {
+      "t": 1797286722636,
+      "method": "GET",
+      "path": "/api/v1/customers/me/beneficiaries",
+      "status": 200
+    },
+    {
+      "t": 1797286722654,
+      "method": "GET",
+      "path": "/api/v1/customers/me/transactions?page=1&limit=20",
+      "status": 200
+    },
+    {
+      "t": 1797286722725,
+      "method": "GET",
+      "path": "/api/v1/customers/me/transfer-recipient?identifier=8066666666&currency=NGN",
+      "status": 200
+    },
+    {
+      "t": 1797286722956,
+      "method": "POST",
+      "path": "/api/v1/customers/me/transfer-quotes",
+      "status": 201
+    },
+    {
+      "t": 1797286723172,
+      "method": "POST",
+      "path": "/api/v1/customers/me/transfer-quotes/0f88f548-4a08-44ae-a768-3b6fa67b8ed1/confirm",
+      "status": 422
+    },
+    {
+      "t": 1797286724106,
+      "method": "POST",
+      "path": "/api/v1/customers/me/transfer-quotes",
+      "status": 201
+    },
+    {
+      "t": 1797286724282,
+      "method": "POST",
+      "path": "/api/v1/customers/me/transfer-quotes/04cb2450-3840-40d2-b056-077629085256/confirm",
+      "status": 401
+    },
+    {
+      "t": 1797286725425,
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797286725478,
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797286725501,
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200
+    },
+    {
+      "t": 1797286727096,
+      "method": "GET",
+      "path": "/api/v1/customers/me/wallets",
+      "status": 200
+    },
+    {
+      "t": 1797286727118,
+      "method": "GET",
+      "path": "/api/v1/customers/me/beneficiaries",
+      "status": 200
+    },
+    {
+      "t": 1797286727143,
+      "method": "GET",
+      "path": "/api/v1/customers/me/transactions?page=1&limit=20",
+      "status": 200
+    },
+    {
+      "t": 1797286729602,
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797286729626,
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797286729640,
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200
+    },
+    {
+      "t": 1797286730926,
+      "method": "GET",
+      "path": "/api/v1/customers/me/wallets",
+      "status": 200
+    },
+    {
+      "t": 1797286730945,
+      "method": "GET",
+      "path": "/api/v1/customers/me/beneficiaries",
+      "status": 200
+    },
+    {
+      "t": 1797286730975,
+      "method": "GET",
+      "path": "/api/v1/customers/me/transactions?page=1&limit=20",
+      "status": 200
+    },
+    {
+      "t": 1797287029865,
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797287029950,
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797287029979,
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200
+    },
+    {
+      "t": 1797287031428,
+      "method": "GET",
+      "path": "/api/v1/customers/me/wallets",
+      "status": 200
+    },
+    {
+      "t": 1797287031455,
+      "method": "GET",
+      "path": "/api/v1/customers/me/beneficiaries",
+      "status": 200
+    },
+    {
+      "t": 1797287031498,
+      "method": "GET",
+      "path": "/api/v1/customers/me/transactions?page=1&limit=20",
+      "status": 200
+    },
+    {
+      "t": 1797287033293,
+      "method": "GET",
+      "path": "/api/v1/customers/me/transfer-quotes/04cb2450-3840-40d2-b056-077629085256",
+      "status": 200
+    },
+    {
+      "t": 1797287036674,
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797287036703,
+      "method": "GET",
+      "path": "/api/v1/customers/me/dashboard",
+      "status": 200
+    },
+    {
+      "t": 1797287036722,
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200
+    }
+  ],
+  "capturedBodies": [
+    {
+      "t": 1797286710942,
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200,
+      "body": "{\"customerId\":\"29f03b85-4e6a-486c-883d-882ba61ff04a\",\"kycLevel\":\"LEVEL_1\",\"kycStatus\":\"APPROVED\",\"assessment\":{\"level\":\"LEVEL_1\",\"status\":\"APPROVED\",\"reason\":\"integration fixture\",\"expiresAt\":\"2026-12-14T23:18:28.599Z\"},\"policy\":{\"configured\":true,\"version\":1},\"requirements\":{\"level\":\"LEVEL_2\",\"regulatory\":{\"all\":[],\"any\":[]},\"operator\":{\"all\":[],\"any\":[]}},\"evidenceAssessment\":{\"status\":\"UNAVAILABLE\",\"reason\":\"TRUSTED_EVIDENCE_UNAVAILABLE\",\"note\":\"MonieNaija cannot yet assess verified identity evidence for tier upgrades. Your current tier is unchanged, and this summary does not judge any requirement satisfied or otherwise.\"},\"lastEvaluation\":null,\"manualHold\":null,\"upgradePathway\":{\"status\":\"EVIDENCE_UNAVAILABLE\",\"nextLevel\":\"LEVEL_2\"},\"asOf\":\"2026-12-14T22:18:30.930Z\"}"
+    },
+    {
+      "t": 1797286711914,
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200,
+      "body": "{\"customerId\":\"29f03b85-4e6a-486c-883d-882ba61ff04a\",\"kycLevel\":\"LEVEL_1\",\"kycStatus\":\"APPROVED\",\"assessment\":{\"level\":\"LEVEL_1\",\"status\":\"APPROVED\",\"reason\":\"integration fixture\",\"expiresAt\":\"2026-12-14T23:18:28.599Z\"},\"policy\":{\"configured\":true,\"version\":1},\"requirements\":{\"level\":\"LEVEL_2\",\"regulatory\":{\"all\":[],\"any\":[]},\"operator\":{\"all\":[],\"any\":[]}},\"evidenceAssessment\":{\"status\":\"UNAVAILABLE\",\"reason\":\"TRUSTED_EVIDENCE_UNAVAILABLE\",\"note\":\"MonieNaija cannot yet assess verified identity evidence for tier upgrades. Your current tier is unchanged, and this summary does not judge any requirement satisfied or otherwise.\"},\"lastEvaluation\":null,\"manualHold\":null,\"upgradePathway\":{\"status\":\"EVIDENCE_UNAVAILABLE\",\"nextLevel\":\"LEVEL_2\"},\"asOf\":\"2026-12-14T22:18:31.906Z\"}"
+    },
+    {
+      "t": 1797286711937,
+      "method": "POST",
+      "path": "/api/v1/customers/me/kyc/status",
+      "status": 200,
+      "body": "{\"customer\":{\"status\":\"ACTIVE\",\"kycLevel\":\"LEVEL_1\",\"kycStatus\":\"APPROVED\"},\"policy\":{\"configured\":true,\"version\":\"1\"},\"requirements\":{\"level\":\"LEVEL_2\",\"regulatory\":{\"all\":[],\"any\":[]},\"operator\":{\"all\":[],\"any\":[]}},\"candidateAssessment\":{\"status\":\"ELIGIBLE\",\"level\":\"LEVEL_1\",\"reason\":\"TIER_1_REQUIREMENTS_MET\"},\"consentNotice\":null,\"verificationEnabled\":false,\"consents\":[],\"history\":[{\"id\":\"6c8361df-f3b3-4020-8667-66fa7ec696a3\",\"kind\":\"BVN\",\"provider\":\"ISOLATED_TRUSTED_FIXTURE\",\"status\":\"MATCH\",\"createdAt\":\"2026-12-14T22:18:28.601Z\",\"completedAt\":\"2026-12-14T22:18:28.601Z\",\"expiresAt\":\"2026-12-14T23:18:28.601Z\"}]}"
+    },
+    {
+      "t": 1797286712972,
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200,
+      "body": "{\"customerId\":\"29f03b85-4e6a-486c-883d-882ba61ff04a\",\"kycLevel\":\"LEVEL_1\",\"kycStatus\":\"APPROVED\",\"assessment\":{\"level\":\"LEVEL_1\",\"status\":\"APPROVED\",\"reason\":\"integration fixture\",\"expiresAt\":\"2026-12-14T23:18:28.599Z\"},\"policy\":{\"configured\":true,\"version\":1},\"requirements\":{\"level\":\"LEVEL_2\",\"regulatory\":{\"all\":[],\"any\":[]},\"operator\":{\"all\":[],\"any\":[]}},\"evidenceAssessment\":{\"status\":\"UNAVAILABLE\",\"reason\":\"TRUSTED_EVIDENCE_UNAVAILABLE\",\"note\":\"MonieNaija cannot yet assess verified identity evidence for tier upgrades. Your current tier is unchanged, and this summary does not judge any requirement satisfied or otherwise.\"},\"lastEvaluation\":null,\"manualHold\":null,\"upgradePathway\":{\"status\":\"EVIDENCE_UNAVAILABLE\",\"nextLevel\":\"LEVEL_2\"},\"asOf\":\"2026-12-14T22:18:32.962Z\"}"
+    },
+    {
+      "t": 1797286717042,
+      "method": "POST",
+      "path": "/api/v1/customers/me/banking/account-enquiry",
+      "status": 201,
+      "body": "{\"bankCode\":\"ARENA01\",\"accountNumber\":\"0123456789\",\"outcome\":\"UNAVAILABLE\",\"establishesAccountOwnership\":false,\"correlationId\":\"33b9ec5f-b3d0-48bc-9fc1-a560fa75c143\"}"
+    },
+    {
+      "t": 1797286717971,
+      "method": "POST",
+      "path": "/api/v1/customers/me/banking/account-enquiry",
+      "status": 201,
+      "body": "{\"bankCode\":\"ARENA01\",\"accountNumber\":\"0123456789\",\"outcome\":\"UNAVAILABLE\",\"establishesAccountOwnership\":false,\"correlationId\":\"90d90d42-1c3f-470f-af4d-2a40d9bf0dac\"}"
+    },
+    {
+      "t": 1797286719669,
+      "method": "POST",
+      "path": "/api/v1/customers/me/banking/account-enquiry",
+      "status": 201,
+      "body": "{\"bankCode\":\"ARENA01\",\"accountNumber\":\"0123456789\",\"outcome\":\"UNAVAILABLE\",\"establishesAccountOwnership\":false,\"correlationId\":\"5b32574c-4b25-4aba-a398-d2a7f8281c70\"}"
+    },
+    {
+      "t": 1797286721347,
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200,
+      "body": "{\"customerId\":\"29f03b85-4e6a-486c-883d-882ba61ff04a\",\"kycLevel\":\"LEVEL_1\",\"kycStatus\":\"APPROVED\",\"assessment\":{\"level\":\"LEVEL_1\",\"status\":\"APPROVED\",\"reason\":\"integration fixture\",\"expiresAt\":\"2026-12-14T23:18:28.599Z\"},\"policy\":{\"configured\":true,\"version\":1},\"requirements\":{\"level\":\"LEVEL_2\",\"regulatory\":{\"all\":[],\"any\":[]},\"operator\":{\"all\":[],\"any\":[]}},\"evidenceAssessment\":{\"status\":\"UNAVAILABLE\",\"reason\":\"TRUSTED_EVIDENCE_UNAVAILABLE\",\"note\":\"MonieNaija cannot yet assess verified identity evidence for tier upgrades. Your current tier is unchanged, and this summary does not judge any requirement satisfied or otherwise.\"},\"lastEvaluation\":null,\"manualHold\":null,\"upgradePathway\":{\"status\":\"EVIDENCE_UNAVAILABLE\",\"nextLevel\":\"LEVEL_2\"},\"asOf\":\"2026-12-14T22:18:41.336Z\"}"
+    },
+    {
+      "t": 1797286722962,
+      "method": "POST",
+      "path": "/api/v1/customers/me/transfer-quotes",
+      "status": 201,
+      "body": "{\"quoteId\":\"0f88f548-4a08-44ae-a768-3b6fa67b8ed1\",\"sourceWalletId\":\"ffb03494-cc21-4461-b5f4-b560039c293e\",\"destinationWalletId\":\"15af49a2-ec6e-45f5-b3f8-78999835447d\",\"recipientType\":\"CUSTOMER\",\"recipientId\":\"54ecac0c-8de5-4ad1-80ed-11060ba85e19\",\"amountMinor\":\"99999900\",\"currency\":\"NGN\",\"feeMinor\":\"0\",\"vatMinor\":\"0\",\"totalDebitMinor\":\"99999900\",\"expiresAt\":\"2026-12-14T22:23:42.949Z\",\"status\":\"ACTIVE\"}"
+    },
+    {
+      "t": 1797286723178,
+      "method": "POST",
+      "path": "/api/v1/customers/me/transfer-quotes/0f88f548-4a08-44ae-a768-3b6fa67b8ed1/confirm",
+      "status": 422,
+      "body": "{\"message\":\"Ledger account f71454db-60b2-40bf-a8eb-339f93d21642 does not have sufficient balance for this journal\",\"error\":\"INSUFFICIENT_FUNDS\"}"
+    },
+    {
+      "t": 1797286724112,
+      "method": "POST",
+      "path": "/api/v1/customers/me/transfer-quotes",
+      "status": 201,
+      "body": "{\"quoteId\":\"04cb2450-3840-40d2-b056-077629085256\",\"sourceWalletId\":\"ffb03494-cc21-4461-b5f4-b560039c293e\",\"destinationWalletId\":\"15af49a2-ec6e-45f5-b3f8-78999835447d\",\"recipientType\":\"CUSTOMER\",\"recipientId\":\"54ecac0c-8de5-4ad1-80ed-11060ba85e19\",\"amountMinor\":\"99999900\",\"currency\":\"NGN\",\"feeMinor\":\"0\",\"vatMinor\":\"0\",\"totalDebitMinor\":\"99999900\",\"expiresAt\":\"2026-12-14T22:23:44.101Z\",\"status\":\"ACTIVE\"}"
+    },
+    {
+      "t": 1797286724283,
+      "method": "POST",
+      "path": "/api/v1/customers/me/transfer-quotes/04cb2450-3840-40d2-b056-077629085256/confirm",
+      "status": 401,
+      "body": "{\"message\":\"Transaction PIN verification failed\",\"error\":\"Unauthorized\",\"statusCode\":401}"
+    },
+    {
+      "t": 1797286725507,
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200,
+      "body": "{\"customerId\":\"29f03b85-4e6a-486c-883d-882ba61ff04a\",\"kycLevel\":\"LEVEL_1\",\"kycStatus\":\"APPROVED\",\"assessment\":{\"level\":\"LEVEL_1\",\"status\":\"APPROVED\",\"reason\":\"integration fixture\",\"expiresAt\":\"2026-12-14T23:18:28.599Z\"},\"policy\":{\"configured\":true,\"version\":1},\"requirements\":{\"level\":\"LEVEL_2\",\"regulatory\":{\"all\":[],\"any\":[]},\"operator\":{\"all\":[],\"any\":[]}},\"evidenceAssessment\":{\"status\":\"UNAVAILABLE\",\"reason\":\"TRUSTED_EVIDENCE_UNAVAILABLE\",\"note\":\"MonieNaija cannot yet assess verified identity evidence for tier upgrades. Your current tier is unchanged, and this summary does not judge any requirement satisfied or otherwise.\"},\"lastEvaluation\":null,\"manualHold\":null,\"upgradePathway\":{\"status\":\"EVIDENCE_UNAVAILABLE\",\"nextLevel\":\"LEVEL_2\"},\"asOf\":\"2026-12-14T22:18:45.497Z\"}"
+    },
+    {
+      "t": 1797286729646,
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200,
+      "body": "{\"customerId\":\"29f03b85-4e6a-486c-883d-882ba61ff04a\",\"kycLevel\":\"LEVEL_1\",\"kycStatus\":\"APPROVED\",\"assessment\":{\"level\":\"LEVEL_1\",\"status\":\"APPROVED\",\"reason\":\"integration fixture\",\"expiresAt\":\"2026-12-14T23:18:28.599Z\"},\"policy\":{\"configured\":true,\"version\":1},\"requirements\":{\"level\":\"LEVEL_2\",\"regulatory\":{\"all\":[],\"any\":[]},\"operator\":{\"all\":[],\"any\":[]}},\"evidenceAssessment\":{\"status\":\"UNAVAILABLE\",\"reason\":\"TRUSTED_EVIDENCE_UNAVAILABLE\",\"note\":\"MonieNaija cannot yet assess verified identity evidence for tier upgrades. Your current tier is unchanged, and this summary does not judge any requirement satisfied or otherwise.\"},\"lastEvaluation\":null,\"manualHold\":null,\"upgradePathway\":{\"status\":\"EVIDENCE_UNAVAILABLE\",\"nextLevel\":\"LEVEL_2\"},\"asOf\":\"2026-12-14T22:18:49.637Z\"}"
+    },
+    {
+      "t": 1797287029987,
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200,
+      "body": "{\"customerId\":\"29f03b85-4e6a-486c-883d-882ba61ff04a\",\"kycLevel\":\"LEVEL_1\",\"kycStatus\":\"APPROVED\",\"assessment\":{\"level\":\"LEVEL_1\",\"status\":\"APPROVED\",\"reason\":\"integration fixture\",\"expiresAt\":\"2026-12-14T23:18:28.599Z\"},\"policy\":{\"configured\":true,\"version\":1},\"requirements\":{\"level\":\"LEVEL_2\",\"regulatory\":{\"all\":[],\"any\":[]},\"operator\":{\"all\":[],\"any\":[]}},\"evidenceAssessment\":{\"status\":\"UNAVAILABLE\",\"reason\":\"TRUSTED_EVIDENCE_UNAVAILABLE\",\"note\":\"MonieNaija cannot yet assess verified identity evidence for tier upgrades. Your current tier is unchanged, and this summary does not judge any requirement satisfied or otherwise.\"},\"lastEvaluation\":{\"outcome\":\"HOLD_FOR_REVIEW\",\"reason\":\"TIER_1_REQUIREMENTS_MET\",\"newLevel\":null,\"policyVersion\":1,\"decidedAt\":\"2026-12-14T22:18:50.109Z\"},\"manualHold\":null,\"upgradePathway\":{\"status\":\"EVIDENCE_UNAVAILABLE\",\"nextLevel\":\"LEVEL_2\"},\"asOf\":\"2026-12-14T22:23:49.972Z\"}"
+    },
+    {
+      "t": 1797287033302,
+      "method": "GET",
+      "path": "/api/v1/customers/me/transfer-quotes/04cb2450-3840-40d2-b056-077629085256",
+      "status": 200,
+      "body": "{\"quoteId\":\"04cb2450-3840-40d2-b056-077629085256\",\"status\":\"EXPIRED\",\"sessionMatches\":true,\"sourceWalletId\":\"ffb03494-cc21-4461-b5f4-b560039c293e\",\"destinationWalletId\":\"15af49a2-ec6e-45f5-b3f8-78999835447d\",\"recipientType\":\"CUSTOMER\",\"recipientId\":\"54ecac0c-8de5-4ad1-80ed-11060ba85e19\",\"amountMinor\":\"99999900\",\"currency\":\"NGN\",\"feeMinor\":\"0\",\"vatMinor\":\"0\",\"totalDebitMinor\":\"99999900\",\"expiresAt\":\"2026-12-14T22:23:44.101Z\",\"receipt\":null,\"confirmationOutcome\":{\"state\":\"NOT_FOUND\"}}"
+    },
+    {
+      "t": 1797287036734,
+      "method": "GET",
+      "path": "/api/v1/customers/me/kyc",
+      "status": 200,
+      "body": "{\"customerId\":\"29f03b85-4e6a-486c-883d-882ba61ff04a\",\"kycLevel\":\"LEVEL_1\",\"kycStatus\":\"APPROVED\",\"assessment\":{\"level\":\"LEVEL_1\",\"status\":\"APPROVED\",\"reason\":\"integration fixture\",\"expiresAt\":\"2026-12-14T23:18:28.599Z\"},\"policy\":{\"configured\":true,\"version\":1},\"requirements\":{\"level\":\"LEVEL_2\",\"regulatory\":{\"all\":[],\"any\":[]},\"operator\":{\"all\":[],\"any\":[]}},\"evidenceAssessment\":{\"status\":\"UNAVAILABLE\",\"reason\":\"TRUSTED_EVIDENCE_UNAVAILABLE\",\"note\":\"MonieNaija cannot yet assess verified identity evidence for tier upgrades. Your current tier is unchanged, and this summary does not judge any requirement satisfied or otherwise.\"},\"lastEvaluation\":{\"outcome\":\"HOLD_FOR_REVIEW\",\"reason\":\"TIER_1_REQUIREMENTS_MET\",\"newLevel\":null,\"policyVersion\":1,\"decidedAt\":\"2026-12-14T22:18:50.109Z\"},\"manualHold\":null,\"upgradePathway\":{\"status\":\"EVIDENCE_UNAVAILABLE\",\"nextLevel\":\"LEVEL_2\"},\"asOf\":\"2026-12-14T22:23:56.718Z\"}"
+    }
+  ],
+  "sidecar": [
+    {
+      "at": "2026-12-14T22:18:28.772Z",
+      "endpoint": "/provision",
+      "status": 200
+    },
+    {
+      "at": "2026-12-14T22:18:28.956Z",
+      "endpoint": "/provision",
+      "status": 200
+    },
+    {
+      "at": "2026-12-14T22:18:28.994Z",
+      "endpoint": "/fund",
+      "status": 200
+    },
+    {
+      "at": "2026-12-14T22:18:28.999Z",
+      "endpoint": "/seed-banking-fixture",
+      "status": 200
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": [
+    {
+      "at": "2026-12-14T22:18:30.195Z",
+      "type": "warning",
+      "text": "\"shadow*\" style props are deprecated. Use \"boxShadow\"."
+    },
+    {
+      "at": "2026-12-14T22:18:30.451Z",
+      "type": "warning",
+      "text": "props.pointerEvents is deprecated. Use style.pointerEvents"
+    },
+    {
+      "at": "2026-12-14T22:18:30.454Z",
+      "type": "warning",
+      "text": "Image: style.resizeMode is deprecated. Please use props.resizeMode."
+    },
+    {
+      "at": "2026-12-14T22:18:30.454Z",
+      "type": "warning",
+      "text": "Image: style.tintColor is deprecated. Please use props.tintColor."
+    },
+    {
+      "at": "2026-12-14T22:18:32.885Z",
+      "type": "warning",
+      "text": "Animated: `useNativeDriver` is not supported because the native animated module is missing. Falling back to JS-based animation. To resolve this, add `RCTAnimation` module to this app, or remove `useNativeDriver`. Make sure to run `bundle exec pod install` first. Read more about autolinking: https://github.com/react-native-community/cli/blob/master/docs/autolinking.md"
+    },
+    {
+      "at": "2026-12-14T22:18:43.172Z",
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)"
+    },
+    {
+      "at": "2026-12-14T22:18:44.282Z",
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+      "at": "2026-12-14T22:18:45.345Z",
+      "type": "warning",
+      "text": "\"shadow*\" style props are deprecated. Use \"boxShadow\"."
+    },
+    {
+      "at": "2026-12-14T22:18:45.430Z",
+      "type": "warning",
+      "text": "props.pointerEvents is deprecated. Use style.pointerEvents"
+    },
+    {
+      "at": "2026-12-14T22:18:46.374Z",
+      "type": "warning",
+      "text": "Image: style.resizeMode is deprecated. Please use props.resizeMode."
+    },
+    {
+      "at": "2026-12-14T22:18:46.374Z",
+      "type": "warning",
+      "text": "Image: style.tintColor is deprecated. Please use props.tintColor."
+    },
+    {
+      "at": "2026-12-14T22:18:48.898Z",
+      "type": "warning",
+      "text": "Animated: `useNativeDriver` is not supported because the native animated module is missing. Falling back to JS-based animation. To resolve this, add `RCTAnimation` module to this app, or remove `useNativeDriver`. Make sure to run `bundle exec pod install` first. Read more about autolinking: https://github.com/react-native-community/cli/blob/master/docs/autolinking.md"
+    },
+    {
+      "at": "2026-12-14T22:23:49.725Z",
+      "type": "warning",
+      "text": "\"shadow*\" style props are deprecated. Use \"boxShadow\"."
+    },
+    {
+      "at": "2026-12-14T22:23:49.873Z",
+      "type": "warning",
+      "text": "props.pointerEvents is deprecated. Use style.pointerEvents"
+    },
+    {
+      "at": "2026-12-14T22:23:50.665Z",
+      "type": "warning",
+      "text": "Image: style.resizeMode is deprecated. Please use props.resizeMode."
+    },
+    {
+      "at": "2026-12-14T22:23:50.665Z",
+      "type": "warning",
+      "text": "Image: style.tintColor is deprecated. Please use props.tintColor."
+    },
+    {
+      "at": "2026-12-14T22:23:55.942Z",
+      "type": "warning",
+      "text": "Animated: `useNativeDriver` is not supported because the native animated module is missing. Falling back to JS-based animation. To resolve this, add `RCTAnimation` module to this app, or remove `useNativeDriver`. Make sure to run `bundle exec pod install` first. Read more about autolinking: https://github.com/react-native-community/cli/blob/master/docs/autolinking.md"
+    }
+  ],
+  "dbgLogs": [],
+  "actions": [
+    {
+      "t": 1797286710306,
+      "a": "signIn",
+      "phone": "08055555555",
+      "step": "signin"
+    },
+    {
+      "t": 1797286710337,
+      "a": "pressText",
+      "text": "Sign in",
+      "step": "signin"
+    },
+    {
+      "t": 1797286712821,
+      "a": "inAppBack",
+      "label": "Go back",
+      "step": "chooser"
+    },
+    {
+      "t": 1797286713500,
+      "a": "tabTo",
+      "label": "Transfer",
+      "step": "chooser"
+    },
+    {
+      "t": 1797286714718,
+      "a": "pressTestId",
+      "testId": "route-to-banks",
+      "step": "banks-enquiry"
+    },
+    {
+      "t": 1797286716339,
+      "a": "pressTestId",
+      "testId": "bank-picker-toggle",
+      "step": "banks-enquiry"
+    },
+    {
+      "t": 1797286716947,
+      "a": "pressTestId",
+      "testId": "bank-option-ARENA01",
+      "step": "banks-enquiry"
+    },
+    {
+      "t": 1797286717871,
+      "a": "pressText",
+      "text": "Try again",
+      "step": "banks-enquiry"
+    },
+    {
+      "t": 1797286719597,
+      "a": "pressTestId",
+      "testId": "saved-2495c796-36f2-4604-b69d-84e586f66c81",
+      "step": "banks-enquiry"
+    },
+    {
+      "t": 1797286720536,
+      "a": "inAppBack",
+      "label": "Go back",
+      "step": "durable-failure"
+    },
+    {
+      "t": 1797286721881,
+      "a": "tabTo",
+      "label": "Transfer",
+      "step": "durable-failure"
+    },
+    {
+      "t": 1797286722552,
+      "a": "pressTestId",
+      "testId": "route-to-monienaija",
+      "step": "durable-failure"
+    },
+    {
+      "t": 1797286722735,
+      "a": "pressTestId",
+      "testId": "select-recipient",
+      "step": "durable-failure"
+    },
+    {
+      "t": 1797286722823,
+      "a": "pressText",
+      "text": "Review fees",
+      "step": "durable-failure"
+    },
+    {
+      "t": 1797286723011,
+      "a": "pressText",
+      "text": "Confirm transfer",
+      "step": "durable-failure"
+    },
+    {
+      "t": 1797286723995,
+      "a": "pressText",
+      "text": "Review fees",
+      "step": "durable-key-written"
+    },
+    {
+      "t": 1797286724175,
+      "a": "pressText",
+      "text": "Confirm transfer",
+      "step": "durable-key-written"
+    },
+    {
+      "t": 1797286726292,
+      "a": "tabTo",
+      "label": "Transfer",
+      "step": "durable-reopen-reload"
+    },
+    {
+      "t": 1797286726998,
+      "a": "pressTestId",
+      "testId": "route-to-monienaija",
+      "step": "durable-reopen-reload"
+    },
+    {
+      "t": 1797286728847,
+      "a": "inAppBack",
+      "label": "Go back",
+      "step": "durable-reopen-navigation"
+    },
+    {
+      "t": 1797286730178,
+      "a": "tabTo",
+      "label": "Transfer",
+      "step": "durable-reopen-navigation"
+    },
+    {
+      "t": 1797286730851,
+      "a": "pressTestId",
+      "testId": "route-to-monienaija",
+      "step": "durable-reopen-navigation"
+    },
+    {
+      "t": 1797287030579,
+      "a": "tabTo",
+      "label": "Transfer",
+      "step": "durable-expiry"
+    },
+    {
+      "t": 1797287031304,
+      "a": "pressTestId",
+      "testId": "route-to-monienaija",
+      "step": "durable-expiry"
+    },
+    {
+      "t": 1797287033185,
+      "a": "pressText",
+      "text": "Check transfer status",
+      "step": "durable-expiry-resolution"
+    },
+    {
+      "t": 1797287035888,
+      "a": "inAppBack",
+      "label": "Go back",
+      "step": "postconditions"
+    }
+  ],
+  "notes": [],
+  "failures": [],
+  "files": [
+    {
+      "file": "01-home-signed-in.png",
+      "name": "home-signed-in",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "02-kyc-verification-disabled.png",
+      "name": "kyc-verification-disabled",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "03-transfer-chooser-two-routes.png",
+      "name": "transfer-chooser-two-routes",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "04-bank-picker-fixture-bank.png",
+      "name": "bank-picker-fixture-bank",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "05-enquiry-real-unavailable.png",
+      "name": "enquiry-real-unavailable",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "06-enquiry-retry-unavailable.png",
+      "name": "enquiry-retry-unavailable",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "07-saved-recipient-fresh-enquiry-unavailable.png",
+      "name": "saved-recipient-fresh-enquiry-unavailable",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "08-insufficient-funds-refusal.png",
+      "name": "insufficient-funds-refusal",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "09-durable-key-written-on-failure.png",
+      "name": "durable-key-written-on-failure",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "10-durable-key-reopened-after-reload.png",
+      "name": "durable-key-reopened-after-reload",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "11-durable-key-preserved-across-expiry.png",
+      "name": "durable-key-preserved-across-expiry",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "12-expiry-cleared-by-server-status.png",
+      "name": "expiry-cleared-by-server-status",
+      "status": "ok",
+      "detail": ""
+    }
+  ]
+}

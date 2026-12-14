@@ -451,6 +451,58 @@ async function main() {
     });
   };
   /**
+   * DISPOSABLE-DB ACCEPTANCE FIXTURE (labeled) — same class as /provision and /fund.
+   *
+   * Fresh databases ship an EMPTY governed `banks` directory (no writer exists in this repo),
+   * so the bank picker and automatic account-name enquiry cannot be exercised at all without
+   * one directory row. This inserts exactly ONE ACTIVE/NIP fixture bank — and optionally ONE
+   * saved BANK_ACCOUNT recipient for a customer — into THIS throwaway cluster only.
+   *
+   * What it is NOT: not provider evidence, not a successful enquiry, not a governed production
+   * directory row, not an activation/config/consent/route payload. The enquiry path still has
+   * no usable provider, so every account-enquiry in this environment honestly returns
+   * outcome=UNAVAILABLE regardless of this fixture.
+   */
+  const seedBankingFixture = async ({ customerId, accountNumber, accountName } = {}) => {
+    const bankCode = 'ARENA01';
+    await dataSource.query(
+      `INSERT INTO banks (bank_code, bank_name, short_name, nip_supported, status)
+       VALUES ($1, 'Arena Fixture Bank', 'Fixture', true, 'ACTIVE')
+       ON CONFLICT (bank_code) DO NOTHING`,
+      [bankCode],
+    );
+    let beneficiaryId = null;
+    if (customerId) {
+      const number = String(accountNumber || '0123456789');
+      const name = String(accountName || 'Fixture Saved Recipient');
+      const rows = await dataSource.query(
+        `INSERT INTO customer_beneficiaries
+           (customer_id, beneficiary_type, display_name, reference,
+            destination_identifier, normalized_destination_identifier,
+            destination_name, destination_institution, status, verified, saved_at, version)
+         VALUES ($1, 'BANK_ACCOUNT', $2, $3, $4, $4, $2, $5, 'ACTIVE', true, clock_timestamp(), 1)
+         ON CONFLICT DO NOTHING
+         RETURNING id`,
+        [
+          customerId,
+          name,
+          `arena20.fixture.${randomUUID().slice(0, 8)}`,
+          number,
+          bankCode,
+        ],
+      );
+      beneficiaryId = rows[0]?.id ?? null;
+    }
+    return {
+      ok: true,
+      fixture: 'banking-directory',
+      bankCode,
+      bankName: 'Arena Fixture Bank',
+      beneficiaryId,
+      note: 'labeled disposable-DB fixture — not provider evidence, not a governed production row',
+    };
+  };
+  /**
    * Marks a customer's live credential as workforce-issued temporary (rotationRequired) with a
    * known plaintext, so the B01 first-login rotation screen can be walked and captured. The
    * credential row mirrors what AdminCustomerCredentialsController issues — hash only, bounded
@@ -794,7 +846,8 @@ async function main() {
         req.url !== '/provision' &&
         req.url !== '/rotate' &&
         req.url !== '/staff-token' &&
-        req.url !== '/register-claimable')
+        req.url !== '/register-claimable' &&
+        req.url !== '/seed-banking-fixture')
     ) {
       res.writeHead(404).end();
       return;
@@ -813,7 +866,9 @@ async function main() {
                 ? await staffToken(String(payload.role || 'OPERATIONS'), String(payload.label || 'cap'))
                 : req.url === '/register-claimable'
                   ? await registerClaimable(payload)
-                  : await provision(payload);
+                  : req.url === '/seed-banking-fixture'
+                    ? await seedBankingFixture(payload)
+                    : await provision(payload);
         res
           .writeHead(200, { 'content-type': 'application/json' })
           .end(JSON.stringify(result ?? { ok: true }));
