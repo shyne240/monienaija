@@ -417,6 +417,25 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     expect(ApiClient.patch).not.toHaveBeenCalled();
   });
 
+  test('C02 Overview shows the at-a-glance strip and links into the Address evidence tab', async () => {
+    const view = render(
+      <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    await view.findByRole('heading', { name: 'Synthetic Customer 360' });
+    const strip = view.getByLabelText('Customer at a glance');
+    expect(within(strip).getByText('ACCOUNT')).toBeTruthy();
+    expect(within(strip).getByText('Lifecycle only')).toBeTruthy();
+    expect(within(strip).getByText('KYC ASSESSMENT')).toBeTruthy();
+    expect(within(strip).getByText('Not institution eligibility')).toBeTruthy();
+    expect(within(strip).getByText('NEXT ACTION')).toBeTruthy();
+    // The frame's tab wording; the panel keeps documentary and physical verification distinct.
+    expect(view.getByRole('tab', { name: 'Address evidence' })).toBeTruthy();
+    fireEvent.click(view.getByRole('button', { name: 'Inspect address evidence' }));
+    expect(view.getByRole('tab', { name: 'Address evidence' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+  });
+
   test('C06 Wallets tab explains what a balance means and that missing is not zero', async () => {
     const view = render(
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
@@ -871,7 +890,7 @@ test('Proof of Address draft is guarded on tab change and return to directory', 
   const view = render(
     <Customer360Workspace customer={customer} onBack={onBack} onCustomerUpdated={jest.fn()} />,
   );
-  fireEvent.click(view.getByRole('tab', { name: 'Proof of Address & physical verification' }));
+  fireEvent.click(view.getByRole('tab', { name: 'Address evidence' }));
   fireEvent.change(await view.findByLabelText('Issuer (optional)'), {
     target: { value: 'Synthetic issuer' },
   });

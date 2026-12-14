@@ -1719,3 +1719,28 @@
 .cm-confirm-effect dl > div { display:contents; }
 .cm-confirm-effect dt { color:var(--cm-muted, #52655f); font-size:12px; }
 .cm-confirm-effect dd { margin:0; font-weight:700; text-align:right; }
+
+/* C02 — customer-at-a-glance summary strip (Account / KYC assessment / Next action). */
+.cm-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.cm-summary-card {
+  background: #fff;
+  border: 1px solid var(--cm-border, #e2e8f0);
+  border-radius: 10px;
+  padding: 16px 18px;
+}
+.cm-summary-value {
+  margin: 4px 0 2px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #0f3226;
+}
+.cm-inline-action {
+  display: flex;
+  justify-content: flex-start;
+  margin: 4px 0 14px;
+}

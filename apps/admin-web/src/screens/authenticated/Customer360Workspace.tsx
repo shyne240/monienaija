@@ -744,6 +744,15 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
     if (requestTab(tabs[next])) document.getElementById(tabIds[next])?.focus();
   };
 
+  /** C02 "Next action" summary card: one plain-language next step, never an inferred tier. */
+  const nextActionLabel = (review: RegistrationReview | null): string => {
+    if (!review) return 'Review account';
+    if (review.requirements.some((requirement) => requirement.state !== 'MET')) {
+      return 'Review registration requirements';
+    }
+    return review.activatable ? 'Review enrolment' : 'No action pending';
+  };
+
   const availableStatusActions = useMemo(() => {
     const actions: Array<{ status: string; label: string; tone?: string }> = [];
     if (principal?.readOnlyPrincipal) return actions;
@@ -969,7 +978,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           aria-controls="customer-proof-address-panel"
           onClick={() => requestTab('proof')}
         >
-          Proof of Address & physical verification
+          Address evidence
         </button>
         <button
           id="customer-wallets-tab"
@@ -1082,6 +1091,33 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           aria-labelledby="customer-overview-tab"
           className="cm-workspace-content"
         >
+          {/* C02 — identity, account state, eligibility and servicing stay distinct. */}
+          <div className="cm-summary-strip" aria-label="Customer at a glance">
+            <div className="cm-summary-card">
+              <p className="cm-eyebrow">ACCOUNT</p>
+              <p className="cm-summary-value">{CUSTOMER_STATUSES[customer.status] ?? customer.status}</p>
+              <p className="cm-secondary-line">Lifecycle only</p>
+            </div>
+            <div className="cm-summary-card">
+              <p className="cm-eyebrow">KYC ASSESSMENT</p>
+              <p className="cm-summary-value">{customer.kycStatus ?? 'Unavailable'}</p>
+              <p className="cm-secondary-line">Not institution eligibility</p>
+            </div>
+            <div className="cm-summary-card">
+              <p className="cm-eyebrow">NEXT ACTION</p>
+              <p className="cm-summary-value">
+                {awaitingOverview
+                  ? 'Checking…'
+                  : nextActionLabel(registrationReview)}
+              </p>
+              <p className="cm-secondary-line">
+                {eligibility?.status === 'ELIGIBLE'
+                  ? 'Eligibility recorded'
+                  : 'Eligibility separate from readiness'}
+              </p>
+            </div>
+          </div>
+
           <div className="cm-overview-grid">
             <article className="cm-card cm-card-wide">
               <div className="cm-card-heading">
@@ -1519,6 +1555,17 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 onRecovered={() => setOverviewReloadVersion((version) => version + 1)}
               />
             )}
+
+            {/* C02 cross-link from the readiness card into the Address evidence tab. */}
+            <div className="cm-inline-action">
+              <button
+                className="cm-button cm-button-secondary"
+                type="button"
+                onClick={() => requestTab('proof')}
+              >
+                Inspect address evidence
+              </button>
+            </div>
 
             <CustomerTier3ReadinessPanel
               customerType={customer.type}
