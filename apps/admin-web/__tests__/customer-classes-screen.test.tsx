@@ -272,3 +272,14 @@ test('C15 shows the dependency checklist and filters the class catalogue by sear
   await waitFor(() => expect(screen.queryByText(/Standard \(STANDARD\)/)).toBeNull());
   expect(screen.getByText(/Retail customer \(RETAIL\)/)).toBeTruthy();
 });
+
+
+test('C23 class configuration carries the Catalogue is not assignment note and review aside', async () => {
+  principal(['customer.view', 'customer.manage_classes']);
+  render(<CustomerClassesScreen />);
+  const note = await screen.findByRole('note', { name: 'Catalogue is not assignment' });
+  expect(note.textContent).toMatch(/does not\s*reassign existing customers or approve their KYC/);
+  const aside = screen.getByRole('complementary', { name: 'Review and result' });
+  expect(aside.textContent).toMatch(/Before \/ after\s*Compare the exact version and services/);
+  expect(aside.textContent).toMatch(/Reopen saved class; assignments separate/);
+});

@@ -659,8 +659,13 @@ export const CustomerClassesScreen: React.FC = () => {
         </section>
       )}
       {canManage && loaded && (
-        <form onSubmit={create}>
-          <h2>Create a class</h2>
+        <div className="cm-class-config-grid">
+        <form onSubmit={create} aria-label="Prepare customer-class configuration">
+          <h2>Prepare customer-class configuration</h2>
+          <p className="cm-policy-note" role="note" aria-label="Catalogue is not assignment">
+            <strong>Catalogue is not assignment.</strong> Creating or editing a class does not
+            reassign existing customers or approve their KYC.
+          </p>
           <label>
             Code{' '}
             <input
@@ -692,6 +697,29 @@ export const CustomerClassesScreen: React.FC = () => {
             Create
           </button>
         </form>
+        <aside className="cm-card cm-class-review" aria-label="Review and result">
+          <p className="cm-eyebrow">REVIEW AND RESULT</p>
+          <h2>Review and result</h2>
+          <dl className="cm-detail-grid">
+            <div>
+              <dt>Before / after</dt>
+              <dd>Compare the exact version and services</dd>
+            </div>
+            <div>
+              <dt>Approval</dt>
+              <dd>Use actual class governance</dd>
+            </div>
+            <div>
+              <dt>Result</dt>
+              <dd>Reopen saved class; assignments separate</dd>
+            </div>
+          </dl>
+          <p className="cm-muted">
+            Services, pricing context and limit profile are linked through approved configuration
+            records; creating a class record here does not attach or infer them.
+          </p>
+        </aside>
+        </div>
       )}
     </section>
   );
