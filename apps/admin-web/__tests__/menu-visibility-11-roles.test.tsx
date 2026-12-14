@@ -32,7 +32,7 @@ const ROLE_PRINCIPALS = {
   SUPER_ADMIN: {
     type: 'PRIVILEGED',
     roles: ['SUPER_ADMIN'],
-    scopes: [
+    scopes: ['banking.provider.view', 
       'agent.activate',
       'agent.assign_limit',
       'agent.manage_credentials',
@@ -103,7 +103,7 @@ const ROLE_PRINCIPALS = {
   FINANCE_PREPARER: {
     type: 'OPERATOR',
     roles: ['FINANCE_PREPARER'],
-    scopes: [
+    scopes: ['banking.provider.view', 
       'commission_rule.create',
       'commission_rule.modify',
       'commission_rule.view',
@@ -131,7 +131,7 @@ const ROLE_PRINCIPALS = {
   FINANCE_CONTROLLER: {
     type: 'OPERATOR',
     roles: ['FINANCE_CONTROLLER'],
-    scopes: [
+    scopes: ['banking.provider.view', 
       'agent.defund',
       'agent.fund',
       'commission_rule.create',
@@ -335,6 +335,8 @@ const ALL_NAV_KEYS = [
   'ledgerExplorer',
   'reconciliation',
   'platformFunds',
+  'bankingOperations',
+  'bankingCredentials',
   'feeRules',
   'commissionRules',
   'rewardRules',
@@ -360,6 +362,7 @@ type NavKey = (typeof ALL_NAV_KEYS)[number];
 const EXPECTED: Record<RoleKey, readonly NavKey[]> = {
   SUPER_ADMIN: [
     'dashboard',
+    'bankingCredentials',
     'dashboardSettings',
     'customers',
     'customerClasses',
@@ -370,6 +373,7 @@ const EXPECTED: Record<RoleKey, readonly NavKey[]> = {
     'transfers',
     'ledgerExplorer',
     'reconciliation',
+    'bankingOperations',
     'platformFunds',
     'feeRules',
     'commissionRules',
@@ -387,6 +391,7 @@ const EXPECTED: Record<RoleKey, readonly NavKey[]> = {
   ],
   FINANCE_PREPARER: [
     'dashboard',
+    'bankingCredentials',
     'institutions',
     'ledgerExplorer',
     'platformFunds',
@@ -402,6 +407,7 @@ const EXPECTED: Record<RoleKey, readonly NavKey[]> = {
   // request), so the console must be reachable to inspect frozen proposals before deciding.
   FINANCE_CONTROLLER: [
     'dashboard',
+    'bankingCredentials',
     'agents',
     'institutions',
     'ledgerExplorer',
@@ -428,6 +434,7 @@ const EXPECTED: Record<RoleKey, readonly NavKey[]> = {
     'transfers',
     'ledgerExplorer',
     'reconciliation',
+    'bankingOperations',
     'platformFunds',
     'feeRules',
     'commissionRules',
@@ -480,7 +487,9 @@ const EXPECTED: Record<RoleKey, readonly NavKey[]> = {
   ],
   RISK_FRAUD: ['dashboard', 'fraudCases'],
   CUSTOMER_SERVICE: ['dashboard', 'customers', 'customerClasses', 'support'],
-  TREASURY: ['dashboard', 'reconciliation'],
+  // bankingOperations is visible because TREASURY holds reconciliation.view (per the seed
+  // catalogue). It does NOT hold banking.provider.view, so Monnify credentials stays hidden.
+  TREASURY: ['dashboard', 'bankingOperations', 'reconciliation'],
 };
 
 /**
@@ -507,7 +516,7 @@ const SECTION_KEYS: Record<string, readonly NavKey[]> = {
   // set, so they are not listed here. Adding them without also deriving every role's expectation
   // produced false assertions (the catalogue's fixtures did not carry banking.provider.view, which
   // three seeded roles do hold). Left as a documented coverage gap rather than a wrong truth.
-  finance: ['ledgerExplorer', 'reconciliation', 'platformFunds'],
+  finance: ['ledgerExplorer', 'reconciliation', 'platformFunds', 'bankingOperations'],
   commercial: [
     'feeRules',
     'commissionRules',
@@ -518,6 +527,7 @@ const SECTION_KEYS: Record<string, readonly NavKey[]> = {
   ],
   compliance: ['kycQueue', 'complianceCases', 'fraudCases'],
   platform: [
+    'bankingCredentials',
     'workforceAccess',
     'roleGovernance',
     'superAdminRecovery',
@@ -542,6 +552,8 @@ const SCREEN_MARKERS: Record<NavKey, RegExp> = {
   ledgerExplorer: /Ledger Core & Reversals Desk/i,
   reconciliation: /Independent Reconciliation & Breaks Desk/i,
   platformFunds: /Platform Funds vs\. Bank/i,
+  bankingOperations: /Banking operations/i,
+  bankingCredentials: /Monnify Banking credentials/i,
   feeRules: /Commercial Rule Registries/i,
   commissionRules: /Commercial Rule Registries/i,
   rewardRules: /Commercial Rule Registries/i,

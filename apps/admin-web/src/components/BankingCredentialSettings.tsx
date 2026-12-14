@@ -241,6 +241,13 @@ export const BankingCredentialSettings: React.FC<Props> = ({ principal, onGuardC
     return <Alert tone="info">Loading Monnify Banking credential profiles…</Alert>;
   }
 
+  /*
+  Read once, defensively. `adapter` is typed as required, but the type describes a complete
+  response — not a guarantee that every response is complete. Dereferencing it unconditionally made
+  this entire screen throw on a partial payload, which is worse than showing nothing: the operator
+  loses the profile status too.
+*/
+  const adapterEvidence = status?.adapter;
   return (
     <div className="banking-credential-settings" data-testid="banking-credential-settings">
       <header className="banking-credential-settings__header">
@@ -281,36 +288,43 @@ export const BankingCredentialSettings: React.FC<Props> = ({ principal, onGuardC
             <h3>Adapter configuration in use</h3>
             <StatusBadge
               tone={
-                status.adapter.describeConfiguration?.credentialSource === 'APPROVED_PROFILE'
+                /*
+                 * `adapter` is typed as required, but the type describes a complete response — not
+                 * a guarantee that every response is complete. Dereferencing it unconditionally made
+                 * this whole screen throw on a partial payload, which is worse than showing nothing:
+                 * the operator loses the profile status too. Reading it defensively keeps the screen
+                 * usable and reports the missing evidence as missing.
+                 */
+                adapterEvidence?.describeConfiguration?.credentialSource === 'APPROVED_PROFILE'
                   ? 'success'
-                  : status.adapter.describeConfiguration?.credentialSource === 'STATIC_ENV'
+                  : adapterEvidence?.describeConfiguration?.credentialSource === 'STATIC_ENV'
                     ? 'warning'
                     : 'neutral'
               }
             >
-              {status.adapter.describeConfiguration?.credentialSource ?? 'UNRESOLVED'}
+              {adapterEvidence?.describeConfiguration?.credentialSource ?? 'UNRESOLVED'}
             </StatusBadge>
           </div>
           <dl className="banking-credential-card__facts">
             <div>
               <dt>Adapter registered</dt>
-              <dd>{status.adapter.adapterRegistered ? 'yes' : 'no'}</dd>
+              <dd>{adapterEvidence ? (adapterEvidence.adapterRegistered ? 'yes' : 'no') : 'Not reported'}</dd>
             </div>
             <div>
               <dt>Environment</dt>
               <dd>
-                <code>{status.adapter.describeConfiguration?.environment ?? '—'}</code>
+                <code>{adapterEvidence?.describeConfiguration?.environment ?? '—'}</code>
               </dd>
             </div>
             <div>
               <dt>Approved profile version</dt>
               <dd data-testid="banking-adapter-credential-version">
-                {status.adapter.describeConfiguration?.credentialVersion ?? '—'}
+                {adapterEvidence?.describeConfiguration?.credentialVersion ?? '—'}
               </dd>
             </div>
             <div>
               <dt>Contract code present</dt>
-              <dd>{status.adapter.describeConfiguration?.contractCodePresent ? 'yes' : 'no'}</dd>
+              <dd>{adapterEvidence?.describeConfiguration ? (adapterEvidence.describeConfiguration.contractCodePresent ? 'yes' : 'no') : 'Not reported'}</dd>
             </div>
           </dl>
           <p className="banking-credential-settings__muted">
