@@ -1,7 +1,7 @@
 import './operational-surfaces.css';
 import './agent-network-redesign.css';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollRegion } from '../../design-system/primitives';
+import { PageHeader, ScrollRegion } from '../../design-system/primitives';
 import { EmptyState, ErrorState, LoadingState } from '../../design-system/workflow-states';
 import { WorkspaceDrawer, WorkspaceFilterTabs } from '../../design-system/WorkspaceDrawer';
 import { formatMinorUnits } from '../../utils/financial-display';
@@ -2896,15 +2896,26 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
 
   return (
     <div className="mn-operational" style={wrap}>
+      {/*
+        Approved frame G01 — crumb, title and its lede: "Find an Agent by business name or
+        reference, then open their operational record." The previous heading was a <h2>, so this
+        screen had NO level-one heading at all: screen-reader heading navigation started at level
+        two, and the page's own name was not exposed as the document's title. The h2 was styled as
+        the page title, so this was invisible to everyone driving the UI with a mouse. Replaced
+        with the design system's PageHeader, which emits a proper <h1> and the focus target.
+      */}
+      <PageHeader
+        breadcrumb={['Agents', 'Agent network']}
+        eyebrow="AGENT OPERATIONS"
+        title="Agent network"
+        description="Find an Agent by business name or reference, then open their operational record."
+      />
+      {/*
+        The section jump-links survive the heading change; the duplicated title and lede do not.
+        They are in-page anchors to #agent-directory / #agent-applications, not navigation chrome,
+        so removing them would strand the anchors.
+      */}
       <header className="agent-network-header">
-        <div>
-          <p className="agent-network-eyebrow">AGENT OPERATIONS</p>
-          <h2>Agent Network Management</h2>
-          <p>
-            Review onboarding and manage your agent network in one place. Available actions depend
-            on your workforce access.
-          </p>
-        </div>
         <nav aria-label="Agent network sections">
           <a href="#agent-directory">Agent directory</a>
           {canReviewApplications && <a href="#agent-applications">Onboarding applications</a>}

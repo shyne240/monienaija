@@ -217,7 +217,12 @@ test('a later selection supersedes an in-flight direct lookup', async () => {
 test('directory and direct lookup are both suppressed without agent.view', () => {
   session(['agent.review_application']);
   render(<AgentNetworkScreen initialAgentId={offPage.id} />);
-  expect(screen.getByTestId('agent-directory-not-entitled')).toBeTruthy();
+  // A principal holding neither `agent.view` nor a funding function now gets the B5 denied
+  // WORKSPACE rather than the inline one-line notice, so the assertion targets the branch that
+  // actually renders. The behaviour under test — neither the directory nor the direct lookup fires
+  // a request — is unchanged and still asserted.
+  expect(screen.getByTestId('agent-funding-denied-workspace')).toBeTruthy();
+  expect(screen.queryByTestId('agent-directory-not-entitled')).toBeNull();
   expect(get).not.toHaveBeenCalled();
 });
 
