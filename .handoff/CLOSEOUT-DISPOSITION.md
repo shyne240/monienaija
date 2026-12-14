@@ -122,6 +122,7 @@ the gate is being evaluated, not bypassed.
 
 **This resolves a dependency, not an A088 item.** `DEP-5` blocked success screens and receipts, not
 A088. All 32 native checks are unaffected.
+
 ---
 
 ## 4. All 32 native checks remain NOT PERFORMED
