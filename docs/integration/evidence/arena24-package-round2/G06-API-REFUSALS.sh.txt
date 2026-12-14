@@ -1,0 +1,11 @@
+#!/bin/bash
+# API refusal + recovery checks with bearer tokens (same tokens the admin UI uses). Args: B-app-id A-app-id
+B=http://127.0.0.1:5185/api/v1
+tok(){ curl -s -m 20 -X POST $B/internal/a2/workforce/local-admin-sessions -H 'content-type: application/json' -d "{\"email\":\"$1@monienaija.local\",\"password\":\"MonieNaija_$2_123!\"}" | python3 -c "import sys,json;print(json.load(sys.stdin)['accessToken'])"; }
+ANM=$(tok agent-network-manager AGENT_NETWORK_MANAGER); SA=$(tok super-admin SUPER_ADMIN)
+code(){ curl -s -m 30 -o /tmp/resp.json -w "%{http_code}" "$@"; }
+echo "submitter approves B (expect 403):      $(code -X POST $B/internal/agents/applications/$1/approve -H "authorization: Bearer $ANM") $(head -c 110 /tmp/resp.json)"
+echo "SUPER_ADMIN activates UNAPPROVED B (expect 409, no mutation): $(code -X POST $B/internal/admin/agents/applications/$1/activate -H "authorization: Bearer $SA") $(head -c 140 /tmp/resp.json)"
+echo "repeat activation of already ACTIVE A (recovery, expect 200, same Agent):"
+code -X POST $B/internal/admin/agents/applications/$2/activate -H "authorization: Bearer $SA" >/dev/null; echo "  first: $(cat /tmp/resp.json | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('id'),d.get('status'))")"
+echo "  second: $(code -X POST $B/internal/admin/agents/applications/$2/activate -H "authorization: Bearer $SA") $(cat /tmp/resp.json | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('id'),d.get('status'))" 2>/dev/null)"

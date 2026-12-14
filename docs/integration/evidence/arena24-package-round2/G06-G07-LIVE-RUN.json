@@ -1,0 +1,87 @@
+{
+  "run": "18466",
+  "fixtures": {
+    "A": "234eec6a-9b8a-4a37-8c61-ee3583a5055d",
+    "B": "bb4ef15c-4b0f-4754-a448-57eb79e497d1",
+    "C": "f9d1d0c7-d248-475c-9151-f7db442e58bf"
+  },
+  "submitter_approve_disabled": true,
+  "submitter_reject_disabled": true,
+  "submitter_sod_text": true,
+  "submitter_activation_hidden": 0,
+  "submitter_B_activation_text": "Activation is not available until the application is APPROVED. It is currently SUBMITTED.",
+  "submitter_B_activate_buttons": 0,
+  "A_before": [
+    {
+      "reference": "AGENT-APP-5DB5EA5D",
+      "status": "SUBMITTED",
+      "agent_id": null
+    }
+  ],
+  "A_after_approve": [
+    {
+      "reference": "AGENT-APP-5DB5EA5D",
+      "status": "APPROVED",
+      "agent_id": "c08a5330-94b4-4ec6-a85d-f85a9071d3a9"
+    }
+  ],
+  "A_result_text": "Activated Agent AGT-G06-A18466 was created from this application and is ACTIVE.",
+  "A_after_activate": [
+    {
+      "reference": "AGENT-APP-5DB5EA5D",
+      "status": "APPROVED",
+      "agent_id": "c08a5330-94b4-4ec6-a85d-f85a9071d3a9"
+    }
+  ],
+  "A_agent_rows": [
+    {
+      "reference": "AGT-G06-A18466",
+      "status": "ACTIVE",
+      "id": "c08a5330-94b4-4ec6-a85d-f85a9071d3a9"
+    }
+  ],
+  "reopened_agent_has_ref": true,
+  "A_reopen_linked": "Linked Agent: c08a5330-94b4-4ec6-a85d-f85a9071d3a9",
+  "A_reopen_status": "Business G06 Run Review 18466 Applicant AGT-G06-A18466 Requested class Local Dev Agent Class (AGENT-CLASS-371989D6) Contact email g06fx@example.com Status APPROVED",
+  "B_activate_buttons_SA": 0,
+  "B_api_note": "API refusal checked separately with bearer tokens (see g06-api-refusals.sh)",
+  "B_before": [
+    {
+      "reference": "AGENT-APP-4CE9EC6D",
+      "status": "SUBMITTED",
+      "agent_id": null
+    }
+  ],
+  "B_after": [
+    {
+      "reference": "AGENT-APP-4CE9EC6D",
+      "status": "SUBMITTED",
+      "agent_id": null
+    }
+  ],
+  "B_agent_rows": [],
+  "C_after_approve": [
+    {
+      "reference": "AGENT-APP-1D630882",
+      "status": "APPROVED",
+      "agent_id": "4bb82373-b05b-436c-a88b-d8ceb19abca3"
+    }
+  ],
+  "C_manager_activate_visible": 1,
+  "C_after_double": [
+    {
+      "reference": "AGENT-APP-1D630882",
+      "status": "APPROVED",
+      "agent_id": "4bb82373-b05b-436c-a88b-d8ceb19abca3"
+    }
+  ],
+  "C_agent_rows": [
+    {
+      "reference": "AGT-G06-C18466",
+      "status": "ACTIVE",
+      "id": "4bb82373-b05b-436c-a88b-d8ceb19abca3"
+    }
+  ],
+  "C_result_text": "Activated Agent AGT-G06-C18466 was created from this application and is ACTIVE.",
+  "console_refusals": []
+}

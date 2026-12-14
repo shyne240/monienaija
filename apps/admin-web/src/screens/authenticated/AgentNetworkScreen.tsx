@@ -749,6 +749,14 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     null,
   );
   const [inspectAppLoading, setInspectAppLoading] = useState(false);
+  // G06/G07: the Agent created by the last activation in this session, shown as the result step.
+  const [activationResult, setActivationResult] = useState<{
+    applicationId: string;
+    agentId: string;
+    reference: string;
+  } | null>(null);
+  // Tracks which application the review detail shows, so decisions refresh that record.
+  const inspectedIdRef = useRef<string | null>(null);
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
   const [applicationBusyId, setApplicationBusyId] = useState<string | null>(null);
 
@@ -2692,9 +2700,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         typeof detail.status !== 'string'
       )
         throw new Error('Application details could not be verified.');
+      inspectedIdRef.current = detail.id;
       setInspectedApplication(detail);
     } catch (e: any) {
       if (mountedRef.current) {
+        inspectedIdRef.current = null;
         setInspectedApplication(null);
         setApplicationsError(e?.message || 'Failed to load application details');
       }
@@ -2758,6 +2768,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
             : activated.reference !== app.applicantReference)
         )
           throw new Error('Activation receipt did not match the application.');
+        setActivationResult({
+          applicationId: app.id,
+          agentId: activated.id,
+          reference: activated.reference,
+        });
         setApplicationsMsg(
           `Application ${app.reference} activated as Agent ${activated.reference}.`,
         );
@@ -2806,6 +2821,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     } finally {
       applicationActionRef.current = false;
       if (mountedRef.current) setApplicationBusyId(null);
+      // Re-read the reviewed record so the detail shows the persisted status, not the pre-click one.
+      if (mountedRef.current && inspectedIdRef.current === app.id) void inspectApplication(app.id);
     }
   };
 
@@ -3753,61 +3770,294 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               );
             })()}
 
-          {inspectedApplication && (
-            <div style={{ ...card, marginTop: 12 }} data-testid="inspected-agent-application">
-              <div style={sectionHead}>
-                <strong>Application Detail — {inspectedApplication.reference}</strong>
-                <button
-                  type="button"
-                  style={smallBtn}
-                  onClick={() => setInspectedApplication(null)}
+          {inspectedApplication &&
+            (() => {
+              const app = inspectedApplication;
+              const panelBusy =
+                Boolean(applicationBusyId) ||
+                onboardingBusy ||
+                onboardingOpen ||
+                applicationsLoading ||
+                applicationsNeedRefresh ||
+                !canChangeApplications;
+              const selfSubmittedHere = app.selfSubmitted === true;
+              const canReview = app.status === 'SUBMITTED';
+              const canDecide = app.status === 'SUBMITTED' || app.status === 'UNDER_REVIEW';
+              const reasonText = (rejectReasons[app.id] || '').trim();
+              const payloadEntries = app.payload ? Object.entries(app.payload) : [];
+              const detailClass = classCatalog.find((c) => c.id === app.agentClassId);
+              const authorityText: Record<string, string> = {
+                DRAFT: 'Not yet submitted. Submit the saved draft for review.',
+                SUBMITTED: 'Awaiting independent review by an operator other than the submitter.',
+                UNDER_REVIEW:
+                  'Under review. Decide as an operator other than the submitter.',
+                APPROVED:
+                  'Approved. Activation is a separate step and creates the Agent.',
+                REJECTED: 'Rejected. The rejection reason is recorded on the application.',
+              };
+              /*
+               * Approval creates a PENDING Agent linked to the application; activation moves it to
+               * ACTIVE. The detail projection does not carry the linked status, so take it from the
+               * queue projection (the same rule the queue row uses).
+               */
+              const linkedStatus =
+                app.linkedAgentStatus ??
+                applications.find((a) => a.id === app.id)?.linkedAgentStatus ??
+                null;
+              const activatable =
+                app.status === 'APPROVED' && (!app.agentId || linkedStatus === 'PENDING');
+              const linkedToAgent = !!app.agentId && !activatable;
+              const activatedHere = activationResult?.applicationId === app.id ? activationResult : null;
+              return (
+                <section
+                  style={{ ...card, marginTop: 12 }}
+                  data-testid="inspected-agent-application"
+                  aria-label={`Review Agent application ${app.reference}`}
                 >
-                  Close detail
-                </button>
-              </div>
-              <div
-                style={{
-                  marginTop: 6,
-                  fontSize: 12,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 4,
-                }}
-              >
-                <div>
-                  <strong>Applicant:</strong> {inspectedApplication.applicantReference} ·{' '}
-                  <strong>Business:</strong> {inspectedApplication.businessName || '—'} ·{' '}
-                  <strong>Email:</strong> {inspectedApplication.contactEmail || '—'}
-                </div>
-                <div>
-                  <strong>Status:</strong> {inspectedApplication.status} ·{' '}
-                  <strong>Class ID:</strong> <code>{inspectedApplication.agentClassId}</code>
-                  {inspectedApplication.version != null && (
-                    <>
-                      {' '}
-                      · <strong>Version:</strong> {inspectedApplication.version}
-                    </>
-                  )}
-                </div>
-                {inspectedApplication.payload &&
-                  Object.keys(inspectedApplication.payload).length > 0 && (
-                    <div style={{ marginTop: 4 }}>
-                      <strong>Submitted Questionnaire / Evidence Metadata:</strong>
-                      <ul style={compactList}>
-                        {Object.entries(inspectedApplication.payload).map(([k, v]) => (
-                          <li key={k} style={compactListItem}>
-                            <span>
-                              <code>{k}</code>
-                            </span>
-                            <span>{typeof v === 'object' ? JSON.stringify(v) : String(v)}</span>
-                          </li>
-                        ))}
-                      </ul>
+                  <div style={sectionHead}>
+                    <strong>Review Agent application</strong>
+                    <button
+                      type="button"
+                      style={smallBtn}
+                      onClick={() => {
+                        inspectedIdRef.current = null;
+                        setInspectedApplication(null);
+                      }}
+                    >
+                      Close detail
+                    </button>
+                  </div>
+                  <div className="agent-review-body" data-testid="application-review-detail">
+                    <div className="agent-review-main">
+                      <h4 className="agent-review-title">Application · {app.reference}</h4>
+                      <dl className="agent-review-facts">
+                        <div>
+                          <dt>Business</dt>
+                          <dd>{app.businessName || '—'}</dd>
+                        </div>
+                        <div>
+                          <dt>Applicant</dt>
+                          <dd>{app.applicantReference}</dd>
+                        </div>
+                        <div>
+                          <dt>Requested class</dt>
+                          <dd>
+                            {detailClass
+                              ? `${detailClass.name} (${detailClass.code})`
+                              : <code>{app.agentClassId}</code>}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Contact email</dt>
+                          <dd>{app.contactEmail || '—'}</dd>
+                        </div>
+                        <div>
+                          <dt>Status</dt>
+                          <dd>
+                            <span style={badge(app.status)}>{app.status}</span>
+                          </dd>
+                        </div>
+                      </dl>
+
+                      {canDecide && (
+                        <div className="agent-review-decision">
+                          <label htmlFor="agent-review-reason">
+                            <strong>Rejection reason</strong>
+                          </label>
+                          <input
+                            id="agent-review-reason"
+                            aria-label={`Rejection reason for ${app.reference}`}
+                            placeholder="Required to reject. Not recorded on approve."
+                            value={rejectReasons[app.id] || ''}
+                            onChange={(e) =>
+                              setRejectReasons((cur) => ({ ...cur, [app.id]: e.target.value }))
+                            }
+                            style={inlineInput}
+                            disabled={panelBusy}
+                          />
+                          {selfSubmittedHere && (
+                            <p style={smallMuted} data-testid="application-sod-blocked">
+                              You submitted this application, so you cannot approve or reject it.
+                              Separation of duties requires a different operator holding review
+                              permission to decide it.
+                            </p>
+                          )}
+                          <div style={actionRow}>
+                            {canReview && (
+                              <button
+                                type="button"
+                                style={smallBtn}
+                                disabled={panelBusy}
+                                onClick={() => void handleApplicationAction(app, 'review')}
+                              >
+                                Mark under review
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              style={successBtn}
+                              disabled={panelBusy || selfSubmittedHere}
+                              aria-disabled={selfSubmittedHere}
+                              onClick={() => void handleApplicationAction(app, 'approve')}
+                            >
+                              Approve application
+                            </button>
+                            <button
+                              type="button"
+                              style={dangerBtn}
+                              disabled={panelBusy || selfSubmittedHere || !reasonText}
+                              aria-disabled={selfSubmittedHere}
+                              onClick={() => void handleApplicationAction(app, 'reject')}
+                            >
+                              Reject application
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {activatable && (
+                        <div className="agent-review-callout" role="note">
+                          <strong>Approval is not activation</strong>
+                          <p>
+                            The applicant does not become an operational Agent merely because the
+                            review was approved. Activation is a separate, permitted step below.
+                          </p>
+                        </div>
+                      )}
+
+                      <section
+                        className="agent-review-activation"
+                        aria-label="Activation review"
+                        data-testid="application-activation-review"
+                      >
+                        <h5>Activation review</h5>
+                        {!activatable && !linkedToAgent && (
+                          <p style={smallMuted} data-testid="activation-not-available">
+                            Activation is not available until the application is APPROVED. It is
+                            currently {app.status}.
+                          </p>
+                        )}
+                        {activatable && (
+                          <>
+                            <dl className="agent-review-facts">
+                              <div>
+                                <dt>{app.agentId ? 'Linked Agent (PENDING)' : 'Agent to create'}</dt>
+                                <dd>
+                                  {app.agentId ? <code>{app.agentId}</code> : app.applicantReference}
+                                </dd>
+                              </div>
+                              <div>
+                                <dt>Agent class</dt>
+                                <dd>{detailClass ? detailClass.name : app.agentClassId}</dd>
+                              </div>
+                              <div>
+                                <dt>Status change</dt>
+                                <dd>PENDING → ACTIVE</dd>
+                              </div>
+                            </dl>
+                            <AgentOnboardingPreActivationPanel
+                              agentClassId={app.agentClassId}
+                              agentClass={
+                                detailClass
+                                  ? {
+                                      id: detailClass.id,
+                                      code: detailClass.code,
+                                      name: detailClass.name,
+                                      isActive: detailClass.isActive,
+                                      applicableServices: detailClass.applicableServices,
+                                    }
+                                  : null
+                              }
+                            />
+                            {canActivate ? (
+                              <button
+                                type="button"
+                                style={successBtn}
+                                disabled={panelBusy}
+                                onClick={() =>
+                                  void handleApplicationAction(
+                                    { ...app, linkedAgentStatus: linkedStatus },
+                                    'activate',
+                                  )
+                                }
+                              >
+                                Activate as Agent
+                              </button>
+                            ) : (
+                              <p style={smallMuted}>
+                                Your role does not hold permission to activate Agents.
+                              </p>
+                            )}
+                          </>
+                        )}
+                        {linkedToAgent && (
+                          <p style={smallMuted}>
+                            Linked Agent: <code>{app.agentId}</code>
+                            {linkedStatus ? ` · ${linkedStatus}` : ''}
+                          </p>
+                        )}
+                        {activatedHere && (
+                          <div
+                            className="agent-review-callout agent-review-callout--ok"
+                            role="status"
+                            data-testid="activation-result"
+                          >
+                            <strong>Activated</strong>
+                            <p>
+                              Agent <code>{activatedHere.reference}</code> was created from this
+                              application and is ACTIVE.
+                            </p>
+                          </div>
+                        )}
+                        {!!app.agentId && (
+                          <button
+                            type="button"
+                            style={smallBtn}
+                            disabled={agentBusy}
+                            onClick={() => app.agentId && findAgentDetail(app.agentId)}
+                          >
+                            Open Agent record
+                          </button>
+                        )}
+                      </section>
                     </div>
-                  )}
-              </div>
-            </div>
-          )}
+
+                    <aside className="agent-review-evidence" aria-label="Review evidence">
+                      <h5>Review evidence</h5>
+                      <dl className="agent-review-facts agent-review-facts--stack">
+                        <div>
+                          <dt>Submitted items</dt>
+                          <dd>{payloadEntries.length}</dd>
+                        </div>
+                        <div>
+                          <dt>Version</dt>
+                          <dd>{app.version != null ? `v${app.version}` : '—'}</dd>
+                        </div>
+                        <div>
+                          <dt>Current authority</dt>
+                          <dd>{authorityText[app.status] || app.status}</dd>
+                        </div>
+                      </dl>
+                      {payloadEntries.length > 0 && (
+                        <>
+                          <h6>Submitted questionnaire / evidence metadata</h6>
+                          <ul style={compactList} data-testid="application-evidence-list">
+                            {payloadEntries.map(([k, v]) => (
+                              <li key={k} style={compactListItem}>
+                                <span>
+                                  <code>{k}</code>
+                                </span>
+                                <span>{typeof v === 'object' ? JSON.stringify(v) : String(v)}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
+                    </aside>
+                  </div>
+                </section>
+              );
+            })()}
         </section>
       )}
 

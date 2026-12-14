@@ -1,0 +1,107 @@
+const { chromium } = require('/home/user/monienaija/node_modules/playwright-core');
+const { Client } = require('/home/user/monienaija/node_modules/pg');
+const out = {};
+const { execSync } = require('child_process');
+const mk = (name, ref) => { const r = execSync(`/tmp/g06-fx.sh "${name}" ${ref}`).toString(); return r.match(/id=(\S+)/)[1]; };
+const run = Date.now().toString().slice(-5);
+const idA = mk('G06 Run Review ' + run, 'AGT-G06-A' + run);
+const idB = mk('G06 Run Unapproved ' + run, 'AGT-G06-B' + run);
+const idC = mk('G06 Run Duplicate ' + run, 'AGT-G06-C' + run);
+out.run = run; out.fixtures = { A: idA, B: idB, C: idC };
+const A = { ref: 'AGT-G06-A' + run, id: idA };
+const B = { ref: 'AGT-G06-B' + run, id: idB };
+const C = { ref: 'AGT-G06-C' + run, id: idC };
+const db = async (sql, args) => { const c = new Client({ host: '127.0.0.1', port: 5433, user: 'monienaija', password: process.env.MN_DB_PASSWORD, database: 'monienaija' }); await c.connect(); const r = (await c.query(sql, args)).rows; await c.end(); return r; };
+const appState = (id) => db('select reference,status,agent_id from agent_applications where id=$1', [id]);
+const agentRows = (ref) => db('select reference,status,id from agents where reference=$1', [ref]);
+const login = async (page, email, pw) => {
+  await page.goto('http://localhost:5185/', { waitUntil: 'networkidle' });
+  await page.fill('#admin-login-email', email); await page.fill('#admin-login-password', pw);
+  await page.click('button[type="submit"]'); await page.waitForSelector('[data-testid="desktop-nav"]', { timeout: 20000 });
+};
+const openAgents = async (page) => {
+  const load = page.getByRole('button', { name: /Load applications|Refresh applications/ }).first();
+  if (!(await load.isVisible().catch(() => false))) {
+    const sec = page.locator('[data-testid="section-agents"]'); if (await sec.count()) { await sec.first().click().catch(() => {}); await page.waitForTimeout(300); }
+    const nav = page.locator('[data-testid="nav-agents"]').first();
+    if (await nav.isVisible().catch(() => false)) await nav.click(); await page.waitForTimeout(1000);
+  }
+  await page.getByRole('button', { name: /Load applications|Refresh applications/ }).first().click(); await page.waitForTimeout(1200);
+};
+const inspect = async (page, o) => {
+  await page.locator(`[data-testid="application-row-${o.id}"]`).first().getByRole('button', { name: 'Inspect details' }).click();
+  await page.waitForSelector('[data-testid="application-review-detail"]', { timeout: 10000 }); await page.waitForTimeout(600);
+  await page.locator('[data-testid="application-review-detail"]').scrollIntoViewIfNeeded();
+};
+const panel = (page) => page.locator('[data-testid="application-review-detail"]');
+const btn = (page, name) => panel(page).getByRole('button', { name, exact: true });
+const bad = [];
+(async () => {
+  const b = await chromium.launch({ executablePath: '/tmp/chromium', args: ['--no-sandbox'] });
+  // ---- Submitting principal (manager) ----
+  const ctxM = await b.newContext({ viewport: { width: 1440, height: 1000 } });
+  const pm = await ctxM.newPage();
+  pm.on('response', r => { if (r.url().includes('/api/v1/') && r.status() >= 400) bad.push(r.status() + ' ' + r.request().method() + ' ' + r.url().replace(/^.*\/api\/v1/, '')); });
+  await login(pm, 'agent-network-manager@monienaija.local', process.env.MN_AGENT_NETWORK_MANAGER_PASSWORD);
+  await openAgents(pm);
+  await inspect(pm, A);
+  out.submitter_approve_disabled = await btn(pm, 'Approve application').isDisabled();
+  out.submitter_reject_disabled = await btn(pm, 'Reject application').isDisabled();
+  out.submitter_sod_text = (await pm.getByTestId('application-sod-blocked').count()) > 0;
+  out.submitter_activation_hidden = (await pm.getByRole('button', { name: 'Activate as Agent' }).count());
+  await panel(pm).screenshot({ path: '/tmp/g06-1-submitter-refused.png' });
+  await inspect(pm, B);
+  out.submitter_B_activation_text = (await pm.getByTestId('activation-not-available').innerText()).replace(/\s+/g, ' ');
+  out.submitter_B_activate_buttons = await pm.getByRole('button', { name: 'Activate as Agent' }).count();
+  await panel(pm).screenshot({ path: '/tmp/g06-2-unapproved-no-activate.png' });
+  // ---- Independent decision maker (SUPER_ADMIN) ----
+  const ctxS = await b.newContext({ viewport: { width: 1440, height: 1000 } });
+  const ps = await ctxS.newPage();
+  ps.on('response', r => { if (r.url().includes('/api/v1/') && r.status() >= 400) bad.push(r.status() + ' ' + r.request().method() + ' ' + r.url().replace(/^.*\/api\/v1/, '')); });
+  await login(ps, 'super-admin@monienaija.local', process.env.MN_SUPER_ADMIN_PASSWORD);
+  await openAgents(ps);
+  await inspect(ps, A);
+  out.A_before = await appState(A.id);
+  await btn(ps, 'Mark under review').click(); await ps.waitForTimeout(1200);
+  await inspect(ps, A);
+  await btn(ps, 'Approve application').click(); await ps.waitForTimeout(1200);
+  await inspect(ps, A);
+  out.A_after_approve = await appState(A.id);
+  await panel(ps).screenshot({ path: '/tmp/g06-3-approved-activation-review.png' });
+  await btn(ps, 'Activate as Agent').click(); await ps.waitForTimeout(1800);
+  await inspect(ps, A);
+  out.A_result_text = (await ps.getByTestId('activation-result').innerText().catch(() => 'MISSING')).replace(/\s+/g, ' ');
+  out.A_after_activate = await appState(A.id);
+  out.A_agent_rows = await agentRows(A.ref);
+  await panel(ps).screenshot({ path: '/tmp/g06-4-activation-result.png' });
+  // open the Agent from the result, then reopen the application from a fresh load
+  await btn(ps, 'Open Agent record').click(); await ps.waitForTimeout(1800);
+  out.reopened_agent_has_ref = (await ps.locator('body').innerText()).includes(A.ref);
+  await ps.screenshot({ path: '/tmp/g06-5-reopened-agent.png' });
+  await ps.reload({ waitUntil: 'networkidle' }); await ps.waitForTimeout(800);
+  await openAgents(ps); await inspect(ps, A);
+  out.A_reopen_linked = (await panel(ps).innerText()).match(/Linked Agent: \S+/)?.[0] || null;
+  out.A_reopen_status = (await panel(ps).locator('.agent-review-facts').first().innerText()).replace(/\s+/g, ' ').slice(0, 200);
+  await panel(ps).screenshot({ path: '/tmp/g06-6-reopened-application.png' });
+  // unapproved application: SUPER_ADMIN sees no activate, backend refuses without mutation
+  await inspect(ps, B);
+  out.B_activate_buttons_SA = await ps.getByRole('button', { name: 'Activate as Agent' }).count();
+  const B_before = await appState(B.id);
+  out.B_api_note = 'API refusal checked separately with bearer tokens (see g06-api-refusals.sh)';
+  out.B_before = B_before; out.B_after = await appState(B.id); out.B_agent_rows = await agentRows(B.ref);
+  // duplicate/recovery: C1 approved by SUPER_ADMIN, then activated by the manager (holds agent.activate) with a double click
+  await inspect(ps, C); await btn(ps, 'Mark under review').click(); await ps.waitForTimeout(1200);
+  await inspect(ps, C); await btn(ps, 'Approve application').click(); await ps.waitForTimeout(1200);
+  out.C_after_approve = await appState(C.id);
+  await openAgents(pm); await inspect(pm, C);
+  out.C_manager_activate_visible = await btn(pm, 'Activate as Agent').count();
+  await btn(pm, 'Activate as Agent').dblclick(); await pm.waitForTimeout(2500);
+  await inspect(pm, C);
+  out.C_after_double = await appState(C.id);
+  out.C_agent_rows = await agentRows(C.ref);
+  out.C_result_text = (await pm.getByTestId('activation-result').innerText().catch(() => 'MISSING')).replace(/\s+/g, ' ');
+  await panel(pm).screenshot({ path: '/tmp/g06-7-duplicate-safe.png' });
+  out.console_refusals = bad;
+  console.log(JSON.stringify(out, null, 2));
+  await b.close();
+})().catch(e => { console.log('FAIL', e.message); console.log(JSON.stringify(out, null, 2)); process.exit(1); });
