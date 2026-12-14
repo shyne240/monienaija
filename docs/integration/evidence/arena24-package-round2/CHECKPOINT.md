@@ -5,50 +5,71 @@ Durable handoff for the next continuation. Workspace is the source of truth; thi
 ## Revision
 
 - Branch `arena/2e7ff539-monienaija`, status `active`.
-- HEAD **`362f578138d3d7c1db187eda34c0ccb57c476739`** (short `362f578`). Local commits only.
-  Nothing pushed, merged, deployed, activated or granted.
+- Documentation tip **`7234d8f`** (overlay + CSV for C10–C13, C18–C23, C26, C28, C29).
+- Code revision exercised end-to-end: `86d41a8` (C28) was the last code commit driven
+  live; every code commit up to `63579a6` was live-driven on the disposable stack.
+  The last full jest suite run in one pass was at `aaccac1` (1585 passed); the Customer
+  suites were re-run green after each commit this turn (personal-information 31,
+  workspace 55, wizard 25, classes 6).
 - Base commit of the branch: `aa6e706907fa42614e6367f40f8ed5daaa89dcfd`.
+- Local commits only. Nothing pushed, merged, deployed, activated or granted.
 
-## Round-4 commits (Customer 360 continuation)
+## Round-4/5 commits (Customers continuation)
+
+Full ledger (newest first): `7234d8f` · `305561a` · `e260a90` · `b1ba82e` · `fd6f417` ·
+`55d1105` · `96ac505` · `ac53b6c` · `86d41a8` · `ab4f125` · `63579a6` · `00999f2` ·
+`362f578` · `aaa3cd2` · `1d87a09` · `a12e105` · `096fc94` · `e331cdf` · `836a719` ·
+`97d4d55` · `59dd7dc` · `1669398` · `930e3a4` · `0299192` · `9fb0e2f` · `45ae29e` ·
+`84a9551` · `f27bd40` → base `aa6e706`.
 
 | Commit | Content |
 |---|---|
-| `f27bd40` | C17 lifecycle confirm dialog renders the exact effect (Current/Requested status + "Confirm the consequence…not a refund, reversal or deletion") |
-| `84a9551` | C09 "Access & support" seventh Customer 360 tab |
-| `45ae29e` | Overlay + CSV for C09 and C17 |
-| `9fb0e2f` | C06 "Balance meaning" aside on the Wallets tab |
-| `0299192` | Overlay + CSV: C06 → conforms |
-| `930e3a4` | C02 at-a-glance strip; tab renamed "Address evidence" (documentary vs physical verification kept distinct) |
-| `1669398` | Overlay + CSV: C17 driven real-backend (disposable stack); C02 → conforms |
-| `59dd7dc` | C16 Proposed-assignment review block (current class / requested class / pricing & limit effect / no default limits note) |
-| `97d4d55` | C04 Before-and-after table in the profile editor + effect note |
-| `836a719` | C15 Customer classes search, status filter, Dependency checklist, "Configuration is not eligibility" |
-| `096fc94` | C14 Saved-draft summary status rows + "What happens next" note |
-| `a12e105` | Overlay + CSV: C14 |
-| `1d87a09` | C24/C25 contact + address editors state saving is not verification |
-| `aaa3cd2` | C27 phone challenge "No fabricated proof" note |
-| `362f578` | Overlay + CSV: C24, C25, C27 |
+| `63579a6` | C18/C19 recorded-change panel + Refresh and verify (live, OPERATIONS, disposable) |
+| `ab4f125` | C26 identity editor "Metadata is not verification" + Sensitive data handling list |
+| `86d41a8` | C28 saved-information confirmation card (live, SUPER_ADMIN, disposable) |
+| `ac53b6c` | C22 DRAFT 360 "Saved draft" notice, strip reads Not activated / Not assessed |
+| `96ac505` | C10 wizard "Draft context" aside + resume rule |
+| `55d1105` | C12 address step "Address data only" note + Save draft & continue label |
+| `fd6f417` | C13 identity step "No provider result invented" note |
+| `b1ba82e` | C11 contact step "Verify ownership separately" + Saved phone state + label |
+| `e260a90` | C23 class create "Catalogue is not assignment" + Review and result aside |
+| `305561a` | C29 profile editor "Unsaved local draft" + Current saved name Before/Proposed |
+| `7234d8f` | Overlay + regenerated CSV for all ten frames above |
 
-Conformance at `362f578`: layout conforms 17 / partial 38 / not-assessed 113; api_wiring wired-read
-39 / wired-write 15 / not-wired 1 / not-assessed 113; browser driven 49; evidence real-backend 49 /
-jest 5 / none 114.
+**Conformance at `7234d8f` (168 frames, every axis sums 168):**
+layout conforms 19 / partial 49 / not-assessed 100; api_wiring wired-read 40 /
+wired-write 27 / not-wired 1 / not-assessed 100; browser driven 54, not-driven 114;
+evidence real-backend 54 / jest 13 / none 101.
 
-**Drive publication blocker (this turn):** the Drive connector refused further file uploads with
-`file_transfer_failed — Merge is rate-limiting file uploads` after the first 11 uploads this turn
-(walkthrough, CSV, CHECKPOINT, and C02/C17 screenshots succeeded and were made public). The
-remaining r4 screenshots (C01, C05, C06, C07, C09, plus C04/C15) are staged in
-`google_drive/publish/` and await a later turn to upload. Evidence links already live:
-WALKTHROUGH-ROUND4 `1yOpHgFQD7vkDXgvVCOGzk-N7-zu4Ibm2`, CSV `11KTw2MCjEhET5BuNCaUffxGP1muUYF2H`,
-CHECKPOINT `1isXaxlt6XtXL-j4x-kVzvuDBkBpS9tHe`.
+The `not-assessed 100` are frames with **no overlay entry yet** — a true "not looked at",
+not a claim of conformance or non-conformance. All 29 `C*` Customer frames now have an
+overlay entry; the remaining 2 Customers rows `U03`/`M01` are shared-state/responsive
+frames (M01 is explicitly a responsive proposal, not device acceptance).
 
-Round-4 evidence: `WALKTHROUGH-ROUND4.md`; sanitized captures `assets/r4-*.png`.
+**Do not overstate closure.** Every Customer `C*` frame is now *assessed*; most are
+`partial` because the implementation keeps a tab/editor inside the existing 360 rather
+than a separate titled route, and nine rely on jest rather than a live drive. Live
+real-backend drives this round are C18/C19 (OPERATIONS) and C28/C20 (SUPER_ADMIN).
 
-### Disposable environment used for C17 write verification
+### Disposable environment (owned this session)
 
-Persistent local stack (PG :5432, API :3000, web :5184) was **not** mutated. C17 was driven on an
-isolated stack: embedded PG `./data/pgdata-c17` :5433, API :3100, vite :5185 proxying to :3100.
-C17 verified: Suspend → exact-effect dialog → Confirm → SUSPENDED shown → directory row Suspended →
-reopened SUSPENDED → Suspend no longer offered; cancel/refusal paths hold; invalid transition 409.
+- Persistent shared stack (PG :5432, API :3000, web :5184) — **not mutated**, preserved.
+  Owned by earlier rounds; leave running.
+- Disposable stack owned this turn: embedded PG `./data/pgdata-c17` :5433, API :3100,
+  vite :5185 proxying to :3100. Used for C17, C18/C19 and C28 live drives; DB reset after
+  each (`update customers set status='ACTIVE' where status='SUSPENDED'`). Safe to stop and
+  delete when no longer needed: `pg-run-c17.cjs`, `data/pgdata-c17/`. `pg-run.cjs` is the
+  shared persistent runner — do not delete.
+
+## Verified state of the admin-web app
+
+- `tsc --noEmit` clean after every commit this turn.
+- Customer suites green after each change: personal-information 31, workspace 55,
+  registration-wizard 25, classes 6. Full suite last green at `aaccac1` (1585 passed) —
+  re-run in batches before relying on it; the whole suite in one process OOMs.
+- Remaining Customer frames `U03`/`M01` and 100 other-module frames still `not-assessed`
+  (no overlay entry yet). Next module in dependency order after Customers: Finance
+  (F10/F11/F14), then Agents/Administration/Pricing/Access/Support.
 
 ## Verified state of the admin-web app
 
