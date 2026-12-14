@@ -12,8 +12,8 @@
     "api_wiring": "wired-read",
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
-    "remaining_dependency": "servicing write contracts per panel are separate frames (see C24-C29)",
-    "notes": "Real record (Zainab Ibrahim, cust-ops-kyc-003) read live this round. Frame shows 7 tabs (Overview, Personal information, Address evidence, Wallets, Activity, Institutions, Access & support); implementation currently exposes 3 tabs and renders wallets/activity/notifications as Overview panels. Fixed the class-of-service reassignment form layout (197b1df)."
+    "remaining_dependency": "servicing write contracts per panel are separate frames (C24-C29)",
+    "notes": "Now 4 tabs live: Overview, Personal information & contact, Proof of Address & physical verification, Institutions (C08). Frame's remaining tabs (Wallets, Activity, Access & support) still render as Overview panels rather than tabs. Class-of-service form layout fixed (197b1df)."
   },
   "C03": {
     "layout_interaction": "partial",
@@ -342,5 +342,13 @@
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
     "notes": "System health renders 9 checks live; 0 console errors."
+  },
+  "C08": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none for the read; enrolment request/execute writes are the institution workspace's maker-checker flow, not offered on this customer tab",
+    "notes": "Institutions tab added (80cd490) after the existing GET /internal/institution-enrolments/customers/:id contract. Enrolment status and financial eligibility are independent columns; 403 names the missing grant (CUSTOMER_SERVICE) rather than an empty list; SUPER_ADMIN reads [] honestly. 4 new tests."
   }
 }
