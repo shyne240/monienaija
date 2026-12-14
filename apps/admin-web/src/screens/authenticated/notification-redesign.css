@@ -95,3 +95,5 @@
 .notification-redesign__overview-links button:hover{background:#e6f2e9}.notification-redesign__overview-links button:focus-visible{outline:2px solid var(--mn-focus-ring,#0b624a);outline-offset:2px}
 .notification-redesign__overview-links strong{font-size:13px}.notification-redesign__overview-links small{font-size:12px;line-height:1.4;color:#52655f}
 @media(max-width:600px){.notification-redesign__overview-links{grid-template-columns:minmax(0,1fr)}}
+.notification-redesign__intro{flex:1 1 520px;min-width:0}
+.notification-redesign__intro .mn-cfg__title{margin-top:2px}

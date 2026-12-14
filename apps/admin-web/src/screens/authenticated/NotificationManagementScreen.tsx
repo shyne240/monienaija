@@ -5,6 +5,7 @@ import { NotificationTemplateWorkspace } from '../../components/NotificationTemp
 import { ProviderConfigurationWorkspace } from '../../components/ProviderConfigurationWorkspace';
 import { Alert, Button, Field, PageHeader } from '../../design-system/primitives';
 import { WorkspaceDrawer } from '../../design-system/WorkspaceDrawer';
+import './commercial-config.css';
 import {
   BASELINE_CODE_EVENT_CATALOGUE,
   BASELINE_CODE_TEMPLATES,
@@ -1432,11 +1433,40 @@ const NotificationManagementWorkspace: React.FC<{
       data-testid="notification-management-screen"
     >
       <div className="notification-redesign__header">
-        <PageHeader
-          eyebrow="System administration"
-          title="SMS & Email Notification Management"
-          description="Review event triggers, templates, provider configuration and delivery diagnostics under the existing governance controls."
-        />
+        {/*
+          Approved frame N01 — crumb, title, and the frame's framing sentence.
+          Grouped into one flex child: `.notification-redesign__header` is
+          `justify-content:space-between`, so three loose children were laid out side by side and
+          the title floated to the far right.
+        */}
+        <div className="notification-redesign__intro">
+        <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
+          <span>Administration</span>
+          <span className="mn-cfg__crumb-sep" aria-hidden="true">
+            /
+          </span>
+          <span>Notification administration</span>
+        </nav>
+        <h1 className="mn-cfg__title">Notification administration</h1>
+        <p className="mn-cfg__lede">
+          Templates, configuration, consent and delivery are different operational tasks.
+        </p>
+        {/*
+          Frame N01's "Configuration stages" boundary, stated where the operator starts rather than
+          buried in the template editor. The pack requires Configured / verified / enabled /
+          delivery-tested to stay distinct facts, and SENT / SIMULATED / FAILED / SKIPPED / UNKNOWN /
+          DEAD never to be collapsed — an operator who believes editing a template sends a message
+          will misread every status below.
+        */}
+        <div className="mn-cfg__note" role="note">
+          <strong>Configuration stages</strong>
+          <span>
+            Proposal, independent decision, then activation. No message is sent by editing or
+            previewing a template: configured, verified, enabled and delivery-tested are separate
+            states, and a simulated delivery is not a real one.
+          </span>
+        </div>
+        </div>
         <Button
           data-testid="refresh-notifications-console-btn"
           disabled={loadingInitial || isSavingTrigger}
