@@ -1,7 +1,7 @@
 # A088 — session-expiry recovery: live verification evidence
 
-**Round:** Arena 3 · **Date:** 2026-12-05
-**Client SHA:** `4238b311`
+**Round:** Arena 3 (finish) · **Date:** 2026-12-05
+**Client SHA:** `784731fd` + this round
 **Server SHA:** `1d8669d7f2de35cc86a38624f3f5ac6e2e1ad971`
 **Base:** `c1274bca7de93355e6bcf2a3be757e445d588607` of `arena/5-main-web-integration`
 
@@ -54,10 +54,12 @@ times.
 
 Two real findings, recorded because they would silently produce false confidence:
 
-- **Revoking only `revoked_at` does not revoke a session.** The eligibility predicate requires
-  `status='ACTIVE'` **and** `revoked_at IS NULL`. Setting one column leaves the token usable — the
-  first attempt "expired" a session that kept answering `200`. Both columns are now set, and the
-  resulting `401 Authentication required` is produced by the server, not simulated.
+- **Revoking only `revoked_at` does not revoke a session — and the reason is now pinned, not
+  guessed.** The previous wording claimed "the eligibility predicate requires `status='ACTIVE'` AND
+  `revoked_at IS NULL`", which is true of the **money** path only. The **bearer** path
+  (`AgentAuthenticationSessionService.validate()`) reads `status`, `audience` and `expires_at` and
+  never reads `revoked_at`. Both columns are now set, and the mechanics are reproduced in
+  `A088-SESSION-SEMANTICS.md` with 4/4 tests.
 - **An agent with no institution affiliation gets `503`, not `404`.** `requireCashOutInstitutionScope`
   fails closed. My first synthetic agent had no affiliation, so every recovery call 503'd — which
   looks like a server fault but is the governance gate working. The integration fixture resolves this
@@ -71,12 +73,15 @@ Two real findings, recorded because they would silently produce false confidence
   through mocked platform modules. No storage safeguard was weakened to obtain any of this.
 - Nothing here is web/browser evidence; it is server-contract evidence.
 
-## 3. Client suite — 42 suites / 574 tests PASS
+## 3. Client suite — 44 suites / 589 tests PASS
 
-`npx jest` in `apps/agent-mobile`: **42/42 suites, 574/574 tests**, 37.5 s. Unchanged pass count from
-the A088 commit — the new work this round is on the server side.
+`npx jest` in `apps/agent-mobile`: **44/44 suites, 589/589 tests**, 38.3 s.
 
-`tsc --noEmit -p tsconfig.json`: clean. `eslint` on the new spec: clean.
+The 15 tests added this round close a real gap: `SessionExpiredRecoveryScreen` and
+`usePostSignInRecovery` were shipped and wired but **never rendered in any test**. They are now
+covered by `a088-recovery-screen.test.tsx` (10) and `a088-post-signin-routing.test.tsx` (5).
+
+`tsc --noEmit -p tsconfig.json`: clean. `eslint` on all new/changed files: clean.
 
 ## 4. The missing CASH_IN contract
 
@@ -96,12 +101,57 @@ success, `404` for unknown, and a typed "outstanding" status otherwise. With tha
 becomes recoverable by changing one entry in `DESTS` — the rest of the mechanism is already
 operation-agnostic.
 
+## 4b. Lifecycle wiring and browser evidence (this round)
+
+`usePostSignInRecovery` — the hook that decides whether a signed-in Agent is taken to
+reconciliation — had **zero** test coverage. So did the recovery screen itself. Both are now
+exercised, and the chain was additionally driven in a real browser build.
+
+| Requirement | Evidence |
+|---|---|
+| Expiry reaches sign-in | `ApiClient` purge → Login; expiry notice |
+| Same-Agent sign-in triggers reconciliation **without submission** | 5 routing tests; capture: idle state shows no result until the Agent asks |
+| Completed operation shows its **existing** result | screen test + server 7/7 + capture `A088-recovery-cashout-completed` |
+| Pending/unknown stays safe | `UNKNOWN` and `EVIDENCE_REVIEW` render as pending, never error — tests + capture |
+| Different-Agent login exposes **no** prior operation | 2 screen tests + 1 routing test; cross-Agent claim returns null |
+| Original key survives throughout | server test; re-check passes the same key twice (asserted) |
+| `CASH_IN` honest boundary | screen test + capture `A088-recovery-cashin-boundary` |
+
+Captures live in `.handoff/evidence-a088/` with `a088-capture-manifest.json` (visible testIDs and
+onscreen text beside each file, plus page errors).
+
+**What the captures are, and are not.** The screen, the navigation, the durable-record reads, the
+ownership check and the reconciliation call path are the shipped code. Two things are substituted:
+
+1. the HTTP responses for the two read-only `recover` endpoints (production response shapes);
+2. the durable store — `SecureStorage.setDurable` throws on web *by design*, verified by executing
+   the shipped modules, so no recovery record can exist in a web build. The harness substitutes one
+   in-memory map for that layer only.
+
+Therefore these are **fixture** captures, not browser-verified in the crosswalk's sense, and they are
+**not** durable-storage evidence. Native durable-storage acceptance remains **open**.
+
+### Two harness defects found while capturing, and fixed
+
+Both produced results that looked like product failures. Recording them because the distinction
+matters:
+
+- **The harness never registered the navigation container ref.** `App.tsx` does; the fixture did
+  not. `usePostSignInRecovery` navigates through a module-scope ref, so it retried 20 times and gave
+  up — landing on Home, indistinguishable from "routing is broken".
+- **`installDurableStorageStub()` allocated a fresh `Map` on every render.** It is called from the
+  fixture's render body, so the render after seeding wiped the records just written, and the claim
+  found nothing. Made idempotent.
+
+Neither was a product defect. Both would have been reported as one by a less careful read of the
+first capture.
+
 ## 5. Status of the three checklist buckets
 
 | Bucket | Item | Status |
 |---|---|---|
 | Implementation defect | Expiry 401 clears the pending record in `CashToCashClaimConfirmScreen` | **Fixed** (previous round) |
-| Implementation defect | No in-place reauthentication back to the pending screen | **Open by design decision** — approved design does not specify holding a financial screen across a purge |
+| ~~Implementation defect~~ | ~~No in-place reauthentication back to the pending screen~~ | **CLOSED this round** — implemented and exercised; the approved behaviour is a return to reconciliation, not to an editable form |
 | Missing contract | CASH_IN has no status endpoint | **Open, named** — `A088-RECOVERY.md` §3 |
 | Missing acceptance evidence | Device-level expiry → sign-in → reconcile capture | **Open** |
 | Missing acceptance evidence | Native durable-storage acceptance | **Open** (native-only, kept separate from web evidence) |

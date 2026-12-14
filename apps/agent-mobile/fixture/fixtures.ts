@@ -15,7 +15,11 @@
 export type FixtureName =
   | 'claim-uncertain'
   | 'claim-redeemed'
-  | 'claim-session-expired';
+  | 'claim-session-expired'
+  // A088 — the post-sign-in recovery screen, in its three meaningful outcomes.
+  | 'recovery-cashout-completed'
+  | 'recovery-c2c-unknown'
+  | 'recovery-cashin-unsupported';
 
 const AGENT_ID = 'f7f95e3e-345b-4f5e-8a76-30b563ebcb87';
 
@@ -90,6 +94,22 @@ function baseRoutes(url: string): Response | null {
   return null;
 }
 
+/**
+ * A088 — which interrupted operation each recovery fixture represents.
+ *
+ * The screen reads its operation from the durable record, not from a route parameter (that is the
+ * point of it). So the fixture seeds the record exactly as `savePendingAgentOperation` would, and
+ * `AppFixture` routes to the screen. Everything after that — the read, the ownership check, the
+ * reconciliation call, the rendering — is the real code path.
+ */
+export const RECOVERY_FIXTURE_OPERATION: Partial<
+  Record<FixtureName, { operationType: 'CASH_IN' | 'CASH_OUT' | 'CASH_TO_CASH_SEND'; amountMinor: string }>
+> = {
+  'recovery-cashout-completed': { operationType: 'CASH_OUT', amountMinor: '200000' },
+  'recovery-c2c-unknown': { operationType: 'CASH_TO_CASH_SEND', amountMinor: '75000' },
+  'recovery-cashin-unsupported': { operationType: 'CASH_IN', amountMinor: '150000' },
+};
+
 export function installFixtures(name: FixtureName): void {
   const originalFetch = globalThis.fetch.bind(globalThis);
 
@@ -142,6 +162,31 @@ export function installFixtures(name: FixtureName): void {
         }));
       }
       return respond(apiError(404, 'Claim not found', 'C2C_CLAIM_NOT_AVAILABLE'));
+    }
+
+    // ---- A088 recovery: the two read-only reconciliation endpoints ----------------------------
+    if (method === 'POST' && /\/agents\/cash-out\/recover$/.test(url)) {
+      // The production `AgentCashOutResult` shape for an already-settled operation. `REPLAYED`
+      // means the server found the receipt for this exact key and is returning it unchanged.
+      return respond(
+        json({
+          status: 'REPLAYED',
+          journalId: 'journal-fixture-a088',
+          agentId: AGENT_ID,
+          customerId: 'customer-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+          amountMinor: '200000',
+          currency: 'NGN',
+          idempotencyKey: 'a088-original-key-1',
+          requestHash: 'fixture-request-hash',
+          replayed: true,
+          correlationId: 'fixture-corr-a088',
+          reference: 'MN-A088-FIXTURE-1',
+        }),
+      );
+    }
+    if (method === 'POST' && /\/agents\/cash-to-cash\/recover-funding$/.test(url)) {
+      // `UNKNOWN` is the server declining to say. It must render as pending, never as failure.
+      return respond(json({ status: 'UNKNOWN' }));
     }
 
     if (method === 'POST' && /\/mfa-challenges$/.test(url)) {

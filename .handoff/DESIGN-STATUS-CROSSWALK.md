@@ -1,6 +1,6 @@
 # Agent App — complete design-to-source status crosswalk
 
-**Source:** `arena/843c38d0-monienaija` @ `df6e2a47` (+ working tree)
+**Source:** `arena/843c38d0-monienaija` @ `784731fd` + this round (+ working tree)
 **Design authority:** `MonieNaija-Agent-App-Proposed-Designs-v1.pdf`, SHA-256 `c0e9869b…c4b44a`, 94 pages
 = cover + 3 contents + **90 frames A001–A090**
 **Inventory source:** 95 states (69 Captured, 12 Isolated, 1 Partial, 1 Reference, 8 Missing,
@@ -21,9 +21,14 @@ inflated.
 | **Blocked** | Why the remaining axis cannot be satisfied. |
 
 **Totals — counted from the table, with each `yes` traced to a file on disk:** 90 frames ·
-89 implemented · **1 partial** (A088) · 90 covered by local tests · **39 browser-verified**
-(23 from the previous round + **16 captured this round**) · **4 fixture-only** · **47 with no
+90 implemented · **0 partial** · 90 covered by local tests · **39 browser-verified**
+(23 from the previous round + **16 captured this round**) · **4 fixture-only** · **46 with no
 screenshot of that specific state** · 0 unimplemented.
+
+A088 additionally has **fixture captures** this round (3 states, `.handoff/evidence-a088/`). It is
+counted in the 4 fixture-only above, not in browser-verified: the screens and navigation are real,
+but the recover responses are canned and the durable store is the harness substitute, because
+`SecureStorage.setDurable` throws on web by design. Native durable-storage acceptance is **open**.
 
 ### Reconciling 63 against 67
 
@@ -185,7 +190,7 @@ condition that the real server or the real client produced.
 | A085 | Posting failed | `confirm screens` | yes | yes | no | - |  |
 | A086 | Claim verification | `CashToCashClaimRecipientScreen + CustomerIdentityEvidenceNotice` | yes | yes | no | - | Implemented f62e0286: tri-state preflight on the existing authorized recipient path. Screenshot blocked by the web durable-storage gate, not by policy. |
 | A087 | Cash-to-Cash unavailable | `CashToCashAvailabilityNotice` | yes | yes | yes | - | Already implemented Captured this round. |
-| A088 | Session expired | `ApiClient purge + LoginScreen notice + SessionExpiredRecoveryScreen` | partial | yes | no | fx claim-session-expired-outcome | STILL PARTIAL: in-place return to the pending screen is unimplemented (design decision, not newly closed). New this round: server contract proven live 7/7, CASH_IN gap named in `A088-RECOVERY.md`. Still no real-stack capture. |
+| A088 | Session expired | `ApiClient purge + LoginScreen notice + usePostSignInRecovery + SessionExpiredRecoveryScreen` | yes | yes | fx yes | fx recovery-cashout-completed / -c2c-unknown / -cashin-boundary | Chain complete: expiry → sign-in → same-Agent claim → allowlisted destination → read-only reconciliation → existing result, honest pending, or named boundary. No auto-submit; different Agent gets nothing. Captured this round (fixture: canned recover responses + in-memory durable store — `SecureStorage.setDurable` throws on web by design). |
 | A089 | Support empty | `SupportScreen` | yes | yes | no | - | Already implemented |
 | A090 | Claim already redeemed | `agent-api 409 copy` | yes | yes | no | fx claim-redeemed-outcome | Fixtures added this round |
 
@@ -356,7 +361,51 @@ the rule.
 assessment status on the claim (identity-policy change), or accept that the Agent sees the rule and
 not the result. No policy was changed, and no parallel verification mechanism was invented.
 
-### A088 — Session expired (partial)
+### A088 — Session expired
+
+**Status: complete.** The chain the brief approved — expiry → normal sign-in → same-Agent ownership
+check → read-only server reconciliation → existing result or an honest pending state — now exists
+end to end and is exercised at every link. What is *not* complete is native durable-storage
+acceptance, which is a device property and stays open (see below).
+
+What the chain does, and where each link is proven:
+
+| Link | Where |
+|---|---|
+| Expiry blocks the money call, session purged, Agent returned to Sign In | `ApiClient` purge; chain suite |
+| Sign-in required, and the reason is stated on the Login screen | `login-expiry-recovery` |
+| After auth, the pending record is claimed for the **live** Agent only | `claimExpiryRecoveryFor`; 10 screen tests incl. cross-Agent refusal |
+| Destination chosen from an allowlist, never route params | `resolveRecoveryDestination`; 4 allowlist tests |
+| Reconciliation is read-only and never submits | screen has no submit control; call-count assertions |
+| Completed → the **existing** result | server 7/7; screen test; fixture capture |
+| Unknown / evidence-review → stays pending, never "failed" | screen tests; fixture capture |
+| `CASH_IN` → named boundary, no endpoint invented | screen test; fixture capture; `A088-RECOVERY.md` §3 |
+| Original idempotency key preserved throughout | server test; `setDurable` refusal never drops it |
+
+**The in-place return to the interrupted screen is no longer open.** It is implemented: the Agent
+returns from Sign In to `SessionExpiredRecovery`, which reconciles and reports. There is deliberately
+no "resume the editable form" affordance, because resuming an editable step requires the server
+contract to establish it is safe — and for these operations the contract establishes the opposite
+(the key is single-shot).
+
+### The durable-storage boundary, stated exactly
+
+Verified by executing the shipped modules in a web resolution:
+
+```
+SecureStorage.setDurable(key, value)  →  throws "Durable storage unavailable"
+saveExpiryRecovery(agentId, 'CASH_OUT')  →  refused, same reason
+loadExpiryRecovery(agentId)              →  null
+```
+
+So **on a web build there is never an expiry-recovery record**, and the recovery screen is
+unreachable by construction. That is the safeguard working as designed — a web build must not hold a
+recovery record it cannot store durably — and it is precisely why:
+
+- the browser captures use the harness's in-memory durable substitute (one layer only), and are
+  labelled **fixture**;
+- **native durable-storage acceptance remains OPEN** and is not claimed anywhere;
+- no storage safeguard was weakened to obtain any capture.
 
 **Round update:** the *why it is partial* is unchanged — there is still no in-place return to the
 interrupted screen. What changed is that the server contract the recovery leans on is no longer

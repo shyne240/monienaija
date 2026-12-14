@@ -42,11 +42,13 @@ removed and Arena 22's service was **not** edited — this is a handoff, not a c
 
 | Run | Result |
 |---|---|
-| `npx jest` in `apps/agent-mobile` (full) | **42 / 42 suites · 574 / 574 tests PASS**, 37.5 s |
+| `npx jest` in `apps/agent-mobile` (full) | **44 / 44 suites · 589 / 589 tests PASS**, 38.3 s |
 | `tsc --noEmit -p tsconfig.json` | clean |
 | `eslint` on touched source files | clean |
 | `__tests__/session-expiry-recovery.test.ts` | 20 tests |
 | `__tests__/startup.test.tsx` (with recovery mock) | 5 tests |
+| `__tests__/a088-recovery-screen.test.tsx` (new) | 10 tests |
+| `__tests__/a088-post-signin-routing.test.tsx` (new) | 5 tests |
 
 The 20 recovery tests assert the shipped predicates, not a re-implementation: record/read-back;
 cross-Agent isolation on read, claim *and* clear; forged records rejected; an extra `accessToken`
@@ -74,13 +76,27 @@ fixture. **7 / 7 PASS**, twice (before and after a typing refactor).
 
 | Layer | Status |
 |---|---|
-| Client logic, mocked platform modules | **Verified** (20 tests) |
+| Client logic, mocked platform modules | **Verified** (20 + 15 tests) |
+| Post-sign-in routing + recovery screen rendering | **Verified** (15 tests; previously zero) |
+| Browser rendering of the recovery states | **Fixture captures** (3 states, canned recover responses) |
 | Server contract, real HTTP + real PostgreSQL | **Verified** (7 tests) |
-| Browser / web rendering capture of this state | **Not obtained** |
-| Native durable storage on a physical device | **Open** — mocked platform modules only |
+| Server session semantics (expiry vs revocation) | **Verified** (4 tests, reproduced) |
+| Native durable storage on a physical device | **Open** — `SecureStorage.setDurable` throws on web by design |
 
 No storage safeguard was weakened to obtain any capture. Physical-device acceptance remains open and
 is not claimed.
+
+## 3b. Session semantics (new this round)
+
+`test/a088-session-semantics.integration.spec.ts` — **4 / 4 PASS**. The previous report said the auth
+path requires `status='ACTIVE'` AND `revoked_at IS NULL` while also observing that setting only
+`revoked_at` left a token valid. Both could not be true.
+
+Reproduced answer: the **bearer** path reads `status`/`audience`/`expires_at` and **never reads
+`revoked_at`**; the **money** path additionally requires `revoked_at IS NULL`. Expiry and explicit
+revocation are **indistinguishable on the wire** — both `401 Authentication required` — and differ
+only in the row (`EXPIRED` vs `REVOKED`) and in client consequence. Full detail:
+`.handoff/A088-SESSION-SEMANTICS.md`.
 
 ## 4. What this summary does not claim
 
