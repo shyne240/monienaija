@@ -23,6 +23,7 @@ import {
 } from '../../../services/agent-api';
 import { isChallengeExpired } from '../../../services/mfa-challenge';
 import { formatNairaFromMinor } from '../../../utils/format';
+import { isSessionExpiryError } from '../../../utils/session-expiry';
 import { useAuthStore } from '../../../store/auth-store';
 import {
   clearPendingAgentOperation,
@@ -328,7 +329,12 @@ export const WalletToCashConfirmScreen: React.FC = () => {
         setChallenge(null);
         setMfaInvalidatedRevision((rev) => rev + 1);
       }
-      if (isAmbiguousOperationOutcome(err)) {
+      if (isSessionExpiryError(err)) {
+        // ARENA 3 — A088 third state: expiry is neither definitive nor ambiguous.
+        // Keep the record and its original Idempotency-Key untouched — the
+        // post-sign-in recovery screen must CHECK the interrupted operation with
+        // that key, never resubmit it.
+      } else if (isAmbiguousOperationOutcome(err)) {
         setPendingKey(effectiveKeyRef.current);
         setRecoveryPending(true);
       } else if (agentId) {

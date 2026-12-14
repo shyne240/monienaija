@@ -135,6 +135,13 @@ export type RootStackParamList = {
     itemId: string;
     filter?: AgentHistoryType;
   };
+
+  // ARENA 3 — A088 session-expired recovery. Deliberately parameterless: the only
+  // allowlisted recovery destination. It derives everything it needs (current Agent
+  // identity + Agent-scoped pending records) from storage itself, so no navigation
+  // parameter can carry another Agent's operation, an arbitrary route, or a
+  // fabricated operation payload into it.
+  PendingOperationRecovery: undefined;
 };
 
 declare global {
