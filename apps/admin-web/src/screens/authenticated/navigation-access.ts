@@ -124,11 +124,15 @@ export function canAccessAdminView(
     case 'customerClasses':
       return has('customer.view');
     case 'agents':
-      return (
-        has('agent.view') ||
-        ((roles.includes('AGENT_NETWORK_MANAGER') || roles.includes('FINANCE_CONTROLLER')) &&
-          hasAny('agent.fund', 'agent.defund'))
-      );
+      /*
+       * Function-driven, deliberately without a role gate. A role label is not an entitlement: the
+       * catalogue assigns `agent.fund`/`agent.defund` to whoever the owner configures, and this
+       * check previously required the holder to also be one of two hard-coded roles. That turned a
+       * configurable grant into a permanent exclusion — the exact failure this file exists to avoid.
+       * The server still enforces its own principal/role rules on every call, and the funding-only
+       * workspace already renders honestly for a holder without `agent.view`.
+       */
+      return has('agent.view') || hasAny('agent.fund', 'agent.defund');
     case 'agentClasses':
       return has('agent.view');
     case 'cashToCashOps':
@@ -182,11 +186,24 @@ export function canAccessAdminView(
       // This screen exposes only the workforce-overview widget and SUPPORT provisioning.
       return hasAny('workforce.dashboard.view', 'workforce.user.create');
     case 'roleGovernance': {
+      /*
+       * Two different gates, and conflating them was a mistake worth naming.
+       *
+       * `workforce.role.assign`/`.revoke` are additionally constrained SERVER-SIDE by the legacy
+       * maker/checker rule, whose `initiatingRoles` for FINANCE_ROLE_ASSIGN is ["SUPER_ADMIN"]. So
+       * holding the function as an ADMINISTRATOR really would be refused, and requiring the role
+       * here mirrors a genuine server constraint rather than inventing an exclusion.
+       *
+       * The operational pair has no `initiatingRoles` entry at all — that route checks the function
+       * plus principal type (OPERATOR/PRIVILEGED). Gating it on ADMINISTRATOR was a frontend
+       * invention, so it is now function-driven.
+       */
       const canManageFinance =
         roles.includes('SUPER_ADMIN') && hasAny('workforce.role.assign', 'workforce.role.revoke');
-      const canManageOperational =
-        (roles.includes('ADMINISTRATOR') || roles.includes('SUPER_ADMIN')) &&
-        hasAny('workforce.role.assign_operational', 'workforce.role.revoke_operational');
+      const canManageOperational = hasAny(
+        'workforce.role.assign_operational',
+        'workforce.role.revoke_operational',
+      );
       // A checker holds no assignment authority but must reach the definitions awaiting its
       // decision: the workspace renders the definition review without the assignment form.
       const canReviewDefinitions = has('workforce.role.view') && has('workforce.role.create');

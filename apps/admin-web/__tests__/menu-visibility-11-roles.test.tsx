@@ -787,11 +787,24 @@ describe('V1-MENU-VISIBILITY-11-ROLES — implemented routes for all catalogue r
     ).toBe(true);
   });
 
-  test('funding workflow navigation requires the maker/checker role and a funding function', () => {
+  test('funding workflow navigation follows the configured function, not the role label', () => {
     expect(canAccessAdminView('agents', ['agent.fund'], ['FINANCE_CONTROLLER'])).toBe(true);
     expect(canAccessAdminView('agents', ['agent.defund'], ['AGENT_NETWORK_MANAGER'])).toBe(true);
-    expect(canAccessAdminView('agents', ['agent.fund'], ['OPERATIONS'])).toBe(false);
+
+    /*
+     * Functions are assignable and revocable through governed catalogue configuration, so a role
+     * label must not be able to veto a grant the owner made. The previous expectation here was
+     * `false` for OPERATIONS holding `agent.fund` — that turned a configurable grant into a
+     * permanent role exclusion, which the corrected directive explicitly forbids. Today the seed
+     * gives `agent.fund` only to AGENT_NETWORK_MANAGER, but the menu must follow the function if
+     * that changes. The server still enforces its own principal/role rules on every call.
+     */
+    expect(canAccessAdminView('agents', ['agent.fund'], ['OPERATIONS'])).toBe(true);
+    expect(canAccessAdminView('agents', ['agent.defund'], ['ADMINISTRATOR'])).toBe(true);
+
+    // A role label alone still opens nothing: no function, no destination.
     expect(canAccessAdminView('agents', [], ['FINANCE_CONTROLLER'])).toBe(false);
+    expect(canAccessAdminView('agents', [], ['AGENT_NETWORK_MANAGER'])).toBe(false);
   });
 
   test('notification management navigation is unlocked only by notification.* or checker authorization scopes across all 11 catalogue roles', () => {
