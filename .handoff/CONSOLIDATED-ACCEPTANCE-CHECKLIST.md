@@ -20,6 +20,7 @@ Published 2026-12-05. All work local: nothing pushed, merged, deployed, activate
 |---|---|
 | **Client HEAD** | `a7fb62dc44e6c300a620195dd9207b65972c4128` — **A088 closeout, preserved** |
 | Documentation commit | `96b98f31` (this checklist, superseded banners, harness cleanup) |
+| `DEF-3` client fix | `e31a32ba7f64219e24a57ba79f75c5b99e2790cd` |
 | A088 implementation commit | `df6e2a47` (client chain) |
 | A088 server-contract evidence | `4238b311` |
 | A088 chain + session semantics | `a7fb62dc` |
@@ -64,6 +65,7 @@ Reused from existing runs. **No new test cycle was performed for this document.*
 | Push token-refresh lifecycle | 12 tests | `717dcc26` |
 | Handover concurrency 2×2 | 12/12, 12/12, 2/12, 1/12 | Arena 22 |
 | Fixture capture re-verification, after harness cleanup | **9/9 held, 9/9 assertion-identical, 0 page errors** | `96b98f31` |
+| A088 post-sign-in recovery defect fix (`DEF-3`) | **2 new tests, both fail pre-fix, 591/591 PASS** | `e31a32ba` |
 
 Implementation coverage for A088 is **complete**: the approved chain (expiry → normal sign-in →
 same-Agent ownership check → read-only reconciliation → existing result / honest pending / named
@@ -215,32 +217,39 @@ mistake the rejection for expiry, the other asserts the session survives it. Bot
 
 ## 4. Open dependencies
 
-| # | Dependency | Blocks |
-|---|---|---|
-| `DEP-1` | **`CASH_IN` recovery contract does not exist.** Cash-In accepts an `Idempotency-Key` on `POST /agents/cash-in` but exposes no status endpoint (verified live: `POST /agents/cash-in/recover` → **404**). Both available workarounds — retrying the key, minting a new one — are the exact fork the mechanism exists to prevent. | `CASH_IN` recovery ahead of a completed state. The client shows the honest boundary and **does not infer failure**. Exact contract named in `apps/agent-mobile/A088-RECOVERY.md` §3. |
-| `DEP-2` | **Real Firebase project configuration** — project bound to `ng.monienaija.agent`, `google-services.json` in the build (verified: zero in the repository) | `PD-1` … `PD-7` |
-| `DEP-3` | **A physical Android handset.** An emulator is **refused** by the client, deliberately — a delivery failure on an emulator would prove nothing either way. | `DS-1`…`DS-5`, `PD-1`…`PD-7`, `NM-1`…`NM-3`, `GN-1`…`GN-6`, `A088-1`…`A088-11` |
-| `DEP-4` | **Push provider activation** (APNs/FCM dispatch) and APK distribution | End-to-end delivery. Out of scope by instruction. |
-| `DEP-5` | A resolvable customer wallet (customer passing the KYC evidence gate) and authorisation to execute financial writes on a scratch DB | Success screens and receipts (not A088) |
+| # | Dependency | Blocks | Owner | Addressable now without a device? |
+|---|---|---|---|---|
+| `DEP-1` | **`CASH_IN` recovery contract does not exist.** Cash-In accepts an `Idempotency-Key` on `POST /agents/cash-in` but exposes no status endpoint (verified live: `POST /agents/cash-in/recover` → **404**). Both available workarounds — retrying the key, minting a new one — are the exact fork the mechanism exists to prevent. | `CASH_IN` recovery ahead of a completed state. The client shows the honest boundary and **does not infer failure**. | **Arena product + Arena 22 (server contract).** The client cannot close it: inventing the endpoint is out of scope and would be the invention this round was told not to make. | **NO** — it is a missing server contract, not an executable client change. A client change now would mean guessing the contract. |
+| `DEP-2` | **Real Firebase project configuration** — a project bound to `ng.monienaija.agent` and a `google-services.json` in the build (verified: zero in the repository). | `PD-1` … `PD-7` | **Release/ops**, with Firebase project access. | **NO** — needs the real project and its credentials. |
+| `DEP-3` | **A physical Android handset.** An emulator is **refused** by the client, deliberately — a delivery failure on an emulator would prove nothing either way. | `DS-1`…`DS-5`, `PD-1`…`PD-7`, `NM-1`…`NM-3`, `GN-1`…`GN-6`, `A088-1`…`A088-11` | **QA / device lab** | **NO** — this is the device dependency itself. |
+| `DEP-4` | **Push provider activation** (APNs/FCM dispatch) and APK distribution | End-to-end delivery | **Release/ops.** Out of scope by instruction: this task performs no activation or distribution. | **NO** |
+| `DEP-5` | A resolvable customer wallet (customer passing the KYC evidence gate) and authorisation to execute financial writes on a scratch DB | Success screens and receipts (not A088) | **Arena 22 (data/fixtures) + product authorisation** | **NO** — needs a resolvable wallet and write authorisation. |
 
 **`DEP-1` is a contract gap, not a client defect.** It is recorded as a dependency because it cannot
-be closed by any amount of client work or testing.
-
----
+be closed by any amount of client work or testing, and this round explicitly declined to invent the
+endpoint.
 
 ## 5. Defects — reported separately from acceptance
 
-| # | Defect | Severity | Status |
-|---|---|---|---|
-| `DEF-1` | Handover comment overstates the concurrency mechanism ("serialised by `FOR UPDATE`"); removing the lock leaves the race passing 12/12 | Low — behaviour correct, comment wrong | **Open, assigned to Arena 22.** Source not edited: this task was told not to touch that service. |
-| `DEF-2` | Single-retry ceiling on registration conflicts — a request losing the race twice surfaces 500 instead of 409 | Low — **not reachable in the shipped build** | Open, acknowledged in the Arena 22 handoff |
+Each row carries an **owner** and whether it can be **addressed now without a physical device**.
+"Addressable now" means only that the change is executable and verifiable by test in this
+repository — it does **not** mean the fix is accepted on a device.
 
-**No open implementation defect exists for A088.** The in-place return that earlier rounds carried as
-a defect is implemented: the Agent returns from Sign In to reconciliation. There is deliberately no
-"resume the editable form" affordance, because resuming an editable step requires the server contract
-to establish that it is safe — and for these operations the contract establishes the opposite.
+| # | Defect | Severity | Affected workflow | Owner | Addressable now without a device? | Status |
+|---|---|---|---|---|---|---|
+| `DEF-1` | Handover/claim comment overstates the concurrency mechanism ("serialised by `FOR UPDATE`"). Removing the lock still leaves the race passing 12/12, so the comment describes a mechanism that is not what contains the race — retry converting `23505` → `409` is. | **Low** — behaviour correct, comment wrong | Agent cash-to-cash claim / handover (A15/A16). No money effect; it misleads the next reader about *why* the path is safe. | **Arena 22 (server)**. Not edited here: this task is scoped to the Agent client and was told not to touch that service. | **NO** — the file is outside this task's approved scope. The comment edit itself needs no device, but it is not this owner's file to change. | **Open, handed off** |
+| `DEF-2` | Single-retry ceiling on push-registration conflicts: a request that loses the binding race twice surfaces `500` instead of `409`. | **Low** — not reachable in the shipped build (no provider activated, no real registrations) | Android push registration (`PD-1`…`PD-7`). An Agent could see an unhelpful error where retry guidance belongs. | **Arena 22 (server)**. The server registration endpoint is not in this repository's tree — only the client contract is. | **NO** — server-side; and verification needs a real registration against the endpoint. | **Open, handed off** |
+| `DEF-3` | `usePostSignInRecovery` burned its one-shot offer **before** the claim settled, and the async IIFE had no `catch`. A claim that threw hid a pending operation for the rest of the app run even though the durable record still held it, and surfaced as an unhandled rejection. | **Medium** — fails *un*safe: the Agent silently loses an offer they were entitled to | A088 post-sign-in recovery (`A088-10`). Recovery is not *wrong*, it is **not offered**. | **This task (Agent client)** | **YES — and done.** Fixed in `e31a32ba`, with two tests that both fail against the pre-fix source. | **FIXED, local** |
 
----
+**`DEF-3` is the only defect that was independently executable within this task's approved scope**,
+and it has been fixed. The two that remain are both server-owner and both in Arena 22's service,
+which this task must not edit.
+
+**No open implementation defect now remains in the Agent client for A088.** The in-place return that
+earlier rounds carried as a defect is implemented: the Agent returns from Sign In to reconciliation.
+There is deliberately no "resume the editable form" affordance, because resuming an editable step
+requires the server contract to establish that it is safe — and for these operations the contract
+establishes the opposite.
 
 ## 6. Summary counts
 
@@ -252,13 +261,16 @@ to establish that it is safe — and for these operations the contract establish
 | Acceptance OPEN — motion (`NM-`) | 3 |
 | Acceptance OPEN — general native (`GN-`) | 6 |
 | Acceptance OPEN — A088 end-to-end (`A088-`) | 11 |
-| **Acceptance OPEN — total** | **32** |
+| **Acceptance OPEN — total** | **32, all NOT PERFORMED** |
 | **Acceptance PASSED** | **0** |
 | Open dependencies (`DEP-`) | 5 |
-| Open implementation defects (`DEF-`) | 2 — neither in A088 |
+| Implementation defects open (`DEF-`) | 2 — `DEF-1`, `DEF-2`, both server-owned |
+| Implementation defects fixed this round (`DEF-`) | 1 — `DEF-3`, Agent client |
 
-Zero acceptance items are passed. That is the honest number: this workspace has no physical device,
-no Firebase configuration, and no authorisation to distribute an APK.
+All 32 native checks are **NOT PERFORMED** — none has been exercised, and the `DEF-3` unit fix does not
+change that: a test that a client *asks* to route is not a device that *did* route. That is the honest
+number: this workspace has no physical device, no Firebase configuration, and no authorisation to
+distribute an APK.
 
 ---
 
@@ -284,3 +296,19 @@ Recorded so a reader who opens an older file is not misled:
 - It does **not** claim `CASH_IN` recovery works; the contract does not exist.
 - It does **not** claim `FOR UPDATE` makes handover safe; the opposite is documented.
 - It does **not** include a new test cycle — every result above is reused from an existing run.
+
+---
+
+## 9. Lineage note — `ed8c9d82` / `e78582ff`
+
+The ancestor check that preserves `a7fb62dc44e6c300a620195dd9207b65972c4128` **does not reconcile**
+the separate `ed8c9d82` / `e78582ff` report, and is not evidence about it.
+
+**Those two commits are absent from this checkout.** Verified by object lookup:
+`git cat-file -t ed8c9d82` and `git cat-file -t e78582ff` both fail with "malformed object name", and
+no object beginning with either prefix exists in `git rev-list --all --objects`. They are not
+ancestors, not descendants, and not present as loose or packed objects.
+
+**Nothing from that lineage was merged, copied, cherry-picked or reconciled here.** Whether its
+findings agree with this document is an open question for whoever holds that branch — it cannot be
+answered from this workspace.
