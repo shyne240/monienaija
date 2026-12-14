@@ -19,12 +19,17 @@ export async function evaluateCustomerIdentityCapacityInternal(
   principalId: string,
   functionCodes: readonly string[],
   accessTypes: readonly RoleFunctionAccessType[],
+  purpose: 'mutation' | 'audit-read' = 'mutation',
 ): Promise<{ recognized: boolean; allowed: boolean }> {
   if (!manager.queryRunner?.isTransactionActive) {
     throw new ServiceUnavailableException('Protected transaction required');
   }
   const validTypes = new Set(Object.values(RoleFunctionAccessType));
   if (
+    (purpose !== 'mutation' && purpose !== 'audit-read') ||
+    (purpose === 'audit-read' &&
+      (functionCodes.some((code) => !['audit.view', 'audit.search'].includes(code)) ||
+        accessTypes.some((type) => type !== RoleFunctionAccessType.VIEW))) ||
     !principalId ||
     principalId.trim() !== principalId ||
     !functionCodes.length ||
@@ -54,7 +59,7 @@ export async function evaluateCustomerIdentityCapacityInternal(
     [principalId],
   );
   if (!roles.length) return { recognized: false, allowed: false };
-  const writableRoleIds = [...new Set(roles.filter((r) => !r.read_only).map((r) => r.id))];
+  const writableRoleIds = [...new Set(roles.filter((r) => purpose === 'audit-read' || !r.read_only).map((r) => r.id))];
   if (!writableRoleIds.length) return { recognized: true, allowed: false };
   const grants = await manager.query<Array<{ function_code: string; access_type: string }>>(
     `SELECT function_code, access_type FROM authorization_role_functions

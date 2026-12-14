@@ -402,6 +402,21 @@ describe('A2 workforce session (real PostgreSQL + real JWKS endpoint)', () => {
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
+  it('refuses a session that expires while its roles are being resolved', async () => {
+    const evidence = await oidc.validate(signJwt(assertionPayload()));
+    const session = await establishSession(evidence);
+    const catalogue = {
+      resolveForRoleKeys: async () => {
+        await dataSource.query("UPDATE a2_workforce_sessions SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1", [session.sessionId]);
+        return { recognizedRoleKeys: [], functionCodes: [], hasAdministrativeCapability: false, allRecognizedRolesReadOnly: false };
+      },
+    } as never;
+    const racingSessions = new A2WorkforceSessionService(
+      dataSource, new AuditService(dataSource.getRepository(AuditEvent)), catalogue, config,
+    );
+    await expect(racingSessions.validate(session.accessToken, config.internalAudience)).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
   it('never persists the raw session token', async () => {
     const evidence = await oidc.validate(signJwt(assertionPayload()));
     const session = await establishSession(evidence);

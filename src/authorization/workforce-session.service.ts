@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Inject, Injectable, Optional, UnauthorizedException } from '@nestjs/common';
-import { DataSource, In, type EntityManager } from 'typeorm';
+import { DataSource, In, IsNull, Raw, type EntityManager } from 'typeorm';
 import { AuditService } from '../operations/audit.service';
 import { AuthorizationCatalogueRuntimeService } from '../authorization-catalogue/authorization-catalogue-runtime.service';
 import { AuthorizationRole } from '../authorization-catalogue/authorization-role.entity';
@@ -144,9 +144,11 @@ export class A2WorkforceSessionService {
     const resolved = await this.resolve(s.principalId, now);
     // A full save of the stale entity can restore status=ACTIVE after a concurrent logout.
     // Update only the validation fields while the session is still active, and fail closed if
-    // revocation (or expiry) has already changed its status.
+    // revocation, audience/identity changes, or expiration has won the race. Use the
+    // database clock at the conditional write, not the earlier validation timestamp.
     const refreshed = await r.update(
-      { id: s.id, status: 'ACTIVE' },
+      { id: s.id, principalId: s.principalId, audience, status: 'ACTIVE', revokedAt: IsNull(),
+        expiresAt: Raw((column) => `${column} > clock_timestamp()`) },
       { roles: resolved.roles, scopes: resolved.scopes, lastSeenAt: now },
     );
     if (refreshed.affected !== 1) throw new UnauthorizedException('Invalid workforce session');

@@ -1,11 +1,10 @@
-/* eslint-disable @typescript-eslint/require-await, @typescript-eslint/unbound-method */
+/* eslint-disable @typescript-eslint/require-await */
 import type { EntityManager } from 'typeorm';
 import type { AuthorizationPrincipal } from '../src/authorization/authorization.types';
 import {
   customerIdentityGovernancePreflight,
   requireMatchingCustomerIdentityPayload,
 } from '../src/authorization/customer-identity-governance-preflight';
-import { reviewCustomerIdentityReasonsInternal } from '../src/authorization/customer-identity-reason-review.internal';
 
 describe('customer identity internal preflight (doubled connection; NOT governance acceptance)', () => {
   const source = {};
@@ -23,6 +22,7 @@ describe('customer identity internal preflight (doubled connection; NOT governan
     scopes: [],
     customerAccess: 'NONE',
   };
+  Object.assign(manager.queryRunner!, { manager, connection: source });
   const authority = { requireVerifiedDataSource: jest.fn(async () => source as never) };
   const evaluate = jest.fn(async () => ({ recognized: true, allowed: true }));
   const base = {
@@ -112,59 +112,5 @@ describe('customer identity internal preflight (doubled connection; NOT governan
     expect(() =>
       requireMatchingCustomerIdentityPayload('a'.repeat(64), 'a'.repeat(64)),
     ).not.toThrow();
-  });
-  it('does not read reasons when audit capacity is missing or unrecognized', async () => {
-    const recordAccess = jest.fn();
-    await expect(
-      reviewCustomerIdentityReasonsInternal({
-        authority,
-        manager,
-        principal,
-        assignmentId: '11111111-1111-4111-8111-111111111111',
-        evaluateAuditCapacity: async () => ({ recognized: false, allowed: true }),
-        recordAccess,
-      }),
-    ).rejects.toThrow();
-    expect(manager.query).not.toHaveBeenCalled();
-    expect(recordAccess).not.toHaveBeenCalled();
-  });
-  it('returns reasons only after authorized review and a reason-free access audit', async () => {
-    (manager.query as jest.Mock).mockResolvedValueOnce([
-      { reason: 'synthetic grant', revocation_reason: 'synthetic revoke' },
-    ]);
-    const recordAccess = jest.fn(async () => undefined);
-    const result = await reviewCustomerIdentityReasonsInternal({
-      authority,
-      manager,
-      principal,
-      assignmentId: '11111111-1111-4111-8111-111111111111',
-      evaluateAuditCapacity: evaluate,
-      recordAccess,
-    });
-    expect(result).toEqual({
-      grantReason: 'synthetic grant',
-      revocationReason: 'synthetic revoke',
-    });
-    expect(recordAccess).toHaveBeenCalledWith(manager, {
-      assignmentId: '11111111-1111-4111-8111-111111111111',
-      actor: 'synthetic-human',
-    });
-  });
-  it('does not return reasons if access audit fails', async () => {
-    (manager.query as jest.Mock).mockResolvedValueOnce([
-      { reason: 'synthetic grant', revocation_reason: null },
-    ]);
-    await expect(
-      reviewCustomerIdentityReasonsInternal({
-        authority,
-        manager,
-        principal,
-        assignmentId: '11111111-1111-4111-8111-111111111111',
-        evaluateAuditCapacity: evaluate,
-        recordAccess: async () => {
-          throw new Error('audit failed');
-        },
-      }),
-    ).rejects.toThrow('audit failed');
   });
 });

@@ -26,7 +26,10 @@ export async function customerIdentityGovernancePreflight(input: {
 }): Promise<void> {
   if (!input.authority) throw new ServiceUnavailableException('Protected authority unavailable');
   const source = await input.authority.requireVerifiedDataSource();
-  if (input.manager.connection !== source || !input.manager.queryRunner?.isTransactionActive) {
+  if (input.manager.connection !== source ||
+    !input.manager.queryRunner?.isTransactionActive ||
+    input.manager.queryRunner.manager !== input.manager ||
+    input.manager.queryRunner.connection !== source) {
     throw new ServiceUnavailableException('Protected transaction required');
   }
   const p = input.principal;
