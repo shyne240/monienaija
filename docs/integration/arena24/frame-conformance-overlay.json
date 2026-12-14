@@ -205,7 +205,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Monnify credentials; gated on banking.provider.view. Fixed a crash where a partial adapter payload took the screen down (5875fa7)."
+    "notes": "Monnify Banking credentials renders live as SUPER_ADMIN (0 provider rows in the disposable DB, 0 console errors); defensive read fixed in 5875fa7."
   },
   "I01": {
     "layout_interaction": "conforms",
@@ -245,7 +245,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Crumb/title + configuration-stage boundary; fixed a flex-header defect that pushed the <h1> far right (36b7033)."
+    "notes": "Notification administration driven live as SUPER_ADMIN: 7 rows, configuration-stage boundary, 0 console errors (36b7033)."
   },
   "G02": {
     "layout_interaction": "partial",
@@ -318,5 +318,29 @@
     "evidence_type": "real-backend",
     "remaining_dependency": "none for the layout/read; case-mutation POSTs were not driven (real backend write forbidden in this sandbox)",
     "notes": "Manage case opens the authorized case record: status & resolution (only allowed transitions listed), investigator assignment, attach structured evidence, investigation comment, attached evidence (1 real PDF), comments, assignment history and immutable case history."
+  },
+  "W01": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Workforce access (Workforce Overview & Support Provisioning) renders 11 rows live as SUPER_ADMIN; role/function assignment surface is the existing RoleAssignmentScreen."
+  },
+  "W06": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Audit events destination ('Audit & Security Events') renders live; 0 rows in the disposable DB, 0 console errors (empty is honest, not an error)."
+  },
+  "W08": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "System health renders 9 checks live; 0 console errors."
   }
 }

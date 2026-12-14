@@ -72,7 +72,7 @@ F12,Internal reconciliation,Finance,Treasury,partial,wired-read,driven,real-back
 F13,General trial balance,Finance,Treasury,partial,wired-read,driven,real-backend,none,"General Trial Balance read live: REPORTED BALANCED, NGN/CUSTOMER_FUNDS debits = credits = NGN 5,325,050 exact minor units, per-account trial balance with closing balances. Amounts shown in exact server minor units with the unit explicit (no float conversion, matching the repo's exact-money convention)."
 F14,Platform funds,Finance,Authorised operator,not-assessed,not-assessed,not-driven,none,none-recorded,
 F15,Banking operations,Finance,Authorised operator,partial,wired-read,driven,real-backend,none,Banking operations destination; function-gated on reconciliation.view. Verified reachable as FINANCE_AUDITOR/TREASURY after fixture correction (5875fa7).
-F16,Monnify credentials,Administration,Authorised operator,partial,wired-read,driven,real-backend,none,Monnify credentials; gated on banking.provider.view. Fixed a crash where a partial adapter payload took the screen down (5875fa7).
+F16,Monnify credentials,Administration,Authorised operator,partial,wired-read,driven,real-backend,none,"Monnify Banking credentials renders live as SUPER_ADMIN (0 provider rows in the disposable DB, 0 console errors); defensive read fixed in 5875fa7."
 K01,KYC assessment review,Risk & identity,Compliance,conforms,wired-read,driven,real-backend,none,KYC assessment review driven live as COMPLIANCE against the operational queue (4 customers across REJECTED/PENDING/MANUAL_REVIEW) and the KYC review queue; framing + 'assessment state is not account lifecycle' (a2ba31c).
 K02,Review KYC decision,Risk & identity,Authorised KYC reviewer,partial,wired-write,driven,real-backend,none for the layout/read; the assessment decision POST was not driven (real backend write forbidden in this sandbox),"Review customer opens the full 12-section decision workspace: KYC assessment, Tier 3 address evidence & upgrade (honest blocked state with no approved validity period), consent & identity verification, dossier & tier progression, verification attempts, permission-bounded evidence, active policy & provider routing context, and 'Submit KYC assessment decision'."
 K03,KYC assessment recorded,Risk & identity,Authorised KYC reviewer,not-assessed,not-assessed,not-driven,none,none-recorded,
@@ -85,17 +85,17 @@ S01,Support inbox,Support,Customer Service,conforms,wired-read,driven,real-backe
 S02,Review customer complaint,Support,Customer Service,partial,wired-write,driven,real-backend,none for the disclosure; the message POST itself was not driven (real backend write forbidden in this sandbox) — verified at the wire level in jest (m2-support-lifecycle.test.tsx 17/17),"Both composer modes verified live on a real ticket: unticked → 'Customer-visible reply — The customer will be able to read this…'; ticked → 'Internal note — Visible to operators only — never sent to the customer, and not a reply.' Message history and status actions present."
 S03,Review the customer reply,Support,Customer Service,not-assessed,not-assessed,not-driven,none,none-recorded,
 S04,Reply recorded,Support,Customer Service,not-assessed,not-assessed,not-driven,none,none-recorded,
-W01,Roles & configured functions,Access,Authorised role administrator,not-assessed,not-assessed,not-driven,none,none-recorded,
+W01,Roles & configured functions,Access,Authorised role administrator,partial,wired-read,driven,real-backend,none,Workforce access (Workforce Overview & Support Provisioning) renders 11 rows live as SUPER_ADMIN; role/function assignment surface is the existing RoleAssignmentScreen.
 W02,Prepare role-function change,Access,Authorised role maker,not-assessed,not-assessed,not-driven,none,none-recorded,
 W03,Review role-definition proposal,Access,Authorised role checker,not-assessed,not-assessed,not-driven,none,none-recorded,
 W04,Role definition recorded,Access,Authorised role administrator,not-assessed,not-assessed,not-driven,none,none-recorded,
 W05,Super Admin recovery,Access,Authorised recovery operator,not-assessed,not-assessed,not-driven,none,none-recorded,
 W09,SUPPORT workforce provisioning,Access,Authorised workforce operator,not-assessed,not-assessed,not-driven,none,none-recorded,
 W10,Staff record & access context,Access,Authorised workforce operator,not-assessed,not-assessed,not-driven,none,none-recorded,
-W06,Audit events,Administration,Authorised auditor,not-assessed,not-assessed,not-driven,none,none-recorded,
+W06,Audit events,Administration,Authorised auditor,partial,wired-read,driven,real-backend,none,"Audit events destination ('Audit & Security Events') renders live; 0 rows in the disposable DB, 0 console errors (empty is honest, not an error)."
 W07,Inspect audit evidence,Administration,Authorised auditor,not-assessed,not-assessed,not-driven,none,none-recorded,
-W08,System health,Administration,Authorised operations viewer,not-assessed,not-assessed,not-driven,none,none-recorded,
-N01,Notification administration,Administration,Authorised notification operator,conforms,wired-read,driven,real-backend,none,Crumb/title + configuration-stage boundary; fixed a flex-header defect that pushed the <h1> far right (36b7033).
+W08,System health,Administration,Authorised operations viewer,partial,wired-read,driven,real-backend,none,System health renders 9 checks live; 0 console errors.
+N01,Notification administration,Administration,Authorised notification operator,conforms,wired-read,driven,real-backend,none,"Notification administration driven live as SUPER_ADMIN: 7 rows, configuration-stage boundary, 0 console errors (36b7033)."
 N02,Event catalogue & triggers,Administration,Authorised notification operator,not-assessed,not-assessed,not-driven,none,none-recorded,
 N03,SMS template editor,Administration,Authorised template maker,not-assessed,not-assessed,not-driven,none,none-recorded,
 N04,Email template editor,Administration,Authorised template maker,not-assessed,not-assessed,not-driven,none,none-recorded,
