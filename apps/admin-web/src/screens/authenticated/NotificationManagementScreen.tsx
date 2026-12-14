@@ -2,6 +2,7 @@ import './operational-surfaces.css';
 import './notification-redesign.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NotificationTemplateWorkspace } from '../../components/NotificationTemplateWorkspace';
+import { NotificationAudienceStatus } from './NotificationAudienceStatus';
 import { ProviderConfigurationWorkspace } from '../../components/ProviderConfigurationWorkspace';
 import { Alert, Button, Field, PageHeader } from '../../design-system/primitives';
 import { WorkspaceDrawer } from '../../design-system/WorkspaceDrawer';
@@ -44,7 +45,8 @@ export type NotificationAdminTab =
   | 'providers'
   | 'deliveries'
   | 'testSend'
-  | 'providerConfig';
+  | 'providerConfig'
+  | 'audiences';
 
 interface TabDefinition {
   key: NotificationAdminTab;
@@ -85,6 +87,7 @@ const TABS: readonly TabDefinition[] = [
   { key: 'approvals', label: '5. Approvals & Governance' },
   { key: 'providers', label: '6. Provider Status' },
   { key: 'deliveries', label: '7. Deliveries & Retries' },
+  { key: 'audiences', label: 'Customer, Agent & staff messaging' },
   { key: 'testSend', label: '8. Controlled Test-Send' },
   { key: 'providerConfig', label: '9. Provider Configuration' },
 ];
@@ -2096,6 +2099,8 @@ const NotificationManagementWorkspace: React.FC<{
                 </section>
               </div>
             )}
+
+            {activeTab === 'audiences' && <NotificationAudienceStatus />}
 
             {/* TAB 2: EVENT CATALOGUE & ELIGIBLE TRIGGERS (Capability 2) */}
             {activeTab === 'events' && (
