@@ -6,7 +6,8 @@ The candidate commit was created in an isolated worktree and is now on `origin` 
 **Status: authorized transport push DONE** — `refs/heads/handoff/agent3-test-apk` @
 `9e3b6b8844039561b51b32d47763f78e43d05b52` is on `origin` (one new ref, exact SHA, no force).
 No external build, no EAS upload, no signing for production, no distribution, no FCM, no merge.
-See `TRANSPORT-AND-RECONCILIATION-EXECUTION.md` for the pre-push checks and the push record.
+See `TRANSPORT-AND-RECONCILIATION-EXECUTION.md` for the pre-push checks and the push record
+(Drive doc `AGENT-ANDROID-TRANSPORT-EXECUTION-AND-RECONCILIATION-CANDIDATE`).
 
 ## 1. Base and candidate revisions
 
@@ -176,20 +177,41 @@ endpoint paths against both revisions: **30 are served by both**; exactly two di
 the 6-digit/4-digit PIN + rotation checks) requires the baseline backend.** Push (`PD-`) requires
 Arena 22. **Neither revision is the complete acceptance candidate**; do not merge them wholesale.
 
-### Dependency integration plan (proposed, not executed)
+### Dependency integration plan — now partially EXECUTED locally (see §8)
 
-1. **Integrate Arena 22's 21 commits onto a backend branch** — the push controller/service, the 10 push
+1. **Integrate Arena 22's push work onto a backend branch** — the push controller/service, the 10 push
    migrations (`…1001`…`…2006`), notification defaults, route-policy/env additions — as a
-   backend-reviewed merge; resolve the `agent-authentication` DTO conflict in favour of the baseline
-   (6-digit passcode / 4-digit PIN, `newPasscode`), keeping A22's push files.
-2. **Re-run the migration chain** on a disposable DB from 185 → 195 (baseline is a strict prefix, so no
-   rename; the 10 added migrations must be ordered by numeric prefix — 2 sit before the baseline head
-   `…1300`, 8 after — and exercised).
-3. **Then run the full legacy suites** (A086, credential-format, A088) against the merged backend.
-4. Only after that is a single "complete acceptance candidate" backend available; until then two
-   configurations remain, each scoped to the checks it can honestly support.
+   backend-reviewed merge; keep the baseline `agent-authentication` DTO contract (6-digit passcode /
+   4-digit PIN, `newPasscode`). → **Done as a local-only merge `e134c3ee`.**
+2. **Re-run the migration chain** on a disposable DB from 185 → 195 (ordered by numeric prefix; 2 before
+   the baseline head `…1300`, 8 after). → **Run and passed (20 tests).**
+3. **Run the legacy server suites** (A086, credential-format, A088) against the merged backend. → **Run
+   and passed (see §8).**
+4. **Status:** the local reconciliation candidate passes the checks in §8; it is **not pushed and not
+   merged into any shared branch**, and until a backend owner reviews it the two configuration
+   split below still applies to acceptance runs.
 
-## 8. What is NOT done (authorization gates)
+## 8. Local reconciliation candidate — EXECUTED (this round), local only
+
+- Branch: `reconcile/agent-backend-arena22-push-scoped` (worktree `/tmp/reconcile-scoped`).
+- Commit: **`e134c3eec151d6edd42f86d874f0832d3f9d31ef`** — a true merge of `1d8669d7` into `a7fb62dc`
+  (parents `a7fb62dc` + `1d8669d7`), then narrowed to server scope: kept Arena 22's `src/**` and
+  `test/**` plus `.env.example`, `.gitignore` and `docs/integration/ENVIRONMENT-CONFIGURATION-INVENTORY.md`;
+  reverted all `apps/admin-web/**`, all `apps/customer-mobile/**` and every other `docs/**` path to baseline.
+- Net diff vs baseline: **44 A / 48 M** (89 files + 3 companions). Migrations **185 → 195**; zero renames.
+- Contracts kept: credential format (`newPasscode`), A086 preflight, `CUSTOMER_IDENTITY_NOT_APPROVED`,
+  A088 suites; push arrived from the merged side; **41 of 41** client paths served.
+- Checks on `e134c3ee`: `tsc --noEmit` **exit 0**; **10 unit suites / 107 tests** passed;
+  **30 real-PostgreSQL integration suites / 576 tests** passed (migration chain 20; A088 semantics 4 +
+  expiry recovery 7; credentials/app/auth HTTP 50; cash-to-cash 122; cash-in 38; cash-out 36; lifecycle/
+  funding/notification upgrades 81; consolidation upgrade 16; Arena 22 push HTTP/self-registration/audiences/
+  STAFF_WEB 67; push notifications/retry/reassignment/customer-client 80; workforce push 55).
+- One combined batch was killed by this sandbox's OOM (`exit 137`); the affected suites were re-run alone
+  with `--max-old-space-size=3072` and passed. Two stale template databases were dropped.
+- **Not pushed. Not merged into any shared branch.** Review by a backend owner is required before any
+  acceptance run uses it.
+
+## 9. What is NOT done (authorization gates)
 
 - **Push done, nothing else.** `handoff/agent3-test-apk` (`9e3b6b88`) is on `origin` at the exact authorized SHA; no other ref was changed.
 - **No APK was compiled** (no JDK/SDK/Gradle here); no external build/EAS upload; no account; no charge.
