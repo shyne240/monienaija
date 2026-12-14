@@ -229,15 +229,15 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Support inbox driven live as CUSTOMER_SERVICE against 4 real tickets (sup-ops-0001..0003 + SUP-…): ticket queue with status/priority/category/queue filters, counts (Total 4, Open 2, In Progress 1, Unassigned 2), assignee selection via GET /internal/support/assignable-staff, disclosure 'Queue controls follow the API'. Real tickets came from the local-dev fixture."
+    "notes": "Support inbox driven live as CUSTOMER_SERVICE against 4 real tickets (sup-ops-0001..0003 + SUP-\u2026): ticket queue with status/priority/category/queue filters, counts (Total 4, Open 2, In Progress 1, Unassigned 2), assignee selection via GET /internal/support/assignable-staff, disclosure 'Queue controls follow the API'. Real tickets came from the local-dev fixture."
   },
   "S02": {
     "layout_interaction": "partial",
     "api_wiring": "wired-write",
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
-    "remaining_dependency": "none for the disclosure; the message POST itself was not driven (real backend write forbidden in this sandbox) — verified at the wire level in jest (m2-support-lifecycle.test.tsx 17/17)",
-    "notes": "Both composer modes verified live on a real ticket: unticked → 'Customer-visible reply — The customer will be able to read this…'; ticked → 'Internal note — Visible to operators only — never sent to the customer, and not a reply.' Message history and status actions present."
+    "remaining_dependency": "none for the disclosure; the message POST itself was not driven (real backend write forbidden in this sandbox) \u2014 verified at the wire level in jest (m2-support-lifecycle.test.tsx 17/17)",
+    "notes": "Both composer modes verified live on a real ticket: unticked \u2192 'Customer-visible reply \u2014 The customer will be able to read this\u2026'; ticked \u2192 'Internal note \u2014 Visible to operators only \u2014 never sent to the customer, and not a reply.' Message history and status actions present."
   },
   "N01": {
     "layout_interaction": "conforms",
@@ -253,7 +253,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none (record is the existing Agent drawer, not a separate route)",
-    "notes": "Record summary band added in b1c65c7 (wallet balance, lifecycle, class) from already-loaded reads; live-verified as AGENT_NETWORK_MANAGER against the real Agent directory — NGN 0.00 / ACTIVE / class name. Frame's tab set (Overview/Services & limits/Outlets & terminals/Activity/Funding/Access & support) is not yet adopted: the drawer stacks 12 panels instead."
+    "notes": "Record summary band added in b1c65c7 (wallet balance, lifecycle, class) from already-loaded reads; live-verified as AGENT_NETWORK_MANAGER against the real Agent directory \u2014 NGN 0.00 / ACTIVE / class name. Frame's tab set (Overview/Services & limits/Outlets & terminals/Activity/Funding/Access & support) is not yet adopted: the drawer stacks 12 panels instead."
   },
   "G03": {
     "layout_interaction": "partial",
@@ -269,7 +269,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Posted journal detail reached via Inspect → Journal Audit & Compensations: real journal ID/status/description/accounting unit, double-entry postings with debit/credit, reversal state 'Original posting'. Frame's Posted-journal summary card is rendered inside the audit panel, not as a dedicated route."
+    "notes": "Posted journal detail reached via Inspect \u2192 Journal Audit & Compensations: real journal ID/status/description/accounting unit, double-entry postings with debit/credit, reversal state 'Original posting'. Frame's Posted-journal summary card is rendered inside the audit panel, not as a dedicated route."
   },
   "F09": {
     "layout_interaction": "partial",
@@ -277,7 +277,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none because FINANCE_AUDITOR is read-only; governed reversal is a maker/checker write owned by FINANCE_PREPARER/FINANCE_CONTROLLER",
-    "notes": "The audit panel renders the governed next-action honestly for a read-only principal: 'No reversal action available … this session holds only read-only catalogue roles' and names the maker/checker roles. No write was attempted."
+    "notes": "The audit panel renders the governed next-action honestly for a read-only principal: 'No reversal action available \u2026 this session holds only read-only catalogue roles' and names the maker/checker roles. No write was attempted."
   },
   "F12": {
     "layout_interaction": "partial",
@@ -365,7 +365,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Activity tab driven live (db4cc81): recent transactions with 'Open transaction workspace →' deep link carrying the customer context; restricted/unavailable/empty states preserved."
+    "notes": "Activity tab driven live (db4cc81): recent transactions with 'Open transaction workspace \u2192' deep link carrying the customer context; restricted/unavailable/empty states preserved."
   },
   "C17": {
     "layout_interaction": "conforms",
@@ -389,7 +389,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Profile editor now renders a 'Before and after' table of only the changed fields (Saved vs Proposed) plus the frame wording 'Profile update only — this does not change KYC, account lifecycle, class or institution eligibility'. Jest 27/27. Driven live on the DISPOSABLE stack (PG 5433 / API 3100 / web 5185) as SUPER_ADMIN: edit -> changed field listed -> Save profile -> persisted (new middle name shown), 0 console errors. Remaining: the frame is a separate review screen; this is an inline review inside the editor. Commit 97d4d55."
+    "notes": "Profile editor now renders a 'Before and after' table of only the changed fields (Saved vs Proposed) plus the frame wording 'Profile update only \u2014 this does not change KYC, account lifecycle, class or institution eligibility'. Jest 27/27. Driven live on the DISPOSABLE stack (PG 5433 / API 3100 / web 5185) as SUPER_ADMIN: edit -> changed field listed -> Save profile -> persisted (new middle name shown), 0 console errors. Remaining: the frame is a separate review screen; this is an inline review inside the editor. Commit 97d4d55."
   },
   "C16": {
     "layout_interaction": "conforms",
@@ -405,7 +405,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Customer classes screen now has the frame's class search field, status filter, Dependency checklist (products/pricing/limits/eligibility) and 'Configuration is not eligibility' note, preserving tier-default governance and the create-class form. Driven live on the disposable stack as CUSTOMER_SERVICE (real GET /internal/customer-classes), 0 console errors. Remaining: the frame's card-per-row catalogue with 'Review assignment' button is not adopted — existing list markup retained. Commit 836a719."
+    "notes": "Customer classes screen now has the frame's class search field, status filter, Dependency checklist (products/pricing/limits/eligibility) and 'Configuration is not eligibility' note, preserving tier-default governance and the create-class form. Driven live on the disposable stack as CUSTOMER_SERVICE (real GET /internal/customer-classes), 0 console errors. Remaining: the frame's card-per-row catalogue with 'Review assignment' button is not adopted \u2014 existing list markup retained. Commit 836a719."
   },
   "C14": {
     "layout_interaction": "partial",
@@ -438,5 +438,109 @@
     "evidence_type": "jest",
     "remaining_dependency": "none",
     "notes": "Phone OTP form now carries the frame's 'No fabricated proof' note: an expired/incorrect challenge retains the contact as unverified, resend follows server policy, code never logged/exported/prefilled. Verified in jest; the OTP write is not driven against a persistent backend. Commit aaa3cd2."
+  },
+  "C10": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "jest",
+    "remaining_dependency": "none",
+    "notes": "Registration wizard first step now carries the frame's 'Draft context' aside (customer, record state, saved through) and the 'Resume the saved record' rule. The stepper and explicit per-step save are the existing wizard, not a separate titled route. Jest customer-registration-wizard.test.tsx 25/25. Commit 96ac505 (aside) + b1ba82e (labels)."
+  },
+  "C11": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "jest",
+    "remaining_dependency": "none",
+    "notes": "Contact step now shows the 'Verify ownership separately' note, a 'Saved phone state: Unverified/Verified' line and the frame's 'Save draft & continue' action label. The existing OTP flow remains the only path that can mark Verified. Jest 25/25. Commit b1ba82e."
+  },
+  "C12": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "jest",
+    "remaining_dependency": "none",
+    "notes": "Residential-address step now carries the 'Address data only' note (saves the address, not Proof of Address or a physical verification) and the 'Save draft & continue' action label. Jest 25/25. Commit 55d1105."
+  },
+  "C13": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "jest",
+    "remaining_dependency": "none",
+    "notes": "Identity-metadata step now carries the 'No provider result invented' note (BVN/NIN validation, documentary evidence and KYC decisions require configured services; metadata does not approve identity). Jest 25/25. Commit fd6f417."
+  },
+  "C18": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "After a confirmed lifecycle write the Customer 360 shows a 'Customer change recorded' panel: masked ref, Account lifecycle A \u2192 B, recorded at, actor, Refresh and verify (re-reads GET /internal/customers/:id) and Dismiss. Driven live as OPERATIONS on the disposable stack (Zainab Ibrahim SUSPENDED, 0 console errors); screenshot r4-c18-recorded-change.png. Jest 55/55. Commit 63579a6."
+  },
+  "C19": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Reopen/verify after a lifecycle change: Refresh and verify re-GETs the customer and confirms the new status ('Reopened record shows SUSPENDED\u2026'), or reports unconfirmed. Driven live as OPERATIONS on the disposable stack; 0 console errors. Commit 63579a6."
+  },
+  "C20": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Reopened Customer 360 after a profile edit: the panel shows the saved name from the re-read and the C28 Saved-information card; the C18/C19 recorded-change panel keeps the reopened state visible. Live profile save driven as SUPER_ADMIN (r4-c28-saved.png, 0 console errors). The panel is a tab inside the existing 360, not a standalone route. Commit 86d41a8."
+  },
+  "C21": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Reopened suspended Customer 360: the at-a-glance strip reads the saved lifecycle state and the C18/C19 recorded-change panel retains the transition with Refresh and verify. Live as OPERATIONS on the disposable stack. Commit 63579a6."
+  },
+  "C22": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "jest",
+    "remaining_dependency": "none",
+    "notes": "DRAFT customer now shows the 'Saved draft' notice on Overview (does not imply activation, wallet creation or financial eligibility) and the strip reads 'Not activated' / 'Not assessed'. Jest customer-360-workspace.test.tsx 55/55. Commit ac53b6c."
+  },
+  "C23": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "jest",
+    "remaining_dependency": "none",
+    "notes": "Class create form now carries the 'Catalogue is not assignment' note and the 'Review and result' aside (Before/after, Approval, Result). It stays the existing inline create form rather than the frame's separate titled route; services/pricing/limit fields are not yet writable from this view. Jest customer-classes-screen.test.tsx 6/6. Commit e260a90."
+  },
+  "C26": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "jest",
+    "remaining_dependency": "none",
+    "notes": "Identity-metadata editor now carries 'Metadata is not verification' and the Sensitive data handling list (current field-level authority, evidence export always redacted, verification a separate governed process). Jest customer-personal-information.test.tsx 31/31. Commit ab4f125."
+  },
+  "C28": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "After a confirmed profile/address/contact/identity save the panel shows the Saved-information card naming the changed section, 'Only the result actually returned', the no-inferred-eligibility note and the partial/uncertain-write guidance. Driven live as SUPER_ADMIN on the disposable stack; screenshot r4-c28-saved.png, 0 console errors. Jest 31/31. Commit 86d41a8."
+  },
+  "C29": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "jest",
+    "remaining_dependency": "none",
+    "notes": "Profile editor now carries the 'Unsaved local draft' note and the Current saved name (Before / Proposed) comparison. Kept inside the Personal information tab editor rather than the frame's standalone route. Jest 31/31. Commit 305561a."
   }
 }
