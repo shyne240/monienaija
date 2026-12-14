@@ -1257,6 +1257,10 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
             />
           )}
 
+          {customer.status === 'DRAFT' && (
+            <h2 className="cm-draft-detail-heading">Registration record and activation requirements</h2>
+          )}
+
           <div className="cm-overview-grid">
             <article className="cm-card cm-card-wide">
               <div className="cm-card-heading">
