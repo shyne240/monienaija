@@ -359,14 +359,22 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
   const hasFunction = (code: string) => scopes.includes(code);
   const scopesKey = scopes.join('|');
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'personal' | 'proof' | 'wallets' | 'activity' | 'institutions'
+    'overview' | 'personal' | 'proof' | 'wallets' | 'activity' | 'institutions' | 'access'
   >('overview');
   const [personalGuard, setPersonalGuard] = useState(false);
   const [personalBusy, setPersonalBusy] = useState(false);
   const [proofGuard, setProofGuard] = useState(false);
   const [proofBusy, setProofBusy] = useState(false);
   const [pendingExit, setPendingExit] = useState<
-    'overview' | 'personal' | 'proof' | 'wallets' | 'activity' | 'institutions' | 'back' | null
+    | 'overview'
+    | 'personal'
+    | 'proof'
+    | 'wallets'
+    | 'activity'
+    | 'institutions'
+    | 'access'
+    | 'back'
+    | null
   >(
     null,
   );
@@ -671,7 +679,15 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
     return `Only the ${staff} must be clear before staff can activate this customer. The customer has no step recorded.`;
   }, [customer.status, customerSteps.length, staffBlockingCount]);
 
-  const tabs = ['overview', 'personal', 'proof', 'wallets', 'activity', 'institutions'] as const;
+  const tabs = [
+    'overview',
+    'personal',
+    'proof',
+    'wallets',
+    'activity',
+    'institutions',
+    'access',
+  ] as const;
   const tabIds = [
     'customer-overview-tab',
     'customer-personal-tab',
@@ -679,9 +695,17 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
     'customer-wallets-tab',
     'customer-activity-tab',
     'customer-institutions-tab',
+    'customer-access-tab',
   ];
   const requestTab = (
-    tab: 'overview' | 'personal' | 'proof' | 'wallets' | 'activity' | 'institutions',
+    tab:
+      | 'overview'
+      | 'personal'
+      | 'proof'
+      | 'wallets'
+      | 'activity'
+      | 'institutions'
+      | 'access',
   ) => {
     const guarded =
       activeTab === 'personal' ? personalGuard : activeTab === 'proof' ? proofGuard : false;
@@ -985,6 +1009,19 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           onClick={() => requestTab('institutions')}
         >
           Institutions
+        </button>
+        <button
+          id="customer-access-tab"
+          className={`cm-tab ${activeTab === 'access' ? 'is-active' : ''}`}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'access'}
+          tabIndex={activeTab === 'access' ? 0 : -1}
+          onKeyDown={(event) => handleTabKey(event, 6)}
+          aria-controls="customer-access-panel"
+          onClick={() => requestTab('access')}
+        >
+          Access &amp; support
         </button>
       </div>
 
@@ -1681,7 +1718,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
             </article>
           </div>
         </section>
-      ) : (
+      ) : activeTab === 'institutions' ? (
         <section
           id="customer-institutions-panel"
           role="tabpanel"
@@ -1689,6 +1726,107 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           className="cm-workspace-content"
         >
           <CustomerInstitutionPanel customerId={customer.id} />
+        </section>
+      ) : (
+        <section
+          id="customer-access-panel"
+          role="tabpanel"
+          aria-labelledby="customer-access-tab"
+          className="cm-workspace-content"
+        >
+          <div className="cm-overview-grid">
+            {/* C09 — Investigate access safely; never expose or set a customer's transaction PIN. */}
+            <article className="cm-card" aria-label="Customer access">
+              <div className="cm-card-heading">
+                <div>
+                  <p className="cm-eyebrow">ACCESS</p>
+                  <h2>Customer access</h2>
+                </div>
+              </div>
+              <dl className="cm-detail-grid">
+                <div>
+                  <dt>Account</dt>
+                  <dd>{CUSTOMER_STATUSES[customer.status] ?? customer.status}</dd>
+                </div>
+                <div>
+                  <dt>Phone verification</dt>
+                  <dd>
+                    {phone?.activationGate?.verifiedPrimaryPhone
+                      ? 'Verified'
+                      : phone
+                        ? 'Not verified'
+                        : hasFunction('customer.view')
+                          ? 'Unavailable'
+                          : 'Restricted'}
+                  </dd>
+                </div>
+              </dl>
+              <p className="cm-policy-note cm-policy-note-warning" role="note">
+                <strong>Credential issuance remains unavailable.</strong> Customer sign-in and
+                transaction credentials are not issued or reset from this workspace, and staff never
+                see or set a customer’s transaction PIN.
+              </p>
+              <details className="cm-technical-details">
+                <summary>Technical identifiers &amp; request context</summary>
+                <dl>
+                  <div>
+                    <dt>Customer ID</dt>
+                    <dd>
+                      <code>{customer.id}</code>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Reference</dt>
+                    <dd>
+                      <code>{maskCustomerReference(customer.reference)}</code>
+                    </dd>
+                  </div>
+                </dl>
+              </details>
+            </article>
+            <article className="cm-card" aria-label="Servicing actions">
+              <div className="cm-card-heading">
+                <div>
+                  <p className="cm-eyebrow">SERVICING</p>
+                  <h2>Servicing actions</h2>
+                </div>
+              </div>
+              {onNavigate && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {hasFunction('customer.manage_support_case') && (
+                    <button
+                      className="cm-button cm-button-secondary"
+                      type="button"
+                      onClick={() => onNavigate('support', customer.id)}
+                    >
+                      Open customer support
+                    </button>
+                  )}
+                </div>
+              )}
+              {hasFunction('customer.suspend') && (
+                <div style={{ marginTop: 10 }}>
+                  <button
+                    className="cm-button cm-button-secondary"
+                    type="button"
+                    disabled={statusUnconfirmed || customer.status !== 'ACTIVE'}
+                    onClick={() => setPendingStatus('SUSPENDED')}
+                  >
+                    Review account suspension
+                  </button>
+                </div>
+              )}
+              {availableStatusActions.length === 0 && (
+                <p className="cm-muted">
+                  No lifecycle action is available in this session.
+                </p>
+              )}
+              <p className="cm-muted" style={{ marginTop: 10 }}>
+                Lifecycle changes require their own current authority and explicit effect review.
+                Staff never see or choose the customer PIN.
+              </p>
+            </article>
+          </div>
         </section>
       )}
 

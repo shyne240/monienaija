@@ -55,7 +55,10 @@ let recoveryStatus: {
 
 
 /** Wallet and activity panels now live on their own Customer 360 tabs (frame C06/C07). */
-function openTab(view: ReturnType<typeof render>, name: 'Wallets' | 'Activity' | 'Institutions') {
+function openTab(
+  view: ReturnType<typeof render>,
+  name: 'Wallets' | 'Activity' | 'Institutions' | 'Access & support',
+) {
   fireEvent.click(view.getByRole('tab', { name }));
 }
 
@@ -411,6 +414,38 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
         /restricts operations according to the backend contract\. It is not a refund, reversal or deletion\./,
       ),
     ).toBeTruthy();
+    expect(ApiClient.patch).not.toHaveBeenCalled();
+  });
+
+  test('C09 Access & support tab states access safely without exposing the customer PIN', async () => {
+    setPrincipal(['customer.view', 'customer.suspend', 'customer.manage_support_case']);
+    const navigate = jest.fn();
+    const view = render(
+      <Customer360Workspace
+        customer={customer}
+        onBack={jest.fn()}
+        onCustomerUpdated={jest.fn()}
+        onNavigate={navigate}
+      />,
+    );
+    await view.findByRole('heading', { name: 'Synthetic Customer 360' });
+    openTab(view, 'Access & support');
+    const panel = view.getByRole('tabpanel', { name: /Access & support/i });
+    expect(within(panel).getByRole('heading', { name: 'Customer access' })).toBeTruthy();
+    expect(within(panel).getByText('Verified')).toBeTruthy();
+    // The frame's containment statement: no credential issuance, no PIN visibility.
+    expect(
+      within(panel).getByText(/Credential issuance remains unavailable\./),
+    ).toBeTruthy();
+    expect(
+      within(panel).getByText(/Staff never see or choose the customer PIN\./),
+    ).toBeTruthy();
+    const support = within(panel).getByRole('button', { name: 'Open customer support' });
+    fireEvent.click(support);
+    expect(navigate).toHaveBeenCalledWith('support', customer.id);
+    // The suspension review reuses the C17 exact-effect dialog rather than acting directly.
+    fireEvent.click(within(panel).getByRole('button', { name: 'Review account suspension' }));
+    expect(view.getByRole('dialog')).toBeTruthy();
     expect(ApiClient.patch).not.toHaveBeenCalled();
   });
 
