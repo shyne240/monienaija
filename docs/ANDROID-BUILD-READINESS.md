@@ -1,122 +1,101 @@
-# Android test-build readiness — Agent Mobile (Arena 3) + Customer Mobile (Arena 20)
+# Android build readiness — Customer Mobile ONLY (Arena 20)
 
-- **Date:** 2026-12-14 · **Branch:** `arena/3be49e6b-monienaija` · **Local only.**
-- **Client revision (both apps, same tree):** this document's companion commit on
-  `arena/3be49e6b-monienaija` (parent chain: `69d37af6` → `3d5a3a06` → `e78582ff` →
-  `ed8c9d82`; branch base `4e30e508ce405fdf19986cebc0d8f8ba6e1f440e`).
-- **Backend revision for the test backend:** this repository's `src/` tree at the same HEAD —
-  **197 migrations, head `1785753602006-InstallationBindingSecret.ts`**; boot harness
-  `scripts/arena20-boot-api.cjs` (local API sidecar used by the Arena 20 journeys).
-- **Arena 22 server anchor (push provider work, not required for a push-disabled APK):**
-  `1d8669d7f2de35cc86a38624f3f5ac6e2e1ad971`.
-- **Prohibitions honored:** no external build service, no account creation, no charges, no APK
-  produced or distributed, no push/merge/deploy/activation. Signing material, config files with
-  secrets and APKs stay out of Google Drive.
+> **Scope correction (this revision):** this document covers **`apps/customer-mobile` only**.
+> The Agent App is owned by **Arena 3** on `arena/843c38d0-monienaija`; the agent copy present
+> in this checkout is an **alternative lineage**, not the consolidated Agent candidate, and is
+> excluded from every statement below. Nothing here builds, tests, or describes the agent app.
 
-## 1. Configuration inspection (existing config reused, nothing replaced)
+Status legend: ✅ verified in this checkout · ❌ missing input · ⛔ blocked in this sandbox · 🔶 runtime-only (not needed to compile).
 
-| Check | Agent Mobile (`apps/agent-mobile`) | Customer Mobile (`apps/customer-mobile`) |
-| --- | --- | --- |
-| Package identity | `ng.monienaija.agent` (app.json `android.package`; generated `applicationId 'ng.monienaija.agent'`) | `ng.monienaija.customer` (same pattern; generated `applicationId 'ng.monienaija.customer'`) |
-| App version | `1.0.0` / versionCode `1` (generated: `versionCode 1`, `versionName "1.0.0"`) | `1.0.0` / versionCode `1` (identical after fix) |
-| Expo / RN | expo `~52.0.7`, react-native `0.76.2`, react `18.3.1` | same |
-| Native deps | `expo-secure-store ~14.0.0`, `expo-clipboard ~7.0.0`, `expo-asset ~11.0.5`, safe-area, screens | all of the above **plus** `expo-notifications ^0.29.14`, `expo-device ~7.0.0`, `expo-application ~6.0.2`, `expo-crypto ~14.0.2`, `expo-file-system ~18.0.12`, `expo-sharing ~13.0.1` |
-| Permissions | none declared in app.json; generated manifest: `INTERNET`, `READ/WRITE_EXTERNAL_STORAGE`, `SYSTEM_ALERT_WINDOW`, `VIBRATE` (RN template defaults). **No `POST_NOTIFICATIONS`** — correct: this checkout has no push client | app.json declares `POST_NOTIFICATIONS` + `expo-notifications` plugin; generated manifest includes `POST_NOTIFICATIONS` (verified) |
-| Splash / startup handoff | `splash.png` `#0A3D25` contain; prebuild generated `drawable-*/splashscreen_logo.png` + `Theme.App.SplashScreen` (verified). No GIF asset in this app (startup = Splash route, covered by `startup.test.tsx`) | same splash resources **plus** brand motion: `assets/monienaija-loading-logo.gif` + static frame used by `LoadingState.tsx` and `SplashScreen.tsx` (approved brand GIF preserved, not modified) |
-| Environment selection | `src/config/index.ts`: `EXPO_PUBLIC_API_URL` (inlined at build time) wins; production bundle with no endpoint resolves `''` → API client **fails closed**; non-production falls back to `http://10.0.2.2:3000` (emulator-only) | `src/config/index.ts`: accepts `EXPO_PUBLIC_API_BASE_URL` **then** `EXPO_PUBLIC_API_URL` (both lineages preserved); production fails closed; non-production falls back to `10.0.2.2` |
-| EAS profiles (existing, reused) | `eas.json`: `development` (dev client), **`preview` = internal distribution + `buildType: apk`** ← the internal test profile; `production` = app-bundle. Profile `env` values are `…example.invalid` placeholders (not secrets; must be set to the real test-backend URL at build time) | identical `eas.json` |
+## 1. Identity & configuration (existing config reused, nothing replaced)
 
-**Device-build environment rule (both apps):** a physical device is neither the emulator nor
-localhost. Builds for a handset **must set `EXPO_PUBLIC_API_URL` explicitly** (customer: either
-variable name) — a debug build without it falls back to the emulator loopback `10.0.2.2`, which
-is wrong on a device. Production bundles without it fail closed by design (unchanged).
+| Item | Value |
+|---|---|
+| App | Customer Mobile · `apps/customer-mobile` |
+| Package | `ng.monienaija.customer` (`app.json` `android.package`; generated `applicationId` matches) |
+| Version | `versionCode 1` / `versionName 1.0.0` (generated from `app.json`) |
+| Static config | `app.json` — authoritative, byte-for-byte unchanged |
+| Dynamic config | `app.config.js` — additive wrapper; **two explicit modes, no silent downgrade** (§3) |
+| Expo | SDK 54 (`expo ~54.0.35`), React Native 0.79.5, Hermes ON, new-arch OFF |
+| API base URL | `EXPO_PUBLIC_API_BASE_URL` (first) or `EXPO_PUBLIC_API_URL`; inlined at build time; **no fallback host** — a build without it fails at runtime (`src/config`, `src/services/api-client.ts`) |
 
-## 2. Build checks executed in this environment
+## 2. Gradle variant inspection — `assembleDebug` does NOT embed JS
+
+Verified by regenerating the native project (`npx expo prebuild --platform android --no-install`,
+exit 0) and reading the generated configuration plus the shipped gradle-plugin source:
+
+| Fact | Evidence |
+|---|---|
+| `bundleCommand = "export:embed"` (Expo CLI bundling) | `android/app/build.gradle` `react {}` block |
+| **Debuggable variants are NOT bundled** — default `debuggableVariants = ["debug"]` | `node_modules/@react-native/gradle-plugin/.../ReactExtension.kt` (convention `listOf("debug")`, doc: "Variants in this list will not be bundled") and `TaskConfiguration.kt` (bundle task registered only `if (!isDebuggableVariant)`) |
+| Consequence | **`./gradlew assembleDebug` produces an APK with no JS bundle** → it loads JS from a running Metro at launch. It is NOT self-contained. |
+| Self-contained variant | **`assembleRelease`** → registers `createBundleReleaseJsAndAssets` (HermesC, `devEnabled=false`, `export:embed`) → JS bundle + assets embedded → **launches with Metro stopped** |
+| Signing (local test build) | generated `buildTypes.release.signingConfig = signingConfigs.debug` using the template `android/app/debug.keystore` (present, standard `android`/`androiddebugkey` credentials) → **no signing credentials required** for a local test APK. Production signing is a separate, unauthorized step. |
+| Alternative self-contained debug | set `debuggableVariants = []` inside the generated `react {}` block before `assembleDebug` (edits live only in the gitignored generated `android/`; a later prebuild regenerates them) |
+
+### Exact commands (authorized machine with the toolchain in §4)
+
+```bash
+# 1) Generate the native project (from repo root)
+cd apps/customer-mobile
+git checkout -- package.json            # prebuild rewrites package.json scripts; restore afterwards
+EXPO_PUBLIC_API_URL=http://<REACHABLE-HOST>:<PORT> npx expo prebuild --platform android --no-install
+
+# 2) Self-contained APK (Metro NOT required at build or launch)
+cd android
+./gradlew assembleRelease
+# APK: android/app/build/outputs/apk/release/app-release.apk   (debug-keystore signed)
+
+# Optional: Metro-connected development APK instead
+./gradlew assembleDebug                 # APK expects a running Metro (`npx expo start`)
+```
+
+> `example.invalid` is a **placeholder only** — never a runnable device URL (§5 R2).
+
+## 3. Push configuration — explicit modes, fail-clearly, no silent downgrade
+
+`app.config.js` (verified with `npx expo config --type public`):
+
+| Mode | Trigger | Behaviour | Probe result |
+|---|---|---|---|
+| **Push-enabled (default)** | no flag | requires declared `android.googleServicesFile` (`./google-services.json`) to **exist** | ❌ file absent → **exit 1** with: `PUSH-ENABLED build: required Firebase config missing … Refusing to silently downgrade push-enabled to push-disabled.` |
+| Push-enabled + input present | file exists | resolves unchanged (`googleServicesFile: ./google-services.json`) | ✅ exit 0 (existence probe file used, then deleted; never committed — `**/google-services.json` is gitignored) |
+| **Push-disabled TEST** | `EXPO_PUSH_TEST_DISABLED=1` | explicitly omits the absent Firebase input so an unrelated test APK compiles; keeps it when present | ✅ exit 0, `googleServicesFile` omitted, package/plugins (`expo-notifications`) intact |
+
+The old behaviour (silently deleting the reference whenever the file was absent) is **removed**.
+Omission now happens only because the explicit test flag says so.
+
+## 4. Requirement separation (do not conflate)
+
+| ID | Requirement | Needed for | Status in this checkout |
+|---|---|---|---|
+| **R1** | **APK compilation**: JDK 17 (AGP-compatible), Gradle **8.10.2** (wrapper downloads from `services.gradle.org`), Android SDK **platform-35 / build-tools 35.0.0**, **NDK 26.1.10909125**, Kotlin 1.9.25 (declared), dependency network: `services.gradle.org`, Google Maven, Maven Central, `jitpack.io`, plus local npm-provided RN/JSC maven repos | producing ANY APK | ⛔ **this sandbox has no JDK/SDK** (`java` missing, `JAVA_HOME` unset, wrapper distribution unreachable) — build must run on an authorized machine; **handset NOT required for R1** |
+| **R2** | **Reachable backend URL**: `EXPO_PUBLIC_API_URL` inlined at build; backend running and **handset-reachable** (LAN IP/host of the machine running it, not `example.invalid`) | app launch + every API call | 🔶 backend runnable via `node scripts/arena20-boot-api.cjs`; URL is a build+runtime input chosen on the build/handset network |
+| **R3** | **Firebase push delivery**: Firebase Android app registration (`google-services.json`), FCM server credentials governed on the backend, `EXPO_PUSH_TEST_DISABLED` **unset** | push notifications ONLY | ❌ intentionally absent — test APKs use the explicit push-disabled mode; R3 is independent of R1/R2 |
+| **R4** | **Physical device**: Android handset + adb install | on-device validation ONLY | 🔶 not required to compile, not required to produce an APK |
+
+**Backend revision required by this build (exact):**
+
+- Git revision: `ec68ce1f3b242ebaa9dfb8033816c14227e1aedd` (branch `arena/3be49e6b-monienaija`, base `4e30e508ce405fdf19986cebc0d8f8ba6e1f440e`)
+- Migration inventory: **197 files** in `src/migrations/`, head `1785753602006-InstallationBindingSecret.ts`
+- Start: `node scripts/arena20-boot-api.cjs` (applies migrations to the configured database first)
+- The 199-migration combined candidate (Arena 18 `1302` + Arena 23 `1303`) is an **experimental lab lineage** and is deliberately NOT part of this Customer build requirement.
+
+## 5. Build checks executed in this environment
 
 | # | Check | Result |
-| --- | --- | --- |
-| 1 | `npx expo prebuild --platform android --no-install` (agent) | **PASS** — native project generated; identity/version/permissions/splash as tabled above |
-| 2 | Same for customer, as-committed config | **FAIL (recorded):** `ENOENT google-services.json` — `app.json` declares `android.googleServicesFile`, file intentionally absent until Firebase registration exists |
-| 3 | Empirical isolation: prebuild with only `googleServicesFile` removed | **PASS** — `expo-notifications` plugin does **not** require the file at prebuild; push-disabled path is viable |
-| 4 | Fix applied (additive, non-destructive): `apps/customer-mobile/app.config.js` wrapper | **PASS** — `app.json` stays byte-for-byte identical; wrapper omits `googleServicesFile` **only while the file is absent**. When `google-services.json` arrives, resolved config is identical to `app.json` alone (production/push behaviour unchanged) |
-| 5 | Customer prebuild with wrapper | **PASS** — `ng.monienaija.customer`, versionCode 1, versionName 1.0.0, `POST_NOTIFICATIONS` present, splash resources generated |
-| 6 | Established-config guard | prebuild rewrote `scripts.android/ios` to `run:android/run:ios` in both `package.json`s → **reverted each time**; `git status` shows **zero tracked mutations** except the intentional additive files (`app.config.js`, `.gitignore` lines, docs) |
-| 7 | Gradle attempt (`./gradlew --version`) | **BLOCKED with exact error:** `ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.` — no JDK, no Android SDK, no `adb`/`sdkmanager` anywhere in this sandbox |
-| 8 | Toolchain targets recorded from generated project | Gradle wrapper `8.10.2` (downloads from `services.gradle.org`), compileSdk `35`, targetSdk `34`, minSdk `24`, buildTools `35.0.0` |
+|---|---|---|
+| 1 | `npx expo prebuild --platform android --no-install` (customer) | ✅ exit 0, native project generated, identity as tabled |
+| 2 | Generated gradle read: bundling/signing/variant behaviour | ✅ §2 facts recorded from files + plugin source |
+| 3 | `npx expo config` three-mode probes (§3) | ✅ fail-clearly / explicit-omit / present-keep all verified |
+| 4 | `./gradlew …` | ⛔ exit ≠ 0: `JAVA_HOME is not set` / no JDK in sandbox (R1) |
+| 5 | Push credentials / google-services.json | ❌ absent by design (R3) |
+| 6 | Handset | ❌ none attached (R4) |
 
-**Conclusion of §2:** every configuration-level build check that can run here has run and is
-green. An APK cannot be produced **in this sandbox** because the build toolchain is absent and
-the hosts it needs (`services.gradle.org`, Maven Central, `dl.google.com` Android repos) are
-outside this environment's allowed network — installing a JDK/SDK is therefore not an
-independently executable step here. No external build service may be used under this prompt.
+## 6. Open items (unchanged, none silently resolved)
 
-## 3. Exact build commands (for an authorized machine with JDK 17 + Android SDK 35)
-
-Push-disabled internal test APK — **debug build needs no signing custody** (auto-generated
-debug keystore):
-
-```bash
-# Agent Mobile (fully push-free by design)
-cd apps/agent-mobile
-npx expo prebuild --platform android --no-install     # verified green above
-cd android
-EXPO_PUBLIC_API_URL=http://<TEST_BACKEND_HOST>:<PORT> ./gradlew assembleDebug
-# APK: android/app/build/outputs/apk/debug/app-debug.apk
-
-# Customer Mobile (push-disabled via the committed app.config.js wrapper)
-cd apps/customer-mobile
-npx expo prebuild --platform android --no-install     # verified green above
-cd android
-EXPO_PUBLIC_API_URL=http://<TEST_BACKEND_HOST>:<PORT> ./gradlew assembleDebug
-# APK: android/app/build/outputs/apk/debug/app-debug.apk
-```
-
-Release-grade internal APK (requires signing custody first — a keystore generated with
-`keytool` from the JDK and kept in the authorized workspace, or EAS-managed credentials):
-
-```bash
-npx eas-cli build --platform android --profile preview --local   # runs on the local toolchain,
-                                                                 # NOT an external service
-# preview profile already = internal distribution + buildType apk; set its env
-# EXPO_PUBLIC_API_URL to the reachable test backend before building
-```
-
-Prohibited under this prompt: `eas build` **cloud** uploads, any other external build service,
-account creation, APK distribution.
-
-## 4. Dependency checklist — APK-build requirements vs push-delivery requirements
-
-### A. APK-build requirements (needed to produce ANY test APK)
-
-| ID | Requirement | State here | Concrete input needed |
-| --- | --- | --- | --- |
-| B1 | Build toolchain: JDK 17, Android SDK (platform 34/35, build-tools 35.0.0, platform-tools), Gradle 8.10.2 + dependency access (`services.gradle.org`, Maven Central, `dl.google.com`) | **MISSING** (no `java`, no SDK, no `adb`; hosts outside allowed network) | Install on an authorized build machine, or run the §3 commands there |
-| B2 | Build account / access + signing custody | **MISSING for release-grade**; **not required for `assembleDebug`** (auto debug keystore) | For `preview`/release: a locally generated keystore (`keytool -genkeypair …`, stored in the workspace, never on Drive) or EAS-managed credentials on the authorized machine |
-| B3 | Reachable test backend + `EXPO_PUBLIC_API_URL` at build time | **URL MISSING**; backend itself is runnable from this repo at the exact revision in the header (`scripts/arena20-boot-api.cjs` + disposable test PG; 197 migrations, head `1785753602006`) | A device-reachable host/port for the test backend (LAN or approved tunnel), then set it in `eas.json` preview `env` or the `gradlew` command line |
-| B4 | Secrets in the build | **None required** — only the backend URL; fail-closed config verified; no key material embedded | — |
-
-### B. Push-delivery requirements (SEPARATE — customer app only; not needed for §3 APKs)
-
-| ID | Requirement | State here | Concrete input needed |
-| --- | --- | --- | --- |
-| P1 | Firebase app registration for `ng.monienaija.customer` + `google-services.json` in the app dir | **MISSING** (zero such files in the repo — by design) | Register the Firebase app, place `google-services.json` at `apps/customer-mobile/google-services.json`; the committed wrapper then re-enables `googleServicesFile` automatically for the push-enabled build |
-| P2 | Governed server-side FCM credentials on the test backend | **MISSING** (subject to `docs/ARENA22-FIREBASE-SETUP-AND-SECURITY-REVIEW.md`; never embedded in the client) | Governed credential provisioning for the test backend only |
-| P3 | Physical Android device + `POST_NOTIFICATIONS` runtime grant | **MISSING** | Device for the runbook (§5) |
-| P4 | Agent-app push lifecycle | **N/A in this checkout** — this `apps/agent-mobile` contains **no push client** (verified: zero `*push*` files); the Agent push client lives only on the Arena 3 branch (`arena/843c38d0-monienaija`) and is out of scope here | Arena 3's own build for agent push checks |
-
-**Separation statement:** a push-disabled APK (both apps; §3) exercises native storage,
-startup/splash handoff, authentication/recovery, PIN, transaction recovery and logout/account
-switching with **zero Firebase dependency**. Absent Firebase configuration blocks only the
-push-delivery rows (P1–P3), and does not block any other preparation — verified by check 5 above.
-
-## 5. What is still open after this pass
-
-1. B1 toolchain + B3 test-backend URL (APK production).
-2. B2 signing custody (only for release-grade APKs; debug APKs unaffected).
-3. P1–P3 (push delivery, customer only); P4 belongs to Arena 3's branch.
-4. Physical-device acceptance itself — runbook published separately as
-   `ANDROID-DEVICE-RUNBOOK.md` (reuses the consolidated acceptance checklist IDs: DS-, PD-,
-   NM-, GN-, A088-).
-
-No screen, theme, navigation or established build configuration was redesigned or replaced;
-`app.json` files are byte-identical to HEAD.
+1. R1 toolchain must be provisioned on an authorized build machine (JDK 17 + SDK 35 + NDK 26).
+2. R2: choose the handset-reachable backend URL for the test network and inline it at build time.
+3. R3: Firebase registration + governed FCM credentials before any push-enabled build.
+4. R4: handset for on-device validation after an APK exists.
+5. No signing credentials created; no external build service used; no APK distributed.

@@ -1,94 +1,65 @@
-# Physical-device runbook — prioritized native acceptance (Agent Mobile + Customer Mobile)
+# Physical-device runbook — Customer Mobile ONLY (Arena 20)
 
-- **Companion to:** `ANDROID-BUILD-READINESS.md` · **Branch:** `arena/3be49e6b-monienaija` · Local only.
-- **Reuses existing checklists — nothing reinvented:** Agent-side IDs are from
-  `AGENT-CONSOLIDATED-ACCEPTANCE-CHECKLIST` (DS-/PD-/NM-/GN-/A088-, all currently **OPEN,
-  0 passed**); Customer-side items are the Arena 20 native acceptance rows in
-  `docs/arena20/PRODUCTION-ACCEPTANCE-GAP-REPORT.md`. Approved screens are not redesigned.
-- **Install:** build per the readiness doc §3 (`assembleDebug`, no signing custody), then
-  `adb install -r app-debug.apk`. Set `EXPO_PUBLIC_API_URL` to the reachable test backend at
-  build time (device is neither emulator nor localhost).
+> **Scope correction (this revision):** every row applies to **Customer Mobile
+> (`apps/customer-mobile`, `ng.monienaija.customer`)** only. The Agent App is owned by Arena 3
+> on `arena/843c38d0-monienaija`; agent-app rows from earlier combined revisions are removed.
+> Reuses existing checklists — nothing reinvented; no new acceptance criteria.
 
-**Recording rule (from the checklist, unchanged):** for every check record device model,
-Android version, app build/SHA, timestamp, expected vs observed, and a screenshot (or screen
-recording where motion is required). **A check without a screenshot is not device evidence.**
-Run against the disposable test backend only; no production records; no fabricated provider or
-KYC results.
+## 0. Preconditions (build inputs ≠ runtime inputs ≠ push inputs)
 
-## P0 — Native storage (everything below records into it)
+- **APK exists** — produced per `docs/ANDROID-BUILD-READINESS.md` §2 (`./gradlew assembleRelease`
+  self-contained, or `assembleDebug` + Metro). Compiling needs **no handset**.
+- **Backend reachable from the handset** (R2): backend started (`node scripts/arena20-boot-api.cjs`
+  at revision `ec68ce1f…`, 197 migrations) on a host/port the handset can reach; the APK built
+  with that `EXPO_PUBLIC_API_URL` inlined. `example.invalid` is a placeholder, never a device URL.
+- **Push (R3) is optional and separate**: a push-disabled test APK (`EXPO_PUSH_TEST_DISABLED=1`)
+  skips all push rows; Firebase rows apply only to a push-enabled build with real registration.
+- **Nothing below may be captured by weakening a safeguard** (existing rule).
 
-| ID | App | Check | Pass criterion |
-| --- | --- | --- | --- |
-| DS-1 | Agent | `getDurable` available on device | Claim/recovery form mounts; no "storage is unavailable" |
-| DS-2 | Agent | Recovery record persists across restart | Kill app mid-flow, relaunch → record present with the **same idempotency key** (two screenshots) |
-| DS-3 | Agent | Survives device reboot | Same record after a power cycle |
-| DS-4 | Agent | `removeDurable` clears it | After a completed operation, no stale record on next launch |
-| DS-5 | Agent | **No silent volatile fallback** | Force a keystore failure → app **refuses**; it does not pretend it saved (screenshot of the refusal). *No safeguard may be weakened to obtain this capture.* |
-| CS-1 | Customer | Secure-store round-trip on device | Session/credential persistence works with the real `expo-secure-store` (web refusal is by design and does not count) |
+## 1. Device storage (Customer — getDurable)
 
-## P1 — Startup / motion (native-only by definition)
+| ID | Check | Evidence |
+|---|---|---|
+| DS-C1 | `getDurable` available on device | Customer claim/recovery form mounts; no “storage is unavailable” |
+| DS-C2 | Recovery record persists across restart | Kill app mid-flow, relaunch → record present with the **same idempotency key** (two screenshots) |
+| DS-C3 | Survives device reboot | Same record after a power cycle |
+| DS-C4 | `removeDurable` clears it | After a completed operation, no stale record on next launch |
+| DS-C5 | **No silent volatile fallback** | Force a keystore failure → app **refuses**; it does not pretend it saved (screenshot of the refusal) |
 
-| ID | App | Check | Pass criterion |
-| --- | --- | --- | --- |
-| NM-1 | Agent | Splash → sign-in transition (A001) | No white flash, no layout jump, brand mark holds position — **screen recording of first 3 s** |
-| NM-3 | Agent | Cold start with no stored session | Lands on Sign In with no authenticated flash |
-| NM-2 | Customer | Loading GIF animates | `monienaija-loading-logo.gif` renders through frames (not one static frame) — recording required |
-| CS-2 | Customer | Splash handoff | Splash → Welcome/Sign In handoff without a dead end; brand colour `#0A3D25` intact |
+## 2. Native rendering (Customer)
 
-## P2 — Authentication & recovery
+| ID | Check | Evidence |
+|---|---|---|
+| NM-C1 | Splash → sign-in transition (A001) | No white flash, no layout jump, brand mark holds position — screen recording of first 3 s |
+| NM-C2 | Cold start with no stored session | Lands on Sign In with no authenticated flash |
+| NM-C3 | Cold start WITH a stored valid session | Resumes into the authenticated shell without a sign-in flash |
 
-| ID | App | Check | Pass criterion |
-| --- | --- | --- | --- |
-| A088-1…11 | Agent | End-to-end expiry → sign-in → same-Agent reconciliation | Per checklist rows: expiry blocks the money call and states the reason; record + original key survive the sign-in trip; allowlisted landing (no route params carrying amount/recipient); different Agent sees/resumes/clears nothing; read-only reconciliation, **no auto-submit**; completed shows the **existing** result; unknown shows status only; PIN/MFA/recipient checks still enforced; expired bearer not retained; in-place return; wrong PIN ≠ expiry |
-| CS-3 | Customer | Sign-in / registration / credential recovery | Journey states as captured in the Arena 20 handoff (validation, refusal, recovery verify/set-password) against the real test backend |
-| CS-4 | Customer | Session persistence across restart | Stored session restores without re-entry; expired session returns to Sign In |
+## 3. Authentication & session (Customer, A001/A008)
 
-## P3 — PIN / passcode
+| ID | Check | Evidence |
+|---|---|---|
+| A001-1…5 | Sign-in happy path, wrong password, lockout counter, session persistence, sign-out | Per existing A001 checklist wording |
+| A008-1…4 | Registration + credential rotation flows on device | Per existing A008 checklist wording; rotation never leaves the old credential usable |
 
-| ID | App | Check | Pass criterion |
-| --- | --- | --- | --- |
-| GN-4 | Agent | Six-digit passcode entry | Numeric keyboard; six digits accepted; **four-digit transaction PIN stays separate** |
-| GN-6 | Agent | Wrong-PIN 401 ≠ expiry | Two wrong transaction PINs → session **not** purged, Agent remains on screen |
-| CS-5 | Customer | Transaction PIN + rotation | Create/rotate PIN on device; wrong-PIN refusal is a refusal, not a session purge |
+## 4. Customer transaction PIN / MFA (GN rows, Customer side only)
 
-## P4 — Transaction recovery (pending operations)
+| ID | Check | Evidence |
+|---|---|---|
+| GN-1…3, GN-5 | Six-digit customer PIN set/confirm/entry; wrong-PIN response | Numeric keyboard; mismatch rejected; wrong PIN ≠ session purge |
+| GN-6-C | Wrong customer PIN 401 ≠ expiry | Two wrong PINs → session **not** purged, customer remains on screen |
 
-| ID | App | Check | Pass criterion |
-| --- | --- | --- | --- |
-| A088-2/6/7 (device) | Agent | Pending-operation recovery after expiry | Record survives, reconciliation shows existing result or honest pending; cancel gate only unlocks the editable step after the server confirms nothing executed; **never a second operation** |
-| CS-6 | Customer | Transfer pending / recovery states | Pending → status → receipt flow on device (handoff screenshots 41–43 pattern), no duplicate submission |
+## 5. Push rows (only for a push-enabled build; otherwise mark N/A with the mode used)
 
-## P5 — Logout & account switching
+| ID | Check | Evidence |
+|---|---|---|
+| P-C1 | Permission prompt (Android 13+) appears once | POST_NOTIFICATIONS prompt; decline still leaves app usable |
+| P-C2 | Token registration reaches the backend | Backend log shows the installation token binding |
+| P-C3 | Push-disabled test APK sends nothing | With `EXPO_PUSH_TEST_DISABLED=1`: no token registration attempted, no crash |
 
-| ID | App | Check | Pass criterion |
-| --- | --- | --- | --- |
-| A088-4 (device) | Agent | Different Agent on same device | Nothing shown, nothing resumable, nothing cleared for the previous Agent's operation |
-| GN-5 | Agent | Back button / gesture | Back never returns to an authenticated screen after logout |
-| CS-7 | Customer | Logout preserves data, clears session | Pending records preserved (logout-preserves-records semantics); re-login as another account shows only that account's data |
+## 6. Recording rules (unchanged)
 
-## P6 — Push lifecycle (Customer only; requires the P1–P3 push inputs from the readiness doc)
-
-> Runs only on a **push-enabled** build (`google-services.json` present → wrapper re-enables it)
-> with governed server FCM credentials. A push-disabled APK cannot perform these and must not be
-> reported as covering them. Agent-app push is **not testable from this checkout** (no push
-> client here — Arena 3's branch owns it).
-
-| ID | Check | Pass criterion |
-| --- | --- | --- |
-| PD-1 | Android 13+ runtime permission | `POST_NOTIFICATIONS` prompt appears once, after sign-in — never at cold start, never in a loop; denial blocks nothing |
-| PD-2 | Real FCM token acquisition | Token matches `^[A-Za-z0-9_:.-]{20,4096}$`; exactly one live `push_device_tokens` row with non-null `session_id` + `installation_binding_hash` |
-| PD-3 | Foreground delivery renders once | One banner, one tray entry; suppressed when signed in as a different Agent |
-| PD-4 | Backgrounded tap opens intended destination | Named destination opens; money-movement destinations open nothing; no pre-populated recipient/amount |
-| PD-5 | Cold-start tap waits for session restore | Launch → restore → route; no session → Sign In; after account switch the previous Agent's tap opens nothing |
-| PD-6 | Token rotation updates the binding | Server's live row carries the rotated token; old token not addressable (code closed at `717dcc26` on the Arena 3 branch; device rotation still unobserved) |
-| PD-7 | Restart and reinstall | Binding survives restart; reinstall retires the old row → exactly one new live row, never two |
-
-## Suggested execution order
-
-1. **P0** (storage) → 2. **P1** (startup) → 3. **P2** (auth/recovery) → 4. **P3** (PIN) →
-5. **P4** (transaction recovery) → 6. **P5** (logout/switch) — all achievable with a
-**push-disabled** APK and the reachable test backend. → 7. **P6** only after Firebase
-registration + governed FCM credentials exist.
-
-Status after this runbook's publication: **0 device checks performed** (no device, no APK yet —
-toolchain inputs listed in the readiness doc). Nothing in this runbook has been marked passed.
+- Screenshots/screen recordings named per existing convention; **no secrets, tokens, PINs, or
+  production personal data** in any capture.
+- Every row states the APK mode used (`assembleRelease` self-contained vs `assembleDebug`+Metro)
+  and the backend revision `ec68ce1f…`.
+- Rows are evidence for the Customer candidate only; agent-app acceptance stays with Arena 3.
