@@ -67,9 +67,8 @@ These **21** shared/backend files are the **only** non-Agent, non-handoff change
 
 ## 3. Proposed bounded transport — exact ref, SHA and file boundary
 
-Two options; **Option B is the candidate created locally this round and now submitted for push
-authorization**, because it can be created without rewriting history and without touching the shared
-backend branch. See `CANDIDATE-HANDOFF.md` for the full manifest and checks.
+Two options; **Option B is the candidate, now pushed at the authorized SHA**, created without
+rewriting history and without touching the shared backend branch. See `CANDIDATE-HANDOFF.md` for the full manifest and checks.
 
 ### Option A — the already-pushed transport ref (remote, exists today)
 
@@ -93,7 +92,7 @@ backend branch. See `CANDIDATE-HANDOFF.md` for the full manifest and checks.
 | Candidate checks | `npm ci` (1106 packages), `tsc` exit 0, 44 suites / 591 tests passed — run in an isolated worktree with no root `node_modules` |
 | Why bounded | the app is self-contained (§1); the shared backend is not a compile input; only the app source and its own config/lockfile/fixtures/assets travel |
 
-**Submitted for push authorization**, exact ref and commit:
+**Pushed** (exact ref and commit):
 
 ```
 ref:  refs/heads/handoff/agent3-test-apk
@@ -111,9 +110,9 @@ execution record: `TRANSPORT-AND-RECONCILIATION-EXECUTION.md`.
 
 Point the authorized build environment at `refs/remotes/origin/arena/843c38d0-monienaija`
 (`354a0459aac4c64b528fc98950901ad392dbed95`) for a **push-disabled, A088-absent** build; that is the
-only ref currently on the remote. To include the current app work, push the Option B candidate (`9e3b6b88`) after authorization.
+only base ref on the remote besides the pushed Option B candidate (`9e3b6b88`).
 
-## 4. File-boundary manifest (for push authorization)
+## 4. File-boundary manifest
 
 Included in the proposed transport (`apps/agent-mobile/**` allowlist):
 
@@ -132,7 +131,7 @@ Included in the proposed transport (`apps/agent-mobile/**` allowlist):
 Excluded from the transport and from Drive: all shared backend (`src/`, `test/`), root build config,
 documentation, signing material, and any APK/build artifact.
 
-## 5. Authorization checklist (what is being asked for)
+## 5. Authorization checklist
 
 - [x] Local ref `refs/heads/handoff/agent3-test-apk` and its commit (`9e3b6b8844039561b51b32d47763f78e43d05b52`,
       parent `354a0459`, `apps/agent-mobile/**` boundary) were **created locally on authorization**.

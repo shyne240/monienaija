@@ -14,7 +14,7 @@ See `TRANSPORT-AND-RECONCILIATION-EXECUTION.md` for the pre-push checks and the 
 |---|---|
 | Base commit (parent of the candidate) | **`354a0459aac4c64b528fc98950901ad392dbed95`** |
 | Why this base | The **pushed tip** of `origin/arena/843c38d0-monienaija` — a documented, remote-reachable commit, so the one-commit candidate sits directly on top of it (changes only `apps/agent-mobile/**` relative to remote history). |
-| Candidate branch (local only) | `handoff/agent3-test-apk` → **`refs/heads/handoff/agent3-test-apk`** |
+| Candidate branch (pushed) | `handoff/agent3-test-apk` → **`refs/heads/handoff/agent3-test-apk`** on `origin` |
 | **Candidate commit (full SHA)** | **`9e3b6b8844039561b51b32d47763f78e43d05b52`** |
 | Change scope | `apps/agent-mobile/**` only — **107 files** (`43 A`, `64 M`) |
 | Source tree commit | App tree taken from `128e050fc11ef0c65fb15efc0acaa56ec7dccc4a` |
@@ -128,7 +128,7 @@ Run on an authorized machine with **JDK 17 + Android SDK 35 + NDK 26.1.10909125*
 Replace the placeholder with the real handset-reachable **HTTPS** test API URL.
 
 ```bash
-git fetch origin refs/heads/handoff/agent3-test-apk     # after push is authorized
+git fetch origin refs/heads/handoff/agent3-test-apk     # pushed at 9e3b6b88
 git checkout -b handoff/agent3-test-apk FETCH_HEAD      # 9e3b6b8844039561b51b32d47763f78e43d05b52
 
 cd apps/agent-mobile
