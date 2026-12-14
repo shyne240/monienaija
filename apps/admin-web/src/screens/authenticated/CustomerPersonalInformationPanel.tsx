@@ -2261,6 +2261,26 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               does not verify an identity against an official source. BVN/NIN require exactly 11
               digits, Nigeria as issuing country, and no issue/expiry dates.
             </p>
+            {/* C26 — identity metadata is not verification and is handled at field level. */}
+            <p className="cm-policy-note" role="note">
+              <strong>Metadata is not verification.</strong> Do not present this operation as
+              BVN/NIN validation, KYC approval or document authenticity; verification is a separate
+              governed process and the identifier is always redacted on export.
+            </p>
+            <dl className="cm-detail-grid cm-sensitive-handling" aria-label="Sensitive data handling">
+              <div>
+                <dt>Read / edit</dt>
+                <dd>Current field-level authority</dd>
+              </div>
+              <div>
+                <dt>Evidence export</dt>
+                <dd>Always redacted</dd>
+              </div>
+              <div>
+                <dt>Verification</dt>
+                <dd>Separate governed process</dd>
+              </div>
+            </dl>
             <div className="cm-actions-row">
               <button
                 className="cm-button cm-button-primary"

@@ -1297,3 +1297,24 @@ test('C24/C25 contact and address editors state that saving is not verification'
   expect(ApiClient.patch as jest.Mock).not.toHaveBeenCalled();
   expect(ApiClient.post as jest.Mock).not.toHaveBeenCalled();
 });
+
+
+test('C26 identity editor states metadata is not verification and how the identifier is handled', async () => {
+  setReadMocks();
+  const view = render(
+    <CustomerPersonalInformationPanel
+      customerId="synthetic-customer-id"
+      onProfileUpdated={jest.fn()}
+    />,
+  );
+  await view.findByText('Synthetic Customer');
+  fireEvent.click(view.getByRole('button', { name: 'Add document' }));
+  const note = view.getByText(/Metadata is not verification\./);
+  expect(note.parentElement?.textContent).toMatch(
+    /not present this operation as BVN\/NIN validation, KYC approval or document authenticity/,
+  );
+  const handling = view.getByLabelText('Sensitive data handling');
+  expect(handling.textContent).toMatch(/Evidence export\s*Always redacted/);
+  expect(handling.textContent).toMatch(/Verification\s*Separate governed process/);
+  expect(ApiClient.post as jest.Mock).not.toHaveBeenCalled();
+});
