@@ -217,7 +217,7 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
     expect(view.container.textContent).not.toContain('one-time-public-capability-never-stored');
 
     // Attempting full submission before completing required fields + class requirements is blocked
-    fireEvent.click(view.getByRole('button', { name: 'Submit application' }));
+    fireEvent.click(view.getByRole('button', { name: 'Submit application for review' }));
     expect((await view.findByRole('alert')).textContent).toMatch(
       /Principal contact name is required/i,
     );
@@ -252,7 +252,7 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
       target: { value: 'AEDC-2026-10-901' },
     });
 
-    fireEvent.click(view.getByRole('button', { name: 'Submit application' }));
+    fireEvent.click(view.getByRole('button', { name: 'Submit application for review' }));
 
     await waitFor(() =>
       expect(ApiClient.patch).toHaveBeenCalledWith(

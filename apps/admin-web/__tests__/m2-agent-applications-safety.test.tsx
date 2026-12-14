@@ -171,7 +171,7 @@ test('malformed draft creation receipt cannot advance to submission or display s
   fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
   expect(await screen.findByText(/Draft outcome not confirmed/)).toBeTruthy();
   expect(
-    (screen.getByRole('button', { name: 'Submit application' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'Submit application for review' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(screen.queryByText(/saved \(v/)).toBeNull();
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
@@ -231,7 +231,7 @@ test('a session change after creating a draft stops the chained submit', async (
   ]) {
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
   }
-  fireEvent.click(screen.getByRole('button', { name: 'Submit application' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Submit application for review' }));
   await waitFor(() => expect(ApiClient.post).toHaveBeenCalledTimes(1));
   session('another-session');
   await act(async () => {

@@ -3063,6 +3063,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 <strong>Saved draft first.</strong> Record the application, then submit its
                 actual version for review.
               </p>
+              <div className="agent-onboarding-body">
+              <div className="agent-onboarding-main">
               <div style={sectionHead}>
                 <strong>
                   {editingDraftId
@@ -3463,10 +3465,21 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                     style={successBtn}
                     disabled={onboardingBusy || onboardingUnconfirmed}
                   >
-                    {onboardingBusy ? 'Submitting…' : 'Submit application'}
+                    {onboardingBusy ? 'Submitting…' : 'Submit application for review'}
                   </button>
                 </div>
               </fieldset>
+              </div>
+              <aside className="agent-onboarding-context" aria-label="Application context" data-testid="agent-onboarding-context">
+                <h3>Application context</h3>
+                <dl>
+                  <div><dt>Applicant</dt><dd>{applicationForm.contactPersonName || 'Not entered'}</dd></div>
+                  <div><dt>Application</dt><dd>{editingDraftRef || 'Not saved yet'}</dd></div>
+                  <div><dt>State</dt><dd>{editingDraftId ? 'Draft' : 'Not saved'}</dd></div>
+                  <div><dt>Operational wallet</dt><dd>Not activated</dd></div>
+                </dl>
+              </aside>
+              </div>
             </form>
           )}
 

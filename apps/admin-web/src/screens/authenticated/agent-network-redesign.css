@@ -136,3 +136,14 @@
 .agent-onboarding-steps__num { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; align-items: center; justify-content: center; background: #e6ede9; color: #3f5147; font-size: 12px; }
 .agent-onboarding-steps__item--current .agent-onboarding-steps__num { background: #1f7a4d; color: #fff; }
 .agent-onboarding-steps__note { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: #f0f6fb; border: 1px solid #cfe0ee; font-size: 13px; color: #24414f; }
+
+/* G05 two-column composition with Application context aside */
+.agent-onboarding-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; align-items: start; }
+.agent-onboarding-main { min-width: 0; }
+.agent-onboarding-context { border: 1px solid #d9e1db; border-radius: 10px; padding: 14px; background: #fff; }
+.agent-onboarding-context h3 { margin: 0 0 8px; font-size: 15px; color: #0f3d2b; }
+.agent-onboarding-context dl { margin: 0; }
+.agent-onboarding-context dl > div { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid #edf2ee; font-size: 13px; }
+.agent-onboarding-context dt { color: #5b6b62; }
+.agent-onboarding-context dd { margin: 0; font-weight: 600; color: #17241d; text-align: right; }
+@media (max-width: 760px) { .agent-onboarding-body { grid-template-columns: 1fr; } }
