@@ -110,7 +110,6 @@
   "source_transport": {
     "proposed_ref": "refs/heads/handoff/agent3-test-apk",
     "proposed_sha": "to be created locally on authorization; reported after commit",
-    "base_head": "7866097665a40e01b5ab021fe8aaa4299dd96a0d",
     "file_boundary_allowlist": [
       "apps/agent-mobile/**"
     ],
@@ -134,7 +133,8 @@
       "shared_backend_files": 21,
       "docs_files": 0
     },
-    "app_self_contained": true
+    "app_self_contained": true,
+    "base_tree": "88eb6677981296976000910d3790d44b41e2f331 (app tree; unchanged through later docs commits)"
   },
   "acceptance_status": {
     "native_checks_total": 32,
