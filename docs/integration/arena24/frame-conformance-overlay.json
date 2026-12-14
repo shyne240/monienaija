@@ -712,5 +712,45 @@
     "evidence_type": "real-backend",
     "remaining_dependency": "Browser reopen not driven. API-driven chain only (not screen acceptance); see SMS-TEMPLATE-PROPOSAL-CHAIN.md",
     "notes": "Reopened registry (API) lists v2 active with the reviewed body and v1 retained."
+  },
+  "N09": {
+    "layout_interaction": "not-assessed",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven-browser-read-only",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Rendered comparison with N09 frame not done. Delivery filters beyond the single recorded row not exercised.",
+    "notes": "Deliveries tab loaded, 1 recorded row (SENT, SMS, customer.staff_message), status counts shown. 69e5ac2."
+  },
+  "N10": {
+    "layout_interaction": "not-assessed",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven-browser-read-only",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Rendered comparison with N10 frame not done. Retry is not exercised (read-only).",
+    "notes": "Inspector opens from the row (inspect-delivery). Shows SENT with the note that SENT means accepted by provider, destination redacted; attempts, provider ref, correlation, timestamps. 69e5ac2."
+  },
+  "N25": {
+    "layout_interaction": "not-assessed",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven-browser-read-only",
+    "evidence_type": "simulated-provider",
+    "remaining_dependency": "Simulated label is inferred from the console provider reference prefix; the delivery record has no provider field. Rendered comparison not done.",
+    "notes": "Inspector shows 'Simulated delivery' label for console-prefixed references (69e5ac2). No handset receipt is claimed."
+  },
+  "N07": {
+    "layout_interaction": "not-assessed",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "loaded-browser-only",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Provider status tab loaded with no console errors; per-field inspection and rendered comparison not done.",
+    "notes": "Provider observability tab loads (secret-free status projection). 91eb1b4 session."
+  },
+  "N02": {
+    "layout_interaction": "not-assessed",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "loaded-browser-only",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Event catalogue loads (33 events) with filters; filter/inspection/proposal interaction not driven in this pass.",
+    "notes": "Events tab loaded in browser probe; SMS-only customer.staff_message shows no EMAIL template."
   }
 }
