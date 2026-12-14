@@ -9,7 +9,7 @@ nothing passed.
 `1d8669d7f2de35cc86a38624f3f5ac6e2e1ad971`. **Authorized transport candidate (pushed):**
 `refs/heads/handoff/agent3-test-apk` @ `9e3b6b8844039561b51b32d47763f78e43d05b52` on `origin`.
 **Local reconciliation candidate (NOT pushed):** `reconcile/agent-backend-arena22-push-scoped` @
-`e134c3eec151d6edd42f86d874f0832d3f9d31ef`.
+`e0a21b9732171c96c53fa4d3b92b90c544aa01a1`.
 
 **Acceptance status:** all 32 native checks are **NOT PERFORMED (0 passed)**. Every row is satisfied
 only by an observation on a **physical Android handset** (an emulator is refused by the client's own
@@ -37,9 +37,9 @@ policy). A still screenshot cannot satisfy `NM-1` or `NM-2`.
 > failure a defect.
 
 > **Update 2026-12-14:** a local-only reconciliation candidate (branch
-> `reconcile/agent-backend-arena22-push-scoped` @ `e134c3ee`; merge of the baseline Agent contracts
-> with Arena 22 push, 185 → 195 migrations, server scope only) passed `tsc` and the 30-suite / 576-test
-> integration set. It is **not pushed and not merged into any shared branch**; until a backend owner
+> `reconcile/agent-backend-arena22-push-scoped` @ `e0a21b97`; merge of the baseline Agent contracts
+> with Arena 22 push, 185 → 195 migrations, server scope only) passed `tsc`, 16 unit suites and 41
+> unique integration suites / 714 tests. It is **not pushed and not merged into any shared branch**; until a backend owner
 > reviews it, choose between the two existing revisions as above.
 
 ---

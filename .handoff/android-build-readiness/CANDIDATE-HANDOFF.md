@@ -182,7 +182,7 @@ Arena 22. **Neither revision is the complete acceptance candidate**; do not merg
 1. **Integrate Arena 22's push work onto a backend branch** — the push controller/service, the 10 push
    migrations (`…1001`…`…2006`), notification defaults, route-policy/env additions — as a
    backend-reviewed merge; keep the baseline `agent-authentication` DTO contract (6-digit passcode /
-   4-digit PIN, `newPasscode`). → **Done as a local-only merge `e134c3ee`.**
+   4-digit PIN, `newPasscode`). → **Done as a local-only merge `e134c3ee`, candidate HEAD `e0a21b97`.**
 2. **Re-run the migration chain** on a disposable DB from 185 → 195 (ordered by numeric prefix; 2 before
    the baseline head `…1300`, 8 after). → **Run and passed (20 tests).**
 3. **Run the legacy server suites** (A086, credential-format, A088) against the merged backend. → **Run
@@ -194,22 +194,25 @@ Arena 22. **Neither revision is the complete acceptance candidate**; do not merg
 ## 8. Local reconciliation candidate — EXECUTED (this round), local only
 
 - Branch: `reconcile/agent-backend-arena22-push-scoped` (worktree `/tmp/reconcile-scoped`).
-- Commit: **`e134c3eec151d6edd42f86d874f0832d3f9d31ef`** — a true merge of `1d8669d7` into `a7fb62dc`
+- Merge commit: `e134c3eec151d6edd42f86d874f0832d3f9d31ef` — a true merge of `1d8669d7` into `a7fb62dc`
   (parents `a7fb62dc` + `1d8669d7`), then narrowed to server scope: kept Arena 22's `src/**` and
   `test/**` plus `.env.example`, `.gitignore` and `docs/integration/ENVIRONMENT-CONFIGURATION-INVENTORY.md`;
   reverted all `apps/admin-web/**`, all `apps/customer-mobile/**` and every other `docs/**` path to baseline.
-- Net diff vs baseline: **44 A / 48 M** (89 files + 3 companions). Migrations **185 → 195**; zero renames.
+- **Candidate HEAD: `e0a21b9732171c96c53fa4d3b92b90c544aa01a1`** — `e134c3ee` plus one test-only commit
+  (`test/nigeria-mobile-money-admin-workflow.isolated-pg.test.ts`: 195-row migration ledger tail).
+- Net diff vs baseline: **44 A / 48 M** (92 files: 89 + 3 companions). Migrations **185 → 195**; zero renames.
 - Contracts kept: credential format (`newPasscode`), A086 preflight, `CUSTOMER_IDENTITY_NOT_APPROVED`,
-  A088 suites; push arrived from the merged side; **41 of 41** client paths served.
-- Checks on `e134c3ee`: `tsc --noEmit` **exit 0**; **10 unit suites / 107 tests** passed;
-  **30 real-PostgreSQL integration suites / 576 tests** passed (migration chain 20; A088 semantics 4 +
-  expiry recovery 7; credentials/app/auth HTTP 50; cash-to-cash 122; cash-in 38; cash-out 36; lifecycle/
-  funding/notification upgrades 81; consolidation upgrade 16; Arena 22 push HTTP/self-registration/audiences/
-  STAFF_WEB 67; push notifications/retry/reassignment/customer-client 80; workforce push 55).
+  A088 suites; customer credential DTOs/services/controllers byte-identical to baseline; push arrived from
+  the merged side; **41 of 41** client paths served.
+- Checks on `e0a21b97`: `tsc --noEmit` **exit 0**; **16 unique unit suites / 159 tests**;
+  **41 unique real-PostgreSQL integration suites / 714 tests**; 12 isolated-PG suites passed. Two isolated
+  suites not completed (one OOM, one browser-leg timeout) and one pre-existing baseline failure
+  (`kyc-tier-transition`, fails identically on `a7fb62dc`) — full detail in `BACKEND-RECONCILIATION-CANDIDATE-REVIEW.md`.
 - One combined batch was killed by this sandbox's OOM (`exit 137`); the affected suites were re-run alone
-  with `--max-old-space-size=3072` and passed. Two stale template databases were dropped.
-- **Not pushed. Not merged into any shared branch.** Review by a backend owner is required before any
-  acceptance run uses it.
+  with `--max-old-space-size=3072` and passed.
+- **Not pushed. Not merged into any shared branch.** Proposed transport ref (awaiting authorization):
+  `refs/heads/handoff/agent3-backend-reconcile` @ `e0a21b9732171c96c53fa4d3b92b90c544aa01a1`.
+  Review by a backend owner is required before any acceptance run uses it.
 
 ## 9. What is NOT done (authorization gates)
 
@@ -218,7 +221,8 @@ Arena 22. **Neither revision is the complete acceptance candidate**; do not merg
 - **No production signing, no FCM, no distribution.**
 - **All 32 native checks remain NOT PERFORMED (0 passed).**
 - Nothing is merged into a shared branch. The backend reconciliation candidate is a **local**
-  branch (`reconcile/agent-backend-arena22-push-scoped` @ `e134c3ee`), not pushed.
+  branch (`reconcile/agent-backend-arena22-push-scoped` @ `e0a21b97`), not pushed. Proposed transport
+  ref: `refs/heads/handoff/agent3-backend-reconcile` @ `e0a21b9732171c96c53fa4d3b92b90c544aa01a1`.
 
 **Authorized transport (on `origin`):**
 `refs/heads/handoff/agent3-test-apk` @ `9e3b6b8844039561b51b32d47763f78e43d05b52`

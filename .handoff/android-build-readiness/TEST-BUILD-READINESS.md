@@ -22,7 +22,7 @@ account was created and no charge was incurred.
 | Branch base | `c1274bca7de93355e6bcf2a3be757e445d588607` (`arena/5-main-web-integration`) |
 | Pushed tip of this branch (remote ref) | `354a0459aac4c64b528fc98950901ad392dbed95` |
 | **Authorized transport candidate (pushed)** | `refs/heads/handoff/agent3-test-apk` @ `9e3b6b8844039561b51b32d47763f78e43d05b52` on `origin` (parent `354a0459`; `apps/agent-mobile/**` only, 107 files) |
-| **Local reconciliation candidate (NOT pushed)** | `reconcile/agent-backend-arena22-push-scoped` @ `e134c3eec151d6edd42f86d874f0832d3f9d31ef` — true merge of `1d8669d7` into `a7fb62dc`, server scope only |
+| **Local reconciliation candidate (NOT pushed)** | `reconcile/agent-backend-arena22-push-scoped` @ `e0a21b9732171c96c53fa4d3b92b90c544aa01a1` — merge of `1d8669d7` into `a7fb62dc` (`e134c3ee`) plus a test-only ledger-tail fix; server scope only; proposed transport ref `refs/heads/handoff/agent3-backend-reconcile` (not pushed) |
 | **Baseline (non-push) backend revision** | `a7fb62dc44e6c300a620195dd9207b65972c4128` — this branch's tree, **185** migrations, head `1785753601300-SharedCustomerDailyOutboundAllowance` |
 | **Arena 22 push-integrated backend revision** | `1d8669d7f2de35cc86a38624f3f5ac6e2e1ad971` — **195** migrations, head `1785753602006-InstallationBindingSecret` |
 | Parallel owner | Arena 20 (Customer Mobile) — same `eas.json` shape; shares version `1.0.0` |
@@ -78,9 +78,9 @@ so `A088` device checks work on either. `A086` device checks need the baseline; 
 This is a real cross-arena gap, not a configuration detail.
 
 **Update 2026-12-14:** a **local-only reconciliation candidate** now exists — branch
-`reconcile/agent-backend-arena22-push-scoped` @ `e134c3ee` (true merge of `1d8669d7` into `a7fb62dc`,
+`reconcile/agent-backend-arena22-push-scoped` @ `e0a21b9732171c96c53fa4d3b92b90c544aa01a1` (merge of `1d8669d7` into `a7fb62dc` plus a test-only ledger-tail fix,
 server scope only, 185 → 195 migrations), verified with `tsc` exit 0, 10 unit suites / 107 tests and
-30 real-PostgreSQL integration suites / 576 tests. It is **not pushed and not merged into any shared
+16 unique unit suites / 159 tests, 41 unique real-PostgreSQL integration suites / 714 tests and 12 isolated-PG suites. It is **not pushed and not merged into any shared
 branch**, so the two-revision rule above still applies to any acceptance run until a backend owner
 reviews it. Record: `TRANSPORT-AND-RECONCILIATION-EXECUTION.md`.
 

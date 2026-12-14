@@ -10,7 +10,7 @@ head `1785753601300-SharedCustomerDailyOutboundAllowance`); Arena 22 push-integr
 `c1274bca7de93355e6bcf2a3be757e445d588607`, pushed tip `354a0459aac4c64b528fc98950901ad392dbed95`).
 **Authorized transport candidate (pushed):** `refs/heads/handoff/agent3-test-apk` @
 `9e3b6b8844039561b51b32d47763f78e43d05b52` on `origin`. **Local reconciliation candidate (NOT
-pushed):** `reconcile/agent-backend-arena22-push-scoped` @ `e134c3eec151d6edd42f86d874f0832d3f9d31ef`.
+pushed):** `reconcile/agent-backend-arena22-push-scoped` @ `e0a21b9732171c96c53fa4d3b92b90c544aa01a1` (proposed transport ref `refs/heads/handoff/agent3-backend-reconcile`, not pushed).
 
 **Reading rule.** `COMPILE` = needed to produce an installable APK. `ACCEPTANCE` = needed to actually
 test it on a handset. `PUSH` = needed only to exercise push. These are three different things and are
@@ -45,7 +45,7 @@ compilation.
 
 No single existing backend revision carries **both** push and A086/PIN server work. A086 device checks
 need the baseline; push needs Arena 22's. Both carry A088. **Update 2026-12-14:** a local-only
-reconciliation candidate (`reconcile/agent-backend-arena22-push-scoped` @ `e134c3ee`) now carries both
+reconciliation candidate (`reconcile/agent-backend-arena22-push-scoped` @ `e0a21b97`) now carries both
 — not pushed, not merged, pending backend-owner review; see `TRANSPORT-AND-RECONCILIATION-EXECUTION.md`.
 
 ## APK-build vs acceptance vs push — separation

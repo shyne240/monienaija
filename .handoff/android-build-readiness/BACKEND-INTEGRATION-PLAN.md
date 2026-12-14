@@ -109,15 +109,19 @@ run can cover `A088-`, `GN-`, `DS-`, `NM-`, `PD-` and the credential checks. Do 
 ## 6. Local reconciliation candidate — EXECUTED (this round)
 
 A local server-only merge was built: branch `reconcile/agent-backend-arena22-push-scoped`,
-commit **`e134c3eec151d6edd42f86d874f0832d3f9d31ef`** — a true merge of `1d8669d7` into `a7fb62dc`
-(parents `a7fb62dc` + `1d8669d7`), then narrowed to `src/**` + `test/**` plus the `.env.example`,
+merge commit `e134c3eec151d6edd42f86d874f0832d3f9d31ef` (a true merge of `1d8669d7` into `a7fb62dc`,
+parents `a7fb62dc` + `1d8669d7`), then narrowed to `src/**` + `test/**` plus the `.env.example`,
 `.gitignore` and `docs/integration/ENVIRONMENT-CONFIGURATION-INVENTORY.md` companions. All
 `apps/admin-web/**` and `apps/customer-mobile/**` files from Arena 22 were reverted to baseline.
+**Candidate HEAD is now `e0a21b9732171c96c53fa4d3b92b90c544aa01a1`** — `e134c3ee` plus one test-only
+commit (`test/nigeria-mobile-money-admin-workflow.isolated-pg.test.ts`: 195-migration ledger tail).
 185 → 195 migrations; baseline credential format, A086 preflight and A088 suites intact; 41 of 41
-client paths served. Verified: `tsc` exit 0, 10 unit suites / 107 tests, 30 integration suites /
-576 tests on a real PostgreSQL 18.4 (migration chain, A088 ×2, credentials, agent money paths,
-lifecycle, notification upgrades, 13 Arena 22 push/workforce suites). **Local only — NOT pushed,
-NOT merged into any shared branch.** Full record: `TRANSPORT-AND-RECONCILIATION-EXECUTION.md`.
+client paths served; customer credential DTOs/services/controllers byte-identical to baseline.
+Verified on `e0a21b97`: `tsc` exit 0, 16 unique unit suites / 159 tests, **41 unique real-PostgreSQL
+integration suites / 714 tests**, 12 isolated-PG suites passed (1 pre-existing baseline failure, 2
+environmental not-completed — see `BACKEND-RECONCILIATION-CANDIDATE-REVIEW.md`). **Local only — NOT pushed, NOT merged into any shared
+branch.** Proposed transport ref (not pushed): `refs/heads/handoff/agent3-backend-reconcile` @
+`e0a21b9732171c96c53fa4d3b92b90c544aa01a1`. Full record: `TRANSPORT-AND-RECONCILIATION-EXECUTION.md` and `BACKEND-RECONCILIATION-CANDIDATE-REVIEW.md`.
 
 ## 7. What this does NOT claim
 
