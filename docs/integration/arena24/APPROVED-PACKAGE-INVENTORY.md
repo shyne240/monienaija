@@ -99,6 +99,23 @@ Mapping is by destination and workflow, not by screenshot identity:
 | P17–P19 Commission/Reward/Product editors | **partial** | Operator form contracts exist |
 | P20–P21 Commission/Reward rule details | **partial** | Drawer exists |
 
+### Round 2 slices (complete-package frames landed after the pricing work)
+
+| Frame | Status | Commit | Note |
+|---|---|---|---|
+| F07 Ledger & reversals | **conforms** | `fb4f502` | Crumb/title/F07 lede + standing "no general journal list assumed" note; real ledger search, chart of accounts, journal audit and governed reversal retained |
+| S01 Support inbox | **conforms** | `f5ac28e` | Crumb/title/lede + a queue-control disclosure that names which control is server-side (`search`) and which is local (customer/Agent context) rather than applying one blanket caveat |
+| N01 Notification administration | **conforms** | `36b7033` | Crumb/title/framing sentence + "Configuration stages" boundary (configured / verified / enabled / delivery-tested are distinct; simulated ≠ real). Fixed a flex-header defect that had pushed the `<h1>` to the far right |
+| C01 Customer directory | **conforms** | `081d552` | Crumb/title/lede. Added `PageHeader.breadcrumb` so every destination shares one breadcrumb implementation instead of four hand-rolled `<nav>`s |
+| I01 Institution directory | **conforms** | `4608fae` | Crumb/title/lede + "Directory integration" note. The scope claim was **measured, not asserted**: same endpoint, SUPER_ADMIN → 3 institutions, OPERATIONS (holds `institution.view`, no assignment) → 0 |
+| F01/F02 Transaction investigation / trace | **conforms** | `3726bf1` | Trace screen takes F01's framing and "No global listing promised" callout; the list screen keeps its own title because it is not F01 |
+| K01 KYC assessment review | **conforms** | `a2ba31c` | Crumb/title + the frame's load-bearing rule, "assessment state is not account lifecycle". Provider-availability constraint already implemented on the KYC provider screen, where it is actionable |
+| G01 Agent network | **conforms** | `e973018` | Crumb/title/lede. Found and fixed a real accessibility defect: the page title was an `<h2>`, so the screen had **no `<h1>`** at all |
+
+**Screens still without a level-one heading:** none. Every screen routed from `Layout.tsx` now
+renders a `PageHeader`/`<h1>`; the remaining files without one are sub-components (panels, drawers,
+selectors), where an `<h1>` would be wrong.
+
 ### Previously completed against the superseded checkpoint (RETAINED — do not redo)
 
 | Superseded frame | Complete-package frame | Status |
