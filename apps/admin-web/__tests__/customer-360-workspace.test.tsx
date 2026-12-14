@@ -1689,3 +1689,49 @@ describe('Operating decision — recorded decision vs admission gate', () => {
     expect(limitedAction).not.toMatch(/customer\.activate/i);
   });
 });
+
+test('C22 saved-draft overview renders Saved profile, Wallet & operating decision and Activity from real reads', async () => {
+  setPrincipal(['customer.view', 'customer.view_address', 'customer.view_contact_methods', 'customer.view_identity_documents', 'customer.view_wallets', 'customer.view_transactions']);
+  const draft: DirectoryCustomer = { ...customer, id: 'cust-draft-c22', status: 'DRAFT', kycLevel: 'NONE', kycStatus: 'PENDING' };
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path.endsWith('/phone-verification'))
+      return Promise.resolve({ phones: [{ isPrimary: true, maskedValue: '+234*****4321', verifiedAt: null }], activationGate: { verifiedPrimaryPhone: false } });
+    if (path.endsWith('/onboarding-readiness')) return Promise.resolve({ status: 'NOT_READY', onboardingStatus: null, missing: ['customer_active'] });
+    if (path.endsWith('/eligibility')) return Promise.reject(Object.assign(new Error('nf'), { status: 404 }));
+    if (path.endsWith('/profile')) return Promise.resolve({ displayName: 'Adaeze N. Okonkwo', legalName: null });
+    if (path.endsWith('/addresses')) return Promise.resolve([{ id: 'a1', isPrimary: true }]);
+    if (path.endsWith('/contact-methods')) return Promise.resolve([{ id: 'c1', type: 'PHONE', isPrimary: true, verifiedAt: null }]);
+    if (path.endsWith('/identity-documents')) return Promise.resolve([{ id: 'd1', type: 'NIN', maskedDocumentNumber: '••••••0001' }]);
+    return Promise.resolve({ items: [], data: [], total: 0 });
+  });
+  const view = render(<Customer360Workspace customer={draft} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />);
+  const saved = await view.findByRole('article', { name: 'Saved profile' });
+  await waitFor(() => expect(saved.textContent).toMatch(/Adaeze N\. Okonkwo/));
+  expect(saved.textContent).toMatch(/Profile\s*Saved/);
+  expect(saved.textContent).toMatch(/Address\s*Saved as data only/);
+  expect(saved.textContent).toMatch(/Phone ownership\s*Not verified/);
+  expect(saved.textContent).toMatch(/Identity metadata\s*1 document metadata/);
+  expect(saved.textContent).toMatch(/Continue contact step/);
+  const wallet = view.getByRole('complementary', { name: 'Wallet & operating decision' });
+  expect(wallet.textContent).toMatch(/Wallet\s*Not created \/ not returned/);
+  expect(wallet.textContent).toMatch(/Balance\s*Unavailable/);
+  expect(wallet.textContent).toMatch(/Eligibility\s*No financial approval/);
+  expect(view.getByRole('note', { name: 'No automatic activation' }).textContent).toMatch(/Complete the real registration/);
+  const activity = view.getByRole('article', { name: 'Activity' });
+  expect(activity.textContent).toMatch(/does not inherit a later Active customer/);
+});
+
+test('C22 draft overview reports unavailable reads as unavailable rather than empty', async () => {
+  setPrincipal(['customer.view']);
+  const draft: DirectoryCustomer = { ...customer, id: 'cust-draft-c22b', status: 'DRAFT', kycLevel: 'NONE', kycStatus: 'PENDING' };
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path.endsWith('/profile')) return Promise.reject(Object.assign(new Error('bad'), { status: 500 }));
+    return Promise.reject(Object.assign(new Error('nf'), { status: 404 }));
+  });
+  const view = render(<Customer360Workspace customer={draft} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />);
+  const saved = await view.findByRole('article', { name: 'Saved profile' });
+  await waitFor(() => expect(saved.textContent).toMatch(/Profile\s*Unavailable/));
+  expect(saved.textContent).toMatch(/Address\s*Restricted for this role/);
+  const wallet = view.getByRole('complementary', { name: 'Wallet & operating decision' });
+  expect(wallet.textContent).toMatch(/Wallet\s*Unavailable/);
+});

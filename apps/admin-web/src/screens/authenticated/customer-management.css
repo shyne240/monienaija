@@ -1813,3 +1813,17 @@
 .cm-table th { background: #f4f8f5; color: #3d524b; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .cm-table td { color: #132b25; }
 .cm-table tbody tr:last-child td { border-bottom: none; }
+/* C22 — saved-draft overview: Saved profile + Wallet & operating decision aside, plus the
+   inline Activity card. Mirrors the approved frame's two-column composition on desktop and
+   collapses to one column below the tablet breakpoint. */
+.cm-draft-overview-grid { align-items: start; }
+.cm-draft-wallet-aside { background: #fff; }
+.cm-draft-activation-note { margin: 14px 0 0; padding: 12px 14px; border: 1px solid #f2d59a; border-left: 3px solid #d99a2b; border-radius: 8px; background: #fffaf0; color: #6a4a12; font-size: 12px; line-height: 1.5; }
+.cm-draft-activation-note strong { display: block; margin-bottom: 3px; color: #543a0c; font-size: 12px; }
+.cm-draft-saved-grid { grid-template-columns: 1fr; }
+.cm-draft-saved-actions { margin-top: 14px; }
+.cm-draft-overview-grid .cm-card-wide { grid-column: auto; }
+@media (min-width: 900px) {
+  .cm-draft-overview-grid { grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); }
+  .cm-draft-saved-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; }
+}

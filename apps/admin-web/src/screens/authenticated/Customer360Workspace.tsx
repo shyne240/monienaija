@@ -6,6 +6,7 @@ import { formatFinancialAmount } from '../../utils/financial-display';
 import { useDialogFocus } from '../../utils/use-dialog-focus';
 import { useAuthStore } from '../../store/auth-store';
 import { CustomerPersonalInformationPanel } from './CustomerPersonalInformationPanel';
+import { CustomerDraftOverviewCards } from './CustomerDraftOverviewCards';
 import { CustomerProofOfAddressPanel } from './CustomerProofOfAddressPanel';
 import { CustomerInstitutionPanel } from './CustomerInstitutionPanel';
 import { CustomerAllowancePanel } from './CustomerAllowancePanel';
@@ -1239,6 +1240,22 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               </p>
             </div>
           </div>
+
+          {customer.status === 'DRAFT' && (
+            <CustomerDraftOverviewCards
+              customer={customer}
+              phoneVerified={phone ? Boolean(phone.activationGate?.verifiedPrimaryPhone) : null}
+              walletCount={
+                awaitingOverview ? null : walletsAvailable ? walletItems.length : null
+              }
+              eligibilityStatus={eligibility?.status ?? null}
+              operatingRefusal={Boolean(operatingRefusal)}
+              transactionCount={
+                awaitingOverview ? null : transactionsAvailable ? transactionItems.length : null
+              }
+              onContinueContact={() => requestTab('personal')}
+            />
+          )}
 
           <div className="cm-overview-grid">
             <article className="cm-card cm-card-wide">
