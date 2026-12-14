@@ -612,7 +612,7 @@
     "api_wiring": "wired-write",
     "browser_acceptance": "not-driven",
     "evidence_type": "jest",
-    "remaining_dependency": "a live maker/checker reversal needs a FINANCE_PREPARER + FINANCE_CONTROLLER pair on a POSTED journal with an approval",
+    "remaining_dependency": "Live execution blocked: needs a POSTED journal in the disposable DB whose ledger accounts exist (generic posting is disabled; create one via a governed flow such as agent funding execution). Maker request, role-refused self-approval and checker approval were driven live (see docs/integration/evidence/arena24-package-round2/F11-LIVE-MAKER-CHECKER.md); execution, linked journal and reopened state are not yet proven.",
     "notes": "Reversal recorded card added to Ledger & reversals: 'Saved accounting result' rows Request / Original journal unchanged / Compensating journal Posted / Compensated amount / Decision-executor, the blue 'Accounting compensation only' note, and Inspect original/compensating journal actions. Additive to the existing reversalSuccess sentence. Jest ledger-operations 7/7 including the new F11 test."
   },
   "F17": {
