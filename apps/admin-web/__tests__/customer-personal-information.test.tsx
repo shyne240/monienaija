@@ -1271,3 +1271,29 @@ test('C04 Before and after lists only changed fields and states the effect befor
   ).toBeTruthy();
   expect(ApiClient.patch as jest.Mock).not.toHaveBeenCalled();
 });
+
+
+test('C24/C25 contact and address editors state that saving is not verification', async () => {
+  setReadMocks();
+  const view = render(
+    <CustomerPersonalInformationPanel
+      customerId="synthetic-customer-id"
+      onProfileUpdated={jest.fn()}
+    />,
+  );
+  await view.findByText('Synthetic Customer');
+  fireEvent.click(view.getByRole('button', { name: 'Add contact' }));
+  const contactNote = view.getByText(/Ownership is separate\./);
+  expect(contactNote.parentElement?.textContent).toMatch(
+    /unverified until the configured challenge and binding write succeed/,
+  );
+  fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
+  fireEvent.click(view.getByRole('button', { name: /Discard/i }));
+  fireEvent.click(view.getByRole('button', { name: 'Add address' }));
+  const addressNote = view.getByText(/Save data only\./);
+  expect(addressNote.parentElement?.textContent).toMatch(
+    /does not itself establish Proof of Address/,
+  );
+  expect(ApiClient.patch as jest.Mock).not.toHaveBeenCalled();
+  expect(ApiClient.post as jest.Mock).not.toHaveBeenCalled();
+});

@@ -1821,6 +1821,11 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                 Mark as primary
               </label>
             </div>
+            {/* C24 — storing a contact method is not claiming ownership verification. */}
+            <p className="cm-policy-note" role="note">
+              <strong>Ownership is separate.</strong> A phone is unverified until the configured
+              challenge and binding write succeed; saving a contact record does not verify it.
+            </p>
             <div className="cm-actions-row">
               <button
                 className="cm-button cm-button-primary"
@@ -2022,6 +2027,12 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
             <p className="cm-form-help">
               Equivalent duplicate addresses of the same type are rejected. Postal-code validation
               uses the selected country’s rule where available.
+            </p>
+            {/* C25 — residential/mailing data does not itself establish Proof of Address. */}
+            <p className="cm-policy-note" role="note">
+              <strong>Save data only.</strong> Residential and mailing data does not itself
+              establish Proof of Address; no documentary review or physical visit is approved by
+              saving this address.
             </p>
             <div className="cm-actions-row">
               <button
