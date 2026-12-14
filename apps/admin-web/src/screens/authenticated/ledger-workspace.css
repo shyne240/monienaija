@@ -28,3 +28,13 @@
 .mn-ledger__technical { margin-top:8px; font-size:12px; color:#52655f; }
 .mn-ledger__technical summary { cursor:pointer; font-weight:700; color:#006444; }
 .mn-ledger__technical code { overflow-wrap:anywhere; }
+
+/* Chart of Accounts sits inside the two-column split, so a fixed 680px minimum forced the
+   Balance column to be clipped/sticky-truncated in a ~600px panel. Let the account name wrap
+   and size the narrow type/normal/action columns instead, so Balance stays readable. */
+.mn-ledger__accounts { min-width:0; table-layout:auto; }
+.mn-ledger__accounts td:first-child { overflow-wrap:anywhere; }
+.mn-ledger__accounts th:nth-child(2), .mn-ledger__accounts td:nth-child(2),
+.mn-ledger__accounts th:nth-child(3), .mn-ledger__accounts td:nth-child(3) { white-space:nowrap; }
+.mn-ledger__accounts th:nth-child(4), .mn-ledger__accounts td:nth-child(4) { white-space:normal; }
+.mn-ledger__accounts th:last-child, .mn-ledger__accounts td:last-child { position:static; box-shadow:none; }

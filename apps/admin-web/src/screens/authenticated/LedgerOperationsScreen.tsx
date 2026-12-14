@@ -927,10 +927,7 @@ const LedgerWorkspace: React.FC<{
               <p className="mn-ledger__count">
                 {matchingAccounts.length} of {accounts.length} returned accounts
               </p>
-              <ScrollRegion
-                label="Ledger accounts"
-                hint="Scroll horizontally to see all account columns."
-              >
+              <ScrollRegion label="Ledger accounts">
                 <table className="mn-ledger__accounts">
                   <thead>
                     <tr>
