@@ -1,6 +1,6 @@
 # Agent App — complete design-to-source status crosswalk
 
-**Source:** `arena/843c38d0-monienaija` @ `577be36e` (+ working tree)
+**Source:** `arena/843c38d0-monienaija` @ `df6e2a47` (+ working tree)
 **Design authority:** `MonieNaija-Agent-App-Proposed-Designs-v1.pdf`, SHA-256 `c0e9869b…c4b44a`, 94 pages
 = cover + 3 contents + **90 frames A001–A090**
 **Inventory source:** 95 states (69 Captured, 12 Isolated, 1 Partial, 1 Reference, 8 Missing,
@@ -185,7 +185,7 @@ condition that the real server or the real client produced.
 | A085 | Posting failed | `confirm screens` | yes | yes | no | - |  |
 | A086 | Claim verification | `CashToCashClaimRecipientScreen + CustomerIdentityEvidenceNotice` | yes | yes | no | - | Implemented f62e0286: tri-state preflight on the existing authorized recipient path. Screenshot blocked by the web durable-storage gate, not by policy. |
 | A087 | Cash-to-Cash unavailable | `CashToCashAvailabilityNotice` | yes | yes | yes | - | Already implemented Captured this round. |
-| A088 | Session expired | `ApiClient purge + LoginScreen notice` | partial | yes | no | fx claim-session-expired-outcome | PARTIAL: expiry blocks and the notice shows, but there is no in-place reauthentication back to the pending claim |
+| A088 | Session expired | `ApiClient purge + LoginScreen notice + SessionExpiredRecoveryScreen` | partial | yes | no | fx claim-session-expired-outcome | STILL PARTIAL: in-place return to the pending screen is unimplemented (design decision, not newly closed). New this round: server contract proven live 7/7, CASH_IN gap named in `A088-RECOVERY.md`. Still no real-stack capture. |
 | A089 | Support empty | `SupportScreen` | yes | yes | no | - | Already implemented |
 | A090 | Claim already redeemed | `agent-api 409 copy` | yes | yes | no | fx claim-redeemed-outcome | Fixtures added this round |
 
@@ -357,6 +357,16 @@ assessment status on the claim (identity-policy change), or accept that the Agen
 not the result. No policy was changed, and no parallel verification mechanism was invented.
 
 ### A088 — Session expired (partial)
+
+**Round update:** the *why it is partial* is unchanged — there is still no in-place return to the
+interrupted screen. What changed is that the server contract the recovery leans on is no longer
+assumed. `test/a088-session-expiry-recovery.integration.spec.ts` proves, over real HTTP against real
+PostgreSQL, that the original key returns the existing receipt (7/7, §`A088-RECOVERY-EVIDENCE.md`),
+and `apps/agent-mobile/A088-RECOVERY.md` names the one missing contract (CASH_IN has no status
+endpoint — verified `404` live). Neither turns the frame green: no real-stack capture exists, and
+native durable-storage acceptance remains open.
+
+
 
 Read literally, the frame is satisfied: expiry blocks further authorization, and the pending
 operation with its original idempotency key is preserved.
