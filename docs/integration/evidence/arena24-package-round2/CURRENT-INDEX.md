@@ -1,6 +1,6 @@
 # ARENA 24 — CURRENT INDEX (single entry point)
 
-**Last updated:** 2026-12-14 · branch `arena/2e7ff539-monienaija` (local only; nothing pushed/merged/deployed) · tip `329477b` (Finance committed; this index updated after)
+**Last updated:** 2026-12-14 · branch `arena/2e7ff539-monienaija` (local only; nothing pushed/merged/deployed) · tip `500c6ca` (G03 composition, C04 proposal, F11 live drive evidence)
 
 ## Which revision is which
 
@@ -61,6 +61,8 @@ Complete URL form: `https://drive.google.com/file/d/<ID>/view`
 | Live capture F05 Cash-to-Cash | `1oAi_I0oJHutnmQIU_o8paT5d1ptqfFy-` | https://drive.google.com/file/d/1oAi_I0oJHutnmQIU_o8paT5d1ptqfFy-/view |
 | Live capture F17 posted journal | `1IUQF1Njsug7-oLHoVsRj3ZU3crL_vqvy` | https://drive.google.com/file/d/1IUQF1Njsug7-oLHoVsRj3ZU3crL_vqvy/view |
 | Live capture F19 failed transfer | `1WuUjyAWTOsQ-r-v3zDns9C3oc4fByCZI` | https://drive.google.com/file/d/1WuUjyAWTOsQ-r-v3zDns9C3oc4fByCZI/view |
+
+Added at 500c6ca: F11 live maker/checker drive (partial — execution blocked by fixture integrity) https://docs.google.com/document/d/1rUtzw8hlATDyTP2tuGiJD_avlXBHdgFj/edit?usp=drivesdk&ouid=114066745065509413703&rtpof=true&sd=true
 
 Not yet uploaded (optional, local only): `r4-c03-personal-layout`, `r4-c08-manage-handoff`, `r4-c15-classes`, `r4-c05-address-evidence`, `r4-c07-activity`, `r4-c20-overview`, `r4-c21-suspended`.
 

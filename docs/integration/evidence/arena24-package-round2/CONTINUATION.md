@@ -31,3 +31,10 @@
 3. C04: route + Reason contract approval (dependency).
 4. Pricing (21 frames) and Administration (29) — implement supported workflows after inspection.
 5. Optional Drive uploads (7 staged captures) still local.
+
+## Update at 500c6ca (this turn)
+- G03: Services table + aside in the Agent record (8a5d519). Still partial: not a tab set; no live Agent fixture yet.
+- C04: standalone review route NOT created. The review composition lives in the Personal information panel (CustomerPersonalInformationPanel.tsx, "Review profile change"). Route needs draft/review state lifted out of the panel. Reason contract still OPEN (docs/integration/arena24/C04-REASON-CONTRACT-PROPOSAL.md; not approved).
+- F11 live (500c6ca): maker request 201 REQUESTED; self-approval 403 ROLE_MISSING (refused, but by role, not by maker≠checker); checker approval 201 APPROVED. Execution 404: journal a31e536e references a per-wallet account absent in disposable DB. Repoint was attempted and reverted (verified). Next: create a POSTED journal via a governed flow (agent funding execution) in 5433, then repeat steps.
+- Disposable login: POST http://127.0.0.1:5185/api/v1/internal/a2/workforce/local-admin-sessions (the 3100 port alone 404s; the /api/v1 prefix is required). Passwords follow MonieNaija_<ROLE>_123!.
+- Not started this turn: Pricing, Administration, G04–G07, G14/G26/G27, G15–G20, G22–G25.
