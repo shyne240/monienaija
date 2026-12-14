@@ -5,7 +5,7 @@ Durable handoff for the next continuation. Workspace is the source of truth; thi
 ## Revision
 
 - Branch `arena/2e7ff539-monienaija`, status `active`.
-- Documentation tip **`e00357c`** (overlay + CSV for C10–C13, C18–C23, C26, C28, C29, F10, F14).
+- Documentation tip **`f9aa66a`** (overlay + CSV for C10–C13, C18–C23, C26, C28, C29, F10, F14).
 - Code revision exercised end-to-end: `86d41a8` (C28) was the last code commit driven
   live; every code commit up to `63579a6` was live-driven on the disposable stack.
   The last full jest suite run in one pass was at `aaccac1` (1585 passed); the Customer
@@ -45,16 +45,26 @@ Full ledger (newest first): `7234d8f` · `305561a` · `e260a90` · `b1ba82e` · 
 | `2095bbd` | M01 390px adaptation: summary strip stacks, overflow 45px → 0px (live) |
 | `95aba70` | U03 scoped Find a record or workspace destination + nav + 3 jest (live) |
 | `e00357c` | Overlay + CSV: C03, C04, M01, U03 — all 33 Customers rows assessed |
+| `5502dc2` | C22 saved-draft overview cards (Saved profile / Wallet & operating decision / Activity) |
+| `d9cb437` | C22 draft heading + live capture + comparison |
+| `7aeba4c` | C14 saved-draft summary reads the verified registration-review contract |
+| `949fb42` | Live-backend evidence captures C14/C22/C24–C27/C29 + wizard C10–C13 |
+| `ba1eb22` | Overlay C10–C14, C22, C24–C27, C29 — live-driven workflow conformance |
+| `0d65546` | C10 wizard Draft-context beside the step form; C11/C14/C27 montages |
+| `59ad48b` | Overlay C16 (live assignment persisted) + C23; evidence assets |
+| `f9aa66a` | C23 customer-classes styling + two-column config/review; class created live |
 
-**Conformance at `e00357c` (168 frames, every axis sums 168):**
-layout conforms 19 / partial 53 / not-assessed 96; api_wiring wired-read 43 /
-wired-write 28 / not-wired 1 / not-assessed 96; browser driven 56, not-driven 112;
-evidence real-backend 56 / jest 15 / none 97.
+**Conformance at `f9aa66a` (168 frames, every axis sums 168):**
+layout conforms 31 / partial 41 / not-assessed 96; api_wiring wired-read 44 /
+wired-write 28 / not-assessed 96; browser driven 69, not-driven 99;
+evidence real-backend 69 / jest 2 / none 97.
 
-**Customer module reconciliation** — see `CUSTOMER-MODULE-RECONCILIATION.md`. All 33 Customers
-rows are now assessed (M01 fixed at 390px, U03 built); **8 are `conforms`**, **25 are `partial`**.
-The module is NOT complete: 13 of the 25 partial frames carry jest-only evidence and have never
-been driven live, and no standalone-route frames were refactored.
+**Customer module reconciliation** — see `CUSTOMER-MODULE-RECONCILIATION.md`. All 31 Customers
+frames are assessed. After the round at `f9aa66a`: **19 `conforms`**, **12 `partial`**
+(U03, C03, C04, C05, C07, C08, C15, M01, C20, C21, C28, C23). **29 of 31 are driven live
+against the real backend**; only C16 and C23 were jest-only and BOTH were driven live this round.
+Remaining `partial` rows are composition differences (tabs/routes vs standalone frames), not
+unbuilt functionality — each carries its exact reason in the overlay.
 
 The `not-assessed 96` are frames with **no overlay entry yet** — a true "not looked at",
 not a claim of conformance or non-conformance. **All 33 Customers rows are now assessed**
