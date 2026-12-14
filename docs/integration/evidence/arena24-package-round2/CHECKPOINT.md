@@ -5,7 +5,7 @@ Durable handoff for the next continuation. Workspace is the source of truth; thi
 ## Revision
 
 - Branch `arena/2e7ff539-monienaija`, status `active`.
-- HEAD **`1669398adff4aaf51058f434662b4427f44facac`** (short `1669398`). Local commits only.
+- HEAD **`362f578138d3d7c1db187eda34c0ccb57c476739`** (short `362f578`). Local commits only.
   Nothing pushed, merged, deployed, activated or granted.
 - Base commit of the branch: `aa6e706907fa42614e6367f40f8ed5daaa89dcfd`.
 
@@ -20,6 +20,26 @@ Durable handoff for the next continuation. Workspace is the source of truth; thi
 | `0299192` | Overlay + CSV: C06 → conforms |
 | `930e3a4` | C02 at-a-glance strip; tab renamed "Address evidence" (documentary vs physical verification kept distinct) |
 | `1669398` | Overlay + CSV: C17 driven real-backend (disposable stack); C02 → conforms |
+| `59dd7dc` | C16 Proposed-assignment review block (current class / requested class / pricing & limit effect / no default limits note) |
+| `97d4d55` | C04 Before-and-after table in the profile editor + effect note |
+| `836a719` | C15 Customer classes search, status filter, Dependency checklist, "Configuration is not eligibility" |
+| `096fc94` | C14 Saved-draft summary status rows + "What happens next" note |
+| `a12e105` | Overlay + CSV: C14 |
+| `1d87a09` | C24/C25 contact + address editors state saving is not verification |
+| `aaa3cd2` | C27 phone challenge "No fabricated proof" note |
+| `362f578` | Overlay + CSV: C24, C25, C27 |
+
+Conformance at `362f578`: layout conforms 17 / partial 38 / not-assessed 113; api_wiring wired-read
+39 / wired-write 15 / not-wired 1 / not-assessed 113; browser driven 49; evidence real-backend 49 /
+jest 5 / none 114.
+
+**Drive publication blocker (this turn):** the Drive connector refused further file uploads with
+`file_transfer_failed — Merge is rate-limiting file uploads` after the first 11 uploads this turn
+(walkthrough, CSV, CHECKPOINT, and C02/C17 screenshots succeeded and were made public). The
+remaining r4 screenshots (C01, C05, C06, C07, C09, plus C04/C15) are staged in
+`google_drive/publish/` and await a later turn to upload. Evidence links already live:
+WALKTHROUGH-ROUND4 `1yOpHgFQD7vkDXgvVCOGzk-N7-zu4Ibm2`, CSV `11KTw2MCjEhET5BuNCaUffxGP1muUYF2H`,
+CHECKPOINT `1isXaxlt6XtXL-j4x-kVzvuDBkBpS9tHe`.
 
 Round-4 evidence: `WALKTHROUGH-ROUND4.md`; sanitized captures `assets/r4-*.png`.
 
