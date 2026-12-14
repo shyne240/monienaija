@@ -1,8 +1,9 @@
 # Arena 3 — Bounded source-transport handoff for the Agent App build
 
-Sanitized transport plan for **push authorization only**. Nothing is pushed here. Source stays in
-the authorized workspace / GitHub; only this sanitized summary goes to Drive. No secrets, signing
-material or APKs.
+Sanitized transport plan. **Executed:** the authorized push of `refs/heads/handoff/agent3-test-apk`
+@ `9e3b6b8844039561b51b32d47763f78e43d05b52` is on `origin` (one new ref, exact SHA, no force; see
+`TRANSPORT-AND-RECONCILIATION-EXECUTION.md`). Nothing else was pushed. Only this sanitized summary
+goes to Drive. No secrets, signing material or APKs.
 
 ## 1. Why the branch diff is NOT one Agent-only handoff
 
@@ -79,11 +80,11 @@ backend branch. See `CANDIDATE-HANDOFF.md` for the full manifest and checks.
 | Contents | The Agent App at that point **without** this session's 65 commits (no `eas.json testing` profile, no A088 recovery, no push binding, no `A086` client). |
 | Verdict | **Insufficient** — predates the work this handoff is for. It is safe and buildable, but does not include the A088/push client. |
 
-### Option B — CANDIDATE created locally this round (awaiting push authorization)
+### Option B — CANDIDATE (pushed at the authorized SHA)
 
 | | |
 |---|---|
-| Local ref (created; **not pushed**) | `refs/heads/handoff/agent3-test-apk` |
+| Remote ref (pushed, exact SHA) | `refs/heads/handoff/agent3-test-apk` on `origin` |
 | **Candidate commit (full SHA)** | **`9e3b6b8844039561b51b32d47763f78e43d05b52`** |
 | Parent base | `354a0459aac4c64b528fc98950901ad392dbed95` (pushed tip of `origin/arena/843c38d0-monienaija`) |
 | File boundary (allowlist — **only** these paths) | `apps/agent-mobile/**` — 107 files (`43 A`, `64 M`) |
@@ -102,9 +103,9 @@ tree boundary: apps/agent-mobile/** only
 app tree: b8fa75f44099ba8e4fccf8c49233087b3f0cbcfe
 ```
 
-The candidate exists **only** in a local worktree (`/tmp/arena3-candidate`). **Nothing is pushed** and no
-remote is touched. Full manifest, dependency inspection, Android build inspection and backend
-compatibility: `CANDIDATE-HANDOFF.md`.
+The candidate is on `origin` at this exact SHA (one new ref; nothing else pushed). Full manifest,
+dependency inspection, Android build inspection and backend compatibility: `CANDIDATE-HANDOFF.md`;
+execution record: `TRANSPORT-AND-RECONCILIATION-EXECUTION.md`.
 
 ### If a GitHub ref from the existing branch must be used instead
 
@@ -135,8 +136,9 @@ documentation, signing material, and any APK/build artifact.
 
 - [x] Local ref `refs/heads/handoff/agent3-test-apk` and its commit (`9e3b6b8844039561b51b32d47763f78e43d05b52`,
       parent `354a0459`, `apps/agent-mobile/**` boundary) were **created locally on authorization**.
-- [ ] Approve **pushing only that ref** to a remote the authorized build environment can read.
+- [x] **Pushed only that ref** to `origin` at the exact authorized SHA (`9e3b6b88`); no other ref changed.
 - [ ] Approve building a **push-disabled, debug-signed** APK (no Firebase, no external EAS upload).
 - [ ] Confirm the real handset-reachable HTTPS test API URL to embed (replaces the placeholder).
 
-Until the push is approved: the candidate stays local, **no push, no build, no upload, no distribution**.
+After this push: **no build, no upload, no distribution**; the build inputs in this checklist stay
+open.

@@ -1,10 +1,12 @@
-# Arena 3 — Agent test-APK candidate handoff (created locally, NOT pushed)
+# Arena 3 — Agent test-APK candidate handoff (transport PUSHED at the authorized SHA)
 
 Sanitized. No secrets, tokens, signing material, keystore contents, APKs or source code are included.
 The candidate commit exists **only** in an isolated worktree on this machine.
 
-**Status: candidate created locally. Push NOT authorized yet.** No external build, no EAS upload, no
-signing for production, no distribution, no FCM, no merge.
+**Status: authorized transport push DONE** — `refs/heads/handoff/agent3-test-apk` @
+`9e3b6b8844039561b51b32d47763f78e43d05b52` is on `origin` (one new ref, exact SHA, no force).
+No external build, no EAS upload, no signing for production, no distribution, no FCM, no merge.
+See `TRANSPORT-AND-RECONCILIATION-EXECUTION.md` for the pre-push checks and the push record.
 
 ## 1. Base and candidate revisions
 
@@ -189,7 +191,7 @@ Arena 22. **Neither revision is the complete acceptance candidate**; do not merg
 
 ## 8. What is NOT done (authorization gates)
 
-- **No push.** `handoff/agent3-test-apk` (`9e3b6b88`) exists only in the local worktree.
+- **Push done, nothing else.** `handoff/agent3-test-apk` (`9e3b6b88`) is on `origin` at the exact authorized SHA; no other ref was changed.
 - **No APK was compiled** (no JDK/SDK/Gradle here); no external build/EAS upload; no account; no charge.
 - **No production signing, no FCM, no distribution.**
 - **All 32 native checks remain NOT PERFORMED (0 passed).**

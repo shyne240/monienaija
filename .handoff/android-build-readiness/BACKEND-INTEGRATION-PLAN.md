@@ -104,8 +104,21 @@ run can cover `A088-`, `GN-`, `DS-`, `NM-`, `PD-` and the credential checks. Do 
    - **Arena 22 backend (`1d8669d7`, 195 migrations)** — for `PD-` checks only. A086 preflight degrades
      to `UNABLE_TO_DETERMINE`; credential rotation is incompatible and must not be graded there.
 
-## 6. What this does NOT claim
+## 6. Local reconciliation candidate — EXECUTED (this round)
 
-- No backend branch was merged, rebased, pushed or modified.
+A local server-only merge was built: branch `reconcile/agent-backend-arena22-push-scoped`,
+commit **`e134c3eec151d6edd42f86d874f0832d3f9d31ef`** — a true merge of `1d8669d7` into `a7fb62dc`
+(parents `a7fb62dc` + `1d8669d7`), then narrowed to `src/**` + `test/**` plus the `.env.example`,
+`.gitignore` and `docs/integration/ENVIRONMENT-CONFIGURATION-INVENTORY.md` companions. All
+`apps/admin-web/**` and `apps/customer-mobile/**` files from Arena 22 were reverted to baseline.
+185 → 195 migrations; baseline credential format, A086 preflight and A088 suites intact; 41 of 41
+client paths served. Verified: `tsc` exit 0, 10 unit suites / 107 tests, 30 integration suites /
+576 tests on a real PostgreSQL 18.4 (migration chain, A088 ×2, credentials, agent money paths,
+lifecycle, notification upgrades, 13 Arena 22 push/workforce suites). **Local only — NOT pushed,
+NOT merged into any shared branch.** Full record: `TRANSPORT-AND-RECONCILIATION-EXECUTION.md`.
+
+## 7. What this does NOT claim
+
+- No shared backend branch was merged, rebased, pushed or modified (the reconciliation candidate is a local branch only).
 - Neither backend is declared the complete acceptance candidate.
 - No device, FCM or provider was activated. All 32 native checks remain **NOT PERFORMED**.
