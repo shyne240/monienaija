@@ -2,7 +2,8 @@
 
 **Revision tested:** HEAD **`1669398adff4aaf51058f434662b4427f44facac`** (short `1669398`),
 branch `arena/2e7ff539-monienaija`, status `active`. Local commits only — nothing pushed, merged,
-deployed, activated or granted. Base `aa6e706907fa42614e6367f40f8ed5daaa89dcfd`.
+deployed, activated or granted. Base `aa6e706907fa42614e6367f40f8ed5daaa89dcfd`. (The code tested is `1669398`; this
+evidence document and its captures were committed immediately after as `01e9e65`.)
 
 **Scope statement (correction).** This round completed **specific C02 / C06 / C09 / C17 changes**
 on Customer 360 — not every Customer 360 gap and not the whole package. Implementation, design
