@@ -258,10 +258,10 @@
   "G03": {
     "layout_interaction": "partial",
     "api_wiring": "wired-read",
-    "browser_acceptance": "not-driven",
-    "evidence_type": "jest",
-    "remaining_dependency": "none",
-    "notes": "Configured services table (Class capability: Enabled / Not configured for each canonical service, from the assigned class's applicableServices; 'No class in force' and 'unavailable' states fail closed) plus the 'Class assignment is separate' aside, added inside the Agent record before the limit assignments section. Jest agent-configured-services 3/3; full Agent suites green (agent-network-ordinary-v1, agent-limit-safety, ordinary-agent-v1-mission15b, m2-agent-workspaces, agent-class-lifecycle, sprint2, menu-visibility). Still partial: the Agent record is one scrolling page, not the frame's Overview / Services & limits / Outlets / Activity / Funding / Access tab set; not driven live because the disposable DB has no Agents yet."
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Limit assignments are a section card with 'Load agent limits', not the frame's aside with 'Open limit assignments'; Overview/Access/Outlets/Funding/Activity composition not yet compared pixel-by-pixel against the frame.",
+    "notes": "Six-tab Agent record (Overview / Services & limits / Outlets / Activity / Funding / Access & support) at commit ae995f9. Inactive panels stay mounted and are hidden by a CSS class, so drafts and loaded reads survive a tab switch; 4 jest tests in agent-configured-services (tab order, panel placement, switching) and the existing Agent suites (92/92) pass. Live at 5185 as AGENT_NETWORK_MANAGER on the synthetic Agent 'Arena24 Synthetic Agent A' (local-dev-ca46a3c2): only the selected panel is visible on each tab; Services & limits shows real class capability (Cash-In/Cash-Out/Cash-to-Cash/Agent Float Funding/Defunding Enabled; Wallet Transfer and External Bank Transfer Not configured). One expected-404 resource on the record load, not investigated in this pass. Screenshots: assets/r5-g03-overview-live.png, r5-g03-services-live.png, r5-g03-funding-live.png."
   },
   "F08": {
     "layout_interaction": "partial",
