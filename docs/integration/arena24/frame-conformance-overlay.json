@@ -21,7 +21,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Rendered live as the 'Personal information & contact' tab: Personal information / Phones and email / Residential and mailing addresses / Supported identity metadata."
+    "notes": "Personal information & contact now composes the approved two-column layout: Personal information + Phones & email in a left column, Residential & mailing addresses + Identity-document metadata on the right, with the framed inset policy notes ('Contact ownership is separate', 'Customer preferences are private'). .cm-policy-note gained its first CSS (it had none). Driven live at 5185 as CUSTOMER_SERVICE (real GET profile/contacts/addresses/identity), 0 console errors; comparison montage comparisons/c03-approved-vs-implemented.png. Still partial: the frame's bottom action row ('Edit profile / Add contact / Add address / Add identity metadata') stays as per-card buttons; the tab is named 'Personal information & contact' (not a standalone titled route). Commit 790c1d4."
   },
   "C05": {
     "layout_interaction": "partial",
@@ -389,7 +389,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Profile editor now renders a 'Before and after' table of only the changed fields (Saved vs Proposed) plus the frame wording 'Profile update only \u2014 this does not change KYC, account lifecycle, class or institution eligibility'. Jest 27/27. Driven live on the DISPOSABLE stack (PG 5433 / API 3100 / web 5185) as SUPER_ADMIN: edit -> changed field listed -> Save profile -> persisted (new middle name shown), 0 console errors. Remaining: the frame is a separate review screen; this is an inline review inside the editor. Commit 97d4d55."
+    "notes": "Review layout now pairs the Before-and-after table with the framed 'Effect of this action' aside (Profile update only; Selected customer masked reference; Current version \u2014 Re-read before save). Driven live as SUPER_ADMIN on the disposable stack (edit profile, type middle name, aside present with masked reference, 0 console errors); montage comparisons/c04-approved-vs-implemented.png. Still partial: the frame is a standalone 'Review customer profile changes' route with a Reason field; the implementation reviews inside the Personal information tab and the profile PATCH contract has no reason field. Commit 4098ced."
   },
   "C16": {
     "layout_interaction": "conforms",
@@ -558,5 +558,21 @@
     "evidence_type": "jest",
     "remaining_dependency": "external provider/bank source is not configured; platform-funds comparison APIs exist but no verified external bank position can be shown",
     "notes": "Cutoff comparison workspace now carries the 'Configuration required' / 'Missing is not zero' note (an absent bank position is never rendered as a zero balance or zero difference). The 11A comparison workflow (list + create + detail + settlement-report tab) predates this turn; the frame's single-read-only-panel depiction is not adopted because a working comparison flow exists. Jest a11-platform-funds-selection.test.tsx 5/5. Commit 87dcb71."
+  },
+  "M01": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "390px adaptation driven live: mobile drawer navigation, single-column cards, horizontally scrollable tabs, and the at-a-glance strip now stacks below 720px (it previously pushed 45px past the viewport). Measured 0px horizontal overflow at 390x844; 0 console errors; comparison montage comparisons/m01-approved-vs-implemented.png. Still partial: the frame is explicitly a responsive proposal, not device acceptance \u2014 no real device/browser matrix was run. Commit 2095bbd."
+  },
+  "U03": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "New 'Find a record or workspace' destination under Customers using only the existing scoped GET /internal/customers?search= endpoint (never an invented global search). Result table carries masked reference + Context, Open Customer 360 routes through the normal guard, unavailable state names the directory as the scoped fallback, and the 'Search integration required' note is shown. Driven live at 5185 as CUSTOMER_SERVICE: query 'Zainab' -> Zainab Ibrahim (cust-ops-kyc-003, Customer \u00b7 Active \u00b7 INDIVIDUAL) -> opened Customer 360, 0 console errors; montage comparisons/u03-approved-vs-implemented.png. Jest customer-record-search.test.tsx 3/3. Commit 95aba70."
   }
 }
