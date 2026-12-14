@@ -1029,3 +1029,27 @@ test('C12 address step carries the Address data only note', async () => {
   const note = await view.findByRole('note', { name: 'Address data only' });
   expect(note.textContent).toMatch(/This saves the address, not Proof of Address or a physical verification/);
 });
+
+
+test('C13 identity step carries the No provider result invented note', async () => {
+  const view = render(
+    <CustomerRegistrationWizard
+      onClose={jest.fn()}
+      onCustomerCreated={jest.fn()}
+      onOpenCustomer={jest.fn()}
+    />,
+  );
+  fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
+  fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
+  fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+  await view.findByLabelText(/Primary phone number/);
+  fireEvent.change(view.getByLabelText(/Primary phone number/), {
+    target: { value: '+2348012340001' },
+  });
+  fireEvent.click(view.getByRole('button', { name: 'Save contact details' }));
+  await view.findByText(/Contact details saved/);
+  fireEvent.click(view.getByRole('button', { name: 'Continue to address' }));
+  fireEvent.click(await view.findByRole('button', { name: /Skip address/i }));
+  const note = await view.findByRole('note', { name: 'No provider result invented' });
+  expect(note.textContent).toMatch(/Saving metadata does not approve\s*identity/);
+});

@@ -1588,6 +1588,11 @@ const CustomerRegistrationWorkspace = forwardRef<
             Identity documents are optional and save independently. NIN and BVN do not use issue or
             expiry dates; other document dates are optional.
           </p>
+          <p className="cm-policy-note" role="note" aria-label="No provider result invented">
+            <strong>No provider result invented.</strong> BVN/NIN validation, documentary evidence
+            and KYC decisions require their configured services. Saving metadata does not approve
+            identity.
+          </p>
           <div className="cm-identity-draft-list">
             {identityDocuments.map((document, index) => (
               <fieldset className="cm-card cm-identity-draft" key={document.localId}>
