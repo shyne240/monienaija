@@ -1247,3 +1247,27 @@ test('draft navigation keeps the local profile edit and its discard safeguard', 
   expect(view.getByLabelText(/Display name/)).toHaveProperty('value', 'Local draft');
   expect(ApiClient.patch).not.toHaveBeenCalled();
 });
+
+
+test('C04 Before and after lists only changed fields and states the effect before saving', async () => {
+  setReadMocks();
+  const view = render(
+    <CustomerPersonalInformationPanel
+      customerId="synthetic-customer-id"
+      onProfileUpdated={jest.fn()}
+    />,
+  );
+  await view.findByText('Synthetic Customer');
+  fireEvent.click(view.getByRole('button', { name: 'Edit profile' }));
+  const review = view.getByRole('region', { name: 'Before and after' });
+  expect(review.textContent).toMatch(/No changes to save yet/);
+  fireEvent.change(view.getByLabelText(/Middle name/), { target: { value: 'Ngozi' } });
+  const table = review.querySelector('table')!;
+  expect(table.textContent).toMatch(/Middle name/);
+  expect(table.textContent).toMatch(/Ngozi/);
+  expect(table.textContent).not.toMatch(/Display name/);
+  expect(
+    view.getByText(/This does not change KYC, account lifecycle, class or institution eligibility/),
+  ).toBeTruthy();
+  expect(ApiClient.patch as jest.Mock).not.toHaveBeenCalled();
+});

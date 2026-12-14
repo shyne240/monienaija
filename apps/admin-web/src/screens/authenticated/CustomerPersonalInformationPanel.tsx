@@ -1181,6 +1181,38 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       </div>
     );
 
+  const profileChanges: Array<[string, string, string | null]> = (
+    [
+      ['Display name', profile?.displayName ?? '', profileForm.displayName],
+      ['Legal name', profile?.legalName ?? '', profileForm.legalName],
+      [
+        'First name',
+        profile?.firstName ?? '',
+        customerType === 'INDIVIDUAL' ? profileForm.firstName : null,
+      ],
+      [
+        'Middle name',
+        profile?.middleName ?? '',
+        customerType === 'INDIVIDUAL' ? profileForm.middleName : null,
+      ],
+      [
+        'Last name',
+        profile?.lastName ?? '',
+        customerType === 'INDIVIDUAL' ? profileForm.lastName : null,
+      ],
+      [
+        'Date of birth',
+        profile?.dateOfBirth?.slice(0, 10) ?? '',
+        customerType === 'INDIVIDUAL' ? profileForm.dateOfBirth : null,
+      ],
+      [
+        'Nationality',
+        profile?.nationality ?? '',
+        customerType === 'INDIVIDUAL' ? profileForm.nationality : null,
+      ],
+    ] as Array<[string, string, string | null]>
+  ).filter(([, saved, proposed]) => proposed !== null && proposed !== saved);
+
   return (
     <div className="cm-personal-grid">
       <nav className="cm-section-nav cm-card-wide" aria-label="Personal information sections">
@@ -1478,6 +1510,38 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
             {!canWriteProfile && (
               <p className="cm-muted">This role may view but cannot correct profile information.</p>
             )}
+            {/* C04 — confirm exactly what will be saved: saved vs proposed per field, plus the
+                frame's effect statement. Derived from the form and the loaded profile, never
+                from a guess about server-side consequences. */}
+            <section className="cm-before-after" aria-label="Before and after">
+              <p className="cm-eyebrow">BEFORE AND AFTER</p>
+              {profileChanges.length === 0 ? (
+                <p className="cm-muted">No changes to save yet.</p>
+              ) : (
+                <table className="cm-table">
+                  <thead>
+                    <tr>
+                      <th>Field</th>
+                      <th>Saved</th>
+                      <th>Proposed</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {profileChanges.map(([label, saved, proposed]) => (
+                      <tr key={label}>
+                        <td>{label}</td>
+                        <td>{saved || 'Not recorded'}</td>
+                        <td>{proposed || 'Cleared'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </section>
+            <p className="cm-policy-note" role="note">
+              <strong>Profile update only.</strong> This does not change KYC, account lifecycle,
+              class or institution eligibility.
+            </p>
             <div className="cm-actions-row">
               <button
                 className="cm-button cm-button-primary"

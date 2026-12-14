@@ -1753,3 +1753,8 @@
   margin: 12px 0;
   background: #fff;
 }
+
+/* C04 — Before and after table shown inside the profile editor. */
+.cm-before-after {
+  margin: 14px 0 10px;
+}
