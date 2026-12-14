@@ -5,7 +5,7 @@ Durable handoff for the next continuation. Workspace is the source of truth; thi
 ## Revision
 
 - Branch `arena/2e7ff539-monienaija`, status `active`.
-- Documentation tip **`3ae2fc6`** (overlay + CSV for C10–C13, C18–C23, C26, C28, C29, F10, F14).
+- Documentation tip **`e00357c`** (overlay + CSV for C10–C13, C18–C23, C26, C28, C29, F10, F14).
 - Code revision exercised end-to-end: `86d41a8` (C28) was the last code commit driven
   live; every code commit up to `63579a6` was live-driven on the disposable stack.
   The last full jest suite run in one pass was at `aaccac1` (1585 passed); the Customer
@@ -40,19 +40,27 @@ Full ledger (newest first): `7234d8f` · `305561a` · `e260a90` · `b1ba82e` · 
 | `87dcb71` | F14 platform funds "Configuration required" / "Missing is not zero" note |
 | `524c498` | Overlay + regenerated CSV: F14 |
 | `3ae2fc6` | Overlay note records F14 code SHA |
+| `790c1d4` | C03 two-column personal-information composition + first CSS for `.cm-policy-note` (live) |
+| `4098ced` | C04 review layout: Before/after + Effect of this action aside (live) |
+| `2095bbd` | M01 390px adaptation: summary strip stacks, overflow 45px → 0px (live) |
+| `95aba70` | U03 scoped Find a record or workspace destination + nav + 3 jest (live) |
+| `e00357c` | Overlay + CSV: C03, C04, M01, U03 — all 33 Customers rows assessed |
 
-**Conformance at `3ae2fc6` (168 frames, every axis sums 168):**
-layout conforms 19 / partial 51 / not-assessed 98; api_wiring wired-read 41 /
-wired-write 28 / not-wired 1 / not-assessed 98; browser driven 54, not-driven 114;
-evidence real-backend 54 / jest 15 / none 99.
+**Conformance at `e00357c` (168 frames, every axis sums 168):**
+layout conforms 19 / partial 53 / not-assessed 96; api_wiring wired-read 43 /
+wired-write 28 / not-wired 1 / not-assessed 96; browser driven 56, not-driven 112;
+evidence real-backend 56 / jest 15 / none 97.
 
-The `not-assessed 98` are frames with **no overlay entry yet** — a true "not looked at",
-not a claim of conformance or non-conformance. All 29 `C*` Customer frames now have an
-overlay entry; the remaining 2 Customers rows `U03`/`M01` are shared-state/responsive
-frames (M01 is explicitly a responsive proposal, not device acceptance). Finance now has
-two assessed frames (F10, F14). Remaining unassessed by module: Administration 25,
-Agents 17, Pricing 12, Access 9, Finance 7, Support 8, Shared states 8,
-Risk & identity 6, Institutions 4, Customers 2.
+**Customer module reconciliation** — see `CUSTOMER-MODULE-RECONCILIATION.md`. All 33 Customers
+rows are now assessed (M01 fixed at 390px, U03 built); **8 are `conforms`**, **25 are `partial`**.
+The module is NOT complete: 13 of the 25 partial frames carry jest-only evidence and have never
+been driven live, and no standalone-route frames were refactored.
+
+The `not-assessed 96` are frames with **no overlay entry yet** — a true "not looked at",
+not a claim of conformance or non-conformance. **All 33 Customers rows are now assessed**
+(29 `C*` + U03 + M01). Finance has two assessed frames (F10, F14). Remaining unassessed by
+module: Administration 25, Agents 17, Pricing 12, Access 9, Finance 7, Support 8,
+Shared states 8, Risk & identity 6, Institutions 4, Customers 0.
 
 **Do not overstate closure.** Every Customer `C*` frame is now *assessed*; most are
 `partial` because the implementation keeps a tab/editor inside the existing 360 rather
