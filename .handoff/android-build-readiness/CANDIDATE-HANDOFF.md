@@ -1,7 +1,7 @@
 # Arena 3 — Agent test-APK candidate handoff (transport PUSHED at the authorized SHA)
 
 Sanitized. No secrets, tokens, signing material, keystore contents, APKs or source code are included.
-The candidate commit exists **only** in an isolated worktree on this machine.
+The candidate commit was created in an isolated worktree and is now on `origin` at the authorized SHA.
 
 **Status: authorized transport push DONE** — `refs/heads/handoff/agent3-test-apk` @
 `9e3b6b8844039561b51b32d47763f78e43d05b52` is on `origin` (one new ref, exact SHA, no force).
