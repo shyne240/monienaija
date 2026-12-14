@@ -1,6 +1,6 @@
 # CONTINUATION — Arena 2.4 (branch arena/2e7ff539-monienaija)
 
-**Tip:** `a5a2bab` (publication + index). Finance code at `329477b`. Local commits only; nothing pushed, merged, deployed, activated or granted.
+**Tip:** `8a5d519` (G03 + C04 proposal). Prior: `7e63ee9`, `a5a2bab` (publication + index), `329477b` (Finance code). Local commits only; nothing pushed, merged, deployed, activated or granted.
 
 ## Done this round
 - Finance F03/F04/F05/F06/F11/F17/F19 implemented, jest/tsc green, live-verified on disposable stack 5185.
@@ -19,3 +19,15 @@
 - Disposable stack: DB 5433, API 3100, vite 5185 (live preview). Seeded Finance fixtures are in 5433 only.
 - Drive: each upload needs its own make_public (reader, allow_file_discovery false). Retry once on failure; retain queue if blocked.
 - Keep implementation, visual conformance, API wiring and real-backend acceptance separate in the crosswalk.
+
+## Update at 8a5d519
+- G03 Configured services added inside the Agent record (services table + 'Class assignment is separate' aside). Jest `agent-configured-services` 3/3; agent suites green; tsc clean. Still partial (single-page record, not tabbed; no live Agent in disposable DB).
+- C04: `docs/integration/arena24/C04-REASON-CONTRACT-PROPOSAL.md` written. Reason contract OPEN (UpdateProfileDto has no reason field). Standalone review route not yet created.
+- Tracker regenerated (168 rows, --check ok): layout 48/31/89, api 50 read/29 write/89 n-a, browser 75/93, evidence 75 real-backend / 4 jest / 89 none.
+
+## Still open, in order
+1. Agents: G04–G07 onboarding, G14/G26/G27 class configuration, G15–G20, G22–G25 (not assessed). Live Agent fixture needed in 5433 (create via onboarding API on disposable only).
+2. Finance: F11 live maker/checker reversal (needs FINANCE_PREPARER + FINANCE_CONTROLLER on POSTED journal) — not yet driven; F07–F10, F12–F15 partial.
+3. C04: route + Reason contract approval (dependency).
+4. Pricing (21 frames) and Administration (29) — implement supported workflows after inspection.
+5. Optional Drive uploads (7 staged captures) still local.
