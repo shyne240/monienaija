@@ -5,8 +5,8 @@ Durable handoff for the next continuation. Workspace is the source of truth; thi
 ## Revision
 
 - Branch `arena/2e7ff539-monienaija`, status `active`.
-- Documentation tip **`f9aa66a`** (overlay + CSV for C10–C13, C18–C23, C26, C28, C29, F10, F14).
-- Code revision exercised end-to-end: `86d41a8` (C28) was the last code commit driven
+- Documentation tip **`3b728b9`** (CURRENT-INDEX at `3dc43b9`; overlay + CSV for C03/C20/C21/C28/M01/U03/C15, plus C05/C07/C08).
+- Code revision exercised end-to-end: `6ceedf0` (C15) / `516511b` (C08) / `430271f` (C07) / `0f3e03c` (C05) / `3dc43b9` (C03, C20, C21, C28, M01, U03) were the last code commits driven
   live; every code commit up to `63579a6` was live-driven on the disposable stack.
   The last full jest suite run in one pass was at `aaccac1` (1585 passed); the Customer
   suites were re-run green after each commit this turn (personal-information 31,
@@ -54,20 +54,21 @@ Full ledger (newest first): `7234d8f` · `305561a` · `e260a90` · `b1ba82e` · 
 | `59ad48b` | Overlay C16 (live assignment persisted) + C23; evidence assets |
 | `f9aa66a` | C23 customer-classes styling + two-column config/review; class created live |
 
-**Conformance at `f9aa66a` (168 frames, every axis sums 168):**
-layout conforms 31 / partial 41 / not-assessed 96; api_wiring wired-read 44 /
+**Conformance at `3dc43b9` (168 frames, every axis sums 168):**
+layout conforms **41** / partial **31** / not-assessed 96; api_wiring wired-read 44 /
 wired-write 28 / not-assessed 96; browser driven 69, not-driven 99;
 evidence real-backend 69 / jest 2 / none 97.
 
 **Customer module reconciliation** — see `CUSTOMER-MODULE-RECONCILIATION.md`. All 31 Customers
-frames are assessed. After the round at `f9aa66a`: **19 `conforms`**, **12 `partial`**
-(U03, C03, C04, C05, C07, C08, C15, M01, C20, C21, C28, C23). **29 of 31 are driven live
-against the real backend**; only C16 and C23 were jest-only and BOTH were driven live this round.
+frames are assessed. After the round at `3dc43b9`: **30 `conforms`**, **1 `partial`** (C04 only —
+standalone review route + a server-persisted Reason field `UpdateProfileDto` has no field for).
+**31 of 31 are driven live against the real backend**. This round closed C03, C20, C21, C28, M01,
+U03 (plus C15 earlier this stream).
 Remaining `partial` rows are composition differences (tabs/routes vs standalone frames), not
 unbuilt functionality — each carries its exact reason in the overlay.
 
 The `not-assessed 96` are frames with **no overlay entry yet** — a true "not looked at",
-not a claim of conformance or non-conformance. **All 33 Customers rows are now assessed**
+not a claim of conformance or non-conformance. **All 31 Customers rows are assessed**
 (29 `C*` + U03 + M01). Finance has two assessed frames (F10, F14). Remaining unassessed by
 module: Administration 25, Agents 17, Pricing 12, Access 9, Finance 7, Support 8,
 Shared states 8, Risk & identity 6, Institutions 4, Customers 0.
