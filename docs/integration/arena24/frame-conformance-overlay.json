@@ -638,5 +638,11 @@
     "evidence_type": "real-backend",
     "remaining_dependency": "Approved-vs-implemented side-by-side not yet produced. The implemented form has more fields than the approved frame summarises (class explicit selection, contact phone, operating address, KYC reference, CAC, verification notes); the frame shows a simplified field set. Layout composition and aside now present; field density not reconciled to the frame.",
     "notes": "Added the four-step progress (Prepare application / Independent review / Activate / Saved Agent) and the \"Saved draft first\" note to the onboarding form (agent-network-redesign.css .agent-onboarding-steps). Live 5185 as AGENT_NETWORK_MANAGER: New Agent Application -> fill applicant reference, Agent Class (approved class), business name, contact email -> Save draft -> AGENT-APP-322EA59B persisted as DRAFT with class, reopened via GET /agents/applications?status=DRAFT. Required-field refusal observed: save without applicant reference/class does not persist (form guidance shown). Jest m2-agent-applications-safety + ordinary-agent-v1-mission15b 14/14. 2026-12-14 (layout turn): two-column composition with Application context aside (Applicant / Application / State / Operational wallet, all from live state). Button renamed to \"Submit application for review\". Live: refusals for applicant reference, contact phone, operating address and KYC reference each left the row unchanged (DB); Save draft persisted DRAFT; reopen restored values and aside; double-click submit produced exactly one row (SUBMITTED). Captures assets/r7-g05-*-live.png."
+  },
+  "G06": {
+    "notes": "API chain verified (docs/integration/evidence/arena24-package-round2/G06-G07-GOVERNED-CHAIN.md): submitter self-approval refused 403; SUPER_ADMIN review and approve 200. UI detail frame not built."
+  },
+  "G07": {
+    "notes": "API activation verified in same chain: ACTIVE Agent with origin_application_id. Activation UI not built; unapproved-activation refusal not yet tested."
   }
 }
