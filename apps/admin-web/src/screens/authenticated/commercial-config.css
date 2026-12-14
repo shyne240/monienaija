@@ -359,3 +359,30 @@
   padding-top: 12px;
   border-top: 1px solid var(--mn-border-subtle, #eaeeeb);
 }
+
+/*
+ * The authoring drawer is narrower than the full workspace. Inside it the four stage labels do not
+ * fit on one row, and truncating them ("Indepen…", "Saved r…") defeats the strip's whole purpose:
+ * the operator must be able to read which stage they are at. Stack the number above the label and
+ * let the label wrap instead of ellipsising.
+ */
+.commercial-authoring .mn-cfg__stages {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px 12px;
+}
+
+.commercial-authoring .mn-cfg__stage {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 11px;
+}
+
+.commercial-authoring .mn-cfg__stage-label {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.25;
+  font-size: 11px;
+}

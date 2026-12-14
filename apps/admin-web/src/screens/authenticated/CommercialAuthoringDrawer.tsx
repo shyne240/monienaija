@@ -1,3 +1,4 @@
+import { CommercialStageStrip } from './CommercialConfigChrome';
 import React, { useEffect, useRef, useState } from 'react';
 
 import { Button, StatusBadge } from '../../design-system/primitives';
@@ -358,6 +359,15 @@ export const CommercialAuthoringDrawer: React.FC<{
       </header>
 
       <div className="commercial-detail__body commercial-authoring">
+        {/*
+          Approved frame P04 puts the four-stage strip above the form so stage 1 of 4 is unmissable.
+          The drawer already carried the same stages as an ordered list; the strip is the frame's
+          visual form of it and sits first, with the prose retained below for the detail.
+        */}
+        <CommercialStageStrip
+          current={review ? 'review' : 'prepare'}
+          savedResultLabel={receipt ? 'Proposal recorded' : undefined}
+        />
         {!review && (
           <div className="commercial-authoring__boundary" role="note">
             <strong>Nothing is written until two people agree</strong>
