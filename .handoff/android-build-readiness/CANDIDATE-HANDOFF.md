@@ -181,7 +181,8 @@ Arena 22. **Neither revision is the complete acceptance candidate**; do not merg
    backend-reviewed merge; resolve the `agent-authentication` DTO conflict in favour of the baseline
    (6-digit passcode / 4-digit PIN, `newPasscode`), keeping A22's push files.
 2. **Re-run the migration chain** on a disposable DB from 185 → 195 (baseline is a strict prefix, so no
-   rename; 10 new migrations apply cleanly on paper but must be exercised).
+   rename; the 10 added migrations must be ordered by numeric prefix — 2 sit before the baseline head
+   `…1300`, 8 after — and exercised).
 3. **Then run the full legacy suites** (A086, credential-format, A088) against the merged backend.
 4. Only after that is a single "complete acceptance candidate" backend available; until then two
    configurations remain, each scoped to the checks it can honestly support.
