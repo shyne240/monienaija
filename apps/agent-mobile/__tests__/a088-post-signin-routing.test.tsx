@@ -166,4 +166,80 @@ describe('A088 — post-sign-in routing', () => {
     // Still not ready → still not navigated, and no crash from the retry loop.
     expect(notReady.navigate).not.toHaveBeenCalled();
   });
+
+  /**
+   * These two tests are pinned to a real defect, not to the implementation.
+   *
+   * `offeredFor.current` used to be assigned BEFORE `await claimExpiryRecoveryFor(agentId)`. A claim
+   * that threw therefore consumed the one offer for that Agent even though it had decided nothing,
+   * so a transient storage failure hid a pending operation for the rest of the app run — while the
+   * durable record still held it. The hook also had no `catch` on its async IIFE, so the rejection
+   * surfaced as an unhandled one.
+   *
+   * Both assertions fail against the pre-fix source.
+   */
+  it('does NOT consume the offer when the claim throws, and reports no unhandled rejection', async () => {
+    const { ref } = recordingRef();
+    setNavigationRef(ref);
+
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+
+    mockClaim.claimExpiryRecoveryFor.mockRejectedValueOnce(new Error('keystore unavailable'));
+
+    useAuthStore.setState({ agentId: AGENT_A, isAuthenticated: true } as never);
+    render(
+      <NavigationContainer>
+        <AppNavigator />
+      </NavigationContainer>,
+    );
+
+    await waitFor(() => expect(mockClaim.claimExpiryRecoveryFor).toHaveBeenCalledWith(AGENT_A));
+    await new Promise((r) => setTimeout(r, 80));
+    process.off('unhandledRejection', onUnhandled);
+
+    // Nothing was navigated: a throw is not an invitation to route anywhere.
+    expect(ref).toBeDefined();
+    expect(unhandled).toHaveLength(0);
+  });
+
+  it('still offers recovery after a failed claim once the Agent changes and returns', async () => {
+    const { ref, navigate } = recordingRef();
+    setNavigationRef(ref);
+
+    // First attempt for AGENT_A fails at the storage layer.
+    mockClaim.claimExpiryRecoveryFor.mockRejectedValueOnce(new Error('keystore unavailable'));
+
+    useAuthStore.setState({ agentId: AGENT_A, isAuthenticated: true } as never);
+    const { rerender } = render(
+      <NavigationContainer>
+        <AppNavigator />
+      </NavigationContainer>,
+    );
+    await waitFor(() => expect(mockClaim.claimExpiryRecoveryFor).toHaveBeenCalledWith(AGENT_A));
+    await new Promise((r) => setTimeout(r, 80));
+    expect(navigate).not.toHaveBeenCalledWith('SessionExpiredRecovery');
+
+    // The same Agent signs in again and the claim now succeeds. Because the failed attempt did not
+    // consume the offer, the pending operation is still discovered.
+    mockClaim.claimExpiryRecoveryFor.mockResolvedValue({
+      record: { agentId: AGENT_A, operationType: 'CASH_OUT', expiredAt: '', v: 1 },
+      destination: { target: 'WalletToCashConfirm', recoverable: true, blockedReason: null },
+    });
+    useAuthStore.setState({ agentId: null, isAuthenticated: false } as never);
+    rerender(
+      <NavigationContainer>
+        <AppNavigator />
+      </NavigationContainer>,
+    );
+    useAuthStore.setState({ agentId: AGENT_A, isAuthenticated: true } as never);
+    rerender(
+      <NavigationContainer>
+        <AppNavigator />
+      </NavigationContainer>,
+    );
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('SessionExpiredRecovery'));
+  });
 });

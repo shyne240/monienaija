@@ -100,12 +100,26 @@ function usePostSignInRecovery() {
     // Once per Agent per app run: re-offering on every re-render would nag, and re-offering after
     // the Agent navigated away would be a redirect loop.
     if (offeredFor.current === agentId) return;
-    offeredFor.current = agentId;
 
     let live = true;
     void (async () => {
-      const claim = await claimExpiryRecoveryFor(agentId);
-      if (!live || !claim) return;
+      let claim: Awaited<ReturnType<typeof claimExpiryRecoveryFor>>;
+      try {
+        claim = await claimExpiryRecoveryFor(agentId);
+      } catch {
+        // A claim that THROWS has established nothing — in particular it has not established that
+        // this Agent has no recovery to offer, which is what a bare `null` would mean. Do not
+        // consume the offer: a later `agentId` change (or the next run) must be able to retry,
+        // otherwise a single transient storage failure would permanently hide a pending operation
+        // that the durable record still holds. Failing closed here is silent by design; the
+        // recovery hint is not destroyed, so the next successful claim still finds it.
+        return;
+      }
+      // The offer is consumed only once the claim has actually settled. Recording it before the
+      // await would burn it for an Agent whose claim never completed.
+      if (!live) return;
+      offeredFor.current = agentId;
+      if (!claim) return;
       // Give the authenticated stack a frame to mount before navigating into it.
       // Retry briefly: the authenticated screen tree mounts a tick after the auth flag flips, and
       // navigating before it exists would be silently dropped.
