@@ -1298,10 +1298,17 @@ const CustomerRegistrationWorkspace = forwardRef<
               <CustomerFieldError id="registration-email-error" message={fieldErrors.email} />
             </label>
           </div>
+          <p className="cm-policy-note" role="note" aria-label="Verify ownership separately">
+            <strong>Verify ownership separately.</strong> Adding the phone is not verification. The
+            configured challenge flow must complete before showing Verified.
+          </p>
           <p className="cm-form-help">
             The phone is saved in international format as an unverified contact until the existing
             OTP flow verifies it. Phone verification does not activate a customer or create a
             wallet.
+          </p>
+          <p className="cm-form-help" aria-label="Saved phone state">
+            Saved phone state: <strong>{phoneContact?.verifiedAt ? 'Verified' : 'Unverified'}</strong>
           </p>
           <div className="cm-actions-row">
             <button
@@ -1309,7 +1316,7 @@ const CustomerRegistrationWorkspace = forwardRef<
               type="submit"
               disabled={isSaving || !customer}
             >
-              {isSaving ? 'Saving…' : 'Save contact details'}
+              {isSaving ? 'Saving…' : 'Save draft & continue'}
             </button>
             {phoneIsPersisted && phoneContact?.verifiedAt ? (
               <span className="cm-status cm-status-active">Primary phone verified</span>

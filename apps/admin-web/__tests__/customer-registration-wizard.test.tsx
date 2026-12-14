@@ -237,7 +237,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/Primary phone number/), {
       target: { value: '+2348012340001' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Save contact details' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByRole('button', { name: 'Send phone OTP' });
     fireEvent.click(view.getByRole('button', { name: 'Send phone OTP' }));
     await view.findByLabelText('One-time code');
@@ -331,7 +331,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(await view.findByLabelText(/Primary phone number/), {
       target: { value: '+2348012340001' },
     });
-    const form = view.getByRole('button', { name: 'Save contact details' }).closest('form')!;
+    const form = view.getByRole('button', { name: 'Save draft & continue' }).closest('form')!;
     fireEvent.submit(form);
     await view.findByText(/contact outcome is unconfirmed or conflicted/);
     fireEvent.submit(form);
@@ -416,7 +416,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/Primary phone number/), {
       target: { value: '+2348012340001' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Save contact details' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     expect(await view.findByText(/request outcome could not be confirmed/i)).toBeTruthy();
     expect(
       (view.getByRole('button', { name: 'Send phone OTP' }) as HTMLButtonElement).disabled,
@@ -449,7 +449,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/Primary phone number/), {
       target: { value: '+2348012340001' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Save contact details' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByRole('button', { name: 'Send phone OTP' });
     fireEvent.click(view.getByRole('button', { name: 'Send phone OTP' }));
     await view.findByLabelText('One-time code');
@@ -487,7 +487,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/Primary phone number/), {
       target: { value: '+2348012340001' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Save contact details' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByText(/Contact details saved/);
     fireEvent.click(view.getByRole('button', { name: 'Continue to address' }));
     fireEvent.change(view.getByLabelText(/Address line 1/), {
@@ -526,7 +526,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/Primary phone number/), {
       target: { value: '+2348012340001' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Save contact details' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByText(/Contact details saved/);
     fireEvent.click(view.getByRole('button', { name: 'Continue to address' }));
     fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
@@ -575,7 +575,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/Primary phone number/), {
       target: { value: '+2348012340001' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Save contact details' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByRole('button', { name: 'Send phone OTP' });
     fireEvent.click(view.getByRole('button', { name: 'Send phone OTP' }));
     await view.findByLabelText('One-time code');
@@ -698,7 +698,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/Primary phone number/), {
       target: { value: '+2348012340001' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Save contact details' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     const continueToAddress = await view.findByRole('button', { name: 'Continue to address' });
     await waitFor(() => expect((continueToAddress as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(continueToAddress);
@@ -787,7 +787,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/Primary phone number/), {
       target: { value: '+2348012340001' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Save contact details' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     const continueToAddress = await view.findByRole('button', { name: 'Continue to address' });
     await waitFor(() => expect((continueToAddress as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(continueToAddress);
@@ -865,7 +865,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/Primary phone number/), {
       target: { value: '+2348012340001' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Save contact details' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     const continueToAddress = await view.findByRole('button', { name: 'Continue to address' });
     await waitFor(() => expect((continueToAddress as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(continueToAddress);
@@ -954,7 +954,7 @@ describe('CustomerRegistrationWizard', () => {
     fireEvent.change(view.getByLabelText(/Primary phone number/), {
       target: { value: '+2348012340001' },
     });
-    fireEvent.click(view.getByRole('button', { name: 'Save contact details' }));
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
     await view.findByText(/Contact details saved/);
     fireEvent.change(view.getByLabelText(/Email address/), {
       target: { value: 'unsaved@example.test' },
@@ -1023,7 +1023,7 @@ test('C12 address step carries the Address data only note', async () => {
   fireEvent.change(view.getByLabelText(/Primary phone number/), {
     target: { value: '+2348012340001' },
   });
-  fireEvent.click(view.getByRole('button', { name: 'Save contact details' }));
+  fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
   await view.findByText(/Contact details saved/);
   fireEvent.click(view.getByRole('button', { name: 'Continue to address' }));
   const note = await view.findByRole('note', { name: 'Address data only' });
@@ -1046,10 +1046,28 @@ test('C13 identity step carries the No provider result invented note', async () 
   fireEvent.change(view.getByLabelText(/Primary phone number/), {
     target: { value: '+2348012340001' },
   });
-  fireEvent.click(view.getByRole('button', { name: 'Save contact details' }));
+  fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
   await view.findByText(/Contact details saved/);
   fireEvent.click(view.getByRole('button', { name: 'Continue to address' }));
   fireEvent.click(await view.findByRole('button', { name: /Skip address/i }));
   const note = await view.findByRole('note', { name: 'No provider result invented' });
   expect(note.textContent).toMatch(/Saving metadata does not approve\s*identity/);
+});
+
+
+test('C11 contact step states ownership is verified separately and shows the saved phone state', async () => {
+  const view = render(
+    <CustomerRegistrationWizard
+      onClose={jest.fn()}
+      onCustomerCreated={jest.fn()}
+      onOpenCustomer={jest.fn()}
+    />,
+  );
+  fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
+  fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
+  fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+  await view.findByLabelText(/Primary phone number/);
+  const note = view.getByRole('note', { name: 'Verify ownership separately' });
+  expect(note.textContent).toMatch(/Adding the phone is not verification/);
+  expect(view.getByLabelText('Saved phone state').textContent).toMatch(/Unverified/);
 });
