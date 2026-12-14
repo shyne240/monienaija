@@ -38,3 +38,17 @@
 - F11 live (500c6ca): maker request 201 REQUESTED; self-approval 403 ROLE_MISSING (refused, but by role, not by maker≠checker); checker approval 201 APPROVED. Execution 404: journal a31e536e references a per-wallet account absent in disposable DB. Repoint was attempted and reverted (verified). Next: create a POSTED journal via a governed flow (agent funding execution) in 5433, then repeat steps.
 - Disposable login: POST http://127.0.0.1:5185/api/v1/internal/a2/workforce/local-admin-sessions (the 3100 port alone 404s; the /api/v1 prefix is required). Passwords follow MonieNaija_<ROLE>_123!.
 - Not started this turn: Pricing, Administration, G04–G07, G14/G26/G27, G15–G20, G22–G25.
+
+## Checkpoint at 82ac73e
+- Synthetic Agent `4461abe3-ae8c-401d-a70f-549e91a4fa5c` created via `scripts/local-dev-create-agent.js` (dev-only, real services). Temp password not recorded.
+- Governed funding (AGENT_NETWORK_MANAGER maker → FINANCE_CONTROLLER checker/approver, Decision 7) produced posted journal `33dd5690-…` (500000 NGN). Verified in DB.
+- F11 governed reversal done via API: request → role-refused self-approval (403 ROLE_MISSING) → independent approval → execution → compensating journal `7ffcfb6d-…` → reopen → idempotent replay. Evidence: F11-LIVE-GOVERNED-REVERSAL.md. Identity-level maker≠checker still NOT exercisable with seeded roles (documented).
+- Login: POST http://127.0.0.1:5185/api/v1/internal/a2/workforce/local-admin-sessions. Roles: AGENT_NETWORK_MANAGER, FINANCE_PREPARER, FINANCE_CONTROLLER (`MonieNaija_<ROLE>_123!`, agent-network-manager uses same pattern).
+- Agent funding routes: POST /internal/agents/{id}/fund-request; POST /internal/a2/workforce/approvals/{requestId}/approve; POST /internal/agents/funding-requests/{requestId}/execute.
+
+## Remaining, in order (none started beyond this checkpoint)
+1. C04 standalone review route: extract review state from CustomerPersonalInformationPanel into a route (hash `#customer-profile-review/<id>`) using existing PATCH /customers/:id/profile; Reason field stays absent/unavailable.
+2. G03 tab navigation (Overview / Services & limits / Outlets & terminals / Activity / Funding / Access & support) in AgentNetworkScreen; live verify on synthetic Agent 4461abe3….
+3. G04–G07 onboarding, G14/G26/G27 class configuration, G15–G20, G22–G25.
+4. Pricing (21), Administration (29) per frame.
+5. Publish F11-LIVE-GOVERNED-REVERSAL.md and refreshed index to Drive.
