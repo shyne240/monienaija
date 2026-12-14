@@ -85,7 +85,7 @@ last 20 identities pinned from `…0813` upward).
 
 | Check | Result |
 |---|---|
-| `src/customer-authentication/{dto,customer-authentication.controller,customer-authentication.service,customer-authentication-runtime.service,authentication-execution.service}` etc. | **Byte-identical to baseline** (all 22 DTOs + controller/service/runtime files unchanged) |
+| `src/customer-authentication/**` — 44 of 46 files | **Byte-identical to baseline** (all 18 DTOs + controller/service/runtime/execution files unchanged; only `authentication-session.entity.ts` and `authentication-session.service.ts` differ) |
 | `src/customer-authentication/authentication-session.entity.ts` | +11 lines: nullable `lineage_id` column only |
 | `src/customer-authentication/authentication-session.service.ts` | +10/−1: new login records `lineageId = sessionId`; a rotation carries `revoked.lineageId ?? revoked.id` forward so push eligibility survives token refresh |
 | `src/customer-app/customer-app.controller.ts` | +20 lines: **after a successful logout**, best-effort `pushDeviceTokenService.revokeAllForCustomer(customerId, 'SESSION_EXPIRED')` inside `try/catch`; failure cannot turn logout into an error |
