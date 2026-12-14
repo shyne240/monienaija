@@ -417,6 +417,17 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     expect(ApiClient.patch).not.toHaveBeenCalled();
   });
 
+  test('C06 Wallets tab explains what a balance means and that missing is not zero', async () => {
+    const view = render(
+      <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    await view.findByRole('heading', { name: 'Synthetic Customer 360' });
+    openTab(view, 'Wallets');
+    const aside = await view.findByRole('article', { name: 'Balance meaning' });
+    expect(aside.textContent).toMatch(/not a credit\s*facility/i);
+    expect(aside.textContent).toMatch(/unavailable, not ₦0\.00/);
+  });
+
   test('C09 Access & support tab states access safely without exposing the customer PIN', async () => {
     setPrincipal(['customer.view', 'customer.suspend', 'customer.manage_support_case']);
     const navigate = jest.fn();

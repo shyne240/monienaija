@@ -1652,6 +1652,23 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
             </article>
 
             {hasFunction('limit.view') && <CustomerAllowancePanel customerId={customer.id} />}
+
+            <article className="cm-card" aria-label="Balance meaning">
+              <div className="cm-card-heading">
+                <div>
+                  <p className="cm-eyebrow">BALANCE MEANING</p>
+                  <h2>What this balance is</h2>
+                </div>
+              </div>
+              <p className="cm-muted">
+                A wallet balance is the customer’s own stored value. It is <strong>not a credit
+                facility</strong> and does not represent money the platform is owed.
+              </p>
+              <p className="cm-muted">
+                Available or reserved amounts are shown only when the service supplies them. A
+                missing value is <strong>unavailable, not ₦0.00</strong>.
+              </p>
+            </article>
           </div>
         </section>
       ) : activeTab === 'activity' ? (
