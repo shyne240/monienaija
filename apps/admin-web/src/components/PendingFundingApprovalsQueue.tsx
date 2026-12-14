@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './agent-workspaces.css';
 import { formatMinorUnits } from '../utils/financial-display';
 import { ApiClient } from '../services/api-client';
-import { WorkspaceDrawer } from '../design-system/WorkspaceDrawer';
 import { AgentFundingDetail } from '../screens/authenticated/AgentFundingDetail';
 
 export interface PendingFundingQueueItem {
@@ -180,13 +179,11 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
   const [error, setError] = useState('');
   const [forbiddenMessage, setForbiddenMessage] = useState('');
   const [unauthorizedSessionMessage, setUnauthorizedSessionMessage] = useState('');
-  const [inspectedItem, setInspectedItem] = useState<PendingFundingQueueItem | null>(null);
   /**
    * Approved frame C2. The drawer below is the older technical view; this is the designed detail
    * view and is opened from the same row. Both read the same item, so they cannot disagree.
    */
   const [detailItem, setDetailItem] = useState<PendingFundingQueueItem | null>(null);
-  const [handoffCopiedId, setHandoffCopiedId] = useState<string | null>(null);
   const generation = useRef(0);
   const access = useRef({ canReviewFunding, canAccessGlobalInbox });
   access.current = { canReviewFunding, canAccessGlobalInbox };
@@ -233,7 +230,6 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
         access.current.canReviewFunding &&
         access.current.canAccessGlobalInbox;
       setLoaded(false);
-      setInspectedItem(null);
       setLoading(true);
       setError('');
       setUnauthorizedSessionMessage('');
@@ -257,17 +253,14 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
         setItems(rows);
         setTotal(res.total);
         setLoaded(true);
-        setInspectedItem((cur) => (cur ? (rows.find((r) => r.id === cur.id) ?? null) : null));
       } catch (err: unknown) {
         if (!valid()) return;
         setItems([]);
-        setInspectedItem(null);
         const status = (err as { status?: number } | null)?.status;
         const msg = err instanceof Error ? err.message : 'Failed to load global funding inbox.';
         if (status === 403) {
           setItems([]);
           setTotal(0);
-          setInspectedItem(null);
           setForbiddenMessage(
             `Not entitled: ${msg || 'Global funding inbox requires a non-SUPER_ADMIN FINANCE_CONTROLLER with MFA assurance and both agent.fund and agent.defund.'}`,
           );
@@ -276,7 +269,6 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
         if (status === 401) {
           setItems([]);
           setTotal(0);
-          setInspectedItem(null);
           setUnauthorizedSessionMessage(
             'Authentication required or session expired. Sign in again with MFA to view the funding inbox.',
           );
@@ -311,17 +303,6 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
   if (!canReviewFunding) return null;
 
   const totalPages = Math.max(1, Math.ceil(total / limit));
-
-  const buildHandoffJson = (item: PendingFundingQueueItem): string =>
-    JSON.stringify({
-      agentId: item.agentId,
-      requestId: item.id,
-      approvalId: item.approvalId,
-      ...(item.idempotencyKey ? { idempotencyKey: item.idempotencyKey } : {}),
-      direction: item.direction,
-      amountMinor: item.amountMinor,
-      currency: item.currency,
-    });
 
   return (
     <section
@@ -657,151 +638,6 @@ export const PendingFundingApprovalsQueue: React.FC<PendingFundingApprovalsQueue
               }}
             />
           ) : null}
-          {loaded && !loading && !error && inspectedItem && (
-            <WorkspaceDrawer
-              label="Inspected funding request details"
-              className="funding-inbox-drawer"
-              onDismiss={() => setInspectedItem(null)}
-            >
-              <section
-                aria-label="Inspected funding request details"
-                data-testid="funding-inbox-detail"
-                style={styles.detailCard}
-              >
-                <div style={styles.detailHeader}>
-                  <strong>
-                    Funding Instruction Details — <code>{inspectedItem.id}</code>
-                  </strong>
-                  <div style={styles.actionGroup}>
-                    <button
-                      type="button"
-                      className="mn-agent-workspace__button mn-agent-workspace__button--primary"
-                      onClick={() => {
-                        const accepted = onSelectRequest(
-                          inspectedItem.agentId,
-                          inspectedItem.idempotencyKey,
-                          {
-                            agentId: inspectedItem.agentId,
-                            idempotencyKey: inspectedItem.idempotencyKey,
-                            requestId: inspectedItem.id,
-                            approvalId: inspectedItem.approvalId,
-                          },
-                        );
-                        if (accepted !== false) setInspectedItem(null);
-                      }}
-                    >
-                      {inspectedItem.status === 'PENDING'
-                        ? 'Proceed to Checker Decision'
-                        : 'Open in Checker Recovery'}
-                    </button>
-                    <button
-                      type="button"
-                      className="mn-agent-workspace__button"
-                      onClick={() => setInspectedItem(null)}
-                    >
-                      Close details
-                    </button>
-                  </div>
-                </div>
-
-                <div style={styles.detailGrid}>
-                  <div>
-                    <strong>Agent ID:</strong> <code>{inspectedItem.agentId}</code>
-                    {inspectedItem.aggregatorId && (
-                      <div>
-                        <strong>Aggregator ID:</strong> <code>{inspectedItem.aggregatorId}</code>
-                      </div>
-                    )}
-                  </div>
-                  <div>
-                    <strong>Direction &amp; Amount:</strong> {inspectedItem.direction} ·{' '}
-                    {formatMinor(inspectedItem.amountMinor, inspectedItem.currency)} (
-                    <code>{inspectedItem.amountMinor}</code> minor)
-                  </div>
-                  <div>
-                    <strong>Request / Approval State:</strong> {inspectedItem.status} /{' '}
-                    {inspectedItem.approvalStatus}
-                  </div>
-                  <div>
-                    <strong>Approval ID:</strong> <code>{inspectedItem.approvalId}</code>
-                  </div>
-                  {inspectedItem.reference && (
-                    <div>
-                      <strong>Reference:</strong> <code>{inspectedItem.reference}</code>
-                    </div>
-                  )}
-                  {inspectedItem.idempotencyKey && (
-                    <div>
-                      <strong>Idempotency Key:</strong> <code>{inspectedItem.idempotencyKey}</code>
-                    </div>
-                  )}
-                  <div>
-                    <strong>Maker:</strong>{' '}
-                    <code>
-                      {inspectedItem.makerPrincipalId || inspectedItem.requesterPrincipalId}
-                    </code>
-                    {inspectedItem.makerRole ? ` (${inspectedItem.makerRole})` : ''}
-                  </div>
-                  <div>
-                    <strong>Approved / Checked By:</strong>{' '}
-                    {inspectedItem.checkerPrincipalId || inspectedItem.approvalApprovedBy ? (
-                      <code>
-                        {inspectedItem.checkerPrincipalId || inspectedItem.approvalApprovedBy}
-                      </code>
-                    ) : (
-                      'Awaiting checker'
-                    )}
-                  </div>
-                  <div>
-                    <strong>Created:</strong> {formatTimestamp(inspectedItem.createdAt)}
-                  </div>
-                  <div>
-                    <strong>Approval Expires:</strong>{' '}
-                    {formatTimestamp(inspectedItem.approvalExpiresAt)}
-                  </div>
-                  {inspectedItem.executedAt && (
-                    <div>
-                      <strong>Executed:</strong> {formatTimestamp(inspectedItem.executedAt)}
-                    </div>
-                  )}
-                  {inspectedItem.journalId && (
-                    <div>
-                      <strong>Ledger Journal ID:</strong> <code>{inspectedItem.journalId}</code>
-                    </div>
-                  )}
-                  {inspectedItem.rejectionReason && (
-                    <div>
-                      <strong>Rejection Reason:</strong> {inspectedItem.rejectionReason}
-                    </div>
-                  )}
-                </div>
-
-                <div style={{ marginTop: 8 }}>
-                  <strong>Business Reason:</strong> {inspectedItem.reason}
-                  {inspectedItem.description ? ` — ${inspectedItem.description}` : ''}
-                </div>
-
-                <div style={styles.handoffRow}>
-                  <strong>Maker-Checker Handoff Token:</strong>{' '}
-                  <code>{buildHandoffJson(inspectedItem)}</code>
-                  {typeof navigator !== 'undefined' && navigator.clipboard && (
-                    <button
-                      type="button"
-                      className="mn-agent-workspace__button"
-                      onClick={() => {
-                        void navigator.clipboard
-                          .writeText(buildHandoffJson(inspectedItem))
-                          .then(() => setHandoffCopiedId(inspectedItem.id))
-                          .catch(() => setHandoffCopiedId(null));
-                      }}
-                    >
-                      {handoffCopiedId === inspectedItem.id ? 'Copied' : 'Copy handoff'}
-                    </button>
-                  )}
-                </div>
-              </section>
-            </WorkspaceDrawer>
-          )}
         </>
       )}
     </section>
@@ -984,39 +820,5 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 8,
     fontSize: 12,
     color: 'var(--mn-text-secondary, #52655f)',
-  },
-  detailCard: {
-    marginTop: 14,
-    padding: 14,
-    borderRadius: 6,
-    border: '1px solid #CBD5E1',
-    background: 'var(--mn-surface-canvas, #f5f8f6)',
-    fontSize: 12,
-    lineHeight: 1.5,
-  },
-  detailHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
-    marginBottom: 10,
-  },
-  detailGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))',
-    gap: 8,
-  },
-  handoffRow: {
-    marginTop: 10,
-    padding: 8,
-    background: '#FFFFFF',
-    border: '1px solid var(--mn-border-subtle, #dde7e2)',
-    borderRadius: 5,
-    display: 'flex',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
-    fontSize: 11,
   },
 };
