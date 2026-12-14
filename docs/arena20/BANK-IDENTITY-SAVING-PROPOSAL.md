@@ -404,3 +404,42 @@ independent of each other.
 superseded by this v2; both remain unapproved. Companion: `FIXTURE-DEVIATION-RECORD.md` (round
 classification; capture-database preservation failure — the reason row-level verification in
 A.2/B.2 must run against a live dataset).*
+
+---
+
+## Status addendum (2026-12-14) — approval/version distinction, recorded evidence only
+
+*This section is appended; the submission text above is preserved unaltered as the
+historical review snapshot. Nothing in this addendum changes any code, gate, or database
+behaviour.*
+
+**Resolved distinction — two different scopes, two different approval states:**
+
+1. **Bank identity + separate saving preference (the two decisions proposed in v1/v2
+   above) — APPROVED and APPLIED.**
+   - Version: **v2** (supersedes v1; v1 never approved).
+   - Implementation landed at commit `55b1ac19` (migrations `1785753601400` +
+     `1785753601401`, `setSavedPreference` routes, fixture surfaces) and is described in
+     the recorded evidence as **"the approved v2 implementation"** — Drive document
+     *"Arena20 — Bounded Verification Report (Bank Identity & Saving v2)"* (2026-12-13),
+     whose scope line also records that **"Bank confirmation/execution remained disabled
+     throughout."**
+   - Corroborating records: `SAVED-COMPATIBILITY-NOTE.md` ("Per owner direction this
+     cycle…"), and the production-acceptance gap report §2, which lists **bank
+     identity/saving among the approved surfaces** with guard diffs EMPTY vs `55b1ac19`.
+   - The header of this document ("PROPOSAL ONLY — nothing applied") and the closing line
+     ("both remain unapproved") are the **submission-snapshot text from before that
+     approval**; they are superseded for identity+saving by the records above and must not
+     be read as negating the applied state.
+
+2. **Bank confirmation/execution (F06 Confirm → withdrawal-commitments) and the O11
+   integrated journey capture — NOT APPROVED, NOT WIRED.**
+   - Evidence: the bounded verification report scope and §9 ("no bank/financial
+     execution"); `STATE-PROGRESS.md` items 2 and 4 and the O11 row ("do not add a third
+     route and do not enable bank execution"); the gap report's remaining-gap row 2
+     (owner action: explicit approval of the execution step unlocks F06 execution + O11
+     capture); this document's *Explicit non-goals*.
+   - **Approval of the identity/saving scope must not be read — by inference — as
+     approval of execution.** Execution requires its own explicit owner approval, which
+     has not been recorded. Until then Confirm stays disabled, the chooser keeps exactly
+     its two approved routes, and O11 stays Partial.
