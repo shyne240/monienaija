@@ -13,7 +13,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "servicing write contracts per panel are separate frames (C24-C29)",
-    "notes": "Six tabs live: Overview, Personal information & contact, Proof of Address & physical verification, Wallets (C06), Activity (C07), Institutions (C08). Frame's 'Access & support' tab is the remaining one (C09). Class-of-service form fixed (197b1df)."
+    "notes": "Overview workspace plus six further tabs from the approved frames: Personal information & contact, Proof of Address & physical verification, Wallets (C06), Activity (C07), Institutions (C08), Access & support (C09). Driven live as CUSTOMER_SERVICE; 0 console errors."
   },
   "C03": {
     "layout_interaction": "partial",
@@ -366,5 +366,21 @@
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
     "notes": "Activity tab driven live (db4cc81): recent transactions with 'Open transaction workspace →' deep link carrying the customer context; restricted/unavailable/empty states preserved."
+  },
+  "C17": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven",
+    "evidence_type": "jest",
+    "remaining_dependency": "none",
+    "notes": "Lifecycle confirmation dialog now renders the frame's EXACT EFFECT block (Current status / Requested status + 'Confirm the consequence.' note naming per-target effect; suspension is not a refund, reversal or deletion). Verified by jest (customer-360-workspace.test.tsx C17 test) because PATCH /customers/:id is a real mutation and forbidden against the persistent backend. Commit f27bd40."
+  },
+  "C09": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Seventh Customer 360 tab 'Access & support': Customer access card (account status, phone verification from the existing phone-verification read, containment notice that credential issuance is unavailable and staff never see/set a customer PIN, technical identifiers) and Servicing actions card (Open customer support gated on customer.manage_support_case; Review account suspension opens the C17 exact-effect dialog). Driven live as CUSTOMER_SERVICE against the seeded customer (real GET reads); 0 console errors; screenshot /tmp/cur-c09.png. Commit 84a9551."
   }
 }
