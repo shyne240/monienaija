@@ -1329,6 +1329,27 @@ const LedgerWorkspace: React.FC<{
                       Leaving, refreshing or changing session clears them. Check journal, approval
                       and audit records before taking a later action.
                     </p>
+                    <p role="note" style={styles.gapText}>
+                      <strong>Independent approval stage.</strong> The maker is refused. Approval is
+                      recorded before the authorized executor consumes it.
+                    </p>
+                    <dl
+                      aria-label="Two distinct service steps"
+                      style={{ margin: '8px 0', display: 'grid', gap: 4 }}
+                    >
+                      <div>
+                        <dt style={{ display: 'inline', fontWeight: 600 }}>1 · Decision</dt>{' '}
+                        <dd style={{ display: 'inline', margin: 0 }}>
+                          Independent approval of matching payload
+                        </dd>
+                      </div>
+                      <div>
+                        <dt style={{ display: 'inline', fontWeight: 600 }}>2 · Execution</dt>{' '}
+                        <dd style={{ display: 'inline', margin: 0 }}>
+                          Approved reversal consumed atomically
+                        </dd>
+                      </div>
+                    </dl>
                     {isController && !canVerifyReversal(journal) && (
                       <div role="note" style={styles.gapWarning}>
                         The posting lines are insufficient to verify a reversal receipt. Execution

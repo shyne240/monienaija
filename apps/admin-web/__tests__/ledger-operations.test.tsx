@@ -323,4 +323,37 @@ describe('Admin Web Portal W3 Ledger Operations & Reversals Tests', () => {
       ).toBeTruthy();
     });
   });
+
+  test('F10 reversal review states the independent approval stage and the two service steps', async () => {
+    const mockJournal = {
+      id: 'journal-uuid-999',
+      status: 'POSTED',
+      currency: 'NGN',
+      accountingUnit: 'LAGOS_BRANCH',
+      description: 'Pilot Wallet Funding',
+      lines: [
+        { id: 'line-1', accountId: 'a', direction: 'DEBIT', amountMinor: '100' },
+        { id: 'line-2', accountId: 'b', direction: 'CREDIT', amountMinor: '100' },
+      ],
+    };
+    (ApiClient.get as jest.Mock)
+      .mockResolvedValueOnce(DASHBOARD_FETCH_STUB)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(mockJournal);
+
+    const { getByText, getByPlaceholderText, findByText, container } = render(<App />);
+    fireEvent.click(getByText('Ledger & reversals'));
+    fireEvent.change(getByPlaceholderText('e.g. ecd61345-...'), {
+      target: { value: 'journal-uuid-999' },
+    });
+    fireEvent.click(getByText('Audit Journal'));
+    expect(await findByText('Execute Approved Reversal')).toBeTruthy();
+    const steps = container.querySelector('[aria-label="Two distinct service steps"]');
+    expect(steps?.textContent).toMatch(/1 · Decision/);
+    expect(steps?.textContent).toMatch(/Independent approval of matching payload/);
+    expect(steps?.textContent).toMatch(/2 · Execution/);
+    expect(steps?.textContent).toMatch(/Approved reversal consumed atomically/);
+    expect(container.textContent).toMatch(/Independent approval stage/);
+    expect(container.textContent).toMatch(/The maker is refused/);
+  });
 });
