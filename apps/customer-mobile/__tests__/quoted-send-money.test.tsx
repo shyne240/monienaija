@@ -376,6 +376,42 @@ test('expired recovery only clears when durable removal succeeds', async () => {
   expect(screen.queryByTestId('pending-notice')).toBeNull();
 });
 
+// ARENA 20 acceptance defect: the identifier-reset effect re-runs on any field edit while a
+// reopened recovery screen has no typed number, and an unconditional error clear erased the
+// server's verdict before the customer could act on it. The reset may discard only stale
+// LOOKUP errors (a lookup that actually ran); status-lifecycle messages must survive.
+test('a reopened status message survives partial re-entry and is never wiped by the identifier reset', async () => {
+  await SecureStorage.setDurable(
+    key,
+    JSON.stringify({ ownerId: 'owner-test', quote, recipient, key: 'confirm:quote-1' }),
+  );
+  (ApiClient.get as jest.Mock).mockImplementation(async (path: string) => {
+    if (path.includes('transfer-quotes/'))
+      return { ...quote, status: 'EXPIRED', sessionMatches: false, receipt: null };
+    if (path === '/customers/me/wallets')
+      return [{ id: 'source', currency: 'NGN', status: 'ACTIVE' }];
+    if (path === '/customers/me/beneficiaries') return { items: [] };
+    throw new Error('unexpected');
+  });
+  const screen = render(<QuotedSendMoneyScreen />);
+  await waitFor(() => expect(screen.getByTestId('pending-notice')).toBeTruthy());
+  fireEvent.press(screen.getByText('Check transfer status'));
+  await waitFor(() =>
+    expect(screen.getByText(/expired without a completed transfer/)).toBeTruthy(),
+  );
+  expect(await SecureStorage.getDurable(key)).toBeNull();
+  // A partial digit changes `identifier`, re-running the reset effect (empty → partial is
+  // not a complete number). Without the lookup guard this cleared the status message.
+  fireEvent.changeText(screen.getByTestId('recipient-number'), '0');
+  expect(screen.getByText(/expired without a completed transfer/)).toBeTruthy();
+  // A complete new number starts a fresh lookup, whose pre-fetch clear is the sanctioned
+  // way for the customer to move past the old verdict.
+  fireEvent.changeText(screen.getByTestId('recipient-number'), '0800000009');
+  await waitFor(() =>
+    expect(screen.queryByText(/expired without a completed transfer/)).toBeNull(),
+  );
+});
+
 test('a receipt remains available and blocks another send if recovery deletion fails', async () => {
   const screen = render(<QuotedSendMoneyScreen />);
   await prepare(screen);
