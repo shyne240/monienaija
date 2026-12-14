@@ -31,6 +31,12 @@ checkpoint. Dependency #1 is withdrawn; the modules are designed and are being i
 | `fbdcba7` | P04 | Four-stage workflow strip inside the authoring drawer |
 | `fb4f502` | F07 | Ledger chrome and the frame's "no general journal list" boundary |
 | `f5ac28e` | S01 | Support inbox framing and an honest queue-control disclosure |
+| `36b7033` | N01 | Notification administration framing, configuration-stage boundary; fixed a flex-header defect that pushed the `<h1>` to the far right |
+| `081d552` | C01 | Customer directory framing; `PageHeader.breadcrumb` added so all destinations share one crumb implementation |
+| `4608fae` | I01 | Institution directory framing; scope claim measured against the running API |
+| `3726bf1` | F01 F02 | Trace-screen framing and "No global listing promised"; corrected a mis-scoped rename |
+| `a2ba31c` | K01 | KYC assessment review; "assessment state is not account lifecycle" |
+| `e973018` | G01 | Agent network; found and fixed a screen with no `<h1>` at all |
 
 ---
 
@@ -145,6 +151,43 @@ ADMINISTRATOR and OPERATIONS hold **none**. The existing gate renders "Authoring
 than a dead button, and no role was granted anything to make the check convenient.
 
 ---
+
+## 5. Two defects the framing work exposed
+
+Neither was visible to `tsc`, and neither was a styling preference.
+
+**A missing level-one heading.** `AgentNetworkScreen`'s page title was an `<h2>` inside a
+hand-rolled `<header>`. Screen-reader heading navigation began at level two and the page never named
+itself as the document heading. It looked correct, which is why it survived every visual review. I
+then swept every screen routed from `Layout.tsx`: no others are missing a heading, and the files that
+remain without one are sub-components where an `<h1>` would be wrong.
+
+**A layout defect introduced by my own first attempt.** On N01 I added the crumb, title and note as
+three siblings inside a `justify-content:space-between` flex row. The `<h1>` was pushed to the far
+right, a long way from its own crumb and lede. Grouped into a single flex child.
+
+## 6. Claims I tested rather than asserted
+
+**Institution scope (I01).** The frame warns never to expose all institutions as a fallback. Reading
+the controller suggested the server scopes the list; I checked against the running API instead, same
+endpoint, no filter parameters sent:
+
+```
+SUPER_ADMIN  (platform authority)                 → 200, 3 institutions
+OPERATIONS   (holds institution.view, no assign)  → 200, 0 institutions
+```
+
+**Support queue controls (S01).** My first draft of the disclosure note was wrong — I had reasoned
+from the endpoint surface and claimed no server-side search existed, when the screen has always sent
+its `search` parameter to the server. The note now names the split correctly: search is server-side,
+customer/Agent context narrowing is local.
+
+**Correction: I renamed the wrong screen.** I initially treated the paginated list as F01 and renamed
+its title and nav entry to "Transaction investigation". F01 is the two-column exact-lookup trace
+surface, not the list. A regression test caught it and the rename was reverted. The near-miss is
+worth recording: copying F01's "no global listing promised" onto a screen backed by a real paginated
+endpoint would have understated a working capability and warned an operator away from a page that
+does what they need.
 
 ## Still open
 
