@@ -447,6 +447,31 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     expect(aside.textContent).toMatch(/unavailable, not ₦0\.00/);
   });
 
+  test('C22 a DRAFT customer shows the saved-draft notice and Not activated / Not assessed facts', async () => {
+    const draft: DirectoryCustomer = {
+      ...customer,
+      id: 'cust-draft-test',
+      status: 'DRAFT',
+      kycLevel: 'NONE',
+      kycStatus: 'PENDING',
+    };
+    (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+      if (path.endsWith('/phone-verification')) return Promise.resolve({ phones: [], activationGate: { verifiedPrimaryPhone: false } });
+      if (path.endsWith('/onboarding-readiness')) return Promise.resolve({ status: 'NOT_READY', missing: [] });
+      if (path.endsWith('/eligibility')) return Promise.reject(Object.assign(new Error('nf'), { status: 404 }));
+      return Promise.resolve({ items: [], data: [] });
+    });
+    const view = render(
+      <Customer360Workspace customer={draft} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    await view.findByRole('heading', { level: 1 });
+    const note = view.getByRole('note', { name: 'Saved registration draft' });
+    expect(note.textContent).toMatch(/does not imply activation, wallet creation or financial eligibility/);
+    const strip = view.getByLabelText('Customer at a glance');
+    expect(strip.textContent).toMatch(/ACCOUNT\s*Draft\s*Not activated/);
+    expect(strip.textContent).toMatch(/KYC ASSESSMENT\s*Not assessed/);
+  });
+
   test('C18/C19 a recorded lifecycle change is shown with its effect and can be refreshed', async () => {
     (ApiClient.patch as jest.Mock).mockResolvedValue({ ...customer, status: 'SUSPENDED' });
     (ApiClient.get as jest.Mock).mockImplementation((path: string) => {

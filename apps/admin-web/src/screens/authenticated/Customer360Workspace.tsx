@@ -1200,16 +1200,29 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           aria-labelledby="customer-overview-tab"
           className="cm-workspace-content"
         >
+          {customer.status === 'DRAFT' && (
+            <p className="cm-policy-note" role="note" aria-label="Saved registration draft">
+              <strong>Saved draft.</strong> This customer record exists as a DRAFT. Continuing the
+              saved registration does not imply activation, wallet creation or financial eligibility
+              — the real assessment and eligibility steps still have to be completed.
+            </p>
+          )}
           {/* C02 — identity, account state, eligibility and servicing stay distinct. */}
           <div className="cm-summary-strip" aria-label="Customer at a glance">
             <div className="cm-summary-card">
               <p className="cm-eyebrow">ACCOUNT</p>
               <p className="cm-summary-value">{CUSTOMER_STATUSES[customer.status] ?? customer.status}</p>
-              <p className="cm-secondary-line">Lifecycle only</p>
+              <p className="cm-secondary-line">
+                {customer.status === 'DRAFT' ? 'Not activated' : 'Lifecycle only'}
+              </p>
             </div>
             <div className="cm-summary-card">
               <p className="cm-eyebrow">KYC ASSESSMENT</p>
-              <p className="cm-summary-value">{customer.kycStatus ?? 'Unavailable'}</p>
+              <p className="cm-summary-value">
+                {customer.status === 'DRAFT' && (customer.kycStatus === 'PENDING' || !customer.kycStatus)
+                  ? 'Not assessed'
+                  : (customer.kycStatus ?? 'Unavailable')}
+              </p>
               <p className="cm-secondary-line">Not institution eligibility</p>
             </div>
             <div className="cm-summary-card">
