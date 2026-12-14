@@ -414,5 +414,29 @@
     "evidence_type": "jest",
     "remaining_dependency": "none",
     "notes": "Registration wizard summary now shows the frame's saved-draft status rows (Profile / Phone ownership / Address as data only / KYC not approved) and the 'What happens next' note (registration completion is not financial activation; record stays Draft). Verified in jest (customer-registration-wizard.test.tsx 21/21). The summary is the final step of the existing wizard, not a separate route as the frame depicts. Commit 096fc94."
+  },
+  "C24": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "jest",
+    "remaining_dependency": "none",
+    "notes": "Contact editor now carries the frame's 'Ownership is separate' note: a phone is unverified until the configured challenge and binding write succeed; saving a contact record does not verify it. Jest (customer-personal-information.test.tsx 28/28). The frame is a separate route; this is the contact editor inside the Personal information tab. Commit 1d87a09."
+  },
+  "C25": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "jest",
+    "remaining_dependency": "none",
+    "notes": "Address editor now carries the frame's 'Save data only' note: residential/mailing data does not itself establish Proof of Address; no documentary review or physical visit is approved by saving. Jest 28/28. Commit 1d87a09."
+  },
+  "C27": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "jest",
+    "remaining_dependency": "none",
+    "notes": "Phone OTP form now carries the frame's 'No fabricated proof' note: an expired/incorrect challenge retains the contact as unverified, resend follows server policy, code never logged/exported/prefilled. Verified in jest; the OTP write is not driven against a persistent backend. Commit aaa3cd2."
   }
 }

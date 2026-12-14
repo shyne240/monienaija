@@ -133,10 +133,10 @@ F19,Failed transfer investigation,Finance,Authorised operations viewer,not-asses
 S05,Review Agent complaint,Support,Customer Service,not-assessed,not-assessed,not-driven,none,none-recorded,
 S06,Review Agent reply,Support,Customer Service,not-assessed,not-assessed,not-driven,none,none-recorded,
 S07,Agent reply recorded,Support,Customer Service,not-assessed,not-assessed,not-driven,none,none-recorded,
-C24,Add or edit customer contact,Customers,Customer Service,not-assessed,not-assessed,not-driven,none,none-recorded,
-C25,Add or edit customer address,Customers,Customer Service,not-assessed,not-assessed,not-driven,none,none-recorded,
+C24,Add or edit customer contact,Customers,Customer Service,partial,wired-write,not-driven,jest,none,Contact editor now carries the frame's 'Ownership is separate' note: a phone is unverified until the configured challenge and binding write succeed; saving a contact record does not verify it. Jest (customer-personal-information.test.tsx 28/28). The frame is a separate route; this is the contact editor inside the Personal information tab. Commit 1d87a09.
+C25,Add or edit customer address,Customers,Customer Service,partial,wired-write,not-driven,jest,none,Address editor now carries the frame's 'Save data only' note: residential/mailing data does not itself establish Proof of Address; no documentary review or physical visit is approved by saving. Jest 28/28. Commit 1d87a09.
 C26,Add or correct identity metadata,Customers,Customer Service,not-assessed,not-assessed,not-driven,none,none-recorded,
-C27,Verify customer phone ownership,Customers,Customer Service,not-assessed,not-assessed,not-driven,none,none-recorded,
+C27,Verify customer phone ownership,Customers,Customer Service,partial,wired-write,not-driven,jest,none,"Phone OTP form now carries the frame's 'No fabricated proof' note: an expired/incorrect challenge retains the contact as unverified, resend follows server policy, code never logged/exported/prefilled. Verified in jest; the OTP write is not driven against a persistent backend. Commit aaa3cd2."
 C28,Customer information saved,Customers,Customer Service,not-assessed,not-assessed,not-driven,none,none-recorded,
 C29,Edit customer personal information,Customers,Customer Service,not-assessed,not-assessed,not-driven,none,none-recorded,
 G22,Review Agent lifecycle change,Agents,Authorised Agent lifecycle operator,not-assessed,not-assessed,not-driven,none,none-recorded,
