@@ -1,5 +1,13 @@
 # Handover concurrency — real server, and what the lock actually buys
 
+> **WITHDRAWN IN PART — see `.handoff/arena22/CONCURRENCY-FINDING.md`.**
+> §4 below claimed "both the lock and the retry are needed; neither alone is sufficient". The no-lock
+> + retry cell in that very table **passed 12/12**, so the claim contradicted its own data and is
+> withdrawn. The correct reading: **the retry alone is sufficient** at the concurrency tested, and
+> single-use comes from the atomic revoke-and-null, not from the lock. Also note that all four cells
+> in §4 were run on the pre-correction harness described in §5, so they measured registration
+> contention rather than the handover branch. §3 and §5 remain valid.
+
 **Status: containment verified against the real server. `FOR UPDATE` shown NOT load-bearing for
 winner-uniqueness; it is load-bearing for a different property (see §4).**
 
@@ -61,8 +69,12 @@ burn the single retry, and **surface a 500**:
 | **no** | yes | 12/12 pass (retry absorbs it) |
 | **no** | **no** | **FAIL** — `500` on `23505` |
 
-So the lock's real job is keeping routine contention on the *expected 409* path instead of the
-exception path. Both the lock and the retry are needed for that; neither alone is sufficient.
+**CORRECTION (previously stated the opposite here).** The retry, not the lock, keeps contention on
+the *expected 409* path: with the retry present the result is a clean 409 whether or not the lock
+exists (cells 1 and 2), and with the retry absent it is a 500 either way (cells 3 and 4). The retry
+alone is sufficient at this concurrency. The lock's necessity at higher concurrency is **not
+established** by these runs. I previously wrote that "both are needed; neither alone is sufficient",
+which the no-lock+retry pass directly contradicts.
 
 **Latent defect (low severity, not currently reachable in the shipped build):** the single retry
 is a hard ceiling. Any workload producing two consecutive `23505` on the same request escalates a
@@ -71,6 +83,10 @@ a robustness observation, not a reproduced failure. Recorded in the defect bucke
 acceptance bucket.
 
 ## 5. Methodological correction (recorded because it invalidated earlier evidence)
+
+**Scope note:** the §4 matrix was produced with the *pre-correction* harness described here. It
+therefore indicates how first registration behaves under conflict, and should not be cited as
+evidence about the signed-in handover branch. The corrected harness was run for cell 1 only.
 
 An earlier version of this harness minted a **fresh `installation_id` every round** and had the
 *owner* re-present its own secret as the third racer. Both choices were wrong:
