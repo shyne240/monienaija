@@ -86,7 +86,7 @@ numeric file prefix, not by count.
 | Version | `version 1.0.0`, `android.versionCode 1`, `ios.buildNumber "1"`; `appVersionSource: local` | Read `app.json`, `eas.json`; generated Gradle |
 | Framework | Expo SDK `52.0.0` (`expo` installed `52.0.49`), React Native `0.76.2`, React `18.3.1` | `expo config`; `node_modules` |
 | Workflow | Managed — no `android/`/`ios/` committed | `ls`; generated in a throwaway copy |
-| Declared permissions | **only** `android.permission.POST_NOTIFICATIONS` | `app.json` |
+| Declared permissions | **`app.json` declares only** `android.permission.POST_NOTIFICATIONS`; the generated manifest also carries Expo's base-template defaults (`INTERNET`, `SYSTEM_ALERT_WINDOW`, `VIBRATE`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`). No permission was added by this app. | `app.json`; generated `AndroidManifest.xml` from a candidate prebuild |
 | Splash/startup | native splash bg `#FFFFFF` equals in-app startup bg `#FFFFFF`; brand loader GIF with static fallback | `app.json`, `SplashScreen.tsx`, `brand.ts` |
 | Environment selection | `EXPO_PUBLIC_API_URL` only; production with no value → `''` (fails closed); non-production → `http://10.0.2.2:3000` | `src/config/index.ts` + 6 pinned tests |
 | Firebase in build | 0 `google-services.json`; no `googleServicesFile`; no google-services Gradle plugin | grep; generated Gradle; controlled prebuild |
