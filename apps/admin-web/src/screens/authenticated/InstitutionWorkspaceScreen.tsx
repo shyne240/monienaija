@@ -80,17 +80,24 @@ interface InstitutionWorkspaceScreenProps {
    * approval from the server; the id itself authorises nothing.
    */
   enrolmentApprovalId?: string;
+  /**
+   * C08 — the Customer 360 "Manage enrolment" action opens the workspace directly on the
+   * Customer enrolments tab. The tab is a view preference; the console still re-reads every
+   * record from the server and every write still requires its own grant.
+   */
+  initialTab?: TabKey;
   onBackToDirectory: () => void;
 }
 
 export const InstitutionWorkspaceScreen: React.FC<InstitutionWorkspaceScreenProps> = ({
   institutionId,
   enrolmentApprovalId,
+  initialTab,
   onBackToDirectory,
 }) => {
   const { principal } = useAuthStore();
   const scopes = principal?.scopes ?? [];
-  const [tab, setTab] = useState<TabKey>('overview');
+  const [tab, setTab] = useState<TabKey>(initialTab ?? 'overview');
 
   // A hand-off opens the enrolments tab directly: the operator asked to apply an approved
   // enrolment change, so they must land on the surface that shows it.

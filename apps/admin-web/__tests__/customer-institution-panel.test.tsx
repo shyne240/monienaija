@@ -5,10 +5,11 @@ import { InstitutionAdminApi } from '../src/services/institution-admin-api';
 import { CustomerInstitutionPanel } from '../src/screens/authenticated/CustomerInstitutionPanel';
 
 jest.mock('../src/services/institution-admin-api', () => ({
-  InstitutionAdminApi: { customerEnrolments: jest.fn() },
+  InstitutionAdminApi: { customerEnrolments: jest.fn(), listInstitutions: jest.fn() },
 }));
 
 const mockCustomerEnrolments = InstitutionAdminApi.customerEnrolments as jest.Mock;
+const mockListInstitutions = InstitutionAdminApi.listInstitutions as jest.Mock;
 
 const customerId = '22222222-2222-4222-8222-222222222203';
 
@@ -41,7 +42,7 @@ describe('C08 Customer institution relationships', () => {
     // The frame's load-bearing rule: an active enrolment is NOT eligibility.
     expect(screen.getByText('Pending Kyc')).toBeTruthy();
     expect(screen.getByText('irewole-mfb')).toBeTruthy();
-    expect(screen.getByText('Awaiting physical address verification')).toBeTruthy();
+    expect(screen.getByText(/Reason: Awaiting physical address verification/)).toBeTruthy();
     expect(mockCustomerEnrolments).toHaveBeenCalledWith(customerId);
   });
 
@@ -71,5 +72,74 @@ describe('C08 Customer institution relationships', () => {
     await waitFor(() => expect(mockCustomerEnrolments).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole('button', { name: /Refresh/i }));
     await waitFor(() => expect(mockCustomerEnrolments).toHaveBeenCalledTimes(2));
+  });
+
+  test('C08 shows the institution name, chips, and hands Manage enrolment to the institution workspace', async () => {
+    const onManageEnrolment = jest.fn();
+    mockCustomerEnrolments.mockResolvedValueOnce([
+      {
+        id: 'enr-1',
+        reference: 'ENR-001',
+        customerId,
+        institutionId: 'irewole-mfb',
+        status: 'PENDING',
+        statusReason: 'Awaiting physical address verification',
+        financialEligibility: 'PENDING_KYC',
+        kycReuseAuthorized: false,
+        consentReference: null,
+        policyReference: null,
+        approvalId: 'apr-1',
+        effectiveFrom: '2026-12-13T10:00:00.000Z',
+        effectiveTo: null,
+        version: 1,
+      },
+    ]);
+    mockListInstitutions.mockResolvedValueOnce([
+      {
+        id: 'irewole-mfb',
+        reference: 'INST-1',
+        code: 'IREWOLE',
+        legalName: 'Irewole Microfinance Bank Ltd',
+        displayName: 'Irewole Microfinance Bank',
+        institutionType: 'MICROFINANCE_BANK',
+        status: 'ACTIVE',
+      },
+    ]);
+    render(<CustomerInstitutionPanel customerId={customerId} onManageEnrolment={onManageEnrolment} />);
+    expect(await screen.findByRole('heading', { name: 'Institution enrolments' })).toBeTruthy();
+    expect(await screen.findByText('Irewole Microfinance Bank')).toBeTruthy();
+    expect(screen.getByText('Pending')).toBeTruthy();
+    expect(screen.getByText('Pending Kyc')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Manage enrolment' }));
+    expect(onManageEnrolment).toHaveBeenCalledWith('irewole-mfb');
+  });
+
+  test('C08 falls back to the institution id when the institution list is unavailable', async () => {
+    mockCustomerEnrolments.mockResolvedValueOnce([
+      {
+        id: 'enr-1',
+        reference: 'ENR-001',
+        customerId,
+        institutionId: 'irewole-mfb',
+        status: 'ACTIVE',
+        statusReason: null,
+        financialEligibility: 'ELIGIBLE',
+        kycReuseAuthorized: false,
+        consentReference: null,
+        policyReference: null,
+        approvalId: 'apr-1',
+        effectiveFrom: '2026-12-13T10:00:00.000Z',
+        effectiveTo: null,
+        version: 1,
+      },
+    ]);
+    mockListInstitutions.mockRejectedValueOnce(Object.assign(new Error('Forbidden'), { status: 403 }));
+    render(<CustomerInstitutionPanel customerId={customerId} />);
+    expect(await screen.findByText('Institution name not loaded')).toBeTruthy();
+    expect(screen.getByText('irewole-mfb')).toBeTruthy();
+    expect(screen.getByText('Active')).toBeTruthy();
+    expect(screen.getByText('Eligible')).toBeTruthy();
+    // No navigation handler → no dead Manage enrolment button.
+    expect(screen.queryByRole('button', { name: 'Manage enrolment' })).toBeNull();
   });
 });

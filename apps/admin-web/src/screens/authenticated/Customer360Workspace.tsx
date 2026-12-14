@@ -47,6 +47,8 @@ interface Customer360WorkspaceProps {
   onBack: () => void;
   onCustomerUpdated: (customer: DirectoryCustomer) => void;
   onNavigate?: (view: string, customerId: string) => void;
+  /** C08 — opens the institution workspace (Customer enrolments tab) for an enrolment's institution. */
+  onOpenInstitutionWorkspace?: (institutionId: string) => void;
   onCustomerGuardChange?: (guarded: boolean, busy: boolean) => void;
 }
 
@@ -369,6 +371,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
   onBack,
   onCustomerUpdated,
   onNavigate,
+  onOpenInstitutionWorkspace,
   onCustomerGuardChange,
 }) => {
   const { principal } = useAuthStore();
@@ -2082,7 +2085,10 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           aria-labelledby="customer-institutions-tab"
           className="cm-workspace-content"
         >
-          <CustomerInstitutionPanel customerId={customer.id} />
+          <CustomerInstitutionPanel
+            customerId={customer.id}
+            onManageEnrolment={onOpenInstitutionWorkspace}
+          />
         </section>
       ) : (
         <section

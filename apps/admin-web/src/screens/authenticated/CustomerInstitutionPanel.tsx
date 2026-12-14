@@ -20,6 +20,12 @@ import { InstitutionAdminApi, type CustomerEnrolment } from '../../services/inst
  */
 interface CustomerInstitutionPanelProps {
   customerId: string;
+  /**
+   * C08 — the frame's "Manage enrolment" action hands off to the institution workspace's
+   * Customer enrolments tab. Optional: without a navigation handler the action is omitted rather
+   * than rendered as a dead button.
+   */
+  onManageEnrolment?: (institutionId: string) => void;
 }
 
 function loadErrorText(error: unknown): string {
@@ -36,9 +42,25 @@ function label(value: string): string {
   return value.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-export const CustomerInstitutionPanel: React.FC<CustomerInstitutionPanelProps> = ({ customerId }) => {
+function relationshipChipClass(status: string): string {
+  if (status === 'ACTIVE') return 'cm-status cm-status-active';
+  if (status === 'SUSPENDED' || status === 'CLOSED') return 'cm-status cm-status-suspended';
+  return 'cm-status cm-status-draft';
+}
+
+function eligibilityChipClass(eligibility: string): string {
+  if (eligibility === 'ELIGIBLE') return 'cm-status cm-status-active';
+  if (eligibility === 'RESTRICTED') return 'cm-status cm-status-suspended';
+  return 'cm-status cm-status-draft';
+}
+
+export const CustomerInstitutionPanel: React.FC<CustomerInstitutionPanelProps> = ({
+  customerId,
+  onManageEnrolment,
+}) => {
   const generation = useRef(0);
   const [enrolments, setEnrolments] = useState<CustomerEnrolment[] | null>(null);
+  const [institutionNames, setInstitutionNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -50,6 +72,23 @@ export const CustomerInstitutionPanel: React.FC<CustomerInstitutionPanelProps> =
       const rows = await InstitutionAdminApi.customerEnrolments(customerId);
       if (current !== generation.current) return;
       setEnrolments(rows);
+      // Institution display names are a separate, optional read: the enrolment contract carries
+      // only the institution id. A refusal (e.g. a viewer without institution.view) falls back to
+      // the id rather than hiding the relationship.
+      if (rows.length > 0 && typeof InstitutionAdminApi.listInstitutions === 'function') {
+        try {
+          const institutions = await InstitutionAdminApi.listInstitutions();
+          if (current !== generation.current) return;
+          const names: Record<string, string> = {};
+          for (const institution of institutions) {
+            names[institution.id] =
+              institution.displayName?.trim() || institution.legalName?.trim() || institution.code;
+          }
+          setInstitutionNames(names);
+        } catch {
+          if (current === generation.current) setInstitutionNames({});
+        }
+      }
     } catch (loadError) {
       if (current === generation.current) setError(loadErrorText(loadError));
     } finally {
@@ -73,7 +112,7 @@ export const CustomerInstitutionPanel: React.FC<CustomerInstitutionPanelProps> =
       <div className="cm-card-heading">
         <div>
           <p className="cm-eyebrow">INSTITUTIONS</p>
-          <h2>Institution relationships</h2>
+          <h2>Institution enrolments</h2>
         </div>
         <button
           type="button"
@@ -106,26 +145,54 @@ export const CustomerInstitutionPanel: React.FC<CustomerInstitutionPanelProps> =
               <th scope="col">Institution</th>
               <th scope="col">Relationship</th>
               <th scope="col">Financial eligibility</th>
-              <th scope="col">Reason</th>
-              <th scope="col">Effective from</th>
+              {onManageEnrolment && (
+                <th scope="col">
+                  <span className="cm-visually-hidden">Action</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
             {enrolments.map((item) => (
               <tr key={item.id}>
                 <td>
+                  <strong className="cm-institution-panel__name">
+                    {institutionNames[item.institutionId] ?? 'Institution name not loaded'}
+                  </strong>
                   <code>{item.institutionId}</code>
+                  {item.statusReason && (
+                    <span className="cm-secondary-line">Reason: {item.statusReason}</span>
+                  )}
+                  <span className="cm-secondary-line">
+                    Effective from{' '}
+                    {item.effectiveFrom ? new Date(item.effectiveFrom).toLocaleString() : 'not recorded'}
+                  </span>
                 </td>
-                <td>{label(item.status)}</td>
-                <td>{label(item.financialEligibility)}</td>
-                <td>{item.statusReason || '—'}</td>
-                <td>{item.effectiveFrom ? new Date(item.effectiveFrom).toLocaleString() : '—'}</td>
+                <td>
+                  <span className={relationshipChipClass(item.status)}>{label(item.status)}</span>
+                </td>
+                <td>
+                  <span className={eligibilityChipClass(item.financialEligibility)}>
+                    {label(item.financialEligibility)}
+                  </span>
+                </td>
+                {onManageEnrolment && (
+                  <td className="cm-institution-panel__action">
+                    <button
+                      type="button"
+                      className="cm-button cm-button-secondary"
+                      onClick={() => onManageEnrolment(item.institutionId)}
+                    >
+                      Manage enrolment
+                    </button>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      <p className="cm-policy-note">
+      <p className="cm-policy-note" role="note">
         <strong>One customer identity.</strong> Institution relationships attach to the existing
         customer. Never register a duplicate to add a relationship.
       </p>

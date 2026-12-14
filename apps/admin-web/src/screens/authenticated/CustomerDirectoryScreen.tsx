@@ -37,6 +37,7 @@ interface CustomerDirectoryResponse {
 
 interface CustomerDirectoryScreenProps {
   onNavigate?: (view: string, customerId: string) => void;
+  onOpenInstitutionWorkspace?: (institutionId: string) => void;
   selectedCustomerId?: string;
   onCustomerGuardChange?: (guarded: boolean, busy: boolean) => void;
 }
@@ -158,6 +159,7 @@ export const CustomerDirectoryScreen: React.FC<CustomerDirectoryScreenProps> = (
 
 const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
   onNavigate,
+  onOpenInstitutionWorkspace,
   selectedCustomerId,
   onCustomerGuardChange,
 }) => {
@@ -352,6 +354,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
         }}
         onCustomerUpdated={handleCustomerUpdated}
         onNavigate={onNavigate}
+        onOpenInstitutionWorkspace={onOpenInstitutionWorkspace}
         onCustomerGuardChange={onCustomerGuardChange}
       />
     );

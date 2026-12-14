@@ -66,6 +66,8 @@ interface NavContext {
   /** Reconciliation deep links: open the evidence or settlement-reports tab. */
   reconciliationTab?: 'runs' | 'trial-balance' | 'finance' | 'evidence' | 'settlement-reports';
   institutionId?: string;
+  /** C08 — opens the institution workspace directly on the Customer enrolments tab. */
+  institutionTab?: 'enrolments';
   /**
    * ARENA 18 follow-up — the internal approval id of an approved customer-institution enrolment
    * change, carried from the approvals inbox into the institution workspace.
@@ -731,6 +733,12 @@ export const Layout: React.FC = () => {
         return (
           <CustomerDirectoryScreen
             onNavigate={(view, customerId) => navigateWithCustomer(view as View, customerId)}
+            onOpenInstitutionWorkspace={
+              isVisible('institutions')
+                ? (institutionId: string) =>
+                    handleNav('institutionWorkspace', { institutionId, institutionTab: 'enrolments' })
+                : undefined
+            }
             selectedCustomerId={navContext.customerId}
             onCustomerGuardChange={reportCustomerGuard}
           />
@@ -1096,6 +1104,7 @@ export const Layout: React.FC = () => {
           <InstitutionWorkspaceScreen
             institutionId={navContext.institutionId}
             enrolmentApprovalId={navContext.enrolmentApprovalId}
+            initialTab={navContext.institutionTab}
             onBackToDirectory={() => handleNav('institutions')}
           />
         );
