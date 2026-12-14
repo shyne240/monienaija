@@ -1794,3 +1794,11 @@
 @media (min-width: 1200px) { .cm-review-layout { grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); } }
 .cm-effect-aside { padding: 16px; }
 .cm-effect-aside h3 { margin: 3px 0 8px; font-size: 16px; color: #103a2b; }
+/* M01 — 390px adaptation: the at-a-glance strip is three across on desktop but each summary
+   word (e.g. "Review registration requirements") overflows a 108px column. Below the tablet
+   breakpoint the strip stacks to one column, matching the approved 390px frame. */
+@media (max-width: 720px) {
+  .cm-summary-strip { grid-template-columns: 1fr; gap: 10px; }
+  .cm-summary-value { font-size: 1.15rem; overflow-wrap: anywhere; }
+  .cm-summary-card { padding: 13px 15px; min-width: 0; }
+}
