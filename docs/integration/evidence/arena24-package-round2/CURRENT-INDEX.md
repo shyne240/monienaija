@@ -182,3 +182,32 @@ Finance: F11 is live via the governed chain (`82ac73e`). The identity-level make
 Pricing (21) and Administration (25 N-rows, including notification management N01–N25) are **not yet implemented beyond N01 (conforms) and P04/P05 (conforms)**. Notification management stays an explicit tracked requirement. Unsupported staff push, groups/bulk, and provider activation stay unavailable.
 
 Across all 168 frames (tracker `FRAME-CONFORMANCE.csv`, `--check` passes): layout 48 conforms / 31 partial / 89 not-assessed; api_wiring 50 read / 29 write / 89 not-assessed; browser 76 driven / 92 not-driven; evidence 77 real-backend / 2 jest / 89 none. The 89 `not-assessed` frames have no overlay entry and are not claimed as conforming.
+
+## Publication for documentation tip b18d734 (folder `1NbhQQH2PMFkeke-QxZRfhUnk47yhjhaH`; each file: anyone with link, reader, not discoverable)
+
+This section lists only the round-10 uploads. Earlier b7af0f8 uploads remain in the section above, unchanged.
+
+| Label | File ID | Complete URL |
+|---|---|---|
+| CURRENT INDEX b18d734 | `1q4zV7905pzkP7SUpHST0Yty3ru8ae6gpkwn2ROvSLvM` | https://docs.google.com/document/d/1q4zV7905pzkP7SUpHST0Yty3ru8ae6gpkwn2ROvSLvM/edit?usp=drivesdk |
+| P06/P07 apply walkthrough a02c42f | `1RTm7ZwnaOO882b_ltHBQgXANf5HHmAzrgiMZv0LGI_s` | https://docs.google.com/document/d/1RTm7ZwnaOO882b_ltHBQgXANf5HHmAzrgiMZv0LGI_s/edit?usp=drivesdk |
+| Activation route reconciliation 24f14cc | `1wDpq5mupfQd6lyp56t7uPBYZz2w_tQjKJPYfv5tVgxM` | https://docs.google.com/document/d/1wDpq5mupfQd6lyp56t7uPBYZz2w_tQjKJPYfv5tVgxM/edit?usp=drivesdk |
+| P06 capture applied result | `1AAWHgJtt1myhBSY_UonhrAPcZ29MDyej` | https://drive.google.com/file/d/1AAWHgJtt1myhBSY_UonhrAPcZ29MDyej/view?usp=drivesdk |
+| P06 capture maker form | `1nNwO6m8Gh0CNgjE8vGUUkXZodSVslygv` | https://drive.google.com/file/d/1nNwO6m8Gh0CNgjE8vGUUkXZodSVslygv/view?usp=drivesdk |
+
+Links, each label on its own line and the full URL in a code block:
+
+CURRENT INDEX b18d734
+```
+https://docs.google.com/document/d/1q4zV7905pzkP7SUpHST0Yty3ru8ae6gpkwn2ROvSLvM/edit?usp=drivesdk
+```
+
+P06/P07 apply walkthrough a02c42f
+```
+https://docs.google.com/document/d/1RTm7ZwnaOO882b_ltHBQgXANf5HHmAzrgiMZv0LGI_s/edit?usp=drivesdk
+```
+
+Activation route reconciliation 24f14cc
+```
+https://docs.google.com/document/d/1wDpq5mupfQd6lyp56t7uPBYZz2w_tQjKJPYfv5tVgxM/edit?usp=drivesdk
+```
