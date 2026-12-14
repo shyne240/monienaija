@@ -79,12 +79,16 @@ real-backend drives this round are C18/C19 (OPERATIONS) and C28/C20 (SUPER_ADMIN
 
 ## Publication (Drive folder `1NbhQQH2PMFkeke-QxZRfhUnk47yhjhaH`, all public reader)
 
-- **Current CSV:** `ARENA24-FRAME-CONFORMANCE-7234d8f.csv`
-  `1keHG2u03SKW6TdDV3qeozc5KdtFW40ZB` — https://drive.google.com/file/d/1keHG2u03SKW6TdDV3qeozc5KdtFW40ZB/view
-  (NOTE: this is the 7234d8f CSV; the `2a48aad` CSV with F10 is committed locally but not
-  yet re-uploaded — re-upload it next turn and supersede `1keHG2…`.)
-- **Current checkpoint:** `ARENA24-CHECKPOINT-3d36260.md`
-  `1_xYwQDovy349K58nYtNqTncS3XZwRu13` — https://drive.google.com/file/d/1_xYwQDovy349K58nYtNqTncS3XZwRu13/view
+- **Current CSV (2a48aad, includes F10):** `ARENA24-FRAME-CONFORMANCE-2a48aad.csv`
+  `1fQa0do55FD92iKwtAPFN5sdcAUDZACrO` — https://drive.google.com/file/d/1fQa0do55FD92iKwtAPFN5sdcAUDZACrO/view
+- **Current checkpoint (0b7baaf):** `ARENA24-CHECKPOINT-0b7baaf.md`
+  `1hAMHzg84rgi-eMdlulW-KnoUvx3J6AJQ` — https://drive.google.com/file/d/1hAMHzg84rgi-eMdlulW-KnoUvx3J6AJQ/view
+- Superseded this turn (renamed + description pointing to the current files):
+  `SUPERSEDED-STALE(7234d8f)-ARENA24-FRAME-CONFORMANCE.csv` `1keHG2u03SKW6TdDV3qeozc5KdtFW40ZB`;
+  `SUPERSEDED-STALE(3d36260)-ARENA24-CHECKPOINT.md` `1_xYwQDovy349K58nYtNqTncS3XZwRu13`;
+  `SUPERSEDED-STALE(362f578)-…csv` `13_jekrFj3dyrI_AapsbJ7sUtrdXzFvjh`;
+  `SUPERSEDED-STALE(00999f2)-…md` `1isXaxlt6XtXL-j4x-kVzvuDBkBpS9tHe`;
+  old Sheets still `SUPERSEDED-STALE`.
 - **C28 screenshot:** `r4-c28-saved.png` `1aXAqVM3ZVuBcfxCboVWnM9u-HG37fUMK` —
   https://drive.google.com/file/d/1aXAqVM3ZVuBcfxCboVWnM9u-HG37fUMK/view
 - Superseded this turn (renamed + description): CSV `13_jekrFj3dyrI_AapsbJ7sUtrdXzFvjh` →
