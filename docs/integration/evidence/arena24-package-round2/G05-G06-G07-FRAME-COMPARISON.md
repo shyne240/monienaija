@@ -33,7 +33,7 @@ Matches (after b7af0f8):
 - Primary button "Activate approved Agent".
 
 Deviations:
-- The frame shows the activation as a separate step/screen. The implementation keeps it inside the application review detail (same route, same selection), so the operator does not lose context. Accepted deviation; not a missing field.
+- The frame shows the activation as a separate step/screen. The implementation keeps it inside the application review detail (same route, same selection), so the operator does not lose context. Implemented deviation, pending owner review; not a missing field.
 - Before b7af0f8 the activation was a stacked list under the review card with the "Approval is not activation" callout, and buttons were stacked. That was a material deviation and is fixed.
 - The implementation adds the "Configuration this Agent will inherit" panel (AgentOnboardingPreActivationPanel). It is a required gate for class configuration, not in the frame.
 - Wallet / receiving number: the activation response does not supply one in this flow, so the row shows the frame's conditional copy.
