@@ -2,7 +2,9 @@
 
 Scope: the Agent Mobile test-APK candidate `9e3b6b88` (branch `handoff/agent3-test-apk`). It embeds
 one `EXPO_PUBLIC_API_URL`; the backend it talks to is a deployment choice. **Neither existing backend
-revision is the complete acceptance candidate.** Nothing is merged here; this is a plan.
+revision is the complete acceptance candidate.** Sections 1–5 are the analysis and plan; **§6 records
+a local-only reconciliation candidate executed this round** (a merge commit, not pushed, not merged
+into any shared branch).
 
 ## 1. The two revisions in play
 
