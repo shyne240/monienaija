@@ -71,10 +71,8 @@ real-backend drives this round are C18/C19 (OPERATIONS) and C28/C20 (SUPER_ADMIN
 
 ## Immediate next steps (for continuation)
 
-1. **Upload the current CSV and checkpoint.** Drive currently holds `ARENA24-FRAME-CONFORMANCE-2a48aad.csv`
-   (`1fQa0do…`) and `ARENA24-CHECKPOINT-0b7baaf.md` (`1hAMHz…`, outdated). The local
-   `docs/integration/arena24/FRAME-CONFORMANCE.csv` at `3ae2fc6` (F14 included) and this
-   checkpoint need uploading + make_public + supersede the previous pair next turn.
+1. **Publication is current** — Drive now holds CSV `1vn1aW…` and checkpoint `1n5rIZ…` (both
+   public). Next: continue implementing unassessed frames (see step 2).
 2. Continue the **168-frame package** module by module. Customers is fully assessed (29/29
    `C*`), Finance has F10. Next Finance frames: F03–F06 (deposit/withdrawal/cash-to-cash
    trace + receipt), F11 (reversal recorded), F14 (Platform funds), F17 (posted transfer
@@ -99,18 +97,14 @@ real-backend drives this round are C18/C19 (OPERATIONS) and C28/C20 (SUPER_ADMIN
 
 ## Publication (Drive folder `1NbhQQH2PMFkeke-QxZRfhUnk47yhjhaH`, all public reader)
 
-- **Current CSV at 2a48aad (superseded by the F14 CSV — re-upload next):**
-  `ARENA24-FRAME-CONFORMANCE-2a48aad.csv` `1fQa0do55FD92iKwtAPFN5sdcAUDZACrO`;
-  the `3ae2fc6` CSV (with F14) is committed locally and staged in `google_drive/publish/`
-  for upload. Supersede `1fQa0do…` when the new one is uploaded.
-- **Current checkpoint (0b7baaf):** `ARENA24-CHECKPOINT-0b7baaf.md`
-  `1hAMHzg84rgi-eMdlulW-KnoUvx3J6AJQ` — https://drive.google.com/file/d/1hAMHzg84rgi-eMdlulW-KnoUvx3J6AJQ/view
-- Superseded this turn (renamed + description pointing to the current files):
-  `SUPERSEDED-STALE(7234d8f)-ARENA24-FRAME-CONFORMANCE.csv` `1keHG2u03SKW6TdDV3qeozc5KdtFW40ZB`;
-  `SUPERSEDED-STALE(3d36260)-ARENA24-CHECKPOINT.md` `1_xYwQDovy349K58nYtNqTncS3XZwRu13`;
-  `SUPERSEDED-STALE(362f578)-…csv` `13_jekrFj3dyrI_AapsbJ7sUtrdXzFvjh`;
-  `SUPERSEDED-STALE(00999f2)-…md` `1isXaxlt6XtXL-j4x-kVzvuDBkBpS9tHe`;
-  old Sheets still `SUPERSEDED-STALE`.
+- **Current CSV (3ae2fc6, includes F10 + F14):** `ARENA24-FRAME-CONFORMANCE-3ae2fc6.csv`
+  `1vn1aWZgghKTR8Ld-gYY0Oe3HgDRHQH5J` — https://drive.google.com/file/d/1vn1aWZgghKTR8Ld-gYY0Oe3HgDRHQH5J/view
+- **Current checkpoint (e7a5953):** `ARENA24-CHECKPOINT-e7a5953.md`
+  `1n5rIZYy9lH6T1QGyge87jSh6ZpOikkEB` — https://drive.google.com/file/d/1n5rIZYy9lH6T1QGyge87jSh6ZpOikkEB/view
+- Superseded this turn (renamed + description pointing to current): `SUPERSEDED-STALE(2a48aad)-…csv`
+  `1fQa0do55FD92iKwtAPFN5sdcAUDZACrO`; `SUPERSEDED-STALE(0b7baaf)-…md` `1hAMHzg84rgi-eMdlulW-KnoUvx3J6AJQ`;
+  earlier `SUPERSEDED-STALE(7234d8f)` CSV `1keHG2…`, `(3d36260)` md `1_xYwQD…`, `(362f578)` CSV
+  `13_jekrF…`, `(00999f2)` md `1isXax…`; old Sheets still `SUPERSEDED-STALE`.
 - **C28 screenshot:** `r4-c28-saved.png` `1aXAqVM3ZVuBcfxCboVWnM9u-HG37fUMK` —
   https://drive.google.com/file/d/1aXAqVM3ZVuBcfxCboVWnM9u-HG37fUMK/view
 - Superseded this turn (renamed + description): CSV `13_jekrFj3dyrI_AapsbJ7sUtrdXzFvjh` →
