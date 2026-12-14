@@ -294,3 +294,13 @@ test('rapid alternating selections settle on the newest selection only', async (
   });
   expect(detailText()).not.toContain('A11-STMT-A-1129');
 });
+
+test('F14 states Configuration required and that missing bank data is not zero', async () => {
+    mockApi({ detail: () => Promise.resolve(SUMMARY_A) });
+    render(<PlatformFundsScreen />);
+    const note = await screen.findByRole('note', { name: 'Missing is not zero' });
+    expect(note.textContent).toMatch(/Configuration required/);
+    expect(note.textContent).toMatch(/Missing is not zero/);
+    expect(note.textContent).toMatch(/never rendered as a zero balance/);
+  });
+
