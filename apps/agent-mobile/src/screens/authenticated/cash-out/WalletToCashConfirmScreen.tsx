@@ -28,7 +28,7 @@ import {
 } from '../../../services/agent-api';
 import { isChallengeExpired } from '../../../services/mfa-challenge';
 import { formatNairaFromMinor } from '../../../utils/format';
-import { mustPreservePendingOperation } from '../../../utils/session-expiry';
+import { mustPreservePendingOperation, recordSessionExpiryRecovery } from '../../../utils/session-expiry';
 import { useAuthStore } from '../../../store/auth-store';
 import {
   clearPendingAgentOperation,
@@ -334,6 +334,7 @@ export const WalletToCashConfirmScreen: React.FC = () => {
         setChallenge(null);
         setMfaInvalidatedRevision((rev) => rev + 1);
       }
+      await recordSessionExpiryRecovery(err, agentId, 'CASH_OUT');
       if (mustPreservePendingOperation(err, isAmbiguousOperationOutcome)) {
         setPendingKey(effectiveKeyRef.current);
         setRecoveryPending(true);

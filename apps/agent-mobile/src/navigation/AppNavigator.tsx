@@ -1,5 +1,6 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import type { NavigationContainerRef } from '@react-navigation/native';
 
 import { theme } from '../theme';
 
@@ -11,6 +12,8 @@ import { SplashScreen } from '../screens/unauthenticated/SplashScreen';
 import { LoginScreen } from '../screens/unauthenticated/LoginScreen';
 import { RotateCredentialScreen } from '../screens/unauthenticated/RotateCredentialScreen';
 
+import { claimExpiryRecoveryFor } from '../services/expiry-recovery';
+import { SessionExpiredRecoveryScreen } from '../screens/authenticated/SessionExpiredRecoveryScreen';
 import { HomeScreen } from '../screens/authenticated/HomeScreen';
 import { QuotedSendMoneyScreen } from '../screens/authenticated/QuotedSendMoneyScreen';
 import { AccountScreen } from '../screens/authenticated/AccountScreen';
@@ -63,8 +66,73 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
  */
 const TAB_ROOT_OPTIONS = { headerLeft: () => null, headerBackVisible: false } as const;
 
+/**
+ * A088 — the container ref, set once by `App.tsx`.
+ *
+ * Held at module scope rather than passed through props because the recovery hook lives in the
+ * navigator and needs to act on the container that renders it. Only ever assigned by the app entry.
+ */
+let containerRef: NavigationContainerRef<RootStackParamList> | null = null;
+export function setNavigationRef(ref: NavigationContainerRef<RootStackParamList>) {
+  containerRef = ref;
+}
+
+/**
+ * A088 — post-sign-in recovery routing.
+ *
+ * Runs once, after authentication, and ONLY offers recovery when the persisted expiry record belongs
+ * to the Agent who just signed in. A different Agent on the same installation therefore gets
+ * `null` here and lands on Home as normal; they never learn that another Agent's operation exists.
+ *
+ * The destination is not persisted. Only the closed-set `operationType` is, and
+ * `resolveRecoveryDestination` turns it into a navigation target this app owns — so nothing read
+ * from storage can steer the session anywhere else.
+ *
+ * `navigationRef` is used rather than a redirect prop because the navigator swaps its screen tree
+ * when `isAuthenticated` flips; the recovery screen only exists after that swap has been committed.
+ */
+function usePostSignInRecovery() {
+  const { isAuthenticated, agentId } = useAuthStore();
+  const offeredFor = React.useRef<string | null>(null);
+
+  React.useEffect(() => {
+    if (!isAuthenticated || !agentId) return;
+    // Once per Agent per app run: re-offering on every re-render would nag, and re-offering after
+    // the Agent navigated away would be a redirect loop.
+    if (offeredFor.current === agentId) return;
+    offeredFor.current = agentId;
+
+    let live = true;
+    void (async () => {
+      const claim = await claimExpiryRecoveryFor(agentId);
+      if (!live || !claim) return;
+      // Give the authenticated stack a frame to mount before navigating into it.
+      // Retry briefly: the authenticated screen tree mounts a tick after the auth flag flips, and
+      // navigating before it exists would be silently dropped.
+      let attempts = 0;
+      const tryNavigate = () => {
+        if (!live) return;
+        attempts += 1;
+        if (containerRef?.isReady()) {
+          // Always the recovery screen, never a confirm screen directly. Reconciliation happens
+          // there, and that screen presents the result without offering a submit.
+          containerRef.navigate('SessionExpiredRecovery');
+          void claim.destination;
+          return;
+        }
+        if (attempts < 20) setTimeout(tryNavigate, 50);
+      };
+      setTimeout(tryNavigate, 0);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [isAuthenticated, agentId]);
+}
+
 export const AppNavigator: React.FC = () => {
   const { isAuthenticated, isLoading, pendingRotation } = useAuthStore();
+  usePostSignInRecovery();
 
   if (isLoading) {
     return (
@@ -124,6 +192,16 @@ export const AppNavigator: React.FC = () => {
             // The approved Home board carries its own brand bar (wordmark + Help), so the native
             // stack header is suppressed to avoid a second, conflicting title bar.
             options={{ headerShown: false }}
+          />
+          {/*
+            A088. Registered only inside the authenticated branch, so it is unreachable without a
+            live session. It carries no route parameters: the operation it reconciles is read from
+            durable storage by the authenticated Agent's own key.
+          */}
+          <Stack.Screen
+            name="SessionExpiredRecovery"
+            component={SessionExpiredRecoveryScreen}
+            options={{ title: 'Check your last operation' }}
           />
           <Stack.Screen
             name="SendMoney"

@@ -1,4 +1,6 @@
 import { isBearerSessionExpired401Message } from '../services/api-client';
+import { saveExpiryRecovery } from '../services/expiry-recovery';
+import type { AgentOperationType } from '../services/pending-operation';
 
 /**
  * A088 — session expiry, distinguished from every other 401.
@@ -43,4 +45,34 @@ export function isSessionExpiryError(error: unknown): boolean {
  */
 export function mustPreservePendingOperation(error: unknown, isAmbiguous: (e: unknown) => boolean) {
   return isSessionExpiryError(error) || isAmbiguous(error);
+}
+
+/**
+ * A088 — on session expiry, record which operation was interrupted so that after reauthentication
+ * the Agent can be offered a reconciliation instead of silently losing the thread.
+ *
+ * Separate from `mustPreservePendingOperation` on purpose. That predicate answers "must the
+ * Idempotency-Key survive?". This one answers "may we later offer recovery?" — and they are not the
+ * same question. An ambiguous network failure also preserves the key, but the Agent is still signed
+ * in and the screen can reconcile in place, so no post-login offer is needed (and none would be
+ * reachable). Only an expiry destroys the session, and only an expiry therefore needs a record that
+ * survives the purge.
+ *
+ * Non-throwing by design: this runs inside a mutation's `onError`, where the Agent has already been
+ * returned to Sign In. Failing to write a navigation hint must never mask the original error or
+ * change the financial outcome. The pending-operation record — the thing that actually matters — was
+ * already written before submission.
+ */
+export async function recordSessionExpiryRecovery(
+  error: unknown,
+  agentId: string | null | undefined,
+  operationType: AgentOperationType,
+): Promise<void> {
+  if (!isSessionExpiryError(error) || !agentId) return;
+  try {
+    await saveExpiryRecovery(agentId, operationType);
+  } catch {
+    // A missing recovery hint degrades to the generic notice on the Login screen, which is a worse
+    // experience but not an unsafe one.
+  }
 }

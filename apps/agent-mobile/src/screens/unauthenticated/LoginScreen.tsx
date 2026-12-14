@@ -159,6 +159,13 @@ export const LoginScreen: React.FC = () => {
               <Text style={styles.errorText} testID="login-expiry-recovery">
                 Your last money operation was not authorized. If you were in the middle of one,
                 sign in again and check its status before retrying — do not start a replacement.
+                {/*
+                  A088: say WHY a sign-in is required. "Sign in again" on its own reads as a chore;
+                  the point is that only an authenticated session can ask the server what happened
+                  to the interrupted operation, and that signing in will not resubmit it.
+                */}
+                {'\n\n'}Signing in is required to check that operation with the server. It will not
+                resend anything.
               </Text>
             )}
           </View>

@@ -13,6 +13,7 @@ import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import { toPressHandler } from '../../../utils/press-handler';
+import { recordSessionExpiryRecovery } from '../../../utils/session-expiry';
 import {
   agentCashToCash,
   describeCashToCashError,
@@ -100,10 +101,13 @@ export const CashToCashConfirmScreen: React.FC = () => {
         routes: [{ name: 'CashToCashSuccess', params: { result: safeParams, amountMinor } }],
       });
     },
-    onError: (error) => {
+    onError: async (error) => {
       // A response alone cannot establish that a previous ambiguous attempt did not commit.
       // Keep the key until authoritative recovery or reconciliation can resolve it.
       setPin('');
+      // A088: if the session lapsed, leave a durable hint so the Agent is offered reconciliation
+      // after signing back in. Covers the funds-commitment (send) path.
+      await recordSessionExpiryRecovery(error, agentId, 'CASH_TO_CASH_SEND');
       // If the server refused authorization (fail-closed 503), record it so the entry screen stops
       // offering "Continue to Amount" — a progression the server has already refused. This is a
       // presentation flag only; the refusal itself is unchanged.

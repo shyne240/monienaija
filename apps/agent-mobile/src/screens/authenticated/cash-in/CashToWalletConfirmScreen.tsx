@@ -17,7 +17,7 @@ import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import { isBearerSessionExpired401Message } from '../../../services/api-client';
-import { mustPreservePendingOperation } from '../../../utils/session-expiry';
+import { mustPreservePendingOperation, recordSessionExpiryRecovery } from '../../../utils/session-expiry';
 import {
   agentCashIn,
   describeApiError,
@@ -98,6 +98,9 @@ export const CashToWalletConfirmScreen: React.FC = () => {
     },
     onError: async (err) => {
       setPin('');
+      // A088: if the session lapsed, leave a durable hint so the Agent is offered reconciliation
+      // after signing back in, rather than being silently dropped on Home.
+      await recordSessionExpiryRecovery(err, agentId, 'CASH_IN');
       if (agentId && !mustPreservePendingOperation(err, isAmbiguousOperationOutcome)) {
         // Definitive business rejection: nothing was committed, safe to retire the record.
         await clearPendingAgentOperation(agentId, 'CASH_IN');

@@ -99,6 +99,12 @@ export type RootStackParamList = {
     amountMinor: string;
     idempotencyKey: string;
   };
+  /**
+   * A088. Takes NO parameters by design: the recovery screen reads the interrupted operation from
+   * durable storage, keyed by the authenticated Agent. A parameter here would let a caller assert
+   * which operation to show, which is the open-redirect this screen exists to avoid.
+   */
+  SessionExpiredRecovery: undefined;
   WalletToCashSuccess: {
     result: AgentCashOutResult;
     amountMinor: string;
