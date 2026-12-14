@@ -382,5 +382,29 @@
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
     "notes": "Seventh Customer 360 tab 'Access & support': Customer access card (account status, phone verification from the existing phone-verification read, containment notice that credential issuance is unavailable and staff never see/set a customer PIN, technical identifiers) and Servicing actions card (Open customer support gated on customer.manage_support_case; Review account suspension opens the C17 exact-effect dialog). Driven live as CUSTOMER_SERVICE against the seeded customer (real GET reads); 0 console errors; screenshot /tmp/cur-c09.png. Commit 84a9551."
+  },
+  "C04": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Profile editor now renders a 'Before and after' table of only the changed fields (Saved vs Proposed) plus the frame wording 'Profile update only — this does not change KYC, account lifecycle, class or institution eligibility'. Jest 27/27. Driven live on the DISPOSABLE stack (PG 5433 / API 3100 / web 5185) as SUPER_ADMIN: edit -> changed field listed -> Save profile -> persisted (new middle name shown), 0 console errors. Remaining: the frame is a separate review screen; this is an inline review inside the editor. Commit 97d4d55."
+  },
+  "C16": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "jest",
+    "remaining_dependency": "none",
+    "notes": "Class panel now renders a Proposed assignment block keeping Current class, Requested class, Pricing effect, Limit effect and the frame's 'No default limits or fees' warning together before the Assign class submit. Jest 10/10 (customer-class-assignment.test.tsx). The POST is a real write and is forbidden on the persistent backend; browser drive not performed this round. Commit 59dd7dc."
+  },
+  "C15": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Customer classes screen now has the frame's class search field, status filter, Dependency checklist (products/pricing/limits/eligibility) and 'Configuration is not eligibility' note, preserving tier-default governance and the create-class form. Driven live on the disposable stack as CUSTOMER_SERVICE (real GET /internal/customer-classes), 0 console errors. Remaining: the frame's card-per-row catalogue with 'Review assignment' button is not adopted — existing list markup retained. Commit 836a719."
   }
 }
