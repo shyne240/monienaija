@@ -1,4 +1,5 @@
 import { CommercialStageStrip } from './CommercialConfigChrome';
+import { CommercialProposalDiff, type CommercialValueKind, type DiffRow } from './CommercialProposalDiff';
 import React, { useEffect, useRef, useState } from 'react';
 
 import { Button, StatusBadge } from '../../design-system/primitives';
@@ -174,6 +175,58 @@ export const CommercialAuthoringDrawer: React.FC<{
   const requestId = useRef(0);
 
   const specs = AUTHORING_FIELDS[domain];
+
+  /**
+   * P05 rows, built only from what the screen genuinely holds: the saved `record` and the values
+   * the operator is about to submit. Everything the authoring contract exposes as a comparable field
+   * is included, which is the frame's point — a checker and a maker both need to see the fields that
+   * did NOT move as well as the ones that did, because the scope and effective instant are part of
+   * what a governance decision covers.
+   *
+   * Money is passed through as minor units and declared `kind: 'money'`; the diff formats it. Rates
+   * are basis points with `kind: 'rate'`. That keeps the conversion in one place and prevents a
+   * value being rendered as a bare integer somewhere an operator reads it as naira.
+   */
+  const diffRows: DiffRow[] = (() => {
+    if (mode !== 'modify' || !record) return [];
+    const rows: DiffRow[] = [];
+    for (const spec of specs) {
+      const current = (record as Record<string, unknown>)[spec.key];
+      const proposed = values[spec.key];
+      // Only fields the contract treats as authored values; join-only keys are not part of the
+      // payload being approved.
+      if (!(spec.key in (record as Record<string, unknown>)) && proposed === undefined) continue;
+      const kind: CommercialValueKind =
+        spec.type === 'boolean'
+          ? 'boolean'
+          : spec.type === 'date-time'
+            ? 'instant'
+            : /Minor$/.test(spec.key)
+              ? 'money'
+              : /BasisPoints$|Rate$|bps$/i.test(spec.key)
+                ? 'rate'
+                : 'text';
+      /*
+       * The spec label says "UTC", but this drawer renders and accepts instants in the operator's
+       * chosen zone — the form itself rewrites the label the same way. Using the raw spec label here
+       * put "(UTC, inclusive)" directly beside a value printed as "23:15 WAT", which reads as a
+       * contradiction on the one field where being an hour out changes which day a fee applies.
+       */
+      const label =
+        spec.type === 'date-time' && zone !== 'UTC'
+          ? spec.label.replace('UTC', 'WAT · Lagos')
+          : spec.label;
+      // Narrowed explicitly: the DiffRow contract accepts only displayable primitives, and an
+      // unexpected object here should read as "not comparable" rather than be stringified into
+      // something an approver might mistake for a real value.
+      const scalar = (v: unknown): string | number | boolean | null | undefined =>
+        v === null || v === undefined || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'
+          ? v
+          : undefined;
+      rows.push({ label, current: scalar(current), proposed: scalar(proposed), kind });
+    }
+    return rows;
+  })();
   // Choose the institution before loading its class choices; leave the wire contract untouched.
   const contextKeys = ['productCode', 'institutionId', 'customerClassCode'];
   const fields =
@@ -435,6 +488,37 @@ export const CommercialAuthoringDrawer: React.FC<{
             <p>
               <strong>Reason:</strong> {String(review.reason)}
             </p>
+            {/*
+              Approved frame P05, placed where it actually helps: the maker's own review step of a
+              MODIFY, where both the saved record and the proposed values are already in hand.
+              It is not shown for a create — there is nothing to compare against, and a table whose
+              every CURRENT cell read "Not configured" would imply a rule already existed.
+            */}
+            {mode === 'modify' && record && diffRows.length > 0 ? (
+              <>
+                <CommercialProposalDiff
+                  heading="CURRENT / PROPOSED"
+                  rows={diffRows}
+                  reason={review.reason === undefined ? null : String(review.reason)}
+                />
+                {/*
+                  The modify contract drops a fixed set of keys regardless of what the drawer holds
+                  (IMMUTABLE_ON_MODIFY — product, currency, target scope and effective instant for a
+                  fee). Those rows can therefore read "CHANGED" while the submitted payload will not
+                  carry them, which would tell an approver the opposite of what will happen. Saying so
+                  once under the table is more useful than hiding the rows: the frame wants the scope
+                  and instant visible, and a reader also needs to know they are fixed on this path.
+                */}
+                <p className="mn-cfg__note" role="note">
+                  <span>
+                    {immutable.length} of these fields are fixed on a change — they define what the
+                    rule <em>is</em>, so the submitted proposal cannot carry them: it contains only the
+                    modifiable fields plus the reason and the loaded version. Where a fixed field reads
+                    differently above, it is context for the reviewer, not a proposed edit.
+                  </span>
+                </p>
+              </>
+            ) : null}
             {record && (
               <p>
                 Changes to v{String(record.version)}:{' '}
