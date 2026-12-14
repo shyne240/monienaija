@@ -1780,3 +1780,12 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+/* C03 — two-column composition matching the approved personal-information frame. */
+.cm-personal-column { display: grid; grid-template-columns: 1fr; gap: 15px; min-width: 0; align-content: start; }
+.cm-personal-column > .cm-card-wide { grid-column: auto; }
+@media (max-width: 1023px) { .cm-personal-column { gap: 12px; } }
+/* C03 — framed policy note shared by the Customer 360 cards (the approved frames render these as
+   pale-blue notes with a bold lead line, not bare paragraphs). */
+.cm-policy-note { margin: 14px 0 0; padding: 12px 14px; border: 1px solid #cfe1ea; border-left: 3px solid #2f6f8f; border-radius: 8px; background: #f2f8fb; color: #26485a; font-size: 12px; line-height: 1.55; }
+.cm-policy-note strong { display: block; margin-bottom: 3px; color: #15394b; font-size: 12px; }
+.cm-policy-note code { font-size: 11px; }

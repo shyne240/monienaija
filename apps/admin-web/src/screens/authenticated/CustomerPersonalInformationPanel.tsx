@@ -1226,7 +1226,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
   ).filter(([, saved, proposed]) => proposed !== null && proposed !== saved);
 
   return (
-    <div className="cm-personal-grid">
+    <div className="cm-personal-grid cm-personal-grid--c03">
       <nav className="cm-section-nav cm-card-wide" aria-label="Personal information sections">
         <a href="#c360-profile">Profile</a>
         <a href="#c360-contacts">Contacts</a>
@@ -1234,6 +1234,8 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         <a href="#c360-identity">Identity metadata</a>
         <a href="#c360-preferences">Preferences</a>
       </nav>
+      {/* C03 — two-column composition: profile + contact on the left, address + identity on the right. */}
+      <div className="cm-personal-column cm-personal-column--primary">
       {error && (
         <div className="cm-error cm-card-wide" role="alert">
           {error}
@@ -1811,6 +1813,11 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         ) : (
           <p className="cm-muted">Contact information could not be loaded.</p>
         )}
+        {/* C03 — recording a contact is not proof of ownership or verification. */}
+        <p className="cm-policy-note" role="note" aria-label="Contact ownership is separate">
+          <strong>Contact ownership is separate.</strong> Recording a contact does not prove
+          ownership or complete phone verification.
+        </p>
         {canViewContacts && !canWriteContacts && (
           <p className="cm-muted">
             Contact corrections require <code>customer.create</code>.
@@ -1924,6 +1931,8 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         )}
       </article>
 
+      </div>
+      <div className="cm-personal-column cm-personal-column--secondary">
       <article id="c360-addresses" className="cm-card cm-card-wide">
         <div className="cm-card-heading">
           <div>
@@ -2370,10 +2379,16 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
             </div>
           </form>
         )}
+              {/* C03 — the frame's identity card carries the private-preferences note. */}
+        <p className="cm-policy-note" role="note" aria-label="Customer preferences are private">
+          <strong>Customer preferences are private.</strong> Workforce access does not grant editing
+          of customer-controlled preferences.
+        </p>
       </article>
 
+      </div>
       {/* Customer Communication & Account Preferences — customer self-service only; workforce access not authorized */}
-      <article id="c360-preferences" className="cm-card" data-testid="customer-preferences-card">
+      <article id="c360-preferences" className="cm-card cm-card-wide" data-testid="customer-preferences-card">
         <div className="cm-card-header">
           <div>
             <h4>Communication &amp; account preferences</h4>
