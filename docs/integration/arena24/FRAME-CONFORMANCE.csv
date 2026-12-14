@@ -25,8 +25,8 @@ I02,Irewole Microfinance Bank,Institutions,Authorised operator,not-assessed,not-
 I03,Agent affiliations,Institutions,Authorised operator,not-assessed,not-assessed,not-driven,none,none-recorded,
 I04,Review institution lifecycle,Institutions,Authorised operator,not-assessed,not-assessed,not-driven,none,none-recorded,
 G01,Agent network,Agents,Agent Network Manager,conforms,wired-read,driven,real-backend,none,Crumb/title/lede; fixes a missing <h1> (title was an <h2>) - e973018.
-G02,Agent workspace,Agents,Agent Network Manager,not-assessed,not-assessed,not-driven,none,none-recorded,
-G03,Agent services & limits,Agents,Agent Network Manager,not-assessed,not-assessed,not-driven,none,none-recorded,
+G02,Agent workspace,Agents,Agent Network Manager,partial,wired-read,driven,real-backend,"none (record is the existing Agent drawer, not a separate route)","Record summary band added in b1c65c7 (wallet balance, lifecycle, class) from already-loaded reads; live-verified as AGENT_NETWORK_MANAGER against the real Agent directory — NGN 0.00 / ACTIVE / class name. Frame's tab set (Overview/Services & limits/Outlets & terminals/Activity/Funding/Access & support) is not yet adopted: the drawer stacks 12 panels instead."
+G03,Agent services & limits,Agents,Agent Network Manager,partial,wired-read,not-driven,none,none,Services & limits content exists as the limit-assignments panel and Class Governance readiness inside the Agent record; not driven as its own frame this round.
 G04,Outlets & terminals,Agents,Agent Network Manager,not-assessed,not-assessed,not-driven,none,none-recorded,
 G05,Prepare Agent onboarding,Agents,Agent Network Manager,not-assessed,not-assessed,not-driven,none,none-recorded,
 G06,Review Agent application,Agents,Authorised reviewer,not-assessed,not-assessed,not-driven,none,none-recorded,

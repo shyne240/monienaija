@@ -246,5 +246,21 @@
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
     "notes": "Crumb/title + configuration-stage boundary; fixed a flex-header defect that pushed the <h1> far right (36b7033)."
+  },
+  "G02": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none (record is the existing Agent drawer, not a separate route)",
+    "notes": "Record summary band added in b1c65c7 (wallet balance, lifecycle, class) from already-loaded reads; live-verified as AGENT_NETWORK_MANAGER against the real Agent directory — NGN 0.00 / ACTIVE / class name. Frame's tab set (Overview/Services & limits/Outlets & terminals/Activity/Funding/Access & support) is not yet adopted: the drawer stacks 12 panels instead."
+  },
+  "G03": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "none",
+    "remaining_dependency": "none",
+    "notes": "Services & limits content exists as the limit-assignments panel and Class Governance readiness inside the Agent record; not driven as its own frame this round."
   }
 }
