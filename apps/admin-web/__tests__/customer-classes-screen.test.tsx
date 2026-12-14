@@ -237,3 +237,38 @@ test('enforces independent checker UI for tier default proposals and executes ap
     ),
   );
 });
+
+
+test('C15 shows the dependency checklist and filters the class catalogue by search and status', async () => {
+  principal(['customer.view', 'customer.manage_classes']);
+  const second = {
+    ...record,
+    id: 'id-2',
+    code: 'RETAIL',
+    name: 'Retail customer',
+    status: 'DEPRECATED',
+    isDefault: false,
+  };
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) =>
+    path === '/internal/customer-classes' ? Promise.resolve([record, second]) : Promise.resolve(null),
+  );
+  render(<CustomerClassesScreen />);
+  expect(await screen.findByText(/Standard \(STANDARD\)/)).toBeTruthy();
+  const checklist = screen.getByRole('region', { name: 'Dependency checklist' });
+  expect(checklist.textContent).toMatch(/Products \/ services\s*Read from catalogue/);
+  expect(checklist.textContent).toMatch(/Pricing\s*Resolve applicable rules/);
+  expect(checklist.textContent).toMatch(/Limits\s*Named active profile/);
+  expect(checklist.textContent).toMatch(/Eligibility\s*Separate current decision/);
+  expect(await screen.findByText(/Configuration is not eligibility/)).toBeTruthy();
+
+  fireEvent.change(screen.getByLabelText('Filter by status'), { target: { value: 'DEPRECATED' } });
+  await waitFor(() => expect(screen.queryByText(/Standard \(STANDARD\)/)).toBeNull());
+  expect(screen.getByText(/Retail customer \(RETAIL\)/)).toBeTruthy();
+
+  fireEvent.change(screen.getByLabelText('Filter by status'), { target: { value: 'ALL' } });
+  fireEvent.change(screen.getByPlaceholderText('Search visible customer classes'), {
+    target: { value: 'retail' },
+  });
+  await waitFor(() => expect(screen.queryByText(/Standard \(STANDARD\)/)).toBeNull());
+  expect(screen.getByText(/Retail customer \(RETAIL\)/)).toBeTruthy();
+});

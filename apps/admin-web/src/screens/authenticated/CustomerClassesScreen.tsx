@@ -94,6 +94,8 @@ export const CustomerClassesScreen: React.FC = () => {
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [expandedCode, setExpandedCode] = useState<string | null>(null);
+  const [classSearch, setClassSearch] = useState('');
+  const [classStatusFilter, setClassStatusFilter] = useState('ALL');
   const [tierDefaults, setTierDefaults] = useState<TierDefaultsView | null>(null);
   const [tierDraft, setTierDraft] = useState<Record<string, string>>({
     LEVEL_1: '',
@@ -364,6 +366,53 @@ export const CustomerClassesScreen: React.FC = () => {
         Class of service is independent of KYC tier. New custom classes start unconfigured and
         disabled.
       </p>
+      {/* C15 — search visible classes, filter by status, and keep the dependency checklist
+          alongside the catalogue. Class membership never overrides KYC, scope or account state. */}
+      <div className="cm-class-toolbar">
+        <label className="cm-class-search">
+          <span className="cm-visually-hidden">Search visible customer classes</span>
+          <input
+            type="search"
+            placeholder="Search visible customer classes"
+            value={classSearch}
+            onChange={(e) => setClassSearch(e.target.value)}
+          />
+        </label>
+        <label className="cm-class-filter">
+          <span className="cm-visually-hidden">Filter by status</span>
+          <select
+            aria-label="Filter by status"
+            value={classStatusFilter}
+            onChange={(e) => setClassStatusFilter(e.target.value)}
+          >
+            <option value="ALL">All statuses</option>
+            <option value="ACTIVE">Active</option>
+            <option value="DEPRECATED">Deprecated</option>
+          </select>
+        </label>
+      </div>
+      <section className="cm-card" aria-label="Dependency checklist">
+        <p className="cm-eyebrow">DEPENDENCY CHECKLIST</p>
+        <h2>Commercial dependencies</h2>
+        <dl className="cm-detail-grid">
+          <div>
+            <dt>Products / services</dt>
+            <dd>Read from catalogue</dd>
+          </div>
+          <div>
+            <dt>Pricing</dt>
+            <dd>Resolve applicable rules</dd>
+          </div>
+          <div>
+            <dt>Limits</dt>
+            <dd>Named active profile</dd>
+          </div>
+          <div>
+            <dt>Eligibility</dt>
+            <dd>Separate current decision</dd>
+          </div>
+        </dl>
+      </section>
       <section className="cm-card" aria-labelledby="cm-tier-defaults-title" style={{ marginBottom: 16 }}>
         <h2 id="cm-tier-defaults-title">Tier default service classes</h2>
         <p>
@@ -509,8 +558,25 @@ export const CustomerClassesScreen: React.FC = () => {
       {!loaded ? (
         <p>Class information unavailable or loading.</p>
       ) : (
-        <ul>
-          {classes.map((item) => (
+        <section aria-labelledby="cm-class-catalogue-title">
+          <h2 id="cm-class-catalogue-title">Class catalogue</h2>
+          <p className="cm-policy-note" role="note">
+            <strong>Configuration is not eligibility.</strong> Class membership does not override
+            KYC, institution scope, account state or service availability.
+          </p>
+          <ul>
+          {classes
+            .filter((item) => {
+              const term = classSearch.trim().toLowerCase();
+              const matchesTerm =
+                !term ||
+                item.name.toLowerCase().includes(term) ||
+                item.code.toLowerCase().includes(term);
+              const matchesStatus =
+                classStatusFilter === 'ALL' || item.status === classStatusFilter;
+              return matchesTerm && matchesStatus;
+            })
+            .map((item) => (
             <li key={item.id}>
               <strong>
                 {item.name} ({item.code})
@@ -589,7 +655,8 @@ export const CustomerClassesScreen: React.FC = () => {
               )}
             </li>
           ))}
-        </ul>
+          </ul>
+        </section>
       )}
       {canManage && loaded && (
         <form onSubmit={create}>
