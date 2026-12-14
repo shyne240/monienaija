@@ -2287,7 +2287,8 @@ const CustomerRegistrationWorkspace = forwardRef<
           </div>
         </div>
       )}
-      {/* C10 — Draft context aside: what record exists so far, and the resume rule. */}
+      {/* C10 — Draft context aside sits beside the step form, as in the approved frame. */}
+      <div className="cm-wizard-split">
       <aside className="cm-card cm-draft-context" aria-label="Draft context">
         <p className="cm-eyebrow">DRAFT CONTEXT</p>
         <h3>Draft context</h3>
@@ -2331,6 +2332,7 @@ const CustomerRegistrationWorkspace = forwardRef<
       >
         {stepForm()}
       </fieldset>
+      </div>
     </section>
   );
 });

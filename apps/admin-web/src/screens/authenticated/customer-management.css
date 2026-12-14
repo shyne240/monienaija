@@ -1829,3 +1829,12 @@
 }
 .cm-draft-detail-heading { margin: 22px 0 2px; font-size: 15px; font-weight: 700; color: #17362c; }
 .cm-draft-review-source { margin: 8px 0 0; font-size: 11px; }
+/* C10 — wizard step area: the Draft context aside sits to the right of the step form on
+   desktop (matches the approved 2-column composition) and stacks above it on narrow screens. */
+.cm-wizard-split { display: grid; grid-template-columns: 1fr; gap: 16px; }
+.cm-wizard-split > .cm-draft-context { order: -1; }
+@media (min-width: 1000px) {
+  .cm-wizard-split { grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); align-items: start; }
+  .cm-wizard-split > .cm-wizard-content { grid-column: 1; grid-row: 1; }
+  .cm-wizard-split > .cm-draft-context { grid-column: 2; grid-row: 1; order: 0; }
+}
