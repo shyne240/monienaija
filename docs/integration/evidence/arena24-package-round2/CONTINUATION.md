@@ -52,3 +52,19 @@
 3. G04–G07 onboarding, G14/G26/G27 class configuration, G15–G20, G22–G25.
 4. Pricing (21), Administration (29) per frame.
 5. Publish F11-LIVE-GOVERNED-REVERSAL.md and refreshed index to Drive.
+
+## Checkpoint at 0b1c1e6 (UI refactor turn)
+Commits this turn: e1a789e (C04 standalone review route) · ae995f9 (G03 six-tab Agent record) · 0b1c1e6 (G03 live verification + tracker).
+- C04: route `#customer-profile-review` inside CustomerPersonalInformationPanel. Draft held in panel state; Back to draft keeps it; Save profile uses existing PATCH /customers/:id/profile; a Reason line is shown as unavailable (no input). Jest: c04-review-route 4/4, customer-personal-information all green. NOT yet live-verified in the browser.
+- G03: six tabs in AgentNetworkScreen; inactive panels stay mounted and are hidden by CSS class `agent-record-tab-panel--inactive` (NOT the hidden attribute: role queries in 47 existing tests would otherwise break). Existing tests were not rewritten to click tabs; migrating them to tab-aware queries is a follow-up. Live (5185, AGENT_NETWORK_MANAGER, synthetic Agent local-dev-ca46a3c2) verified: one panel per tab; Services shows real class capability.
+- F11: API chain complete (see F11-LIVE-GOVERNED-REVERSAL.md); browser acceptance still OPEN.
+- Drive published this turn: r5-g03-services-live https://drive.google.com/file/d/1xP-QzCtsMM21JWqjmLKu_L4TS3ZDfZ3g/view and r5-g03-overview-live https://drive.google.com/file/d/1XmfAXX62c9KDXgaYGVuSIqUTgccnpPIY/view (folder 1NbhQQH2PMFkeke-QxZRfhUnk47yhjhaH).
+- Browser note: /tmp/chromium needs LD_LIBRARY_PATH=/tmp/al2023/lib (libnspr4); the live script is /tmp/g03-live.cjs.
+
+## Still open, in order
+1. C04 live check on 5185 (Edit → Review changes → Back → Save → reopened record).
+2. Agent onboarding (G04–G07) and class configuration (G14/G26/G27) as connected workflows.
+3. Remaining G15–G20, G22–G25.
+4. Pricing (21 frames) and Administration (29 frames): inspect contracts, implement supported layouts.
+5. Migrate the 47 tab-hidden Agent tests to tab-aware queries.
+6. Publish updated index (Drive) with complete URLs.
