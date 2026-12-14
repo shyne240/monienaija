@@ -6,7 +6,6 @@ import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
 import { Card } from '../../components/Card';
 import { useAuthStore } from '../../store/auth-store';
-import { isSessionExpiryNotice } from '../../utils/session-expiry';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -69,22 +68,7 @@ export const LoginScreen: React.FC = () => {
           </Text>
         </Card>
 
-        {/* ARENA 3 — A088: an expiry is explained BEFORE the form, in its own notice —
-            sign-in is required to CHECK the interrupted operation, and nothing will be
-            sent again automatically. Rendered only for the store's session-expiry
-            message so an ordinary sign-in failure never shows recovery copy. */}
-        {isSessionExpiryNotice(error) && (
-          <Card variant="flat" style={styles.expiryBanner} testID="login-expiry-recovery">
-            <Text style={styles.expiryTitle}>Your session expired</Text>
-            <Text style={styles.expiryText}>
-              You were signed out while an operation may have been in progress. Sign in to
-              check what happened to it — nothing will be submitted again automatically, and
-              your original operation reference is preserved.
-            </Text>
-          </Card>
-        )}
-
-        {(!!validationError || !!error) && !isSessionExpiryNotice(error) && (
+        {(!!validationError || !!error) && (
           <View style={styles.errorBanner}>
             <Text style={styles.errorText}>{validationError || error}</Text>
           </View>
@@ -160,23 +144,6 @@ const styles = StyleSheet.create({
     padding: theme.spacing.md,
   },
   infoText: {
-    fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
-    lineHeight: 18,
-  },
-  expiryBanner: {
-    marginBottom: theme.spacing.lg,
-    padding: theme.spacing.md,
-    borderColor: theme.colors.primary.main,
-    borderWidth: 1,
-  },
-  expiryTitle: {
-    fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
-    marginBottom: theme.spacing.xs,
-  },
-  expiryText: {
     fontSize: theme.typography.sizes.sm,
     color: theme.colors.neutral.slate,
     lineHeight: 18,

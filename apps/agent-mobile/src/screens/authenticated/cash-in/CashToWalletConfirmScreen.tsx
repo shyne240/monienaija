@@ -16,7 +16,6 @@ import {
   type AgentCashInResult,
 } from '../../../services/agent-api';
 import { formatNairaFromMinor } from '../../../utils/format';
-import { isSessionExpiryError } from '../../../utils/session-expiry';
 import { useAuthStore } from '../../../store/auth-store';
 import {
   clearPendingAgentOperation,
@@ -90,14 +89,7 @@ export const CashToWalletConfirmScreen: React.FC = () => {
     },
     onError: async (err) => {
       setPin('');
-      if (isSessionExpiryError(err)) {
-        // ARENA 3 — A088 third state: session expiry is NEITHER a definitive rejection
-        // NOR an ambiguous outcome. Nothing was executed (the request was refused at
-        // authentication), but the interrupted attempt's Idempotency-Key is the only
-        // handle the post-sign-in recovery check has on the original operation —
-        // retiring it here would force a fresh key and re-open the duplicate path.
-        // The record survives; the recovery screen CHECKS (never resubmits) it.
-      } else if (agentId && !isAmbiguousOperationOutcome(err)) {
+      if (agentId && !isAmbiguousOperationOutcome(err)) {
         // Definitive rejection: nothing was committed, safe to retire the pending record.
         await clearPendingAgentOperation(agentId, 'CASH_IN');
       }

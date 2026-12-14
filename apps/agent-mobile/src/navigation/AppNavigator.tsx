@@ -36,7 +36,6 @@ import { AgentBankWithdrawalScreen } from '../screens/authenticated/BankWithdraw
 import { WalletToCashAmountScreen } from '../screens/authenticated/cash-out/WalletToCashAmountScreen';
 import { WalletToCashConfirmScreen } from '../screens/authenticated/cash-out/WalletToCashConfirmScreen';
 import { WalletToCashSuccessScreen } from '../screens/authenticated/cash-out/WalletToCashSuccessScreen';
-import { PendingOperationRecoveryScreen } from '../screens/authenticated/PendingOperationRecoveryScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -46,15 +45,9 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
  *  - pending mandatory credential rotation → RotateCredential ONLY
  *  - unauthenticated → Login
  *  - authenticated → Home + Account + Support + Transactions/History + PIN Management + Cash→Wallet + Cash→Cash + Wallet→Cash + Cash→Cash Claim
- *  - ARENA 3 — A088: a sign-in that found an interrupted operation owned by the
- *    freshly-signed-in Agent declares PendingOperationRecovery as the FIRST
- *    screen of the authenticated stack, so the same landing mechanism that puts
- *    an ordinary sign-in on Home puts this one on the recovery check instead.
- *    The route is parameterless; every other sign-in's screen list (and landing)
- *    is byte-for-byte the pre-A088 one.
  */
 export const AppNavigator: React.FC = () => {
-  const { isAuthenticated, isLoading, pendingRotation, pendingRecoveryLanding } = useAuthStore();
+  const { isAuthenticated, isLoading, pendingRotation } = useAuthStore();
 
   if (isLoading) {
     return (
@@ -87,13 +80,6 @@ export const AppNavigator: React.FC = () => {
         />
       ) : (
         <>
-          {pendingRecoveryLanding && (
-            <Stack.Screen
-              name="PendingOperationRecovery"
-              component={PendingOperationRecoveryScreen}
-              options={{ title: 'Check interrupted operation', headerBackVisible: false }}
-            />
-          )}
           <Stack.Screen
             name="Home"
             component={HomeScreen}
