@@ -1,5 +1,10 @@
 # Native Android acceptance checklist
 
+> **⚠ SUPERSEDED 2026-12-05 — see `.handoff/CONSOLIDATED-ACCEPTANCE-CHECKLIST.md`.**
+> This file is kept for its reasoning and per-check detail, not as the current index.
+> Superseded because: it was written at `f62e0286`; it states push is out of scope with no `expo-notifications` dependency (push is now implemented at `717dcc26`), and its **N21** says the in-place return is *expected to FAIL* when it is now implemented. The device checks themselves remain valid and are carried forward as D-1…D-5, P-1…P-7, M-1…M-3 and G-1…G-6.
+> Do not cite its revision or its open/closed markers without checking the consolidated file.
+
 **Purpose:** the checks a web build cannot perform. Everything here is *open* — none of it has been
 executed on a device in this workspace.
 

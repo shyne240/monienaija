@@ -75,7 +75,6 @@ function installDurableStorageStub() {
   if (durableStubInstalled) return;
   durableStubInstalled = true;
   const memory = new Map<string, string>();
-  (globalThis as unknown as { __a088Durable?: Map<string, string> }).__a088Durable = memory;
   // Return resolved promises rather than declaring `async`: the work is synchronous, and the
   // contract callers depend on is the Promise, not the async keyword.
   const resolve = <T,>(value: T) => Promise.resolve(value);
@@ -189,33 +188,6 @@ export default function AppFixture() {
   );
   React.useEffect(() => {
     setNavigationRef(navigationRef);
-    // Instrumentation for the capture run: record whether the ref ever reports ready and what the
-    // hook asks for. A silent drop is otherwise indistinguishable from the hook never firing.
-    const log: unknown[] = [];
-    (globalThis as unknown as { __a088Nav?: unknown }).__a088Nav = log;
-    log.push({ t: Date.now(), event: 'ref-set' });
-    const iv = setInterval(() => {
-      log.push({ t: Date.now(), event: 'tick', ready: navigationRef.isReady() });
-    }, 500);
-    // Claim-side probe: does the hook's own claim succeed, and is the ref the same object the
-    // module holds? A mismatch here is the difference between "hook did not fire" and "hook fired
-    // but navigated nowhere".
-    void (async () => {
-      const { claimExpiryRecoveryFor } = await import('../src/services/expiry-recovery');
-      const auth = useAuthStore.getState() as { agentId?: string; isAuthenticated?: boolean };
-      const claim = auth.agentId ? await claimExpiryRecoveryFor(auth.agentId) : null;
-      log.push({
-        t: Date.now(), event: 'claim-probe',
-        agentId: auth.agentId, authenticated: auth.isAuthenticated,
-        claimed: claim ? claim.record.operationType : null,
-      });
-    })();
-    const origNavigate = navigationRef.navigate.bind(navigationRef);
-    (navigationRef as unknown as { navigate: unknown }).navigate = (...args: unknown[]) => {
-      log.push({ t: Date.now(), event: 'navigate', args });
-      return (origNavigate as (...a: unknown[]) => unknown)(...args);
-    };
-    return () => clearInterval(iv);
   }, [navigationRef]);
 
   React.useEffect(() => {
@@ -233,17 +205,11 @@ export default function AppFixture() {
         currency: 'NGN',
         createdAt: new Date().toISOString(),
       });
-      // Surface the seeded records so a capture can assert the chain rather than trust it.
-      const probe = await import('../src/services/expiry-recovery');
-      const hint = await probe.loadExpiryRecovery(agentId);
-      const claim = await probe.claimExpiryRecoveryFor(agentId);
-      const authNow = useAuthStore.getState() as { agentId?: string; isAuthenticated?: boolean };
-      (globalThis as unknown as { __a088Fixture?: unknown }).__a088Fixture = {
-        fixture: FIXTURE,
-        hint,
-        claim: claim ? { operationType: claim.record.operationType, destination: claim.destination.target } : null,
-        authAtSeed: { agentId: authNow.agentId, isAuthenticated: authNow.isAuthenticated },
-      };
+      // Both saves above went through the shipped helpers, so if either the shape validation in
+      // `saveExpiryRecovery` or the durable contract in `savePendingAgentOperation` rejected the
+      // record, the recovery screen would open with nothing to claim — which is exactly the failure
+      // the capture run exists to surface. No extra instrumentation is needed: the screen itself is
+      // the assertion.
       if (live) setSeeded(true);
     })();
     return () => {

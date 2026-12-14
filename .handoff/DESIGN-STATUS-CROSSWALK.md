@@ -1,6 +1,9 @@
 # Agent App — complete design-to-source status crosswalk
 
-**Source:** `arena/843c38d0-monienaija` @ `784731fd` + this round (+ working tree)
+**Source:** `arena/843c38d0-monienaija` @ `a7fb62dc44e6c300a620195dd9207b65972c4128`
+**Server:** `1d8669d7f2de35cc86a38624f3f5ac6e2e1ad971`
+**Outstanding acceptance:** see `CONSOLIDATED-ACCEPTANCE-CHECKLIST.md` — 21 open device/contract items,
+0 passed. This crosswalk tracks *design implementation*; that file tracks *acceptance*.
 **Design authority:** `MonieNaija-Agent-App-Proposed-Designs-v1.pdf`, SHA-256 `c0e9869b…c4b44a`, 94 pages
 = cover + 3 contents + **90 frames A001–A090**
 **Inventory source:** 95 states (69 Captured, 12 Isolated, 1 Partial, 1 Reference, 8 Missing,
@@ -28,7 +31,8 @@ screenshot of that specific state** · 0 unimplemented.
 A088 additionally has **fixture captures** this round (3 states, `.handoff/evidence-a088/`). It is
 counted in the 4 fixture-only above, not in browser-verified: the screens and navigation are real,
 but the recover responses are canned and the durable store is the harness substitute, because
-`SecureStorage.setDurable` throws on web by design. Native durable-storage acceptance is **open**.
+`SecureStorage.setDurable` throws on web by design. Native durable-storage acceptance is **open** —
+tracked as D-1…D-5 in `CONSOLIDATED-ACCEPTANCE-CHECKLIST.md` §3.1, not in this table.
 
 ### Reconciling 63 against 67
 

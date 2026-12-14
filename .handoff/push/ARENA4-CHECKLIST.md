@@ -1,5 +1,10 @@
 # Arena 4 — completion checklist
 
+> **⚠ SUPERSEDED 2026-12-05 — see `.handoff/CONSOLIDATED-ACCEPTANCE-CHECKLIST.md`.**
+> This file is kept for its reasoning and per-check detail, not as the current index.
+> Superseded because: its **A3** (`A088 partial — requires a product decision`) is closed: no decision is outstanding, the approved behaviour is implemented. Its B3 row `A088 in-place reauth` closes for the same reason. Buckets A/B/C are otherwise still accurate.
+> Do not cite its revision or its open/closed markers without checking the consolidated file.
+
 Three buckets, kept strictly apart: **implementation defects**, **missing acceptance evidence**, and
 **external dependencies**. A row may appear in only one bucket; where a defect's *proof* also needs
 external access, the defect goes in bucket A and the proof gap is named in its row.

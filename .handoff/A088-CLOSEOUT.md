@@ -1,5 +1,10 @@
 # A088 — what actually keeps it partial
 
+> **⚠ SUPERSEDED 2026-12-05 — see `.handoff/CONSOLIDATED-ACCEPTANCE-CHECKLIST.md`.**
+> This file is kept for its reasoning and per-check detail, not as the current index.
+> Superseded because: it describes A088 as `partial` with no in-place return. The approved chain is now implemented and exercised (`a7fb62dc`), so this framing is historical.
+> Do not cite its revision or its open/closed markers without checking the consolidated file.
+
 A088 is the one remaining `partial` frame. This note separates two things the single word
 "partial" conflates: **code that does not exist** versus **behaviour that no available environment
 can demonstrate**. Only the first is a defect.
