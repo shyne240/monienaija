@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { CommercialApplyPanel } from './CommercialApplyPanel';
 import { Button, PageHeader } from '../../design-system/primitives';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
@@ -1309,6 +1310,15 @@ const CommercialRulesWorkspace: React.FC<{ initialTab?: Tab }> = ({ initialTab }
           <p className="mn-cfg__lede">{TAB_LEDE[tab]}</p>
         </div>
       </div>
+      {(principal?.scopes ?? []).some((scope) =>
+        ['fee_rule.modify', 'fee_rule.create', 'commission_rule.modify', 'commission_rule.create', 'reward_rule.modify', 'reward_rule.create', 'product.modify', 'limit.modify'].includes(scope),
+      ) && (
+        <CommercialApplyPanel
+          scopes={principal?.scopes ?? []}
+          readOnly={principal?.readOnlyPrincipal === true}
+          onApplied={() => setRewardRegistryToken((token) => token + 1)}
+        />
+      )}
       <div className="commercial-tabs" role="tablist" aria-label="Commercial registries">
         {availableTabs.map((candidate) => (
           <button
