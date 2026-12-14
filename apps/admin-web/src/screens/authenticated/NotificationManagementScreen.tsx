@@ -4171,6 +4171,15 @@ const NotificationManagementWorkspace: React.FC<{
                               ID: <code>{selectedDelivery.correlationId || 'None'}</code> (Retries
                               never re-run committed financial operations)
                             </div>
+                            {selectedDelivery.providerRef?.startsWith('console-') && (
+                              <div data-testid="delivery-simulated-label">
+                                <strong>Simulated delivery:</strong> the provider reference
+                                uses the console prefix. This record came from the simulated
+                                console provider. No handset received it, and handset receipt
+                                is not confirmed. (Inferred from the reference; the delivery
+                                record itself does not carry a provider field.)
+                              </div>
+                            )}
                             <div>
                               <strong>Timestamps:</strong> Created{' '}
                               {new Date(selectedDelivery.createdAt).toLocaleString()}
