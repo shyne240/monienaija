@@ -37,6 +37,9 @@ checkpoint. Dependency #1 is withdrawn; the modules are designed and are being i
 | `3726bf1` | F01 F02 | Trace-screen framing and "No global listing promised"; corrected a mis-scoped rename |
 | `a2ba31c` | K01 | KYC assessment review; "assessment state is not account lifecycle" |
 | `e973018` | G01 | Agent network; found and fixed a screen with no `<h1>` at all |
+| `ee9db87` | — | Breadcrumbs on 18 more destinations; full jest suite made green (1584 passing) |
+| `2dc8c9d` | P05 | Diff wired into the authoring drawer's review step; fixed a UTC/WAT label contradiction |
+| `2d95153` | — | Crumb + level-one heading coverage verified across all 32 destinations |
 
 ---
 
@@ -188,6 +191,39 @@ surface, not the list. A regression test caught it and the rename was reverted. 
 worth recording: copying F01's "no global listing promised" onto a screen backed by a real paginated
 endpoint would have understated a working capability and warned an operator away from a page that
 does what they need.
+
+## 7. Coverage measurement over the whole navigation
+
+Every destination was driven in a real browser and checked for a two-segment breadcrumb and a
+level-one heading. The first pass found two destinations still wrong — Customer classes (bare `<h1>`,
+no crumb in either the entitled or the restricted branch) and Monnify credentials (**no `<h1>` at
+all**; its page title was an `<h2>`, the same defect class as the agent network screen).
+
+After the fixes: **32 of 32 destinations carry a breadcrumb and an `<h1>`.** The two the script still
+flags are script artifacts, not product gaps: the dashboard is the root surface (with an `<h1>`), and
+dashboard settings is reached through the account menu, which collapsed mid-run.
+
+## 8. P05 wiring — why not the obvious screen
+
+The checker inbox was the obvious host for the CURRENT/PROPOSED table. It cannot populate CURRENT:
+the approval payload carries `requestDetails` (proposed values only), and nothing in that response
+exposes the saved rule's current values. Rendering it there would have meant a blank CURRENT column or
+a "Not configured" for fields that are configured — either one misleads the approver about the exact
+thing they are being asked to confirm.
+
+The authoring drawer's review step in MODIFY mode holds both the saved `record` and the values about
+to be submitted, so the maker now sees the same comparison the checker will reason about. It is
+deliberately absent for a create: every CURRENT cell would read "Not configured", implying a rule
+already existed.
+
+Two defects fell out of wiring it, both fixed:
+- The authoring spec labels effective fields "(UTC, inclusive)" while this drawer renders instants in
+  the operator's zone. The table printed that label beside a value reading `23:15 WAT` — a
+  contradiction on the one field where an hour changes which day a fee applies.
+- `buildModifyPayload` deletes every key in `IMMUTABLE_ON_MODIFY` and `buildAuthoringPayload` drops
+  empties rather than sending nulls, so a row can show a difference the submitted proposal will not
+  carry. The table now states how many fields are fixed and that only modifiable fields, the reason
+  and the loaded version are submitted.
 
 ## Still open
 
