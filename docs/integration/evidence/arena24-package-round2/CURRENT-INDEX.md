@@ -1,6 +1,6 @@
 # ARENA 24 — CURRENT INDEX (single entry point)
 
-**Current revision:** tested code SHA `b7af0f8` (G07 activation layout to frame; G06 review detail and G07 activation browser-accepted; G05 frame comparison). Docs for this revision are in the commit that carries this file (`git log -1 -- CURRENT-INDEX.md`). Branch `arena/2e7ff539-monienaija`, local only; nothing pushed, merged, deployed, granted or activated. `af1ab86` is **superseded** and must not be presented as current.
+**Current HEAD:** the commit that carries this file (`git log -1 -- CURRENT-INDEX.md`). **Tested code:** `b7af0f8` for G05–G07 (browser-accepted). **Pricing P06/P07 code:** `a02c42f` (apply panel requester/approver gate and applied-result copy), exercised by the live run in `P06-APPLY-WALKTHROUGH.md`; the run used the panel before the one-line copy change that hides the "no change waiting" line once an application is shown (no behavioural change). **Documentation tips:** `bbb3dcd` (wording), `24f14cc` (activation route reconciliation). Commits `46f85d5` and `b0dd467` are the checkpoint and panel base. Nothing here is pushed. Branch `arena/2e7ff539-monienaija`, local only; nothing pushed, merged, deployed, granted or activated. `af1ab86` is **superseded** and must not be presented as current.
 
 ## Current revision: what is tested, and what is not
 
@@ -12,10 +12,12 @@
 | G07 activation | Live browser: approved-application card, activation callout, "After activation" aside, one linked Agent, reopen, repeat and double-click safe. Activation sits inside the review detail (Implemented deviation, pending owner review from separate frame) | G06-G07-WALKTHROUGH.md; LIFECYCLE-APPROVAL-ACTIVATION.md; assets r9-g06-3,4,5,6 |
 | Lifecycle | Approval creates a PENDING Agent linked to the application; activation updates that same Agent to ACTIVE (version 1 to 2, same id and created_at); retries and double-clicks create no duplicate | LIFECYCLE-APPROVAL-ACTIVATION.md |
 | Affected Agent tests | 66/66 across 8 suites on `b7af0f8` | run 2026-12-14 |
-| Not in this revision | Pricing and Administration; notification management (customers, agents, staff); support-ticket Jest run; `/tmp/g03-live.cjs` UI scoped check; staff WebAuthn, groups/bulk and provider activation remain unavailable and are not enabled; C04 Reason persistence (contract proposal only, not approved) | — |
+| Pricing P06/P07 (approved fee change applied) | Live browser run in `P06-APPLY-WALKTHROUGH.md`: maker proposal in form, checker approval in inbox, apply from panel. Result: approval CONSUMED, rule row with exact values, effective 15 Dec 2026 09:00 WAT shown as scheduled, not yet effective. Retry refused (409), count stays 1. Reopen verified. Identity-level separation NOT proven (requester role refusal only) | P06-APPLY-WALKTHROUGH.md; assets r10-p06-* |
+| Activation route | Both `internal/admin/agents/applications/:id/activate` (AdminModule, UI) and `internal/agents/applications/:id/activate` (AgentModule, earlier API chain) are served. Source is at repo-root `src/` (not `apps/api/src`). Unapproved activation refused 409 with no mutation; activation by SUPER_ADMIN or others depends on `agent.activate`, not hardcoded | ACTIVATION-ROUTE-RECONCILIATION.md; G06-API-REFUSALS-r10.txt |
+| Not in this revision | Pricing P10–P21 and Administration; notification management (customers, agents, staff); support-ticket Jest run; `/tmp/g03-live.cjs` UI scoped check; staff WebAuthn, groups/bulk and provider activation remain unavailable and are not enabled; C04 Reason persistence (contract proposal only, not approved) | — |
 
 
-**Last updated:** 2026-12-14 · branch `arena/2e7ff539-monienaija` (local only; nothing pushed/merged/deployed) · code tip `af1ab86` (G03 governed live fixture + keyboard, out-of-scope refusal text, maker/checker boundary; F11 governed reversal `82ac73e`; C04 live `77a47d6`)
+**Last updated:** 2026-12-14 · branch `arena/2e7ff539-monienaija` (local only; nothing pushed/merged/deployed) · previous code tip `af1ab86` (G03 governed live fixture + keyboard, out-of-scope refusal text, maker/checker boundary; F11 governed reversal `82ac73e`; C04 live `77a47d6`)
 
 ## Publication for b7af0f8 (folder `1NbhQQH2PMFkeke-QxZRfhUnk47yhjhaH`; each file: anyone with link, reader, not discoverable)
 
