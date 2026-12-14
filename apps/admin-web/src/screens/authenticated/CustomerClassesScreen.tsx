@@ -413,7 +413,7 @@ export const CustomerClassesScreen: React.FC = () => {
           </div>
         </dl>
       </section>
-      <section className="cm-card" aria-labelledby="cm-tier-defaults-title" style={{ marginBottom: 16 }}>
+      <section className="cm-card cm-tier-defaults" aria-labelledby="cm-tier-defaults-title" style={{ marginBottom: 16 }}>
         <h2 id="cm-tier-defaults-title">Tier default service classes</h2>
         <p>
           Configure one effective default service class per KYC tier. Changes use existing approval and audit mechanisms.
@@ -564,7 +564,7 @@ export const CustomerClassesScreen: React.FC = () => {
             <strong>Configuration is not eligibility.</strong> Class membership does not override
             KYC, institution scope, account state or service availability.
           </p>
-          <ul>
+          <ul className="cm-class-catalogue-list">
           {classes
             .filter((item) => {
               const term = classSearch.trim().toLowerCase();
