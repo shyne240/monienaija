@@ -415,52 +415,31 @@ async function assertCombinedMigrationTail(source: DataSource): Promise<void> {
        FROM typeorm_migrations
       ORDER BY timestamp ASC, name ASC`,
   );
-  expect(ledger).toHaveLength(186);
-  expect(ledger.slice(-11)).toEqual([
-    {
-      timestamp: '1785753600813',
-      name: 'CreatePlatformFundsBankComparisons1785753600813',
-    },
-    {
-      timestamp: '1785753600814',
-      name: 'SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814',
-    },
-    {
-      timestamp: '1785753600900',
-      name: 'BankToWalletMonnifyJourney1785753600900',
-    },
-    {
-      timestamp: '1785753600901',
-      name: 'BankToWalletReturnRefunds1785753600901',
-    },
-    {
-      timestamp: '1785753600910',
-      name: 'SettlementReportReconciliation1785753600910',
-    },
-    {
-      timestamp: '1785753600920',
-      name: 'BankingCredentialProfiles1785753600920',
-    },
-    {
-      timestamp: '1785753601000',
-      name: 'KycAddressEvidenceAndLifetime1785753601000',
-    },
-    {
-      timestamp: '1785753601100',
-      name: 'RewardRuleProposalLinks1785753601100',
-    },
-    {
-      timestamp: '1785753601200',
-      name: 'RevokeRuntimeAuditEventDelete1785753601200',
-    },
-    {
-      timestamp: '1785753601300',
-      name: 'SharedCustomerDailyOutboundAllowance1785753601300',
-    },
-    {
-      timestamp: '1785753601301',
-      name: 'CustomerOneToOneNotifications1785753601301',
-    },
+  // The full merged chain is 195 identities (185 baseline + 10 Arena 22 push/app-scope migrations):
+  // 1001 and 1002 sort after 1000, and 2000-2006 follow 1301. Every identity from 0813 up is
+  // pinned here so a silently skipped or renamed migration fails this check.
+  expect(ledger).toHaveLength(195);
+  expect(ledger.slice(-20)).toEqual([
+    { timestamp: '1785753600813', name: 'CreatePlatformFundsBankComparisons1785753600813' },
+    { timestamp: '1785753600814', name: 'SeedNigeriaMobileMoneyTierLimitDefaultsV11785753600814' },
+    { timestamp: '1785753600900', name: 'BankToWalletMonnifyJourney1785753600900' },
+    { timestamp: '1785753600901', name: 'BankToWalletReturnRefunds1785753600901' },
+    { timestamp: '1785753600910', name: 'SettlementReportReconciliation1785753600910' },
+    { timestamp: '1785753600920', name: 'BankingCredentialProfiles1785753600920' },
+    { timestamp: '1785753601000', name: 'KycAddressEvidenceAndLifetime1785753601000' },
+    { timestamp: '1785753601001', name: 'CreatePushDeviceTokens1785753601001' },
+    { timestamp: '1785753601002', name: 'PushNotificationProviderChannel1785753601002' },
+    { timestamp: '1785753601100', name: 'RewardRuleProposalLinks1785753601100' },
+    { timestamp: '1785753601200', name: 'RevokeRuntimeAuditEventDelete1785753601200' },
+    { timestamp: '1785753601300', name: 'SharedCustomerDailyOutboundAllowance1785753601300' },
+    { timestamp: '1785753601301', name: 'CustomerOneToOneNotifications1785753601301' },
+    { timestamp: '1785753602000', name: 'BindPushTokenToInstallationSession1785753602000' },
+    { timestamp: '1785753602001', name: 'AuthenticationSessionLineage1785753602001' },
+    { timestamp: '1785753602002', name: 'PushPendingRevocations1785753602002' },
+    { timestamp: '1785753602003', name: 'ExpandPushAppScopesAndAudiences1785753602003' },
+    { timestamp: '1785753602004', name: 'WorkforcePushSendPreviews1785753602004' },
+    { timestamp: '1785753602005', name: 'WorkforcePushMessageEvent1785753602005' },
+    { timestamp: '1785753602006', name: 'InstallationBindingSecret1785753602006' },
   ]);
   const rewardTable = await source.query<Array<{ table_name: string | null }>>(
     `SELECT to_regclass('public.reward_rule_proposal_links')::text AS table_name`,
