@@ -550,5 +550,13 @@
     "evidence_type": "jest",
     "remaining_dependency": "approval-list contract for FINANCE_CONTROLLER (dependency #5)",
     "notes": "Ledger & reversals governed-reversal block now carries the 'Independent approval stage' note (maker refused; approval recorded before the authorized executor consumes it) and the 'Two distinct service steps' list (Decision: independent approval of matching payload; Execution: approved reversal consumed atomically). The two-step maker/checker flow is the existing governed reversal; the frame's separate standalone title/route and 'Prototype compression only' aside are not adopted because the real two-step flow exists. Jest ledger-operations.test.tsx 6/6. Commit 5338e02."
+  },
+  "F14": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "jest",
+    "remaining_dependency": "external provider/bank source is not configured; platform-funds comparison APIs exist but no verified external bank position can be shown",
+    "notes": "Cutoff comparison workspace now carries the 'Configuration required' / 'Missing is not zero' note (an absent bank position is never rendered as a zero balance or zero difference). The 11A comparison workflow (list + create + detail + settlement-report tab) predates this turn; the frame's single-read-only-panel depiction is not adopted because a working comparison flow exists. Jest a11-platform-funds-selection.test.tsx 5/5. Commit (F14 code) + overlay commit."
   }
 }
