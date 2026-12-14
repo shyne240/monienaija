@@ -8,10 +8,12 @@ import {
   View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { theme } from '../../theme';
+import { AgentTabBar } from '../../components/AgentTabBar';
 import { Button } from '../../components/Button';
 import { CapabilitiesList } from '../../components/CapabilitiesList';
 import {
@@ -27,6 +29,7 @@ import {
   formatNairaFromMinor,
   formatUpdatedAt,
 } from '../../utils/format';
+import type { RootStackParamList } from '../../navigation/types';
 import { useAuthStore } from '../../store/auth-store';
 
 const { brand } = theme;
@@ -52,7 +55,9 @@ type ServiceKey =
  * Money remains server-authoritative: the client formats minor units and never computes balances.
  */
 export const HomeScreen: React.FC = () => {
-  const navigation = useNavigation<any>();
+  // Typed rather than `any`: every route below is declared in RootStackParamList, so a
+  // destination that stops existing becomes a compile error instead of a silent no-op.
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { agentId } = useAuthStore();
   const [floatHidden, setFloatHidden] = useState(false);
 
@@ -133,6 +138,7 @@ export const HomeScreen: React.FC = () => {
       : '—';
 
   return (
+    <View style={styles.screen}>
     <ScrollView
       style={styles.page}
       contentContainerStyle={styles.container}
@@ -184,7 +190,7 @@ export const HomeScreen: React.FC = () => {
             <Text style={styles.errorText} testID="identity-error">
               {describeApiError(profileQuery.error)}
             </Text>
-            <Text style={styles.retryLink} testID="identity-retry" onPress={() => profileQuery.refetch()}>
+            <Text style={styles.retryLink} testID="identity-retry" onPress={() => void profileQuery.refetch()}>
               Retry
             </Text>
           </View>
@@ -262,7 +268,7 @@ export const HomeScreen: React.FC = () => {
             <Text
               style={styles.retryLink}
               testID="financial-retry"
-              onPress={() => financialQuery.refetch()}
+              onPress={() => void financialQuery.refetch()}
             >
               Retry
             </Text>
@@ -452,7 +458,7 @@ export const HomeScreen: React.FC = () => {
             <Text
               style={styles.retryLink}
               testID="receiving-retry"
-              onPress={() => receivingQuery.refetch()}
+              onPress={() => void receivingQuery.refetch()}
             >
               Retry
             </Text>
@@ -525,7 +531,7 @@ export const HomeScreen: React.FC = () => {
             <Text
               style={styles.retryLink}
               testID="capabilities-retry"
-              onPress={() => capabilitiesQuery.refetch()}
+              onPress={() => void capabilitiesQuery.refetch()}
             >
               Retry
             </Text>
@@ -554,6 +560,11 @@ export const HomeScreen: React.FC = () => {
         />
       </View>
     </ScrollView>
+
+      {/* Persistent primary navigation. The footer button above is kept because it is an
+          established shortcut and its testID is relied on; the tab bar only adds a second path. */}
+      <AgentTabBar active="Home" onNavigate={(key) => navigation.navigate(key)} />
+    </View>
   );
 };
 
@@ -674,6 +685,11 @@ function maskPhone(phone: string): string {
 }
 
 const styles = StyleSheet.create({
+  /** Column so the tab bar sits below the scroll area instead of over it. */
+  screen: {
+    flex: 1,
+    backgroundColor: brand.surface.page,
+  },
   page: {
     backgroundColor: brand.surface.page,
   },

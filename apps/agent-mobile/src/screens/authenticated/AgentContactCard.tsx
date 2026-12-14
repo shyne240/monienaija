@@ -4,6 +4,7 @@ import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
 import { ApiClient } from '../../services/api-client';
 import { theme } from '../../theme';
+import { toPressHandler } from '../../utils/press-handler';
 
 const { brand } = theme;
 
@@ -122,7 +123,7 @@ export const AgentContactCard: React.FC = () => {
         }}
         style={styles.input}
       />
-      <Button label="Request verification code" onPress={requestCode} loading={busy} />
+      <Button label="Request verification code" onPress={toPressHandler(requestCode)} loading={busy} />
       {!!requestedPhone && (
         <>
           <Text>Enter the code for {requestedPhone}.</Text>
@@ -137,7 +138,7 @@ export const AgentContactCard: React.FC = () => {
             onChangeText={setCode}
             style={styles.input}
           />
-          <Button label="Verify phone" onPress={verifyCode} loading={busy} />
+          <Button label="Verify phone" onPress={toPressHandler(verifyCode)} loading={busy} />
         </>
       )}
       {contact?.registeredPhone && (
@@ -146,7 +147,7 @@ export const AgentContactCard: React.FC = () => {
           <Button
             variant="outline"
             label={contact.smsEnabled ? 'Disable SMS notifications' : 'Enable SMS notifications'}
-            onPress={() => preference(!contact.smsEnabled)}
+            onPress={() => void preference(!contact.smsEnabled)}
             loading={busy}
           />
         </>

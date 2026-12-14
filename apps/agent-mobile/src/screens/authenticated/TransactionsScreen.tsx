@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../theme';
+import { AgentTabBar } from '../../components/AgentTabBar';
 
 const { brand } = theme;
 import { Button } from '../../components/Button';
@@ -171,7 +172,7 @@ export const TransactionsScreen: React.FC = () => {
       <ErrorState
         title="Could not load transaction history"
         message={describeApiError(historyQuery.error)}
-        onRetry={() => historyQuery.refetch()}
+        onRetry={() => void historyQuery.refetch()}
       />
     );
   }
@@ -222,6 +223,7 @@ export const TransactionsScreen: React.FC = () => {
           ) : null
         }
       />
+      <AgentTabBar active="History" onNavigate={(key) => navigation.navigate(key)} />
     </View>
   );
 };

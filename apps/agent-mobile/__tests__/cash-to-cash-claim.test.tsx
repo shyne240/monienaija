@@ -7,9 +7,10 @@ import { CashToCashClaimRecipientScreen } from '../src/screens/authenticated/cas
 import { CashToCashClaimConfirmScreen } from '../src/screens/authenticated/cash-to-cash/CashToCashClaimConfirmScreen';
 import { CashToCashClaimSuccessScreen } from '../src/screens/authenticated/cash-to-cash/CashToCashClaimSuccessScreen';
 import { SecureStorage } from '../src/services/secure-storage';
+import * as pendingOperation from '../src/services/pending-operation';
 import { useAuthStore } from '../src/store/auth-store';
+import type * as AgentApi from '../src/services/agent-api';
 import {
-  describeApiError,
   describeCashToCashClaimError,
   type ResolvedCustomerRecipientView,
   type AgentCashToCashClaimResult,
@@ -23,7 +24,13 @@ jest.mock('../src/services/agent-api', () => ({
   agentCashToCashClaimByNumber: jest.fn(),
   getAgentCashToCashClaim: jest.fn(),
   recoverAgentCashToCashClaimByNumber: jest.fn(),
+  // A086 advisory preflight. Present so the screen's effect resolves; these tests assert the claim
+  // flow itself, so the verdict is left unremarkable.
+  preflightIdentityEligibility: jest.fn(),
   describeApiError: jest.requireActual('../src/services/agent-api').describeApiError,
+  describeIdentityEligibility: jest.requireActual<typeof AgentApi>(
+    '../src/services/agent-api',
+  ).describeIdentityEligibility,
   describeCashToCashClaimError: jest.requireActual('../src/services/agent-api')
     .describeCashToCashClaimError,
 }));
@@ -35,6 +42,7 @@ const mockApi = jest.requireMock('../src/services/agent-api') as {
   agentCashToCashClaimByNumber: jest.Mock;
   getAgentCashToCashClaim: jest.Mock;
   recoverAgentCashToCashClaimByNumber: jest.Mock;
+  preflightIdentityEligibility: jest.Mock;
 };
 
 const mockNavigate = jest.fn();
@@ -114,6 +122,19 @@ describe('Cash→Cash Claim — Step 1: Beneficiary Identification, Sender Phone
   beforeEach(() => {
     jest.clearAllMocks();
     useAuthStore.setState({ agentId: 'recipient-test-agent' });
+    // Advisory preflight: resolved to ELIGIBLE by default so it never interferes. Its own suite
+    // (a086-identity-eligibility-preflight) covers the verdicts and the fail-open behaviour.
+    mockApi.preflightIdentityEligibility.mockResolvedValue({
+      receivingNumber: '8012345678',
+      display: 'Emeka Obi',
+      redemptionMethod: 'AGENT_CASH',
+      eligibility: {
+        verdict: 'ELIGIBLE',
+        reason: 'CURRENT_APPROVED_ASSESSMENT',
+        checkedAt: new Date().toISOString(),
+        advisory: true,
+      },
+    });
   });
 
   test('valid beneficiary phone, sender phone, and 6-digit transfer number resolves and renders identity', async () => {
@@ -244,6 +265,17 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
   beforeEach(() => {
     jest.clearAllMocks();
     useAuthStore.setState({ agentId: 'agent-uuid-claim-1' });
+    mockApi.preflightIdentityEligibility.mockResolvedValue({
+      receivingNumber: '8012345678',
+      display: 'Emeka Obi',
+      redemptionMethod: 'AGENT_CASH',
+      eligibility: {
+        verdict: 'ELIGIBLE',
+        reason: 'CURRENT_APPROVED_ASSESSMENT',
+        checkedAt: new Date().toISOString(),
+        advisory: true,
+      },
+    });
     mockApi.getAgentCashToCashClaim.mockRejectedValue(
       apiError('Cash-to-Cash claim not found for this Agent', 404),
     );
@@ -517,7 +549,7 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
     );
   });
 
-  test('server error translations: already claimed (409)', async () => {
+  test('server error translations: already redeemed (409) forbids a second cash handover', async () => {
     mockApi.requestAgentMfaChallenge.mockResolvedValue(mfaChallenge);
     mockApi.agentCashToCashClaim.mockRejectedValue(apiError('Transfer already claimed', 409));
     const { getByTestId } = wrap(<CashToCashClaimConfirmScreen />);
@@ -532,7 +564,8 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
 
     await waitFor(() =>
       expect(getByTestId('c2c-claim-confirm-error').props.children).toBe(
-        'This Cash→Cash transfer has already been claimed.',
+        'This Cash→Cash transfer has already been redeemed, so it cannot be paid again. ' +
+          'Do not hand over any cash for it. Open the transaction receipt to see the authorized redemption.',
       ),
     );
   });
@@ -719,8 +752,10 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
     fireEvent.changeText(getByTestId('c2c-claim-otp-input'), '123456');
     fireEvent.changeText(getByTestId('c2c-claim-agent-pin-input'), '12');
     fireEvent.press(getByTestId('c2c-claim-submit'));
+    // Entry stays permissive (a legacy-length PIN must still be able to authorize), so the
+    // message asks for the PIN rather than rejecting the shape client-side.
     expect(getByTestId('c2c-claim-confirm-error').props.children).toBe(
-      'Agent transaction PIN must be 4 to 12 numeric digits',
+      'Enter your Agent transaction PIN',
     );
     expect(mockApi.agentCashToCashClaim).not.toHaveBeenCalled();
 
@@ -830,6 +865,126 @@ describe('Cash→Cash Claim — Step 2: Confirmation & Multi-party Verification'
         }),
       ),
     );
+  });
+
+  // ── A086: identity evidence notice ────────────────────────────────────────────────────────────
+  test('A086: presents the identity-evidence rule and never claims the customer is verified', async () => {
+    const { getByTestId, getByText, queryByText, queryAllByText } = wrap(
+      <CashToCashClaimRecipientScreen />,
+    );
+    const flat = (v: unknown): string =>
+      typeof v === 'string'
+        ? v
+        : Array.isArray(v)
+          ? v.map(flat).join(' ')
+          : v && typeof v === 'object' && 'props' in (v as Record<string, unknown>)
+            ? flat(((v as { props: { children?: unknown } }).props ?? {}).children)
+            : '';
+
+    await waitFor(() => expect(getByTestId('c2c-claim-verify-button')).toBeTruthy());
+
+    // The frame's own notice is reproduced verbatim in substance.
+    expect(getByText('Identity evidence required')).toBeTruthy();
+    expect(getByText(/A document upload alone does not establish verified identity/i)).toBeTruthy();
+
+    // The Agent App has no Agent-readable KYC read, so the screen must say so rather than implying
+    // it checked. This is the honest limitation, not a placeholder for a future claim.
+    expect(getByTestId('customer-identity-evidence-limit')).toBeTruthy();
+
+    // Critically: no invented approval state anywhere on this step.
+    // Every "verified" on this step must be a NEGATION. A positive assertion would be inventing
+    // an approval this app cannot read, which is exactly what A086 forbids.
+    const verifiedClaims = queryAllByText(/verif/i)
+      .map((n) => flat(n.props.children))
+      .filter((t) => /\bverified\b/i.test(t));
+    expect(verifiedClaims.length).toBeGreaterThan(0);
+    for (const claim of verifiedClaims) {
+      expect(claim).toMatch(/does not establish verified|will not claim the customer is verified/i);
+    }
+    expect(queryByText(/KYC APPROVED/)).toBeNull();
+    expect(queryByText(/^Approved$/)).toBeNull();
+  });
+
+  test('A086: the identity notice adds no verification mechanism of its own', async () => {
+    const { getByTestId, queryByTestId } = wrap(<CashToCashClaimRecipientScreen />);
+    await waitFor(() => expect(getByTestId('c2c-claim-verify-button')).toBeTruthy());
+
+    // Exactly one verification action exists on this step: the approved beneficiary lookup.
+    expect(getByTestId('c2c-claim-verify-button')).toBeTruthy();
+    expect(queryByTestId('c2c-claim-identity-upload')).toBeNull();
+    expect(queryByTestId('c2c-claim-identity-approve')).toBeNull();
+    expect(queryByTestId('c2c-claim-identity-retry')).toBeNull();
+  });
+
+  // ── A088: session expiry blocks authorization and preserves the key ──────────────────────────
+  test('A088: an expired session is not treated as a definitive rejection of the claim', async () => {
+    mockApi.requestAgentMfaChallenge.mockResolvedValue(mfaChallenge);
+    mockApi.agentCashToCashClaim.mockRejectedValue(apiError('Invalid or expired session', 401));
+    const clearClaimSpy = jest.spyOn(pendingOperation, 'clearPendingCashToCashLocatorClaim');
+    const { getByTestId, queryByTestId } = wrap(<CashToCashClaimConfirmScreen />);
+
+    await waitForClaimForm(getByTestId);
+    fireEvent.press(getByTestId('mfa-request-button'));
+    await waitFor(() => expect(getByTestId('mfa-ready-title')).toBeTruthy());
+    fireEvent.changeText(getByTestId('c2c-claim-code-input'), '87654321');
+    fireEvent.changeText(getByTestId('c2c-claim-otp-input'), '123456');
+    fireEvent.press(getByTestId('c2c-claim-submit'));
+
+    // The defect this guards: the "definitive < 500" branch used to retire the persisted pending
+    // record on a 401. That record holds the ORIGINAL idempotency key, so clearing it let a
+    // signed-in Agent submit a fresh key for work that may already have committed.
+    await waitFor(() => expect(mockApi.agentCashToCashClaim).toHaveBeenCalled());
+    expect(clearClaimSpy).not.toHaveBeenCalled();
+
+    // No uncertain-outcome recovery panel: an expired session proves nothing was authorized, so
+    // offering ambiguous-outcome recovery would misdescribe what happened.
+    expect(queryByTestId('c2c-claim-post-submit-recovery-button')).toBeNull();
+  });
+
+  test('A088: the expiry message lands on Sign In, because the client purges the session first', async () => {
+    // This is the behavioural truth the earlier draft of this test got wrong. A bearer-expired 401
+    // purges the session inside ApiClient BEFORE the confirmation screen's onError runs, so the
+    // Agent never sees a banner there — they land on Sign In. Asserting an in-screen banner was
+    // asserting a path that cannot execute.
+    // The store only records the explanation when a session was actually active, which is the real
+    // situation: the Agent was signed in and mid-claim when the session lapsed.
+    useAuthStore.setState({
+      isAuthenticated: true,
+      isLoading: false,
+      agentId: 'f7f95e3e-345b-4f5e-8a76-30b563ebcb87',
+      session: {
+        accessToken: 't',
+        tokenType: 'Bearer',
+        expiresAt: new Date(Date.now() + 60000).toISOString(),
+        agentId: 'f7f95e3e-345b-4f5e-8a76-30b563ebcb87',
+        sessionId: 's',
+      },
+      error: null,
+    });
+    const { purgeAgentSessionFromStorage } = jest.requireActual('../src/services/api-client') as {
+      purgeAgentSessionFromStorage: (notify?: boolean) => Promise<void>;
+    };
+    await purgeAgentSessionFromStorage(true);
+    // The store's purge handler is what routes the Agent to Sign In with an explanation.
+    await waitFor(() => expect(useAuthStore.getState().isAuthenticated).toBe(false));
+    expect(useAuthStore.getState().error).toMatch(/session has expired/i);
+  });
+
+  test('A088: a PIN-style 401 that is not session expiry leaves the claim usable', async () => {
+    mockApi.requestAgentMfaChallenge.mockResolvedValue(mfaChallenge);
+    mockApi.agentCashToCashClaim.mockRejectedValue(apiError('Incorrect transaction PIN', 401));
+    const { getByTestId, queryByTestId } = wrap(<CashToCashClaimConfirmScreen />);
+
+    await waitForClaimForm(getByTestId);
+    fireEvent.press(getByTestId('mfa-request-button'));
+    await waitFor(() => expect(getByTestId('mfa-ready-title')).toBeTruthy());
+    fireEvent.changeText(getByTestId('c2c-claim-code-input'), '87654321');
+    fireEvent.changeText(getByTestId('c2c-claim-otp-input'), '123456');
+    fireEvent.press(getByTestId('c2c-claim-submit'));
+
+    await waitFor(() => expect(getByTestId('c2c-claim-confirm-error')).toBeTruthy());
+    // A wrong PIN is a credential rejection, not a dead session: do not demand a re-login.
+    expect(queryByTestId('c2c-claim-session-expired')).toBeNull();
   });
 });
 
@@ -968,4 +1123,5 @@ describe('Cash→Cash Claim — Step 3: Customer-Wallet Credit Receipt', () => {
       routes: [{ name: 'Home' }],
     });
   });
+
 });

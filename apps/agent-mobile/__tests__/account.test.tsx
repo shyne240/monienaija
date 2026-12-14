@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AccountScreen } from '../src/screens/authenticated/AccountScreen';
 import { useAuthStore } from '../src/store/auth-store';
@@ -177,7 +178,11 @@ const receivingFixture = {
 
 function wrap(ui: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(
+      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
+        <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+      </SafeAreaProvider>,
+    );
 }
 
 describe('AccountScreen (real Agent information)', () => {
@@ -213,7 +218,6 @@ describe('AccountScreen (real Agent information)', () => {
     expect(getByText('ref-agent-9')).toBeTruthy();
     expect(getAllByText('ACTIVE').length).toBeGreaterThan(0);
     expect(getByText('Gold Agent (GOLD)')).toBeTruthy();
-    expect(getByText('2348000009')).toBeTruthy();
 
     // PIN status card (V1-AGENT-MOBILE-10)
     expect(getByTestId('account-pin-card')).toBeTruthy();
@@ -229,100 +233,20 @@ describe('AccountScreen (real Agent information)', () => {
     fireEvent.press(getByTestId('nav-support'));
     expect(mockNavigate).toHaveBeenCalledWith('Support');
 
-    // Outlets
-    expect(getByText('HQ — Wuse 2')).toBeTruthy();
-    expect(getByText(/12 Aminu Kano Cres/)).toBeTruthy();
-    expect(getByText('Branch Outlet')).toBeTruthy();
-    // Terminal joined to outlet presentation
-    expect(getByText('Counter POS')).toBeTruthy();
-    expect(getAllByText(/HQ — Wuse 2/).length).toBeGreaterThan(1);
-    expect(getByText(/SN-9981/)).toBeTruthy();
+    // A081–A083: this page no longer inlines contact/services/network content — it NAVIGATES to
+    // the approved sub-screens. The content assertions for those live in their own suites
+    // (account-sub-screens.test.tsx), where they test the screen that now owns the data.
+    for (const [chip, route] of [
+      ['contact', 'AccountContactDetails'],
+      ['services', 'AccountServicesLimits'],
+      ['network', 'AccountOutletsTerminals'],
+    ] as const) {
+      fireEvent.press(getByTestId(`account-section-${chip}`));
+      expect(mockNavigate).toHaveBeenCalledWith(route);
+    }
 
     // Raw secrets/passwords are never displayed.
     expect(queryByText(/password/i)).toBeNull();
-  });
-
-  test('capability summary is fail-closed (requires upgraded class never shown as enabled)', async () => {
-    const { getAllByText, getByText, getByTestId } = wrap(<AccountScreen />);
-    await waitFor(() => expect(getByTestId('account-capabilities-list')).toBeTruthy());
-    expect(getAllByText('Enabled')).toHaveLength(2);
-    expect(getAllByText('Unavailable')).toHaveLength(1);
-    expect(getByText('Requires upgraded class')).toBeTruthy();
-  });
-
-  test('limits card renders only server-configured buckets with server-provided values', async () => {
-    const { getByTestId, getByText, queryByTestId } = wrap(<AccountScreen />);
-    await waitFor(() => expect(getByTestId('limit-bucket-cash_to_wallet-outgoing')).toBeTruthy());
-    // The configured bucket renders its label and the server-provided remaining/limit values.
-    expect(getByText('Cash→Wallet — float spend')).toBeTruthy();
-    expect(getByTestId('limit-window-daily_amount')).toBeTruthy();
-    expect(getByText(/Max per transaction/)).toBeTruthy();
-    // Unconfigured buckets are never rendered as rows and never fabricate a limit.
-    expect(queryByTestId('limit-bucket-external_bank_transfer-outgoing')).toBeNull();
-  });
-
-  test('limits card renders an unknown remaining amount as — instead of inventing 0', async () => {
-    mockApi.getAgentLimits.mockResolvedValue({
-      ...limitsFixture,
-      products: [
-        {
-          ...limitsFixture.products[0],
-          windows: [
-            {
-              ...limitsFixture.products[0].windows[0],
-              remainingMinor: null,
-              remainingCount: null,
-            },
-          ],
-        },
-      ],
-    });
-    const { getByTestId } = wrap(<AccountScreen />);
-    await waitFor(() => expect(getByTestId('limit-window-daily_amount')).toBeTruthy());
-    const rendered = JSON.stringify(getByTestId('limit-window-daily_amount').props.children);
-    expect(rendered).toContain('—');
-    expect(rendered).not.toContain('₦0');
-  });
-
-  test('limits card states plainly when nothing is configured, and says money movement stays blocked', async () => {
-    mockApi.getAgentLimits.mockResolvedValue({
-      ...limitsFixture,
-      products: [limitsFixture.products[1]],
-    });
-    const { getByTestId, getByText } = wrap(<AccountScreen />);
-    await waitFor(() => expect(getByTestId('account-limits-none')).toBeTruthy());
-    // Missing configuration is not a neutral state: agent money movement is refused until an
-    // operator assigns a limit, so the copy must not read as "you simply have no limits".
-    expect(getByText(/stay blocked until your institution assigns your limits/i)).toBeTruthy();
-  });
-
-  test('legacy: limits card states nothing is configured', async () => {
-    mockApi.getAgentLimits.mockResolvedValue({
-      ...limitsFixture,
-      products: [limitsFixture.products[1]],
-    });
-    const { getByTestId } = wrap(<AccountScreen />);
-    await waitFor(() => expect(getByTestId('account-limits-none')).toBeTruthy());
-  });
-
-  test('limits card exposes an error + retry state without blocking the rest of the screen', async () => {
-    mockApi.getAgentLimits.mockRejectedValue(new Error('boom'));
-    const { getByTestId } = wrap(<AccountScreen />);
-    await waitFor(() => expect(getByTestId('account-limits-error')).toBeTruthy());
-    expect(getByTestId('account-limits-retry')).toBeTruthy();
-    // The profile card still renders — one failing surface never blocks the rest.
-    expect(getByTestId('account-reference')).toBeTruthy();
-    mockApi.getAgentLimits.mockResolvedValue(limitsFixture);
-    fireEvent.press(getByTestId('account-limits-retry'));
-    await waitFor(() => expect(getByTestId('limit-bucket-cash_to_wallet-outgoing')).toBeTruthy());
-  });
-
-  test('empty outlets and terminals render explicit empty states', async () => {
-    mockApi.getAgentOutlets.mockResolvedValue([]);
-    mockApi.getAgentTerminals.mockResolvedValue([]);
-    const { getByTestId } = wrap(<AccountScreen />);
-    await waitFor(() => expect(getByTestId('account-outlets-empty')).toBeTruthy());
-    expect(getByTestId('account-terminals-empty')).toBeTruthy();
   });
 
   test('logout invokes the auth store logout flow', async () => {

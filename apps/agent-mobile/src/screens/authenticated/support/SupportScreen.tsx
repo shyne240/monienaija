@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { AgentTabBar } from '../../../components/AgentTabBar';
 import { Button } from '../../../components/Button';
 import { LoadingState } from '../../../components/LoadingState';
 import { ErrorState } from '../../../components/ErrorState';
@@ -184,6 +185,7 @@ export const SupportScreen: React.FC = () => {
   }
 
   return (
+    <View style={styles.screen}>
     <FlatList
       data={tickets}
       keyExtractor={(item) => item.id}
@@ -195,6 +197,8 @@ export const SupportScreen: React.FC = () => {
       refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
       testID="support-ticket-list"
     />
+      <AgentTabBar active="Support" onNavigate={(key) => navigation.navigate(key)} />
+    </View>
   );
 };
 
@@ -243,6 +247,8 @@ function formatDate(iso?: string): string {
 }
 
 const styles = StyleSheet.create({
+  /** Column so the tab bar sits below the list. */
+  screen: { flex: 1, backgroundColor: brand.surface.page },
   container: {
     flexGrow: 1,
     padding: theme.spacing.lg,

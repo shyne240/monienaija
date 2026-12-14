@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SupportScreen } from '../src/screens/authenticated/support/SupportScreen';
 import { CreateSupportTicketScreen } from '../src/screens/authenticated/support/CreateSupportTicketScreen';
@@ -135,7 +136,11 @@ function wrap(ui: React.ReactElement) {
       },
     },
   });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(
+      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
+        <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+      </SafeAreaProvider>,
+    );
 }
 
 describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {

@@ -39,16 +39,27 @@ export async function agentLogin(agentId: string, password: string): Promise<Age
   return ApiClient.post<AgentLoginResult>('api/v1/agents/sessions', { agentId, password });
 }
 
-/** POST /api/v1/agents/credentials/rotate — mandatory temporary-credential rotation. */
+/**
+ * POST /api/v1/agents/credentials/rotate — mandatory temporary-credential rotation.
+ *
+ * `currentCredential` is whatever the Agent was issued: the 16-character base64url temporary
+ * credential, a legacy password, or an existing six-digit passcode. The server accepts all of
+ * them so nobody is locked out mid-migration.
+ *
+ * `newPasscode` is the new authoritative shape — exactly six numeric digits, enforced by the
+ * server's `IsAgentPasscode` validator. The wire field is `newPasscode` (it was `newPassword`
+ * when the rule was 8–128 free-text characters); the rename is deliberate so an old build fails
+ * loudly instead of setting a wrongly-shaped secret.
+ */
 export async function agentRotateCredentials(
   agentId: string,
-  currentPassword: string,
-  newPassword: string,
+  currentCredential: string,
+  newPasscode: string,
 ): Promise<AgentSession> {
   return ApiClient.post<AgentSession>('api/v1/agents/credentials/rotate', {
     agentId,
-    currentPassword,
-    newPassword,
+    currentPassword: currentCredential,
+    newPasscode,
   });
 }
 
@@ -200,7 +211,7 @@ export async function getAgentReceivingNumber(): Promise<AgentReceivingNumberVie
   if (raw && raw.receivingNumber === null) {
     return null;
   }
-  return raw as AgentReceivingNumberView;
+  return raw;
 }
 
 /** GET /agents/me/outlets — safe projection list (array, possibly empty). */
@@ -373,6 +384,62 @@ export async function resolveAgentRecipient(identifier: string): Promise<Resolve
     display: raw.display,
     status: raw.status,
   };
+}
+
+/**
+ * A086 — advisory identity-eligibility preflight.
+ *
+ * Sits on the SAME authorized beneficiary-resolution path, so entitlement and recipient binding are
+ * enforced server-side exactly as for `resolveCustomerRecipient`. The app uses it to tell an Agent
+ * up front whether a claim is worth starting, and — critically — to distinguish "the customer is not
+ * eligible" from "we could not find out".
+ *
+ * It is ADVISORY. It never authorizes anything and must never gate a cash handover: settlement
+ * revalidates independently, and a stale ELIGIBLE here is caught there.
+ */
+export type IdentityEligibilityVerdict = 'ELIGIBLE' | 'INELIGIBLE' | 'UNABLE_TO_DETERMINE';
+
+export interface IdentityEligibilityView {
+  verdict: IdentityEligibilityVerdict;
+  reason: string;
+  checkedAt: string;
+  advisory: true;
+}
+
+export interface IdentityEligibilityPreflight {
+  receivingNumber: string;
+  display: string;
+  redemptionMethod: 'CUSTOMER_WALLET' | 'AGENT_CASH';
+  eligibility: IdentityEligibilityView;
+}
+
+export async function preflightIdentityEligibility(
+  identifier: string,
+  redemptionMethod: 'CUSTOMER_WALLET' | 'AGENT_CASH',
+): Promise<IdentityEligibilityPreflight> {
+  return ApiClient.get<IdentityEligibilityPreflight>(
+    `${RECIPIENT_RESOLUTION_PATH}/identity-eligibility?identifier=${encodeURIComponent(
+      identifier.trim(),
+    )}&redemptionMethod=${redemptionMethod}`,
+  );
+}
+
+/**
+ * Agent-facing copy for a preflight verdict.
+ *
+ * `UNABLE_TO_DETERMINE` deliberately does NOT read as a refusal: telling an Agent a real customer is
+ * ineligible when the check simply failed is a false statement about that customer, and would invite
+ * turning them away. It also does not read as approval.
+ */
+export function describeIdentityEligibility(result: IdentityEligibilityView): string {
+  switch (result.verdict) {
+    case 'ELIGIBLE':
+      return 'Identity evidence looks eligible. Final checks run again when you authorize — this is not permission to hand over cash.';
+    case 'INELIGIBLE':
+      return 'This beneficiary is not currently eligible for this payout. Ask them to complete verification before paying out.';
+    default:
+      return 'Eligibility could not be confirmed right now. Do not treat this as approved or as refused; check again before authorizing.';
+  }
 }
 
 export async function resolveCustomerRecipient(
@@ -837,8 +904,11 @@ const SIX_DIGIT_TRANSFER_NUMBER_REGEX = /^[0-9]{6}$/;
 export async function agentCashToCashClaimByNumber(
   request: AgentCashToCashClaimByNumberRequest,
 ): Promise<AgentCashToCashClaimResult> {
-  const { transferId: _forbiddenTransferId, ...rest } =
+  // Strip any stray `transferId` so a caller can never smuggle a UUID into the locator endpoint.
+  // The binding is named and dropped explicitly; the rest of the payload is forwarded unchanged.
+  const { transferId: droppedTransferId, ...rest } =
     request as AgentCashToCashClaimByNumberRequest & { transferId?: unknown };
+  void droppedTransferId;
   const trimmedTransferNumber = String(rest.transferNumber ?? '').trim();
   if (!SIX_DIGIT_TRANSFER_NUMBER_REGEX.test(trimmedTransferNumber)) {
     throw new Error('Transfer number must be an exact 6-digit string (e.g. 000042).');
@@ -934,7 +1004,16 @@ export function describeCashToCashClaimError(error: unknown): string {
         return 'This Cash→Cash transfer has expired and cannot be claimed.';
       }
       if (/already claimed/i.test(msg)) {
-        return 'This Cash→Cash transfer has already been claimed.';
+        // Design frame A090 ("Already redeemed... This transfer cannot be paid again... No new
+        // cash handover"). The backend's own message is "Transfer already claimed; use receipt
+        // recovery" — it names the recovery route, which the old copy dropped, and the design adds
+        // the consequence an Agent standing in front of a customer actually needs: no second
+        // handover. Keeping only "has already been claimed" leaves the two dangerous readings open
+        // (try again, or pay it out anyway), so both are closed explicitly.
+        return (
+          'This Cash→Cash transfer has already been redeemed, so it cannot be paid again. ' +
+          'Do not hand over any cash for it. Open the transaction receipt to see the authorized redemption.'
+        );
       }
       if (/Idempotency key/i.test(msg)) {
         return 'Idempotency conflict. Retry with a new attempt.';
@@ -948,13 +1027,25 @@ export function describeCashToCashClaimError(error: unknown): string {
       if (/locked/i.test(msg)) {
         return 'Transfer code is locked due to too many failed attempts.';
       }
-      if (/current approved Customer KYC assessment/i.test(msg)) {
+      // A086: prefer the server's stable precondition code over pattern-matching its prose. The
+      // codes are the contract; the message text is not. Both are checked because older deployed
+      // servers may not send a code yet, but the code path is authoritative when present.
+      if (
+        code === 'CUSTOMER_CASH_PAYOUT_KYC_NOT_CURRENT' ||
+        /current approved Customer KYC assessment/i.test(msg)
+      ) {
         return 'Cash payout requires a current approved Customer KYC assessment. Request a KYC review if needed; physical cash handover is separate.';
       }
-      if (/Wallet redemption KYC assessment.*expired/i.test(msg)) {
+      if (
+        code === 'CUSTOMER_KYC_ASSESSMENT_NOT_VALID' ||
+        /Wallet redemption KYC assessment.*expired/i.test(msg)
+      ) {
         return 'Beneficiary wallet KYC assessment is not approved or has expired. A current approved KYC assessment is required for wallet redemption.';
       }
-      if (/identity not verified|KYC/i.test(msg)) {
+      if (
+        code === 'CUSTOMER_IDENTITY_NOT_APPROVED' ||
+        /identity not verified|KYC/i.test(msg)
+      ) {
         return 'Beneficiary identity is not verified. Customer KYC approval is required for wallet redemption.';
       }
       if (/Agent.*(eligible|class|permit)|CASH_TO_CASH/i.test(msg)) {
@@ -1142,6 +1233,26 @@ export function describeApiError(error: unknown): string {
     return error.message;
   }
   if (error instanceof Error && error.name === 'NetworkError') {
+    // A LOST RESPONSE IS NOT A FAILURE — AND NOT ONLY WHEN IT IS A TIMEOUT.
+    //
+    // `describeCashToCashError`, `describeCashOutError` and `describeCashToCashClaimError` all fall
+    // through to this function for network errors, so this single branch decides what an Agent is
+    // told whenever a financial request ends without an HTTP response.
+    //
+    // A timeout is the obvious ambiguous case: we stopped listening while the server may have been
+    // committing. But it is not the only one. A connection dropped after the request bytes went out
+    // — a lost response — produces the identical client-side rejection, and a generic transport
+    // failure cannot be distinguished from one either. All of them mean "we do not know", and the
+    // only honest instruction is to reconcile before submitting again.
+    //
+    // The sole case that may invite an immediate retry is a request we provably never sent, which
+    // the client marks `not-sent` (body could not be serialised, so `fetch` was never reached).
+    if ((error as Error & { outcomeUnknown?: boolean }).outcomeUnknown) {
+      return (
+        'The connection dropped before we got a confirmation, so it is not yet known whether this went through. ' +
+        'Do not start another one. Check your transactions, and contact support if it does not appear.'
+      );
+    }
     return 'No network connection. Check your connection and retry.';
   }
   if (error instanceof Error) {

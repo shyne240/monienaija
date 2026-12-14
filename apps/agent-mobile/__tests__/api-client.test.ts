@@ -5,6 +5,7 @@ import {
   AGENT_SESSION_KEYS,
   setBaseUrl,
   getBaseUrl,
+  DEFAULT_REQUEST_TIMEOUT_MS,
 } from '../src/services/api-client';
 import { SecureStorage } from '../src/services/secure-storage';
 import { useAuthStore } from '../src/store/auth-store';
@@ -115,5 +116,90 @@ describe('Agent Mobile API client', () => {
   test('base URL is configurable and trailing slashes are normalized', () => {
     setBaseUrl('http://192.168.1.50:3000/');
     expect(getBaseUrl()).toBe('http://192.168.1.50:3000');
+  });
+});
+
+/**
+ * An unresponsive endpoint must never hang the app.
+ *
+ * Regression: the Agent startup splash spans the session restore, so an API call that never
+ * settles left the app on the splash screen indefinitely with no error. A wrong base URL in a
+ * browser (the emulator loopback address) reproduces this exactly: the fetch is issued, nothing
+ * rejects, and the user has no way forward.
+ */
+describe('request timeout (an unreachable API cannot hang the app)', () => {
+  const realFetch = global.fetch;
+  const realAbortAny = (AbortSignal as unknown as { any?: unknown }).any;
+
+  beforeEach(() => {
+    setBaseUrl('http://127.0.0.1:9');
+  });
+
+  afterEach(() => {
+    global.fetch = realFetch;
+    (AbortSignal as unknown as { any?: unknown }).any = realAbortAny;
+  });
+
+  test('a fetch that never settles is reported as a network error after the timeout', async () => {
+    // A socket that accepts the call and then never answers. It honours abort — which is what a
+    // real fetch does — but never settles on its own.
+    global.fetch = jest.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => {
+            const err = new Error('aborted');
+            err.name = 'AbortError';
+            reject(err);
+          });
+        }),
+    ) as unknown as typeof fetch;
+
+    expect(DEFAULT_REQUEST_TIMEOUT_MS).toBeGreaterThan(0);
+
+    const started = Date.now();
+    await expect(ApiClient.get('agents/me', { timeoutMs: 30 })).rejects.toBeInstanceOf(
+      NetworkError,
+    );
+    // It gave up promptly rather than waiting for the default ceiling.
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  test('the timeout error tells the user to retry, and does not claim a financial outcome', async () => {
+    global.fetch = jest.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => {
+            const err = new Error('aborted');
+            err.name = 'AbortError';
+            reject(err);
+          });
+        }),
+    ) as unknown as typeof fetch;
+    await expect(ApiClient.get('agents/me', { timeoutMs: 20 })).rejects.toThrow(
+      /took too long to respond/i,
+    );
+  });
+
+  test('a caller-supplied cancellation is still honoured and stays an abort', async () => {
+    // Never-resolving fetch, but the caller cancels first.
+    global.fetch = jest.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => {
+            const err = new Error('aborted');
+            err.name = 'AbortError';
+            reject(err);
+          });
+        }),
+    ) as unknown as typeof fetch;
+
+    const controller = new AbortController();
+    const promise = ApiClient.get('agents/me', { signal: controller.signal, timeoutMs: 60_000 });
+    // Cancel on the next tick, i.e. AFTER the request has begun — matching real usage, and giving
+    // the mock time to attach its abort listener the way a real fetch would.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    controller.abort();
+
+    await expect(promise).rejects.toMatchObject({ name: 'AbortError' });
   });
 });

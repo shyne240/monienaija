@@ -1,15 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RouteProp} from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+import { AGENT_TRANSACTION_PIN_LENGTH } from '../../../config/credential-format';
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
+import { toPressHandler } from '../../../utils/press-handler';
+import { recordSessionExpiryRecovery } from '../../../utils/session-expiry';
 import {
   agentCashToCash,
   describeCashToCashError,
@@ -84,7 +88,12 @@ export const CashToCashConfirmScreen: React.FC = () => {
       // NEVER pass transferCode in navigation parameters (SEC-1 / C2C-5 / C2C-6).
       setPendingTransferCode(result.transferCode);
 
-      const { transferCode: _stripped, ...safeResult } = result;
+      // The server-issued transfer code is deliberately not carried into the success screen, so it
+      // cannot be re-read or shared from a receipt. Naming it and explicitly dropping it keeps the
+      // intent visible, and keeps the remaining payload exactly as the server sent it — narrowing
+      // by hand would silently lose fields whenever the result shape grows.
+      const { transferCode: droppedTransferCode, ...safeResult } = result;
+      void droppedTransferCode;
       const safeParams: SafeCashToCashResult = safeResult;
 
       navigation.reset({
@@ -96,6 +105,9 @@ export const CashToCashConfirmScreen: React.FC = () => {
       // A response alone cannot establish that a previous ambiguous attempt did not commit.
       // Keep the key until authoritative recovery or reconciliation can resolve it.
       setPin('');
+      // A088: if the session lapsed, leave a durable hint so the Agent is offered reconciliation
+      // after signing back in. Covers the funds-commitment (send) path.
+      await recordSessionExpiryRecovery(error, agentId, 'CASH_TO_CASH_SEND');
       // If the server refused authorization (fail-closed 503), record it so the entry screen stops
       // offering "Continue to Amount" — a progression the server has already refused. This is a
       // presentation flag only; the refusal itself is unchanged.
@@ -224,7 +236,7 @@ export const CashToCashConfirmScreen: React.FC = () => {
             autoCorrect={false}
             keyboardType="number-pad"
             secureTextEntry
-            label="Agent transaction PIN"
+            label={`Agent transaction PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
             placeholder="••••"
             value={pin}
             maxLength={32}
@@ -248,7 +260,7 @@ export const CashToCashConfirmScreen: React.FC = () => {
           <Button
             loading={cashToCashMutation.isPending}
             label={cashToCashMutation.isPending ? 'Processing…' : 'Authorize & Reserve Transfer'}
-            onPress={handleSubmit}
+            onPress={toPressHandler(handleSubmit)}
             testID="c2c-confirm-submit"
             style={styles.button}
           />

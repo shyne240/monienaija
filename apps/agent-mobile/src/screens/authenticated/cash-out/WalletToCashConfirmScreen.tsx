@@ -1,16 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RouteProp} from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+import { AGENT_TRANSACTION_PIN_LENGTH } from '../../../config/credential-format';
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import { MfaChallengeCard } from '../../../components/MfaChallengeCard';
+import { toPressHandler } from '../../../utils/press-handler';
 import {
   agentCashOut,
   recoverAgentCashOut,
@@ -25,6 +28,7 @@ import {
 } from '../../../services/agent-api';
 import { isChallengeExpired } from '../../../services/mfa-challenge';
 import { formatNairaFromMinor } from '../../../utils/format';
+import { mustPreservePendingOperation, recordSessionExpiryRecovery } from '../../../utils/session-expiry';
 import { useAuthStore } from '../../../store/auth-store';
 import {
   clearPendingAgentOperation,
@@ -330,12 +334,14 @@ export const WalletToCashConfirmScreen: React.FC = () => {
         setChallenge(null);
         setMfaInvalidatedRevision((rev) => rev + 1);
       }
-      if (isAmbiguousOperationOutcome(err)) {
+      await recordSessionExpiryRecovery(err, agentId, 'CASH_OUT');
+      if (mustPreservePendingOperation(err, isAmbiguousOperationOutcome)) {
         setPendingKey(effectiveKeyRef.current);
         setRecoveryPending(true);
       } else if (agentId) {
         await clearPendingAgentOperation(agentId, 'CASH_OUT');
       }
+      // A088: expiry blocks authorization; the key above is preserved for reconciliation.
     },
   });
 
@@ -615,7 +621,7 @@ export const WalletToCashConfirmScreen: React.FC = () => {
             autoCorrect={false}
             keyboardType="number-pad"
             secureTextEntry
-            label="Agent transaction PIN"
+            label={`Agent transaction PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
             placeholder="••••"
             value={agentPin}
             maxLength={32}
@@ -635,13 +641,15 @@ export const WalletToCashConfirmScreen: React.FC = () => {
             </Text>
           )}
 
+          {/* A088: expiry is handled centrally — the session purge returns the operator to Sign
+              In before this banner could ever render. See session-expiry.ts. */}
           <Button
             loading={cashOutMutation.isPending}
             disabled={
               cashOutMutation.isPending || !operationKey || recoveryPending || pendingMismatch
             }
             label={cashOutMutation.isPending ? 'Processing…' : 'Authorize cash-out'}
-            onPress={handleSubmit}
+            onPress={toPressHandler(handleSubmit)}
             testID="w2c-confirm-submit"
             style={styles.button}
           />
@@ -717,6 +725,23 @@ const styles = StyleSheet.create({
     color: brand.ink.muted,
     lineHeight: 17,
     marginBottom: theme.spacing.sm,
+  },
+  expiredBanner: {
+    backgroundColor: brand.alert.amberWash,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.sm,
+  },
+  expiredTitle: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.alert.amberInk,
+  },
+  expiredBody: {
+    fontSize: theme.typography.sizes.sm,
+    color: brand.ink.body,
+    lineHeight: 20,
   },
   errorText: {
     color: theme.colors.feedback.error,

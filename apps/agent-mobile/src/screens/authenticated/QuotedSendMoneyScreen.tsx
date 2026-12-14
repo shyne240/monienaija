@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../../navigation/types';
 import { ApiClient } from '../../services/api-client';
 import { SecureStorage } from '../../services/secure-storage';
 import { useAuthStore } from '../../store/auth-store';
 import { Button } from '../../components/Button';
 import { theme } from '../../theme';
+import { toPressHandler } from '../../utils/press-handler';
 
 const { brand } = theme;
 
@@ -92,7 +95,7 @@ export const QuotedSendMoneyScreen: React.FC = () => {
 };
 
 const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> = ({ ownerId }) => {
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState('');
   const [pending, setPending] = useState<Pending | null>(null);
@@ -113,7 +116,9 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
   const base = 'api/v1/agents/me';
   useEffect(() => {
     let alive = true;
-    (async () => {
+    // Not a floating promise: restore failures must land in the visible storage-error state
+    // rather than becoming an unhandled rejection after the effect has already returned.
+    void (async () => {
       try {
         if (!ownerId) throw new Error('Missing signed-in owner');
         const raw = await SecureStorage.getDurable(storageKey);
@@ -371,7 +376,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
                   setQuote(null);
                 }}
               />
-              <Button label="Verify recipient" onPress={verify} loading={busy} />
+              <Button label="Verify recipient" onPress={toPressHandler(verify)} loading={busy} />
               {beneficiaries
                 .filter((b) => b.isActive && b.receivingNumber)
                 .map((b) => (
@@ -399,7 +404,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
               <Button
                 label="Save recipient"
                 variant="outline"
-                onPress={saveRecipient}
+                onPress={toPressHandler(saveRecipient)}
                 loading={busy}
               />
               <Text>Amount in NGN</Text>
@@ -413,7 +418,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
                   setQuote(null);
                 }}
               />
-              <Button label="Review fees" onPress={getQuote} loading={busy} />
+              <Button label="Review fees" onPress={toPressHandler(getQuote)} loading={busy} />
             </>
           )}
           {quote && (
@@ -435,7 +440,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
               />
               <Button
                 label={pending ? 'Retry same confirmation' : 'Confirm transfer'}
-                onPress={confirm}
+                onPress={toPressHandler(confirm)}
                 disabled={!canRetry}
                 loading={busy}
               />
@@ -445,7 +450,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
             <Button
               label="Check transfer status"
               variant="outline"
-              onPress={check}
+              onPress={toPressHandler(check)}
               loading={busy}
             />
           )}
@@ -469,7 +474,7 @@ const QuotedSendMoneyForOwner: React.FC<{ ownerId: string | null | undefined }> 
             <Button
               label="Check transfer status"
               variant="outline"
-              onPress={check}
+              onPress={toPressHandler(check)}
               loading={busy}
             />
           )}

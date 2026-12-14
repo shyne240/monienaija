@@ -1,10 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import type { RouteProp} from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+import {
+  AGENT_TRANSACTION_PIN_LENGTH,
+  isAcceptableTransactionPinEntry,
+  isNewAgentTransactionPin,
+} from '../../../config/credential-format';
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
@@ -18,7 +24,11 @@ import {
 import { useAuthStore } from '../../../store/auth-store';
 import type { RootStackParamList } from '../../../navigation/types';
 
-const PIN_REGEX = /^\d{4,12}$/;
+/**
+ * Legacy entry guard only. A CURRENT PIN may be any length the platform previously issued (4–32),
+ * so this must stay permissive; the NEW PIN is checked with `isNewAgentTransactionPin`.
+ */
+const LEGACY_ENTRY_OK = isAcceptableTransactionPinEntry;
 
 /**
  * Agent Set / Change Transaction PIN Screen (V1-AGENT-MOBILE-10 / PIN-2..4, hardened V1-AGENT-05).
@@ -27,7 +37,11 @@ const PIN_REGEX = /^\d{4,12}$/;
  * - Supports initial creation (mode === 'CREATE', POST transaction-pin — CREATE-ONLY,
  *   409 if a PIN already exists) and a known-PIN change (mode === 'ROTATE', POST
  *   transaction-pin/change — a single atomic request).
- * - Validates 4-12 numeric digits client-side.
+ * - New PIN is EXACTLY FOUR digits (owner-approved contract), enforced server-side by
+ *   `IsAgentTransactionPin` and mirrored here for instant feedback.
+ * - A CURRENT PIN is accepted at any legacy length (4–32) so an Agent whose PIN predates the
+ *   four-digit rule can still prove it and migrate. Nothing is truncated or reset.
+ * - The transaction PIN is NOT the sign-in passcode; the copy says so explicitly.
  * - In ROTATE mode, the server verifies the current PIN and rotates it in ONE request
  *   (changeAgentTransactionPin). V1-AGENT-05 note: this used to be a client-orchestrated
  *   "verify PIN, then call set-PIN" two-step flow — a client-side-only check that any
@@ -96,8 +110,8 @@ export const SetTransactionPinScreen: React.FC = () => {
         setClientError('Enter your current Transaction PIN.');
         return;
       }
-      if (!PIN_REGEX.test(currentPin.trim())) {
-        setClientError('Current PIN must be 4 to 12 numeric digits.');
+      if (!LEGACY_ENTRY_OK(currentPin.trim())) {
+        setClientError('Enter your current Transaction PIN.');
         return;
       }
     }
@@ -107,8 +121,10 @@ export const SetTransactionPinScreen: React.FC = () => {
       return;
     }
 
-    if (!PIN_REGEX.test(newPin.trim())) {
-      setClientError('New PIN must be 4 to 12 numeric digits.');
+    if (!isNewAgentTransactionPin(newPin.trim())) {
+      setClientError(
+        `Your new Transaction PIN must be exactly ${AGENT_TRANSACTION_PIN_LENGTH} digits.`,
+      );
       return;
     }
 
@@ -174,8 +190,8 @@ export const SetTransactionPinScreen: React.FC = () => {
         </Text>
         <Text style={styles.helper}>
           {isRotate
-            ? 'Enter your current Transaction PIN and choose a new 4-12 digit numeric PIN.'
-            : 'Choose a 4-12 digit numeric PIN. You will need this PIN to authorize cash-in and cash-to-cash transactions.'}
+            ? 'Enter your current Transaction PIN, then choose a new 4-digit PIN.'
+            : 'Choose a 4-digit PIN. You will need it to authorize cash-in and cash-to-cash transactions. It is separate from your sign-in passcode.'}
         </Text>
 
         <Card style={styles.card}>
@@ -186,9 +202,9 @@ export const SetTransactionPinScreen: React.FC = () => {
               keyboardType="number-pad"
               secureTextEntry
               label="Current Transaction PIN"
-              placeholder="••••"
+              placeholder="Your current PIN"
               value={currentPin}
-              maxLength={12}
+              maxLength={32}
               testID="pin-input-current"
               onChangeText={(text) => {
                 setCurrentPin(text);
@@ -202,10 +218,10 @@ export const SetTransactionPinScreen: React.FC = () => {
             autoCorrect={false}
             keyboardType="number-pad"
             secureTextEntry
-            label="New Transaction PIN"
+            label={`New Transaction PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
             placeholder="••••"
             value={newPin}
-            maxLength={12}
+            maxLength={AGENT_TRANSACTION_PIN_LENGTH}
             testID="pin-input-new"
             onChangeText={(text) => {
               setNewPin(text);
@@ -221,7 +237,7 @@ export const SetTransactionPinScreen: React.FC = () => {
             label="Confirm New Transaction PIN"
             placeholder="••••"
             value={confirmPin}
-            maxLength={12}
+            maxLength={AGENT_TRANSACTION_PIN_LENGTH}
             testID="pin-input-confirm"
             onChangeText={(text) => {
               setConfirmPin(text);

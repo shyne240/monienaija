@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { toPressHandler } from '../../utils/press-handler';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -14,6 +15,12 @@ import { theme } from '../../theme';
 import { BrandWordmark } from '../../components/BrandWordmark';
 import { Input } from '../../components/Input';
 import { useAuthStore } from '../../store/auth-store';
+import {
+  AGENT_PASSCODE_LENGTH,
+  LEGACY_CREDENTIAL_MAX_LENGTH,
+  isAcceptableSignInCredential,
+  isDigitsOnly,
+} from '../../config/credential-format';
 
 /**
  * The backend's credential is a UUID (`@IsUUID()` on AgentLoginDto). The pattern is kept, but the
@@ -62,7 +69,7 @@ const { brand } = theme;
  */
 export const LoginScreen: React.FC = () => {
   const [agentId, setAgentId] = useState('');
-  const [password, setPassword] = useState('');
+  const [credential, setCredential] = useState('');
   const [validationError, setValidationError] = useState('');
 
   const { login, isLoading, error, clearError } = useAuthStore();
@@ -79,8 +86,16 @@ export const LoginScreen: React.FC = () => {
       setValidationError('That Agent ID does not look right. It is the long ID from your welcome message.');
       return;
     }
-    if (!password) {
-      setValidationError('Password is required');
+    if (!credential) {
+      setValidationError('Enter your 6-digit passcode to continue');
+      return;
+    }
+    // Entry is deliberately permissive: a 6-digit passcode is the norm, but an Agent who has not
+    // yet migrated still holds a staff-issued temporary credential or an older password, and must
+    // be able to sign in. Rejecting a non-6-digit value here would lock them out of their own
+    // account. The server validates the real credential; this only catches an empty field.
+    if (!isAcceptableSignInCredential(credential)) {
+      setValidationError('Enter your 6-digit passcode to continue');
       return;
     }
 
@@ -89,11 +104,30 @@ export const LoginScreen: React.FC = () => {
 
     try {
       // Rotation-required results are handled by the store/navigator.
-      await login(agentId, password);
+      await login(agentId, credential);
     } catch {
       // Error surfaces through the store's error state.
     }
   };
+
+  /**
+   * Keyboard choice follows what is being typed, not what we hope is there. Someone entering a
+   * six-digit passcode gets a numeric pad; someone whose credential contains letters gets the full
+   * keyboard automatically, because forcing `numeric` would make a legacy credential untypable.
+   */
+  const useNumericKeypad = credential === '' || isDigitsOnly(credential);
+
+  /**
+   * The six-digit shape is a NEW-credential rule, never an ENTRY limit.
+   *
+   * Capping the field at six characters while the numeric pad is showing silently truncated every
+   * staff-issued temporary credential and legacy password: typing `AuditAgent!2026` left `AuditA`
+   * in the box and the server answered "Invalid credentials", which reads to the Agent as a wrong
+   * passcode rather than as a field that ate their input. Entry is therefore always permissive
+   * (see `isAcceptableSignInCredential`); the length is communicated by the label, and the server
+   * decides whether the credential is correct.
+   */
+  const entryMaxLength = LEGACY_CREDENTIAL_MAX_LENGTH;
 
   return (
     <KeyboardAvoidingView
@@ -114,6 +148,26 @@ export const LoginScreen: React.FC = () => {
         {(!!validationError || !!error) && (
           <View style={styles.errorBanner} testID="login-error">
             <Text style={styles.errorText}>{validationError || error}</Text>
+            {/*
+              A088. A bearer-expired 401 purges the session inside the API client, so this screen —
+              not the confirmation screen the Agent was on — is where they learn what happened.
+              Without this line, "Your session has expired" reads as though the claim itself failed.
+              It did not: expiry proves nothing was authorized, and the original attempt is kept so
+              the retry reconciles the same key instead of forking a new one.
+            */}
+            {/session has expired|log in again/i.test(validationError || error || '') && (
+              <Text style={styles.errorText} testID="login-expiry-recovery">
+                Your last money operation was not authorized. If you were in the middle of one,
+                sign in again and check its status before retrying — do not start a replacement.
+                {/*
+                  A088: say WHY a sign-in is required. "Sign in again" on its own reads as a chore;
+                  the point is that only an authenticated session can ask the server what happened
+                  to the interrupted operation, and that signing in will not resubmit it.
+                */}
+                {'\n\n'}Signing in is required to check that operation with the server. It will not
+                resend anything.
+              </Text>
+            )}
           </View>
         )}
 
@@ -135,12 +189,14 @@ export const LoginScreen: React.FC = () => {
             secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}
-            label="Password"
-            placeholder="••••••••"
-            value={password}
+            label={`Passcode (${AGENT_PASSCODE_LENGTH} digits)`}
+            placeholder={`Your ${AGENT_PASSCODE_LENGTH}-digit passcode`}
+            value={credential}
             testID="password-input"
+            keyboardType={useNumericKeypad ? 'number-pad' : 'default'}
+            maxLength={entryMaxLength}
             onChangeText={(text) => {
-              setPassword(text);
+              setCredential(text);
               if (validationError) setValidationError('');
             }}
           />
@@ -156,7 +212,7 @@ export const LoginScreen: React.FC = () => {
           accessibilityState={{ disabled: isLoading, busy: isLoading }}
           disabled={isLoading}
           testID="login-button"
-          onPress={handleLogin}
+          onPress={toPressHandler(handleLogin)}
           style={({ pressed }) => [
             styles.primaryButton,
             isLoading && styles.primaryButtonDisabled,
@@ -174,8 +230,9 @@ export const LoginScreen: React.FC = () => {
             style={styles.noticeIcon}
           />
           <Text style={styles.noticeText}>
-            First-time sign in with an issued temporary password will require you to set a new
-            password before you can continue.
+            First time here? Sign in with the six-digit passcode you were issued, then choose your
+            own. Still on an older password or temporary credential? Enter it as-is — you will be
+            asked to set a passcode after signing in.
           </Text>
         </View>
       </ScrollView>

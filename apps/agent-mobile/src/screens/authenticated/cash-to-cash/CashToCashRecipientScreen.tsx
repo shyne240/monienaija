@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
@@ -62,9 +62,13 @@ export const CashToCashRecipientScreen: React.FC = () => {
         setClientError('');
       }
     },
-    onError: (err: any) => {
+    onError: (err: unknown) => {
       // 404 from resolver means unregistered beneficiary — the standard target for Cash→Cash!
-      if (err?.status === 404 || err?.message?.includes('not found')) {
+      // Narrowed rather than `any`: this decides whether an unregistered recipient is offered, so a
+      // malformed error must not be able to steer that branch by accident.
+      const status = (err as { status?: number } | null)?.status;
+      const message = (err as { message?: unknown } | null)?.message;
+      if (status === 404 || (typeof message === 'string' && message.includes('not found'))) {
         setIsUnregistered(true);
         setResolvedView(null);
         setClientError('');

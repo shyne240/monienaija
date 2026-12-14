@@ -1,4 +1,4 @@
-import { ApiClient, ApiError, NetworkError } from '../src/services/api-client';
+import { ApiError, NetworkError } from '../src/services/api-client';
 import {
   agentCashIn,
   agentCashToCash,
@@ -9,6 +9,8 @@ import {
   createAgentSupportTicket,
   createAgentSupportTicketMessage,
   describeApiError,
+  describeCashOutError,
+  isAmbiguousOperationOutcome,
   describeCashToCashError,
   describeCashToCashClaimError,
   describeSupportError,
@@ -343,8 +345,17 @@ describe('Agent operating-context API bindings', () => {
         "This agent's transaction limits are not set up yet, so this transaction was not carried out. Ask your institution to configure your limits, then try again.",
       );
     });
-    test('network failure → connection message', () => {
+    test('network failure → uncertain-outcome message', () => {
+      // 'fetch failed' is the canonical lost-response shape. It used to be mapped to
+      // "No network connection. Check your connection and retry." — which asserts that nothing was
+      // sent. That cannot be known from a bare fetch rejection, so it now reports uncertainty.
       expect(describeApiError(new NetworkError('fetch failed'))).toBe(
+        'The connection dropped before we got a confirmation, so it is not yet known whether this went through. Do not start another one. Check your transactions, and contact support if it does not appear.',
+      );
+    });
+    test('a provably-unsent failure → connection message', () => {
+      // The one case where the old copy is literally true.
+      expect(describeApiError(new NetworkError('fetch failed', 'not-sent'))).toBe(
         'No network connection. Check your connection and retry.',
       );
     });
@@ -411,6 +422,37 @@ describe('Agent operating-context API bindings', () => {
       );
     });
 
+    test('A086: the server precondition code alone selects identity copy, without prose matching', () => {
+      // The point is that the CODE is authoritative. Each case below uses deliberately unhelpful
+      // message text, so a prose-matching implementation would fall through to the generic refusal.
+      const vague = 'Forbidden';
+      expect(
+        describeCashToCashClaimError(
+          new ApiError(vague, 403, 'CUSTOMER_IDENTITY_NOT_APPROVED'),
+        ),
+      ).toBe(
+        'Beneficiary identity is not verified. Customer KYC approval is required for wallet redemption.',
+      );
+      expect(
+        describeCashToCashClaimError(
+          new ApiError(vague, 403, 'CUSTOMER_CASH_PAYOUT_KYC_NOT_CURRENT'),
+        ),
+      ).toBe(
+        'Cash payout requires a current approved Customer KYC assessment. Request a KYC review if needed; physical cash handover is separate.',
+      );
+      expect(
+        describeCashToCashClaimError(
+          new ApiError(vague, 403, 'CUSTOMER_KYC_ASSESSMENT_NOT_VALID'),
+        ),
+      ).toBe(
+        'Beneficiary wallet KYC assessment is not approved or has expired. A current approved KYC assessment is required for wallet redemption.',
+      );
+      // And an unknown code with unhelpful prose still falls back rather than guessing.
+      expect(describeCashToCashClaimError(new ApiError(vague, 403, 'SOMETHING_ELSE'))).toBe(
+        'You are not permitted to claim this transfer.',
+      );
+    });
+
     test('describeCashToCashClaimError maps all server responses correctly', () => {
       expect(describeCashToCashClaimError(new ApiError('Transfer code invalid', 401))).toBe(
         'Transfer code is invalid. Check the code and try again.',
@@ -434,7 +476,7 @@ describe('Agent operating-context API bindings', () => {
         'This Cash→Cash transfer has expired and cannot be claimed.',
       );
       expect(describeCashToCashClaimError(new ApiError('Transfer already claimed', 409))).toBe(
-        'This Cash→Cash transfer has already been claimed.',
+        'This Cash→Cash transfer has already been redeemed, so it cannot be paid again. Do not hand over any cash for it. Open the transaction receipt to see the authorized redemption.',
       );
       expect(describeCashToCashClaimError(new ApiError('OTP invalid: MISMATCH', 400))).toBe(
         'Customer verification code (OTP) is invalid. Check the code and try again.',
@@ -755,5 +797,125 @@ describe('Agent operating-context API bindings', () => {
       );
       expect(describeSupportError(new Error('Local error message'))).toBe('Local error message');
     });
+  });
+});
+
+/**
+ * A timeout is an UNCERTAIN outcome, not a failure.
+ *
+ * The request client now gives up after a ceiling instead of hanging (see api-client.test.ts). That
+ * ceiling means we stop listening — not that the server declined. For a financial write the
+ * difference is the whole point: telling an Agent "no network connection, retry" about a cash-out
+ * that may already have posted invites a second payment for one operation.
+ *
+ * `describeCashToCashError`, `describeCashOutError` and `describeCashToCashClaimError` all fall
+ * through to `describeApiError` for network errors, so testing it here covers every financial flow.
+ */
+describe('network-error copy distinguishes a timeout from a refusal', () => {
+  test('a timed-out financial request says the outcome is unknown', () => {
+    const message = describeApiError(new NetworkError('request timed out', 'timeout'));
+    expect(message).toMatch(/not yet known whether this went through/i);
+    // The two things it must never do: imply nothing happened, or invite a second attempt.
+    expect(message).not.toMatch(/nothing was carried out/i);
+    expect(message).toMatch(/Do not start another one/i);
+  });
+
+  test('a generic fetch failure is NOT treated as a safe retry', () => {
+    // This test previously asserted the opposite, and that assertion was the defect: it assumed a
+    // bare `fetch` rejection meant nothing was sent. It does not. The same rejection is produced by
+    // a connection that died after the server committed, so an unconditional "retry" could post a
+    // second payment. Only `not-sent` — proven below — may invite a retry.
+    const message = describeApiError(new NetworkError('Network request failed'));
+    expect(message).toMatch(/not yet known whether this went through/i);
+    expect(message).not.toMatch(/Check your connection and retry/i);
+  });
+
+  /*
+   * A TIMEOUT IS NOT THE ONLY AMBIGUOUS OUTCOME.
+   *
+   * The earlier fix only marked OUR timeout as unknown and left every other transport failure
+   * reading "no network connection, retry". That is wrong, and it is the dangerous direction:
+   * a connection dropped AFTER the server committed produces exactly the same fetch rejection as
+   * one that never connected. The regression below is the one that matters most — it is the
+   * commit-then-lost-reply case, which previously told the Agent to retry a payment that had
+   * already gone through.
+   */
+  test('a lost response after submission is uncertain, not a safe retry', () => {
+    // Exactly what the client raises when the socket dies after the request was written.
+    const lost = new NetworkError('Network request failed', 'lost-response');
+    expect(lost.outcomeUnknown).toBe(true);
+    const message = describeApiError(lost);
+    expect(message).toMatch(/not yet known whether this went through/i);
+    expect(message).toMatch(/Do not start another one/i);
+    // The specific regression: this must NOT tell the Agent to simply retry.
+    expect(message).not.toMatch(/Check your connection and retry/i);
+  });
+
+  test('a generic transport failure is treated as uncertain too', () => {
+    // No finer classification is available client-side, so the safe default is "we do not know".
+    const generic = new NetworkError('Network request failed');
+    expect(generic.reason).toBe('transport');
+    expect(generic.outcomeUnknown).toBe(true);
+    expect(describeApiError(generic)).toMatch(/not yet known whether this went through/i);
+    expect(describeApiError(generic)).not.toMatch(/Check your connection and retry/i);
+  });
+
+  test('every financial flow inherits the uncertain copy, not just Cash->Cash', () => {
+    const lost = new NetworkError('Network request failed', 'lost-response');
+    for (const describe of [
+      describeCashToCashError,
+      describeCashOutError,
+      describeCashToCashClaimError,
+    ]) {
+      expect(describe(lost)).toMatch(/not yet known whether this went through/i);
+      expect(describe(lost)).not.toMatch(/Check your connection and retry/i);
+    }
+  });
+
+  test('only a provably-unsent request may invite an immediate retry', () => {
+    // `not-sent` means fetch was never reached (the body could not be serialised), so nothing can
+    // have happened. This is the single case where the old copy is still true.
+    const unsent = new NetworkError('Converting circular structure to JSON', 'not-sent');
+    expect(unsent.outcomeUnknown).toBe(false);
+    const message = describeApiError(unsent);
+    expect(message).toMatch(/No network connection/i);
+    expect(message).toMatch(/retry/i);
+    expect(message).not.toMatch(/not yet known/i);
+  });
+
+  test('an uncertain network outcome keeps the idempotency key for reconciliation', () => {
+    // The other half of the guarantee: copy is useless if the original key is discarded. Every
+    // network failure must stay ambiguous so the pending record survives and a retry replays the
+    // same key. A definitive rejection is the only thing that may retire it.
+    for (const reason of ['timeout', 'lost-response', 'transport'] as const) {
+      expect(isAmbiguousOperationOutcome(new NetworkError('x', reason))).toBe(true);
+    }
+    expect(isAmbiguousOperationOutcome(new NetworkError('x', 'not-sent'))).toBe(true); // still NetworkError
+    // A 4xx is a definitive rejection: nothing committed, so a clean new operation is safe.
+    expect(isAmbiguousOperationOutcome(new ApiError('bad pin', 401, 'INVALID_PIN'))).toBe(false);
+    // A 5xx may have committed before failing.
+    expect(isAmbiguousOperationOutcome(new ApiError('boom', 502, 'BAD_GATEWAY'))).toBe(true);
+  });
+
+  /*
+   * Design frame A090 — "Already redeemed / This transfer cannot be paid again / No new cash
+   * handover". The state existed and was reachable, but the copy only said "has already been
+   * claimed", which leaves an Agent free to read it as "so try again" or to hand cash over anyway.
+   * The design closes both, so the copy must too.
+   */
+  test('an already-redeemed claim forbids a second handover (A090)', () => {
+    const already = new ApiError('Transfer already claimed; use receipt recovery', 409);
+    const message = describeCashToCashClaimError(already);
+    expect(message).toMatch(/already been redeemed/i);
+    expect(message).toMatch(/cannot be paid again/i);
+    // The safety instruction the design makes explicit and the old copy omitted:
+    expect(message).toMatch(/Do not hand over any cash/i);
+    // ...and the recovery route the backend's own message names:
+    expect(message).toMatch(/receipt/i);
+  });
+
+  test('support copy is not financial and keeps the plain connection message', () => {
+    // A support ticket has no money outcome, so the uncertain wording would be noise there.
+    expect(describeSupportError(new NetworkError('x', 'timeout'))).toMatch(/No network connection/i);
   });
 });

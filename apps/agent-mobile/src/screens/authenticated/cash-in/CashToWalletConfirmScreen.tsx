@@ -1,16 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RouteProp} from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+import { toPressHandler } from '../../../utils/press-handler';
+import {
+  AGENT_TRANSACTION_PIN_LENGTH,
+  LEGACY_TRANSACTION_PIN_MAX_LENGTH,
+} from '../../../config/credential-format';
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import { isBearerSessionExpired401Message } from '../../../services/api-client';
+import { mustPreservePendingOperation, recordSessionExpiryRecovery } from '../../../utils/session-expiry';
 import {
   agentCashIn,
   describeApiError,
@@ -91,13 +98,16 @@ export const CashToWalletConfirmScreen: React.FC = () => {
     },
     onError: async (err) => {
       setPin('');
-      if (agentId && !isAmbiguousOperationOutcome(err)) {
-        // Definitive rejection: nothing was committed, safe to retire the pending record.
+      // A088: if the session lapsed, leave a durable hint so the Agent is offered reconciliation
+      // after signing back in, rather than being silently dropped on Home.
+      await recordSessionExpiryRecovery(err, agentId, 'CASH_IN');
+      if (agentId && !mustPreservePendingOperation(err, isAmbiguousOperationOutcome)) {
+        // Definitive business rejection: nothing was committed, safe to retire the record.
         await clearPendingAgentOperation(agentId, 'CASH_IN');
       }
-      // Ambiguous outcome: the pending record saved before the request was sent is
-      // deliberately left in place so a later retry (this session or after a restart)
-      // reuses the same key.
+      // Ambiguous outcome (may have committed) and session expiry (never evaluated) both leave
+      // the pending record saved before the request was sent, so a later retry — this session,
+      // after reauthentication, or after a restart — reuses the same idempotency key.
     },
   });
 
@@ -191,10 +201,10 @@ export const CashToWalletConfirmScreen: React.FC = () => {
             autoCorrect={false}
             keyboardType="number-pad"
             secureTextEntry
-            label="Agent transaction PIN"
+            label={`Agent transaction PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
             placeholder="••••"
             value={pin}
-            maxLength={32}
+            maxLength={LEGACY_TRANSACTION_PIN_MAX_LENGTH}
             testID="pin-input"
             onChangeText={(text) => {
               setPin(text);
@@ -202,7 +212,8 @@ export const CashToWalletConfirmScreen: React.FC = () => {
             }}
           />
           <Text style={styles.helper}>
-            Your transaction PIN authorizes this credit. It is sent to the server and never stored.
+            Your 4-digit transaction PIN authorizes this credit. It is separate from your sign-in
+            passcode, is sent to the server and is never stored on this device.
           </Text>
 
           {!!failureText && (
@@ -211,10 +222,12 @@ export const CashToWalletConfirmScreen: React.FC = () => {
             </Text>
           )}
 
+          {/* A088: expiry is handled centrally — the session purge returns the operator to Sign
+              In before this banner could ever render. See session-expiry.ts. */}
           <Button
             loading={cashInMutation.isPending}
             label={cashInMutation.isPending ? 'Processing…' : 'Credit wallet'}
-            onPress={handleSubmit}
+            onPress={toPressHandler(handleSubmit)}
             testID="confirm-submit"
             style={styles.button}
           />
@@ -308,6 +321,23 @@ const styles = StyleSheet.create({
     color: brand.ink.muted,
     lineHeight: 17,
     marginBottom: theme.spacing.sm,
+  },
+  expiredBanner: {
+    backgroundColor: brand.alert.amberWash,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.sm,
+  },
+  expiredTitle: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.alert.amberInk,
+  },
+  expiredBody: {
+    fontSize: theme.typography.sizes.sm,
+    color: brand.ink.body,
+    lineHeight: 20,
   },
   errorText: {
     color: theme.colors.feedback.error,

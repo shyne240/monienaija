@@ -63,6 +63,11 @@ jest.mock('@react-navigation/native', () => {
     // A pass-through container: the navigator topology is what these tests assert.
     NavigationContainer: ({ children }: any) =>
       mockReact.createElement(mockReact.Fragment, null, children),
+    // A088: `App` creates a container ref for the post-sign-in recovery redirect. The real factory
+    // returns a ref whose `isReady()` is false until a container mounts; here we return the same
+    // shape with `isReady()` false, so the recovery hook retries and never navigates — which is
+    // correct for these startup assertions and keeps the mock faithful in shape.
+    createNavigationContainerRef: () => ({ isReady: () => false, navigate: jest.fn() }),
     useNavigation: () => ({ navigate: jest.fn() }),
   };
 });

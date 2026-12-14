@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { TransactionPinManageScreen } from '../src/screens/authenticated/pin/TransactionPinManageScreen';
@@ -7,8 +7,6 @@ import { SetTransactionPinScreen } from '../src/screens/authenticated/pin/SetTra
 import { SecureStorage } from '../src/services/secure-storage';
 import { useAuthStore } from '../src/store/auth-store';
 import {
-  describeApiError,
-  describeTransactionPinError,
   type AgentTransactionPinStatus,
   type AgentSetPinResult,
 } from '../src/services/agent-api';
@@ -88,7 +86,7 @@ describe('Agent Transaction PIN Management — Status Screen', () => {
 
   test('renders ACTIVE status, version, and Change PIN action', async () => {
     mockApi.getAgentTransactionPinStatus.mockResolvedValue(activePinStatus);
-    const { getByTestId, getByText } = wrap(<TransactionPinManageScreen />);
+    const { getByTestId } = wrap(<TransactionPinManageScreen />);
 
     await waitFor(() => expect(getByTestId('pin-status-card')).toBeTruthy());
     expect(getByTestId('pin-status-badge').props.children).toBe('ACTIVE');
@@ -192,18 +190,24 @@ describe('Agent Transaction PIN — Create Mode', () => {
     expect(mockApi.setAgentTransactionPin).not.toHaveBeenCalled();
   });
 
-  test('client validation: invalid PIN format (non-digits or length < 4 or > 12)', () => {
+  test('client validation: a new PIN must be exactly four digits', () => {
     const { getByTestId, getByText } = wrap(<SetTransactionPinScreen />);
+    const rule = 'Your new Transaction PIN must be exactly 4 digits.';
 
-    fireEvent.changeText(getByTestId('pin-input-new'), '12a');
-    fireEvent.press(getByTestId('pin-submit-button'));
-    expect(getByText('New PIN must be 4 to 12 numeric digits.')).toBeTruthy();
-
-    fireEvent.changeText(getByTestId('pin-input-new'), '12');
-    fireEvent.press(getByTestId('pin-submit-button'));
-    expect(getByText('New PIN must be 4 to 12 numeric digits.')).toBeTruthy();
+    for (const bad of ['12a', '12', '12345']) {
+      fireEvent.changeText(getByTestId('pin-input-new'), bad);
+      fireEvent.press(getByTestId('pin-submit-button'));
+      expect(getByText(rule)).toBeTruthy();
+    }
 
     expect(mockApi.setAgentTransactionPin).not.toHaveBeenCalled();
+  });
+
+  test('the transaction PIN copy distinguishes it from the sign-in passcode', () => {
+    const { getByText } = wrap(<SetTransactionPinScreen />);
+    expect(
+      getByText(/It is separate from your sign-in passcode\./),
+    ).toBeTruthy();
   });
 
   test('client validation: confirmation mismatch', () => {
