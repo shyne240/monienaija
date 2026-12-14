@@ -1,92 +1,146 @@
-# ARENA 24 — approved package inventory, reconciled
+# ARENA 24 — approved package inventory (CORRECTED)
 
-**Purpose.** This file exists because the completion brief asked for implementation of "all
-remaining approved modules: pricing, commissions, rewards, limits, finance, ledger/reversals,
-reconciliation, compliance/KYC, support, notifications and administration", and the approved
-package does not contain them. That is a fact about the package, not a judgement about the
-brief, and it needs to be written down before it turns into either silently-skipped work or
-invented design.
+**This file replaces the earlier 13-frame reconciliation, which was scoped against the superseded
+comparison checkpoint (`design-proposals/arena24/`) and was therefore wrong about the size and the
+completeness of the approved package.** The superseded file is preserved as
+`APPROVED-PACKAGE-INVENTORY-SUPERSEDED-13-FRAME.md` for traceability; its per-frame notes on the 13
+Arena proposal frames remain true about *those thirteen frames* and are still used below.
 
-Revision: local HEAD as of this commit. Local only; nothing pushed.
+## 1. Verified retrieval (step 1 of the corrected directive)
 
----
+All package artifacts were retrieved anonymously and parsed. Nothing failed; nothing was inferred.
 
-## 1. What the approved package actually contains
-
-`design-proposals/arena24/build.js` enumerates every frame the pack produces. There are **thirteen**,
-and the pack's own `AUDIT.md` §5 states "Thirteen frames" and lists the same set:
-
-| # | Frame | Function | Status in this build |
+| Artifact | Drive ID | Retrieved | Local |
 |---|---|---|---|
-| A1 | Customer search | `a1SearchResults` | implemented · real-browser integrated (Slice A) |
-| A2 | Customer 360 | `a2Customer360` | implemented · real-browser integrated (Slice C, read side) |
-| M1 | Customer 360 at 390px | `m1Customer360Mobile` | implemented · mobile shell re-verified at 390px this session (nav opens, zero horizontal overflow, zero console errors) |
-| B1 | Find the Agent | `b1AgentSelection` | implemented · real-backend integrated (Slice D) |
-| B2 | Prepare the request | `b2RequestForm` | implemented · real-backend integrated (Slice D) |
-| B3 | Review | `b3ReviewAndSubmit` | implemented · real-backend integrated (Slice D) |
-| B4 | Submitted | `b4Submitted` | implemented · real-backend integrated (`bea6851`) |
-| B5 | Denied (Finance Preparer) | `b5DeniedForPreparer` | implemented (`b15db73`) |
-| C1 | Approvals inbox | `c1ApprovalsInbox` | implemented · real-backend integrated (Slice D) |
-| C2 | Request detail | `c2RequestDetail` | implemented · real-backend integrated (`3a87754`) |
-| C3 | Approved → execute | `c3ApprovedThenExecuted` | implemented · real-backend integrated (Slice D) |
-| S1 | Design system | `tokenSheet` | reference sheet — not a screen |
-| S2 | State library | `statesSheet` | reference sheet — adopted as the shared state components (Slice A) |
+| START-HERE.txt | `1qeQoRM584gc4RdqU4bN8udRWOwnsZ9a-` | text | read |
+| IMPLEMENTATION-HANDOFF.txt | `1QAWe8W_6pg1jAeOcZPDJAWxRThe6A0kD` | text | read |
+| DESIGN-COVERAGE.csv | `1i-Mln_s08eiHc94lAhmcLS_Hoj5JSRo1` | **168 rows** | `google_drive/` |
+| WORKSPACE-STATE-SPECIFICATION.csv | `15MCouwelxjHB--QZFs2wNawVp_mLZikG` | **168 rows** | `google_drive/` |
+| MonieNaija-Complete-Admin-Web-Design.pdf | `1GF8slRO3cuzCs64m-ri5VuYW8CBps4gQ` | 306 pages | folder |
+| Module PDFs (14) | folder `1_VxVal5qe-S12Et5uXiPePLk6I8oykLg` | 14 files | downloaded |
+| Full-Size-Design-Screens.zip | `1_zUt-Ml9V5MF39ZOCMo9hdCRChA9e7WB` | **206 PNGs** (175 proposed + accepted dashboards + retained foundations) | `/tmp/screens` |
 
-**There are no frames for pricing, commissions, rewards, limits, finance, ledger/reversals,
-reconciliation, compliance/KYC, support, notifications or administration.** Not drawn, not
-specified, not in the pack.
+**Frame count verified three ways, agreeing:**
 
-## 2. What the package does say about those modules
+- `DESIGN-COVERAGE.csv` parses to exactly **168** data rows.
+- `WORKSPACE-STATE-SPECIFICATION.csv` parses to exactly **168** rows (same frame IDs — every frame
+  carries a state specification).
+- START-HERE.txt states "168 new/revised frames + 21 retained primary frames".
 
-`AUDIT.md` §4 proposes a *navigation* grouping that names them:
+The package is the 168-frame package. The earlier "13 frames" figure was the count of *selected
+Arena proposal comparison frames* that the package itself maps — not the package.
 
-```
-Finance   Ledger · Reconciliation · Platform funds · Banking
-Pricing   Fees · Commission · Rewards · Products · Limits
-Risk      KYC queue · Compliance · Fraud
-Platform  Workforce · Roles · Approvals · Health · Audit · Notifications
-```
+## 2. The complete inventory, by module
 
-That is a label-and-ordering proposal, and the pack is explicit about its boundary two rules later:
-"**Every entry maps to an existing `AdminView`. No destination is invented; the regrouping is a
-label and ordering change only.**"
+`DESIGN-COVERAGE.csv` is the authoritative per-frame list. Distribution:
 
-So the approved package makes exactly two claims about those modules:
+| Module | Frames | Frame IDs |
+|---|---|---|
+| Customers | 31 | U03, C01–C29 |
+| Administration | 29 | W06–W08, N01–N25 |
+| Agents | 27 | G01–G27 (funding G08–G13, G16, G18–G21) |
+| Pricing | 21 | P01–P21 |
+| Finance | 17 | F01–F19 |
+| Access | 10 | U01, U02, W01–W05, W09, W10, W12 |
+| Risk & identity | 10 | K01–K10 |
+| Support | 10 | S01–S10 |
+| Shared states | 8 | X01–X08 |
+| Institutions | 5 | I01–I05 |
 
-1. Their **navigation grouping and labels** should change (job-shaped, not entity-shaped).
-2. Nothing else about them was designed.
+Every frame has a title, module, intended role, a `keep`/`improve`/`dependency` note, and a full
+nine-state specification (loading, empty, denied, validation, dependency-unavailable, uncertain-write,
+stale-conflict, unsaved, saved-result) in `WORKSPACE-STATE-SPECIFICATION.csv`.
 
-## 3. What this means for the completion brief
+## 3. Correction to dependency #1 — withdrawn
 
-Implementing "the pricing module" to an approved design is not possible, because no approved
-design for a pricing screen exists. Producing one would mean inventing layouts and hierarchy that
-no owner has approved, which every instruction in this brief forbids ("Do not invent policy,
-permissions, endpoints, financial values"; "preserve all its design… boundaries").
+The previous dependency list carried:
 
-The work that *is* authorised and independently executable is therefore:
+> **#1 Approved screen designs for pricing, commissions, rewards, limits, finance, ledger,
+> reconciliation, compliance/KYC, support, notifications, administration** — *"The pack contains
+> none; inventing them would fabricate approved design."*
 
-- **A.** Finish the frames that do exist and are unfinished: B4, B5, C2. ← **done**
-- **B.** ✅ **Applied** (`39c00cc`). Apply the approved **navigation regrouping** from `AUDIT.md` §4, which is a genuine
-  approved design decision covering exactly those modules, and which fixes the defect the pack
-  says is worst (a Controller's daily queue buried under Platform). Its rule — "nothing that is
-  rendered is dead" — also requires either giving `cashToCashOps`/`cashIn`/`cashOut` screens or
-  removing their entries.
-- **C.** ← **in progress.** Close the Slice D acceptance gaps that need no new design: reopened persisted results,
-  refusal paths, independent approval distinct from execution.
+**This dependency is withdrawn as factually false.** All eleven modules are designed: 21 Pricing,
+17 Finance, 10 Risk & identity, 10 Support, 29 Administration frames, plus Access and Institutions.
+They were not absent — they were simply outside the superseded checkpoint this work had been scoped
+against.
 
-Anything beyond this — new screen designs for eleven modules — needs an owner decision, and is
-recorded as an open dependency rather than guessed at.
+The remaining dependencies are **retained**, because each is a genuine backend/authority gap
+evidenced in the code rather than a missing design. See §5.
 
-## 4. Open dependencies recorded, not resolved
+## 4. Mapping existing implementation to the complete inventory
 
-| # | Dependency | Owner | Why it blocks |
+Mapping is by destination and workflow, not by screenshot identity:
+
+- **conforms** — destination exists and matches the frame's structure and safeguards.
+- **partial** — destination exists with correct data handling, but the frame's presentation, tab
+  set or state patterns are not adopted.
+- **absent** — no implementation.
+
+### Pricing (21 frames)
+
+| Frame | Status | Note |
+|---|---|---|
+| P01 Products & service configuration | **partial** | `CommercialRulesScreen` Products tab: real catalogue, filters, pagination, detail drawer. Missing the frame's search+2-filter bar, business-name rows with state pills, dependency chips, "Configuration workflow" card, and the "Enabled does not mean fully configured" callout |
+| P02 Fee rules | **partial** | Fee tab exists; same presentation gap |
+| P08 Commission rules | **partial** | Commission tab exists; same gap |
+| P09 Reward rules | **partial** | Reward tab exists (+ `RewardProposalPanel`) |
+| P03 Commercial rule details | **partial** | "View details" drawer exists |
+| P04 Prepare a commercial change | **partial** | `CommercialAuthoringDrawer` over the governed proposal contract |
+| P05 Review the commercial proposal | **partial** | Approval review in approvals workspace |
+| P06 Apply approved commercial change | **partial** | Apply/execute route exists |
+| P07 Commercial change applied | **partial** | Receipt state exists |
+| P10 Limit catalogue | **partial** | Limits tab + `LimitAssignmentScreen` |
+| P11 Limit assignments | **partial** | Exists |
+| P12 Limit usage & reservations | **partial** | `limit-diagnostics-contract.ts` |
+| P13 Review limit assignment | **partial** | Exists |
+| P14 Limit assignment recorded | **partial** | Exists |
+| P15 Reopened applied fee version | **partial** | Reopen path exists |
+| P16 Configure a limit profile | **absent** | Conditional layout; policy values must come from approved configuration |
+| P17–P19 Commission/Reward/Product editors | **partial** | Operator form contracts exist |
+| P20–P21 Commission/Reward rule details | **partial** | Drawer exists |
+
+### Previously completed against the superseded checkpoint (RETAINED — do not redo)
+
+| Superseded frame | Complete-package frame | Status |
+|---|---|---|
+| A1 Customer search | U03 | implemented |
+| A2 Customer 360 | C02 | implemented |
+| M1 Customer 360 @390px | M01 | implemented, re-verified at 390px |
+| B1 Find the Agent | G08 | real-backend integrated |
+| B2 Prepare the request | G08 | real-backend integrated |
+| B3 Review | G09 | real-backend integrated |
+| B4 Submitted | G10 | `bea6851` |
+| B5 Denied | X03 | `b15db73` |
+| C1 Approvals inbox | G21 | real-backend integrated |
+| C2 Request detail | G11 | `3a87754`, real-backend integrated |
+| C3 Approved → execute | G12 / G13 | `e823030`, journal-verified |
+| S1/S2 reference sheets | X01–X08 | adopted as shared state components |
+
+## 5. Genuine dependencies retained (backend/authority, not design)
+
+| # | Dependency | Owner | Evidence in code |
 |---|---|---|---|
-| 1 | Approved screen designs for pricing, commissions, rewards, limits, finance, ledger, reconciliation, compliance/KYC, support, notifications, administration | Design owner | The pack contains none; inventing them would fabricate approved design |
-| 2 | Read contract for Agent class funding capability | Product + API | B1 cannot pre-check the rule the API enforces at submission |
-| 3 | Read contract for wallet attribution | Product + API | Same; the only attribution read needs a customer-facing scope on another resource |
-| 4 | `agent.view` grant for FINANCE_CONTROLLER, or a name-bearing projection on the funding queue | Product + security | C1 cannot show a business name to the checker without one of these |
-| 5 | Global maker request list | Product + API | B4's "requests you prepared — last 7 days" exists only per-Agent today |
-| 6 | Fee/commission pricing contract reachable at prepare time | Product + API | B2 shows "not estimated" instead of guessing |
+| 2 | Read contract for Agent class funding capability | Product + API | G08 cannot pre-check the rule the API enforces at submission |
+| 3 | Read contract for wallet attribution | Product + API | The only attribution read needs a customer-facing scope on another resource |
+| 4 | `agent.view` for FINANCE_CONTROLLER, or a name-bearing projection on the funding queue | Product + security | G11 cannot show a business name to the checker |
+| 5 | Global maker request list | Product + API | G10's "requests you prepared" exists only per-Agent |
+| 6 | Fee/commission pricing contract reachable at prepare time | Product + API | G09 shows "not estimated" instead of guessing |
+| 7 | Exact write contracts for C15/C16/C23 (customer class), I05 (institution create), K09 (tier policy), K10 (KYC provider), P16 (limit profile) | Product + API | The pack marks these **conditional layouts**; no schema or authority supplied. Implement honest unavailable states |
+| 8 | Staff directory for support assignee selection | Product + API | S01 must not show a fake staff list |
 
-Items 2–6 are the same five dependencies the package itself raised in `AUDIT.md` §7. None of them
-was resolved by implementing more frontend.
+Dependencies 7 and 8 are named by the handoff itself: "Conditional positive layout only: original
+absent, policy/DTO not approved. Never use invented thresholds." and "Assignee selection requires an
+authorized source; no fake staff directory."
+
+## 6. Execution order being followed
+
+Per handoff §Execution order and the corrected directive:
+
+1. ✅ Source/dependency reconciliation (this file).
+2. Shared navigation and components — largely present; corrected for the §4 regrouping.
+3. One complete Customer journey (C01 → C02 → C29 → C18 → C20).
+4. Agent journeys including funding — **done and persisted**; extend to G01–G07, G14–G27.
+5. Commercial configuration → finance investigation/reversal → risk → support → notifications →
+   administration.
+
+Work proceeds module by module with implement → verify → commit → crosswalk → publish.

@@ -1,0 +1,169 @@
+﻿id,title,module,role,baseline,keep,improve,dependency
+U01,Sign in to your workspace,Access,Signed out,0,Workforce sign-in and clear brand entry.,Validate restored sessions before the shell; preserve unrestricted existing proof input.,Configured identity provider/local authentication; server validates the session.
+U02,Your session has ended,Access,Signed out,0,Workforce sign-in and clear brand entry.,Validate restored sessions before the shell; preserve unrestricted existing proof input.,Configured identity provider/local authentication; server validates the session.
+U03,Find a record or workspace,Customers,Customer Service,2,Scoped directory lookup.,Names and references before exact technical identifiers.,Do not invent an unscoped global search endpoint.
+C01,Customer directory,Customers,Customer Service,2,"Status, type and KYC filters, pagination, new registration and 360 entry.","Readable names, clear draft continuation and business-reference search.",
+C02,Customer 360°,Customers,Customer Service,3,"Original 360 structure: profile, KYC, readiness, operating decision, Tier 3 signals, wallet and activity.",Make the next task prominent without removing the original sections; keep tabs and their full content.,Independently authorize and load each panel; missing configuration is never zero.
+C03,Personal information & contact,Customers,Customer Service,4,"Personal, contacts, addresses, identity metadata and preference restriction.",Readable grouped records with explicit edit context and ownership status.,
+C04,Review customer profile changes,Customers,Customer Service,4,Existing profile edit capability.,Separate review from the read view and show precise effects.,Use the actual profile update contract; do not invent approval where none is required.
+C05,Address evidence & physical verification,Customers,Customer Service,5,Original documentary/physical separation and disabled upload gates.,Lead with usable evidence status; preserve honest unavailable states.,
+C06,Customer wallets,Customers,Customer Service,3,Wallet panel and recent-activity handoff.,"Balance timestamp, currency and distinction from unprovided availability.",
+C07,Customer activity,Customers,Customer Service,3,Recent activity and link to transaction workspace.,Customer identity persists across investigation and return.,
+C08,Customer institution relationships,Customers,Customer Service,,Existing institution/customer identity distinction from the source handoff.,Bring relationship and eligibility context into 360 without collapsing them.,Original starting capture unavailable; enrolment flow retained from Checkpoint 01.
+C09,Customer access & support,Customers,Customer Service,3,Lifecycle controls and customer-only preference boundary.,Isolate security work from ordinary profile edits; show containment instead of a false working credential flow.,
+C10,Register customer · Customer details,Customers,Customer Service,6,"Original incremental draft wizard, separate phone ownership and metadata steps.","Stable saved-progress summary, explicit save button and no false activation.",
+C11,Register customer · Contact & verification,Customers,Customer Service,6,"Original incremental draft wizard, separate phone ownership and metadata steps.","Stable saved-progress summary, explicit save button and no false activation.",
+C12,Register customer · Residential address,Customers,Customer Service,6,"Original incremental draft wizard, separate phone ownership and metadata steps.","Stable saved-progress summary, explicit save button and no false activation.",
+C13,Register customer · Identity-document metadata,Customers,Customer Service,6,"Original incremental draft wizard, separate phone ownership and metadata steps.","Stable saved-progress summary, explicit save button and no false activation.",
+C14,Customer draft saved,Customers,Customer Service,6,Registration summary and DRAFT state.,"Make persisted fields, outstanding steps and next owner unambiguous.",
+C15,Customer classes,Customers,Customer Service,,Customer-class configuration as a foundation for servicing.,Readable class names and visible missing dependencies.,No original screenshot supplied; selector/write contract must be reconciled before implementation.
+C16,Review a customer class assignment,Customers,Customer Service,,Configuration context.,Explicit before/after and no invented assignment authority.,Positive write deliberately shown unavailable until source reconciliation.
+C17,Review account suspension,Customers,Customer Service,3,Existing lifecycle action.,Destructive choice moved behind clear impact and reason review.,
+C18,Customer change recorded,Customers,Customer Service,3,Return to the customer record.,"Write receipt, dependent refresh and explicit persisted-result verification.",
+I01,Institution directory,Institutions,Authorised operator,,,,Uncaptured original destination; no production directory acceptance claimed.
+I02,Irewole Microfinance Bank,Institutions,Authorised operator,,,,Directory/lifecycle original captures missing. Existing enrolment journey retained separately.
+I03,Agent affiliations,Institutions,Authorised operator,,,,Original missing; controlled list/affiliation contract must be reconciled.
+I04,Review institution lifecycle,Institutions,Authorised operator,,,,New layout for an uncaptured surface; no guessed institution lifecycle endpoint.
+G01,Agent network,Agents,Agent Network Manager,7,"Directory, status and onboarding entry.",Business names and class labels replace raw UUID-first rows.,
+G02,Agent workspace,Agents,Agent Network Manager,8,"Original profile, class, financial position, receiving number, lifecycle, credentials, outlets, limits and unified activity.",Task tabs preserve the long original workspace rather than deleting its lower sections.,
+G03,Agent services & limits,Agents,Agent Network Manager,8,"Service eligibility, class governance and limit controls.","Named profile and explicit separation of eligibility, assignment and consumption.",
+G04,Outlets & terminals,Agents,Agent Network Manager,8,Existing outlet/terminal panel.,Readable relationships and no invented create action.,
+G05,Prepare Agent onboarding,Agents,Agent Network Manager,7,"Draft, submission, review and activation stages.",Carry the applicant and class into review instead of retyping IDs.,
+G06,Review Agent application,Agents,Authorised reviewer,7,Existing application decision.,"Evidence, proposed class and activation consequence remain visible.",
+G07,Approved application · activate,Agents,Authorised operator,7,Activation separate from approval.,Explicit same-application execution and saved Agent handoff.,
+G08,Prepare Agent funding,Agents,Agent Network Manager,8,Funding request and separate checker/execution contract; selected Arena B2 direction.,Search/carry business identity and show exact naira before submission.,Current source also enforces role/principal constraints; preserve them unless separately approved.
+G09,Review funding before submission,Agents,Agent Network Manager,8,Arena B3 amount review.,No raw Agent identifier or approval reference to enter.,
+G10,Funding request submitted,Agents,Agent Network Manager,30,Maker/checker separation and persisted request state.,Submitted receipt distinct from approved and executed.,
+G11,Independently review funding,Agents,Finance Controller,30,Arena C2 independent funding review.,Business context and before/after amount are carried from the maker.,
+G12,Funding approved · awaiting execution,Agents,Finance Controller,30,Arena C3 approved versus executed.,Execution receipt and journal destination are explicit.,
+G13,Funding executed,Agents,Finance Controller,30,Ledger handoff from accepted funding implementation.,"Posting, balance and audit shown as separate evidence.","Balance arithmetic illustrates one isolated funding example, not a live account."
+G14,Agent classes & services,Agents,Agent Network Manager,10,"Class catalogue, canonical service IDs, inactive default and blocked reclassification.",Labelled capability selections instead of raw JSON-first editing.,Use actual class modification governance; do not route it through a fee proposal in implementation. P04 shows the shared review pattern only.
+G15,Agent access & support,Agents,Authorised operator,8,"Lifecycle, credential/session and PIN-support boundaries.","No password/PIN confusion, no invented unlock, and exact consequence review.",Agent lifecycle implementation uses its own selected Agent context; C17 is the shared confirmation-layout reference.
+G16,Prepare Agent defunding,Agents,Authorised maker,8,Dedicated defunding request and independent checker.,"Direction visible at every step, not just signed amount.",
+G17,Agent unified activity,Agents,Agent Network Manager,9,Unified stream plus wallet and Cash-to-Cash visibility.,One readable service history with exact record handoffs.,
+G18,Funding request rejected,Agents,Finance Controller,30,Dedicated atomic request/approval rejection.,"Refusal is a persisted outcome, not a transient error toast.",
+G19,Review defunding instruction,Agents,Authorised maker,8,Actual defunding direction.,Explicit parallel contract for every downstream stage.,
+P01,Products & service configuration,Pricing,Authorised commercial operator,22,"Product status, scope, enabled/configuration and version.",Readable names and dependency links instead of raw registry columns.,
+P02,Fee rules,Pricing,Authorised commercial operator,19,"Registry model, active/effective/version and recorded calculation fields.","Human amounts/rates, named products and separate read versus change.",Authoring is a separate proposed UI over the actual governed backend; endpoints/roles must be reconciled.
+P08,Commission rules,Pricing,Authorised commercial operator,20,"Registry model, active/effective/version and recorded calculation fields.","Human amounts/rates, named products and separate read versus change.",Authoring is a separate proposed UI over the actual governed backend; endpoints/roles must be reconciled.
+P09,Reward rules,Pricing,Authorised commercial operator,21,"Registry model, active/effective/version and recorded calculation fields.","Human amounts/rates, named products and separate read versus change.",Authoring is a separate proposed UI over the actual governed backend; endpoints/roles must be reconciled.
+P03,Commercial rule details,Pricing,Authorised commercial operator,19,Recorded minor-unit and basis-point precision.,Naira and percentages on screen; version/effect before write.,
+P04,Prepare a commercial change,Pricing,Authorised maker,19,Accepted fee proposal lifecycle.,No JSON-first form or manual approval ID; explicit units and exact instant.,
+P05,Review the commercial proposal,Pricing,Authorised checker,30,Independent approval and payload identity.,Business-readable before/after and effective time.,
+P06,Apply approved commercial change,Pricing,Authorised executor,30,Approval separate from execution.,Prevent Approved being misread as already effective.,
+P07,Commercial change applied,Pricing,Authorised executor,19,Saved rule and independent application evidence.,"Separate applied, scheduled and active timing.",
+P10,Limit catalogue,Pricing,Authorised operator,23,Separate profile and rule registries.,No raw minor units or unexplained codes as primary labels.,
+P11,Limit assignments,Pricing,Authorised operator,24,"Assignment register, subject types and separate diagnostics.",Business selection replaces Agent UUID/profile-code transcription.,
+P12,Limit usage & reservations,Pricing,Authorised viewer,24,Read-only diagnostic semantics and stale-reservation warning.,No misleading remaining balance or release button.,
+P13,Review limit assignment,Pricing,Authorised operator,24,Actual function-specific assignment endpoint.,Exact review and dependent refresh without universal approval assumptions.,
+P14,Limit assignment recorded,Pricing,Authorised operator,24,Saved assignment identity.,Reopen subject and register to prove persistence.,
+F01,Transaction investigation,Finance,Operations,13,Exact trace and clear unavailable global listing.,Business-record entry first; remove caller-fed fee simulation from the primary servicing task.,
+F02,Transaction trace,Finance,Operations,13,Read-only trace and exact state.,"Money, journal and customer return path in one place.",
+F03,Deposit trace,Finance,Operations,14,Read-only deposit/withdrawal lookup.,Explicit uncertain state and no invented complete/fail command.,
+F04,Withdrawal trace,Finance,Operations,15,Read-only deposit/withdrawal lookup.,Explicit uncertain state and no invented complete/fail command.,
+F05,Cash-to-Cash operations,Finance,Operations,16,"Read-only investigation, worker/backlog facts and hidden transfer codes.",Agent name and reference-first lookup; clear limits on staff actions.,
+F06,Cash-to-Cash receipt,Finance,Operations,16,Receipt and journal references without secrets.,"State-specific next responsibility, no unsafe operational shortcut.",
+F07,Ledger & reversals,Finance,Authorised finance operator,17,"Chart of accounts, exact journal audit and governed reversals.",Business-linked journal entry replaces UUID-first investigation.,
+F08,Posted journal,Finance,Authorised finance operator,17,"Immutable ledger, journal-line audit and reversal request.",Readable business origin and balanced exact amounts.,
+F09,Request journal reversal,Finance,Authorised reversal maker,17,Existing governed reversal boundary.,Original business context and exact effect before submission.,
+F10,Review and execute reversal,Finance,Authorised checker/executor,30,Independent approval and governed execution.,No false single-click maker reversal.,
+F11,Reversal recorded,Finance,Authorised executor,17,Immutable original and compensation linkage.,Precise saved outcome and no external-refund overclaim.,
+F12,Internal reconciliation,Finance,Treasury,18,"Separate reconciliation and trial balance, internal-only caveat.",Warning and next investigation are easy to locate.,
+F13,General trial balance,Finance,Treasury,18,Independent trial-balance result.,Exact amount/unit and explicit meaning of balanced.,
+F14,Platform funds,Finance,Authorised operator,,,,Platform-funds original capture unavailable; provider/bank source and exact supported read/write contract unresolved.
+F15,Banking operations,Finance,Authorised operator,,,,Banking-operations original capture unavailable; do not add money-execution controls without exact source authority.
+F16,Monnify credentials,Administration,Authorised operator,,,,Monnify-credential original capture unavailable; custody and governed configuration must match the actual provider contract.
+K01,KYC assessment review,Risk & identity,Compliance,25,Customer-scoped assessment and function-specific decision.,No raw customer UUID to re-enter; distinct evidence and lifecycle facts.,
+K02,Review KYC decision,Risk & identity,Authorised KYC reviewer,25,Actual assessment decision surface.,Selected record and bounded effect review; no guessed policy values.,
+K03,KYC assessment recorded,Risk & identity,Authorised KYC reviewer,25,Assessment response.,Persistent result and separate eligibility context.,
+K04,Compliance cases,Risk & identity,Compliance,26,Category-restricted per-customer cases.,Customer carried from 360 and readable case status.,
+K06,Fraud cases,Risk & identity,Risk & Fraud,27,Category-restricted per-customer cases.,Customer carried from 360 and readable case status.,
+K05,Case investigation,Risk & identity,Authorised case reviewer,26,Existing case-detail source and category scope.,Readable linked evidence; no mutation fabricated for a read-only contract.,
+K07,KYC providers,Risk & identity,Authorised configuration operator,,,,"Original capture missing. This is the designed unavailable state and dependency handoff, not an implemented editor."
+K08,KYC tier policies,Risk & identity,Authorised configuration operator,,,,"Original capture missing. This is the designed unavailable state and dependency handoff, not an implemented editor."
+S01,Support inbox,Support,Customer Service,11,"Queue, status, assignment, message and customer/Agent context.","Complaint subject, priority and assignee before IDs; preserve real pagination.",
+S02,Review customer complaint,Support,Customer Service,12,"Message history, assignment, status and explicit internal-note flag.",Customer-visible versus internal composition is unmistakable; linked record preserved.,
+S03,Review the customer reply,Support,Customer Service,12,Actual send-message operation and note visibility.,Exact visibility/recipient confirmation without an invented approval.,
+S04,Reply recorded,Support,Customer Service,12,Persisted message and separate status mutation.,Saved result and a clear next operator step.,
+W01,Roles & configured functions,Access,Authorised role administrator,29,Governed role definitions and assignment separation.,Make capability configuration explicit instead of inferring it from labels.,
+W02,Prepare role-function change,Access,Authorised role maker,29,Versioned function-grant proposal.,Plain-language function picker and exact proposed removal.,
+W03,Review role-definition proposal,Access,Authorised role checker,29,Role-governance payload binding and checker separation.,"Human-readable function diff, no blanket privilege assumptions.",
+W04,Role definition recorded,Access,Authorised role administrator,29,Configurable function model.,Explicit functional refusal and fresh-session verification.,
+W05,Super Admin recovery,Access,Authorised recovery operator,31,Signed recovery statement and separate recovery authority.,No pasted secrets in evidence; clear consequential action and no ordinary bypass.,
+W09,SUPPORT workforce provisioning,Access,Authorised workforce operator,28,SUPPORT provisioning and disable-only lifecycle.,Avoid confusing the twelfth principal identity with eleven dashboard roles.,
+W10,Staff record & access context,Access,Authorised workforce operator,28,Existing workforce summary without invented directory claims.,Named selection and clear evidence limitation.,New staff-detail layout requires authorized directory/assignment read integration.
+W06,Audit events,Administration,Authorised auditor,35,"Read-only filters, server redaction and limited-history caveat.",Business reference carried from workflow; raw IDs in optional exact lookup.,
+W07,Inspect audit evidence,Administration,Authorised auditor,,,,Audit-inspection original capture missing. Linked reason-review access for new credential scope is unfinished; do not claim it implemented.
+W08,System health,Administration,Authorised operations viewer,36,Independent operational reads and no worker/test side effects.,Make unhealthy/missing sources visible without one misleading green badge.,
+N01,Notification administration,Administration,Authorised notification operator,32,Channel/service signals and separate governance/delivery.,Task navigation rather than long contract prose before the operator’s work.,
+N02,Event catalogue & triggers,Administration,Authorised notification operator,33,"Loaded event map, channel gates and security-event separation.",Human event labels and explicit effective state.,
+N03,SMS template editor,Administration,Authorised template maker,40,"Editor, variables, preview and version history.",All essential panels together instead of scroll-only sections.,
+N04,Email template editor,Administration,Authorised template maker,41,"Editor, variables, preview and version history.",All essential panels together instead of scroll-only sections.,
+N05,Notification proposal review,Administration,Authorised independent checker,38,Notification governance queue and separate execute stage.,Exact proposed content and stage consequence.,
+N06,Activate approved notification change,Administration,Authorised executor,38,Existing two-step approval and execution.,Clear unchanged active version and post-activation receipt.,
+N15,Notification change active,Administration,Authorised executor,38,Persisted activation separate from delivery.,Explicit saved active-state confirmation.,
+N07,Provider status,Administration,Authorised provider operator,42,Secret-free provider posture and worker/retry boundaries.,A readable readiness checklist instead of a wall of fields.,
+N08,Prepare provider configuration,Administration,Authorised provider maker,43,Encrypted credentials and propose/approve/activate.,Readable stage progression and explicit missing-custody state.,
+N09,Delivery history,Administration,Authorised delivery viewer,39,"Delivery filters, page-versus-total distinction and no retry control.",Outcome explanation and safe inspection instead of ambiguous badges.,
+N10,Delivery inspection,Administration,Authorised delivery viewer,39,Distinct delivery lifecycle meanings.,Unknown has an explanation and safe next action.,
+N11,Controlled connectivity test,Administration,Authorised test sender,44,Workforce-only destination attestation and controlled fixed probe.,"No accidental send from preview, no misleading success claim.",
+N12,"Customer, Agent & staff messaging",Administration,Authorised notification operator,,,,Arena 22 exact source unavailable here; do not recreate or activate its unpublished implementation.
+N13,Preview customer message,Administration,Authorised customer sender,37,Existing customer-send preview/confirm/audit.,No raw recipient input or mistaken group-send authority.,
+N14,Customer message result,Administration,Authorised customer sender,37,Masked destination and simulated send label.,Recorded result distinct from actual receipt.,
+X01,Loading the selected record,Shared states,Context-specific operator,,"Configured authority, original request identity and truthful state.",Specific next action without a false success or blind retry.,
+X02,No matching records,Shared states,Context-specific operator,,"Configured authority, original request identity and truthful state.",Specific next action without a false success or blind retry.,
+X03,This action is not available,Shared states,Context-specific operator,,"Configured authority, original request identity and truthful state.",Specific next action without a false success or blind retry.,
+X04,Correct the highlighted input,Shared states,Context-specific operator,,"Configured authority, original request identity and truthful state.",Specific next action without a false success or blind retry.,
+X05,This source could not be checked,Shared states,Context-specific operator,,"Configured authority, original request identity and truthful state.",Specific next action without a false success or blind retry.,
+X06,The outcome is not confirmed,Shared states,Context-specific operator,,"Configured authority, original request identity and truthful state.",Specific next action without a false success or blind retry.,
+X07,The record changed,Shared states,Context-specific operator,,"Configured authority, original request identity and truthful state.",Specific next action without a false success or blind retry.,
+X08,Leave unsaved work?,Shared states,Context-specific operator,,"Configured authority, original request identity and truthful state.",Specific next action without a false success or blind retry.,
+M01,Customer 360 · 390px adaptation,Customers,Customer Service,3,Full 360 sections and customer context.,"Single-column cards, scrollable tabs and readable actions at 390px.","Responsive proposal, not device/browser application acceptance."
+G21,Funding approvals inbox,Agents,Finance Controller,30,Actual scoped funding inbox and selected Arena C1 direction.,"Agent business name, direction, amount and maker before opening a request.",
+W12,Approvals workspace,Access,Authorised checker,30,Funding checker versus generic known-ID separation.,No blind decision or misleading universal queue.,
+G20,Reopened Agent after funding,Agents,Agent Network Manager,8,"Original profile, class, financial position, receiving number, lifecycle, credentials, outlets, limits and unified activity.","Persist the illustrated +₦50,000.00 result after reopening.",
+C20,Reopened Customer 360 after profile edit,Customers,Customer Service,3,"Original 360 structure: profile, KYC, readiness, operating decision, Tier 3 signals, wallet and activity.",Reopened legal/display name reflects the saved edit.,Independently authorize and load each panel; missing configuration is never zero.
+C21,Reopened suspended customer,Customers,Customer Service,3,"Original 360 structure: profile, KYC, readiness, operating decision, Tier 3 signals, wallet and activity.",Show the saved lifecycle state after a suspension.,Independently authorize and load each panel; missing configuration is never zero.
+C22,Customer 360° · saved draft,Customers,Customer Service,3,Original draft resume and complete 360 context.,Draft result contains no later-state transactions or false verified/active badges.,
+P15,Reopened applied fee version,Pricing,Authorised commercial operator,19,Recorded minor-unit and basis-point precision.,Reopened applied rule shows the new saved version.,
+N16,Reopened active template version,Administration,Authorised template maker,40,"Editor, variables, preview and version history.",Reopened template shows activation rather than the old unchanged v1.,
+C19,Suspension saved,Customers,Customer Service,3,Return to the customer record.,"Show suspension explicitly, then reopen the same saved state.",
+F17,Posted transfer journal,Finance,Authorised finance viewer,17,Journal identity and immutable posted lines.,Transaction handoff opens its own accounting record.,
+F19,Failed transfer investigation,Finance,Authorised operations viewer,13,Known-record investigation.,"Reconciliation warning opens a failed-state illustration, not a completed transfer.",
+S05,Review Agent complaint,Support,Customer Service,12,"Message history, assignment, status and explicit internal-note flag.",Agent ticket retains its own owner and business context.,
+S06,Review Agent reply,Support,Customer Service,12,Actual send-message operation and note visibility.,"Agent reply is reviewed against its own ticket, not the Customer fixture.",
+S07,Agent reply recorded,Support,Customer Service,12,Persisted message and separate status mutation.,Saved Agent reply reopens its own ticket.,
+C24,Add or edit customer contact,Customers,Customer Service,4,Existing contact-method write and OTP ownership journey.,Separate a contact record from a verified phone.,
+C25,Add or edit customer address,Customers,Customer Service,4,Existing address create/edit.,Plain grouped address fields and clear evidence boundary.,
+C26,Add or correct identity metadata,Customers,Customer Service,4,Existing identity metadata create/correct.,Type-specific fields and no false provider approval.,
+C27,Verify customer phone ownership,Customers,Customer Service,6,Configured OTP and verified-phone binding.,"Explicit target, refusal/expiry and final-contact state.",
+C28,Customer information saved,Customers,Customer Service,4,Independent profile/contact/address/document mutation outcomes.,Truthful partial-save and reopened section behaviour.,
+C29,Edit customer personal information,Customers,Customer Service,4,Full profile editor and dirty-state protection.,Edit → precise review → saved name → reopen.,
+G22,Review Agent lifecycle change,Agents,Authorised Agent lifecycle operator,8,Agent-specific lifecycle consequences.,Separate Agent suspension from customer status and termination.,
+G23,Agent suspension recorded,Agents,Authorised Agent lifecycle operator,8,Saved lifecycle state and current authority.,Reopened Agent-specific confirmation.,
+G24,Reopened suspended Agent,Agents,Agent Network Manager,8,"Original profile, class, financial position, receiving number, lifecycle, credentials, outlets, limits and unified activity.",Suspended Agent action path refuses rather than entering an active funding fixture.,
+G25,Agent temporary sign-in credential,Agents,Authorised Agent credential operator,8,Temporary issuance/reissue and first-use rotation.,"Explicit invalidation, one-time secret and six-digit-new-passcode distinction.",
+S08,Review ticket resolution,Support,Authorised support operator,12,Resolve/close distinct from message send.,Exact state/effect review and no invented DTO field.,
+S09,Ticket resolution recorded,Support,Authorised support operator,12,Persisted ticket status.,Reopened state and explicit unchanged financial records.,
+S10,Reopened resolved ticket,Support,Customer Service,12,"Message history, assignment, status and explicit internal-note flag.",Resolved state is reflected on reopen; unsupported mutation stays refused.,
+P17,Commission rule editor,Pricing,Authorised commercial maker,20,Type-specific commission/reward/product contract.,Readable field hierarchy with its own exact payload; shared review visual only.,
+P18,Reward rule editor,Pricing,Authorised commercial maker,21,Type-specific commission/reward/product contract.,Readable field hierarchy with its own exact payload; shared review visual only.,
+P19,Product configuration editor,Pricing,Authorised commercial maker,22,Type-specific commission/reward/product contract.,Readable field hierarchy with its own exact payload; shared review visual only.,
+N17,Propose event/channel change,Administration,Authorised event maker,33,Versioned trigger proposals and channel policy.,Exact gate review separate from template content.,
+N18,Review event proposal,Administration,Authorised checker,38,Independent event change and execution.,Event-specific payload instead of a template proposal substitute.,
+N19,Event change applied,Administration,Authorised executor,33,Applied event gate distinct from delivery.,Event-specific saved outcome.,
+N20,Provider proposal review & activation,Administration,Authorised provider checker/executor,43,"Governed custody, independent decision and activation.",Safe exact metadata review and secret-free result.,
+N21,Email template proposal review,Administration,Authorised independent checker,38,Notification governance queue and separate execute stage.,Email proposal retains Email channel throughout independent review.,
+N22,Activate approved Email template,Administration,Authorised executor,38,Existing two-step approval and execution.,Email activation uses the same approved Email proposal.,
+N23,Email template active,Administration,Authorised executor,38,Persisted activation separate from delivery.,Email saved result reopens the Email editor.,
+N24,Reopened active Email version,Administration,Authorised template maker,41,"Editor, variables, preview and version history.",Reopened Email active state is distinct from SMS.,
+N25,Simulated SMS delivery inspection,Administration,Authorised delivery viewer,39,Simulation and exact delivery identity.,The Sent row does not open the unrelated Unknown record.,
+P20,Commission rule details,Pricing,Authorised commercial viewer,20,Recorded type-specific calculation fields.,Correct rule-type identity through details and authoring.,
+P21,Reward rule details,Pricing,Authorised commercial viewer,21,Recorded type-specific calculation fields.,Correct rule-type identity through details and authoring.,
+G26,Review Agent class configuration,Agents,Authorised class manager,10,Class catalogue update distinct from Agent reclassification.,Class-specific review rather than a fee-rule form.,
+G27,Agent class configuration saved,Agents,Authorised class manager,10,Persisted class catalogue state.,Reopened verification and explicit unchanged assignments.,
+K09,Prepare a tier-policy configuration,Risk & identity,Authorised policy operator,,,,"Conditional positive layout only: original absent, policy/DTO not approved. Never use invented thresholds."
+K10,KYC provider configuration,Risk & identity,Authorised provider operator,,,,Conditional provider editor; source contract and governed custody must be pinned before wiring.
+I05,Prepare an institution record,Institutions,Authorised institution operator,,,,No original supplied; conditional creation layout requires exact institution schema and functions.
+C23,Prepare customer-class configuration,Customers,Customer Service,,,,Conditional class-authoring layout; original capture and exact class write contract unavailable.
+P16,Configure a limit profile,Pricing,Authorised limit configurator,23,,,UI proposal over inspected limit catalogue controller. Policy values must come from owner-approved configuration.
