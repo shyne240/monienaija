@@ -447,6 +447,32 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     expect(aside.textContent).toMatch(/unavailable, not ₦0\.00/);
   });
 
+  test('C18/C19 a recorded lifecycle change is shown with its effect and can be refreshed', async () => {
+    (ApiClient.patch as jest.Mock).mockResolvedValue({ ...customer, status: 'SUSPENDED' });
+    (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+      if (path === `/internal/customers/${customer.id}`)
+        return Promise.resolve({ ...customer, status: 'SUSPENDED' });
+      if (path.endsWith('/phone-verification'))
+        return Promise.resolve({ activationGate: { verifiedPrimaryPhone: true }, phones: [] });
+      if (path.endsWith('/transactions?'))
+        return Promise.resolve({ items: [], pagination: { page: 1, limit: 5, total: 0 } });
+      if (path.endsWith('/wallets')) return Promise.resolve({ data: [], total: 0 });
+      return Promise.resolve({ items: [], data: [] });
+    });
+    const view = render(
+      <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    await view.findByRole('heading', { name: 'Synthetic Customer 360' });
+    fireEvent.click(view.getByRole('button', { name: 'Suspend' }));
+    fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
+    const panel = await view.findByRole('region', { name: 'Customer change recorded' });
+    expect(panel.textContent).toMatch(/Changed item\s*Account lifecycle: ACTIVE → SUSPENDED/);
+    expect(panel.textContent).toMatch(/Recorded at/);
+    expect(panel.textContent).toMatch(/Actor/);
+    fireEvent.click(within(panel).getByRole('button', { name: 'Refresh and verify' }));
+    expect(await within(panel).findByText(/Reopened record shows SUSPENDED/)).toBeTruthy();
+  });
+
   test('C09 Access & support tab states access safely without exposing the customer PIN', async () => {
     setPrincipal(['customer.view', 'customer.suspend', 'customer.manage_support_case']);
     const navigate = jest.fn();

@@ -406,6 +406,21 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  /**
+   * C18/C19 — what was actually recorded, shown as its own confirmation panel so the operator
+   * can refresh and verify the same record instead of trusting a toast. Null until a lifecycle
+   * change is confirmed by the server.
+   */
+  const [recordedChange, setRecordedChange] = useState<{
+    previousStatus: string;
+    nextStatus: string;
+    recordedAt: string;
+    actor: string;
+  } | null>(null);
+  const [verifyState, setVerifyState] = useState<'idle' | 'checking' | 'confirmed' | 'unavailable'>(
+    'idle',
+  );
+  const verifyLock = useRef(false);
   const dialogRef = useRef<HTMLElement>(null);
   const mounted = useRef(true);
   useEffect(() => {
@@ -796,6 +811,16 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
       if (!updated || updated.id !== customer.id || updated.status !== pendingStatus)
         throw new Error('Unconfirmed lifecycle receipt');
       onCustomerUpdated({ ...customer, ...updated });
+      setRecordedChange({
+        previousStatus: customer.status,
+        nextStatus: updated.status,
+        recordedAt: new Date().toISOString(),
+        actor:
+          principal.roles && principal.roles.length > 0
+            ? `${principal.roles[0].replace(/_/g, ' ').toLowerCase()} (authenticated operator)`
+            : 'Authenticated operator',
+      });
+      setVerifyState('idle');
       setActionMessage(
         pendingStatus === 'ACTIVE'
           ? `${customerName} is now ACTIVE. Staff activation is complete. Their wallet and claim setup stay with the customer, and this step created neither.${
@@ -1038,6 +1063,90 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
         <div className="cm-notice" role="status">
           {actionMessage}
         </div>
+      )}
+      {recordedChange && (
+        <section className="cm-card cm-recorded-change" aria-label="Customer change recorded">
+          <div className="cm-card-heading">
+            <div>
+              <p className="cm-eyebrow">CUSTOMER CHANGE RECORDED</p>
+              <h2>Recorded change</h2>
+            </div>
+          </div>
+          <dl className="cm-detail-grid">
+            <div>
+              <dt>Customer</dt>
+              <dd>
+                {customer.displayName || customer.legalName || 'Customer'} ·{' '}
+                {maskCustomerReference(customer.reference)}
+              </dd>
+            </div>
+            <div>
+              <dt>Changed item</dt>
+              <dd>
+                Account lifecycle: {recordedChange.previousStatus} → {recordedChange.nextStatus}
+              </dd>
+            </div>
+            <div>
+              <dt>Recorded at</dt>
+              <dd>{formatDateTime(recordedChange.recordedAt)}</dd>
+            </div>
+            <div>
+              <dt>Actor</dt>
+              <dd>{recordedChange.actor}</dd>
+            </div>
+          </dl>
+          <div className="cm-actions-row">
+            <button
+              className="cm-button cm-button-primary"
+              type="button"
+              disabled={verifyState === 'checking'}
+              onClick={() => {
+                if (verifyLock.current) return;
+                verifyLock.current = true;
+                setVerifyState('checking');
+                Promise.all([
+                  ApiClient.get<DirectoryCustomer>(
+                    `/internal/customers/${encodeURIComponent(customer.id)}`,
+                  ),
+                  Promise.resolve(setOverviewReloadVersion((version) => version + 1)),
+                ])
+                  .then(([fresh]) => {
+                    if (!mounted.current) return;
+                    const ok =
+                      fresh && fresh.id === customer.id && fresh.status === recordedChange.nextStatus;
+                    setVerifyState(ok ? 'confirmed' : 'unavailable');
+                  })
+                  .catch(() => {
+                    if (mounted.current) setVerifyState('unavailable');
+                  })
+                  .finally(() => {
+                    verifyLock.current = false;
+                  });
+              }}
+            >
+              {verifyState === 'checking' ? 'Refreshing…' : 'Refresh and verify'}
+            </button>
+            <button
+              className="cm-button cm-button-secondary"
+              type="button"
+              onClick={() => setRecordedChange(null)}
+            >
+              Dismiss recorded change
+            </button>
+          </div>
+          {verifyState === 'confirmed' && (
+            <p className="cm-muted" role="status">
+              Reopened record shows {recordedChange.nextStatus}. The panel and directory status were
+              refreshed from the server.
+            </p>
+          )}
+          {verifyState === 'unavailable' && (
+            <p className="cm-muted" role="status">
+              The reopened record could not be confirmed. Refresh the customer and review its
+              status before any later action.
+            </p>
+          )}
+        </section>
       )}
       {actionError && !pendingStatus && (
         <div className="cm-error" role="alert">
