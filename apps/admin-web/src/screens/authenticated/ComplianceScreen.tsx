@@ -921,13 +921,22 @@ const ComplianceWorkspace: React.FC<
 
   return (
     <div className="mn-operational mn-compliance compliance-workspace" style={wrap}>
+      {/*
+        Approved frame K01 — crumb, title and the frame's load-bearing sentence: "assessment state is
+        not account lifecycle". That distinction is the reason this screen exists, and conflating
+        the two is the failure it prevents: a customer can be Active with a KYC assessment still
+        pending, or have an approved assessment and a suspended account. The previous description
+        listed the screen's controls instead of stating the rule.
+      */}
       <PageHeader
-        eyebrow="Compliance and risk"
-        title={mode === 'cases' ? 'Compliance case lookup' : 'KYC assessment lookup & review'}
+        breadcrumb={
+          mode === 'cases' ? ['Risk & identity', 'Compliance cases'] : ['Risk & identity', 'KYC reviews']
+        }
+        title={mode === 'cases' ? 'Compliance case lookup' : 'KYC assessment review'}
         description={
           mode === 'cases'
             ? 'Triage the non-FRAUD compliance case queue, open new cases, or look up compliance cases for a customer.'
-            : 'Inspect the operational KYC review queue, evaluate customer tier evidence & blockers, and submit governed KYC decisions.'
+            : 'Open a customer from the scoped directory; assessment state is not account lifecycle.'
         }
       />
 
