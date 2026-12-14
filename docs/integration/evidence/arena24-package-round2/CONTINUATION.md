@@ -1,0 +1,21 @@
+# CONTINUATION — Arena 2.4 (branch arena/2e7ff539-monienaija)
+
+**Tip:** `a5a2bab` (publication + index). Finance code at `329477b`. Local commits only; nothing pushed, merged, deployed, activated or granted.
+
+## Done this round
+- Finance F03/F04/F05/F06/F11/F17/F19 implemented, jest/tsc green, live-verified on disposable stack 5185.
+- Finance live captures and approved-vs-implemented montages published to Drive folder `1NbhQQH2PMFkeke-QxZRfhUnk47yhjhaH` (public reader, not discoverable); URLs in CURRENT-INDEX.md.
+- Customers: 30 conforms / 1 partial (C04: standalone review route and server-persisted Reason field — UpdateProfileDto has no reason field; not faked).
+
+## Not yet done (ordered)
+1. Optional Drive uploads still local-only: r4-c03-personal-layout, r4-c08-manage-handoff, r4-c15-classes, r4-c05-address-evidence, r4-c07-activity, r4-c20-overview, r4-c21-suspended. Upload with make_public after each upload.
+2. Agents module (27 frames). Current: G01 conforms; G02/G03 partial; G08/G09 conform; G10–G13, G21 partial; G04–G07, G14–G20, G22–G27 not assessed.
+   Next: G03 (services & limits), then G04/G05/G06/G07 (onboarding — write paths need approval; drive only if backend allows), G14/G26/G27 (class configuration; Customer C15/C23 patterns).
+3. Finance remaining partials: F07 (known-journal panel), F09/F10 (maker-vs-checker split; keep strings `Request Reversal Approval`, `Execute Approved Reversal`, `Audit Journal ID (UUID)`, `Audit Reason for Reversal`, `Approved Maker-Checker Request ID`, `Journal Entry Details`, `Reversal maker request created (request ID …)`), F08, F12–F15, F11 live drive (needs FINANCE_PREPARER + FINANCE_CONTROLLER pair).
+4. Pricing (21), Administration (29) — read-only inspection first.
+
+## Constraints to keep
+- Never commit `google_drive/` or `pg-*.cjs`. Never run `/tmp/reset-db.cjs`. Persistent stack 5432/3000/5184 untouched.
+- Disposable stack: DB 5433, API 3100, vite 5185 (live preview). Seeded Finance fixtures are in 5433 only.
+- Drive: each upload needs its own make_public (reader, allow_file_discovery false). Retry once on failure; retain queue if blocked.
+- Keep implementation, visual conformance, API wiring and real-backend acceptance separate in the crosswalk.
