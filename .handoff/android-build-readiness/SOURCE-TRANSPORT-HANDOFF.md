@@ -95,8 +95,7 @@ sha:  <full 40-char SHA of the new local commit, reported after the commit is cr
 tree boundary: apps/agent-mobile/** only
 ```
 
-The branch is **not** created in this round. the proposed branch is not created, nothing is pushed,
-no remote is touched.
+The proposed branch is **not** created in this round; nothing is pushed and no remote is touched.
 
 ### If a GitHub ref from the existing branch must be used instead
 
