@@ -275,3 +275,9 @@ IDs here and re-upload this CHECKPOINT once more so the IDs are inside it.
 - Frame comparisons: G05-G06-G07-FRAME-COMPARISON.md. Lifecycle: LIFECYCLE-APPROVAL-ACTIVATION.md.
 - Publication: PUBLICATION-b7af0f8.md and CURRENT-INDEX.md (Drive: ARENA24-CURRENT-INDEX-b7af0f8, ARENA24-PUBLICATION-b7af0f8).
 - Still open: Pricing and Administration; notification management; support-ticket Jest run; /tmp/g03-live.cjs scoped check; C04 Reason persistence (contract proposal only); staff WebAuthn, groups/bulk, provider activation (unavailable, not enabled).
+
+## Continuation note: Pricing P06/P07 (commit b0dd467)
+- Added `CommercialApplyPanel` (approved commercial change list, apply via commercial execute route, applied only when the approval re-reads as CONSUMED) and mounted it in `CommercialRulesScreen`.
+- Unit tests `apps/admin-web/__tests__/commercial-apply-panel.test.tsx`: 4/4 pass. `tsc --noEmit` exit 0.
+- Not yet done: live browser run against 5185 with a disposable approved fee change (maker/checker sessions), P06/P07 captures, publication. Tracked as open.
+- Documentation tip remains `bbb3dcd`; tested code for this slice is `b0dd467` (unit-level only).
