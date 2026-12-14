@@ -1,4 +1,4 @@
-# Handoff to Arena 22 — two server-owned defects, and one contract gap
+# Handoff to Arena 22 — one server-owned comment defect, one unverified concern, one contract gap
 
 - **From:** Agent-client closeout, branch `arena/843c38d0-monienaija`
 - **Client HEAD at handoff:** `e31a32ba7f64219e24a57ba79f75c5b99e2790cd`
@@ -6,13 +6,20 @@
   (`refs/heads/arena/b27181af-monienaija`)
 - **Nothing was edited on the server.** No push, merge, activation, deployment or distribution.
 
-Three items are handed over. **Two are defects in Arena 22's service; one is a product/server
-contract that does not exist.** None of the three is addressable from the Agent client alone, and
-none is marked closed here.
+Three items are handed over, and they are **not the same kind of thing**:
+
+- **`DEF-1`** is a **confirmed comment defect** — the comment overstates what the concurrency test
+  demonstrated. The code behaves correctly; only the description is wrong.
+- **`DEF-2`** is an **unverified server concern pending Arena 22 reproduction**. It is not a confirmed
+  defect, and severity cannot be set until it is reproduced.
+- **`DEP-1`** is a **missing product/server contract**, not a defect at all.
+
+None of the three is addressable from the Agent client alone, and none is marked closed here.
+`DEP-5` was resolved on the client side this round and needs nothing from Arena 22 (see §4).
 
 ---
 
-## 1. `DEF-1` — a comment that misdescribes why the handover path is safe
+## 1. `DEF-1` — a comment that overstates what the concurrency test demonstrated
 
 **Severity: Low.** Behaviour is correct; the documentation of it is not. No money effect.
 
@@ -22,13 +29,18 @@ comment above `assertExecutionAuthority` (~line 713–722).
 **What it says:** that re-reading mutable authority "under `FOR SHARE` locks" means "the decision and
 the posting are serialized against each other".
 
-**Why that is wrong:** the measured result is that the race still passes **12/12 with the lock
-removed**. A comment that names the wrong mechanism is worse than no comment, because the next person
-who needs to reason about this path will rely on it — and the actual containment is elsewhere.
+**Why that overstates it:** the **tested schedules** did not demonstrate that locking mechanism —
+the race still passed **12/12 with the lock removed**. On those schedules the lock was not what
+contained the race.
 
-**What actually contains it:** the unique-constraint violation (`23505`) is converted to a `409`
-conflict rather than surfacing as a driver error. That is the mechanism the double-claim is defeated
-by; the lock is not.
+**What that does not show:** that the lock has no role in *other* schedules. Passing without a lock
+is evidence that this test does not exercise it, not evidence the lock is unnecessary. The comment
+should therefore be narrowed to what was tested, not reversed — and the lock should **not** be
+removed on the strength of a 12/12-without-lock run.
+
+**What the tested schedules suggest contains it:** the unique-constraint violation (`23505`) is
+converted to a `409` conflict rather than surfacing as a driver error. That is what the run
+demonstrated on those schedules.
 
 **Suggested action (Arena 22's call):** correct the comment to name the retry/`409` conversion as the
 containment, and say plainly that the lock is not what makes this safe. **Do not remove the lock** —
@@ -41,17 +53,23 @@ scoped to the client and told not to edit that service.
 
 ---
 
-## 2. `DEF-2` — a single-retry ceiling turns a lost race into a `500`
+## 2. `DEF-2` — unverified server concern, pending Arena 22 reproduction
 
-**Severity: Low**, and **not reachable in the shipped build** — no push provider is activated, so no
-real registration can reach it today.
+**Severity: unverified.** Severity cannot be set until Arena 22 reproduces it. This is **not a
+confirmed defect**; it is a concern registered from the client side only.
+
+**Reachability is separate from provider activation.** The code path exists on the server whether or
+not a provider is active. Provider activation removes the *observations* that would surface it to a
+user — with no provider, no real registration is attempted, which is why it is unobserved, not why it
+cannot occur. Saying "not reachable in the shipped build" conflated the two.
 
 **Where:** the server push-registration endpoint. **It is not in this repository's tree** — only the
 client half of the contract is. That is stated as a limitation of this handoff, not as a claim that
 the endpoint is missing.
 
-**What happens:** the client retries a binding conflict. If a request loses the binding race *twice*,
-the second loss surfaces as `500` instead of `409`.
+**What is reported (unreproduced):** the client retries a binding conflict. If a request loses the
+binding race *twice*, the second loss is said to surface as `500` instead of `409`. This rests on
+reading the client contract, not on an observed server response.
 
 **Why it matters:** the client's contract distinguishes these. `409` with a
 `PUSH_INSTALLATION_BINDING*` code is **terminal and correct** — "this installation belongs to another
@@ -64,8 +82,9 @@ the contract was designed to prevent.
 **Suggested action:** map the second conflict to the same `409` + stable code rather than letting it
 fall through to `500`. The client needs no change for this; it already handles `409` correctly.
 
-**Verification note:** this cannot be confirmed from the client side, and it should not be closed on
-the strength of the client's tests. It needs a real registration attempt against the endpoint.
+**Verification note:** this cannot be confirmed or refuted from the client side, and it should not be
+closed on the strength of the client's tests. **Reproduction by Arena 22 is the next step** — a real
+registration attempt against the endpoint, ideally with provider activation so the path is observed.
 
 ---
 
@@ -94,11 +113,30 @@ handoff does not propose inventing the endpoint**, and the Agent-client task did
 
 ---
 
+## 4. `DEP-5` — resolved, no action needed
+
+`DEP-5` (a resolvable customer wallet and authority to execute financial writes on a scratch DB) is
+**no longer a blocker**. The governed synthetic fixture supports it:
+`GovernedFinancialFixture.makeCustomerEligible()` → `makeCustomerFinanciallyEligible()` through
+`CUSTOMER_INSTITUTION_ENROLMENT_CHANGE` with `financialEligibility: 'ELIGIBLE'`.
+
+Verified on a disposable PostgreSQL 18.4 cluster: A16 #1 (customer-wallet claim) PASS, A16 #41
+(Agent-cash claim) PASS, A16 #42 (refusal — no current approved assessment, before OTP consumption)
+PASS, precondition codes 9/9 PASS. No KYC evidence fabricated, no permission broadened.
+
+This is recorded here for completeness: **Arena 22 needs to do nothing for it.** It does not resolve
+any A088 item.
+
+---
+
 ## What this handoff does not claim
 
 - It does **not** mark any of the three closed.
 - It does **not** claim the server was tested beyond revision `1d8669d7`.
 - It does **not** claim `DEF-1`'s comment is the only misdescription in that service — only that this
   one was measured.
+- It does **not** claim `DEF-2` is a real defect. It is unverified until Arena 22 reproduces it.
+- It does **not** claim the 12/12-without-lock run proves the lock is unnecessary. It shows the tested
+  schedules did not exercise it.
 - It does **not** infer device behaviour from any unit test. All 32 native checks in
   `CONSOLIDATED-ACCEPTANCE-CHECKLIST.md` remain **NOT PERFORMED**.

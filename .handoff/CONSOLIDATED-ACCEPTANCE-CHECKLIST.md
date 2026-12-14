@@ -215,7 +215,7 @@ mistake the rejection for expiry, the other asserts the session survives it. Bot
 
 ---
 
-## 4. Open dependencies
+## 4. Dependencies
 
 | # | Dependency | Blocks | Owner | Addressable now without a device? |
 |---|---|---|---|---|
@@ -223,11 +223,37 @@ mistake the rejection for expiry, the other asserts the session survives it. Bot
 | `DEP-2` | **Real Firebase project configuration** — a project bound to `ng.monienaija.agent` and a `google-services.json` in the build (verified: zero in the repository). | `PD-1` … `PD-7` | **Release/ops**, with Firebase project access. | **NO** — needs the real project and its credentials. |
 | `DEP-3` | **A physical Android handset.** An emulator is **refused** by the client, deliberately — a delivery failure on an emulator would prove nothing either way. | `DS-1`…`DS-5`, `PD-1`…`PD-7`, `NM-1`…`NM-3`, `GN-1`…`GN-6`, `A088-1`…`A088-11` | **QA / device lab** | **NO** — this is the device dependency itself. |
 | `DEP-4` | **Push provider activation** (APNs/FCM dispatch) and APK distribution | End-to-end delivery | **Release/ops.** Out of scope by instruction: this task performs no activation or distribution. | **NO** |
-| `DEP-5` | A resolvable customer wallet (customer passing the KYC evidence gate) and authorisation to execute financial writes on a scratch DB | Success screens and receipts (not A088) | **Arena 22 (data/fixtures) + product authorisation** | **NO** — needs a resolvable wallet and write authorisation. |
+| `DEP-5` | **RESOLVED by the governed synthetic fixture.** A resolvable customer wallet (customer passing the KYC evidence gate) is supported by `test/support/governed-financial-fixture.ts` (`makeCustomerEligible`) + `test/support/kyc-test-fixtures.ts` (`makeCustomerFinanciallyEligible`), through the governed `CUSTOMER_INSTITUTION_ENROLMENT_CHANGE` workflow with `financialEligibility: 'ELIGIBLE'`. **Verified against a disposable PostgreSQL 18.4 cluster:** A16 #1 (customer-wallet claim, eligible) PASS, A16 #41 (Agent-cash claim, eligible) PASS, A16 #42 (refusal: no current approved assessment before OTP consumption) PASS, and the precondition-code contract 9/9 PASS. No KYC evidence was fabricated and no permission was broadened: the fixture composes accepted test seams (real consent/attempt/claim rows, governed tier policy, suite-installed evidence reader) and the gate itself still evaluates. | **No longer blocks — the acceptance case is met and evidenced** | **Arena 22 (fixtures)** — already supports it. | **YES — done.** Disposable cluster only; the shared `mn_cm_audit` database was not touched. |
+
+**`DEP-5` was resolved this round** by the governed synthetic fixture, verified on a disposable cluster; see the row and §3.6.
 
 **`DEP-1` is a contract gap, not a client defect.** It is recorded as a dependency because it cannot
 be closed by any amount of client work or testing, and this round explicitly declined to invent the
 endpoint.
+
+### 4.1 `DEP-5` resolution — what was actually exercised
+
+Disposable PostgreSQL 18.4 (embedded `@embedded-postgres/linux-x64`), loopback, port 55432, dropped
+after. The shared `mn_cm_audit` database was not touched. Fixture: `GovernedFinancialFixture`
+`makeCustomerEligible()` → `makeCustomerFinanciallyEligible()`, through the governed
+`CUSTOMER_INSTITUTION_ENROLMENT_CHANGE` workflow.
+
+| Case | Result |
+|---|---|
+| Customer-wallet claim, eligible customer (A16 #1) | **PASS** |
+| Agent-cash claim, eligible customer (A16 #41) | **PASS** |
+| Refusal — no current approved assessment, before OTP consumption (A16 #42) | **PASS** |
+| Precondition machine-code contract (`agent-cash-to-cash-precondition-codes.spec.ts`) | **9/9 PASS** |
+
+**No KYC evidence was fabricated and no permission was broadened.** The fixture composes accepted
+test seams — real consent/attempt/claim rows, a governed tier policy seeded through maker/checker,
+and a trusted-evidence reader the suite installs itself — and the eligibility gate still evaluates
+and still refuses when it should. A16 #42 passing is what shows the gate was not bypassed: a
+customer without a current approved assessment is refused before any OTP exists to consume.
+
+**This resolves the dependency, not an A088 item.** `DEP-5` blocked success screens and receipts
+(not A088); the 32 native checks are unaffected and remain NOT PERFORMED.
+
 
 ## 5. Defects — reported separately from acceptance
 
@@ -237,13 +263,15 @@ repository — it does **not** mean the fix is accepted on a device.
 
 | # | Defect | Severity | Affected workflow | Owner | Addressable now without a device? | Status |
 |---|---|---|---|---|---|---|
-| `DEF-1` | Handover/claim comment overstates the concurrency mechanism ("serialised by `FOR UPDATE`"). Removing the lock still leaves the race passing 12/12, so the comment describes a mechanism that is not what contains the race — retry converting `23505` → `409` is. | **Low** — behaviour correct, comment wrong | Agent cash-to-cash claim / handover (A15/A16). No money effect; it misleads the next reader about *why* the path is safe. | **Arena 22 (server)**. Not edited here: this task is scoped to the Agent client and was told not to touch that service. | **NO** — the file is outside this task's approved scope. The comment edit itself needs no device, but it is not this owner's file to change. | **Open, handed off** |
-| `DEF-2` | Single-retry ceiling on push-registration conflicts: a request that loses the binding race twice surfaces `500` instead of `409`. | **Low** — not reachable in the shipped build (no provider activated, no real registrations) | Android push registration (`PD-1`…`PD-7`). An Agent could see an unhelpful error where retry guidance belongs. | **Arena 22 (server)**. The server registration endpoint is not in this repository's tree — only the client contract is. | **NO** — server-side; and verification needs a real registration against the endpoint. | **Open, handed off** |
+| `DEF-1` | Handover/claim comment claims the decision and the posting are "serialized against each other" under `FOR SHARE`. **What the test actually showed:** the tested schedules did not demonstrate that locking mechanism — the race still passed 12/12 with the lock removed, so on those schedules the lock was not what contained it. **What it does not show:** that the lock has no role in *other* schedules. Passing without a lock is not evidence the lock is unnecessary; it is evidence this test does not exercise it. | **Low** — behaviour correct, comment overstates what was tested | Agent cash-to-cash claim / handover (A15/A16). No money effect; it misleads the next reader about *why* the path is safe. | **Arena 22 (server)**. Not edited here: this task is scoped to the Agent client and was told not to touch that service. | **NO** — the file is outside this task's approved scope. The comment edit itself needs no device, but it is not this owner's file to change. | **Open, handed off** |
+| `DEF-2` | **Unverified server concern, pending Arena 22 reproduction** — registered as `DEF-2` from the client side only. A push-registration request that loses the binding race twice is reported to surface `500` instead of `409`. **No reproduction in this workspace:** the server registration endpoint is not in this repository's tree, and the claim rests on reading the client contract, not on an observed server response. **Reachability is separate from provider activation:** the code path exists in the server regardless of whether a provider is activated — activation only removes the *observations* that would surface it to a user. "Not reachable in the shipped build" was therefore too strong: with no provider, no real registration is attempted, which is why it is unobserved, not why it cannot occur. | **Unverified** — severity cannot be set until reproduced | Android push registration (`PD-1`…`PD-7`) | **Arena 22 (server)** — owns both the endpoint and the reproduction. | **NO** — server-side; needs the endpoint and a real registration attempt. | **Open, handed off** |
 | `DEF-3` | `usePostSignInRecovery` burned its one-shot offer **before** the claim settled, and the async IIFE had no `catch`. A claim that threw hid a pending operation for the rest of the app run even though the durable record still held it, and surfaced as an unhandled rejection. | **Medium** — fails *un*safe: the Agent silently loses an offer they were entitled to | A088 post-sign-in recovery (`A088-10`). Recovery is not *wrong*, it is **not offered**. | **This task (Agent client)** | **YES — and done.** Fixed in `e31a32ba`, with two tests that both fail against the pre-fix source. | **FIXED, local** |
 
 **`DEF-3` is the only defect that was independently executable within this task's approved scope**,
 and it has been fixed. The two that remain are both server-owner and both in Arena 22's service,
-which this task must not edit.
+which this task must not edit. Of those two, **`DEF-1` is a confirmed comment defect** (only the
+description is wrong) and **`DEF-2` is unverified pending reproduction** — it is not a confirmed
+defect, and its severity is deliberately left unset.
 
 **No open implementation defect now remains in the Agent client for A088.** The in-place return that
 earlier rounds carried as a defect is implemented: the Agent returns from Sign In to reconciliation.
@@ -263,8 +291,8 @@ establishes the opposite.
 | Acceptance OPEN — A088 end-to-end (`A088-`) | 11 |
 | **Acceptance OPEN — total** | **32, all NOT PERFORMED** |
 | **Acceptance PASSED** | **0** |
-| Open dependencies (`DEP-`) | 5 |
-| Implementation defects open (`DEF-`) | 2 — `DEF-1`, `DEF-2`, both server-owned |
+| Open dependencies (`DEP-`) | 4 — `DEP-1`…`DEP-4`; `DEP-5` **resolved** |
+| Implementation defects open (`DEF-`) | 2 — `DEF-1` (comment), `DEF-2` (unverified server concern) |
 | Implementation defects fixed this round (`DEF-`) | 1 — `DEF-3`, Agent client |
 
 All 32 native checks are **NOT PERFORMED** — none has been exercised, and the `DEF-3` unit fix does not

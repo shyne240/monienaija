@@ -58,12 +58,12 @@ Suite: **44/44 suites, 591/591 tests** (was 589). `tsc --noEmit` and `eslint` cl
 
 | # | Defect | Severity | Affected workflow | Owner | Fixable now without a device? |
 |---|---|---|---|---|---|
-| `DEF-1` | A comment in the cash-to-cash claim path says the decision and the posting are "serialized against each other" under `FOR SHARE`. Measured: the race still passes **12/12 with the lock removed** — so the comment names a mechanism that is not the containment. The containment is the `23505` → `409` conversion. | **Low** — behaviour correct, comment wrong; no money effect | Agent cash-to-cash claim / handover (A15/A16) | **Arena 22 (server)** | **No.** Outside this task's approved scope; that is Arena 22's file. Editing it here would breach the scope this round set. |
-| `DEF-2` | A push-registration request that loses the binding race **twice** surfaces `500` instead of `409`. | **Low** — not reachable in the shipped build (no provider activated) | Android push registration (`PD-1`…`PD-7`) | **Arena 22 (server)**. The endpoint is not in this repository's tree — only the client half of the contract is. | **No.** Server-side, and confirming it needs a real registration attempt. |
+| `DEF-1` | A claim-path comment says the decision and the posting are "serialized against each other" under `FOR SHARE`. **What the test showed:** the tested schedules did not demonstrate that locking mechanism — the race still passed 12/12 with the lock removed, so on those schedules the lock was not what contained it. **What it does not show:** that the lock has no role in *other* schedules. Passing without a lock is not evidence the lock is unnecessary. | **Low** — behaviour correct, comment overstates what was tested | Agent cash-to-cash claim / handover (A15/A16) | **Arena 22 (server)** | **No.** Outside this task's approved scope. |
+| `DEF-2` | **Unverified server concern, pending Arena 22 reproduction.** From the client side only: a registration request losing the binding race twice is reported to surface `500` instead of `409`. **Not reproduced here** — the endpoint is not in this tree, and the claim rests on the client contract, not an observed response. **Reachability is separate from provider activation:** the code path exists whether or not a provider is active; activation only removes the observations that would surface it. "Not reachable in the shipped build" was too strong — with no provider, no real registration is attempted, which is why it is unobserved, not why it cannot occur. | **Unverified** — severity cannot be set until reproduced | Android push registration (`PD-1`…`PD-7`) | **Arena 22 (server)** — owns the endpoint and the reproduction | **No.** Server-side; needs the endpoint. |
 
-### Why `DEF-2` matters more than "Low" suggests
+### Why `DEF-2` would matter if reproduced
 
-The client distinguishes these statuses deliberately. A `409` carrying a `PUSH_INSTALLATION_BINDING*`
+If reproduced, the client distinguishes these statuses deliberately. A `409` carrying a `PUSH_INSTALLATION_BINDING*`
 code is **terminal and correct** — "this device is registered to another Agent; that Agent must sign
 out, or sign in here to complete handover" — and the client never retries it and never regenerates the
 installation id to escape it. A `500` falls into the generic rejection branch instead, which tells the
@@ -74,9 +74,10 @@ it is fixed. **No open implementation defect remains in the Agent client for A08
 
 ---
 
-## 3. The five dependencies
+## 3. The five dependencies — one resolved this round
 
-None is closeable by client work, and none is marked closed.
+`DEP-5` is **resolved**; the other four are not closeable by client work and remain open. None of the
+four is marked closed.
 
 | # | Dependency | Blocks | Owner | Addressable now without a device? |
 |---|---|---|---|---|
@@ -84,10 +85,43 @@ None is closeable by client work, and none is marked closed.
 | `DEP-2` | A real Firebase project bound to `ng.monienaija.agent`, with `google-services.json` in the build (verified: **zero** in the repository) | `PD-1` … `PD-7` | **Release / ops** | **No** |
 | `DEP-3` | A **physical Android handset**. An emulator is refused by the client, deliberately — a delivery failure on an emulator would prove nothing either way | `DS-`, `PD-`, `NM-`, `GN-`, `A088-` — all 32 | **QA / device lab** | **No.** This is the device dependency itself |
 | `DEP-4` | Push provider activation (APNs/FCM dispatch) and APK distribution | End-to-end delivery | **Release / ops** — out of scope by instruction | **No** |
-| `DEP-5` | A resolvable customer wallet (KYC evidence gate) and authorisation to execute financial writes on a scratch DB | Success screens and receipts — **not** A088 | **Arena 22 (data) + product authorisation** | **No** |
+| `DEP-5` | **RESOLVED** — the governed synthetic fixture supports this case. `GovernedFinancialFixture.makeCustomerEligible()` → `makeCustomerFinanciallyEligible()`, through the governed `CUSTOMER_INSTITUTION_ENROLMENT_CHANGE` workflow with `financialEligibility: 'ELIGIBLE'`. Verified on a disposable PostgreSQL 18.4 cluster: A16 #1 (customer-wallet claim) PASS, A16 #41 (Agent-cash claim) PASS, A16 #42 (refusal: no current approved assessment, before OTP consumption) PASS, precondition codes 9/9 PASS. No KYC evidence fabricated, no permission broadened — the suite installs its own trusted-evidence reader and the gate still evaluates. | **No longer blocks** — success screens and receipts are reachable in a disposable environment | **Arena 22 (fixtures)** — already supports it | **Yes — done.** Disposable cluster only; shared `mn_cm_audit` untouched. |
 
 `DEP-1` is a **contract gap, not a client defect**.
 
+
+### 3.1 What resolved `DEP-5`
+
+The blocked case was: a resolvable customer wallet (a customer passing the KYC evidence gate) and
+authorisation to execute financial writes on a scratch DB.
+
+**The exact refusal it depended on** was `CUSTOMER_CASH_PAYOUT_KYC_NOT_CURRENT` (Agent-cash) and
+`CUSTOMER_KYC_ASSESSMENT_NOT_VALID` (customer-wallet), raised from
+`IdentityEligibilityService.evaluate` when the verdict is not `ELIGIBLE` — including the
+`UNABLE_TO_DETERMINE` fail-closed path.
+
+**The required authority** was the governed enrolment workflow
+(`CUSTOMER_INSTITUTION_ENROLMENT_CHANGE`) plus a current approved KYC assessment carrying a recorded
+assessor. The fixture supplies exactly that through `makeCustomerEligible()` →
+`makeCustomerFinanciallyEligible()`, composing accepted test seams rather than writing an approval
+row directly.
+
+**Verified on a disposable PostgreSQL 18.4 cluster** (embedded, loopback, dropped after — the shared
+`mn_cm_audit` database was not touched):
+
+| Case | Result |
+|---|---|
+| Customer-wallet claim, eligible customer (A16 #1) | **PASS** |
+| Agent-cash claim, eligible customer (A16 #41) | **PASS** |
+| Refusal — no current approved assessment before OTP consumption (A16 #42) | **PASS** |
+| Precondition machine-code contract | **9/9 PASS** |
+
+**No KYC evidence was fabricated and no permission was broadened.** A16 #42 is the evidence: a
+customer without a current approved assessment is still refused before any OTP exists to consume, so
+the gate is being evaluated, not bypassed.
+
+**This resolves a dependency, not an A088 item.** `DEP-5` blocked success screens and receipts, not
+A088. All 32 native checks are unaffected.
 ---
 
 ## 4. All 32 native checks remain NOT PERFORMED
