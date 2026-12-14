@@ -195,8 +195,9 @@ Arena 22. **Neither revision is the complete acceptance candidate**; do not merg
 - **No APK was compiled** (no JDK/SDK/Gradle here); no external build/EAS upload; no account; no charge.
 - **No production signing, no FCM, no distribution.**
 - **All 32 native checks remain NOT PERFORMED (0 passed).**
-- Nothing is merged; no backend branch was combined.
+- Nothing is merged into a shared branch. The backend reconciliation candidate is a **local**
+  branch (`reconcile/agent-backend-arena22-push-scoped` @ `e134c3ee`), not pushed.
 
-**For push authorization, return:**
+**Authorized transport (on `origin`):**
 `refs/heads/handoff/agent3-test-apk` @ `9e3b6b8844039561b51b32d47763f78e43d05b52`
 (parent `354a0459aac4c64b528fc98950901ad392dbed95`; app tree `b8fa75f44099ba8e4fccf8c49233087b3f0cbcfe`).
