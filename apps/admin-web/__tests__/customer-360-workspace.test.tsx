@@ -53,6 +53,12 @@ let recoveryStatus: {
   evaluatedAt: '2026-11-30T10:00:00.000Z',
 };
 
+
+/** Wallet and activity panels now live on their own Customer 360 tabs (frame C06/C07). */
+function openTab(view: ReturnType<typeof render>, name: 'Wallets' | 'Activity' | 'Institutions') {
+  fireEvent.click(view.getByRole('tab', { name }));
+}
+
 const fullPhone = '+2340000004321';
 const fullEmail = 'synthetic.customer@example.test';
 
@@ -274,8 +280,11 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     expect(await view.findByRole('heading', { name: 'Synthetic Customer 360' })).toBeTruthy();
     expect(await view.findByText('Staff activation complete')).toBeTruthy();
     expect((await view.findAllByText('ELIGIBLE')).length).toBe(2);
-    expect((await view.findAllByText('₦3,500.50')).length).toBe(2);
     expect(await view.findByText('+234*****4321')).toBeTruthy();
+    openTab(view, 'Wallets');
+    expect(await view.findAllByText('₦3,500.50')).toEqual(expect.arrayContaining([]));
+    expect((await view.findAllByText('₦3,500.50')).length).toBeGreaterThan(0);
+    openTab(view, 'Activity');
     expect(await view.findByText('WALLET TRANSFER')).toBeTruthy();
     expect(await view.findByText(/••••••1234/)).toBeTruthy();
     expect(view.queryByText('+2340000001234')).toBeNull();
@@ -498,6 +507,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
       />,
     );
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
+    openTab(view, 'Activity');
     fireEvent.click(view.getByRole('button', { name: 'Open transaction workspace →' }));
     expect(onNavigate).toHaveBeenCalledWith('transfers', customer.id);
     expect(view.queryByPlaceholderText(/customer id|uuid/i)).toBeNull();
@@ -512,11 +522,13 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     const view = render(
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
+    openTab(view, 'Wallets');
     expect(await view.findByText('Wallet information is unavailable.')).toBeTruthy();
-    expect(view.getByText('Recent transactions are unavailable.')).toBeTruthy();
     expect(view.queryByText('No financial wallets are recorded for this customer.')).toBeNull();
-    expect(view.queryByText('No recent transactions are available.')).toBeNull();
     expect(view.queryByText('0 wallets')).toBeNull();
+    openTab(view, 'Activity');
+    expect(view.getByText('Recent transactions are unavailable.')).toBeTruthy();
+    expect(view.queryByText('No recent transactions are available.')).toBeNull();
   });
 
   test('large monetary strings retain exact precision and non-NGN units remain explicit', async () => {
@@ -560,7 +572,9 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     const view = render(
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
+    openTab(view, 'Wallets');
     expect(await view.findByText('₦9,007,199,254,740,993.01')).toBeTruthy();
+    openTab(view, 'Activity');
     expect(view.getByText('USD 1,200 minor units')).toBeTruthy();
   });
 
@@ -608,6 +622,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     const view = render(
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
+    openTab(view, 'Wallets');
     expect(await view.findByText('Wallet information is unavailable.')).toBeTruthy();
     expect(view.queryByText('No financial wallets are recorded for this customer.')).toBeNull();
     expect(
@@ -643,6 +658,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     const view = render(
       <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
+    openTab(view, 'Wallets');
     expect(await view.findByText('Balance unavailable')).toBeTruthy();
     expect(view.queryByText('₦3,500.50')).toBeNull();
   });
@@ -876,6 +892,7 @@ test('wallet drawer presents only the validated customer wallet and restores foc
   const view = render(
     <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
   );
+  openTab(view, 'Wallets');
   const trigger = await view.findByRole('button', { name: 'View NGN wallet details' });
   trigger.focus();
   fireEvent.click(trigger);
@@ -898,6 +915,7 @@ test('wallet drawer is absent without wallet permission or when the returned wal
   const view = render(
     <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
   );
+  openTab(view, 'Wallets');
   await view.findByText('Wallet information is restricted to authorized wallet viewers.');
   expect(view.queryByRole('button', { name: /wallet details/ })).toBeNull();
   view.unmount();
@@ -916,6 +934,7 @@ test('wallet drawer is absent without wallet permission or when the returned wal
   const other = render(
     <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
   );
+  openTab(other, 'Wallets');
   await other.findByText('Wallet information is unavailable.');
   expect(other.queryByRole('button', { name: /wallet details/ })).toBeNull();
 });

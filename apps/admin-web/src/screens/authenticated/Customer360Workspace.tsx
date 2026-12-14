@@ -358,13 +358,15 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
   const scopes = principal?.scopes ?? [];
   const hasFunction = (code: string) => scopes.includes(code);
   const scopesKey = scopes.join('|');
-  const [activeTab, setActiveTab] = useState<'overview' | 'personal' | 'proof' | 'institutions'>('overview');
+  const [activeTab, setActiveTab] = useState<
+    'overview' | 'personal' | 'proof' | 'wallets' | 'activity' | 'institutions'
+  >('overview');
   const [personalGuard, setPersonalGuard] = useState(false);
   const [personalBusy, setPersonalBusy] = useState(false);
   const [proofGuard, setProofGuard] = useState(false);
   const [proofBusy, setProofBusy] = useState(false);
   const [pendingExit, setPendingExit] = useState<
-    'overview' | 'personal' | 'proof' | 'institutions' | 'back' | null
+    'overview' | 'personal' | 'proof' | 'wallets' | 'activity' | 'institutions' | 'back' | null
   >(
     null,
   );
@@ -669,14 +671,18 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
     return `Only the ${staff} must be clear before staff can activate this customer. The customer has no step recorded.`;
   }, [customer.status, customerSteps.length, staffBlockingCount]);
 
-  const tabs = ['overview', 'personal', 'proof', 'institutions'] as const;
+  const tabs = ['overview', 'personal', 'proof', 'wallets', 'activity', 'institutions'] as const;
   const tabIds = [
     'customer-overview-tab',
     'customer-personal-tab',
     'customer-proof-address-tab',
+    'customer-wallets-tab',
+    'customer-activity-tab',
     'customer-institutions-tab',
   ];
-  const requestTab = (tab: 'overview' | 'personal' | 'proof' | 'institutions') => {
+  const requestTab = (
+    tab: 'overview' | 'personal' | 'proof' | 'wallets' | 'activity' | 'institutions',
+  ) => {
     const guarded =
       activeTab === 'personal' ? personalGuard : activeTab === 'proof' ? proofGuard : false;
     const busy =
@@ -942,13 +948,39 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           Proof of Address & physical verification
         </button>
         <button
+          id="customer-wallets-tab"
+          className={`cm-tab ${activeTab === 'wallets' ? 'is-active' : ''}`}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'wallets'}
+          tabIndex={activeTab === 'wallets' ? 0 : -1}
+          onKeyDown={(event) => handleTabKey(event, 3)}
+          aria-controls="customer-wallets-panel"
+          onClick={() => requestTab('wallets')}
+        >
+          Wallets
+        </button>
+        <button
+          id="customer-activity-tab"
+          className={`cm-tab ${activeTab === 'activity' ? 'is-active' : ''}`}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'activity'}
+          tabIndex={activeTab === 'activity' ? 0 : -1}
+          onKeyDown={(event) => handleTabKey(event, 4)}
+          aria-controls="customer-activity-panel"
+          onClick={() => requestTab('activity')}
+        >
+          Activity
+        </button>
+        <button
           id="customer-institutions-tab"
           className={`cm-tab ${activeTab === 'institutions' ? 'is-active' : ''}`}
           type="button"
           role="tab"
           aria-selected={activeTab === 'institutions'}
           tabIndex={activeTab === 'institutions' ? 0 : -1}
-          onKeyDown={(event) => handleTabKey(event, 3)}
+          onKeyDown={(event) => handleTabKey(event, 5)}
           aria-controls="customer-institutions-panel"
           onClick={() => requestTab('institutions')}
         >
@@ -1477,6 +1509,51 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               />
             )}
 
+            <CustomerNotificationPanel
+              customer={customer}
+              canViewHistory={hasFunction('notification.view_deliveries')}
+            />
+          </div>
+        </section>
+      ) : activeTab === 'personal' ? (
+        <section
+          id="customer-personal-panel"
+          role="tabpanel"
+          aria-labelledby="customer-personal-tab"
+          className="cm-workspace-content"
+        >
+          <CustomerPersonalInformationPanel
+            customerId={customer.id}
+            customerType={customer.type}
+            onGuardChange={reportPersonalGuard}
+            onProfileUpdated={(profile) =>
+              onCustomerUpdated({
+                ...customer,
+                displayName: profile.displayName,
+                legalName: profile.legalName,
+              })
+            }
+            onVerificationUpdated={() => setOverviewReloadVersion((version) => version + 1)}
+          />
+        </section>
+      ) : activeTab === 'proof' ? (
+        <section
+          id="customer-proof-address-panel"
+          role="tabpanel"
+          aria-labelledby="customer-proof-address-tab"
+          className="cm-workspace-content"
+        >
+          <CustomerProofOfAddressPanel customerId={customer.id} onGuardChange={reportProofGuard} />
+        </section>
+      ) : activeTab === 'wallets' ? (
+        <section
+          id="customer-wallets-panel"
+          role="tabpanel"
+          aria-labelledby="customer-wallets-tab"
+          className="cm-workspace-content"
+        >
+          <div className="cm-overview-grid">
+
             <article className="cm-card cm-card-wide">
               <div className="cm-card-heading">
                 <div>
@@ -1538,7 +1615,16 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
             </article>
 
             {hasFunction('limit.view') && <CustomerAllowancePanel customerId={customer.id} />}
-
+          </div>
+        </section>
+      ) : activeTab === 'activity' ? (
+        <section
+          id="customer-activity-panel"
+          role="tabpanel"
+          aria-labelledby="customer-activity-tab"
+          className="cm-workspace-content"
+        >
+          <div className="cm-overview-grid">
             <article className="cm-card cm-card-wide">
               <div className="cm-card-heading">
                 <div>
@@ -1593,41 +1679,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 </div>
               )}
             </article>
-            <CustomerNotificationPanel
-              customer={customer}
-              canViewHistory={hasFunction('notification.view_deliveries')}
-            />
           </div>
-        </section>
-      ) : activeTab === 'personal' ? (
-        <section
-          id="customer-personal-panel"
-          role="tabpanel"
-          aria-labelledby="customer-personal-tab"
-          className="cm-workspace-content"
-        >
-          <CustomerPersonalInformationPanel
-            customerId={customer.id}
-            customerType={customer.type}
-            onGuardChange={reportPersonalGuard}
-            onProfileUpdated={(profile) =>
-              onCustomerUpdated({
-                ...customer,
-                displayName: profile.displayName,
-                legalName: profile.legalName,
-              })
-            }
-            onVerificationUpdated={() => setOverviewReloadVersion((version) => version + 1)}
-          />
-        </section>
-      ) : activeTab === 'proof' ? (
-        <section
-          id="customer-proof-address-panel"
-          role="tabpanel"
-          aria-labelledby="customer-proof-address-tab"
-          className="cm-workspace-content"
-        >
-          <CustomerProofOfAddressPanel customerId={customer.id} onGuardChange={reportProofGuard} />
         </section>
       ) : (
         <section
@@ -1641,7 +1693,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
       )}
 
       {selectedWallet &&
-        activeTab === 'overview' &&
+        activeTab === 'wallets' &&
         !awaitingOverview &&
         hasFunction('customer.view_wallets') && (
           <WorkspaceDrawer

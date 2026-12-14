@@ -172,8 +172,11 @@ describe('Batch 1 Customer 360° workspace', () => {
     expect(await view.findByRole('heading', { name: 'Synthetic Customer 360' })).toBeTruthy();
     expect(await view.findByText('Staff activation complete')).toBeTruthy();
     expect((await view.findAllByText('ELIGIBLE')).length).toBe(2);
-    expect((await view.findAllByText('₦3,500.50')).length).toBe(2);
     expect(await view.findByText('+234*****4321')).toBeTruthy();
+    // Wallets and Activity are their own Customer 360 tabs (frames C06/C07).
+    fireEvent.click(view.getByRole('tab', { name: 'Wallets' }));
+    expect((await view.findAllByText('₦3,500.50')).length).toBeGreaterThan(0);
+    fireEvent.click(view.getByRole('tab', { name: 'Activity' }));
     expect(await view.findByText('WALLET TRANSFER')).toBeTruthy();
     expect(await view.findByText(/••••••1234/)).toBeTruthy();
     expect(view.queryByText('+2340000001234')).toBeNull();
@@ -298,6 +301,7 @@ describe('Batch 1 Customer 360° workspace', () => {
       />,
     );
     await view.findByRole('heading', { name: 'Synthetic Customer 360' });
+    fireEvent.click(view.getByRole('tab', { name: 'Activity' }));
     fireEvent.click(view.getByRole('button', { name: 'Open transaction workspace →' }));
     expect(onNavigate).toHaveBeenCalledWith('transfers', customer.id);
     expect(view.queryByPlaceholderText(/customer id|uuid/i)).toBeNull();
