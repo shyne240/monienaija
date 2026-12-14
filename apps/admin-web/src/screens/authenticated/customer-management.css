@@ -1802,3 +1802,14 @@
   .cm-summary-value { font-size: 1.15rem; overflow-wrap: anywhere; }
   .cm-summary-card { padding: 13px 15px; min-width: 0; }
 }
+/* U03 — scoped record search destination. */
+.cm-record-search .cm-record-search__label { display: block; margin: 4px 0 14px; font-size: 12px; font-weight: 700; color: #33463f; }
+.cm-record-search .cm-record-search__label input { display: block; width: 100%; margin-top: 7px; padding: 12px 14px; border: 1px solid #cfe0d6; border-radius: 8px; font: inherit; font-weight: 400; }
+.cm-record-search .cm-record-search__results { min-height: 60px; }
+/* U03 — the scoped search result table needs its own row layout; `.cm-table` has no base CSS
+   (the Customer 360 before/after table relies on class-specific rules elsewhere). */
+.cm-table { width: 100%; border-collapse: collapse; margin: 4px 0 2px; }
+.cm-table th, .cm-table td { padding: 11px 12px; border-bottom: 1px solid #e4ece7; text-align: left; vertical-align: top; font-size: 12px; }
+.cm-table th { background: #f4f8f5; color: #3d524b; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.cm-table td { color: #132b25; }
+.cm-table tbody tr:last-child td { border-bottom: none; }

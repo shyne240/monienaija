@@ -2,6 +2,7 @@ export type AdminView =
   | 'dashboard'
   | 'dashboardSettings'
   | 'customers'
+  | 'customerSearch'
   | 'customerClasses'
   | 'agents'
   | 'agentClasses'
@@ -120,6 +121,8 @@ export function canAccessAdminView(
     case 'dashboardSettings':
       return has('workforce.dashboard.view');
     case 'customers':
+      return has('customer.view');
+    case 'customerSearch':
       return has('customer.view');
     case 'customerClasses':
       return has('customer.view');

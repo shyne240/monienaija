@@ -5,6 +5,7 @@ import { useAuthStore } from '../../store/auth-store';
 import { useDialogFocus } from '../../utils/use-dialog-focus';
 import { DashboardScreen } from './DashboardScreen';
 import { GlobalSearch } from './GlobalSearch';
+import { CustomerRecordSearchScreen } from './CustomerRecordSearchScreen';
 import { DashboardSettingsScreen } from './DashboardSettingsScreen';
 import { RoleAssignmentScreen } from './RoleAssignmentScreen';
 import { ApprovalsScreen } from './ApprovalsScreen';
@@ -404,6 +405,11 @@ export const Layout: React.FC = () => {
       items: [
         { key: 'customers' as View, label: 'Customers', visible: isVisible('customers') },
         {
+          key: 'customerSearch' as View,
+          label: 'Find a record',
+          visible: isVisible('customerSearch'),
+        },
+        {
           key: 'customerClasses' as View,
           label: 'Customer classes',
           visible: isVisible('customerClasses'),
@@ -727,6 +733,14 @@ export const Layout: React.FC = () => {
             onNavigate={(view, customerId) => navigateWithCustomer(view as View, customerId)}
             selectedCustomerId={navContext.customerId}
             onCustomerGuardChange={reportCustomerGuard}
+          />
+        );
+      case 'customerSearch':
+        return (
+          <CustomerRecordSearchScreen
+            onOpenCustomer={
+              isVisible('customers') ? (customerId: string) => handleNav('customers', { customerId }) : undefined
+            }
           />
         );
       case 'customerClasses':
