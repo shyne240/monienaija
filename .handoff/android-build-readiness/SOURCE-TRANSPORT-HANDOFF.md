@@ -60,7 +60,7 @@ ref — not to the Agent build handoff.
 | `package.json` (root) | Adds `lint:agent-mobile`, `lint:agent-mobile:tests` scripts | no |
 | `eslint.config.mjs` (root) | Adds Agent Mobile lint config block | no |
 
-These 17 shared/backend files are the **only** non-Agent, non-handoff changes in the 65-commit delta.
+These **21** shared/backend files are the **only** non-Agent, non-handoff changes in the 65-commit delta (the DTO row above groups five files).
 
 ## 3. Proposed bounded transport — exact ref, SHA and file boundary
 
@@ -84,7 +84,7 @@ created without rewriting history and without touching the shared backend branch
 | Proposed tip commit | a **new** local commit whose tree = current `HEAD` restricted to the Agent boundary below (i.e. current app tree, agent-only) |
 | File boundary (allowlist — **only** these paths) | `apps/agent-mobile/**` |
 | Explicitly **excluded** | `src/**`, `test/**`, root `package.json`, `package-lock.json`, `eslint.config.mjs`, `docs/**`, `.handoff/**`, `.review/**`, `google_drive/**`, any `.jks/.keystore/.p12/.pem/.key/.env`, any APK/AAB |
-| Base | it branches off the current tree at `19c5bdb610dde078bb5d7fa5984850f4bd93da96`, with only the allowlist paths applied |
+| Base | it branches off the current tree at `7866097665a40e01b5ab021fe8aaa4299dd96a0d` (this round's docs commit; its own parent is `19c5bdb610dde078bb5d7fa5984850f4bd93da96`), with only the allowlist paths applied |
 | Why bounded | the app is self-contained (§1); the shared backend is not a compile input; only the app source and its own config/lockfile/fixtures/assets travel |
 
 **On authorization**, the exact ref and commit will be:
@@ -95,7 +95,7 @@ sha:  <full 40-char SHA of the new local commit, reported after the commit is cr
 tree boundary: apps/agent-mobile/** only
 ```
 
-The branch is **not** created in this round. `HEAD` is unchanged (`19c5bdb610dde078bb5d7fa5984850f4bd93da96`), nothing is pushed,
+The branch is **not** created in this round. `HEAD` is now `7866097665a40e01b5ab021fe8aaa4299dd96a0d` (this docs round), the proposed branch is not created, nothing is pushed,
 no remote is touched.
 
 ### If a GitHub ref from the existing branch must be used instead

@@ -110,7 +110,7 @@
   "source_transport": {
     "proposed_ref": "refs/heads/handoff/agent3-test-apk",
     "proposed_sha": "to be created locally on authorization; reported after commit",
-    "base_head": "19c5bdb610dde078bb5d7fa5984850f4bd93da96",
+    "base_head": "7866097665a40e01b5ab021fe8aaa4299dd96a0d",
     "file_boundary_allowlist": [
       "apps/agent-mobile/**"
     ],
@@ -131,7 +131,7 @@
     "delta_since_pushed_tip": {
       "agent_mobile_files": 107,
       "handoff_files": 115,
-      "shared_backend_files": 17,
+      "shared_backend_files": 21,
       "docs_files": 0
     },
     "app_self_contained": true
