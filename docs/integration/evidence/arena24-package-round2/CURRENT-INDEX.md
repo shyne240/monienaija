@@ -237,3 +237,12 @@ Browser run on the simulated console provider: navigation, link refusal, preview
 - Delivery inspector 69e5ac2: simulated label for console-prefixed references; inferred, stated as such.
 - Crosswalk 6a1c7a0: N02, N07, N09, N10, N25 browser read-only; layout not compared.
 - Full SHAs and tests: `CHECKPOINT.md`, "Checkpoint: notification administration round".
+
+### Drive publication for this round (folder 1NbhQQH2PMFkeke-QxZRfhUnk47yhjhaH; reader, anyone with link, not discoverable)
+
+| Label | File ID | Complete URL |
+| --- | --- | --- |
+| SMS template proposal chain 6962a73 | `1JHrM1DSRysUiJLVlQMr5gb_OxlpJSNeb2oyV2_ioWwc` | https://docs.google.com/document/d/1JHrM1DSRysUiJLVlQMr5gb_OxlpJSNeb2oyV2_ioWwc/edit?usp=drivesdk |
+| N03 SMS template open | `1x2ROe27VrbaKEf9zovx-7snj8yH1KzeT` | https://drive.google.com/file/d/1x2ROe27VrbaKEf9zovx-7snj8yH1KzeT/view?usp=drivesdk |
+| N03 server preview | `1vdQ9SGveluqfUMWqeCcSWvUxSomYB1zD` | https://drive.google.com/file/d/1vdQ9SGveluqfUMWqeCcSWvUxSomYB1zD/view?usp=drivesdk |
+| N03 submitted | `19Jmq6D5BGmNk98qPsCvDchl67zVozfbD` | https://drive.google.com/file/d/19Jmq6D5BGmNk98qPsCvDchl67zVozfbD/view?usp=drivesdk |
