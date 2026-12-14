@@ -1316,6 +1316,7 @@ const CommercialRulesWorkspace: React.FC<{ initialTab?: Tab }> = ({ initialTab }
         <CommercialApplyPanel
           scopes={principal?.scopes ?? []}
           readOnly={principal?.readOnlyPrincipal === true}
+          currentPrincipalId={principal?.principalId}
           onApplied={() => setRewardRegistryToken((token) => token + 1)}
         />
       )}

@@ -19,6 +19,8 @@ import './commercial-apply.css';
 interface CommercialApplyPanelProps {
   scopes: string[];
   readOnly: boolean;
+  /** The signed-in principal. Same rule as the Approvals inbox: the requester never applies, and the approver applies. */
+  currentPrincipalId?: string;
   /** Called after an applied change so the registries below reload the newly applied rule. */
   onApplied?: () => void;
 }
@@ -56,6 +58,7 @@ const approvedEffectOf = (item: PrivilegedApprovalItem): string => {
 export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
   scopes,
   readOnly,
+  currentPrincipalId,
   onApplied,
 }) => {
   const [items, setItems] = useState<PrivilegedApprovalItem[]>([]);
@@ -100,7 +103,12 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
   const shown = selected ?? applied;
   const target = selected ? resolveCommercialExecutionTarget(selected) : null;
   const holdsFunction = !!target && scopes.includes(target.requiredFunction);
-  const canApply = holdsFunction && !readOnly && !busy && !unconfirmed;
+  const isRequester = !!selected && !!currentPrincipalId && selected.requesterPrincipalId === currentPrincipalId;
+  const isApprover =
+    !!selected &&
+    !!currentPrincipalId &&
+    (selected.approvedBy === currentPrincipalId || scopes.includes('privileged:execute'));
+  const canApply = holdsFunction && isApprover && !isRequester && !readOnly && !busy && !unconfirmed;
   const effectiveFrom = effectiveFromOf(shown);
   const scheduled = effectiveFrom ? new Date(effectiveFrom).getTime() > Date.now() : false;
 
@@ -156,7 +164,7 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
           {loadError}
         </p>
       )}
-      {!loadError && !loading && items.length === 0 && (
+      {!loadError && !loading && items.length === 0 && !applied && (
         <p className="commercial-apply__muted">No approved commercial change is waiting to be applied.</p>
       )}
       {(items.length > 0 || applied) && (
