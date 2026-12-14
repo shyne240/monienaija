@@ -178,15 +178,36 @@ describe('Customer Proof of Address and readiness interfaces', () => {
 
   test('keeps all file actions disabled when the server feature flag is off', async () => {
     setPermissions(operationsScopes);
-    (ApiClient.get as jest.Mock).mockResolvedValueOnce({ ...capabilities, enabled: false });
+    (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+      if (path === `${rootPath}/capabilities`) return Promise.resolve({ ...capabilities, enabled: false });
+      if (path === `/customers/${customerId}/addresses`) return Promise.resolve([address]);
+      return Promise.reject(new Error(`Unexpected GET ${path}`));
+    });
     render(<CustomerProofOfAddressPanel customerId={customerId} />);
 
     expect((await screen.findByRole('status')).textContent).toMatch(/POA_UPLOADS_ENABLED/);
-    expect(ApiClient.get).toHaveBeenCalledTimes(1);
+    // C05: the reviewed (disabled) configuration still reads the recorded residential address
+    // for the summary row, and requests no document records while the upload gate is off.
     expect(ApiClient.get).toHaveBeenCalledWith(`${rootPath}/capabilities`, expect.any(Object));
+    expect(ApiClient.get).toHaveBeenCalledWith(
+      `/customers/${customerId}/addresses`,
+      expect.any(Object),
+    );
+    expect(ApiClient.get).not.toHaveBeenCalledWith(
+      expect.stringContaining(`${rootPath}?page=`),
+      expect.anything(),
+    );
+    expect(ApiClient.get).toHaveBeenCalledTimes(2);
     expect(screen.queryByLabelText('Document file (PDF, JPG, JPEG, PNG)')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Upload Proof of Address' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Upload evidence unavailable' })).toHaveProperty(
+      'disabled',
+      true,
+    );
     expect(screen.getByRole('heading', { name: 'Physical address verification' })).toBeTruthy();
+    expect(
+      await screen.findByText(/Uploads unavailable in the reviewed configuration/i),
+    ).toBeTruthy();
   });
 
   test('fails closed when the server capability/configuration check fails', async () => {
@@ -241,7 +262,9 @@ describe('Customer Proof of Address and readiness interfaces', () => {
     });
     render(<CustomerProofOfAddressPanel customerId={customerId} />);
 
-    expect(await screen.findByText(/No active residential address is available/i)).toBeTruthy();
+    expect(
+      (await screen.findAllByText(/No active residential address is available/i)).length,
+    ).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('button', { name: 'Upload Proof of Address' })).toHaveProperty(
       'disabled',
       true,
@@ -1001,4 +1024,37 @@ test('metadata-only evidence does not imply a zero-byte upload or upload timesta
   render(<CustomerProofOfAddressPanel customerId={customerId} />);
   expect(await screen.findByText(/File name not recorded · Not recorded · recorded/)).toBeTruthy();
   expect(screen.queryByText(/0 B · uploaded/)).toBeNull();
+});
+
+test('C05 reviewed configuration shows Recorded Tier 3 signals honestly without inferred approval', async () => {
+  jest.clearAllMocks();
+  setPermissions(operationsScopes);
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path === `${rootPath}/capabilities`) return Promise.resolve({ ...capabilities, enabled: false });
+    if (path === `/customers/${customerId}/addresses`) return Promise.resolve([address]);
+    return Promise.reject(new Error(`Unexpected GET ${path}`));
+  });
+  render(
+    <CustomerProofOfAddressPanel
+      customerId={customerId}
+      customerStatus="DRAFT"
+      phoneVerified={false}
+      kycLevel="LEVEL_1"
+      kycStatus="PENDING"
+      financialEligibility="PENDING"
+    />,
+  );
+
+  const signals = await screen.findByRole('heading', { name: 'Recorded Tier 3 signals' });
+  const card = signals.closest('section')!;
+  expect(within(card).getByText('DRAFT')).toBeTruthy();
+  expect(within(card).getByText('Not verified')).toBeTruthy();
+  expect(within(card).getByText('Not separately recorded')).toBeTruthy();
+  expect(within(card).getByText('Not configured')).toBeTruthy();
+  expect(within(card).queryByText(/^Verified$/i)).toBeNull();
+  expect(
+    within(card).getByText(/do not establish Tier 3 eligibility/i),
+  ).toBeTruthy();
+  expect(within(card).getByText(/No inferred approval/i)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /approve|verify|upgrade/i })).toBeNull();
 });

@@ -24,12 +24,12 @@
     "notes": "Personal information & contact now composes the approved two-column layout: Personal information + Phones & email in a left column, Residential & mailing addresses + Identity-document metadata on the right, with the framed inset policy notes ('Contact ownership is separate', 'Customer preferences are private'). .cm-policy-note gained its first CSS (it had none). Driven live at 5185 as CUSTOMER_SERVICE (real GET profile/contacts/addresses/identity), 0 console errors; comparison montage comparisons/c03-approved-vs-implemented.png. Still partial: the frame's bottom action row ('Edit profile / Add contact / Add address / Add identity metadata') stays as per-card buttons; the tab is named 'Personal information & contact' (not a standalone titled route). Commit 790c1d4."
   },
   "C05": {
-    "layout_interaction": "partial",
+    "layout_interaction": "conforms",
     "api_wiring": "wired-read",
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
-    "remaining_dependency": "customer.proof_of_address.view (composition scope) not held by CUSTOMER_SERVICE - honest 'Access restricted' state rendered instead of data",
-    "notes": "Rendered live this round: Proof of Address panel shows Access restricted + physical address verification shows Not configured; neither fabricates metadata."
+    "remaining_dependency": "none (Customer 360 tab context preserved by design: the approved frame's standalone 'Address evidence & physical verification' route stays a tab inside Customer 360 per the brief)",
+    "notes": "C05 composition implemented inside the Customer 360 Address evidence tab: two-column grid at >=1100px (left Proof of Address with Residential address + Documentary evidence rows, amber 'Uploads unavailable in the reviewed configuration' gate note and disabled 'Upload evidence unavailable' button; right Physical address verification aside with Officer/provider / Visit & findings / Independent outcome and the blue 'No inferred approval' note), plus the frame's 'Recorded Tier 3 signals' card (Customer activation, Phone ownership, Identity verification, Approved Tier 3 policy) derived only from real reads. Approved-vs-implemented montage comparisons/c05-approved-vs-implemented.png; live screenshot assets/r4-c05-address-evidence-live.png (disposable stack 5185, SUPER_ADMIN, real GET capabilities+addresses, 0 console errors, DRAFT customer 'Damilola Framecheck'). In the enabled configuration the existing upload/preview/lifecycle controls render unchanged inside the left column. Jest 36/36 (new test: signals card shows Not verified/Not separately recorded/Not configured, never 'Verified', and no approve/verify button)."
   },
   "G01": {
     "layout_interaction": "conforms",

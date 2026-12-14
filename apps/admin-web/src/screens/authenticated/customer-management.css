@@ -1870,3 +1870,35 @@
 @media (min-width: 1200px) {
   .cm-class-config-grid { grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr); }
 }
+/* C05 — Address evidence: the approved frame composes Proof of Address (plus the recorded Tier 3
+   signals card) on the left and the independent Physical address verification card on the right,
+   with the amber "Uploads unavailable" gate note and a blue "No inferred approval" note. The
+   Customer 360 tab strip and the evidence anchor nav are preserved. */
+.cm-poa-grid { display: grid; grid-template-columns: 1fr; gap: 15px; align-items: start; }
+.cm-poa-column { display: grid; gap: 15px; min-width: 0; align-content: start; }
+.cm-poa-column > .cm-card-wide { grid-column: auto; }
+.cm-poa-aside { min-width: 0; }
+.cm-poa-aside > .cm-card-wide { grid-column: auto; }
+@media (min-width: 1100px) {
+  .cm-poa-grid { grid-template-columns: minmax(0, 1.45fr) minmax(280px, 1fr); }
+}
+.cm-poa-summary { margin: 14px 0 0; display: grid; gap: 0; }
+.cm-poa-summary > div { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 11px 0; border-top: 1px solid #e4ece7; }
+.cm-poa-summary dt { font-size: 12px; font-weight: 600; color: #52655f; }
+.cm-poa-summary dd { margin: 0; font-size: 13px; font-weight: 700; color: #132b25; text-align: right; overflow-wrap: anywhere; }
+.cm-poa-summary dd .cm-status { font-weight: 700; }
+.cm-poa-gate-note { margin: 14px 0 12px; padding: 13px 15px; border: 1px solid #f2d59a; border-left: 3px solid #d99a2b; border-radius: 8px; background: #fffaf0; color: #6a4a12; font-size: 12.5px; line-height: 1.55; }
+.cm-poa-gate-note strong { display: block; margin-bottom: 3px; color: #543a0c; font-size: 13px; }
+.cm-poa-signals h2 { margin: 0 0 4px; font-size: 17px; color: #103a2b; }
+.cm-poa-signal-list { margin: 8px 0 0; display: grid; gap: 0; }
+.cm-poa-signal-list > div { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 11px 0; border-top: 1px solid #e4ece7; }
+.cm-poa-signal-list > div:first-child { border-top: none; }
+.cm-poa-signal-list dt { font-size: 12px; font-weight: 600; color: #52655f; }
+.cm-poa-signal-list dd { margin: 0; font-size: 13px; font-weight: 700; color: #132b25; text-align: right; overflow-wrap: anywhere; }
+.cm-poa-no-approval { margin: 14px 0 0; padding: 12px 14px; border: 1px solid #cfe1ea; border-left: 3px solid #2f6f8f; border-radius: 8px; background: #f2f8fb; color: #26485a; font-size: 12px; line-height: 1.55; }
+.cm-poa-no-approval strong { display: block; margin-bottom: 3px; color: #15394b; font-size: 12.5px; }
+.cm-poa-aside .cm-detail-grid { grid-template-columns: 1fr; margin-top: 12px; }
+.cm-poa-aside .cm-detail-grid > div { padding: 9px 0; border-top: 1px solid #e4ece7; }
+.cm-poa-aside .cm-detail-grid dt { font-size: 12px; font-weight: 600; color: #52655f; }
+.cm-poa-aside .cm-detail-grid dd { margin: 2px 0 0; font-size: 13px; font-weight: 700; color: #132b25; }
+.cm-poa-column .cm-poa-upload-section { margin-top: 16px; }

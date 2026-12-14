@@ -291,6 +291,15 @@ async function settled<T>(promise: Promise<T>): Promise<{ value: T } | { error: 
 interface CustomerProofOfAddressPanelProps {
   customerId: string;
   onGuardChange?: (guarded: boolean, busy: boolean) => void;
+  /** Recorded Tier 3 signals for the approved C05 card; all optional so the panel can be
+   * rendered standalone (tests) without the Customer 360 read context. */
+  customerType?: string;
+  customerStatus?: string;
+  phoneVerified?: boolean | null;
+  kycLevel?: string;
+  kycStatus?: string;
+  financialEligibility?: string | null;
+  signalsLoading?: boolean;
 }
 
 export const CustomerProofOfAddressPanel: React.FC<CustomerProofOfAddressPanelProps> = (props) => {
@@ -313,6 +322,9 @@ export const CustomerProofOfAddressPanel: React.FC<CustomerProofOfAddressPanelPr
 const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps> = ({
   customerId,
   onGuardChange,
+  customerStatus,
+  phoneVerified,
+  signalsLoading,
 }) => {
   const { principal } = useAuthStore();
   const scopes = principal?.scopes ?? [];
@@ -511,7 +523,6 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
         if (!nextCapabilities || typeof nextCapabilities.enabled !== 'boolean')
           throw new Error('Invalid Proof of Address capability response.');
         setCapabilities(nextCapabilities);
-        if (!nextCapabilities.enabled) return;
 
         const addressRequest = canViewAddress
           ? settled(
@@ -521,6 +532,46 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
               ),
             )
           : Promise.resolve(null);
+
+        const applyAddressResult = (addressResult: { value: AddressRecord[] } | { error: unknown } | null) => {
+          if (!addressResult) return;
+          if ('value' in addressResult && Array.isArray(addressResult.value)) {
+            const residential = addressResult.value.filter(
+              (address) => address.type === 'RESIDENTIAL' && !address.deletedAt,
+            );
+            setAddresses(residential);
+            setAddressId((current) =>
+              residential.some((address) => address.id === current)
+                ? current
+                : (residential.find((address) => address.isPrimary)?.id ??
+                  residential[0]?.id ??
+                  ''),
+            );
+            if (residential.length === 0) {
+              setAddressError('No active residential address is available for this customer.');
+            }
+          } else {
+            setAddresses([]);
+            setAddressId('');
+            setAddressError(
+              'error' in addressResult
+                ? errorMessage(addressResult.error, 'Loading residential addresses')
+                : 'Residential addresses are unavailable: invalid response.',
+            );
+          }
+        };
+
+        if (!nextCapabilities.enabled) {
+          // C05: the reviewed (disabled) configuration still shows the recorded residential
+          // address row; no document records are requested while the upload gate is off.
+          if (addressRequest) {
+            const addressResult = await addressRequest;
+            if (!active) return;
+            applyAddressResult(addressResult);
+          }
+          return;
+        }
+
         const [documentResult, addressResult] = await Promise.all([
           settled(
             ApiClient.get<Page<ProofOfAddressDocument>>(`${path}?page=1&limit=${PAGE_SIZE}`, {
@@ -555,32 +606,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
           );
         }
 
-        if (addressResult) {
-          if ('value' in addressResult && Array.isArray(addressResult.value)) {
-            const residential = addressResult.value.filter(
-              (address) => address.type === 'RESIDENTIAL' && !address.deletedAt,
-            );
-            setAddresses(residential);
-            setAddressId((current) =>
-              residential.some((address) => address.id === current)
-                ? current
-                : (residential.find((address) => address.isPrimary)?.id ??
-                  residential[0]?.id ??
-                  ''),
-            );
-            if (residential.length === 0) {
-              setAddressError('No active residential address is available for this customer.');
-            }
-          } else {
-            setAddresses([]);
-            setAddressId('');
-            setAddressError(
-              'error' in addressResult
-                ? errorMessage(addressResult.error, 'Loading residential addresses')
-                : 'Residential addresses are unavailable: invalid response.',
-            );
-          }
-        }
+        applyAddressResult(addressResult);
       } catch (error) {
         if (!active) return;
         setCapabilities(null);
@@ -1094,6 +1120,8 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
         )}
         <a href="#cm-physical-address-title">Physical verification</a>
       </nav>
+      <div className="cm-poa-grid">
+        <div className="cm-poa-column">
       <section className="cm-card cm-card-wide" aria-labelledby="cm-poa-title">
         <div className="cm-card-heading">
           <div>
@@ -1119,6 +1147,31 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
           the residential address itself and is not an identity-verification result.
         </p>
 
+        <dl className="cm-poa-summary">
+          <div>
+            <dt>Residential address</dt>
+            <dd>
+              {!canViewAddress
+                ? 'Restricted — address permission required'
+                : loading
+                  ? 'Checking…'
+                  : addresses.length > 0
+                    ? addressLabel(addresses.find((item) => item.id === addressId) ?? addresses[0])
+                    : (addressError ?? 'No active residential address on file')}
+            </dd>
+          </div>
+          <div>
+            <dt>Documentary evidence</dt>
+            <dd>
+              <span
+                className={`cm-status ${capabilities?.enabled ? 'cm-status-active' : 'cm-status-draft'}`}
+              >
+                {capabilities?.enabled ? 'Secure upload enabled' : 'Not enabled'}
+              </span>
+            </dd>
+          </div>
+        </dl>
+
         <div className="cm-policy-notice" role="note">
           <strong>Policy-neutral candidates only.</strong> The categories and document types are
           configurable candidates, not an approved acceptance list. No freshness period, automatic
@@ -1141,11 +1194,17 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
           <p className="cm-empty-state">Checking secure document access…</p>
         )}
         {capabilities && !capabilities.enabled && (
-          <div className="cm-policy-notice cm-policy-notice-warning" role="status">
-            Upload, preview, download, replacement, withdrawal, and archive actions are disabled
-            because <code>POA_UPLOADS_ENABLED</code> is false on the server. No files are sent from
-            this screen.
-          </div>
+          <>
+            <div className="cm-poa-gate-note" role="status">
+              <strong>Uploads unavailable in the reviewed configuration</strong>
+              No file is sent, previewed or approved while the server upload gate is disabled.
+              Upload, preview, download, replacement, withdrawal, and archive actions are disabled
+              because <code>POA_UPLOADS_ENABLED</code> is false on the server.
+            </div>
+            <button className="cm-button cm-button-secondary" type="button" disabled>
+              Upload evidence unavailable
+            </button>
+          </>
         )}
         {capabilities?.enabled && !loading && (
           <>
@@ -1763,6 +1822,45 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
         )}
       </section>
 
+        {customerStatus && (
+          <section className="cm-card cm-card-wide cm-poa-signals" aria-labelledby="cm-poa-signals-title">
+            <h2 id="cm-poa-signals-title">Recorded Tier 3 signals</h2>
+            <dl className="cm-poa-signal-list">
+              <div>
+                <dt>Customer activation</dt>
+                <dd>{customerStatus}</dd>
+              </div>
+              <div>
+                <dt>Phone ownership</dt>
+                <dd>
+                  {signalsLoading
+                    ? 'Checking…'
+                    : phoneVerified === true
+                      ? 'Verified'
+                      : phoneVerified === false
+                        ? 'Not verified'
+                        : 'Not recorded'}
+                </dd>
+              </div>
+              <div>
+                <dt>Identity verification</dt>
+                <dd>Not separately recorded</dd>
+              </div>
+              <div>
+                <dt>Approved Tier 3 policy</dt>
+                <dd>Not configured</dd>
+              </div>
+            </dl>
+            <div className="cm-policy-note" role="note">
+              <strong>No inferred approval</strong>
+              Recorded signals are read from separate customer records; they do not establish Tier 3
+              eligibility, and no wallet-tier or privilege change is available from this screen.
+            </div>
+          </section>
+        )}
+        </div>
+
+        <aside className="cm-poa-aside">
       <section className="cm-card cm-card-wide" aria-labelledby="cm-physical-address-title">
         <div className="cm-card-heading">
           <div>
@@ -1778,27 +1876,27 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
         </p>
         <dl className="cm-detail-grid cm-physical-address-preview">
           <div>
-            <dt>Officer / provider assignment</dt>
+            <dt>Officer / provider</dt>
             <dd>Not configured</dd>
           </div>
           <div>
-            <dt>Method and visit date</dt>
+            <dt>Visit &amp; findings</dt>
             <dd>Not recorded</dd>
           </div>
           <div>
-            <dt>Findings / report reference</dt>
-            <dd>Not loaded</dd>
-          </div>
-          <div>
-            <dt>Outcome / independent approver</dt>
-            <dd>Not enabled</dd>
+            <dt>Independent outcome</dt>
+            <dd>No decision</dd>
           </div>
         </dl>
-        <div className="cm-policy-notice" role="note">
-          No visit assignment, findings submission, verification, rejection, or approval action is
+        <div className="cm-poa-no-approval" role="note">
+          <strong>No inferred approval</strong>
+          A clean malware scan or uploaded file is not documentary approval or a completed visit. No
+          visit assignment, findings submission, verification, rejection, or approval action is
           enabled. The proposed workflow requires an authenticated officer and a separate reviewer.
         </div>
       </section>
+        </aside>
+      </div>
 
       {preview && (
         <div

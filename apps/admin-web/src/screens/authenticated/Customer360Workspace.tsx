@@ -1803,7 +1803,17 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           aria-labelledby="customer-proof-address-tab"
           className="cm-workspace-content"
         >
-          <CustomerProofOfAddressPanel customerId={customer.id} onGuardChange={reportProofGuard} />
+          <CustomerProofOfAddressPanel
+            customerId={customer.id}
+            onGuardChange={reportProofGuard}
+            customerType={customer.type}
+            customerStatus={customer.status}
+            phoneVerified={phone ? Boolean(phone.activationGate?.verifiedPrimaryPhone) : null}
+            kycLevel={customer.kycLevel}
+            kycStatus={customer.kycStatus}
+            financialEligibility={eligibility?.status ?? null}
+            signalsLoading={awaitingOverview}
+          />
         </section>
       ) : activeTab === 'wallets' ? (
         <section
