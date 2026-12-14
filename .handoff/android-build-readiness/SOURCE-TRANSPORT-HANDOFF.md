@@ -81,10 +81,10 @@ created without rewriting history and without touching the shared backend branch
 | | |
 |---|---|
 | Proposed local ref (to be created on approval) | `refs/heads/handoff/agent3-test-apk` |
-| Proposed tip commit | a **new** local commit whose tree = current `HEAD` restricted to the Agent boundary below (i.e. current app tree, agent-only) |
+| Proposed tip commit | a **new** local commit whose tree = the app tree (`88eb6677`) restricted to the Agent boundary below |
 | File boundary (allowlist — **only** these paths) | `apps/agent-mobile/**` |
 | Explicitly **excluded** | `src/**`, `test/**`, root `package.json`, `package-lock.json`, `eslint.config.mjs`, `docs/**`, `.handoff/**`, `.review/**`, `google_drive/**`, any `.jks/.keystore/.p12/.pem/.key/.env`, any APK/AAB |
-| Base | it branches off the current tree at `7866097665a40e01b5ab021fe8aaa4299dd96a0d` (this round's docs commit; its own parent is `19c5bdb610dde078bb5d7fa5984850f4bd93da96`), with only the allowlist paths applied |
+| Base tree | the app tree at `88eb6677981296976000910d3790d44b41e2f331` (unchanged through the docs commits above it), restricted to the allowlist |
 | Why bounded | the app is self-contained (§1); the shared backend is not a compile input; only the app source and its own config/lockfile/fixtures/assets travel |
 
 **On authorization**, the exact ref and commit will be:
@@ -95,7 +95,7 @@ sha:  <full 40-char SHA of the new local commit, reported after the commit is cr
 tree boundary: apps/agent-mobile/** only
 ```
 
-The branch is **not** created in this round. `HEAD` is now `7866097665a40e01b5ab021fe8aaa4299dd96a0d` (this docs round), the proposed branch is not created, nothing is pushed,
+The branch is **not** created in this round. the proposed branch is not created, nothing is pushed,
 no remote is touched.
 
 ### If a GitHub ref from the existing branch must be used instead
