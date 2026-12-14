@@ -103,3 +103,33 @@ test('when the assigned class cannot be read, services are reported unavailable 
   expect(await within(section).findByTestId('agent-services-unavailable')).toBeTruthy();
   expect(within(section).queryByText('Enabled')).toBeNull();
 });
+
+test('G03 six-tab Agent workspace: approved tab order, each block in its panel, and tab switching changes the active panel', async () => {
+  serve('cls-1', 'ok');
+  principal();
+  render(<AgentNetworkScreen />);
+  await screen.findByText('AG-agent');
+  fireEvent.click(screen.getByRole('button', { name: 'View' }));
+  const tablist = await screen.findByRole('tablist', { name: 'Agent record sections' });
+  const tabs = within(tablist).getAllByRole('tab');
+  expect(tabs.map((t) => t.textContent)).toEqual([
+    'Overview',
+    'Services & limits',
+    'Outlets',
+    'Activity',
+    'Funding',
+    'Access & support',
+  ]);
+  expect(screen.getByTestId('agent-record-tab-overview').getAttribute('aria-selected')).toBe('true');
+  const panelFor = (key: string) =>
+    document.querySelector(`[data-record-tab-panel="${key}"]`) as HTMLElement;
+  expect(panelFor('services').className).toContain('agent-record-tab-panel--inactive');
+  expect(panelFor('services').contains(screen.getByLabelText('Agent configured services'))).toBe(true);
+  expect(panelFor('overview').className).not.toContain('agent-record-tab-panel--inactive');
+
+  fireEvent.click(screen.getByTestId('agent-record-tab-services'));
+  expect(screen.getByTestId('agent-record-tab-services').getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByTestId('agent-record-tab-overview').getAttribute('aria-selected')).toBe('false');
+  expect(panelFor('services').className).not.toContain('agent-record-tab-panel--inactive');
+  expect(panelFor('overview').className).toContain('agent-record-tab-panel--inactive');
+});

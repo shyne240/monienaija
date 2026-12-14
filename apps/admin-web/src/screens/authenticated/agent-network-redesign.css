@@ -120,3 +120,11 @@
 .agent-services__aside p { margin: 0; font-size: 13px; color: #3b4a5c; }
 .agent-services__state { color: #5b6b61; font-size: 14px; }
 @media (max-width: 720px) { .agent-services__grid { grid-template-columns: 1fr; } }
+
+/* G03 — Agent record tabs. Inactive panels stay mounted (no lost drafts or loaded reads) and are
+   removed from layout and the accessibility tree while another tab is selected. */
+.agent-record-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid #d9e1db; margin: 12px 0 16px; }
+.agent-record-tab { background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 12px; font-size: 14px; color: #3f5147; cursor: pointer; }
+.agent-record-tab--active { border-bottom-color: #1f7a4d; color: #17653a; font-weight: 600; }
+.agent-record-tab:focus-visible { outline: 2px solid #1f7a4d; outline-offset: 2px; }
+.agent-record-tab-panel--inactive { display: none; }

@@ -826,6 +826,12 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
   }, [confirmDiscardApplication]);
 
   // On-demand catalogs & transaction observability
+  type AgentRecordTab = 'overview' | 'services' | 'outlets' | 'activity' | 'funding' | 'access';
+  const [recordTab, setRecordTab] = useState<AgentRecordTab>('overview');
+  // Each Agent opens on Overview; switching Agents must not carry a previous tab across.
+  useEffect(() => {
+    setRecordTab('overview');
+  }, [selected?.id]);
   const [classCatalog, setClassCatalog] = useState<AgentClassFullOption[]>([]);
   /**
    * Catalogue read failure, kept LOCAL to the class section. It must not reuse `actionErr`: a
@@ -4042,6 +4048,88 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
             </div>
           </div>
           <div className="agent-network-drawer__body" style={drawerBody}>
+            <div role="tablist" aria-label="Agent record sections" className="agent-record-tabs" data-testid="agent-record-tabs">
+              <button
+                type="button"
+                role="tab"
+                id="agent-record-tab-overview"
+                aria-controls="agent-record-panel"
+                aria-selected={recordTab === 'overview'}
+                tabIndex={recordTab === 'overview' ? 0 : -1}
+                data-testid="agent-record-tab-overview"
+                className={recordTab === 'overview' ? 'agent-record-tab agent-record-tab--active' : 'agent-record-tab'}
+                onClick={() => setRecordTab('overview')}
+              >
+                Overview
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="agent-record-tab-services"
+                aria-controls="agent-record-panel"
+                aria-selected={recordTab === 'services'}
+                tabIndex={recordTab === 'services' ? 0 : -1}
+                data-testid="agent-record-tab-services"
+                className={recordTab === 'services' ? 'agent-record-tab agent-record-tab--active' : 'agent-record-tab'}
+                onClick={() => setRecordTab('services')}
+              >
+                Services & limits
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="agent-record-tab-outlets"
+                aria-controls="agent-record-panel"
+                aria-selected={recordTab === 'outlets'}
+                tabIndex={recordTab === 'outlets' ? 0 : -1}
+                data-testid="agent-record-tab-outlets"
+                className={recordTab === 'outlets' ? 'agent-record-tab agent-record-tab--active' : 'agent-record-tab'}
+                onClick={() => setRecordTab('outlets')}
+              >
+                Outlets
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="agent-record-tab-activity"
+                aria-controls="agent-record-panel"
+                aria-selected={recordTab === 'activity'}
+                tabIndex={recordTab === 'activity' ? 0 : -1}
+                data-testid="agent-record-tab-activity"
+                className={recordTab === 'activity' ? 'agent-record-tab agent-record-tab--active' : 'agent-record-tab'}
+                onClick={() => setRecordTab('activity')}
+              >
+                Activity
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="agent-record-tab-funding"
+                aria-controls="agent-record-panel"
+                aria-selected={recordTab === 'funding'}
+                tabIndex={recordTab === 'funding' ? 0 : -1}
+                data-testid="agent-record-tab-funding"
+                className={recordTab === 'funding' ? 'agent-record-tab agent-record-tab--active' : 'agent-record-tab'}
+                onClick={() => setRecordTab('funding')}
+              >
+                Funding
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="agent-record-tab-access"
+                aria-controls="agent-record-panel"
+                aria-selected={recordTab === 'access'}
+                tabIndex={recordTab === 'access' ? 0 : -1}
+                data-testid="agent-record-tab-access"
+                className={recordTab === 'access' ? 'agent-record-tab agent-record-tab--active' : 'agent-record-tab'}
+                onClick={() => setRecordTab('access')}
+              >
+                Access & support
+              </button>
+            </div>
+            <div role="tabpanel" id="agent-record-panel" aria-labelledby={`agent-record-tab-${recordTab}`} className="agent-record-panel">
+            <div className={recordTab === 'overview' ? 'agent-record-tab-panel' : 'agent-record-tab-panel agent-record-tab-panel--inactive'} data-record-tab-panel="overview">
             {detailLookupNotice}
             {/*
               RECORD SUMMARY — the three facts the operator leads with in the approved Agent
@@ -4218,6 +4306,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 {detailError}
               </div>
             )}
+            </div>
+            <div className={recordTab === 'funding' ? 'agent-record-tab-panel' : 'agent-record-tab-panel agent-record-tab-panel--inactive'} data-record-tab-panel="funding">
             {position ? (
               <div style={card}>
                 <strong>
@@ -4239,6 +4329,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               <div style={loadingBox}>Loading position…</div>
             ) : null}
 
+            </div>
+            <div className={recordTab === 'access' ? 'agent-record-tab-panel' : 'agent-record-tab-panel agent-record-tab-panel--inactive'} data-record-tab-panel="access">
             <div style={card}>
               <div style={sectionHead}>
                 <strong>Agent Receiving Number</strong>
@@ -4288,6 +4380,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               )}
             </div>
 
+            </div>
+            <div className={recordTab === 'overview' ? 'agent-record-tab-panel' : 'agent-record-tab-panel agent-record-tab-panel--inactive'} data-record-tab-panel="overview">
             {canLifecycle ? (
               <div style={card}>
                 <strong>Lifecycle Governance</strong>
@@ -4469,6 +4563,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               </div>
             )}
 
+            </div>
+            <div className={recordTab === 'access' ? 'agent-record-tab-panel' : 'agent-record-tab-panel agent-record-tab-panel--inactive'} data-record-tab-panel="access">
             {canManageCredentials &&
               !lifecycleBusy &&
               !lifecycleReviewBusy &&
@@ -4481,6 +4577,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 />
               )}
 
+            </div>
+            <div className={recordTab === 'outlets' ? 'agent-record-tab-panel' : 'agent-record-tab-panel agent-record-tab-panel--inactive'} data-record-tab-panel="outlets">
             <section style={card} className="agent-sites" aria-label="Agent outlets and terminals">
               <div className="agent-sites__heading">
                 <div>
@@ -5595,6 +5693,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               )}
             </section>
 
+            </div>
+            <div className={recordTab === 'services' ? 'agent-record-tab-panel' : 'agent-record-tab-panel agent-record-tab-panel--inactive'} data-record-tab-panel="services">
             <section style={card} className="agent-services" aria-label="Agent configured services">
               <div className="agent-services__grid">
                 <div>
@@ -5968,6 +6068,8 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               </section>
             )}
 
+            </div>
+            <div className={recordTab === 'activity' ? 'agent-record-tab-panel' : 'agent-record-tab-panel agent-record-tab-panel--inactive'} data-record-tab-panel="activity">
             {canViewTransactions && (
               <section style={card} aria-label="Agent transaction and Cash-to-Cash visibility">
                 <div style={sectionHead}>
@@ -6062,12 +6164,16 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               </section>
             )}
 
+            </div>
+            <div className={recordTab === 'access' ? 'agent-record-tab-panel' : 'agent-record-tab-panel agent-record-tab-panel--inactive'} data-record-tab-panel="access">
             {canManageSupport && (
               <AgentTransactionPinSupportPanel
                 agentId={selected.id}
                 canManageSupport={canManageSupport}
               />
             )}
+            </div>
+            </div>
           </div>
         </WorkspaceDrawer>
       )}
