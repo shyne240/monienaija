@@ -5,7 +5,7 @@ Durable handoff for the next continuation. Workspace is the source of truth; thi
 ## Revision
 
 - Branch `arena/2e7ff539-monienaija`, status `active`.
-- Documentation tip **`2a48aad`** (overlay + CSV for C10–C13, C18–C23, C26, C28, C29 and F10).
+- Documentation tip **`3ae2fc6`** (overlay + CSV for C10–C13, C18–C23, C26, C28, C29, F10, F14).
 - Code revision exercised end-to-end: `86d41a8` (C28) was the last code commit driven
   live; every code commit up to `63579a6` was live-driven on the disposable stack.
   The last full jest suite run in one pass was at `aaccac1` (1585 passed); the Customer
@@ -37,19 +37,22 @@ Full ledger (newest first): `7234d8f` · `305561a` · `e260a90` · `b1ba82e` · 
 | `7234d8f` | Overlay + regenerated CSV for all ten frames above |
 | `5338e02` | F10 reversal review "Independent approval stage" + two-service-steps list |
 | `2a48aad` | Overlay + regenerated CSV: F10 |
+| `87dcb71` | F14 platform funds "Configuration required" / "Missing is not zero" note |
+| `524c498` | Overlay + regenerated CSV: F14 |
+| `3ae2fc6` | Overlay note records F14 code SHA |
 
-**Conformance at `2a48aad` (168 frames, every axis sums 168):**
-layout conforms 19 / partial 50 / not-assessed 99; api_wiring wired-read 40 /
-wired-write 28 / not-wired 1 / not-assessed 99; browser driven 54, not-driven 114;
-evidence real-backend 54 / jest 14 / none 100.
+**Conformance at `3ae2fc6` (168 frames, every axis sums 168):**
+layout conforms 19 / partial 51 / not-assessed 98; api_wiring wired-read 41 /
+wired-write 28 / not-wired 1 / not-assessed 98; browser driven 54, not-driven 114;
+evidence real-backend 54 / jest 15 / none 99.
 
-The `not-assessed 99` are frames with **no overlay entry yet** — a true "not looked at",
+The `not-assessed 98` are frames with **no overlay entry yet** — a true "not looked at",
 not a claim of conformance or non-conformance. All 29 `C*` Customer frames now have an
 overlay entry; the remaining 2 Customers rows `U03`/`M01` are shared-state/responsive
 frames (M01 is explicitly a responsive proposal, not device acceptance). Finance now has
-one assessed frame (F10). Remaining unassessed by module: Administration 25, Agents 17,
-Pricing 12, Access 9, Finance 8, Support 8, Shared states 8, Risk & identity 6,
-Institutions 4, Customers 2.
+two assessed frames (F10, F14). Remaining unassessed by module: Administration 25,
+Agents 17, Pricing 12, Access 9, Finance 7, Support 8, Shared states 8,
+Risk & identity 6, Institutions 4, Customers 2.
 
 **Do not overstate closure.** Every Customer `C*` frame is now *assessed*; most are
 `partial` because the implementation keeps a tab/editor inside the existing 360 rather
@@ -68,10 +71,10 @@ real-backend drives this round are C18/C19 (OPERATIONS) and C28/C20 (SUPER_ADMIN
 
 ## Immediate next steps (for continuation)
 
-1. **Re-upload the current CSV/CHECKPOINT after the final `8928b7c` checkpoint edit** —
-   the Drive copy `ARENA24-CHECKPOINT-0b7baaf.md` predates the URL-record commit, so its
-   publication section still names `1keHG2…` as current. Upload `ARENA24-CHECKPOINT-0b7baaf.md`
-   from `google_drive/publish/` again (or bump the name) and supersede the old one.
+1. **Upload the current CSV and checkpoint.** Drive currently holds `ARENA24-FRAME-CONFORMANCE-2a48aad.csv`
+   (`1fQa0do…`) and `ARENA24-CHECKPOINT-0b7baaf.md` (`1hAMHz…`, outdated). The local
+   `docs/integration/arena24/FRAME-CONFORMANCE.csv` at `3ae2fc6` (F14 included) and this
+   checkpoint need uploading + make_public + supersede the previous pair next turn.
 2. Continue the **168-frame package** module by module. Customers is fully assessed (29/29
    `C*`), Finance has F10. Next Finance frames: F03–F06 (deposit/withdrawal/cash-to-cash
    trace + receipt), F11 (reversal recorded), F14 (Platform funds), F17 (posted transfer
@@ -96,8 +99,10 @@ real-backend drives this round are C18/C19 (OPERATIONS) and C28/C20 (SUPER_ADMIN
 
 ## Publication (Drive folder `1NbhQQH2PMFkeke-QxZRfhUnk47yhjhaH`, all public reader)
 
-- **Current CSV (2a48aad, includes F10):** `ARENA24-FRAME-CONFORMANCE-2a48aad.csv`
-  `1fQa0do55FD92iKwtAPFN5sdcAUDZACrO` — https://drive.google.com/file/d/1fQa0do55FD92iKwtAPFN5sdcAUDZACrO/view
+- **Current CSV at 2a48aad (superseded by the F14 CSV — re-upload next):**
+  `ARENA24-FRAME-CONFORMANCE-2a48aad.csv` `1fQa0do55FD92iKwtAPFN5sdcAUDZACrO`;
+  the `3ae2fc6` CSV (with F14) is committed locally and staged in `google_drive/publish/`
+  for upload. Supersede `1fQa0do…` when the new one is uploaded.
 - **Current checkpoint (0b7baaf):** `ARENA24-CHECKPOINT-0b7baaf.md`
   `1hAMHzg84rgi-eMdlulW-KnoUvx3J6AJQ` — https://drive.google.com/file/d/1hAMHzg84rgi-eMdlulW-KnoUvx3J6AJQ/view
 - Superseded this turn (renamed + description pointing to the current files):
