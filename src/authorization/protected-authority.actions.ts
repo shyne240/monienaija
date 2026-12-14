@@ -17,6 +17,7 @@ export const PROTECTED_AUTHORITY_ACTIONS: ReadonlySet<string> = new Set([
   // (migration 1785753600502 extends the database guard and row level security to them).
   'WALLET_INSTITUTION_ATTRIBUTION',
   'CUSTOMER_INSTITUTION_ENROLMENT_CHANGE',
+  'CUSTOMER_IDENTITY_GLOBAL_GRANT',
 ]);
 
 export function isProtectedAuthorityAction(actionType: string): boolean {

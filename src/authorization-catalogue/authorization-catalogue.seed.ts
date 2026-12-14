@@ -97,6 +97,17 @@ const { IMPLEMENTED, PARTIALLY_IMPLEMENTED, BACKEND_ONLY, FUTURE, OUT_OF_V1_SCOP
   FunctionV1Status;
 
 export const AUTHORIZATION_FUNCTION_SEED: AuthorizationFunctionSeed[] = [
+  // Approved for SUPER_ADMIN; runtime issuance remains disabled pending reviewed global scope.
+  {
+    functionCode: 'customer.credentials.issue',
+    domain: 'CUSTOMER',
+    name: 'Issue customer credentials',
+    description: 'Issue or reissue temporary customer authentication credentials.',
+    sensitivity: SENSITIVE,
+    v1Status: PARTIALLY_IMPLEMENTED,
+    assignable: true,
+    notes: 'ARENA 23: issuance remains fail-closed until explicit global customer identity scope is approved and enforced.',
+  },
   // ---------------------------------------------------------------- CUSTOMER
   {
     functionCode: 'customer.view',
@@ -1579,6 +1590,7 @@ export const AUTHORIZATION_ROLE_FUNCTION_SEED: AuthorizationRoleFunctionSeed[] =
   nowAssign('SUPER_ADMIN', 'workforce.role.revoke_operational', EXECUTE),
   nowAssign('SUPER_ADMIN', 'customer.view', VIEW),
   nowAssign('SUPER_ADMIN', 'customer.create', EXECUTE),
+  nowAssign('SUPER_ADMIN', 'customer.credentials.issue', EXECUTE),
   nowAssign('SUPER_ADMIN', 'customer.suspend', EXECUTE),
   nowAssign('SUPER_ADMIN', 'customer.activate', EXECUTE),
   nowAssign('SUPER_ADMIN', 'customer.close', EXECUTE),

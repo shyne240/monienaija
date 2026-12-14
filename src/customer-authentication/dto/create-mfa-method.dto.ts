@@ -1,3 +1,4 @@
+import { IsOptional as OptionalActor } from 'class-validator';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
@@ -31,9 +32,11 @@ export class CreateMfaMethodDto {
   @IsBoolean()
   isPrimary!: boolean;
 
+  // Legacy compatibility only; controllers replace this with authenticated identity.
+  @OptionalActor()
   @IsString()
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @MinLength(1)
   @MaxLength(160)
-  actor!: string;
+  actor?: string;
 }

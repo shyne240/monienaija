@@ -333,6 +333,19 @@ export class CustomerAuthenticationService {
     customerId: string,
     command: IssueInitialCustomerCredentialCommand,
   ): Promise<CustomerAuthenticationCredential> {
+    return this.dataSource.transaction((manager) =>
+      this.issueInitialCredentialInManager(manager, customerId, command),
+    );
+  }
+
+  async issueInitialCredentialInManager(
+    manager: EntityManager,
+    customerId: string,
+    command: IssueInitialCustomerCredentialCommand,
+  ): Promise<CustomerAuthenticationCredential> {
+    if (!this.sessionService) {
+      throw new ConflictException('Credential session invalidation is unavailable');
+    }
     this.assertUuid(customerId, 'customerId');
     const actor = this.normalizeActor(command.actor);
     const passwordHash = this.normalizeHash(command.passwordHash, 'passwordHash');
@@ -351,15 +364,26 @@ export class CustomerAuthenticationService {
     if (!Object.values(PasswordHashAlgorithm).includes(command.hashAlgorithm)) {
       throw new BadRequestException('hashAlgorithm is invalid');
     }
-    return this.dataSource.transaction(async (manager) => {
+    {
+      await manager.query('SELECT id FROM customers WHERE id=$1 FOR UPDATE', [customerId]);
       const customer = await this.requireCustomer(manager.getRepository(Customer), customerId);
       this.requireActiveCustomer(customer);
+      await manager.query(
+        'SELECT id FROM authentication_sessions WHERE customer_id=$1 ORDER BY id FOR UPDATE',
+        [customerId],
+      );
       const credential = await this.persistIssuedCredential(
         manager,
         customerId,
         passwordHash,
         command.hashAlgorithm,
         passwordExpiresAt,
+      );
+      await this.sessionService.revokeAllForCustomerInManager(
+        manager,
+        customerId,
+        actor,
+        'Initial credential issued',
       );
       await this.audit(
         manager,
@@ -380,20 +404,33 @@ export class CustomerAuthenticationService {
         {},
       );
       return credential;
-    });
+    }
   }
 
   /**
    * V1-CUSTOMER-CREDENTIALS-01 — reissues a temporary credential for a customer that
    * already has one. The previous credential is REVOKED and soft-deleted (freeing the
    * one-active-unique slot), and a NEW temporary rotation-required credential replaces it.
-   * Sessions bound to the previous credential are revoked by the CALLER
-   * (revokeAllForCredential) within the same request flow. Customer must be ACTIVE.
+   * Sessions bound to the previous credential are revoked in the same transaction as
+   * replacement, audit, and history. Customer must be ACTIVE.
    */
   async reissueInitialCredential(
     customerId: string,
     command: IssueInitialCustomerCredentialCommand,
   ): Promise<{ credential: CustomerAuthenticationCredential; previousCredentialId: string }> {
+    return this.dataSource.transaction((manager) =>
+      this.reissueInitialCredentialInManager(manager, customerId, command),
+    );
+  }
+
+  async reissueInitialCredentialInManager(
+    manager: EntityManager,
+    customerId: string,
+    command: IssueInitialCustomerCredentialCommand,
+  ): Promise<{ credential: CustomerAuthenticationCredential; previousCredentialId: string }> {
+    if (!this.sessionService) {
+      throw new ConflictException('Credential session invalidation is unavailable');
+    }
     this.assertUuid(customerId, 'customerId');
     const actor = this.normalizeActor(command.actor);
     const passwordHash = this.normalizeHash(command.passwordHash, 'passwordHash');
@@ -412,11 +449,21 @@ export class CustomerAuthenticationService {
     if (!Object.values(PasswordHashAlgorithm).includes(command.hashAlgorithm)) {
       throw new BadRequestException('hashAlgorithm is invalid');
     }
-    return this.dataSource.transaction(async (manager) => {
+    {
+      // Follow the customer -> session -> credential order used by self-change. The customer
+      // lock also serializes concurrent issuance/reissuance for the same identity.
+      await manager.query('SELECT id FROM customers WHERE id=$1 FOR UPDATE', [customerId]);
       const customer = await this.requireCustomer(manager.getRepository(Customer), customerId);
       this.requireActiveCustomer(customer);
+      await manager.query(
+        'SELECT id FROM authentication_sessions WHERE customer_id=$1 ORDER BY id FOR UPDATE',
+        [customerId],
+      );
       const repository = manager.getRepository(CustomerAuthenticationCredential);
-      const previous = await repository.findOne({ where: { customerId } });
+      const previous = await repository.findOne({
+        where: { customerId },
+        lock: { mode: 'pessimistic_write' },
+      });
       if (!previous || previous.deletedAt !== null) {
         throw new NotFoundException('Customer has no authentication credential to reissue');
       }
@@ -433,7 +480,7 @@ export class CustomerAuthenticationService {
         previousValues,
         this.credentialValues(previous),
       );
-      await this.sessionService?.revokeAllForCredentialInManager(
+      await this.sessionService.revokeAllForCredentialInManager(
         manager,
         previous.id,
         actor,
@@ -465,7 +512,7 @@ export class CustomerAuthenticationService {
         {},
       );
       return { credential, previousCredentialId: previous.id };
-    });
+    }
   }
 
   /**

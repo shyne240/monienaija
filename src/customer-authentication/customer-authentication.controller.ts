@@ -1,4 +1,9 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+
+import { UnauthorizedException } from '@nestjs/common';
+import type { AuthorizationRequest } from '../authorization/authorization.types';
+
+import { CredentialMutationContainmentGuard } from './credential-mutation-containment.guard';
 
 import { CreateAuthenticationCredentialDto } from './dto/create-authentication-credential.dto';
 import { CreateMfaEnrollmentDto } from './dto/create-mfa-enrollment.dto';
@@ -20,12 +25,24 @@ import { UpdateTrustedDeviceDto } from './dto/update-trusted-device.dto';
 import { CustomerAuthenticationService } from './customer-authentication.service';
 
 @Controller('customers')
+@UseGuards(CredentialMutationContainmentGuard)
 export class CustomerAuthenticationController {
   constructor(private readonly authenticationService: CustomerAuthenticationService) {}
 
+  private actor(req: AuthorizationRequest): string {
+    const principal = req.authorizationPrincipal;
+    const actor = principal?.type === 'CUSTOMER' ? principal.customerId : principal?.principalId;
+    if (!actor) throw new UnauthorizedException('Authenticated actor required');
+    return actor;
+  }
+
   @Post(':id/authentication-credentials')
-  createCredential(@Param('id') id: string, @Body() dto: CreateAuthenticationCredentialDto) {
-    return this.authenticationService.createCredential(id, dto);
+  createCredential(
+    @Param('id') id: string,
+    @Body() dto: CreateAuthenticationCredentialDto,
+    @Req() req: AuthorizationRequest,
+  ) {
+    return this.authenticationService.createCredential(id, { ...dto, actor: this.actor(req) });
   }
 
   @Get(':id/authentication-credentials')
@@ -43,8 +60,12 @@ export class CustomerAuthenticationController {
     @Param('id') id: string,
     @Param('credentialId') credentialId: string,
     @Body() dto: UpdateAuthenticationCredentialDto,
+    @Req() req: AuthorizationRequest,
   ) {
-    return this.authenticationService.updateCredential(id, credentialId, dto);
+    return this.authenticationService.updateCredential(id, credentialId, {
+      ...dto,
+      actor: this.actor(req),
+    });
   }
 
   @Post(':id/authentication-credentials/:credentialId/password-rotate')
@@ -52,8 +73,12 @@ export class CustomerAuthenticationController {
     @Param('id') id: string,
     @Param('credentialId') credentialId: string,
     @Body() dto: RotatePasswordDto,
+    @Req() req: AuthorizationRequest,
   ) {
-    return this.authenticationService.rotatePassword(id, credentialId, dto);
+    return this.authenticationService.rotatePassword(id, credentialId, {
+      ...dto,
+      actor: this.actor(req),
+    });
   }
 
   @Post(':id/authentication-credentials/:credentialId/failed-attempt')
@@ -61,8 +86,12 @@ export class CustomerAuthenticationController {
     @Param('id') id: string,
     @Param('credentialId') credentialId: string,
     @Body() dto: RecordFailedAuthenticationDto,
+    @Req() req: AuthorizationRequest,
   ) {
-    return this.authenticationService.recordFailedAuthentication(id, credentialId, dto);
+    return this.authenticationService.recordFailedAuthentication(id, credentialId, {
+      ...dto,
+      actor: this.actor(req),
+    });
   }
 
   @Post(':id/authentication-credentials/:credentialId/unlock')
@@ -70,8 +99,12 @@ export class CustomerAuthenticationController {
     @Param('id') id: string,
     @Param('credentialId') credentialId: string,
     @Body() dto: UnlockCredentialDto,
+    @Req() req: AuthorizationRequest,
   ) {
-    return this.authenticationService.unlockCredential(id, credentialId, dto);
+    return this.authenticationService.unlockCredential(id, credentialId, {
+      ...dto,
+      actor: this.actor(req),
+    });
   }
 
   @Get(':id/authentication-credentials/:credentialId/password-history')
@@ -80,8 +113,15 @@ export class CustomerAuthenticationController {
   }
 
   @Post(':id/password-reset-requests')
-  createPasswordResetRequest(@Param('id') id: string, @Body() dto: CreatePasswordResetRequestDto) {
-    return this.authenticationService.createPasswordResetRequest(id, dto);
+  createPasswordResetRequest(
+    @Param('id') id: string,
+    @Body() dto: CreatePasswordResetRequestDto,
+    @Req() req: AuthorizationRequest,
+  ) {
+    return this.authenticationService.createPasswordResetRequest(id, {
+      ...dto,
+      actor: this.actor(req),
+    });
   }
 
   @Get(':id/password-reset-requests')
@@ -94,8 +134,12 @@ export class CustomerAuthenticationController {
     @Param('id') id: string,
     @Param('requestId') requestId: string,
     @Body() dto: UpdatePasswordResetRequestDto,
+    @Req() req: AuthorizationRequest,
   ) {
-    return this.authenticationService.updatePasswordResetRequest(id, requestId, dto);
+    return this.authenticationService.updatePasswordResetRequest(id, requestId, {
+      ...dto,
+      actor: this.actor(req),
+    });
   }
 
   @Post(':id/password-reset-requests/:requestId/token')
@@ -103,8 +147,12 @@ export class CustomerAuthenticationController {
     @Param('id') id: string,
     @Param('requestId') requestId: string,
     @Body() dto: IssuePasswordResetTokenDto,
+    @Req() req: AuthorizationRequest,
   ) {
-    return this.authenticationService.issuePasswordResetToken(id, requestId, dto);
+    return this.authenticationService.issuePasswordResetToken(id, requestId, {
+      ...dto,
+      actor: this.actor(req),
+    });
   }
 
   @Get(':id/password-reset-requests/:requestId/tokens')
@@ -118,13 +166,21 @@ export class CustomerAuthenticationController {
     @Param('requestId') requestId: string,
     @Param('tokenId') tokenId: string,
     @Body() dto: UpdatePasswordResetTokenDto,
+    @Req() req: AuthorizationRequest,
   ) {
-    return this.authenticationService.updatePasswordResetToken(id, requestId, tokenId, dto);
+    return this.authenticationService.updatePasswordResetToken(id, requestId, tokenId, {
+      ...dto,
+      actor: this.actor(req),
+    });
   }
 
   @Post(':id/mfa-enrollments')
-  createMfaEnrollment(@Param('id') id: string, @Body() dto: CreateMfaEnrollmentDto) {
-    return this.authenticationService.createMfaEnrollment(id, dto);
+  createMfaEnrollment(
+    @Param('id') id: string,
+    @Body() dto: CreateMfaEnrollmentDto,
+    @Req() req: AuthorizationRequest,
+  ) {
+    return this.authenticationService.createMfaEnrollment(id, { ...dto, actor: this.actor(req) });
   }
 
   @Get(':id/mfa-enrollments')
@@ -137,8 +193,12 @@ export class CustomerAuthenticationController {
     @Param('id') id: string,
     @Param('enrollmentId') enrollmentId: string,
     @Body() dto: UpdateMfaEnrollmentDto,
+    @Req() req: AuthorizationRequest,
   ) {
-    return this.authenticationService.updateMfaEnrollment(id, enrollmentId, dto);
+    return this.authenticationService.updateMfaEnrollment(id, enrollmentId, {
+      ...dto,
+      actor: this.actor(req),
+    });
   }
 
   @Post(':id/mfa-enrollments/:enrollmentId/method')
@@ -146,8 +206,12 @@ export class CustomerAuthenticationController {
     @Param('id') id: string,
     @Param('enrollmentId') enrollmentId: string,
     @Body() dto: CreateMfaMethodDto,
+    @Req() req: AuthorizationRequest,
   ) {
-    return this.authenticationService.createMfaMethod(id, enrollmentId, dto);
+    return this.authenticationService.createMfaMethod(id, enrollmentId, {
+      ...dto,
+      actor: this.actor(req),
+    });
   }
 
   @Get(':id/mfa-enrollments/:enrollmentId/methods')
@@ -160,13 +224,21 @@ export class CustomerAuthenticationController {
     @Param('id') id: string,
     @Param('methodId') methodId: string,
     @Body() dto: UpdateMfaMethodDto,
+    @Req() req: AuthorizationRequest,
   ) {
-    return this.authenticationService.updateMfaMethod(id, methodId, dto);
+    return this.authenticationService.updateMfaMethod(id, methodId, {
+      ...dto,
+      actor: this.actor(req),
+    });
   }
 
   @Post(':id/trusted-devices')
-  createTrustedDevice(@Param('id') id: string, @Body() dto: CreateTrustedDeviceDto) {
-    return this.authenticationService.createTrustedDevice(id, dto);
+  createTrustedDevice(
+    @Param('id') id: string,
+    @Body() dto: CreateTrustedDeviceDto,
+    @Req() req: AuthorizationRequest,
+  ) {
+    return this.authenticationService.createTrustedDevice(id, { ...dto, actor: this.actor(req) });
   }
 
   @Get(':id/trusted-devices')
@@ -179,13 +251,21 @@ export class CustomerAuthenticationController {
     @Param('id') id: string,
     @Param('deviceId') deviceId: string,
     @Body() dto: UpdateTrustedDeviceDto,
+    @Req() req: AuthorizationRequest,
   ) {
-    return this.authenticationService.updateTrustedDevice(id, deviceId, dto);
+    return this.authenticationService.updateTrustedDevice(id, deviceId, {
+      ...dto,
+      actor: this.actor(req),
+    });
   }
 
   @Post(':id/recovery-codes')
-  createRecoveryCode(@Param('id') id: string, @Body() dto: CreateRecoveryCodeDto) {
-    return this.authenticationService.createRecoveryCode(id, dto);
+  createRecoveryCode(
+    @Param('id') id: string,
+    @Body() dto: CreateRecoveryCodeDto,
+    @Req() req: AuthorizationRequest,
+  ) {
+    return this.authenticationService.createRecoveryCode(id, { ...dto, actor: this.actor(req) });
   }
 
   @Get(':id/recovery-codes')
@@ -198,8 +278,12 @@ export class CustomerAuthenticationController {
     @Param('id') id: string,
     @Param('codeId') codeId: string,
     @Body() dto: UpdateRecoveryCodeDto,
+    @Req() req: AuthorizationRequest,
   ) {
-    return this.authenticationService.updateRecoveryCode(id, codeId, dto);
+    return this.authenticationService.updateRecoveryCode(id, codeId, {
+      ...dto,
+      actor: this.actor(req),
+    });
   }
 
   @Get(':id/security-events')

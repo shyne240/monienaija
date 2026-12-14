@@ -1,4 +1,4 @@
-import { IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { IsString, IsUUID, Matches, MaxLength, MinLength } from 'class-validator';
 
 /** V1-CUSTOMER-CREDENTIALS-01 — mandatory first-login rotation of a workforce-issued
  *  temporary credential. currentPassword proves possession of the temporary secret;
@@ -13,7 +13,6 @@ export class RotateInitialCustomerCredentialDto {
   currentPassword!: string;
 
   @IsString()
-  @MinLength(8)
-  @MaxLength(128)
+  @Matches(/^\d{6}$/, { message: 'newPassword must be a six-digit login passcode' })
   newPassword!: string;
 }

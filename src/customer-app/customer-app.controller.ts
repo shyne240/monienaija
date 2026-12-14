@@ -141,6 +141,9 @@ export class CustomerAppController {
   @Post('customers/credentials/rotate')
   @HttpCode(200)
   async rotateInitialCredential(@Body() dto: RotateInitialCustomerCredentialDto) {
+    if (typeof dto.newPassword !== 'string' || !/^\d{6}$/.test(dto.newPassword)) {
+      throw new BadRequestException('newPassword must be a six-digit login passcode');
+    }
     // Unauthenticated rotate surface (registry: CUSTOMER_LOGIN mode — the customer holds no
     // session yet). Step 1: prove the current (temporary) password through the REAL
     // authentication execution path (lockout/failed-attempt accounting intact).
@@ -149,7 +152,7 @@ export class CustomerAppController {
       password: dto.currentPassword,
       actor: dto.customerId,
     });
-    if (!auth.authenticated || !auth.credentialId) {
+    if (!auth.authenticated || !auth.credentialId || typeof auth.passwordVersion !== 'number') {
       throw new UnauthorizedException('Invalid credentials');
     }
     if (
@@ -175,6 +178,17 @@ export class CustomerAppController {
     // session issuance rolls back rotation_required=false and never strands the customer.
     try {
       const session = await this.dataSource.transaction(async (manager) => {
+        await manager.query('SELECT id FROM customers WHERE id=$1 FOR UPDATE', [customerId]);
+        const rows = await manager.query<Array<{ password_version: number }>>(
+          `SELECT password_version FROM customer_authentication_credentials
+           WHERE id=$1 AND customer_id=$2 AND status='ACTIVE' AND deleted_at IS NULL
+             AND rotation_required=true AND account_locked=false
+             AND (password_expires_at IS NULL OR password_expires_at > now()) FOR UPDATE`,
+          [credentialId, customerId],
+        );
+        if (!rows[0] || Number(rows[0].password_version) !== auth.passwordVersion) {
+          throw new ConflictException('Credential changed; authenticate again');
+        }
         const credential = await this.customerAuthService.rotateInitialPasswordInManager(
           manager,
           customerId,
@@ -487,13 +501,11 @@ export class CustomerAppController {
       throw new BadRequestException('currentPassword is required');
     if (typeof newPassword !== 'string' || newPassword.length === 0)
       throw new BadRequestException('newPassword is required');
-    if (currentPassword.length > 1024 || newPassword.length > 128)
-      throw new BadRequestException('Password length is invalid');
-    if (newPassword.length < 8)
-      throw new BadRequestException('newPassword must be at least 8 characters');
+    if (currentPassword.length > 1024) throw new BadRequestException('Password length is invalid');
+    if (!/^\d{6}$/.test(newPassword))
+      throw new BadRequestException('newPassword must be a six-digit login passcode');
     if (currentPassword === newPassword)
       throw new BadRequestException('newPassword must be different from currentPassword');
-    // Basic policy: at least 8, not trivially same, no leading/trailing spaces? preserve as-is
     // Verify current credential via existing execution service (PBKDF2/lockout, audit, timingSafeEqual)
     const authResult = await this.executionService.authenticate({
       customerId: principal.customerId!,
@@ -508,22 +520,38 @@ export class CustomerAppController {
       throw new UnauthorizedException('Account is locked');
     }
     const credentialId = authResult.credentialId!;
-    // Ensure new password not same as old via verification (defense even if same string already checked)
-    // Fetch credential view for version
-    const credentialView = await this.customerAuthService.getCredential(
-      principal.customerId!,
-      credentialId,
-    );
+    // Bind the mutation to the exact version whose secret was verified. A later read alone
+    // cannot establish that the proof still applies after another change or recovery.
+    if (typeof authResult.passwordVersion !== 'number') {
+      throw new UnauthorizedException('Current credential could not be verified');
+    }
     const newHash = (() => {
       const salt = randomBytes(16);
       const iterations = 10000;
       const derived = pbkdf2Sync(newPassword, salt, iterations, 32, 'sha256');
       return `PBKDF2$sha256$${iterations}$${salt.toString('base64url')}$${derived.toString('base64url')}`;
     })();
-    const nextVersion = (credentialView.passwordVersion ?? 1) + 1;
+    const nextVersion = authResult.passwordVersion + 1;
     const customerId = principal.customerId!;
     const currentSessionId = principal.sessionId;
     await this.dataSource.transaction(async (manager) => {
+      // Financial session validation locks the customer before the credential. Follow
+      // that order before locking sessions and credential to avoid inverted lock order.
+      await manager.query('SELECT id FROM customers WHERE id=$1 FOR UPDATE', [customerId]);
+      await manager.query(
+        `SELECT id FROM authentication_sessions WHERE customer_id=$1 ORDER BY id FOR UPDATE`,
+        [customerId],
+      );
+      const rows = await manager.query<Array<{ password_version: number }>>(
+        `SELECT password_version FROM customer_authentication_credentials
+         WHERE id=$1 AND customer_id=$2 AND status='ACTIVE' AND deleted_at IS NULL
+           AND account_locked=false AND (password_expires_at IS NULL OR password_expires_at > now())
+         FOR UPDATE`,
+        [credentialId, customerId],
+      );
+      if (!rows[0] || Number(rows[0].password_version) !== authResult.passwordVersion) {
+        throw new ConflictException('Credential changed; authenticate again');
+      }
       await this.customerAuthService.rotatePasswordInManager(
         manager,
         customerId,
