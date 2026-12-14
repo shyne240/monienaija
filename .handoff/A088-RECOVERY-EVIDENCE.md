@@ -1,7 +1,7 @@
 # A088 — session-expiry recovery: live verification evidence
 
 **Round:** Arena 3 · **Date:** 2026-12-05
-**Client SHA:** `df6e2a47` (+ this round's uncommitted `test/` and docs)
+**Client SHA:** `4238b311`
 **Server SHA:** `1d8669d7f2de35cc86a38624f3f5ac6e2e1ad971`
 **Base:** `c1274bca7de93355e6bcf2a3be757e445d588607` of `arena/5-main-web-integration`
 
