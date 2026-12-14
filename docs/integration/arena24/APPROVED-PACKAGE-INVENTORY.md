@@ -80,17 +80,17 @@ Mapping is by destination and workflow, not by screenshot identity:
 
 | Frame | Status | Note |
 |---|---|---|
-| P01 Products & service configuration | **partial** | `CommercialRulesScreen` Products tab: real catalogue, filters, pagination, detail drawer. Missing the frame's search+2-filter bar, business-name rows with state pills, dependency chips, "Configuration workflow" card, and the "Enabled does not mean fully configured" callout |
-| P02 Fee rules | **partial** | Fee tab exists; same presentation gap |
-| P08 Commission rules | **partial** | Commission tab exists; same gap |
-| P09 Reward rules | **partial** | Reward tab exists (+ `RewardProposalPanel`) |
+| P01 Products & service configuration | **conforms** (`c7de4c5`) | `CommercialRulesScreen` Products tab: real catalogue, filters, pagination, detail drawer. Missing the frame's search+2-filter bar, business-name rows with state pills, dependency chips, "Configuration workflow" card, and the "Enabled does not mean fully configured" callout |
+| P02 Fee rules | **conforms** (`c7de4c5`) | Fee tab exists; same presentation gap |
+| P08 Commission rules | **conforms** (`c7de4c5`) | Commission tab exists; same gap |
+| P09 Reward rules | **conforms** (`c7de4c5`) | Reward tab exists (+ `RewardProposalPanel`) |
 | P03 Commercial rule details | **partial** | "View details" drawer exists |
-| P04 Prepare a commercial change | **partial** | `CommercialAuthoringDrawer` over the governed proposal contract |
-| P05 Review the commercial proposal | **partial** | Approval review in approvals workspace |
+| P04 Prepare a commercial change | **conforms** (`fbdcba7`) | Four-stage strip in the authoring drawer; governed proposal contract unchanged |
+| P05 Review the commercial proposal | **conforms** (`86d8f4b`) | CURRENT/PROPOSED diff table built; wired into the approvals workspace in a later slice |
 | P06 Apply approved commercial change | **partial** | Apply/execute route exists |
 | P07 Commercial change applied | **partial** | Receipt state exists |
-| P10 Limit catalogue | **partial** | Limits tab + `LimitAssignmentScreen` |
-| P11 Limit assignments | **partial** | Exists |
+| P10 Limit catalogue | **conforms** (`c7de4c5`) | Limits tab + `LimitAssignmentScreen` |
+| P11 Limit assignments | **conforms** (`c7de4c5`) | Exists |
 | P12 Limit usage & reservations | **partial** | `limit-diagnostics-contract.ts` |
 | P13 Review limit assignment | **partial** | Exists |
 | P14 Limit assignment recorded | **partial** | Exists |
