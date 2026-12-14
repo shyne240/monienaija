@@ -83,3 +83,10 @@ Commits this turn: e1a789e (C04 standalone review route) · ae995f9 (G03 six-tab
 - C04: Reason unavailable, standalone route verified live earlier. Dependency open.
 - Index: CURRENT-INDEX rewritten to af1ab86; Drive ARENA24-CURRENT-INDEX-af1ab86 (1uCCgSZdy-t27XlkXVY8jFtQomd-Zq06b). 00d451b superseded.
 - NOT DONE this turn: G04–G07, G14/G26/G27, G15–G20, G22–G25, Pricing (P06–P07, P12–P14, P16–P21), Administration (N02–N25 incl. notification management: customers/agents/staff messaging, templates, automatic events, scoped recipients, preview/confirm, delivery history). Staff push, groups/bulk, provider activation remain unavailable/open.
+
+## Checkpoint: 87b8902 (G05 submit, G06/G07 API chain)
+- Committed: 1063f13 (G05 two-column, submit label, captures r7-g05-*); 88ff459 (G05 layout set back to partial); 87b8902 (G06/G07 chain evidence).
+- G05: live refusals, draft save/reopen, single submit verified. Layout still partial until an approved-vs-implemented comparison is produced.
+- G06: API review chain verified (self-approval 403, SUPER_ADMIN review and approve 200). G06 review-detail UI not built.
+- G07: activation verified at API level (ACTIVE Agent linked to origin application). Activation UI not built; unapproved refusal not tested.
+- Open: support-ticket Jest run; /tmp/g03-live.cjs UI scoped check; CHECKPOINT, RECONCILIATION, APPROVED-PACKAGE-INVENTORY refresh; CURRENT-INDEX rewrite to 87b8902 and Drive upload of the new index and evidence (not yet done this turn).
