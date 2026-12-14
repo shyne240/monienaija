@@ -79,10 +79,13 @@ This is a real cross-arena gap, not a configuration detail.
 
 **Update 2026-12-14:** a **local-only reconciliation candidate** now exists — branch
 `reconcile/agent-backend-arena22-push-scoped` @ `e0a21b9732171c96c53fa4d3b92b90c544aa01a1` (merge of `1d8669d7` into `a7fb62dc` plus a test-only ledger-tail fix,
-server scope only, 185 → 195 migrations), verified with `tsc` exit 0, 10 unit suites / 107 tests and
-16 unique unit suites / 159 tests, 41 unique real-PostgreSQL integration suites / 714 tests and 12 isolated-PG suites. It is **not pushed and not merged into any shared
+server scope only, 185 → 195 migrations), verified with `tsc` exit 0, 16 unique unit suites / 159 tests,
+41 unique real-PostgreSQL integration suites / 714 tests, and 12 isolated-PG suites passed (one
+pre-existing baseline failure, two environmental not-completed — see
+`BACKEND-RECONCILIATION-CANDIDATE-REVIEW.md`). It is **not pushed and not merged into any shared
 branch**, so the two-revision rule above still applies to any acceptance run until a backend owner
-reviews it. Record: `TRANSPORT-AND-RECONCILIATION-EXECUTION.md`.
+reviews it. Proposed transport ref (not pushed): `refs/heads/handoff/agent3-backend-reconcile` @
+`e0a21b9732171c96c53fa4d3b92b90c544aa01a1`. Record: `TRANSPORT-AND-RECONCILIATION-EXECUTION.md`.
 
 ### Migration parity
 

@@ -153,10 +153,27 @@ EXPO_PUBLIC_API_URL="https://<REAL-ISOLATED-TEST-API>" \
 - Do **not** add `google-services.json` (real FCM stays disabled). A push-disabled build cannot pass
   any `PD-` check.
 
+## 6a. Build-operator handoff (Muse) — exact inputs
+
+| Item | Exact value |
+|---|---|
+| Source revision | `refs/heads/handoff/agent3-test-apk` @ `9e3b6b8844039561b51b32d47763f78e43d05b52` (on `origin`, verified; parent `354a0459`) |
+| Build command | `git fetch origin refs/heads/handoff/agent3-test-apk` → `git checkout -b handoff/agent3-test-apk FETCH_HEAD` → `cd apps/agent-mobile` → `npm ci` → `EXPO_PUBLIC_API_URL="https://<REAL-ISOLATED-TEST-API>" npx expo prebuild --platform android --clean` → `cd android` → `EXPO_PUBLIC_API_URL="https://<REAL-ISOLATED-TEST-API>" ./gradlew :app:assembleRelease` |
+| Output | `apps/agent-mobile/android/app/build/outputs/apk/release/app-release.apk` |
+| Test-signing configuration | Release buildType signs with `signingConfigs.debug`: `storeFile android/app/debug.keystore`, `keyAlias androiddebugkey` (standard public debug key, generated locally by `expo prebuild`). **Test-only — not a production keystore; no upload, no distribution.** |
+| Required backend URL | A **real handset-reachable HTTPS** isolated-test API origin, replacing the `.example.invalid` placeholder (`eas.json` `build.testing`). Must be HTTPS — release builds refuse cleartext. **Do not label a build with the placeholder device-ready.** |
+| Which backend the URL points at | Either `a7fb62dc` (185 migrations, baseline contracts, push honestly unavailable) or the local reconciliation candidate `e0a21b97` once a backend owner publishes it (has push + baseline contracts). See §7. |
+| Toolchain on the build machine | JDK 17, Android SDK 35, Build-Tools 35.0.0, NDK 26.1.10909125, Gradle wrapper 8.10.2; network for `npm ci` + Gradle wrapper |
+| Push / Firebase | **Push-disabled**: do not add `google-services.json`, do not add the google-services plugin. A push-disabled APK cannot pass any `PD-` check. |
+
 ## 7. Backend compatibility — neither backend is the complete acceptance candidate
 
-The candidate app talks to whichever backend URL it embeds. Route comparison of all **31** client
-endpoint paths against both revisions: **30 are served by both**; exactly two differ.
+The candidate app talks to whichever backend URL it embeds. Route comparison of all **41** `api/v1/...`
+paths extracted from the pushed client (`9e3b6b88:apps/agent-mobile/src`) against both revisions:
+**all 41 are served by both**; the two revisions differ only in the push routes and the A086
+path listed below (the candidate server serves 41/41 and adds 18 push/notification route-method
+pairs on top of the baseline). (An earlier note said "31 endpoints / 30 served" — that count omitted
+the contact, banking and support-ticket paths; corrected to 41/41.)
 
 | Client capability | Baseline non-push `a7fb62dc` (185 migrations) | Arena 22 push `1d8669d7` (195 migrations) | Classification |
 |---|---|---|---|
