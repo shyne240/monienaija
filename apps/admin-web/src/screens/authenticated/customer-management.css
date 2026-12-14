@@ -1680,3 +1680,36 @@
     font-size: 10px;
   }
 }
+
+/* Class-of-service reassignment form: label/control pairs on their own row so the
+   select, reason field and submit stay legible and full-width rather than collapsing
+   onto one line inside the card. */
+.cm-card[aria-label='Customer class'] form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 12px 0;
+}
+.cm-card[aria-label='Customer class'] form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 220px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cm-muted);
+}
+.cm-card[aria-label='Customer class'] form input,
+.cm-card[aria-label='Customer class'] form select {
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--cm-border);
+  border-radius: 10px;
+  background: var(--cm-panel);
+  font-size: 13px;
+  color: inherit;
+}
+.cm-card[aria-label='Customer class'] form button {
+  min-height: 38px;
+}
