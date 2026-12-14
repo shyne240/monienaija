@@ -5,13 +5,14 @@ Durable handoff for the next continuation. Workspace is the source of truth; thi
 ## Revision
 
 - Branch `arena/2e7ff539-monienaija`, status `active`.
-- HEAD **`e108628`**. Local commits only. Nothing pushed, merged, deployed or activated.
+- HEAD **`11a69f4`**. Local commits only. Nothing pushed, merged, deployed or activated.
 - Base commit of the branch: `aa6e706907fa42614e6367f40f8ed5daaa89dcfd`.
 
 ## Verified state of the admin-web app
 
 - `tsc --noEmit` clean.
 - **Full jest suite: 149 passed / 1 skipped suites, 1585 passed, 0 failed, 7 skipped tests.**
+  Re-run in six batches after the `197b1df`/`b1c65c7`/`aaccac1` changes (all green).
   Run with `npx jest --runInBand` in batches (the whole suite in one process OOMs).
 
 ## Commits landed this round
@@ -38,22 +39,33 @@ Durable handoff for the next continuation. Workspace is the source of truth; thi
 | `2dc8c9d` | P05 diff wired into the maker review step; fixed a UTC/WAT label contradiction |
 | `2d95153` | Crumb + `<h1>` coverage verified across all 32 destinations |
 | `e108628` | S02 — internal-note vs customer-reply stated where the operator writes |
+| `a302968` | Removed the unreachable funding-detail drawer (dead UI) |
+| `d52c3a6` | S02 checkpoint commit |
+| `197b1df` | Fixed the class-of-service reassignment form layout in Customer 360 |
+| `b56e65a` | Customer workflow evidence + sanitized captures |
+| `b1c65c7` | Agent record summary — the G02 three leading facts |
+| `f2959aa` | Tracker overlay for G02/G03 |
+| `560ad81` | Per-frame conformance tracker (4 axes) + dependency register #2–#8 |
+| `aaccac1` | Fixed the Chart of Accounts Balance clipping in Ledger & reversals |
+| `5530bea` | Tracker overlay for F07/F08/F09/F12/F13 driven live |
+| `11a69f4` | Finance investigation/ledger/reconciliation evidence at `aaccac1` |
 
 ## Open items carried forward
 
-1. **`PendingFundingApprovalsQueue` dead branch.** The `funding-inbox-detail` drawer is gated on
-   `inspectedItem`, which is only ever set to `null`. It and its "Proceed to Checker Decision" button
-   are unreachable. Two tests were rewritten to the reachable path; the branch itself was NOT
-   deleted, because removing it is a product decision. Either wire it up or remove it.
+1. **Funding-detail drawer RESOLVED.** The `funding-inbox-detail` drawer was redundant — every field
+   is on the reachable `AgentFundingDetail` path, which also carries the verification panel and the
+   two-step approve-then-execute framing. Removed (`a302968`): drawer block, `inspectedItem`/
+   `handoffCopiedId` state, `buildHandoffJson`, four styles, and the `WorkspaceDrawer` import
+   (1022 → 825 lines). Re-verified live (Inspect details still opens the C2 detail).
 2. **P05 is now wired** (`2dc8c9d`) into the authoring drawer's review step. It is deliberately NOT in
    the checker inbox: that payload carries proposed values only, so CURRENT cannot be populated there
    without inventing it. If the inbox should carry the diff, the backend needs to expose the saved
    rule's current values in the approval response.
-3. **Remaining frames by module** — see `docs/integration/arena24/APPROVED-PACKAGE-INVENTORY.md`
-   for the full 168-row status. Customers (C02–C29), Agents (G02–G27), Finance (F03–F06, F08–F14,
-   F17, F19), Risk & identity (K02–K10), Administration (N02–N25, W01–W12), Support (S02–S10),
-   Institutions (I02–I05), transactions, and shared states X01–X08 (components already exist and
-   satisfy those frames — no rebuild needed).
+3. **Remaining frames by module** — see `docs/integration/arena24/FRAME-CONFORMANCE.csv` for the
+   per-frame four-axis tracker and the round-2 evidence files for what was driven. Customers
+   (C02–C29), Agents (G02–G27), Finance (F03–F06, F08–F14, F17, F19), Risk & identity (K02–K10),
+   Administration (N02–N25, W01–W12), Support (S02–S10), Institutions (I02–I05), transactions, and
+   shared states X01–X08 (components already exist and satisfy those frames — no rebuild needed).
 4. **Backend/authority dependencies #2–#8** in the inventory. Each is currently an honest
    unavailable state. Do not invent contracts.
 
@@ -77,6 +89,12 @@ Anonymous verification from this sandbox is **not possible** — outbound access
 github.com, codeload.github.com, api.github.com, registry.npmjs.org, pypi.org and
 files.pythonhosted.org, so a `curl` to drive.google.com returns 000. The permission grant itself is
 confirmed by the API response (`anyone / reader`).
+
+## Seeding note
+
+`scripts/local-dev-seed-compliance-support.js` (guard `LOCAL_DEV_SEED_CONFIRM=disposable-local-database`)
+created 5 synthetic customers, 5 compliance/fraud cases and 3 support tickets in the disposable DB;
+the customer workflow (C01 → C02 → C03 → C05) was then driven against those real rows.
 
 ## Environment notes
 
