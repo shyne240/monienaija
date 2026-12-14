@@ -302,6 +302,28 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
   const [profile, setProfile] = useState<ProfileRecord | null>(null);
   const [profileStatus, setProfileStatus] = useState<number | undefined>();
   const [profileEditing, setProfileEditing] = useState(false);
+  /* C04 standalone review route. The route is the URL hash `#customer-profile-review`; the draft
+     stays in this component's state, so leaving the route returns to the same unsaved draft. */
+  const C04_REVIEW_HASH = '#customer-profile-review';
+  const [profileReviewRoute, setProfileReviewRoute] = useState(false);
+  useEffect(() => {
+    const sync = () => setProfileReviewRoute(window.location.hash === C04_REVIEW_HASH);
+    sync();
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
+  /* The review route needs a draft: when the editor is not open (saved, discarded, or a deep link
+     without a draft), leave the route instead of showing an empty review. */
+  useEffect(() => {
+    if (!profileEditing && window.location.hash === C04_REVIEW_HASH) window.location.hash = '';
+  }, [profileEditing]);
+  const enterProfileReview = () => {
+    window.location.hash = C04_REVIEW_HASH;
+  };
+  const leaveProfileReview = () => {
+    if (window.location.hash === C04_REVIEW_HASH) window.location.hash = '';
+    setProfileReviewRoute(false);
+  };
   const [profileForm, setProfileForm] = useState<ProfileFormState>(emptyProfile);
 
   const [addresses, setAddresses] = useState<AddressRecord[] | null>(null);
@@ -1465,6 +1487,85 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         </div>
         {!canViewProfile ? (
           <p className="cm-muted">Profile fields are restricted to authorized customer viewers.</p>
+        ) : profileEditing && profileReviewRoute ? (
+          <form
+            id="c360-profile-review"
+            className="cm-editor-form cm-personal-review"
+            noValidate
+            onSubmit={saveProfile}
+            aria-labelledby="c360-profile-review-title"
+          >
+            <div className="cm-personal-editor__heading">
+              <p className="cm-eyebrow">CUSTOMER PROFILE REVIEW</p>
+              <h2 id="c360-profile-review-title">Review customer profile changes</h2>
+              <p>Nothing is saved until you choose Save profile. Your draft is kept if you go back.</p>
+            </div>
+            <section className="cm-before-after" aria-label="Proposed profile changes">
+              <p className="cm-eyebrow">BEFORE AND AFTER</p>
+              {profileChanges.length === 0 ? (
+                <p className="cm-muted">No changes to save. Go back and edit the draft.</p>
+              ) : (
+                <table className="cm-table">
+                  <caption className="cm-sr-only">Changed fields: saved and proposed values</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Field</th>
+                      <th scope="col">Saved</th>
+                      <th scope="col">Proposed</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {profileChanges.map(([label, saved, proposed]) => (
+                      <tr key={label}>
+                        <td>{label}</td>
+                        <td>{saved || 'Not recorded'}</td>
+                        <td>{proposed || 'Cleared'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </section>
+            <aside className="cm-card cm-effect-aside" aria-label="Effect of this profile save">
+              <p className="cm-policy-note" role="note">
+                <strong>Profile update only.</strong> This does not change KYC, account lifecycle,
+                class or institution eligibility. The saved record is re-read after the save.
+              </p>
+            </aside>
+            <p
+              className="cm-muted"
+              data-testid="c04-reason-unavailable"
+              aria-label="Reason for this change"
+            >
+              Reason for this change is unavailable: the profile update contract does not record
+              a reason, so none is saved with this change.
+            </p>
+            <div className="cm-actions-row">
+              <button
+                className="cm-button cm-button-primary"
+                type="submit"
+                disabled={busy || Boolean(uncertain) || !canWriteProfile || profileChanges.length === 0}
+              >
+                {busy ? 'Saving…' : 'Save profile'}
+              </button>
+              <button
+                className="cm-button cm-button-secondary"
+                type="button"
+                onClick={leaveProfileReview}
+                disabled={busy}
+              >
+                Back to draft
+              </button>
+              <button
+                className="cm-button cm-button-secondary"
+                type="button"
+                onClick={() => setDiscardSection('profile')}
+                disabled={busy}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
         ) : profileEditing ? (
           <form
             id="c360-profile-editor"
@@ -1682,6 +1783,14 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                 disabled={busy || Boolean(uncertain) || !canWriteProfile}
               >
                 {busy ? 'Saving…' : 'Save profile'}
+              </button>
+              <button
+                className="cm-button cm-button-secondary"
+                type="button"
+                onClick={enterProfileReview}
+                disabled={busy || profileChanges.length === 0}
+              >
+                Review changes
               </button>
               <button
                 className="cm-button cm-button-secondary"
