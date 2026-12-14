@@ -352,12 +352,12 @@
     "notes": "Institutions tab added (80cd490) after the existing GET /internal/institution-enrolments/customers/:id contract. Enrolment status and financial eligibility are independent columns; 403 names the missing grant (CUSTOMER_SERVICE) rather than an empty list; SUPER_ADMIN reads [] honestly. 4 new tests."
   },
   "C06": {
-    "layout_interaction": "partial",
+    "layout_interaction": "conforms",
     "api_wiring": "wired-read",
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Wallets tab driven live (db4cc81): wallet summary with ledger-derived balance + restricted/unavailable states, wallet-details drawer masks the identifier, allowance panel. Frame's 'Balance meaning' aside not yet added."
+    "notes": "Wallets tab (db4cc81): wallet summary with ledger-derived balance + restricted/unavailable states, wallet-details drawer masks the identifier, allowance panel, and the frame's 'Balance meaning' aside (balance is not a credit facility; available/reserved only when supplied; missing is unavailable, not Naira zero). Driven live as CUSTOMER_SERVICE; 0 console errors."
   },
   "C07": {
     "layout_interaction": "partial",
