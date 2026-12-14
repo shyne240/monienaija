@@ -5,8 +5,9 @@ APKs are included in this document or in anything published to Drive from it.
 
 **Published 2026-12-05; updated 2026-12-14.** The authorized transport push is done —
 `refs/heads/handoff/agent3-test-apk` @ `9e3b6b88` is on `origin` (one new ref; see
-`TRANSPORT-AND-RECONCILIATION-EXECUTION.md`). No APK was built, no merge into a shared branch, no
-deployment, no activation, no distribution; no account was created and no charge was incurred.
+`TRANSPORT-AND-RECONCILIATION-EXECUTION.md`, Drive doc `AGENT-ANDROID-TRANSPORT-EXECUTION-AND-RECONCILIATION-CANDIDATE`).
+No APK was built, no merge into a shared branch, no deployment, no activation, no distribution; no
+account was created and no charge was incurred.
 
 ## Revisions
 
@@ -20,6 +21,8 @@ deployment, no activation, no distribution; no account was created and no charge
 | Branch | `arena/843c38d0-monienaija` |
 | Branch base | `c1274bca7de93355e6bcf2a3be757e445d588607` (`arena/5-main-web-integration`) |
 | Pushed tip of this branch (remote ref) | `354a0459aac4c64b528fc98950901ad392dbed95` |
+| **Authorized transport candidate (pushed)** | `refs/heads/handoff/agent3-test-apk` @ `9e3b6b8844039561b51b32d47763f78e43d05b52` on `origin` (parent `354a0459`; `apps/agent-mobile/**` only, 107 files) |
+| **Local reconciliation candidate (NOT pushed)** | `reconcile/agent-backend-arena22-push-scoped` @ `e134c3eec151d6edd42f86d874f0832d3f9d31ef` — true merge of `1d8669d7` into `a7fb62dc`, server scope only |
 | **Baseline (non-push) backend revision** | `a7fb62dc44e6c300a620195dd9207b65972c4128` — this branch's tree, **185** migrations, head `1785753601300-SharedCustomerDailyOutboundAllowance` |
 | **Arena 22 push-integrated backend revision** | `1d8669d7f2de35cc86a38624f3f5ac6e2e1ad971` — **195** migrations, head `1785753602006-InstallationBindingSecret` |
 | Parallel owner | Arena 20 (Customer Mobile) — same `eas.json` shape; shares version `1.0.0` |
@@ -140,15 +143,10 @@ Run on an **authorized** machine that has JDK 17 + Android SDK 35 + the NDK (the
 no external build was attempted). Requires network only for `npm ci` and the Gradle wrapper.
 
 ```bash
-# 1. install deps from the committed lockfile
+git fetch origin refs/heads/handoff/agent3-test-apk      # pushed at 9e3b6b88
 cd apps/agent-mobile
-npm ci
-
-# 2. generate the native project (managed workflow)
-npx expo prebuild --platform android --clean
-
-# 3. build a debug-signed APK, embedding the test API URL in the bundle
-#    (EXPO_PUBLIC_* is inlined at bundle time; default NODE_ENV for a release bundle is production)
+npm ci                                                   # install deps from the committed lockfile
+npx expo prebuild --platform android --clean            # generate the native project (managed)
 cd android
 EXPO_PUBLIC_API_URL="https://<REAL-ISOLATED-TEST-API>" \
   ./gradlew :app:assembleRelease

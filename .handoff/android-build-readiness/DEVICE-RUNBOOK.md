@@ -6,7 +6,10 @@ nothing passed.
 
 **Revisions.** Client code HEAD `e31a32ba7f64219e24a57ba79f75c5b99e2790cd`; baseline backend
 `a7fb62dc44e6c300a620195dd9207b65972c4128`; Arena 22 push-integrated backend
-`1d8669d7f2de35cc86a38624f3f5ac6e2e1ad971`.
+`1d8669d7f2de35cc86a38624f3f5ac6e2e1ad971`. **Authorized transport candidate (pushed):**
+`refs/heads/handoff/agent3-test-apk` @ `9e3b6b8844039561b51b32d47763f78e43d05b52` on `origin`.
+**Local reconciliation candidate (NOT pushed):** `reconcile/agent-backend-arena22-push-scoped` @
+`e134c3eec151d6edd42f86d874f0832d3f9d31ef`.
 
 **Acceptance status:** all 32 native checks are **NOT PERFORMED (0 passed)**. Every row is satisfied
 only by an observation on a **physical Android handset** (an emulator is refused by the client's own
