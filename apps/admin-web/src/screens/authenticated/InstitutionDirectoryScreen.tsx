@@ -9,6 +9,7 @@ import {
   StatusBadge,
 } from '../../design-system/primitives';
 import { useAuthStore } from '../../store/auth-store';
+import './commercial-config.css';
 import {
   InstitutionAdminApi,
   type AttributionGapSummaryRow,
@@ -266,9 +267,14 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
 
   return (
     <div className="mn-inst">
+      {/*
+        Approved frame I01 — crumb, title and lede. The frame's instruction is sequence again:
+        "Choose the institution before reviewing relationships or configuration."
+      */}
       <PageHeader
-        title="Institutions"
-        description="Financial institutions, their regulatory evidence and their operational approval state."
+        breadcrumb={['Institutions', 'Institution directory']}
+        title="Institution directory"
+        description="Choose the institution before reviewing relationships or configuration."
         actions={
           canManage ? (
             <Button
@@ -285,6 +291,28 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
         }
       />
 
+      {/*
+        Frame I01 asks for search and lifecycle controls plus a scope selector, and warns never to
+        expose all institutions as a fallback. Both halves are honest here, but they are honest in
+        DIFFERENT ways, and the note has to say which is which or it becomes a blanket caveat that
+        is wrong in one direction.
+
+        Scope is decided on the SERVER: `GET /internal/institutions` takes no parameters and derives
+        the result set from the caller's own authority. Search and Status are then applied in the
+        browser over that already-scoped page. So a search here can never reach an institution the
+        principal may not see — which is the safety property the frame asks for — but it also cannot
+        claim to search an estate-wide directory.
+      */}
+      <div className="mn-cfg__note" role="note">
+        <strong>Directory integration</strong>
+        <span>
+          Scope is decided by the server, not the browser: the list endpoint derives what you receive
+          from your own authority, so a principal without platform authority only ever loads the
+          institutions it may see, and no search can reach past that. Search and Status then narrow
+          that loaded set in this page — they are not estate-wide queries, and a match is never
+          offered on an institution outside your scope.
+        </span>
+      </div>
       <Alert tone="info" title="Registration is not authorisation">
         A licence reference is evidence recorded for verification, never proof of a valid licence.
         Only an <strong>APPROVED</strong> institution can hold financial authority, and approval is
