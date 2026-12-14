@@ -11,7 +11,7 @@ signing for production, no distribution, no FCM, no merge.
 | Item | Value |
 |---|---|
 | Base commit (parent of the candidate) | **`354a0459aac4c64b528fc98950901ad392dbed95`** |
-| Why this base | First commit **not already on the remote**: it is the pushed tip of `origin/arena/843c38d0-monienaija`. Documented and reachable in the clone. |
+| Why this base | The **pushed tip** of `origin/arena/843c38d0-monienaija` — a documented, remote-reachable commit, so the one-commit candidate sits directly on top of it (changes only `apps/agent-mobile/**` relative to remote history). |
 | Candidate branch (local only) | `handoff/agent3-test-apk` → **`refs/heads/handoff/agent3-test-apk`** |
 | **Candidate commit (full SHA)** | **`9e3b6b8844039561b51b32d47763f78e43d05b52`** |
 | Change scope | `apps/agent-mobile/**` only — **107 files** (`43 A`, `64 M`) |
