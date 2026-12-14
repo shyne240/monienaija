@@ -7,6 +7,7 @@ import { CustomerService } from '../src/customer/customer.service';
 import { RuntimeAccessGuard } from '../src/authorization/runtime-access.guard';
 import { RoutePolicyRegistry } from '../src/authorization/route-policy-registry';
 import { AgentCashToCashClaimService } from '../src/agent/agent-cash-to-cash-claim.service';
+import { IdentityEligibilityService } from '../src/agent/identity-eligibility.service';
 import { CustomerKycLevel, CustomerKycStatus } from '../src/customer/customer.enums';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
@@ -358,10 +359,21 @@ it('the existing Cash-to-Cash assessment gate sees an approved and then revoked 
   const id = await customer();
   await evidence(id, 'BVN');
   await service.process(id);
-  const proto = AgentCashToCashClaimService.prototype as unknown as {
+  const claimService = new AgentCashToCashClaimService(
+    db,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    new IdentityEligibilityService(db),
+  );
+  const gate = claimService as unknown as {
     assertCurrentApprovedKyc(q: DataSource, id: string): Promise<{ assessmentId: string }>;
   };
-  expect((await proto.assertCurrentApprovedKyc.call(proto, db, id)).assessmentId).toBeTruthy();
+  expect((await gate.assertCurrentApprovedKyc(db, id)).assessmentId).toBeTruthy();
   const reviewer = actor('reviewer-2', 'COMPLIANCE', ['kyc.reject']);
   await service.administrativeAssessment(
     id,
@@ -373,7 +385,9 @@ it('the existing Cash-to-Cash assessment gate sees an approved and then revoked 
     },
     reviewer,
   );
-  await expect(proto.assertCurrentApprovedKyc.call(proto, db, id)).rejects.toThrow();
+  await expect(gate.assertCurrentApprovedKyc(db, id)).rejects.toThrow(
+    'Cash payout requires a current approved Customer KYC assessment',
+  );
 });
 
 it('customer assessment API enforces workforce authentication and verified evidence', async () => {
