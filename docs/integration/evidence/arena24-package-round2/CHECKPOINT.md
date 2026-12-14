@@ -5,13 +5,13 @@ Durable handoff for the next continuation. Workspace is the source of truth; thi
 ## Revision
 
 - Branch `arena/2e7ff539-monienaija`, status `active`.
-- HEAD **`ee9db87`**. Local commits only. Nothing pushed, merged, deployed or activated.
+- HEAD **`e108628`**. Local commits only. Nothing pushed, merged, deployed or activated.
 - Base commit of the branch: `aa6e706907fa42614e6367f40f8ed5daaa89dcfd`.
 
 ## Verified state of the admin-web app
 
 - `tsc --noEmit` clean.
-- **Full jest suite: 149 passed / 1 skipped suites, 1584 passed, 0 failed, 7 skipped tests.**
+- **Full jest suite: 149 passed / 1 skipped suites, 1585 passed, 0 failed, 7 skipped tests.**
   Run with `npx jest --runInBand` in batches (the whole suite in one process OOMs).
 
 ## Commits landed this round
@@ -35,6 +35,9 @@ Durable handoff for the next continuation. Workspace is the source of truth; thi
 | `95e71eb` | Crosswalk updated with round-2 frames |
 | `2b5d4a5` | Round-2 evidence extended |
 | `ee9db87` | Breadcrumbs on 18 more screens; suite-wide green |
+| `2dc8c9d` | P05 diff wired into the maker review step; fixed a UTC/WAT label contradiction |
+| `2d95153` | Crumb + `<h1>` coverage verified across all 32 destinations |
+| `e108628` | S02 — internal-note vs customer-reply stated where the operator writes |
 
 ## Open items carried forward
 
@@ -42,7 +45,10 @@ Durable handoff for the next continuation. Workspace is the source of truth; thi
    `inspectedItem`, which is only ever set to `null`. It and its "Proceed to Checker Decision" button
    are unreachable. Two tests were rewritten to the reachable path; the branch itself was NOT
    deleted, because removing it is a product decision. Either wire it up or remove it.
-2. **P05 `CommercialProposalDiff` is built and tested but not yet rendered by any screen.**
+2. **P05 is now wired** (`2dc8c9d`) into the authoring drawer's review step. It is deliberately NOT in
+   the checker inbox: that payload carries proposed values only, so CURRENT cannot be populated there
+   without inventing it. If the inbox should carry the diff, the backend needs to expose the saved
+   rule's current values in the approval response.
 3. **Remaining frames by module** — see `docs/integration/arena24/APPROVED-PACKAGE-INVENTORY.md`
    for the full 168-row status. Customers (C02–C29), Agents (G02–G27), Finance (F03–F06, F08–F14,
    F17, F19), Risk & identity (K02–K10), Administration (N02–N25, W01–W12), Support (S02–S10),
