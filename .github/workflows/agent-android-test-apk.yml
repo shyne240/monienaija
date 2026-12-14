@@ -1,0 +1,136 @@
+name: Agent Android internal test APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      isolated_test_api_url:
+        description: Exact owner-approved isolated HTTPS API base URL (no credentials)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Owner must configure this environment, its protection rules and the exact URL variable.
+    environment: agent-android-isolated-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Validate isolated API URL against environment approval
+        env:
+          INPUT_URL: ${{ inputs.isolated_test_api_url }}
+          APPROVED_URL: ${{ vars.AGENT_ISOLATED_TEST_API_URL }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import ipaddress, os, re, sys
+          from urllib.parse import urlsplit
+          value = os.environ['INPUT_URL']
+          approved = os.environ['APPROVED_URL']
+          def fail():
+              sys.exit('API URL rejected: configure an exact approved isolated HTTPS URL in the environment')
+          if not value or value != approved or len(value) > 512 or re.search(r'\s|[\\<>"\']', value):
+              fail()
+          try:
+              url = urlsplit(value)
+              host = url.hostname or ''
+              port = url.port
+          except ValueError:
+              fail()
+          if (url.scheme != 'https' or not host or url.username or url.password or
+              url.query or url.fragment or '%' in value or host.endswith('.') or
+              not re.fullmatch(r'[a-z0-9.-]+', host) or '..' in host or
+              any(not re.fullmatch(r'[a-z0-9](?:[a-z0-9-]*[a-z0-9])?', x) for x in host.split('.')) or
+              len(host.split('.')) < 2 or host == 'monienaija.ng' or host.endswith('.monienaija.ng') or
+              host == 'localhost' or host.endswith('.localhost') or
+              host.endswith(('.invalid', '.example', '.test', '.local')) or
+              any(x in value.lower() for x in ('replace_with', 'placeholder', 'example.invalid'))):
+              fail()
+          try:
+              ipaddress.ip_address(host)
+          except ValueError:
+              pass
+          else:
+              fail()
+          PY
+      - name: Checkout verified Agent source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 9e3b6b8844039561b51b32d47763f78e43d05b52
+          persist-credentials: false
+      - name: Verify source and make push-disabled test-only overlay
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 9e3b6b8844039561b51b32d47763f78e43d05b52
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('apps/agent-mobile/App.tsx')
+          text = p.read_text()
+          imp = "import { PushNotificationBridge } from './src/components/PushNotificationBridge';\n"
+          node = '            <PushNotificationBridge />\n'
+          assert text.count(imp) == text.count(node) == 1
+          p.write_text(text.replace(imp, '').replace(node, ''))
+          # auth-store still calls these methods during logout; both are inert in this build.
+          Path('apps/agent-mobile/src/services/push-binding.ts').write_text('''export const agentPushClient = {
+            async revokeBeforeSignOut(..._args: unknown[]) {},
+            async clearRegistrationMarkers() {},
+          };\n''')
+          PY
+          git diff --check
+          git diff --stat
+          test ! -f apps/agent-mobile/google-services.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;26.1.10909125'
+      - name: Install dependencies and generate Android project
+        working-directory: apps/agent-mobile
+        env:
+          EXPO_PUBLIC_API_URL: ${{ inputs.isolated_test_api_url }}
+          CI: '1'
+        run: |
+          set -euo pipefail
+          npm ci
+          npx expo prebuild --platform android --clean --no-install
+          grep -F 'gradle-8.10.2-all.zip' android/gradle/wrapper/gradle-wrapper.properties
+          grep -F 'signingConfig signingConfigs.debug' android/app/build.gradle
+          test -f android/app/debug.keystore
+          test ! -f android/app/google-services.json
+      - name: Build release APK with embedded JS and test key
+        working-directory: apps/agent-mobile/android
+        env:
+          EXPO_PUBLIC_API_URL: ${{ inputs.isolated_test_api_url }}
+          CI: '1'
+        run: ./gradlew --no-daemon :app:assembleRelease
+      - name: Verify and record APK metadata
+        working-directory: apps/agent-mobile/android
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK"
+          unzip -l "$APK" | grep -E 'assets/index.android.bundle$'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/apk-signature.txt"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep '^package:' > "$RUNNER_TEMP/apk-package.txt"
+          grep -F "name='ng.monienaija.agent'" "$RUNNER_TEMP/apk-package.txt"
+          KEY_FP=$(keytool -exportcert -alias androiddebugkey -keystore app/debug.keystore -storepass android | sha256sum | cut -d' ' -f1)
+          APK_FP=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/apk-signature.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          test -n "$APK_FP" && test "$KEY_FP" = "$APK_FP"
+          {
+            echo '## Internal test APK (not published)'
+            echo 'Source: 9e3b6b8844039561b51b32d47763f78e43d05b52 with workflow push-disabled overlay'
+            cat "$RUNNER_TEMP/apk-package.txt"
+            echo "Test signing certificate SHA-256: $APK_FP"
+            sha256sum "$APK"
+          } >> "$GITHUB_STEP_SUMMARY"
+      # Intentionally no artifact upload. Publication requires a separately authorized change.
