@@ -1810,6 +1810,35 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
             <p>
               Change <strong>{customerName}</strong> from {customer.status} to {pendingStatus}?
             </p>
+            {/*
+              Approved frame C17 — Review account suspension. The frame's load-bearing content is
+              the EXACT EFFECT of the lifecycle decision stated before the operator confirms, not
+              just who is being changed: a lifecycle decision has a different effect from editing a
+              profile. Each sentence names that effect without implying a refund, reversal or
+              deletion the endpoint does not perform.
+            */}
+            <div className="cm-confirm-effect" data-testid="cm-lifecycle-effect">
+              <dl>
+                <div>
+                  <dt>Current status</dt>
+                  <dd>{CUSTOMER_STATUSES[customer.status] ?? customer.status}</dd>
+                </div>
+                <div>
+                  <dt>Requested status</dt>
+                  <dd>{CUSTOMER_STATUSES[pendingStatus] ?? pendingStatus}</dd>
+                </div>
+              </dl>
+              <p className="cm-confirm-note">
+                <strong>Confirm the consequence.</strong>{' '}
+                {pendingStatus === 'SUSPENDED'
+                  ? 'Account suspension restricts operations according to the backend contract. It is not a refund, reversal or deletion.'
+                  : pendingStatus === 'CLOSED'
+                    ? 'Closing the customer is a lifecycle decision. It does not reverse transactions, refund balances or delete records.'
+                    : pendingStatus === 'ACTIVE'
+                      ? 'Reactivation restores the customer to ACTIVE within their existing configuration; it does not change KYC, class or limits.'
+                      : 'This lifecycle change affects whether the customer may operate, not their stored profile.'}
+              </p>
+            </div>
             {pendingStatus === 'ACTIVE' && (
               <p className="cm-confirm-note">
                 Activation requires a verified primary phone, approved KYC evidence and configured

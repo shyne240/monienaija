@@ -1713,3 +1713,9 @@
 .cm-card[aria-label='Customer class'] form button {
   min-height: 38px;
 }
+
+/* C17 — the confirmation dialog states the EXACT effect of the lifecycle decision. */
+.cm-confirm-effect dl { display:grid; grid-template-columns:1fr auto; gap:8px 16px; margin:0 0 10px; }
+.cm-confirm-effect dl > div { display:contents; }
+.cm-confirm-effect dt { color:var(--cm-muted, #52655f); font-size:12px; }
+.cm-confirm-effect dd { margin:0; font-weight:700; text-align:right; }

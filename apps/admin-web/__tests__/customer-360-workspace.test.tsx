@@ -396,6 +396,24 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     });
   });
 
+  test('C17 confirmation states the exact effect of the lifecycle decision before it is sent', async () => {
+    const view = render(
+      <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    await view.findByRole('heading', { name: 'Synthetic Customer 360' });
+    fireEvent.click(view.getByRole('button', { name: 'Suspend' }));
+    const dialog = view.getByRole('dialog');
+    expect(within(dialog).getByText('Current status')).toBeTruthy();
+    expect(within(dialog).getByText('Requested status')).toBeTruthy();
+    // The frame's load-bearing consequence: suspension is not a refund, reversal or deletion.
+    expect(
+      within(dialog).getByText(
+        /restricts operations according to the backend contract\. It is not a refund, reversal or deletion\./,
+      ),
+    ).toBeTruthy();
+    expect(ApiClient.patch).not.toHaveBeenCalled();
+  });
+
   test('lifecycle success requires the requested customer and target status', async () => {
     const callback = jest.fn();
     (ApiClient.patch as jest.Mock).mockResolvedValueOnce({
