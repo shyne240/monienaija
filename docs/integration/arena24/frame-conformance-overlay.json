@@ -394,10 +394,10 @@
   "C16": {
     "layout_interaction": "conforms",
     "api_wiring": "wired-write",
-    "browser_acceptance": "not-driven",
-    "evidence_type": "jest",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Class panel now renders a Proposed assignment block keeping Current class, Requested class, Pricing effect, Limit effect and the frame's 'No default limits or fees' warning together before the Assign class submit. Jest 10/10 (customer-class-assignment.test.tsx). The POST is a real write and is forbidden on the persistent backend; browser drive not performed this round. Commit 59dd7dc."
+    "notes": "Driven live on the disposable stack at 0d65546 (super-admin, real browser, 0 console errors): on a real customer's Customer 360 Overview, the Proposed assignment review group showed Current class Standard (STANDARD) / Requested class Premium (PREMIUM) / Pricing effect Use applicable configured rules / Limit effect Not configured \u00b7 requires review + the 'No default limits or fees' note; selecting a class alone did not write. After supplying a Reason the Assign class button enabled and the real assignment persisted \u2014 the card then read 'Currently: Premium (PREMIUM)'."
   },
   "C15": {
     "layout_interaction": "partial",
@@ -512,12 +512,12 @@
     "notes": "Driven live on the disposable stack at 949fb42 (super-admin, real browser, 0 console errors): real DRAFT customer (created via API, profile+address populated) opened through scoped search: Saved profile card (Profile Saved / Address Saved as data only / Phone ownership Not verified / Identity metadata Not recorded), Wallet & operating decision aside (Wallet Not created / not returned, Balance Unavailable, Eligibility No financial approval, amber 'No automatic activation' note), Activity 'No recorded financial activity'. Unavailable reads report as unavailable (jest). Commit d9cb437."
   },
   "C23": {
-    "layout_interaction": "partial",
+    "layout_interaction": "conforms",
     "api_wiring": "wired-write",
-    "browser_acceptance": "not-driven",
-    "evidence_type": "jest",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Class create form now carries the 'Catalogue is not assignment' note and the 'Review and result' aside (Before/after, Approval, Result). It stays the existing inline create form rather than the frame's separate titled route; services/pricing/limit fields are not yet writable from this view. Jest customer-classes-screen.test.tsx 6/6. Commit e260a90."
+    "notes": "Driven live at 0d65546: Customer classes screen rendered with Commercial dependencies, Tier default service classes, Class catalogue, 'Prepare customer-class configuration' and 'Review and result' sections; the class-of-service catalogue is presented separately from per-customer assignment (the frame's catalogue-is-not-assignment distinction). Still a catalogue screen with its own review/result panels rather than the frame's single inline card layout \u2014 this is why the note names the route rather than claiming pixel parity."
   },
   "C26": {
     "layout_interaction": "conforms",
