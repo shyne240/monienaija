@@ -393,17 +393,24 @@ const TransactionWorkspace: React.FC<
 
   return (
     <div className="mn-operational mn-transactions" style={styles.container}>
+      {/*
+        Approved frame F01. Two modes share this screen and only the investigative one is the frame's
+        subject, so the crumb and framing are conditional: customer history arrived from a customer
+        record and already knows its subject, while F01 is about starting an investigation when you
+        have a person, an Agent, or one exact reference — and nothing else.
+      */}
       <PageHeader
-        eyebrow="Transactions and finance"
-        title={
+        breadcrumb={
           isCustomerHistoryView
-            ? 'Customer transaction history'
-            : 'Transaction trace & fee simulation'
+            ? ['Customers', 'Customer transaction history']
+            : ['Finance', 'Transaction investigation']
         }
+        eyebrow={isCustomerHistoryView ? 'Transactions and finance' : undefined}
+        title={isCustomerHistoryView ? 'Customer transaction history' : 'Transaction investigation'}
         description={
           isCustomerHistoryView
             ? 'Read-only, customer-scoped transaction history from the existing unified history service.'
-            : 'Read-only transaction tracing and fee simulation; no settlement or financial commands run from this screen.'
+            : 'Start from a customer/Agent record or an exact known transaction reference.'
         }
         actions={
           isCustomerHistoryView && onBackToCustomer ? (
@@ -414,12 +421,19 @@ const TransactionWorkspace: React.FC<
         }
       />
 
+      {/*
+        Frame F01's "No global listing promised" callout. The existing copy was accurate but written
+        for whoever maintains the controller — a route name and a required identifier type. An
+        investigator reading it needs to know what they can and cannot do, so the operative sentence
+        leads and the contract detail supports it.
+      */}
       {canViewGlobalTransactions && (
         <div style={styles.gapWarning}>
-          <span style={styles.gapTitle}>Global transaction listing unavailable</span>
+          <span style={styles.gapTitle}>No global listing promised</span>
           <p style={styles.gapText}>
-            The transfer controller does not expose a general GET `/transfers` search list route.
-            Querying transfers requires the absolute Transaction UUID reference.
+            The historical transfer API exposes exact lookup, not a general transaction directory.
+            Start from a customer or Agent record, or supply the absolute transaction reference —
+            there is no browse-all list behind this screen, and none is being simulated.
           </p>
         </div>
       )}

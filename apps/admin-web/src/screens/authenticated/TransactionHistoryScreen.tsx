@@ -241,7 +241,16 @@ function History({
   };
   return (
     <div className="th-workspace">
+      {/*
+        Breadcrumb only. This is NOT frame F01: F01 is the two-column "find the originating record /
+        exact transaction lookup" surface, which is the trace screen reached with a transaction or
+        customer context. Treating this list as F01 and copying its "no global listing promised"
+        warning would have been false — `/internal/admin/transaction-history` is a real paginated
+        read endpoint, so a filtered list genuinely exists and understating it would be its own kind
+        of dishonesty. The name stays "Transaction history" because that is what it is.
+      */}
       <PageHeader
+        breadcrumb={['Finance', 'Transaction history']}
         eyebrow="MONEY MOVEMENT · READ ONLY"
         title="Transaction History"
         description="One history for business transactions. Investigate recorded activity without moving money."
