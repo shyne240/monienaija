@@ -90,3 +90,9 @@ Commits this turn: e1a789e (C04 standalone review route) · ae995f9 (G03 six-tab
 - G06: API review chain verified (self-approval 403, SUPER_ADMIN review and approve 200). G06 review-detail UI not built.
 - G07: activation verified at API level (ACTIVE Agent linked to origin application). Activation UI not built; unapproved refusal not tested.
 - Open: support-ticket Jest run; /tmp/g03-live.cjs UI scoped check; CHECKPOINT, RECONCILIATION, APPROVED-PACKAGE-INVENTORY refresh; CURRENT-INDEX rewrite to 87b8902 and Drive upload of the new index and evidence (not yet done this turn).
+
+## Checkpoint: 1ebf073 (G06 review detail and G07 activation, browser-accepted)
+- Code: AgentNetworkScreen.tsx (review detail with decision, Approval-is-not-activation callout, activation review, result, Open Agent record; linked status taken from queue projection); agent-network-redesign.css (.agent-review-*).
+- Browser acceptance: G06-G07-WALKTHROUGH.md (7 steps) and r8-g06-*.png. API refusals and repeat activation: G06-API-REFUSALS.sh.txt.
+- Affected tests: 66/66 (8 suites) on final code.
+- Open: G05 approved-vs-implemented comparison; G06 and G07 frame-vs-implementation visual comparisons; CHECKPOINT, RECONCILIATION, APPROVED-PACKAGE-INVENTORY, CURRENT-INDEX rewrite to 1ebf073 and Drive upload of the walkthrough and index; support-ticket Jest; /tmp/g03-live.cjs scoped check; remaining Agent workflows; Pricing and Administration including notification management (customers, agents, staff) — not started.
