@@ -542,5 +542,13 @@
     "evidence_type": "jest",
     "remaining_dependency": "none",
     "notes": "Profile editor now carries the 'Unsaved local draft' note and the Current saved name (Before / Proposed) comparison. Kept inside the Personal information tab editor rather than the frame's standalone route. Jest 31/31. Commit 305561a."
+  },
+  "F10": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "jest",
+    "remaining_dependency": "approval-list contract for FINANCE_CONTROLLER (dependency #5)",
+    "notes": "Ledger & reversals governed-reversal block now carries the 'Independent approval stage' note (maker refused; approval recorded before the authorized executor consumes it) and the 'Two distinct service steps' list (Decision: independent approval of matching payload; Execution: approved reversal consumed atomically). The two-step maker/checker flow is the existing governed reversal; the frame's separate standalone title/route and 'Prototype compression only' aside are not adopted because the real two-step flow exists. Jest ledger-operations.test.tsx 6/6. Commit 5338e02."
   }
 }
