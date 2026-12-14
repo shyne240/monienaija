@@ -267,3 +267,11 @@ Earlier public: CSV-e00357c `13pgsgbr4cT9xT8jfGCRIhrV2WiuIKwT6`, CHECKPOINT-a4f5
 
 **Flush rule:** upload in batches of ≤4 per reply until the queue is empty, then record the final
 IDs here and re-upload this CHECKPOINT once more so the IDs are inside it.
+
+## Revision b7af0f8 (current tested code) — supersedes af1ab86 as the current revision
+- Code: b7af0f8 (G07 activation layout to frame). Earlier: 1ebf073 (G06 review detail + G07 browser acceptance), 88ff459 / 87b8902 / 5faf485 / 1063f13 (G05 and API chain).
+- Tests: 66/66 across 8 Agent suites on b7af0f8.
+- Browser acceptance: G06-G07-WALKTHROUGH.md (run 74618); API refusals and repeat activation: G06-API-REFUSALS.sh.txt.
+- Frame comparisons: G05-G06-G07-FRAME-COMPARISON.md. Lifecycle: LIFECYCLE-APPROVAL-ACTIVATION.md.
+- Publication: PUBLICATION-b7af0f8.md and CURRENT-INDEX.md (Drive: ARENA24-CURRENT-INDEX-b7af0f8, ARENA24-PUBLICATION-b7af0f8).
+- Still open: Pricing and Administration; notification management; support-ticket Jest run; /tmp/g03-live.cjs scoped check; C04 Reason persistence (contract proposal only); staff WebAuthn, groups/bulk, provider activation (unavailable, not enabled).

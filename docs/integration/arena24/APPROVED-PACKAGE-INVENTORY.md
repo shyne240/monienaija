@@ -169,3 +169,10 @@ Per handoff §Execution order and the corrected directive:
    administration.
 
 Work proceeds module by module with implement → verify → commit → crosswalk → publish.
+
+## Current revision b7af0f8 — Agent onboarding G05/G06/G07
+- G05: live refusals, draft save/reopen, single submit; frame comparison in G05-G06-G07-FRAME-COMPARISON.md. Institution selector not on form (no contract field).
+- G06: review detail (application card, rejection reason, approval-not-activation callout, evidence aside). Browser-accepted. Approve sends no reason.
+- G07: activation (approved-application card, activation callout, After activation aside, "Activate approved Agent"). Browser-accepted. Sits inside the review detail.
+- Lifecycle: approval creates a PENDING Agent linked to the application; activation updates that same Agent to ACTIVE; retries create no duplicate.
+- Index: CURRENT-INDEX.md (Drive ARENA24-CURRENT-INDEX-b7af0f8). Publication: PUBLICATION-b7af0f8.md.
