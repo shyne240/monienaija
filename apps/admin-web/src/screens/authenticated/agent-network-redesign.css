@@ -238,3 +238,39 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* G07 activation layout: approved-application card + "After activation" aside (frame G07). */
+.agent-activation-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 16px;
+  margin-top: 16px;
+  border-top: 1px solid #e5e7eb;
+  padding-top: 12px;
+  align-items: start;
+}
+.agent-activation-main {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  min-width: 0;
+}
+.agent-activation-main > dl,
+.agent-activation-main > .agent-review-callout {
+  width: 100%;
+}
+.agent-activation-main h5,
+.agent-activation-aside h5 {
+  margin: 0;
+  font-size: 14px;
+}
+.agent-activation-aside {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  .agent-activation-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

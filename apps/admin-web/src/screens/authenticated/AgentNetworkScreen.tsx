@@ -3926,99 +3926,147 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       )}
 
                       <section
-                        className="agent-review-activation"
+                        className="agent-activation-body"
                         aria-label="Activation review"
                         data-testid="application-activation-review"
                       >
-                        <h5>Activation review</h5>
-                        {!activatable && !linkedToAgent && (
-                          <p style={smallMuted} data-testid="activation-not-available">
-                            Activation is not available until the application is APPROVED. It is
-                            currently {app.status}.
-                          </p>
-                        )}
-                        {activatable && (
-                          <>
-                            <dl className="agent-review-facts">
-                              <div>
-                                <dt>{app.agentId ? 'Linked Agent (PENDING)' : 'Agent to create'}</dt>
-                                <dd>
-                                  {app.agentId ? <code>{app.agentId}</code> : app.applicantReference}
-                                </dd>
-                              </div>
-                              <div>
-                                <dt>Agent class</dt>
-                                <dd>{detailClass ? detailClass.name : app.agentClassId}</dd>
-                              </div>
-                              <div>
-                                <dt>Status change</dt>
-                                <dd>PENDING → ACTIVE</dd>
-                              </div>
-                            </dl>
-                            <AgentOnboardingPreActivationPanel
-                              agentClassId={app.agentClassId}
-                              agentClass={
-                                detailClass
-                                  ? {
-                                      id: detailClass.id,
-                                      code: detailClass.code,
-                                      name: detailClass.name,
-                                      isActive: detailClass.isActive,
-                                      applicableServices: detailClass.applicableServices,
-                                    }
-                                  : null
-                              }
-                            />
-                            {canActivate ? (
-                              <button
-                                type="button"
-                                style={successBtn}
-                                disabled={panelBusy}
-                                onClick={() =>
-                                  void handleApplicationAction(
-                                    { ...app, linkedAgentStatus: linkedStatus },
-                                    'activate',
-                                  )
-                                }
-                              >
-                                Activate as Agent
-                              </button>
-                            ) : (
-                              <p style={smallMuted}>
-                                Your role does not hold permission to activate Agents.
-                              </p>
-                            )}
-                          </>
-                        )}
-                        {linkedToAgent && (
-                          <p style={smallMuted}>
-                            Linked Agent: <code>{app.agentId}</code>
-                            {linkedStatus ? ` · ${linkedStatus}` : ''}
-                          </p>
-                        )}
-                        {activatedHere && (
-                          <div
-                            className="agent-review-callout agent-review-callout--ok"
-                            role="status"
-                            data-testid="activation-result"
-                          >
-                            <strong>Activated</strong>
-                            <p>
-                              Agent <code>{activatedHere.reference}</code> was created from this
-                              application and is ACTIVE.
+                        <div className="agent-activation-main">
+                          <h5>Approved application · activate</h5>
+                          {!activatable && !linkedToAgent && (
+                            <p style={smallMuted} data-testid="activation-not-available">
+                              Activation is not available until the application is APPROVED. It is
+                              currently {app.status}.
                             </p>
-                          </div>
-                        )}
-                        {!!app.agentId && (
-                          <button
-                            type="button"
-                            style={smallBtn}
-                            disabled={agentBusy}
-                            onClick={() => app.agentId && findAgentDetail(app.agentId)}
-                          >
-                            Open Agent record
-                          </button>
-                        )}
+                          )}
+                          {activatable && (
+                            <>
+                              <dl className="agent-review-facts">
+                                <div>
+                                  <dt>Application</dt>
+                                  <dd>{app.reference}</dd>
+                                </div>
+                                <div>
+                                  <dt>Business</dt>
+                                  <dd>{app.businessName || '—'}</dd>
+                                </div>
+                                <div>
+                                  <dt>Approved class</dt>
+                                  <dd>{detailClass ? detailClass.name : app.agentClassId}</dd>
+                                </div>
+                                <div>
+                                  <dt>Linked Agent</dt>
+                                  <dd>
+                                    {app.agentId ? (
+                                      <>
+                                        <code>{app.agentId}</code> · PENDING
+                                      </>
+                                    ) : (
+                                      'Created on activation'
+                                    )}
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt>State</dt>
+                                  <dd>
+                                    <span style={badge('APPROVED')}>Approved</span>
+                                  </dd>
+                                </div>
+                              </dl>
+                              <div className="agent-review-callout" role="note">
+                                <strong>Activation creates the operational result</strong>
+                                <p>
+                                  Use the real activation response. An expired or changed application
+                                  cannot be silently substituted.
+                                </p>
+                              </div>
+                              <AgentOnboardingPreActivationPanel
+                                agentClassId={app.agentClassId}
+                                agentClass={
+                                  detailClass
+                                    ? {
+                                        id: detailClass.id,
+                                        code: detailClass.code,
+                                        name: detailClass.name,
+                                        isActive: detailClass.isActive,
+                                        applicableServices: detailClass.applicableServices,
+                                      }
+                                    : null
+                                }
+                              />
+                              {canActivate ? (
+                                <button
+                                  type="button"
+                                  style={successBtn}
+                                  disabled={panelBusy}
+                                  onClick={() =>
+                                    void handleApplicationAction(
+                                      { ...app, linkedAgentStatus: linkedStatus },
+                                      'activate',
+                                    )
+                                  }
+                                >
+                                  Activate approved Agent
+                                </button>
+                              ) : (
+                                <p style={smallMuted}>
+                                  Your role does not hold permission to activate Agents.
+                                </p>
+                              )}
+                            </>
+                          )}
+                          {linkedToAgent && (
+                            <p style={smallMuted}>
+                              Linked Agent: <code>{app.agentId}</code>
+                              {linkedStatus ? ` · ${linkedStatus}` : ''}
+                            </p>
+                          )}
+                        </div>
+                        <aside className="agent-activation-aside" aria-label="After activation">
+                          <h5>After activation</h5>
+                          <dl className="agent-review-facts agent-review-facts--stack">
+                            <div>
+                              <dt>Agent reference</dt>
+                              <dd data-testid="activation-agent-reference">
+                                {activatedHere
+                                  ? activatedHere.reference
+                                  : app.agentId
+                                    ? 'Linked (see Agent record)'
+                                    : 'Returned by the server'}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt>Wallet / receiving number</dt>
+                              <dd>Only if supplied by the service</dd>
+                            </div>
+                            <div>
+                              <dt>Credentials</dt>
+                              <dd>Separate governed issuance</dd>
+                            </div>
+                          </dl>
+                          {activatedHere && (
+                            <div
+                              className="agent-review-callout agent-review-callout--ok"
+                              role="status"
+                              data-testid="activation-result"
+                            >
+                              <strong>Activated</strong>
+                              <p>
+                                Agent <code>{activatedHere.reference}</code> was created from this
+                                application and is ACTIVE.
+                              </p>
+                            </div>
+                          )}
+                          {!!app.agentId && (
+                            <button
+                              type="button"
+                              style={smallBtn}
+                              disabled={agentBusy}
+                              onClick={() => app.agentId && findAgentDetail(app.agentId)}
+                            >
+                              Open Agent record
+                            </button>
+                          )}
+                        </aside>
                       </section>
                     </div>
 
