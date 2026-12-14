@@ -1338,3 +1338,20 @@ test('C28 saved confirmation names the changed section and refuses to imply elig
   expect(card.textContent).toMatch(/No KYC, lifecycle, tier or financial\s*eligibility is inferred/);
   expect(card.textContent).toMatch(/Partial and uncertain writes/);
 });
+
+
+test('C29 profile editor carries the unsaved-draft note and current vs proposed name', async () => {
+  setReadMocks();
+  const view = render(
+    <CustomerPersonalInformationPanel
+      customerId="synthetic-customer-id"
+      onProfileUpdated={jest.fn()}
+    />,
+  );
+  await view.findByText('Synthetic Customer');
+  fireEvent.click(view.getByRole('button', { name: 'Edit profile' }));
+  const note = view.getByRole('note', { name: 'Unsaved local draft' });
+  expect(note.textContent).toMatch(/Changing a field does not save automatically/);
+  const name = view.getByLabelText('Current saved name');
+  expect(name.textContent).toMatch(/Before/);
+});

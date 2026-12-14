@@ -1591,6 +1591,27 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
               <strong>Profile update only.</strong> This does not change KYC, account lifecycle,
               class or institution eligibility.
             </p>
+            <p className="cm-policy-note" role="note" aria-label="Unsaved local draft">
+              <strong>Unsaved local draft.</strong> Changing a field does not save automatically.
+              Leaving prompts before discarding current edits.
+            </p>
+            <dl className="cm-detail-grid" aria-label="Current saved name">
+              <div>
+                <dt>Before</dt>
+                <dd>{profile?.displayName || profile?.legalName || 'Not recorded'}</dd>
+              </div>
+              <div>
+                <dt>Proposed</dt>
+                <dd>
+                  {[profileForm.firstName, profileForm.middleName, profileForm.lastName]
+                    .map((part) => part.trim())
+                    .filter(Boolean)
+                    .join(' ') ||
+                    profileForm.displayName ||
+                    'Not recorded'}
+                </dd>
+              </div>
+            </dl>
             <div className="cm-actions-row">
               <button
                 className="cm-button cm-button-primary"
