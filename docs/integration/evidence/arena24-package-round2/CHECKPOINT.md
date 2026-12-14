@@ -5,8 +5,30 @@ Durable handoff for the next continuation. Workspace is the source of truth; thi
 ## Revision
 
 - Branch `arena/2e7ff539-monienaija`, status `active`.
-- HEAD **`11a69f4`**. Local commits only. Nothing pushed, merged, deployed or activated.
+- HEAD **`1669398adff4aaf51058f434662b4427f44facac`** (short `1669398`). Local commits only.
+  Nothing pushed, merged, deployed, activated or granted.
 - Base commit of the branch: `aa6e706907fa42614e6367f40f8ed5daaa89dcfd`.
+
+## Round-4 commits (Customer 360 continuation)
+
+| Commit | Content |
+|---|---|
+| `f27bd40` | C17 lifecycle confirm dialog renders the exact effect (Current/Requested status + "Confirm the consequence…not a refund, reversal or deletion") |
+| `84a9551` | C09 "Access & support" seventh Customer 360 tab |
+| `45ae29e` | Overlay + CSV for C09 and C17 |
+| `9fb0e2f` | C06 "Balance meaning" aside on the Wallets tab |
+| `0299192` | Overlay + CSV: C06 → conforms |
+| `930e3a4` | C02 at-a-glance strip; tab renamed "Address evidence" (documentary vs physical verification kept distinct) |
+| `1669398` | Overlay + CSV: C17 driven real-backend (disposable stack); C02 → conforms |
+
+Round-4 evidence: `WALKTHROUGH-ROUND4.md`; sanitized captures `assets/r4-*.png`.
+
+### Disposable environment used for C17 write verification
+
+Persistent local stack (PG :5432, API :3000, web :5184) was **not** mutated. C17 was driven on an
+isolated stack: embedded PG `./data/pgdata-c17` :5433, API :3100, vite :5185 proxying to :3100.
+C17 verified: Suspend → exact-effect dialog → Confirm → SUSPENDED shown → directory row Suspended →
+reopened SUSPENDED → Suspend no longer offered; cancel/refusal paths hold; invalid transition 409.
 
 ## Verified state of the admin-web app
 
