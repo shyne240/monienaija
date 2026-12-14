@@ -4,12 +4,20 @@ import { fireEvent, render, waitFor, act } from '@testing-library/react-native';
 import { BankTransferScreen } from '../src/screens/authenticated/BankTransferScreen';
 import { BankDirectoryApi } from '../src/services/bank-directory';
 import { BankWithdrawalApi } from '../src/services/bank-withdrawal';
-import { ApiClient, NetworkError } from '../src/services/api-client';
+import { BankTransferPricingApi } from '../src/services/bank-transfer-pricing';
+import { ApiClient, ApiError, NetworkError } from '../src/services/api-client';
+import {
+  clearPendingBankWithdrawalIntent,
+  isStaleIntent,
+  loadPendingBankWithdrawalIntent,
+  matchesPendingIntent,
+} from '../src/services/pending-bank-withdrawal';
 
 /**
  * ARENA 20 — To Banks entry: automatic verification contract (F01/F05/F06/F07/F09),
- * Recent/Saved filtering as the account number is typed, and the fixture-labeled
- * amount/review/PIN presentation (execution intentionally not wired).
+ * Recent/Saved filtering as the account number is typed, and — since bank execution was
+ * authorized — the server-quoted amount/review/PIN → withdrawal-commitment execution →
+ * result/track journey with durable idempotency recovery.
  */
 
 jest.setTimeout(30000);
@@ -24,7 +32,7 @@ jest.mock('../src/services/api-client', () => {
   }
   class NetworkError extends Error {}
   return {
-    ApiClient: { get: jest.fn(), post: jest.fn() },
+    ApiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn() },
     ApiError,
     NetworkError,
   };
@@ -33,7 +41,17 @@ jest.mock('../src/services/bank-directory', () => ({
   BankDirectoryApi: { list: jest.fn(), enquire: jest.fn() },
 }));
 jest.mock('../src/services/bank-withdrawal', () => ({
-  BankWithdrawalApi: { listBankBeneficiaries: jest.fn() },
+  BankWithdrawalApi: { listBankBeneficiaries: jest.fn(), initiate: jest.fn() },
+}));
+jest.mock('../src/services/bank-transfer-pricing', () => ({
+  BankTransferPricingApi: { preview: jest.fn() },
+}));
+jest.mock('../src/services/pending-bank-withdrawal', () => ({
+  loadPendingBankWithdrawalIntent: jest.fn().mockResolvedValue(null),
+  savePendingBankWithdrawalIntent: jest.fn().mockResolvedValue(undefined),
+  clearPendingBankWithdrawalIntent: jest.fn().mockResolvedValue(undefined),
+  isStaleIntent: jest.fn().mockReturnValue(false),
+  matchesPendingIntent: jest.fn().mockReturnValue(true),
 }));
 
 const banks = [
@@ -78,12 +96,51 @@ const resolvedEnquiry = {
   resolverReference: 'fixture',
 };
 
+const wallet = { id: 'wallet-1', currency: 'NGN', status: 'ACTIVE', balanceMinor: '1000000' };
+
+const liveQuote = {
+  principalMinor: '10000',
+  currency: 'NGN',
+  feeMinor: '500',
+  vatMinor: '375',
+  totalDebitMinor: '10875',
+  pricingSource: 'APPROVED_RULE' as const,
+  feeRuleId: 'rule-1',
+  productCode: 'WALLET_TO_BANK',
+  beneficiaryId: 'new-1',
+  bankCode: 'GTB',
+};
+
+const reservedResult = {
+  commitmentId: 'commit-1',
+  withdrawalId: 'wd-1',
+  externalOperationId: 'ext-1',
+  state: 'RESERVED' as const,
+  replayed: false,
+  operationReference: 'OP-123',
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
+  (loadPendingBankWithdrawalIntent as jest.Mock).mockResolvedValue(null);
+  (clearPendingBankWithdrawalIntent as jest.Mock).mockResolvedValue(undefined);
+  (isStaleIntent as jest.Mock).mockReturnValue(false);
+  (matchesPendingIntent as jest.Mock).mockReturnValue(true);
   (BankDirectoryApi.list as jest.Mock).mockResolvedValue(banks);
   (BankWithdrawalApi.listBankBeneficiaries as jest.Mock).mockResolvedValue([]);
-  (ApiClient.get as jest.Mock).mockResolvedValue({ items: [] });
   (BankDirectoryApi.enquire as jest.Mock).mockResolvedValue(resolvedEnquiry);
+  (BankTransferPricingApi.preview as jest.Mock).mockResolvedValue(liveQuote);
+  (BankWithdrawalApi.initiate as jest.Mock).mockResolvedValue(reservedResult);
+  (ApiClient.post as jest.Mock).mockImplementation((url: string) => {
+    if (url.includes('bank-accounts')) return Promise.resolve({ id: 'new-1' });
+    return Promise.resolve(undefined);
+  });
+  (ApiClient.get as jest.Mock).mockImplementation((url: string) => {
+    if (url.includes('/wallets')) return Promise.resolve([wallet]);
+    if (url.includes('withdrawal-commitments/by-idempotency'))
+      return Promise.resolve({ state: 'SETTLED' });
+    return Promise.resolve({ items: [] });
+  });
 });
 
 async function openBankPicker(screen: ReturnType<typeof render>) {
@@ -243,7 +300,117 @@ test('Recent rows filter as the account number is typed and preselect their bank
   expect(screen.getByTestId('bank-account-number').props.value).toBe('012');
 });
 
-test('amount → review renders the labeled fixture presentation with execution disabled', async () => {
+async function reachReview(screen: ReturnType<typeof renderBankTransfer>, amountValue = '100') {
+  await waitFor(() => expect(screen.getByTestId('bank-account-number')).toBeTruthy());
+  await selectGtb(screen);
+  fireEvent.changeText(screen.getByTestId('bank-account-number'), '0123456789');
+  await waitFor(() => expect(screen.getByTestId('lookup-verified')).toBeTruthy());
+  fireEvent.changeText(screen.getByTestId('bank-amount'), amountValue);
+  fireEvent.press(screen.getByTestId('review-transfer'));
+  await waitFor(() => expect(screen.getByTestId('transfer-review')).toBeTruthy());
+}
+
+test('review creates the recipient binding and renders the server-quoted total', async () => {
+  const screen = renderBankTransfer();
+  await reachReview(screen);
+  // The binding goes through the RESOLVED-gated self-service endpoint with the Save option on.
+  expect(ApiClient.post).toHaveBeenCalledWith(
+    '/customers/me/banking/beneficiaries/bank-accounts',
+    { bankCode: 'GTB', accountNumber: '0123456789', saveRecipient: true },
+  );
+  expect(BankTransferPricingApi.preview).toHaveBeenCalledWith({
+    beneficiaryId: 'new-1',
+    amountMinor: '10000',
+    walletId: 'wallet-1',
+  });
+  expect(screen.getByTestId('quote-source')).toBeTruthy();
+  expect(screen.getByText('₦100.00')).toBeTruthy();
+  expect(screen.getByTestId('quote-fee').props.children).toBe('₦5.00');
+  expect(screen.getByTestId('quote-vat').props.children).toBe('₦3.75');
+  expect(screen.getByTestId('quote-total').props.children).toBe('₦108.75');
+  expect(screen.getByTestId('save-recipient-toggle')).toBeTruthy();
+  expect(screen.getByTestId('bank-confirm').props.accessibilityState?.disabled).toBe(false);
+  // Nothing has been submitted yet — execution happens only on Confirm.
+  expect(BankWithdrawalApi.initiate).not.toHaveBeenCalled();
+});
+
+test('a saved recipient for the typed destination is reused — never recreated or re-saved', async () => {
+  (BankWithdrawalApi.listBankBeneficiaries as jest.Mock).mockResolvedValue([savedBeneficiary]);
+  const screen = renderBankTransfer();
+  await reachReview(screen);
+  expect(ApiClient.post).not.toHaveBeenCalled();
+  expect(BankTransferPricingApi.preview).toHaveBeenCalledWith(
+    expect.objectContaining({ beneficiaryId: 'bene-1' }),
+  );
+  expect(screen.getByTestId('save-note')).toBeTruthy();
+  expect(screen.queryByTestId('save-recipient-toggle')).toBeNull();
+});
+
+test('Confirm submits the withdrawal commitment and hands off to track/status recovery', async () => {
+  const route = { name: 'BankTransfer', key: 'bt2', params: undefined } as any;
+  const navigation = { navigate: jest.fn(), addListener: jest.fn(), dispatch: jest.fn() } as any;
+  const screen = render(<BankTransferScreen route={route} navigation={navigation} />);
+  await reachReview(screen);
+  fireEvent.changeText(screen.getByTestId('bank-pin'), '1234');
+  fireEvent.press(screen.getByTestId('bank-confirm'));
+  await waitFor(() => expect(screen.getByTestId('bank-transfer-result')).toBeTruthy());
+  expect(BankWithdrawalApi.initiate).toHaveBeenCalledTimes(1);
+  const [input, key] = (BankWithdrawalApi.initiate as jest.Mock).mock.calls[0]!;
+  expect(input).toEqual({
+    walletAccountId: 'wallet-1',
+    beneficiaryId: 'new-1',
+    amountMinor: '10000',
+    pin: '1234',
+  });
+  expect(typeof key).toBe('string');
+  expect(key).toMatch(/^bank-transfer-/);
+  expect(screen.getByTestId('bank-transfer-result-title').props.children).toBe(
+    'Transfer authorised',
+  );
+  fireEvent.press(screen.getByTestId('track-transfer'));
+  expect(navigation.navigate).toHaveBeenCalledWith('TransferStatus', {
+    operationReference: 'OP-123',
+  });
+});
+
+test('a 503 refusal is honest — nothing reserved, recovery identity kept', async () => {
+  (BankWithdrawalApi.initiate as jest.Mock).mockRejectedValue(
+    new ApiError('Bank transfers are not available right now', 503),
+  );
+  const screen = renderBankTransfer();
+  await reachReview(screen);
+  fireEvent.changeText(screen.getByTestId('bank-pin'), '1234');
+  fireEvent.press(screen.getByTestId('bank-confirm'));
+  await waitFor(() =>
+    expect(screen.getByTestId('bank-error').props.children).toContain(
+      'Nothing was sent and nothing was reserved',
+    ),
+  );
+  expect(screen.queryByTestId('bank-transfer-result')).toBeNull();
+  expect(clearPendingBankWithdrawalIntent).not.toHaveBeenCalled();
+});
+
+test('an unconfirmed outcome keeps the recovery identity and forbids resubmission', async () => {
+  (BankWithdrawalApi.initiate as jest.Mock).mockRejectedValue(new Error('socket hang up'));
+  const screen = renderBankTransfer();
+  await reachReview(screen);
+  fireEvent.changeText(screen.getByTestId('bank-pin'), '1234');
+  fireEvent.press(screen.getByTestId('bank-confirm'));
+  await waitFor(() =>
+    expect(screen.getByTestId('bank-error').props.children).toContain(
+      'Do not submit it again',
+    ),
+  );
+  expect(clearPendingBankWithdrawalIntent).not.toHaveBeenCalled();
+  expect(screen.queryByTestId('bank-transfer-result')).toBeNull();
+});
+
+test('a provider-level 404 at binding creation blocks the review — no quote, no execution', async () => {
+  (ApiClient.post as jest.Mock).mockImplementation((url: string) =>
+    url.includes('bank-accounts')
+      ? Promise.reject(new ApiError('Account not found at the destination bank', 404))
+      : Promise.resolve(undefined),
+  );
   const screen = renderBankTransfer();
   await waitFor(() => expect(screen.getByTestId('bank-account-number')).toBeTruthy());
   await selectGtb(screen);
@@ -251,13 +418,107 @@ test('amount → review renders the labeled fixture presentation with execution 
   await waitFor(() => expect(screen.getByTestId('lookup-verified')).toBeTruthy());
   fireEvent.changeText(screen.getByTestId('bank-amount'), '100');
   fireEvent.press(screen.getByTestId('review-transfer'));
-  await waitFor(() => expect(screen.getByTestId('fixture-review')).toBeTruthy());
-  expect(screen.getByTestId('fixture-quote-label')).toBeTruthy();
-  expect(screen.getByText('Fee (fixture):')).toBeTruthy();
-  expect(screen.getByText('₦50.00')).toBeTruthy();
-  expect(screen.getByText('₦153.75')).toBeTruthy(); // 100.00 + 50.00 + 3.75
-  expect(screen.getByTestId('bank-pin')).toBeTruthy();
-  expect(screen.getByTestId('bank-confirm').props.accessibilityState?.disabled).toBe(true);
-  // No real execution call is ever made from this presentation.
-  expect(ApiClient.post).not.toHaveBeenCalled();
+  await waitFor(() =>
+    expect(screen.getByTestId('bank-error').props.children).toContain(
+      'Account not found at the destination bank',
+    ),
+  );
+  expect(screen.queryByTestId('transfer-review')).toBeNull();
+  expect(BankTransferPricingApi.preview).not.toHaveBeenCalled();
+  expect(BankWithdrawalApi.initiate).not.toHaveBeenCalled();
+});
+
+test('a failed quote keeps the customer on the amount stage with an honest error', async () => {
+  (BankTransferPricingApi.preview as jest.Mock).mockRejectedValue(new ApiError('boom', 500));
+  const screen = renderBankTransfer();
+  await waitFor(() => expect(screen.getByTestId('bank-account-number')).toBeTruthy());
+  await selectGtb(screen);
+  fireEvent.changeText(screen.getByTestId('bank-account-number'), '0123456789');
+  await waitFor(() => expect(screen.getByTestId('lookup-verified')).toBeTruthy());
+  fireEvent.changeText(screen.getByTestId('bank-amount'), '100');
+  fireEvent.press(screen.getByTestId('review-transfer'));
+  await waitFor(() =>
+    expect(screen.getByTestId('bank-error').props.children).toContain(
+      'A transfer quote could not be prepared',
+    ),
+  );
+  expect(screen.getByTestId('bank-amount-stage')).toBeTruthy();
+  expect(screen.queryByTestId('transfer-review')).toBeNull();
+});
+
+test('the Save option only touches the new binding preference (v2 Part B)', async () => {
+  const screen = renderBankTransfer();
+  await reachReview(screen);
+  fireEvent.press(screen.getByTestId('save-recipient-toggle'));
+  await waitFor(() =>
+    expect(ApiClient.patch).toHaveBeenCalledWith('/customers/me/banking/beneficiaries/new-1', {
+      saved: false,
+    }),
+  );
+  expect(screen.getByText('Save recipient: off')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('save-recipient-toggle'));
+  await waitFor(() =>
+    expect(ApiClient.patch).toHaveBeenLastCalledWith(
+      '/customers/me/banking/beneficiaries/new-1',
+      { saved: true },
+    ),
+  );
+});
+
+test('a stale unresolved intent is surfaced and cannot be dismissed while RESERVED', async () => {
+  (loadPendingBankWithdrawalIntent as jest.Mock).mockResolvedValue({
+    customerId: 'customer-recovery',
+    walletAccountId: 'wallet-1',
+    beneficiaryId: 'bene-1',
+    amountMinor: '5000',
+    currency: 'NGN',
+    idempotencyKey: 'bank-transfer-earlier-key',
+    createdAt: '2026-12-01T00:00:00.000Z',
+  });
+  (isStaleIntent as jest.Mock).mockReturnValue(true);
+  (ApiClient.get as jest.Mock).mockImplementation((url: string) => {
+    if (url.includes('/wallets')) return Promise.resolve([wallet]);
+    if (url.includes('withdrawal-commitments/by-idempotency'))
+      return Promise.resolve({ state: 'RESERVED' });
+    return Promise.resolve({ items: [] });
+  });
+  const screen = renderBankTransfer();
+  await waitFor(() => expect(screen.getByTestId('stale-recovery-banner')).toBeTruthy());
+  fireEvent.press(screen.getByTestId('stale-clear'));
+  await waitFor(() =>
+    expect(screen.getByTestId('bank-error').props.children).toContain(
+      'still pending confirmation on the server',
+    ),
+  );
+  expect(clearPendingBankWithdrawalIntent).not.toHaveBeenCalled();
+});
+
+test('a different logical transfer never overwrites an unresolved earlier attempt', async () => {
+  (loadPendingBankWithdrawalIntent as jest.Mock).mockResolvedValue({
+    customerId: 'customer-recovery',
+    walletAccountId: 'wallet-1',
+    beneficiaryId: 'bene-1',
+    amountMinor: '5000',
+    currency: 'NGN',
+    idempotencyKey: 'bank-transfer-earlier-key',
+    createdAt: '2026-12-01T00:00:00.000Z',
+  });
+  (isStaleIntent as jest.Mock).mockReturnValue(true);
+  (matchesPendingIntent as jest.Mock).mockReturnValue(false);
+  (ApiClient.get as jest.Mock).mockImplementation((url: string) => {
+    if (url.includes('/wallets')) return Promise.resolve([wallet]);
+    if (url.includes('withdrawal-commitments/by-idempotency'))
+      return Promise.resolve({ state: 'RESERVED' });
+    return Promise.resolve({ items: [] });
+  });
+  const screen = renderBankTransfer();
+  await reachReview(screen);
+  fireEvent.changeText(screen.getByTestId('bank-pin'), '1234');
+  fireEvent.press(screen.getByTestId('bank-confirm'));
+  await waitFor(() =>
+    expect(screen.getByTestId('bank-error').props.children).toContain(
+      'previous transfer is still pending confirmation',
+    ),
+  );
+  expect(BankWithdrawalApi.initiate).not.toHaveBeenCalled();
 });
