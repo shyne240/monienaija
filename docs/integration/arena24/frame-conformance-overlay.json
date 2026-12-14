@@ -557,6 +557,6 @@
     "browser_acceptance": "not-driven",
     "evidence_type": "jest",
     "remaining_dependency": "external provider/bank source is not configured; platform-funds comparison APIs exist but no verified external bank position can be shown",
-    "notes": "Cutoff comparison workspace now carries the 'Configuration required' / 'Missing is not zero' note (an absent bank position is never rendered as a zero balance or zero difference). The 11A comparison workflow (list + create + detail + settlement-report tab) predates this turn; the frame's single-read-only-panel depiction is not adopted because a working comparison flow exists. Jest a11-platform-funds-selection.test.tsx 5/5. Commit (F14 code) + overlay commit."
+    "notes": "Cutoff comparison workspace now carries the 'Configuration required' / 'Missing is not zero' note (an absent bank position is never rendered as a zero balance or zero difference). The 11A comparison workflow (list + create + detail + settlement-report tab) predates this turn; the frame's single-read-only-panel depiction is not adopted because a working comparison flow exists. Jest a11-platform-funds-selection.test.tsx 5/5. Commit 87dcb71."
   }
 }
