@@ -1,0 +1,250 @@
+{
+  "C01": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Crumb/title/lede + tabs/filters/table/empty state. Driven live this round as CUSTOMER_SERVICE against 5 seeded synthetic customers (real GET /internal/customers); 0 console errors. Framing from 081d552."
+  },
+  "C02": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "servicing write contracts per panel are separate frames (see C24-C29)",
+    "notes": "Real record (Zainab Ibrahim, cust-ops-kyc-003) read live this round. Frame shows 7 tabs (Overview, Personal information, Address evidence, Wallets, Activity, Institutions, Access & support); implementation currently exposes 3 tabs and renders wallets/activity/notifications as Overview panels. Fixed the class-of-service reassignment form layout (197b1df)."
+  },
+  "C03": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Rendered live as the 'Personal information & contact' tab: Personal information / Phones and email / Residential and mailing addresses / Supported identity metadata."
+  },
+  "C05": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "customer.proof_of_address.view (composition scope) not held by CUSTOMER_SERVICE - honest 'Access restricted' state rendered instead of data",
+    "notes": "Rendered live this round: Proof of Address panel shows Access restricted + physical address verification shows Not configured; neither fabricates metadata."
+  },
+  "G01": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Crumb/title/lede; fixes a missing <h1> (title was an <h2>) - e973018."
+  },
+  "G08": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "#2 Agent-class funding capability read; #3 wallet attribution read; #6 prepare-time pricing contract",
+    "notes": "Slice D: real POST agents/:id/fund-request persisted; pre-check capability is an honest unavailable state."
+  },
+  "G09": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "#6 prepare-time fee/commission pricing contract",
+    "notes": "Slice D: exact naira + minor units, three attestations, submit gated; fees shown as 'not estimated'."
+  },
+  "G10": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "#5 global maker request list",
+    "notes": "Submitted card exists; 'requests you prepared (last 7 days)' cannot be shown - no global maker list contract."
+  },
+  "G11": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "#4 agent.view for FINANCE_CONTROLLER or a name-bearing queue projection",
+    "notes": "Checker detail is reachable from the inbox (C2). Business name withheld with reason; two-step approve-then-execute."
+  },
+  "G12": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Approved-awaiting-execution state shown in the queue with expiry window from server approvalExpiresAt."
+  },
+  "G13": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Executed state + journalId shown; replay returns REPLAYED with the same journal."
+  },
+  "G21": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "#4 agent.view for FINANCE_CONTROLLER",
+    "notes": "Funding approvals inbox reached as FINANCE_CONTROLLER via Decide. Improved layout adds Agent business name/direction/amount/maker before opening; blocked on #4. Dead funding-detail drawer removed as redundant (a302968)."
+  },
+  "P01": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Products tab: real catalogue, filters, pagination, detail drawer. Missing the frame's search+2-filter bar, business-name rows with state pills, dependency chips, workflow card, enabled-not-configured callout (c7de4c5)."
+  },
+  "P02": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Fee rules tab exists with the same presentation gap as P01 (c7de4c5)."
+  },
+  "P03": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "'View details' drawer exists."
+  },
+  "P04": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Four-stage workflow strip inside the authoring drawer (fbdcba7)."
+  },
+  "P05": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "CURRENT/PROPOSED diff wired into the authoring drawer's review step, MODIFY only (86d8f4b, 2dc8c9d). Not in checker inbox - that payload carries proposed values only."
+  },
+  "P08": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Commission tab; same presentation gap as P01."
+  },
+  "P09": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Reward tab plus RewardProposalPanel."
+  },
+  "P10": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Limits tab + LimitAssignmentScreen."
+  },
+  "P11": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Exists; shares the P01 presentation gap."
+  },
+  "F01": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Trace screen takes F01's framing and the 'no global listing promised' callout (3726bf1)."
+  },
+  "F02": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Same commit 3726bf1 as F01."
+  },
+  "F07": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Existing ledger screen is richer than the frame; framing + 'no general journal list assumed' constraint adopted (fb4f502). Nothing removed to match the drawing."
+  },
+  "F15": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Banking operations destination; function-gated on reconciliation.view. Verified reachable as FINANCE_AUDITOR/TREASURY after fixture correction (5875fa7)."
+  },
+  "F16": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Monnify credentials; gated on banking.provider.view. Fixed a crash where a partial adapter payload took the screen down (5875fa7)."
+  },
+  "I01": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Crumb/title/lede + Directory integration note (4608fae). Scope measured: SUPER_ADMIN 3, OPERATIONS 0."
+  },
+  "K01": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Crumb/title + the frame's load-bearing rule 'assessment state is not account lifecycle' (a2ba31c)."
+  },
+  "S01": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "#8 staff directory for assignee selection (narrowed - governed endpoint exists)",
+    "notes": "Crumb/title/lede + queue-control disclosure naming which control is server-side (f5ac28e). GET /internal/support/assignable-staff exists; fails honestly when unavailable."
+  },
+  "S02": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "jest",
+    "remaining_dependency": "real ticket ticket creation is a real backend write - forbidden in this sandbox, verified at wire level instead",
+    "notes": "Internal-note / customer-reply disclosure added before the submit row. Wire-level test asserts both disclosure copy and body.isInternal=true on POST (m2-support-lifecycle.test.tsx, 17/17)."
+  },
+  "N01": {
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Crumb/title + configuration-stage boundary; fixed a flex-header defect that pushed the <h1> far right (36b7033)."
+  }
+}
