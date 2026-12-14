@@ -229,3 +229,11 @@ https://docs.google.com/document/d/1eZU5PJp0dfapmDylHTAI_QsrP1gsfbFxV8-UO9PCueQ/
 ## Customer staff-message send (c59f9ff; reconciliation 0e65090)
 
 Browser run on the simulated console provider: navigation, link refusal, preview, confirm, history, reopen, and no-preference refusal. Accepted scope: custom SMS on the simulated console provider, one directly seeded preference fixture. Not push, not handset delivery, not full notification-management acceptance. Evidence and N13 channel reconciliation in `CUSTOMER-SEND-BROWSER-RUN.md`. N13 is an implemented deviation (in-panel composer, fixed SMS channel), pending owner review, not approved. Arena 22 agent and staff messaging is unmerged draft source (PR #115, ungranted); not enabled here. Drive copy: https://docs.google.com/document/d/1nbFiB7I5mad74XruifkgsMB2PeUK-auBH9NDAyFNpD8/edit?usp=drivesdk
+
+## Notification administration round (HEAD 6a1c7a0)
+
+- N03 SMS template: maker in browser; checker and executor by API; replay refused. Evidence: `SMS-TEMPLATE-PROPOSAL-CHAIN.md`. Separation gap: executor equals approver (second controller password not provided).
+- Fix 91eb1b4: Email tab no longer requests templates for the SMS-only `customer.staff_message` (was a 400).
+- Delivery inspector 69e5ac2: simulated label for console-prefixed references; inferred, stated as such.
+- Crosswalk 6a1c7a0: N02, N07, N09, N10, N25 browser read-only; layout not compared.
+- Full SHAs and tests: `CHECKPOINT.md`, "Checkpoint: notification administration round".

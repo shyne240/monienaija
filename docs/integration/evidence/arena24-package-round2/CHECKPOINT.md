@@ -289,3 +289,24 @@ IDs here and re-upload this CHECKPOINT once more so the IDs are inside it.
 - Not started: Pricing P10–P14 (limits), P15 (reopened applied fee version, partly covered by P06 readback), P16 (limit profile configuration), P17–P19 editors, P20–P21 details; Administration N02–N11, N13–N25.
 - Notification backend already present: customer preview/confirm (`src/admin/admin-customer-notification.controller.ts`), registry events/templates/changes (`notification-registry.controller.ts`), provider status and test-send (`admin-notification-provider.controller.ts`), deliveries (`admin-notification.controller.ts`). No agent or staff messaging endpoint exists; those rows remain closed.
 - Next: P10–P14 limits from frames, then notification N13/N14 (customer preview/result via Customer 360 is the only supported send), N02/N03/N04 review against existing tabs.
+
+## Checkpoint: notification administration round (HEAD 6a1c7a0)
+
+Commits in this round (local only; no push, merge, grant or provider activation):
+
+| Commit | Change |
+| --- | --- |
+| 5c585e1 | index capture rows (prior round) |
+| 0e65090 | notification slice reconciliation (prior round) |
+| da71dfd | N03 SMS template maker/checker/executor chain evidence |
+| 6962a73 | N03 evidence: corrected submit button label |
+| 5b1df8a | crosswalk: N03 partial; N05/N06/N15/N16 API-only chain rows |
+| 91eb1b4 | fix: template channel request only for events with that channel (EMAIL 400 on SMS-only customer.staff_message) |
+| 69e5ac2 | delivery inspector: simulated label for console-prefixed references (inferred) |
+| 6a1c7a0 | crosswalk: N02, N07, N09, N10, N25 browser read-only rows |
+
+Tests run in this round: `tsc --noEmit` exit 0 (admin-web, after 91eb1b4 and 69e5ac2); Jest notification suites 74/74 (after 91eb1b4); 44/44 on the deliveries and channel suites (after 69e5ac2); crosswalk `--check` passes.
+
+Not repeated: the Arena 21 authorization matrix and duplicate-confirm evidence (code unchanged; see CUSTOMER-SEND-BROWSER-RUN.md).
+
+Open dependencies: executor and approver were the same FINANCE_CONTROLLER session (second controller password not in workspace); N04/N21–N24 Email template chain not driven; N08/N20 provider proposal chain not driven; N11 controlled test-send not exercised; Agent/staff messaging depends on Arena 22 PR #115 (draft, ungranted).
