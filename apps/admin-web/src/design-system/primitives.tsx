@@ -193,6 +193,12 @@ export const ScrollRegion: React.FC<ScrollRegionProps> = ({ label, hint, classNa
 );
 
 export interface PageHeaderProps {
+  /**
+   * Ancestry shown above the title, e.g. ['Customers', 'Customer directory'].
+   * The approved frames put a crumb on every destination; supplying it here keeps the semantics
+   * and the focus target in one place instead of each screen hand-rolling its own <nav>.
+   */
+  breadcrumb?: string[];
   eyebrow?: string;
   title: string;
   description?: string;
@@ -203,6 +209,7 @@ export interface PageHeaderProps {
 }
 
 export const PageHeader: React.FC<PageHeaderProps> = ({
+  breadcrumb,
   eyebrow,
   title,
   description,
@@ -212,6 +219,25 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
 }) => (
   <header className={['mn-page-header', className].filter(Boolean).join(' ')}>
     <div className="mn-page-header__text">
+      {breadcrumb && breadcrumb.length > 0 ? (
+        <nav className="mn-page-header__crumbs" aria-label="Breadcrumb">
+          {breadcrumb.map((crumb, index) => (
+            <React.Fragment key={crumb}>
+              {index > 0 ? (
+                <span className="mn-page-header__crumb-sep" aria-hidden="true">
+                  /
+                </span>
+              ) : null}
+              <span
+                className="mn-page-header__crumb"
+                aria-current={index === breadcrumb.length - 1 ? 'page' : undefined}
+              >
+                {crumb}
+              </span>
+            </React.Fragment>
+          ))}
+        </nav>
+      ) : null}
       {eyebrow ? <p className="mn-page-header__eyebrow">{eyebrow}</p> : null}
       <h1 className="mn-page-header__title" id={headingId} tabIndex={-1}>
         {title}

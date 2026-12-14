@@ -416,11 +416,16 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
 
   return (
     <main className="customer-management">
+      {/*
+        Approved frame C01 — crumb and lede. The frame's instruction is about sequence, not layout:
+        "Find the customer, then continue with their full servicing context." An operator should
+        arrive looking for a person, not browsing a table for its own sake.
+      */}
       <PageHeader
         className="mn-dir-header"
-        eyebrow="CUSTOMER SERVICING"
+        breadcrumb={['Customers', 'Customer directory']}
         title="Customer directory"
-        description="Search authorized customer records and open a read-first Customer 360° workspace."
+        description="Find the customer, then continue with their full servicing context."
         actions={
           canCreateCustomer ? (
             <Button

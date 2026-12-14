@@ -420,6 +420,29 @@
   min-width: 0;
 }
 
+.mn-page-header__crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 0 4px;
+  font-size: var(--mn-font-size-2xs);
+  color: var(--mn-text-secondary);
+}
+
+.mn-page-header__crumb {
+  letter-spacing: 0.02em;
+}
+
+.mn-page-header__crumb[aria-current='page'] {
+  color: var(--mn-text-secondary);
+}
+
+.mn-page-header__crumb-sep {
+  color: var(--mn-border-strong, var(--mn-text-secondary));
+  opacity: 0.6;
+}
+
 .mn-page-header__eyebrow {
   margin: 0 0 6px;
   font-size: var(--mn-font-size-2xs);
