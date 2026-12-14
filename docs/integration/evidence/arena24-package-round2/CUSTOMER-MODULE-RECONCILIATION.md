@@ -117,3 +117,24 @@ whose *only* evidence is jest (C10–C14, C16, C22, C23–C27, C29) are **not** 
 The 96 `not-assessed` are frames with no overlay entry (a true "not looked at"). They are **not**
 claims of conformance or non-conformance, and the assessed subset must never be presented as the
 whole 168.
+
+## 8. Round update — after `f9aa66a` (2026-12-14)
+
+The Customer module moved from **8 conforms / 25 partial** to **19 conforms / 12 partial** on layout,
+and from **18/31 driven** to **29/31 driven** on browser acceptance. Six Customer write paths that
+were previously jest-only or unbuilt are now driven against the real disposable backend:
+
+| Frame | Change this round | Live evidence |
+|---|---|---|
+| C22 | New saved-draft overview cards (Saved profile / Wallet & operating decision / Activity) | real DRAFT customer via scoped search; cards read real endpoints; 0 console errors (`d9cb437`) |
+| C14 | Saved-draft summary reads the verified `registration-review` contract | wizard summary named the review source line; review outcome overrides local state (`7aeba4c`) |
+| C10–C13 | Registration wizard driven end to end + Draft-context beside the step form | customer created DRAFT, contacts/address/identity persisted and masked; audit rows confirmed (`0d65546`) |
+| C24–C27, C29 | Contact/address/identity/OTP/profile editors driven live | contacts, address, NIN metadata, OTP request+verify (phone shows Verified) all persisted; audit `OTP_REQUESTED`/`OTP_VERIFIED` (`949fb42`) |
+| C16 | Class assignment driven live | review showed current/requested/effect; assignment persisted → "Currently: Premium (PREMIUM)" (`59ad48b`) |
+| C23 | Customer classes screen styled + two-column config/review | created class LIVE_C23 via real API; appeared in catalogue (`f9aa66a`) |
+
+**Not changed / still honest:** the remaining 12 `partial` rows are **composition differences**
+(tab/route vs a standalone titled frame), each with its reason in the overlay. No frame was
+relabeled `conforms` without the framed elements being present. The 96 non-Customer `not-assessed`
+rows are untouched. **The Customer module is still not declared "complete"** — it is *assessed*,
+with 19 frames matching the approved composition and 12 differing in named, recorded ways.
