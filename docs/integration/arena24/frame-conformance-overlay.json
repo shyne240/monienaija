@@ -8,12 +8,12 @@
     "notes": "Crumb/title/lede + tabs/filters/table/empty state. Driven live this round as CUSTOMER_SERVICE against 5 seeded synthetic customers (real GET /internal/customers); 0 console errors. Framing from 081d552."
   },
   "C02": {
-    "layout_interaction": "partial",
+    "layout_interaction": "conforms",
     "api_wiring": "wired-read",
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "servicing write contracts per panel are separate frames (C24-C29)",
-    "notes": "Overview workspace plus six further tabs from the approved frames: Personal information & contact, Proof of Address & physical verification, Wallets (C06), Activity (C07), Institutions (C08), Access & support (C09). Driven live as CUSTOMER_SERVICE; 0 console errors."
+    "notes": "Overview at-a-glance strip (Account / KYC assessment / Next action) + Profile overview / Readiness / Recent activity; tab wording now matches the frame ('Personal information & contacts' kept, 'Address evidence' renamed while documentary and physical verification remain distinct sections inside the panel). Driven live as OPERATIONS on the disposable stack + CUSTOMER_SERVICE on the persistent local stack; 0 console errors. Commit 930e3a4."
   },
   "C03": {
     "layout_interaction": "partial",
@@ -371,9 +371,9 @@
     "layout_interaction": "conforms",
     "api_wiring": "wired-write",
     "browser_acceptance": "driven",
-    "evidence_type": "jest",
+    "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Lifecycle confirmation dialog now renders the frame's EXACT EFFECT block (Current status / Requested status + 'Confirm the consequence.' note naming per-target effect; suspension is not a refund, reversal or deletion). Verified by jest (customer-360-workspace.test.tsx C17 test) because PATCH /customers/:id is a real mutation and forbidden against the persistent backend. Commit f27bd40."
+    "notes": "Full write journey driven in a DISPOSABLE stack (independent embedded PG on 5433, API on 3100, vite on 5185; persistent DB untouched) as OPERATIONS: Suspend -> dialog renders exact effect (Current/Requested status + 'Confirm the consequence...not a refund, reversal or deletion') -> Confirm change -> status SUSPENDED shown -> returned to directory, row shows Suspended -> reopened Customer 360 shows persisted Suspended -> Suspend action no longer offered; invalid transition refused 409. 0 console errors. Commits f27bd40, 930e3a4."
   },
   "C09": {
     "layout_interaction": "conforms",
