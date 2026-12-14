@@ -1722,6 +1722,31 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                 />
                 Internal note
               </label>
+              {/*
+                Approved frame S02. The frame's hard rule is that an internal note is "never sent
+                as a reply", and the pack requires the two modes to be visually distinct rather
+                than distinguished only by a small checkbox. The request already carries
+                `isInternal` and the message list already styles the two differently; what was
+                missing is that the operator composing the text is told, at the point of writing,
+                which mode they are in and what it means for who can read it.
+              */}
+              {isInternalNote ? (
+                <p className="mn-cfg__note" role="note" style={{ flexBasis: '100%' }}>
+                  <strong>Internal note</strong>
+                  <span>
+                    Visible to operators only — never sent to the customer, and not a reply. Untick
+                    to write a customer-visible message instead.
+                  </span>
+                </p>
+              ) : (
+                <p className="mn-cfg__note" role="note" style={{ flexBasis: '100%' }}>
+                  <strong>Customer-visible reply</strong>
+                  <span>
+                    The customer will be able to read this. Use an internal note for anything about
+                    the investigation they should not see.
+                  </span>
+                </p>
+              )}
               <button
                 type="submit"
                 style={btn}

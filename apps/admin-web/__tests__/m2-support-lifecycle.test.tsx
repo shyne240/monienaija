@@ -492,3 +492,42 @@ test('status tabs use the existing support API status filter', async () => {
   );
   expect(screen.getByRole('button', { name: 'Open', pressed: true })).toBeTruthy();
 });
+
+/*
+ * Approved frame S02 — the internal note is "never sent as a reply", and the pack requires the two
+ * modes to be visually distinct rather than distinguished only by a checkbox. These two assertions
+ * pin both halves: that the operator is told which mode they are in while composing, and that the
+ * request actually carries isInternal, so a note styled as private can never be posted as a reply.
+ */
+test('S02: the composer states which mode it is in, and the request carries isInternal', async () => {
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) =>
+    path.includes('?')
+      ? Promise.resolve({ items: [ticket('A')], pagination: { total: 1 } })
+      : path.endsWith('/messages')
+        ? Promise.resolve([])
+        : Promise.resolve(ticket('A')),
+  );
+  (ApiClient.post as jest.Mock).mockResolvedValue({ ...message('A'), isInternal: true });
+  render(<SupportTicketsScreen />);
+  await screen.findByText('T-A');
+  fireEvent.click(views()[0]);
+  await screen.findByLabelText('Message');
+
+  // Default is a customer-visible reply, and the composer says so.
+  expect(screen.getByText('Customer-visible reply')).toBeTruthy();
+  expect(screen.getByText(/The customer will be able to read this/)).toBeTruthy();
+
+  // Switching to an internal note changes the statement to the "never sent" rule.
+  fireEvent.click(screen.getByLabelText('Internal operator note'));
+  // "Internal note" is also the checkbox's own label, so assert on the disclosure's text, which
+  // only the note carries. Finding the words "never sent to the customer" is the substantive check:
+  // that is the frame's rule, stated where the operator is writing.
+  expect(screen.getByText(/never sent to the customer, and not a reply/)).toBeTruthy();
+  expect(screen.queryByText(/The customer will be able to read this/)).toBeNull();
+
+  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Investigating outcome' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  await waitFor(() => expect(ApiClient.post).toHaveBeenCalled());
+  const [, body] = (ApiClient.post as jest.Mock).mock.calls[0];
+  expect(body.isInternal).toBe(true);
+});
