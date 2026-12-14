@@ -409,6 +409,7 @@ const ReconciliationWorkspace: React.FC<{
   return (
     <div className="mn-operational mn-reconciliation" style={styles.container}>
       <PageHeader
+        breadcrumb={['Finance', 'Independent Reconciliation & Breaks Desk']}
         eyebrow="Finance and ledger"
         title="Independent Reconciliation & Breaks Desk"
         description="Review reported ledger balance conservation, trial balances and reconciliation breaks."

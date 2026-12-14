@@ -425,6 +425,7 @@ const SystemHealthWorkspace: React.FC<{
   return (
     <div className="mn-operational mn-system-health health-redesign" style={wrap}>
       <PageHeader
+        breadcrumb={['Administration', 'System Health']}
         eyebrow="System administration"
         title="System Health"
         description="Read-only operational data. Each panel is requested only when its matching function is granted."

@@ -223,6 +223,7 @@ export const BankingOperationsScreen: React.FC<{
   return (
     <div className="mn-page">
       <PageHeader
+        breadcrumb={['Finance', 'Banking operations']}
         eyebrow="Banking"
         title="Banking operations"
         description="Provider readiness, reconciliation runs and exception triage for one institution."

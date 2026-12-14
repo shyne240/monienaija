@@ -244,6 +244,7 @@ const AuditTrailWorkspace: React.FC<{
   return (
     <div className="mn-audit">
       <PageHeader
+        breadcrumb={['Administration', 'Audit & Security Events']}
         eyebrow="System administration"
         title="Audit & Security Events"
         description="Search read-only audit records by entity, type or correlation identifier."

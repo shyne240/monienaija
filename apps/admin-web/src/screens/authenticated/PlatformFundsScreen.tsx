@@ -1485,6 +1485,7 @@ export const PlatformFundsScreen: React.FC<{
   return (
     <div className="mn-reconciliation__workspace mn-platform-funds">
       <PageHeader
+        breadcrumb={['Finance', 'Platform Funds vs. Bank']}
         eyebrow="Finance · Reconciliation"
         title="Platform Funds vs. Bank"
         description="Map the ledger-backed holding into the bank or settlement account you select, compare it with the balance Finance verified independently, or reconcile imported provider settlement reports and account statements through maker/checker review. Nothing here moves money or posts a ledger adjustment."

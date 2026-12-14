@@ -362,6 +362,7 @@ const DashboardSettingsWorkspace: React.FC<{
     <div className="mn-operational mn-dashboard-settings" style={styles.container}>
       <div style={styles.header}>
         <PageHeader
+        breadcrumb={['Overview', 'Dashboard Settings']}
           eyebrow="WORKFORCE CONFIGURATION"
           title="Dashboard Settings"
           description="Review templates and role assignments."

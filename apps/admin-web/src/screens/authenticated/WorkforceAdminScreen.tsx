@@ -342,6 +342,7 @@ const WorkforceWorkspace: React.FC<{
   return (
     <div className="mn-operational mn-workforce workforce-redesign" style={wrap}>
       <PageHeader
+        breadcrumb={['Administration', 'Workforce access']}
         eyebrow="Workforce and governance"
         title="Workforce Overview & Support Provisioning"
         description="Review the workforce summary and manage SUPPORT identities according to your function grants."

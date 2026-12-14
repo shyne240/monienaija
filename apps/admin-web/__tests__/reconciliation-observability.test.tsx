@@ -79,12 +79,12 @@ describe('Admin Web Portal W5 Reconciliation & Breaks Desk Tests', () => {
 
     (ApiClient.get as jest.Mock).mockResolvedValue(mockReport);
 
-    const { getByText, findByText, getAllByText } = render(<App />);
+    const { getByText, getByRole, findByText, getAllByText } = render(<App />);
 
     // Click navigation tab
     fireEvent.click(getByText('Reconciliation'));
 
-    expect(getByText('Independent Reconciliation & Breaks Desk')).toBeTruthy();
+    expect(getByRole('heading', { name: 'Independent Reconciliation & Breaks Desk' })).toBeTruthy();
 
     // Trigger run
     fireEvent.click(getByText('Execute In-House Reconciliation Match'));
@@ -128,7 +128,7 @@ describe('Admin Web Portal W5 Reconciliation & Breaks Desk Tests', () => {
 
     (ApiClient.get as jest.Mock).mockResolvedValue(mockTrialBalance);
 
-    const { getByText, findByText, getAllByText } = render(<App />);
+    const { getByText, getByRole, findByText, getAllByText } = render(<App />);
 
     // Click navigation tab
     fireEvent.click(getByText('Reconciliation'));

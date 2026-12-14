@@ -347,6 +347,7 @@ const KycProviderManagementWorkspace: React.FC<
   return (
     <main className="kyc-governance-screen">
       <PageHeader
+        breadcrumb={['Risk & compliance', 'KYC provider management']}
         eyebrow="Risk & compliance · provider governance"
         title="KYC provider management"
         description="Review fail-closed provider readiness and propose non-secret routing changes. Provider approval does not grant access, establish contract terms, or make an unavailable provider dispatch-ready."

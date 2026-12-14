@@ -759,6 +759,7 @@ const AgentClassesWorkspace: React.FC<{
   return (
     <div className="mn-operational mn-agent-classes" style={styles.wrap}>
       <PageHeader
+        breadcrumb={['Agents', 'Agent classes & service eligibility']}
         eyebrow="Agent network"
         title="Agent classes & service eligibility"
         description="Review class configuration and manage it only with the dedicated authorization function."

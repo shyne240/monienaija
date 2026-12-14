@@ -188,6 +188,7 @@ const NotificationOperationsWorkspace: React.FC<{
   return (
     <section className="a4-ops" aria-label="Notification operations">
       <PageHeader
+        breadcrumb={['Administration', 'Notification operations']}
         title="Notification operations"
         description="Read-only delivery status, failure diagnostics and retry history over the existing notification infrastructure."
       />

@@ -930,7 +930,7 @@ const ComplianceWorkspace: React.FC<
       */}
       <PageHeader
         breadcrumb={
-          mode === 'cases' ? ['Risk & identity', 'Compliance cases'] : ['Risk & identity', 'KYC reviews']
+          mode === 'cases' ? ['Risk & compliance', 'Compliance cases'] : ['Risk & compliance', 'KYC reviews']
         }
         title={mode === 'cases' ? 'Compliance case lookup' : 'KYC assessment review'}
         description={

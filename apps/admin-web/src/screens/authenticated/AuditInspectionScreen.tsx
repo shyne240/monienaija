@@ -226,6 +226,7 @@ const AuditInspectionWorkspace: React.FC = () => {
   return (
     <section className="a4-ops" aria-label="Operational audit inspection">
       <PageHeader
+        breadcrumb={['Administration', 'Audit inspection']}
         title="Audit inspection"
         description="Authorized inspection of actor, action, resource, timestamp, outcome, institution scope and approval history."
       />

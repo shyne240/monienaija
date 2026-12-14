@@ -293,6 +293,7 @@ const FraudWorkspace: React.FC<
   return (
     <div className="mn-operational mn-compliance compliance-workspace" style={wrap}>
       <PageHeader
+        breadcrumb={['Risk & compliance', 'Fraud case lookup']}
         eyebrow="Compliance and risk"
         title="Fraud case lookup"
         description={`Triage the FRAUD investigation queue, open new FRAUD cases, or inspect customer FRAUD records. ${initialCustomerId ? 'Customer ID pre-filled from Customer 360°.' : 'Search by customer UUID or browse the queue.'}`}

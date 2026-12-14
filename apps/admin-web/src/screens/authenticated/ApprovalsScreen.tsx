@@ -369,6 +369,7 @@ const ApprovalsWorkspace: React.FC<{
   return (
     <div className="mn-operational mn-approvals approvals-redesign" style={styles.container}>
       <PageHeader
+        breadcrumb={['Decide', 'Approvals inbox']}
         eyebrow="Workforce and governance"
         title="Privileged Approvals (Maker-Checker)"
         description="Review funding requests and record authorized checker decisions."

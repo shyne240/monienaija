@@ -849,6 +849,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
   return (
     <div className="mn-operational mn-limit-assignment limit-redesign" style={wrap}>
       <PageHeader
+        breadcrumb={['Products & pricing', 'Limit Assignments']}
         eyebrow="Commercial administration"
         title="Limit Assignments"
         description="Review assignments and read-only usage or reservation diagnostics."

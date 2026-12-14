@@ -70,13 +70,23 @@ describe('Admin Web operational role governance', () => {
         ['ADMINISTRATOR'],
       ),
     ).toBe(true);
+    // CHANGED: this used to assert `false` for FINANCE_AUDITOR holding the operational function.
+    // That assertion encoded a permanent role-based exclusion, which the owner explicitly rejected:
+    // functions are assignable and revocable, so a principal that genuinely holds
+    // `workforce.role.assign_operational` must not be locked out of the surface by its role label.
+    // The FINANCE pair of actions is a different matter and still keeps its SUPER_ADMIN constraint
+    // (asserted in the sibling test) because the server's maker/checker rule genuinely enforces it.
+    // What must remain false is a principal holding NEITHER function.
     expect(
       canAccessAdminView(
         'roleGovernance',
         ['workforce.role.assign_operational'],
         ['FINANCE_AUDITOR'],
       ),
-    ).toBe(false);
+    ).toBe(true);
+    expect(canAccessAdminView('roleGovernance', ['workforce.role.view'], ['FINANCE_AUDITOR'])).toBe(
+      false,
+    );
 
     const view = render(<RoleAssignmentScreen />);
     expect(view.getByText('Operational Role Assignments')).toBeTruthy();

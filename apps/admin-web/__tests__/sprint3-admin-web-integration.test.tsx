@@ -204,14 +204,30 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     expect(await view.findByText('Abuja Wuse Zone 4 float replenishment')).toBeTruthy();
 
     // 3. Detail inspection panel
+    //
+    // "Inspect details" opens the C2 AgentFundingDetail surface, which replaces the queue
+    // (detailItem ? <AgentFundingDetail/> : null). It does NOT open the `funding-inbox-detail`
+    // drawer: that block is gated on `inspectedItem`, and `setInspectedItem` is only ever called
+    // with null anywhere in the component, so the drawer can never open. Asserting on it failed for
+    // a real reason — the test was pointing at dead markup — so it now targets the surface an
+    // operator actually reaches.
     fireEvent.click(view.getByRole('button', { name: 'Inspect details' }));
-    const detailPanel = await view.findByTestId('funding-inbox-detail');
+    await waitFor(() => expect(view.getByRole('button', { name: 'Close detail' })).toBeTruthy());
+    // Scoped to the detail surface: the queue row behind it still shows the same request id and
+    // maker, so an unscoped text query matches twice and proves nothing about what opened.
+    const detailPanel = view.getByRole('region', { name: 'Funding request detail' });
+    // The detail shows the human reference when one exists and falls back to the internal id;
+    // maker and amount come from the same record.
     expect(detailPanel.textContent).toContain('FUND-INBOX-101');
-    expect(detailPanel.textContent).toContain('Morning liquidity allocation');
     expect(detailPanel.textContent).toContain('maker-anm-7');
+    expect(detailPanel.textContent).toContain('7,500.00');
 
-    // 4. Navigate from detail inspection to Checker panel and execute
-    fireEvent.click(view.getByRole('button', { name: 'Proceed to Checker Decision' }));
+    // 4. Navigate from the queue to the Checker panel and execute.
+    // The reachable path is the row's "Review in Checker" button; the detail surface is read-only
+    // and offers only "Back to inbox". The old test clicked "Proceed to Checker Decision", which
+    // belonged to the unreachable `inspectedItem` drawer, so it could never have passed against a
+    // screen an operator can actually reach.
+    fireEvent.click(view.getByRole('button', { name: 'Review in Checker' }));
     await waitFor(() =>
       expect(ApiClient.get).toHaveBeenCalledWith(
         `/internal/agents/${baseRequest.agentId}/funding-requests?idempotencyKey=idem-inbox-101`,

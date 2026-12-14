@@ -374,6 +374,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
   return (
     <main className="kyc-governance-screen">
       <PageHeader
+        breadcrumb={['Risk & compliance', 'KYC tier policies']}
         eyebrow="Risk & compliance · tier governance"
         title="KYC tier policies"
         description="Review versioned policy requirements and submit changes for independent MFA approval. The editor contains no monetary limits and does not assign tiers to customers."

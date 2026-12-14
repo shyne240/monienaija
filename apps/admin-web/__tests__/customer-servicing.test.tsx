@@ -70,8 +70,10 @@ function setPrincipal(scopes: string[]) {
 describe('Batch 1 customer directory', () => {
   test('opens the directory from the authenticated application shell and preserves masked summaries', async () => {
     const view = render(<App />);
-    fireEvent.click(view.getByRole('button', { name: 'Customers & agents' }));
-    fireEvent.click(view.getByRole('button', { name: 'Customers' }));
+    // "Customers" names both the sidebar SECTION and its single destination, so click the section
+    // to expand it and then the nav item specifically. Using the bare name matched two buttons.
+    fireEvent.click(view.getByTestId('section-servicing'));
+    fireEvent.click(view.getByTestId('nav-customers'));
     await view.findByRole('heading', { name: 'Customer directory' });
     const row = await view.findByRole('row', { name: /Synthetic Directory Alpha/ });
     expect(within(row).getByText('mn-••••5678')).toBeTruthy();

@@ -225,7 +225,7 @@ describe('Admin Web Portal F1 Shell Tests', () => {
     expect(getAllByText('FINANCE_CONTROLLER').length).toBeGreaterThan(0);
 
     // Controller links must be present via catalogue functions
-    expect(getByText('Approvals')).toBeTruthy();
+    expect(getByText('Approvals inbox')).toBeTruthy();
     expect(queryByText('Role governance')).toBeNull();
 
     // Customers must NOT be present for finance controller
@@ -289,7 +289,7 @@ describe('Admin Web Portal F1 Shell Tests', () => {
     const { getByText, getByPlaceholderText } = render(<App />);
 
     // Click approvals navigation
-    fireEvent.click(getByText('Approvals'));
+    fireEvent.click(getByText('Approvals inbox'));
 
     // Fill verification form
     fireEvent.change(getByPlaceholderText('e.g. 5e6f7g8h-1234-...'), {

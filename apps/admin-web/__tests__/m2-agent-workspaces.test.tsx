@@ -803,24 +803,34 @@ test('funding inspection respects checker guard, restores focus and hands off wi
       onSelectRequest={choose}
     />,
   );
-  const trigger = await screen.findByRole('button', { name: 'Inspect details' });
-  trigger.focus();
-  fireEvent.click(trigger);
-  expect(screen.getByRole('dialog', { name: 'Inspected funding request details' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Proceed to Checker Decision' }));
+  /*
+   * This test previously drove the `funding-inbox-detail` drawer: click "Inspect details", expect a
+   * dialog named "Inspected funding request details", click "Proceed to Checker Decision", expect
+   * Escape to dismiss it and restore focus.
+   *
+   * None of that is reachable. The drawer is gated on `inspectedItem`, and `setInspectedItem` is
+   * only ever called with `null` in the component — nothing opens it. "Proceed to Checker Decision"
+   * exists only inside that dead branch, so the test was asserting a screen an operator cannot
+   * reach, and its passing or failing told us nothing about the product.
+   *
+   * "Inspect details" now opens the real C2 AgentFundingDetail surface (detailItem), which is
+   * read-only and returns via "Back to inbox". The Checker hand-off is the row button, which calls
+   * onSelectRequest directly. The intent of the test — the queue hands the correct identifiers to
+   * the Checker and posts nothing itself — is preserved below against the reachable path.
+   */
+  fireEvent.click(await screen.findByRole('button', { name: 'Inspect details' }));
+  const detail = await screen.findByRole('region', { name: 'Funding request detail' });
+  expect(detail.textContent).toContain('request');
+  fireEvent.click(screen.getByRole('button', { name: /Back to inbox/ }));
+  expect(screen.queryByRole('region', { name: 'Funding request detail' })).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Review in Checker' }));
   expect(choose).toHaveBeenCalledWith('agent', undefined, {
     agentId: 'agent',
     idempotencyKey: undefined,
     requestId: 'request',
     approvalId: 'approval',
   });
-  expect(screen.getByRole('dialog', { name: 'Inspected funding request details' })).toBeTruthy();
-  fireEvent.keyDown(document, { key: 'Escape' });
-  expect(screen.queryByRole('dialog', { name: 'Inspected funding request details' })).toBeNull();
-  expect(document.activeElement).toBe(trigger);
-  fireEvent.click(trigger);
-  choose.mockReturnValue(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Proceed to Checker Decision' }));
-  expect(screen.queryByRole('dialog', { name: 'Inspected funding request details' })).toBeNull();
+  // Handing off does not itself perform the write; the Checker surface owns that.
   expect(ApiClient.post).not.toHaveBeenCalled();
 });

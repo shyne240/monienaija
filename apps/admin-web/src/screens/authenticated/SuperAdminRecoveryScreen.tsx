@@ -281,6 +281,7 @@ const RecoveryWorkspace: React.FC<{
   return (
     <main className="mn-operational mn-recovery">
       <PageHeader
+        breadcrumb={['Administration', 'Super-Admin recovery']}
         eyebrow="Workforce governance"
         title="Super-Admin recovery"
         description="Consume an externally signed recovery statement to revoke a compromised SUPER_ADMIN assignment and its sessions."

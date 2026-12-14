@@ -213,6 +213,7 @@ const WorkforceDirectoryWorkspace: React.FC<{
   return (
     <section className="a4-ops" aria-label="Workforce directory">
       <PageHeader
+        breadcrumb={['Administration', 'Workforce directory']}
         title="Workforce directory"
         description="Read-only visibility of workforce users, roles, effective permissions, institution restrictions and account status."
       />
