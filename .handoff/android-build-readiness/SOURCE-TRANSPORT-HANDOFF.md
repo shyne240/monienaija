@@ -66,8 +66,9 @@ These **21** shared/backend files are the **only** non-Agent, non-handoff change
 
 ## 3. Proposed bounded transport — exact ref, SHA and file boundary
 
-Two options; **Option B is what this handoff proposes for push authorization**, because it can be
-created without rewriting history and without touching the shared backend branch.
+Two options; **Option B is the candidate created locally this round and now submitted for push
+authorization**, because it can be created without rewriting history and without touching the shared
+backend branch. See `CANDIDATE-HANDOFF.md` for the full manifest and checks.
 
 ### Option A — the already-pushed transport ref (remote, exists today)
 
@@ -78,34 +79,38 @@ created without rewriting history and without touching the shared backend branch
 | Contents | The Agent App at that point **without** this session's 65 commits (no `eas.json testing` profile, no A088 recovery, no push binding, no `A086` client). |
 | Verdict | **Insufficient** — predates the work this handoff is for. It is safe and buildable, but does not include the A088/push client. |
 
-### Option B — PROPOSED new commit/ref (local, created only on authorization)
+### Option B — CANDIDATE created locally this round (awaiting push authorization)
 
 | | |
 |---|---|
-| Proposed local ref (to be created on approval) | `refs/heads/handoff/agent3-test-apk` |
-| Proposed tip commit | a **new** local commit whose tree = the app tree (`88eb6677`) restricted to the Agent boundary below |
-| File boundary (allowlist — **only** these paths) | `apps/agent-mobile/**` |
+| Local ref (created; **not pushed**) | `refs/heads/handoff/agent3-test-apk` |
+| **Candidate commit (full SHA)** | **`9e3b6b8844039561b51b32d47763f78e43d05b52`** |
+| Parent base | `354a0459aac4c64b528fc98950901ad392dbed95` (pushed tip of `origin/arena/843c38d0-monienaija`) |
+| File boundary (allowlist — **only** these paths) | `apps/agent-mobile/**` — 107 files (`43 A`, `64 M`) |
 | Explicitly **excluded** | `src/**`, `test/**`, root `package.json`, `package-lock.json`, `eslint.config.mjs`, `docs/**`, `.handoff/**`, `.review/**`, `google_drive/**`, any `.jks/.keystore/.p12/.pem/.key/.env`, any APK/AAB |
-| Base tree | the app tree at `88eb6677981296976000910d3790d44b41e2f331` (unchanged through the docs commits above it), restricted to the allowlist |
-| Tree fingerprint (verify on arrival) | `git rev-parse <ref>:apps/agent-mobile` = **`b8fa75f44099ba8e4fccf8c49233087b3f0cbcfe`** — 163 files, 0 `android/`/`ios/`, 0 keystore/env/APK/google-services files |
+| App tree fingerprint | `git rev-parse handoff/agent3-test-apk:apps/agent-mobile` = **`b8fa75f44099ba8e4fccf8c49233087b3f0cbcfe`** — 163 files, 0 `android/`/`ios/`, 0 keystore/env/APK/google-services files |
+| Candidate checks | `npm ci` (1106 packages), `tsc` exit 0, 44 suites / 591 tests passed — run in an isolated worktree with no root `node_modules` |
 | Why bounded | the app is self-contained (§1); the shared backend is not a compile input; only the app source and its own config/lockfile/fixtures/assets travel |
 
-**On authorization**, the exact ref and commit will be:
+**Submitted for push authorization**, exact ref and commit:
 
 ```
 ref:  refs/heads/handoff/agent3-test-apk
-sha:  <full 40-char SHA of the new local commit, reported after the commit is created>
+sha:  9e3b6b8844039561b51b32d47763f78e43d05b52
+parent: 354a0459aac4c64b528fc98950901ad392dbed95
 tree boundary: apps/agent-mobile/** only
+app tree: b8fa75f44099ba8e4fccf8c49233087b3f0cbcfe
 ```
 
-The proposed branch is **not** created in this round; nothing is pushed and no remote is touched.
+The candidate exists **only** in a local worktree (`/tmp/arena3-candidate`). **Nothing is pushed** and no
+remote is touched. Full manifest, dependency inspection, Android build inspection and backend
+compatibility: `CANDIDATE-HANDOFF.md`.
 
 ### If a GitHub ref from the existing branch must be used instead
 
 Point the authorized build environment at `refs/remotes/origin/arena/843c38d0-monienaija`
 (`354a0459aac4c64b528fc98950901ad392dbed95`) for a **push-disabled, A088-absent** build; that is the
-only ref currently on the remote. To include the current app work, the Option B commit must first be
-authorized and pushed.
+only ref currently on the remote. To include the current app work, push the Option B candidate (`9e3b6b88`) after authorization.
 
 ## 4. File-boundary manifest (for push authorization)
 
