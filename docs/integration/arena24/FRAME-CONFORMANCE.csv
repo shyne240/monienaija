@@ -50,8 +50,8 @@ P09,Reward rules,Pricing,Authorised commercial operator,partial,wired-read,drive
 P03,Commercial rule details,Pricing,Authorised commercial operator,partial,wired-read,driven,real-backend,none,'View details' drawer exists.
 P04,Prepare a commercial change,Pricing,Authorised maker,conforms,wired-write,driven,real-backend,none,Four-stage workflow strip inside the authoring drawer (fbdcba7).
 P05,Review the commercial proposal,Pricing,Authorised checker,conforms,wired-read,driven,real-backend,none,"CURRENT/PROPOSED diff wired into the authoring drawer's review step, MODIFY only (86d8f4b, 2dc8c9d). Not in checker inbox - that payload carries proposed values only."
-P06,Apply approved commercial change,Pricing,Authorised executor,not-assessed,not-assessed,not-driven,none,none-recorded,
-P07,Commercial change applied,Pricing,Authorised executor,not-assessed,not-assessed,not-driven,none,none-recorded,
+P06,Apply approved commercial change,Pricing,Authorised executor,partial,wired-write,driven,real-backend,P07 rendered side-by-side comparison; identity-level maker/checker not provable with supported roles,"Live run a02c42f: maker proposal, checker approval, panel apply, retry refused, reopen (docs/integration/evidence/arena24-package-round2/P06-APPLY-WALKTHROUGH.md)."
+P07,Commercial change applied,Pricing,Authorised executor,partial,wired-read,driven,real-backend,rendered side-by-side with frame P07 not yet produced,Applied result state captured (r10-p06-06-applied-result.png); scheduled-not-effective shown. Frame comparison pending.
 P10,Limit catalogue,Pricing,Authorised operator,partial,wired-read,driven,real-backend,none,Limits tab + LimitAssignmentScreen.
 P11,Limit assignments,Pricing,Authorised operator,partial,wired-read,driven,real-backend,none,Exists; shares the P01 presentation gap.
 P12,Limit usage & reservations,Pricing,Authorised viewer,not-assessed,not-assessed,not-driven,none,none-recorded,
@@ -107,7 +107,7 @@ N08,Prepare provider configuration,Administration,Authorised provider maker,not-
 N09,Delivery history,Administration,Authorised delivery viewer,not-assessed,not-assessed,not-driven,none,none-recorded,
 N10,Delivery inspection,Administration,Authorised delivery viewer,not-assessed,not-assessed,not-driven,none,none-recorded,
 N11,Controlled connectivity test,Administration,Authorised test sender,not-assessed,not-assessed,not-driven,none,none-recorded,
-N12,"Customer, Agent & staff messaging",Administration,Authorised notification operator,not-assessed,not-assessed,not-driven,none,none-recorded,
+N12,"Customer, Agent & staff messaging",Administration,Authorised notification operator,partial,not-wired-by-design,not-driven,design-contract,"browser capture and rendered comparison; Agent and staff send authorities not implemented, so those rows stay closed","Implemented as tab 'Customer, Agent & staff messaging' in Notification administration (63ee6e2). Customer row routes to Customer 360 preview/confirm; agent, staff, groups show Not enabled."
 N13,Preview customer message,Administration,Authorised customer sender,not-assessed,not-assessed,not-driven,none,none-recorded,
 N14,Customer message result,Administration,Authorised customer sender,not-assessed,not-assessed,not-driven,none,none-recorded,
 X01,Loading the selected record,Shared states,Context-specific operator,not-assessed,not-assessed,not-driven,none,none-recorded,

@@ -281,3 +281,11 @@ IDs here and re-upload this CHECKPOINT once more so the IDs are inside it.
 - Unit tests `apps/admin-web/__tests__/commercial-apply-panel.test.tsx`: 4/4 pass. `tsc --noEmit` exit 0.
 - Not yet done: live browser run against 5185 with a disposable approved fee change (maker/checker sessions), P06/P07 captures, publication. Tracked as open.
 - Documentation tip remains `bbb3dcd`; tested code for this slice is `b0dd467` (unit-level only).
+
+## Continuation checkpoint (round 11)
+- Code: `63ee6e2` (N12 authority-status tab, tests 1/1 and notification suites 74/74 green, tsc 0). Crosswalk overlay updated for P06 (partial), P07 (partial), N12 (partial); `--check` passes.
+- Activation by a non-SUPER_ADMIN principal in the browser: already proven in run 74618 section C (AGENT_NETWORK_MANAGER, which holds `agent.activate`, double-clicked "Activate approved Agent"; one ACTIVE Agent). Reused, not re-run.
+- Identity-level maker/checker: not provable with the supported roles (FINANCE_PREPARER lacks APPROVE; FINANCE_CONTROLLER lacks INITIATE). Recorded as limit in P06 walkthrough.
+- Not started: Pricing P10–P14 (limits), P15 (reopened applied fee version, partly covered by P06 readback), P16 (limit profile configuration), P17–P19 editors, P20–P21 details; Administration N02–N11, N13–N25.
+- Notification backend already present: customer preview/confirm (`src/admin/admin-customer-notification.controller.ts`), registry events/templates/changes (`notification-registry.controller.ts`), provider status and test-send (`admin-notification-provider.controller.ts`), deliveries (`admin-notification.controller.ts`). No agent or staff messaging endpoint exists; those rows remain closed.
+- Next: P10–P14 limits from frames, then notification N13/N14 (customer preview/result via Customer 360 is the only supported send), N02/N03/N04 review against existing tabs.
