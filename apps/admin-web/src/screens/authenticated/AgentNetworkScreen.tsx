@@ -7,6 +7,7 @@ import { WorkspaceDrawer, WorkspaceFilterTabs } from '../../design-system/Worksp
 import { formatMinorUnits } from '../../utils/financial-display';
 import { ApiClient } from '../../services/api-client';
 import {
+  CANONICAL_AGENT_SERVICES,
   createAgentApplicationDraft,
   extractClassRequirementKeys,
   submitAgentApplicationDraft,
@@ -5592,6 +5593,76 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                     ))}
                 </div>
               )}
+            </section>
+
+            <section style={card} className="agent-services" aria-label="Agent configured services">
+              <div className="agent-services__grid">
+                <div>
+                  <p className="agent-network-eyebrow">SERVICES</p>
+                  <h3>Configured services</h3>
+                  <p className="agent-services__note">
+                    Services come from the class in force for this Agent. Class capability is
+                    configuration, not current usage.
+                  </p>
+                  {(() => {
+                    const matched = classCatalog.find((c) => c.id === selected.agentClassId);
+                    if (!selected.agentClassId) {
+                      return (
+                        <p className="agent-services__state" data-testid="agent-services-none">
+                          No class is in force, so no services are configured. Services fail closed.
+                        </p>
+                      );
+                    }
+                    if (!matched) {
+                      return (
+                        <p className="agent-services__state" data-testid="agent-services-unavailable">
+                          Configured services are unavailable: the assigned class could not be read.
+                        </p>
+                      );
+                    }
+                    const enabled = new Set(
+                      Array.isArray(matched.applicableServices)
+                        ? (matched.applicableServices as unknown[]).map((v) => String(v))
+                        : [],
+                    );
+                    return (
+                      <table className="agent-services__table" data-testid="agent-services-table">
+                        <thead>
+                          <tr>
+                            <th scope="col">Service</th>
+                            <th scope="col">Class capability</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {CANONICAL_AGENT_SERVICES.map((service) => (
+                            <tr key={service.code}>
+                              <td>{service.label}</td>
+                              <td>
+                                <span
+                                  className={
+                                    enabled.has(service.code)
+                                      ? 'agent-services__pill agent-services__pill--on'
+                                      : 'agent-services__pill'
+                                  }
+                                >
+                                  {enabled.has(service.code) ? 'Enabled' : 'Not configured'}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    );
+                  })()}
+                </div>
+                <aside className="agent-services__aside">
+                  <h4>Class assignment is separate</h4>
+                  <p>
+                    Post-activation reclassification remains unavailable where V1 policy blocks it.
+                    Limit usage and reservations are read in the limit assignments section, not here.
+                  </p>
+                </aside>
+              </div>
             </section>
 
             {(canViewLimitCatalog || canAssignLimit) && (

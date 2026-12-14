@@ -106,3 +106,17 @@
 @media (max-width: 720px) {
   .agent-record-summary { grid-template-columns: 1fr; }
 }
+
+/* G03 — Configured services (Agent record) */
+.agent-services__grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
+.agent-services__note { color: #5b6b61; font-size: 13px; }
+.agent-services__table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+.agent-services__table th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #5b6b61; background: #f1f4f1; padding: 8px 10px; }
+.agent-services__table td { padding: 10px; border-top: 1px solid #e3e9e4; }
+.agent-services__pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: #eef1ef; color: #4a5a50; }
+.agent-services__pill--on { background: #e3f4e8; color: #17653a; font-weight: 600; }
+.agent-services__aside { border: 1px solid #c9dcf5; background: #f3f8ff; border-radius: 10px; padding: 12px 14px; }
+.agent-services__aside h4 { margin: 0 0 6px; font-size: 14px; }
+.agent-services__aside p { margin: 0; font-size: 13px; color: #3b4a5c; }
+.agent-services__state { color: #5b6b61; font-size: 14px; }
+@media (max-width: 720px) { .agent-services__grid { grid-template-columns: 1fr; } }
