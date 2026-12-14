@@ -128,3 +128,11 @@
 .agent-record-tab--active { border-bottom-color: #1f7a4d; color: #17653a; font-weight: 600; }
 .agent-record-tab:focus-visible { outline: 2px solid #1f7a4d; outline-offset: 2px; }
 .agent-record-tab-panel--inactive { display: none; }
+
+/* G05 onboarding: four-step progress and saved-draft guidance (approved frame) */
+.agent-onboarding-steps { list-style: none; margin: 0 0 12px; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 14px; border: 1px solid #d9e1db; border-radius: 10px; background: #fff; }
+.agent-onboarding-steps__item { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #5b6b62; }
+.agent-onboarding-steps__item--current { color: #0f3d2b; font-weight: 600; }
+.agent-onboarding-steps__num { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; align-items: center; justify-content: center; background: #e6ede9; color: #3f5147; font-size: 12px; }
+.agent-onboarding-steps__item--current .agent-onboarding-steps__num { background: #1f7a4d; color: #fff; }
+.agent-onboarding-steps__note { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: #f0f6fb; border: 1px solid #cfe0ee; font-size: 13px; color: #24414f; }

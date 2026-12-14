@@ -3034,6 +3034,35 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               style={{ ...card, marginTop: 12 }}
               aria-label="Agent application onboarding form"
             >
+              <ol
+                className="agent-onboarding-steps"
+                aria-label="Onboarding steps"
+                data-testid="agent-onboarding-steps"
+              >
+                {[
+                  'Prepare application',
+                  'Independent review',
+                  'Activate',
+                  'Saved Agent',
+                ].map((label, index) => (
+                  <li
+                    key={label}
+                    className={
+                      index === 0
+                        ? 'agent-onboarding-steps__item agent-onboarding-steps__item--current'
+                        : 'agent-onboarding-steps__item'
+                    }
+                    aria-current={index === 0 ? 'step' : undefined}
+                  >
+                    <span className="agent-onboarding-steps__num">{index + 1}</span>
+                    {label}
+                  </li>
+                ))}
+              </ol>
+              <p className="agent-onboarding-steps__note" data-testid="agent-onboarding-saved-first">
+                <strong>Saved draft first.</strong> Record the application, then submit its
+                actual version for review.
+              </p>
               <div style={sectionHead}>
                 <strong>
                   {editingDraftId
