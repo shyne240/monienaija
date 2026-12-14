@@ -611,9 +611,9 @@
     "layout_interaction": "conforms",
     "api_wiring": "wired-write",
     "browser_acceptance": "not-driven",
-    "evidence_type": "jest",
-    "remaining_dependency": "Live execution blocked: needs a POSTED journal in the disposable DB whose ledger accounts exist (generic posting is disabled; create one via a governed flow such as agent funding execution). Maker request, role-refused self-approval and checker approval were driven live (see docs/integration/evidence/arena24-package-round2/F11-LIVE-MAKER-CHECKER.md); execution, linked journal and reopened state are not yet proven.",
-    "notes": "Reversal recorded card added to Ledger & reversals: 'Saved accounting result' rows Request / Original journal unchanged / Compensating journal Posted / Compensated amount / Decision-executor, the blue 'Accounting compensation only' note, and Inspect original/compensating journal actions. Additive to the existing reversalSuccess sentence. Jest ledger-operations 7/7 including the new F11 test."
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Identity-level maker≠checker rule not exercisable with seeded roles (no legitimate principal holds both ledger.reverse maker and approver role); the observed self-approval refusal is role-based (ROLE_MISSING). UI path not driven. Evidence: docs/integration/evidence/arena24-package-round2/F11-LIVE-GOVERNED-REVERSAL.md (API-level, disposable stack, governed fixture 33dd5690…).",
+    "notes": "Governed reversal driven live through the API on a governed-posted journal: request 201 REQUESTED, role-refused self-approval 403, independent checker approval 201, execution 201 with linked compensating journal 7ffcfb6d…, reopened states verified, idempotent replay verified. Layout conforms per jest (ledger-operations F11 test + m2-ledger)."
   },
   "F17": {
     "layout_interaction": "conforms",
