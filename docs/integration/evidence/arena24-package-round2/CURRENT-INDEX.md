@@ -1,12 +1,13 @@
 # ARENA 24 — CURRENT INDEX (single entry point)
 
-**Last updated:** 2026-12-14 · branch `arena/2e7ff539-monienaija` (local only; nothing pushed/merged/deployed) · tip `500c6ca` (G03 composition, C04 proposal, F11 live drive evidence)
+**Last updated:** 2026-12-14 · branch `arena/2e7ff539-monienaija` (local only; nothing pushed/merged/deployed) · code tip `af1ab86` (G03 governed live fixture + keyboard, out-of-scope refusal text, maker/checker boundary; F11 governed reversal `82ac73e`; C04 live `77a47d6`)
 
 ## Which revision is which
 
 | Thing | Full SHA | Meaning |
 |---|---|---|
-| **Documentation/code tip (this index)** | see `git -C . rev-parse HEAD` at commit `a4f52fe`+ | latest local commit |
+| **Code tip described by this index** | `af1ab86` | G03 keyboard + scope + maker/checker boundary evidence |
+| **Commit carrying this index** | the commit that adds this revision of the file (`git log -1 -- CURRENT-INDEX.md`) | The index does not name its own SHA; it is the commit that last touched this file |
 | **Code revision exercised live** | `3dc43b9` (C03/C20/C21/C28/M01/U03) / `6ceedf0` (C15) / `516511b` (C08) / `430271f` (C07) / `0f3e03c` (C05) / `f9aa66a` (C23) / `59ad48b` (C16) / `0d65546` (C10) / `7aeba4c` (C14) / `d9cb437` (C22) | frames changed + driven this round |
 | **Last full jest run in one process** | `aaccac1` (1585 passed) | resident reference; per-suite runs are green at each commit |
 | **Base of the branch** | `aa6e706907fa42614e6367f40f8ed5daaa89dcfd` | `arena/5-main-web-integration` |
@@ -17,6 +18,10 @@
 
 | Artifact | Local path | Role |
 |---|---|---|
+| **CURRENT INDEX af1ab86** | `1uCCgSZdy-t27XlkXVY8jFtQomd-Zq06b` | https://docs.google.com/document/d/1uCCgSZdy-t27XlkXVY8jFtQomd-Zq06b/edit?usp=drivesdk&ouid=114066745065509413703&rtpof=true&sd=true |
+| G03 scope and keyboard evidence af1ab86 | `1PeY3aKkeX3g7IGUo0Nc_e6zpZpfVK11F` | https://docs.google.com/document/d/1PeY3aKkeX3g7IGUo0Nc_e6zpZpfVK11F/edit?usp=drivesdk&ouid=114066745065509413703&rtpof=true&sd=true |
+| Maker/checker boundary af1ab86 | `1JJqJqnU8QALuMkDiabD0gLauo8pggSaa` | https://docs.google.com/document/d/1JJqJqnU8QALuMkDiabD0gLauo8pggSaa/edit?usp=drivesdk&ouid=114066745065509413703&rtpof=true&sd=true |
+| Capture G03 keyboard services af1ab86 | `1Eex9UMXrMSJXjbQC0ufL_GZ4lEqwlU_K` | https://drive.google.com/file/d/1Eex9UMXrMSJXjbQC0ufL_GZ4lEqwlU_K/view |
 | Frame conformance CSV | `docs/integration/arena24/FRAME-CONFORMANCE.csv` | 168 rows, every axis sums 168 |
 | Checkpoint | `docs/integration/evidence/arena24-package-round2/CHECKPOINT.md` | revision ledger, counts, ownership |
 | Customer reconciliation | `docs/integration/evidence/arena24-package-round2/CUSTOMER-MODULE-RECONCILIATION.md` | per-frame Customer claim, no overstatement |
@@ -62,22 +67,28 @@ Complete URL form: `https://drive.google.com/file/d/<ID>/view`
 | Live capture F17 posted journal | `1IUQF1Njsug7-oLHoVsRj3ZU3crL_vqvy` | https://drive.google.com/file/d/1IUQF1Njsug7-oLHoVsRj3ZU3crL_vqvy/view |
 | Live capture F19 failed transfer | `1WuUjyAWTOsQ-r-v3zDns9C3oc4fByCZI` | https://drive.google.com/file/d/1WuUjyAWTOsQ-r-v3zDns9C3oc4fByCZI/view |
 
-Added at 500c6ca: F11 live maker/checker drive (partial — execution blocked by fixture integrity) https://docs.google.com/document/d/1rUtzw8hlATDyTP2tuGiJD_avlXBHdgFj/edit?usp=drivesdk&ouid=114066745065509413703&rtpof=true&sd=true
+**Superseded (do not use as current):** `500c6ca` F11 partial drive, Drive `1rUtzw8hlATDyTP2tuGiJD_avlXBHdgFj`. Superseded by `82ac73e` (F11 governed live reversal, see `F11-LIVE-GOVERNED-REVERSAL.md`).
+
+**Added at `af1ab86`:** `G03-SCOPE-AND-KEYBOARD.md`, `MAKER-CHECKER-BOUNDARY.md`, `assets/r6-g03-services-keyboard-live.png`. Published to Drive (reader, not discoverable), listed in the table below.
+
+**CURRENT PUBLISHED INDEX (use this one):** ARENA24-CURRENT-INDEX-af1ab86
+
+```
+https://docs.google.com/document/d/1uCCgSZdy-t27XlkXVY8jFtQomd-Zq06b/edit?usp=drivesdk&ouid=114066745065509413703&rtpof=true&sd=true
+```
+
+Superseded: ARENA24-CURRENT-INDEX-00d451b (`1MBPc6Z22rBHO50_akY2wWytNtsxr60zA`). Do not treat it as current.
 
 Not yet uploaded (optional, local only): `r4-c03-personal-layout`, `r4-c08-manage-handoff`, `r4-c15-classes`, `r4-c05-address-evidence`, `r4-c07-activity`, `r4-c20-overview`, `r4-c21-suspended`.
 
-## Honest status in one paragraph
+## Honest status in one paragraph (as of `af1ab86`)
 
-All 31 Customers rows are **assessed**: **30 `conforms`, 1 `partial`** at `3dc43b9` — the module
-is **not declared complete**. The only remaining partial is **C04** (standalone review route + a
-server-persisted Reason field that `UpdateProfileDto` has no field for). This round closed C03
-(bottom action row + Review profile change), C20/C21 (two-column Overview with Recent activity and
-grouped Readiness & operating decision + Wallet & service context), C28 (Saved information +
-Partial and uncertain writes aside), M01 (dedicated mobile composition below 720px) and verified
-U03/C15. Every Customer write path has been driven live: registration wizard C10–C13, saved-draft
-C14, profile/contact/address/identity/OTP C24–C27 + C29, draft overview C22, class assignment C16,
-class catalogue C23, class governance C15, institution enrolment C08, proof of address C05, activity
-C07. Finance (`329477b`): F01–F06, F17, F19 conform; F11 conforms via jest only (live maker/checker reversal not driven); F07–F10, F12–F15 partial. Customers 30 conforms / 1 partial (C04). Across all 168 frames (tracker regenerated at `329477b`): layout 48 conforms / 31 partial /
-89 not-assessed; api_wiring 50 read / 29 write / 89 not-assessed; browser 75 driven / 93 not-driven;
-evidence 75 real-backend / 3 jest / 90 none. The 89 `not-assessed` are frames with no overlay entry — not a
-claim of conformance.
+Customers: 30 `conforms`, 1 `partial`. C04 is the only partial: the standalone review route `#customer-profile-review` is implemented and was verified live (edit, review, back to draft, save, read-back). The Reason field is still unavailable: `UpdateProfileDto` has no reason field, and no Reason is presented as persisted. Dependency open: `docs/integration/arena24/C04-REASON-CONTRACT-PROPOSAL.md`.
+
+Agents: G03 is partial. The six-tab record is live-verified for the scoped manager: class panels show real class capability once the synthetic Agent has an ACTIVE institution affiliation (created through the governed request, approve, execute chain). Out-of-scope and absent Agents return the same "Record not found". Tabs follow the WAI-ARIA keyboard pattern, and inactive panels have no reachable controls (live). G04–G07, G14, G15–G20, G22–G27 are **not assessed** in this revision.
+
+Finance: F11 is live via the governed chain (`82ac73e`). The identity-level maker≠checker rule is verified at its supported boundary, `test/privileged-action-approval.service.spec.ts` (3/3), and is not claimed as live identity separation (see `MAKER-CHECKER-BOUNDARY.md`). F01–F06, F11, F17, F19 conform as recorded in the tracker; F07–F10 and F12–F15 partial.
+
+Pricing (21) and Administration (25 N-rows, including notification management N01–N25) are **not yet implemented beyond N01 (conforms) and P04/P05 (conforms)**. Notification management stays an explicit tracked requirement. Unsupported staff push, groups/bulk, and provider activation stay unavailable.
+
+Across all 168 frames (tracker `FRAME-CONFORMANCE.csv`, `--check` passes): layout 48 conforms / 31 partial / 89 not-assessed; api_wiring 50 read / 29 write / 89 not-assessed; browser 76 driven / 92 not-driven; evidence 77 real-backend / 2 jest / 89 none. The 89 `not-assessed` frames have no overlay entry and are not claimed as conforming.

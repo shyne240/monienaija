@@ -76,3 +76,10 @@ Commits this turn: e1a789e (C04 standalone review route) · ae995f9 (G03 six-tab
 - Agent suites: `npx jest __tests__/agent-` 142/142 pass in this turn.
 - Published index still 00d451b; a refresh is needed to include 82ac73e–this commit.
 - Still open, in order: G04–G07 onboarding; G14/G26/G27 class configuration; G15–G20, G22–G25; Pricing (21); Administration (29) incl. notification management; C04 Reason contract decision; agent-scope decision; identity-level maker≠checker (not exercisable with seeded roles).
+
+## Checkpoint af1ab86 (setup gaps resolved)
+- G03: governed institution approval (evidence → lifecycle request → FINANCE_CONTROLLER approve/execute) and Agent affiliation (ASSIGN request → approve → execute) on disposable stack; OPERATIONS scope granted by SUPER_ADMIN as fixture setup. Class endpoints 200 for scoped manager; out-of-scope and absent both "Record not found" (4 endpoints each). Tab keyboard: Arrow/Home/End; inactive panels 0 reachable (live). Jest 5/5. API rebuilt from dist and restarted with launcher env from /tmp/api.env.
+- Maker/checker: identity rule verified at service boundary (test/privileged-action-approval.service.spec.ts 3/3, includes same-principal dual-role case). Live dual-role principal not created (no supported legitimate assignment; registry keeps roles disjoint). See MAKER-CHECKER-BOUNDARY.md.
+- C04: Reason unavailable, standalone route verified live earlier. Dependency open.
+- Index: CURRENT-INDEX rewritten to af1ab86; Drive ARENA24-CURRENT-INDEX-af1ab86 (1uCCgSZdy-t27XlkXVY8jFtQomd-Zq06b). 00d451b superseded.
+- NOT DONE this turn: G04–G07, G14/G26/G27, G15–G20, G22–G25, Pricing (P06–P07, P12–P14, P16–P21), Administration (N02–N25 incl. notification management: customers/agents/staff messaging, templates, automatic events, scoped recipients, preview/confirm, delivery history). Staff push, groups/bulk, provider activation remain unavailable/open.
