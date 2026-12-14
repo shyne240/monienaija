@@ -443,3 +443,17 @@ behaviour.*
      approval of execution.** Execution requires its own explicit owner approval, which
      has not been recorded. Until then Confirm stays disabled, the chooser keeps exactly
      its two approved routes, and O11 stays Partial.
+
+### Authorization update (2026-12-14) — bank execution authorized for the To Banks journey
+
+Owner direction (recorded verbatim in substance): *"Bank execution implementation is now
+authorized within the approved To Banks journey. This supersedes the earlier 'execution not
+approved' implementation blocker."* — This **supersedes the "NOT APPROVED / NOT WIRED"
+conclusion of section 2 above for the F06 Confirm → withdrawal-commitment execution step
+only.** Scope limits unchanged: production activation, real-money transactions and
+deployment remain unauthorized; the chooser keeps exactly its two approved routes; no third
+route; identity/saving semantics (v2, parts A/B) unchanged; execution goes only through the
+existing withdrawal-commitment endpoint with its PIN binding, limits, fee re-binding,
+idempotency and registered execution authority — never around an unavailable provider and
+never with an invented result. O11 integrated capture remains an acceptance activity
+separate from this implementation authorization.

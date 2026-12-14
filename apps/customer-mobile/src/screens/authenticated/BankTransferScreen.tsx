@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   SafeAreaView,
@@ -16,20 +16,27 @@ import { theme } from '../../theme';
 import { RootStackParamList } from '../../navigation/types';
 import { Button } from '../../components/Button';
 import { BankDirectoryApi, type BankDirectoryEntry } from '../../services/bank-directory';
-import { BankWithdrawalApi, type BankBeneficiary } from '../../services/bank-withdrawal';
+import {
+  BankWithdrawalApi,
+  type BankBeneficiary,
+  type InitiateBankWithdrawalResult,
+} from '../../services/bank-withdrawal';
+import { BankTransferPricingApi, type BankTransferPricing } from '../../services/bank-transfer-pricing';
 import { ApiClient, ApiError, NetworkError } from '../../services/api-client';
 import {
-  FIXTURE_CONFIRM_NOTE,
-  FIXTURE_FEE_MINOR,
-  FIXTURE_QUOTE_LABEL,
-  FIXTURE_VAT_MINOR,
-  fixtureTotalMinor,
-} from './bank-transfer-fixture-quote';
+  clearPendingBankWithdrawalIntent,
+  isStaleIntent,
+  loadPendingBankWithdrawalIntent,
+  matchesPendingIntent,
+  savePendingBankWithdrawalIntent,
+} from '../../services/pending-bank-withdrawal';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BankTransfer'>;
 
 /**
- * ARENA 20 — F05/F09/F06 To Banks entry with AUTOMATIC verification.
+ * ARENA 20 — F05/F09/F06 To Banks entry with AUTOMATIC verification and, since the owner
+ * authorized bank execution, a full amount → quote → review → PIN → withdrawal-commitment
+ * execution → result/track journey.
  *
  * The written automatic-verification contract overrides the manual "Verify recipient" button
  * still drawn in F05: the name enquiry fires by itself once a complete 10-digit account number
@@ -41,6 +48,20 @@ type Props = NativeStackScreenProps<RootStackParamList, 'BankTransfer'>;
  * UNAVAILABLE (or any transport failure) blocks with "could not check" copy that explicitly
  * does not mean the account is unregistered. Stale or out-of-order responses are dropped by
  * binding every request to the exact (account, bank) pair that initiated it.
+ *
+ * Execution contract (owner-authorized 2026-12-14):
+ * - The recipient binding is created through the existing customer self-service endpoint,
+ *   which re-runs the authoritative provider enquiry before storing anything (RESOLVED gate);
+ *   an existing verified Saved recipient is reused as-is and never re-saved or un-saved.
+ * - Pricing is server-authoritative (`bank-transfer-preview`) — the exact fee the commitment
+ *   re-binds inside its own transaction; no fixture figures are shown and no tariff is invented.
+ * - Confirm submits through the existing withdrawal-commitment endpoint with a durable
+ *   idempotency key (process kill never mints a fresh key for the same logical attempt),
+ *   server-side PIN binding, limits, fee re-binding and the registered execution authority.
+ *   An unusable provider is an honest refusal — never a bypass and never a fabricated result.
+ * - RESERVED means reserved-and-queued, never "the bank has paid"; only a provider-confirmed
+ *   outcome says that. Uncertain outcomes keep the recoverable identity and tell the customer
+ *   not to resubmit.
  */
 
 type LookupState =
@@ -51,6 +72,13 @@ type LookupState =
   | { phase: 'unavailable' };
 
 const ACCOUNT_RE = /^\d{10}$/;
+
+interface WalletSummary {
+  id: string;
+  currency: string;
+  status: string;
+  balanceMinor: string | number;
+}
 
 function maskAccount(account: string): string {
   return account.length === 10 ? `•••• ••${account.slice(-4)}` : account;
@@ -66,8 +94,11 @@ function money(value: string): string {
   const v = value.padStart(3, '0');
   return `₦${v.slice(0, -2)}.${v.slice(-2)}`;
 }
+function newIdempotencyKey(): string {
+  return `bank-transfer-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
-export function BankTransferScreen(_props: Props) {
+export function BankTransferScreen({ navigation }: Props) {
   const [accountNumber, setAccountNumber] = useState('');
   const [banks, setBanks] = useState<BankDirectoryEntry[]>([]);
   const [directoryState, setDirectoryState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -77,6 +108,7 @@ export function BankTransferScreen(_props: Props) {
   const [saved, setSaved] = useState<BankBeneficiary[]>([]);
   const [lookup, setLookup] = useState<LookupState>({ phase: 'idle' });
   const [selectedName, setSelectedName] = useState<string | null>(null);
+  const [wallets, setWallets] = useState<WalletSummary[]>([]);
   /**
    * Recent external destinations from the customer's own history. The transactions projection
    * never exposes full bank account numbers (last four + bank only), so a Recent row preselects
@@ -86,16 +118,96 @@ export function BankTransferScreen(_props: Props) {
     Array<{ key: string; display: string; bankCode: string | null; last4: string | null }>
   >([]);
   const [recentHint, setRecentHint] = useState<string | null>(null);
-  /** Amount → review presentation stages (fixture-labeled; execution is not wired). */
   const [stage, setStage] = useState<'details' | 'review'>('details');
   const [amount, setAmount] = useState('');
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
+  /** F06 "Save recipient (optional)" — applies to a NEW binding only; never unsaves an existing one. */
+  const [saveRecipient, setSaveRecipient] = useState(true);
+  const [destinationBeneficiaryId, setDestinationBeneficiaryId] = useState<string | null>(null);
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [pricing, setPricing] = useState<BankTransferPricing | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [result, setResult] = useState<InitiateBankWithdrawalResult | null>(null);
+  const [authorizedAmount, setAuthorizedAmount] = useState('0');
+
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(() => newIdempotencyKey());
+  const [staleIntent, setStaleIntent] = useState<
+    import('../../services/pending-bank-withdrawal').PendingBankWithdrawalIntent | null
+  >(null);
+  const [restoredIntent, setRestoredIntent] = useState<
+    import('../../services/pending-bank-withdrawal').PendingBankWithdrawalIntent | null
+  >(null);
 
   // Monotonic token: every lookup records the key it was issued for; responses for a different
   // (account, bank) pair — or an older request for the same pair — are discarded.
   const requestSeq = useRef(0);
   const inFlightKey = useRef<string | null>(null);
+  /** Manual "Try again" nonce: same (account, bank) pair, deliberately re-issued. */
+  const [retryNonce, setRetryNonce] = useState(0);
+
+  const customerIdForRecovery = useMemo(() => {
+    try {
+      const raw = (
+        ApiClient as unknown as { getCustomerId?: () => string | null }
+      ).getCustomerId?.() as unknown;
+      return typeof raw === 'string' ? raw : 'customer-recovery';
+    } catch {
+      return 'customer-recovery';
+    }
+  }, []);
+
+  /**
+   * Authoritative server check on the exact outstanding intent via its immutable idempotency
+   * identity — never a paginated-history heuristic. Failed/ambiguous lookups fail closed.
+   */
+  const isExactPendingUnresolvedOnServer = useCallback(async (key: string): Promise<boolean> => {
+    try {
+      const res = await ApiClient.get<{ state: string }>(
+        `/customers/me/withdrawal-commitments/by-idempotency/${encodeURIComponent(key)}`,
+      );
+      return res?.state === 'RESERVED';
+    } catch (e: unknown) {
+      const status = (e as { status?: number })?.status;
+      if (status === 404) return false; // Never created — no duplicate risk.
+      return true; // Fail closed on network/500/401.
+    }
+  }, []);
+
+  const handleClearStale = useCallback(async () => {
+    setError('');
+    const anchor = staleIntent ?? restoredIntent;
+    if (anchor) {
+      const unresolved = await isExactPendingUnresolvedOnServer(anchor.idempotencyKey);
+      if (unresolved) {
+        setError(
+          'This transfer is still pending confirmation on the server. Check history or transfer status before clearing. Nothing was discarded.',
+        );
+        return;
+      }
+    }
+    try {
+      await clearPendingBankWithdrawalIntent(customerIdForRecovery);
+    } catch {}
+    setStaleIntent(null);
+    setRestoredIntent(null);
+    setError('');
+  }, [customerIdForRecovery, staleIntent, restoredIntent, isExactPendingUnresolvedOnServer]);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const pending = await loadPendingBankWithdrawalIntent(customerIdForRecovery);
+        if (pending) {
+          setIdempotencyKey(pending.idempotencyKey);
+          setRestoredIntent(pending);
+          if (isStaleIntent(pending)) setStaleIntent(pending);
+        }
+      } catch (e) {
+        console.warn('Pending bank-transfer load failed', e);
+      }
+    })();
+  }, [customerIdForRecovery]);
 
   const loadDirectory = useCallback(() => {
     setDirectoryState('loading');
@@ -113,7 +225,15 @@ export function BankTransferScreen(_props: Props) {
     BankWithdrawalApi.listBankBeneficiaries()
       .then((items) => setSaved(items))
       .catch(() => setSaved([]));
+    ApiClient.get<WalletSummary[]>('/customers/me/wallets')
+      .then((items) => setWallets(Array.isArray(items) ? items : []))
+      .catch(() => setWallets([]));
   }, []);
+
+  const primaryWallet = useMemo(
+    () => wallets.find((w) => w.currency === 'NGN' && w.status === 'ACTIVE') ?? null,
+    [wallets],
+  );
 
   useEffect(() => {
     let alive = true;
@@ -160,10 +280,19 @@ export function BankTransferScreen(_props: Props) {
   const complete = ACCOUNT_RE.test(accountNumber);
   const lookupKey = complete && selectedBank ? `${accountNumber}:${selectedBank.bankCode}` : null;
 
+  /** Any destination change discards the execution binding and quote along with the identity. */
+  const resetExecutionState = useCallback(() => {
+    setDestinationBeneficiaryId(null);
+    setPricing(null);
+    setResult(null);
+    setSaveRecipient(true);
+  }, []);
+
   useEffect(() => {
     // Identity is cleared the moment the account or bank changes — a verified name is never
     // carried across a different destination.
     setSelectedName(null);
+    resetExecutionState();
     if (!lookupKey) {
       requestSeq.current += 1;
       inFlightKey.current = null;
@@ -176,29 +305,29 @@ export function BankTransferScreen(_props: Props) {
     const [account, bankCode] = lookupKey.split(':') as [string, string];
     setLookup({ phase: 'checking' });
     BankDirectoryApi.enquire({ bankCode, accountNumber: account })
-      .then((result) => {
+      .then((response) => {
         if (seq !== requestSeq.current) return; // stale / out-of-order response
         inFlightKey.current = null;
-        if (result.outcome === 'RESOLVED' && result.accountName) {
-          setLookup({ phase: 'verified', accountName: result.accountName });
-          setSelectedName(result.accountName);
-        } else if (result.outcome === 'NOT_FOUND') {
+        if (response.outcome === 'RESOLVED' && response.accountName) {
+          setLookup({ phase: 'verified', accountName: response.accountName });
+          setSelectedName(response.accountName);
+        } else if (response.outcome === 'NOT_FOUND') {
           setLookup({ phase: 'notFound' });
         } else {
           setLookup({ phase: 'unavailable' });
         }
       })
-      .catch((error) => {
+      .catch((caught) => {
         if (seq !== requestSeq.current) return;
         inFlightKey.current = null;
         // Network failures and server outages are "could not check" — never a no-match.
-        if (error instanceof ApiError || error instanceof NetworkError) {
+        if (caught instanceof ApiError || caught instanceof NetworkError) {
           setLookup({ phase: 'unavailable' });
         } else {
           setLookup({ phase: 'unavailable' });
         }
       });
-  }, [lookupKey, accountNumber]);
+  }, [lookupKey, accountNumber, retryNonce, resetExecutionState]);
 
   const chooseBank = (bank: BankDirectoryEntry) => {
     setSelectedBank(bank);
@@ -263,6 +392,347 @@ export function BankTransferScreen(_props: Props) {
 
   const verified = lookup.phase === 'verified';
 
+  /** An already-verified Saved recipient for the exact typed destination. */
+  const existingDestination = useMemo(
+    () =>
+      verified && selectedBank
+        ? saved.find(
+            (b) =>
+              b.bankCode === selectedBank.bankCode && (b.receivingNumber ?? '') === accountNumber,
+          ) ?? null
+        : null,
+    [verified, selectedBank, saved, accountNumber],
+  );
+
+  const amountMinorValue = minor(amount);
+  const overBalance =
+    !!primaryWallet &&
+    !!amountMinorValue &&
+    Number(amountMinorValue) > Number(primaryWallet.balanceMinor);
+
+  /**
+   * Review = resolve (or create, through the RESOLVED-gated self-service endpoint) the recipient
+   * binding, then fetch the server-authoritative quote. Nothing reaches the ledger here.
+   */
+  const openReview = async () => {
+    if (reviewBusy) return;
+    const parsed = minor(amount);
+    if (!parsed) {
+      setError('Enter an amount greater than zero, with at most two decimal places.');
+      return;
+    }
+    if (!verified || !selectedBank || !selectedName) {
+      setError('The recipient has not been confirmed. No payment can continue.');
+      return;
+    }
+    setError('');
+    setReviewBusy(true);
+    try {
+      let beneficiaryId: string | null = existingDestination?.id ?? null;
+      if (!beneficiaryId) {
+        try {
+          const created = await ApiClient.post<{ id: string }>(
+            '/customers/me/banking/beneficiaries/bank-accounts',
+            {
+              bankCode: selectedBank.bankCode,
+              accountNumber,
+              saveRecipient,
+            },
+          );
+          beneficiaryId = created?.id ?? null;
+        } catch (caught) {
+          if (caught instanceof ApiError && caught.status === 409) {
+            // The destination row already exists (another flow created it) — re-list and
+            // match honestly rather than inventing an id.
+            try {
+              const refreshed = await BankWithdrawalApi.listBankBeneficiaries();
+              setSaved(refreshed);
+              beneficiaryId =
+                refreshed.find(
+                  (b) =>
+                    b.bankCode === selectedBank.bankCode &&
+                    (b.receivingNumber ?? '') === accountNumber,
+                )?.id ?? null;
+            } catch {
+              beneficiaryId = null;
+            }
+            if (!beneficiaryId) {
+              setError(
+                'This destination already exists but could not be matched to your recipients. Nothing was sent.',
+              );
+              return;
+            }
+          } else if (caught instanceof ApiError && caught.status === 404) {
+            setError('Account not found at the destination bank. No payment can continue.');
+            setLookup({ phase: 'notFound' });
+            return;
+          } else if (caught instanceof ApiError && caught.status === 400) {
+            setError(
+              caught.message ||
+                'The recipient could not be verified for transfer. Check the account and bank, then try again.',
+            );
+            return;
+          } else if (caught instanceof ApiError && caught.status === 503) {
+            setError(
+              'Recipient verification is temporarily unavailable. Nothing was sent and no recipient was stored.',
+            );
+            return;
+          } else {
+            setError(
+              'The recipient could not be confirmed. Nothing was sent. Try again in a moment.',
+            );
+            return;
+          }
+        }
+      }
+      if (!beneficiaryId) {
+        setError('The recipient binding could not be prepared. Nothing was sent.');
+        return;
+      }
+      setDestinationBeneficiaryId(beneficiaryId);
+      const quote = await BankTransferPricingApi.preview({
+        beneficiaryId,
+        amountMinor: parsed,
+        walletId: primaryWallet?.id,
+      });
+      setPricing(quote);
+      setStage('review');
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 400) {
+        setError(caught.message || 'This amount could not be priced. Nothing was sent.');
+      } else {
+        setError('A transfer quote could not be prepared. Nothing was sent.');
+      }
+    } finally {
+      setReviewBusy(false);
+    }
+  };
+
+  /**
+   * F06 Save option (v2 Part B semantics): for a NEW binding the preference is set at creation
+   * and can be revised while reviewing — it only ever touches `saved_at` on this row. An
+   * existing Saved recipient's preference is never changed from this transfer.
+   */
+  const changeSavePreference = async (next: boolean) => {
+    if (!destinationBeneficiaryId || existingDestination || submitting) return;
+    const previous = saveRecipient;
+    setSaveRecipient(next);
+    try {
+      await ApiClient.patch(`/customers/me/banking/beneficiaries/${destinationBeneficiaryId}`, {
+        saved: next,
+      });
+    } catch {
+      setSaveRecipient(previous);
+      setError(
+        'The saving preference could not be updated. The transfer itself is unaffected — you can still continue.',
+      );
+    }
+  };
+
+  const submit = async () => {
+    if (submitting || reviewBusy) return;
+    if (!primaryWallet) {
+      setError('No active NGN wallet is available.');
+      return;
+    }
+    if (!destinationBeneficiaryId) {
+      setError('The recipient could not be prepared. Re-check the account and try again.');
+      return;
+    }
+    const parsed = minor(amount);
+    if (!parsed) {
+      setError('Enter an amount greater than zero, with at most two decimal places.');
+      return;
+    }
+    if (overBalance) {
+      setError('That is more than your available balance.');
+      return;
+    }
+    if (!/^\d{4,12}$/.test(pin)) {
+      setError('Enter your transaction PIN (4 to 12 digits).');
+      return;
+    }
+
+    // Recovery safeguard: an unresolved earlier attempt must not be silently overwritten by a
+    // different logical transfer (same contract as the bank-withdrawal journey).
+    let effectiveIdempotencyKey = idempotencyKey;
+    let effectiveCreatedAt = restoredIntent?.createdAt ?? staleIntent?.createdAt ?? null;
+    if (staleIntent || restoredIntent) {
+      const anchor = staleIntent ?? restoredIntent!;
+      const candidate = {
+        walletAccountId: primaryWallet.id,
+        beneficiaryId: destinationBeneficiaryId,
+        amountMinor: parsed,
+        currency: 'NGN' as const,
+      };
+      let matches = true;
+      try {
+        matches = matchesPendingIntent(anchor, candidate);
+      } catch {}
+      if (!matches) {
+        const unresolved = await isExactPendingUnresolvedOnServer(anchor.idempotencyKey);
+        if (unresolved) {
+          setError(
+            'A previous transfer is still pending confirmation. Check your history or transfer status before starting a new one. Nothing was sent.',
+          );
+          return;
+        }
+        effectiveIdempotencyKey = newIdempotencyKey();
+        effectiveCreatedAt = new Date().toISOString();
+        setIdempotencyKey(effectiveIdempotencyKey);
+      } else {
+        effectiveIdempotencyKey = anchor.idempotencyKey;
+        effectiveCreatedAt = anchor.createdAt;
+        setIdempotencyKey(effectiveIdempotencyKey);
+      }
+    } else {
+      effectiveCreatedAt = new Date().toISOString();
+    }
+
+    setSubmitting(true);
+    setError('');
+    const pinSnapshot = pin;
+    setPin('');
+    // Durable persistence is mandatory: without it a process death could lose the recovery
+    // identity and cause a duplicate debit.
+    try {
+      await savePendingBankWithdrawalIntent({
+        customerId: customerIdForRecovery,
+        walletAccountId: primaryWallet.id,
+        beneficiaryId: destinationBeneficiaryId,
+        amountMinor: parsed,
+        currency: 'NGN',
+        idempotencyKey: effectiveIdempotencyKey,
+        createdAt: effectiveCreatedAt ?? new Date().toISOString(),
+      });
+    } catch {
+      setError(
+        'Could not save recovery information. Please check storage permissions and try again. Nothing was sent.',
+      );
+      setSubmitting(false);
+      return;
+    }
+    try {
+      const initiated = await BankWithdrawalApi.initiate(
+        {
+          walletAccountId: primaryWallet.id,
+          beneficiaryId: destinationBeneficiaryId,
+          amountMinor: parsed,
+          pin: pinSnapshot,
+        },
+        effectiveIdempotencyKey,
+      );
+      setAuthorizedAmount(parsed);
+      setResult(initiated);
+      try {
+        await clearPendingBankWithdrawalIntent(customerIdForRecovery);
+      } catch {}
+    } catch (caught: unknown) {
+      const status = caught instanceof ApiError ? caught.status : 0;
+      if (status === 401 || status === 403) {
+        setError('Your session or PIN was rejected. Nothing was sent.');
+      } else if (status === 503) {
+        setError(
+          'Bank transfers are not available right now. Nothing was sent and nothing was reserved.',
+        );
+      } else if (status === 409 || status === 400) {
+        setError(
+          caught instanceof ApiError && caught.message
+            ? caught.message
+            : 'This transfer could not be completed. Nothing was sent.',
+        );
+      } else {
+        setError(
+          'We could not confirm the outcome of this transfer. Do not submit it again; check your history or contact support.',
+        );
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const resetAll = () => {
+    setResult(null);
+    setAccountNumber('');
+    setSelectedBank(null);
+    setStage('details');
+    setAmount('');
+    setPin('');
+    setError('');
+    setSelectedName(null);
+    setLookup({ phase: 'idle' });
+    inFlightKey.current = null;
+    requestSeq.current += 1;
+    resetExecutionState();
+    setIdempotencyKey(newIdempotencyKey());
+    setStaleIntent(null);
+    setRestoredIntent(null);
+  };
+
+  if (result) {
+    const trackable = !!result.operationReference;
+    const headline =
+      result.state === 'RESERVED'
+        ? 'Transfer authorised'
+        : result.state === 'SETTLED'
+          ? 'Transfer settled'
+          : 'Transfer released';
+    const body =
+      result.state === 'RESERVED'
+        ? // RESERVED means the amount is reserved and the dispatch is queued. It does not mean
+          // the bank has paid — only the bank saying so does, and this screen never claims it.
+          'Your funds are reserved. The bank has not confirmed payment yet; you will be able to track this transfer once it enters the bank network.'
+        : result.state === 'SETTLED'
+          ? 'This transfer has been settled on the strength of an independently verified provider outcome.'
+          : 'The reservation for this transfer was released and the funds returned to your wallet.';
+    return (
+      <SafeAreaView style={styles.container}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.resultCard} testID="bank-transfer-result">
+            <Text style={styles.fixtureLabel}>To Banks</Text>
+            <Text style={styles.resultTitle} testID="bank-transfer-result-title">
+              {headline}
+            </Text>
+            <Text style={styles.resultBody}>{body}</Text>
+            {result.replayed && (
+              <Text style={styles.resultBody}>
+                This is a record of your earlier submission, not a new one.
+              </Text>
+            )}
+            <View style={styles.reviewRow}>
+              <Text style={styles.reviewLabel}>Amount</Text>
+              <Text style={styles.reviewValue}>{money(authorizedAmount)}</Text>
+            </View>
+            <View style={styles.reviewRow}>
+              <Text style={styles.reviewLabel}>Reference</Text>
+              <Text style={styles.reviewValue} selectable>
+                {result.operationReference ?? result.commitmentId}
+              </Text>
+            </View>
+          </View>
+          {trackable ? (
+            <Button
+              testID="track-transfer"
+              label="Track this transfer"
+              onPress={() =>
+                navigation.navigate('TransferStatus', {
+                  operationReference: result.operationReference as string,
+                })
+              }
+            />
+          ) : (
+            <Text style={styles.footerNote}>
+              This transfer is registered but has no bank dispatch reference yet. Check your
+              transaction history before making another transfer.
+            </Text>
+          )}
+          <Button label="Done" variant="outline" onPress={() => navigation.navigate('Home')} />
+          <Button label="Make another transfer" variant="outline" onPress={resetAll} />
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -271,6 +741,26 @@ export function BankTransferScreen(_props: Props) {
           <Text style={styles.errorText} testID="bank-error">
             {error}
           </Text>
+        )}
+
+        {(staleIntent || restoredIntent) && !error && (
+          <View style={styles.resultCard} testID="stale-recovery-banner">
+            <Text style={styles.resultTitle}>Unconfirmed transfer</Text>
+            <Text style={styles.resultBody}>
+              {restoredIntent
+                ? `Amount ${money(restoredIntent.amountMinor)} from ${new Date(
+                    restoredIntent.createdAt,
+                  ).toLocaleDateString()}. It may still be processing.`
+                : 'A previous transfer may still be processing.'}
+            </Text>
+            <Button
+              testID="stale-clear"
+              label="Dismiss — after checking it is finished"
+              variant="outline"
+              size="small"
+              onPress={() => void handleClearStale()}
+            />
+          </View>
         )}
 
         <View style={styles.field}>
@@ -410,12 +900,10 @@ export function BankTransferScreen(_props: Props) {
               variant="outline"
               size="small"
               onPress={() => {
+                // Same destination, deliberate re-issue: bump the nonce so the effect runs again.
                 inFlightKey.current = null;
-                requestSeq.current += 1;
                 setLookup({ phase: 'idle' });
-                // Re-issue by nudging the effect with the same key.
-                setAccountNumber((value) => value);
-                setSelectedBank((bank) => (bank ? { ...bank } : null));
+                setRetryNonce((value) => value + 1);
               }}
             />
           </View>
@@ -535,67 +1023,97 @@ export function BankTransferScreen(_props: Props) {
             />
             <Button
               testID="review-transfer"
-              label="Review transfer"
-              onPress={() => {
-                const amountMinor = minor(amount);
-                if (!amountMinor) {
-                  setError('Enter an amount greater than zero, with at most two decimal places.');
-                  return;
-                }
-                setError('');
-                setStage('review');
-              }}
+              label={reviewBusy ? 'Preparing review…' : 'Review transfer'}
+              loading={reviewBusy}
+              disabled={reviewBusy}
+              onPress={() => void openReview()}
             />
             <Text style={styles.footerNote}>
-              {selectedName ? `${selectedName} is confirmed. ` : ''}Review shows a clearly labeled
-              fixture preview — no bank quote is connected yet.
+              {selectedName ? `${selectedName} is confirmed. ` : ''}Review shows the server-priced
+              fee and the exact total debit before you authorise anything.
             </Text>
           </View>
         )}
 
-        {verified && stage === 'review' && (
-          <View style={styles.resultCard} testID="fixture-review">
+        {verified && stage === 'review' && destinationBeneficiaryId && pricing && (
+          <View style={styles.resultCard} testID="transfer-review">
             <Text style={styles.resultTitle}>Review</Text>
-            <Text style={styles.fixtureLabel} testID="fixture-quote-label">
-              {FIXTURE_QUOTE_LABEL}
+            <Text style={styles.fixtureLabel} testID="quote-source">
+              {pricing.pricingSource === 'APPROVED_RULE'
+                ? 'Live quote — server-priced from the approved fee rule.'
+                : 'Live quote — no fee rule is configured, so no fee is charged.'}
             </Text>
             <View style={styles.reviewRow}>
               <Text style={styles.reviewLabel}>Amount:</Text>
-              <Text style={styles.reviewValue}>{money(minor(amount) ?? '0')}</Text>
+              <Text style={styles.reviewValue}>{money(pricing.principalMinor)}</Text>
             </View>
             <View style={styles.reviewRow}>
-              <Text style={styles.reviewLabel}>Fee (fixture):</Text>
-              <Text style={styles.reviewValue}>{money(FIXTURE_FEE_MINOR)}</Text>
-            </View>
-            <View style={styles.reviewRow}>
-              <Text style={styles.reviewLabel}>VAT (fixture):</Text>
-              <Text style={styles.reviewValue}>{money(FIXTURE_VAT_MINOR)}</Text>
-            </View>
-            <View style={styles.reviewRow}>
-              <Text style={styles.reviewTotalLabel}>Total debit (fixture):</Text>
-              <Text style={styles.reviewTotalValue}>
-                {money(fixtureTotalMinor(minor(amount) ?? '0'))}
+              <Text style={styles.reviewLabel}>Fee:</Text>
+              <Text style={styles.reviewValue} testID="quote-fee">
+                {money(pricing.feeMinor)}
               </Text>
             </View>
+            <View style={styles.reviewRow}>
+              <Text style={styles.reviewLabel}>VAT:</Text>
+              <Text style={styles.reviewValue} testID="quote-vat">
+                {money(pricing.vatMinor)}
+              </Text>
+            </View>
+            <View style={styles.reviewRow}>
+              <Text style={styles.reviewTotalLabel}>Total debit:</Text>
+              <Text style={styles.reviewTotalValue} testID="quote-total">
+                {money(pricing.totalDebitMinor)}
+              </Text>
+            </View>
+            {existingDestination ? (
+              <Text style={styles.footerNote} testID="save-note">
+                Saved recipient — this transfer does not change its saving preference.
+              </Text>
+            ) : (
+              <Button
+                testID="save-recipient-toggle"
+                label={saveRecipient ? 'Save recipient: on' : 'Save recipient: off'}
+                variant={saveRecipient ? 'secondary' : 'outline'}
+                size="small"
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: saveRecipient }}
+                disabled={submitting}
+                onPress={() => void changeSavePreference(!saveRecipient)}
+              />
+            )}
             <Text style={styles.label}>Transaction PIN</Text>
             <TextInput
               testID="bank-pin"
               style={styles.input}
               secureTextEntry
               keyboardType="number-pad"
-              maxLength={4}
-              placeholder="Enter your 4-digit PIN"
+              maxLength={12}
+              placeholder="Enter your transaction PIN"
               placeholderTextColor={theme.colors.neutral.gray}
               value={pin}
               onChangeText={setPin}
             />
-            <Button testID="bank-confirm" label="Confirm transfer" disabled onPress={() => {}} />
-            <Text style={styles.footerNote}>{FIXTURE_CONFIRM_NOTE}</Text>
+            <Button
+              testID="bank-confirm"
+              label="Confirm transfer"
+              loading={submitting}
+              disabled={submitting || reviewBusy}
+              onPress={() => void submit()}
+            />
+            <Text style={styles.footerNote}>
+              Your PIN authorises the exact total above. The funds are reserved first; the bank
+              confirms payment separately, and you can track the transfer afterwards.
+            </Text>
             <Button
               label="Back to details"
               variant="outline"
               size="small"
-              onPress={() => setStage('details')}
+              disabled={submitting}
+              onPress={() => {
+                setStage('details');
+                setPin('');
+                setError('');
+              }}
             />
           </View>
         )}
@@ -642,7 +1160,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.neutral.offWhite,
   },
   pickerList: { maxHeight: 240 },
-  pickerRow: { gap: 8, alignItems: 'flex-start', paddingVertical: 6 },
+  pickerRow: { gap: 6, alignItems: 'flex-start', paddingVertical: 6 },
   pickerItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -659,6 +1177,8 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 6,
     borderWidth: 1,
+    borderColor: theme.colors.board.hairline,
+    backgroundColor: theme.colors.neutral.white,
   },
   resultChecking: {
     backgroundColor: theme.colors.board.mintChip,
@@ -725,6 +1245,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 6,
     overflow: 'hidden',
+    alignSelf: 'flex-start',
   },
   reviewRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 },
   reviewLabel: { fontSize: 13, color: theme.colors.neutral.slate },
