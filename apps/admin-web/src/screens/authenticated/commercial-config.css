@@ -277,3 +277,85 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* --- P05 CURRENT / PROPOSED comparison ------------------------------------------------------- */
+
+.mn-cfg__diff {
+  padding: var(--mn-space-4, 16px);
+  background: var(--mn-surface, #ffffff);
+  border: 1px solid var(--mn-border, #d6ded8);
+  border-radius: var(--mn-radius-lg, 12px);
+}
+
+.mn-cfg__diff-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.mn-cfg__diff-summary {
+  margin: 0;
+  font-size: var(--mn-font-size-xs, 12px);
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-cfg__diff-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--mn-font-size-sm, 13px);
+}
+
+.mn-cfg__diff-table thead th {
+  padding: 8px 10px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--mn-text-secondary, #4b5a53);
+  background: var(--mn-surface-sunken, #f5f8f6);
+  border-bottom: 1px solid var(--mn-border, #d6ded8);
+}
+
+.mn-cfg__diff-table tbody th {
+  padding: 10px;
+  width: 34%;
+  text-align: left;
+  font-weight: 600;
+  color: var(--mn-text-secondary, #4b5a53);
+  border-bottom: 1px solid var(--mn-border-subtle, #eaeeeb);
+}
+
+.mn-cfg__diff-table tbody td {
+  padding: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--mn-text-primary, #16211c);
+  border-bottom: 1px solid var(--mn-border-subtle, #eaeeeb);
+}
+
+.mn-cfg__diff-row--changed td:last-child {
+  font-weight: 700;
+}
+
+.mn-cfg__diff-flag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--mn-text-primary, #16211c);
+  background: var(--mn-gold-soft, #fdf6e3);
+  border: 1px solid var(--mn-gold, #c9a227);
+  border-radius: 999px;
+}
+
+.mn-cfg__diff-meta {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--mn-border-subtle, #eaeeeb);
+}
