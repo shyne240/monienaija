@@ -212,3 +212,19 @@ test('an unexpected effective-class envelope is reported as unresolved, never pr
   expect(screen.queryByText(/Currently:/)).toBeNull();
   expect(document.body.textContent).not.toContain('undefined');
 });
+
+
+test('C16 review keeps current class, requested class and effect together before sending', async () => {
+  render(<CustomerClassAssignmentPanel customerId="one" canManage />);
+  await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
+  const review = screen.getByRole('group', { name: 'Proposed assignment' });
+  expect(review.textContent).toMatch(/Current class\s*Standard \(STANDARD\)/);
+  expect(review.textContent).toMatch(/Requested class\s*No class selected/);
+  fireEvent.change(screen.getByLabelText(/Target class/), { target: { value: 'PREMIUM' } });
+  expect(review.textContent).toMatch(/Requested class\s*Premium \(PREMIUM\)/);
+  expect(review.textContent).toMatch(/Pricing effect\s*Use applicable configured rules/);
+  expect(review.textContent).toMatch(/Limit effect\s*Not configured · requires review/);
+  expect(review.textContent).toMatch(/No default limits or fees/);
+  // Selecting a class alone must never write.
+  expect(ApiClient.post as jest.Mock).not.toHaveBeenCalled();
+});

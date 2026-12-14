@@ -261,6 +261,44 @@ export const CustomerClassAssignmentPanel: React.FC<{
                   disabled={state === 'saving'}
                 />
               </label>
+              {/* C16 — review the proposed assignment before it is sent: current class,
+                  requested class and the effect are kept together, and no policy value is
+                  invented to make the form look complete. */}
+              <div className="cm-assignment-review" role="group" aria-label="Proposed assignment">
+                <p className="cm-eyebrow">PROPOSED ASSIGNMENT</p>
+                <dl className="cm-detail-grid">
+                  <div>
+                    <dt>Current class</dt>
+                    <dd>
+                      {effective ? `${effective.className} (${effective.classCode})` : 'Not assigned'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Requested class</dt>
+                    <dd>
+                      {target
+                        ? (() => {
+                            const choice = classes.find((c) => c.code === target);
+                            return choice ? `${choice.name} (${choice.code})` : target;
+                          })()
+                        : 'No class selected'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Pricing effect</dt>
+                    <dd>Use applicable configured rules</dd>
+                  </div>
+                  <div>
+                    <dt>Limit effect</dt>
+                    <dd>Not configured · requires review</dd>
+                  </div>
+                </dl>
+                <p className="cm-policy-note cm-policy-note-warning" role="note">
+                  <strong>No default limits or fees.</strong> Do not supply a policy value to make
+                  the form look complete — class membership does not override KYC, institution
+                  scope, account state or service availability.
+                </p>
+              </div>
               <button
                 type="submit"
                 disabled={state === 'saving' || !target || reason.trim().length < 3}

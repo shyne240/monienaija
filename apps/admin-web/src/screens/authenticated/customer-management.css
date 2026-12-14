@@ -1744,3 +1744,12 @@
   justify-content: flex-start;
   margin: 4px 0 14px;
 }
+
+/* C16 — proposed-assignment review block kept with the current class and effect. */
+.cm-assignment-review {
+  border: 1px solid var(--cm-border, #e2e8f0);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin: 12px 0;
+  background: #fff;
+}
