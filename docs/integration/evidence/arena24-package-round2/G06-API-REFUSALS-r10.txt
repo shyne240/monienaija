@@ -1,0 +1,5 @@
+submitter approves B (expect 403):      403 {"statusCode":403,"code":"REQUEST_ERROR","message":"Separation of duties: the operator who submitted this appl
+SUPER_ADMIN activates UNAPPROVED B (expect 409, no mutation): 409 {"statusCode":409,"code":"CONFLICT","message":"Only APPROVED applications can be activated","error":"Conflict","timestamp":"2026-12-14T21:35
+repeat activation of already ACTIVE A (recovery, expect 200, same Agent):
+  first: 9b807e34-bead-4f23-b029-1c75a8085429 ACTIVE
+  second: 200 9b807e34-bead-4f23-b029-1c75a8085429 ACTIVE
