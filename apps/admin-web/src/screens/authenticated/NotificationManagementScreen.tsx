@@ -488,7 +488,10 @@ const NotificationManagementWorkspace: React.FC<{
           (item) =>
             item.templateEditable &&
             item.deliveryClass !== 'SECURITY' &&
-            !SECURITY_LOCKED_EVENT_TYPES.has(item.eventType),
+            !SECURITY_LOCKED_EVENT_TYPES.has(item.eventType) &&
+            // Only ask for a channel's templates when the event actually has that channel.
+            // customer.staff_message is SMS-only; an EMAIL request for it is refused by the API.
+            (channel === 'SMS' ? item.smsEnabled !== undefined : item.emailEnabled !== undefined),
         )
         .map((item) => item.eventType);
 
