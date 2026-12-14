@@ -42,11 +42,12 @@ removed on the strength of a 12/12-without-lock run.
 converted to a `409` conflict rather than surfacing as a driver error. That is what the run
 demonstrated on those schedules.
 
-**Suggested action (Arena 22's call):** correct the comment to name the retry/`409` conversion as the
-containment, and say plainly that the lock is not what makes this safe. **Do not remove the lock** —
-this handoff is not proposing a behaviour change, only an accurate description. The original
-concurrency run results must be preserved verbatim, and the withdrawn 12/12-without-lock run
-explained rather than deleted.
+**Suggested action (Arena 22's call):** narrow the comment to what was measured — that on the tested
+schedules the retry/`409` conversion is what contained the race, and that the lock was not what
+contained it there. Do not state the lock has no role in other schedules. **Do not remove the lock** —
+this handoff proposes no behaviour change, only an accurate description. The original concurrency run
+results must be preserved verbatim, and the withdrawn 12/12-without-lock run explained rather than
+deleted.
 
 **Why the Agent-client task did not fix it:** it is Arena 22's file, and this task was explicitly
 scoped to the client and told not to edit that service.
@@ -71,7 +72,7 @@ the endpoint is missing.
 binding race *twice*, the second loss is said to surface as `500` instead of `409`. This rests on
 reading the client contract, not on an observed server response.
 
-**Why it matters:** the client's contract distinguishes these. `409` with a
+**Why it would matter if reproduced:** the client's contract distinguishes these. `409` with a
 `PUSH_INSTALLATION_BINDING*` code is **terminal and correct** — "this installation belongs to another
 Agent; that Agent must sign out, or sign in here to complete handover" — and the client deliberately
 never retries it and never regenerates the installation id to escape it
@@ -79,8 +80,10 @@ never retries it and never regenerates the installation id to escape it
 `BACKEND_REJECTED` branch instead, which tells the Agent nothing actionable and invites a retry loop
 the contract was designed to prevent.
 
-**Suggested action:** map the second conflict to the same `409` + stable code rather than letting it
-fall through to `500`. The client needs no change for this; it already handles `409` correctly.
+**Suggested action — reproduction first.** Arena 22 owns the endpoint. Reproduce the double loss
+before changing anything: if a `500` is observed, map the second conflict to the same `409` + stable
+code rather than letting it fall through. The client needs no change either way; it already handles
+`409` correctly.
 
 **Verification note:** this cannot be confirmed or refuted from the client side, and it should not be
 closed on the strength of the client's tests. **Reproduction by Arena 22 is the next step** — a real
