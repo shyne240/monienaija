@@ -195,6 +195,12 @@ This section lists only the round-10 uploads. Earlier b7af0f8 uploads remain in 
 | P06 capture applied result | `1AAWHgJtt1myhBSY_UonhrAPcZ29MDyej` | https://drive.google.com/file/d/1AAWHgJtt1myhBSY_UonhrAPcZ29MDyej/view?usp=drivesdk |
 | P06 capture maker form | `1nNwO6m8Gh0CNgjE8vGUUkXZodSVslygv` | https://drive.google.com/file/d/1nNwO6m8Gh0CNgjE8vGUUkXZodSVslygv/view?usp=drivesdk |
 | Customer staff-message browser run c59f9ff | `1nbFiB7I5mad74XruifkgsMB2PeUK-auBH9NDAyFNpD8` | https://docs.google.com/document/d/1nbFiB7I5mad74XruifkgsMB2PeUK-auBH9NDAyFNpD8/edit?usp=drivesdk |
+| N13 customer capture c1-panel c59f9ff | `1MHIzrzPWm5WYLtadP2HYd5ekOhzC0E_L` | https://drive.google.com/file/d/1MHIzrzPWm5WYLtadP2HYd5ekOhzC0E_L/view?usp=drivesdk |
+| N13 customer capture c2-link-refused c59f9ff | `1gjUn8Jw9Mewnubk5TKrpryIHFuRocPuU` | https://drive.google.com/file/d/1gjUn8Jw9Mewnubk5TKrpryIHFuRocPuU/view?usp=drivesdk |
+| N13 customer capture c3-preview c59f9ff | `1zFua3PYsWL-xF1XIEssbefwENDI1CVin` | https://drive.google.com/file/d/1zFua3PYsWL-xF1XIEssbefwENDI1CVin/view?usp=drivesdk |
+| N13 customer capture c4-result c59f9ff | `11C5dQMR3WjgayM78IQS0aHcnWSxY8Z05` | https://drive.google.com/file/d/11C5dQMR3WjgayM78IQS0aHcnWSxY8Z05/view?usp=drivesdk |
+| N13 customer capture c5-reopened c59f9ff | `1u2RxVkI-0vgbRbu3GQ8zR6aZt3EgAUlW` | https://drive.google.com/file/d/1u2RxVkI-0vgbRbu3GQ8zR6aZt3EgAUlW/view?usp=drivesdk |
+| N13 customer capture c6-no-preference c59f9ff | `1r7hPKkWMiWtzPtLByGYYGI0R2yw7idzI` | https://drive.google.com/file/d/1r7hPKkWMiWtzPtLByGYYGI0R2yw7idzI/view?usp=drivesdk |
 
 Links, each label on its own line and the full URL in a code block:
 
@@ -220,6 +226,6 @@ CURRENT INDEX (current Drive copy)
 https://docs.google.com/document/d/1eZU5PJp0dfapmDylHTAI_QsrP1gsfbFxV8-UO9PCueQ/edit?usp=drivesdk
 ```
 
-## Customer staff-message send (c59f9ff, local)
+## Customer staff-message send (c59f9ff; reconciliation 0e65090)
 
-Browser run on the simulated console provider: navigation, link refusal, preview, confirm, history, reopen, and no-preference refusal. Local commit only; evidence in `CUSTOMER-SEND-BROWSER-RUN.md`. N13 is an implemented deviation (in-panel composer, fixed SMS channel), pending owner review. Drive copy: https://docs.google.com/document/d/1nbFiB7I5mad74XruifkgsMB2PeUK-auBH9NDAyFNpD8/edit?usp=drivesdk
+Browser run on the simulated console provider: navigation, link refusal, preview, confirm, history, reopen, and no-preference refusal. Accepted scope: custom SMS on the simulated console provider, one directly seeded preference fixture. Not push, not handset delivery, not full notification-management acceptance. Evidence and N13 channel reconciliation in `CUSTOMER-SEND-BROWSER-RUN.md`. N13 is an implemented deviation (in-panel composer, fixed SMS channel), pending owner review, not approved. Arena 22 agent and staff messaging is unmerged draft source (PR #115, ungranted); not enabled here. Drive copy: https://docs.google.com/document/d/1nbFiB7I5mad74XruifkgsMB2PeUK-auBH9NDAyFNpD8/edit?usp=drivesdk
