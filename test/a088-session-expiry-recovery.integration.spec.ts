@@ -44,7 +44,10 @@ import { createIntegrationDataSource, destroyIntegrationDataSource } from './sup
 import { makeCustomerFinanciallyEligible } from './support/kyc-test-fixtures';
 import { createTestEvidenceReader } from './support/kyc-test-evidence-reader';
 import { GovernedFinancialFixture } from './support/governed-financial-fixture';
-import { permissiveAgentLimitRules, assignAgentClassLimitProfile } from './support/agent-limit-fixtures';
+import {
+  permissiveAgentLimitRules,
+  assignAgentClassLimitProfile,
+} from './support/agent-limit-fixtures';
 import {
   createDeskOtpFixture,
   overrideSmsProvider,

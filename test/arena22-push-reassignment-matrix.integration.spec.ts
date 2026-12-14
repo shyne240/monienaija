@@ -594,7 +594,9 @@ describe('ARENA 22 — destination reassignment matrix (real HTTP)', () => {
     }).expect(201);
     const firstSecret = created.body.bindingSecretIssued as string;
 
-    const retry = await register(bearer, { installationId, token: token('nodisclose') }).expect(201);
+    const retry = await register(bearer, { installationId, token: token('nodisclose') }).expect(
+      201,
+    );
     expect(retry.body.bindingSecretIssued).toBeNull();
     expect(JSON.stringify(retry.body)).not.toContain(firstSecret);
   });
@@ -630,10 +632,11 @@ describe('ARENA 22 — destination reassignment matrix (real HTTP)', () => {
     expect(rotated[0]!.at).not.toBeNull();
 
     // Single live verifier: the superseded secret is DEAD, not merely superseded by convention.
-    const dead = await register(
-      (await login((await agent()))),
-      { installationId, token: token('reset-b'), bindingSecret: original },
-    );
+    const dead = await register(await login(await agent()), {
+      installationId,
+      token: token('reset-b'),
+      bindingSecret: original,
+    });
     expect(dead.status).toBe(409);
     expect(dead.body.code).toBe('PUSH_INSTALLATION_BINDING_INVALID');
 
@@ -750,7 +753,9 @@ describe('ARENA 22 — destination reassignment matrix (real HTTP)', () => {
     const agentId = await agent();
     const bearer = await login(agentId);
     const installationId = randomUUID();
-    const created = await register(bearer, { installationId, token: token('store-fail') }).expect(201);
+    const created = await register(bearer, { installationId, token: token('store-fail') }).expect(
+      201,
+    );
     expect(typeof created.body.bindingSecretIssued).toBe('string');
 
     // The row briefly has no verifier only when the mechanism never applied to it; a client-side

@@ -76,13 +76,16 @@ export function isUnavailableDependencyError(error: unknown): boolean {
   // Postgres SQLSTATE classes: 42 undefined object, 08 connection exception, 57 operator intervention.
   const code = typeof err.code === 'string' ? err.code : '';
   if (/^(42|08|57)/.test(code)) return true;
-  if (/ECONNREFUSED|ETIMEDOUT|ECONNRESET|EPIPE|Connection terminated|not connected/i.test(
-    `${err.message ?? ''}`,
-  ))
+  if (
+    /ECONNREFUSED|ETIMEDOUT|ECONNRESET|EPIPE|Connection terminated|not connected/i.test(
+      `${err.message ?? ''}`,
+    )
+  )
     return true;
-  if (err.name === 'QueryFailedError' && /does not exist|relation .* does not exist/i.test(
-    `${err.message ?? ''}`,
-  ))
+  if (
+    err.name === 'QueryFailedError' &&
+    /does not exist|relation .* does not exist/i.test(`${err.message ?? ''}`)
+  )
     return true;
   return false;
 }
@@ -203,5 +206,4 @@ export class IdentityEligibilityService {
     }
     return { verdict: 'ELIGIBLE', reason: 'CURRENT_APPROVED_ASSESSMENT' };
   }
-
 }

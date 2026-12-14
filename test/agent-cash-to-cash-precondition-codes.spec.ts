@@ -142,9 +142,7 @@ describe('Cash-to-Cash precondition machine codes', () => {
       identityEligibility: unknown;
       preconditionFailure: (code: string, message: string) => Error;
     };
-    claimService.identityEligibility = new IdentityEligibilityService(
-      {} as never,
-    );
+    claimService.identityEligibility = new IdentityEligibilityService({} as never);
     // bind the private code helper so the refusals carry machine codes as in production
     (claimService as unknown as { preconditionFailure: unknown }).preconditionFailure = (
       AgentCashToCashClaimService.prototype as unknown as {

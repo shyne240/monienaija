@@ -19,10 +19,12 @@ import { AgentAppController } from '../src/agent/agent-app.controller';
 
 type Principal = { type: string; agentId?: string; customerId?: string };
 
-function controllerWith(overrides: {
-  resolve?: jest.Mock;
-  evaluate?: jest.Mock;
-} = {}) {
+function controllerWith(
+  overrides: {
+    resolve?: jest.Mock;
+    evaluate?: jest.Mock;
+  } = {},
+) {
   const resolve =
     overrides.resolve ??
     jest.fn().mockResolvedValue({
@@ -42,10 +44,8 @@ function controllerWith(overrides: {
     });
 
   // Construct with only the collaborators this route touches; the rest are inert.
-  const controller = Object.create(AgentAppController.prototype) as AgentAppController & Record<
-    string,
-    unknown
-  >;
+  const controller = Object.create(AgentAppController.prototype) as AgentAppController &
+    Record<string, unknown>;
   (controller as unknown as { recipientResolution: unknown }).recipientResolution = {
     resolveForWalletTransfer: resolve,
   };

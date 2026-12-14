@@ -732,9 +732,9 @@ describe('ARENA 22 — workforce push preview/confirm revalidation (real Postgre
       'institution.attribution.view',
     ]);
 
-    await expect(
-      sender.createPreview('AGENT', agentId, 'Hello.', wouldBePlatform),
-    ).rejects.toThrow(/SENDER_NOT_ASSIGNED_TO_INSTITUTION/);
+    await expect(sender.createPreview('AGENT', agentId, 'Hello.', wouldBePlatform)).rejects.toThrow(
+      /SENDER_NOT_ASSIGNED_TO_INSTITUTION/,
+    );
   });
 
   it('a principal properly assigned to the institution still sends, proving the gate is scope not denial', async () => {

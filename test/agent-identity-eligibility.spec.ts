@@ -76,7 +76,12 @@ describe('A086 identity eligibility — tri-state evaluation', () => {
   it('an expired current assessment is INELIGIBLE for both methods', async () => {
     const expired = { ...approvedCashRow, assessment_unexpired: false };
     for (const method of ['CUSTOMER_WALLET', 'AGENT_CASH'] as const) {
-      const result = await service.evaluate(queryableFrom([expired]), 'cust-1', method, 'PREFLIGHT');
+      const result = await service.evaluate(
+        queryableFrom([expired]),
+        'cust-1',
+        method,
+        'PREFLIGHT',
+      );
       expect(result.verdict).toBe('INELIGIBLE');
       expect(result.reason).toBe('ASSESSMENT_NOT_CURRENT');
     }
@@ -113,7 +118,12 @@ describe('A086 identity eligibility — tri-state evaluation', () => {
 
   it('AGENT_CASH requires a recorded assessor, mirroring settlement', async () => {
     const noAssessor = { ...approvedCashRow, assessed_by: '   ' };
-    const cash = await service.evaluate(queryableFrom([noAssessor]), 'c', 'AGENT_CASH', 'PREFLIGHT');
+    const cash = await service.evaluate(
+      queryableFrom([noAssessor]),
+      'c',
+      'AGENT_CASH',
+      'PREFLIGHT',
+    );
     const wallet = await service.evaluate(
       queryableFrom([noAssessor]),
       'c',

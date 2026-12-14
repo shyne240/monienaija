@@ -143,9 +143,7 @@ export class AgentAuthenticationController {
       throw new ForbiddenException('Credential rotation is not pending');
     }
     if (dto.newPasscode === dto.currentPassword) {
-      throw new BadRequestException(
-        'The new passcode must differ from the current credential',
-      );
+      throw new BadRequestException('The new passcode must differ from the current credential');
     }
     // Hash server-side with the module's established PBKDF2 convention (same as PIN setter).
     const salt = randomBytes(16);
