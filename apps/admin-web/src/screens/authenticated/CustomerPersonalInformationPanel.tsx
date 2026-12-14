@@ -18,7 +18,7 @@ import {
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import { useDialogFocus } from '../../utils/use-dialog-focus';
-import { maskContactValue } from './customer-masking';
+import { maskContactValue, maskCustomerReference } from './customer-masking';
 import {
   CustomerCountrySelect,
   CustomerFieldError,
@@ -86,6 +86,8 @@ function supportsIdentityDates(type: IdentityType): boolean {
 interface CustomerPersonalInformationPanelProps {
   customerId: string;
   customerType?: string;
+  /** Masked reference for the review aside; never a raw identifier when supplied. */
+  customerReference?: string;
   onProfileUpdated: (profile: Pick<ProfileRecord, 'displayName' | 'legalName'>) => void;
   onVerificationUpdated?: () => void;
   onGuardChange?: (guarded: boolean, busy: boolean) => void;
@@ -259,6 +261,7 @@ export const CustomerPersonalInformationPanel: React.FC<CustomerPersonalInformat
 const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformationPanelProps> = ({
   customerId,
   customerType = 'INDIVIDUAL',
+  customerReference,
   onProfileUpdated,
   onVerificationUpdated,
   onGuardChange,
@@ -1563,7 +1566,9 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
             )}
             {/* C04 — confirm exactly what will be saved: saved vs proposed per field, plus the
                 frame's effect statement. Derived from the form and the loaded profile, never
-                from a guess about server-side consequences. */}
+                from a guess about server-side consequences. The frame's right-hand card states
+                the effect and the re-read requirement before saving. */}
+            <div className="cm-review-layout">
             <section className="cm-before-after" aria-label="Before and after">
               <p className="cm-eyebrow">BEFORE AND AFTER</p>
               {profileChanges.length === 0 ? (
@@ -1589,10 +1594,29 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                 </table>
               )}
             </section>
-            <p className="cm-policy-note" role="note">
-              <strong>Profile update only.</strong> This does not change KYC, account lifecycle,
-              class or institution eligibility.
-            </p>
+            <aside className="cm-card cm-effect-aside" aria-label="Effect of this action">
+              <p className="cm-eyebrow">EFFECT OF THIS ACTION</p>
+              <h3>Effect of this action</h3>
+              <p className="cm-policy-note" role="note">
+                <strong>Profile update only.</strong> This does not change KYC, account lifecycle,
+                class or institution eligibility.
+              </p>
+              <dl className="cm-detail-grid">
+                <div>
+                  <dt>Selected customer</dt>
+                  <dd>
+                    {customerReference
+                      ? maskCustomerReference(customerReference)
+                      : profile?.displayName || profile?.legalName || 'Current customer'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Current version</dt>
+                  <dd>Re-read before save</dd>
+                </div>
+              </dl>
+            </aside>
+            </div>
             <p className="cm-policy-note" role="note" aria-label="Unsaved local draft">
               <strong>Unsaved local draft.</strong> Changing a field does not save automatically.
               Leaving prompts before discarding current edits.

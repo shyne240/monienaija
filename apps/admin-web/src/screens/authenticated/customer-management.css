@@ -1789,3 +1789,8 @@
 .cm-policy-note { margin: 14px 0 0; padding: 12px 14px; border: 1px solid #cfe1ea; border-left: 3px solid #2f6f8f; border-radius: 8px; background: #f2f8fb; color: #26485a; font-size: 12px; line-height: 1.55; }
 .cm-policy-note strong { display: block; margin-bottom: 3px; color: #15394b; font-size: 12px; }
 .cm-policy-note code { font-size: 11px; }
+/* C04 — the review layout pairs the before/after table with the effect aside, as framed. */
+.cm-review-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 15px; align-items: start; }
+@media (min-width: 1200px) { .cm-review-layout { grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); } }
+.cm-effect-aside { padding: 16px; }
+.cm-effect-aside h3 { margin: 3px 0 8px; font-size: 16px; color: #103a2b; }

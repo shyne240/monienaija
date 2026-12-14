@@ -1731,6 +1731,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           <CustomerPersonalInformationPanel
             customerId={customer.id}
             customerType={customer.type}
+            customerReference={customer.reference}
             onGuardChange={reportPersonalGuard}
             onProfileUpdated={(profile) =>
               onCustomerUpdated({
