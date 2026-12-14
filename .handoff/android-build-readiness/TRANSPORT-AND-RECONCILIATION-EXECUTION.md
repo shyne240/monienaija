@@ -53,7 +53,7 @@ The authorized transport SHA was **not** changed.
 | Machine-readable `CUSTOMER_IDENTITY_NOT_APPROVED` refusals | **Yes — untouched baseline** |
 | A088 recovery endpoints + both A088 HTTP test suites | **Yes — untouched baseline** |
 | Arena 22 push: `POST/GET/DELETE /agents/me/push-tokens`, push controller/services, 10 migrations, route policy, env schema, workforce push, notification defaults v3/v4 | **Yes — from the merged side** |
-| Client paths served by the merged server | **41 of 41** agent-app paths the candidate client calls resolve against merged controllers (derived route table, 797 decorator-derived routes, 0 unmatched) |
+| Client paths served by the merged server | **41 of 41** agent-app paths the candidate client calls resolve against merged controllers (derived route table, 826 decorator-derived routes, 0 unmatched) |
 
 ### Checks actually run on `e134c3ee` (batch logs, 13:16–14:14 UTC)
 
@@ -105,6 +105,7 @@ local reconciliation candidate that passed the checks above.
 
 - No Admin Web or Customer implementation was taken into the reconciliation candidate.
 - No merge into any shared branch, no deployment, no activation, no distribution.
-- The main branch `arena/843c38d0-monienaija` HEAD is a documentation tip (`49dca8a5`); the only new
-  remote ref in this round is `handoff/agent3-test-apk` @ `9e3b6b88`.
+- The main branch `arena/843c38d0-monienaija` HEAD is a local documentation tip (`0982238b`); only
+  documentation commits above the pushed tip `354a0459`. The only new remote ref in this round is
+  `handoff/agent3-test-apk` @ `9e3b6b88`; the candidate ref is not on any remote.
 - **All 32 native Android checks remain NOT PERFORMED (0 passed).**
