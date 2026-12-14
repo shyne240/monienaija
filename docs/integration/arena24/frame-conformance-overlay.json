@@ -406,5 +406,13 @@
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
     "notes": "Customer classes screen now has the frame's class search field, status filter, Dependency checklist (products/pricing/limits/eligibility) and 'Configuration is not eligibility' note, preserving tier-default governance and the create-class form. Driven live on the disposable stack as CUSTOMER_SERVICE (real GET /internal/customer-classes), 0 console errors. Remaining: the frame's card-per-row catalogue with 'Review assignment' button is not adopted — existing list markup retained. Commit 836a719."
+  },
+  "C14": {
+    "layout_interaction": "partial",
+    "api_wiring": "not-wired",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "jest",
+    "remaining_dependency": "none",
+    "notes": "Registration wizard summary now shows the frame's saved-draft status rows (Profile / Phone ownership / Address as data only / KYC not approved) and the 'What happens next' note (registration completion is not financial activation; record stays Draft). Verified in jest (customer-registration-wizard.test.tsx 21/21). The summary is the final step of the existing wizard, not a separate route as the frame depicts. Commit 096fc94."
   }
 }
