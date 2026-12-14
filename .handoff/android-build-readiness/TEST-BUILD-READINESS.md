@@ -12,7 +12,7 @@ installed or distributed. No account was created and no charge was incurred.
 |---|---|
 | **Client code HEAD** (last commit touching `apps/agent-mobile/src`, `App.tsx`, `assets`, `package.json`) | `e31a32ba7f64219e24a57ba79f75c5b99e2790cd` |
 | Config-only commit above it | `88eb6677981296976000910d3790d44b41e2f331` (`eas.json` + readiness docs; no app source) |
-| Documentation commits above that | `355cd711`, `19c5bdb6`; the exact full HEAD is reported in the covering message |
+| Documentation commits above that | `355cd711`, `19c5bdb6`, `7866097`, `9a3f433`; full HEAD is reported in the covering message |
 | Server code HEAD in this branch's tree | `a7fb62dc44e6c300a620195dd9207b65972c4128` (no `src/`/`test/` change after it) |
 | Preserved lineage commit | `a7fb62dc44e6c300a620195dd9207b65972c4128` (still an ancestor) |
 | Branch | `arena/843c38d0-monienaija` |
