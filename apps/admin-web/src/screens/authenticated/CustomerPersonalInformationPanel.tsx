@@ -1691,6 +1691,13 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                     noValidate
                     onSubmit={verifyPhone}
                   >
+                    {/* C27 — the challenge flow never fabricates proof; the final state is the
+                        server's verification result, not a UI inference. */}
+                    <p className="cm-policy-note" role="note">
+                      <strong>No fabricated proof.</strong> An expired or incorrect challenge
+                      retains the contact as unverified. Resend follows server policy, not an
+                      invented timer; the code is never logged, exported or prefilled.
+                    </p>
                     <label htmlFor="c360-otp-code">
                       One-time code
                       <input
