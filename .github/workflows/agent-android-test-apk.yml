@@ -1,0 +1,218 @@
+name: Agent Android isolated test APK
+
+# Manual preparation only. No upload, distribution, EAS, deployment or provider activation.
+# Before dispatch, the owner MUST configure this environment with required reviewers,
+# prevent self-review, restrict deployment branches, and set its isolated-test URL variable.
+# An environment name alone does not establish protection or backend isolation.
+# Missing Firebase configuration is NOT a verified push kill switch. Native push and
+# logout/recovery behavior remain unchanged; device/push acceptance is still outstanding.
+on:
+  workflow_dispatch:
+    inputs:
+      isolated_test_api_url:
+        description: Exact approved AGENT_ISOLATED_TEST_API_URL (public build configuration)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read # Required only to verify Environment protection through the API.
+
+concurrency:
+  group: agent-android-isolated-test
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: agent-android-isolated-test
+    defaults:
+      run:
+        shell: bash --noprofile --norc -euo pipefail {0}
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      EXPO_NO_CACHE: '1'
+      EXPO_PUBLIC_API_URL: ${{ inputs.isolated_test_api_url }}
+
+    steps:
+      - name: Fail closed unless environment protection and scoped approval are verifiable
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          APPROVED_URL: ${{ vars.AGENT_ISOLATED_TEST_API_URL }}
+        run: |
+          # Any non-2xx response (including ambiguous 404), missing API permission,
+          # malformed response or missing rule/variable stops execution. Never
+          # substitute a repository variable for environment-scoped approval.
+          gh api "repos/$GH_REPO/environments/agent-android-isolated-test" \
+            > "$RUNNER_TEMP/agent-environment.json"
+          gh api "repos/$GH_REPO/environments/agent-android-isolated-test/variables/AGENT_ISOLATED_TEST_API_URL" \
+            > "$RUNNER_TEMP/agent-environment-url.json"
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const read = name => JSON.parse(fs.readFileSync(path.join(process.env.RUNNER_TEMP, name), 'utf8'));
+          const environment = read('agent-environment.json');
+          const approval = read('agent-environment-url.json');
+          const review = environment.protection_rules?.find(rule => rule.type === 'required_reviewers');
+          const branches = environment.deployment_branch_policy;
+          if (environment.name !== 'agent-android-isolated-test' ||
+              !review?.reviewers?.length || review.prevent_self_review !== true ||
+              !(branches?.protected_branches === true || branches?.custom_branch_policies === true) ||
+              approval.name !== 'AGENT_ISOLATED_TEST_API_URL' ||
+              !approval.value || approval.value !== process.env.APPROVED_URL) {
+            throw new Error('Environment protection or environment-scoped URL approval is unverified');
+          }
+          console.log('Environment protection rules and scoped approval verified through the API.');
+          NODE
+
+      - name: Validate isolated-test endpoint before checkout or dependency execution
+        env:
+          APPROVED_URL: ${{ vars.AGENT_ISOLATED_TEST_API_URL }}
+          REQUESTED_URL: ${{ inputs.isolated_test_api_url }}
+        run: |
+          node <<'NODE'
+          const { isIP } = require('node:net');
+          function validate(requested, approved) {
+            if (!requested || !approved || requested !== approved) {
+              throw new Error('Isolated-test URL is missing or differs from environment approval');
+            }
+            if (requested !== requested.trim() || /[\s\\<>"'`]/.test(requested)) {
+              throw new Error('Noncanonical URL');
+            }
+            const url = new URL(requested);
+            const host = url.hostname.toLowerCase();
+            const placeholder = /example|placeholder|replace|changeme|your[-_]|todo|dummy/i;
+            if (url.protocol !== 'https:' || !requested.startsWith('https://') ||
+                url.username || url.password || url.search || url.hash ||
+                (url.port && url.port !== '443') || !host.includes('.') ||
+                !/^[a-z0-9.-]+$/.test(host) || isIP(host) ||
+                host.split('.').some(label => !label || label.startsWith('-') || label.endsWith('-')) ||
+                /(^|\.)(localhost|local|internal|test|invalid|example)$/.test(host) ||
+                placeholder.test(requested)) {
+              throw new Error('An approved non-placeholder public HTTPS endpoint is required');
+            }
+          }
+          validate(process.env.REQUESTED_URL, process.env.APPROVED_URL);
+          console.log('Exact approved endpoint validated; no endpoint request was made.');
+          NODE
+
+      - name: Checkout only the immutable Agent candidate
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: shyne240/monienaija
+          ref: 9e3b6b8844039561b51b32d47763f78e43d05b52
+          path: candidate
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: false
+          lfs: false
+
+      - name: Verify candidate identity and absence of injected local configuration
+        working-directory: candidate
+        run: |
+          test "$(git rev-parse HEAD)" = '9e3b6b8844039561b51b32d47763f78e43d05b52'
+          test ! -d apps/agent-mobile/android
+          test -z "$(find apps/agent-mobile -type f \( -name '.env' -o -name '.env.*' -o -name 'google-services.json' -o -name '*.jks' -o -name '*.keystore' \) -print -quit)"
+          git diff --exit-code
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '20'
+
+      - name: Set up JDK 17 for the Expo SDK 52 Android Gradle toolchain
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android command-line tools
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+
+      - name: Install Android SDK and native build tools
+        run: |
+          sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0' \
+            'ndk;26.1.10909125' 'cmake;3.22.1'
+
+      - name: Install locked app dependencies
+        working-directory: candidate/apps/agent-mobile
+        run: npm ci --no-audit --no-fund
+
+      - name: Generate native project without application-source overlays
+        working-directory: candidate/apps/agent-mobile
+        env:
+          NODE_ENV: production
+        run: |
+          ./node_modules/.bin/expo prebuild --platform android --no-install \
+            --template expo-template-bare-minimum@52.0.79
+          # Expo normally rewrites only these two package scripts. Validate that
+          # exact metadata change; do not restore/overlay or edit application code.
+          node <<'NODE'
+          const fs = require('node:fs');
+          const { execFileSync } = require('node:child_process');
+          const { isDeepStrictEqual } = require('node:util');
+          const expected = JSON.parse(execFileSync('git', [
+            'show', 'HEAD:apps/agent-mobile/package.json',
+          ], { encoding: 'utf8' }));
+          expected.scripts.android = 'expo run:android';
+          expected.scripts.ios = 'expo run:ios';
+          if (!isDeepStrictEqual(expected, JSON.parse(fs.readFileSync('package.json', 'utf8')))) {
+            throw new Error('Prebuild changed more than the standard package scripts');
+          }
+          NODE
+          git diff --exit-code -- . ':!package.json'
+          sha256sum package.json > "$RUNNER_TEMP/agent-prebuild-package.sha256"
+
+      - name: Verify generated release variant uses only the standard test signing key
+        working-directory: candidate/apps/agent-mobile
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const gradle = fs.readFileSync('android/app/build.gradle', 'utf8');
+          if (!/release\s*\{\s*(?:\/\/[^\n]*\n\s*)*signingConfig signingConfigs\.debug/.test(gradle) ||
+              /signingConfigs\.release|System\.getenv.*(?:KEYSTORE|PASSWORD)/.test(gradle)) {
+            throw new Error('Unexpected signing configuration; refuse to patch or use release credentials');
+          }
+          NODE
+          keytool -list -v -keystore android/app/debug.keystore \
+            -storepass android -alias androiddebugkey > "$RUNNER_TEMP/agent-test-certificate.txt"
+          grep -F 'CN=Android Debug' "$RUNNER_TEMP/agent-test-certificate.txt"
+
+      - name: Build a self-contained release-mode APK with test signing
+        working-directory: candidate/apps/agent-mobile/android
+        env:
+          NODE_ENV: production
+        run: |
+          ./gradlew --no-daemon --console=plain :app:assembleRelease \
+            -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+
+      - name: Verify embedded bundle and signing without uploading the APK
+        working-directory: candidate/apps/agent-mobile
+        run: |
+          apk='android/app/build/outputs/apk/release/app-release.apk'
+          test -s "$apk"
+          unzip -l "$apk" > "$RUNNER_TEMP/agent-apk-contents.txt"
+          grep -F 'assets/index.android.bundle' "$RUNNER_TEMP/agent-apk-contents.txt"
+          grep -F 'lib/arm64-v8a/' "$RUNNER_TEMP/agent-apk-contents.txt"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk" \
+            > "$RUNNER_TEMP/agent-apk-signature.txt"
+          grep -F 'CN=Android Debug' "$RUNNER_TEMP/agent-apk-signature.txt"
+          git diff --exit-code -- . ':!package.json'
+          sha256sum -c "$RUNNER_TEMP/agent-prebuild-package.sha256"
+          printf '%s\n' 'Test-signed APK verified locally on runner; no artifact retained or uploaded.'
+          printf '%s\n' 'Firebase absence is not a verified push kill switch; native push/device acceptance was not performed.'
+
+      - name: Remove generated APK and test signing material from the runner
+        if: always()
+        run: |
+          rm -rf candidate/apps/agent-mobile/android/app/build
+          rm -f candidate/apps/agent-mobile/android/app/debug.keystore
+          rm -f "$RUNNER_TEMP/agent-test-certificate.txt" \
+            "$RUNNER_TEMP/agent-apk-contents.txt" "$RUNNER_TEMP/agent-apk-signature.txt" \
+            "$RUNNER_TEMP/agent-prebuild-package.sha256" \
+            "$RUNNER_TEMP/agent-environment.json" "$RUNNER_TEMP/agent-environment-url.json"
