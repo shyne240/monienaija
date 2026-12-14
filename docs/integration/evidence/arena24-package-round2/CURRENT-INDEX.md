@@ -1,8 +1,23 @@
 # ARENA 24 — CURRENT INDEX (single entry point)
 
+**Current revision:** tested code SHA `b7af0f8` (G07 activation layout to frame; G06 review detail and G07 activation browser-accepted; G05 frame comparison). Docs for this revision are in the commit that carries this file (`git log -1 -- CURRENT-INDEX.md`). Branch `arena/2e7ff539-monienaija`, local only; nothing pushed, merged, deployed, granted or activated. `af1ab86` is **superseded** and must not be presented as current.
+
+## Current revision: what is tested, and what is not
+
+| Area | Status at `b7af0f8` | Evidence |
+|---|---|---|
+| G03 Agent record tabs and keyboard | Verified in earlier revision; code unchanged since `af1ab86` for these paths, so the G03 evidence is reused | G03-SCOPE-AND-KEYBOARD.md (af1ab86) |
+| G05 onboarding | Live: refusals, save draft and reopen, single submit (run AGT-G05-108242). Frame comparison done: aside and four steps match; Institution selector absent (no contract field); full contract field set kept in fieldsets | G05-G06-G07-FRAME-COMPARISON.md; assets r7-g05-* |
+| G06 review detail | Live browser: submitter refused (disabled approve/reject with reason), unapproved shows no activation, independent review and approval. Frame deviations: institution row not on the record; approve reason not persisted (approve sends none) | G06-G07-WALKTHROUGH.md; assets r9-g06-1,2,7 |
+| G07 activation | Live browser: approved-application card, activation callout, "After activation" aside, one linked Agent, reopen, repeat and double-click safe. Activation sits inside the review detail (accepted deviation from separate frame) | G06-G07-WALKTHROUGH.md; LIFECYCLE-APPROVAL-ACTIVATION.md; assets r9-g06-3,4,5,6 |
+| Lifecycle | Approval creates a PENDING Agent linked to the application; activation updates that same Agent to ACTIVE (version 1 to 2, same id and created_at); retries and double-clicks create no duplicate | LIFECYCLE-APPROVAL-ACTIVATION.md |
+| Affected Agent tests | 66/66 across 8 suites on `b7af0f8` | run 2026-12-14 |
+| Not in this revision | Pricing and Administration; notification management (customers, agents, staff); support-ticket Jest run; `/tmp/g03-live.cjs` UI scoped check; staff WebAuthn, groups/bulk and provider activation remain unavailable and are not enabled; C04 Reason persistence (contract proposal only, not approved) | — |
+
+
 **Last updated:** 2026-12-14 · branch `arena/2e7ff539-monienaija` (local only; nothing pushed/merged/deployed) · code tip `af1ab86` (G03 governed live fixture + keyboard, out-of-scope refusal text, maker/checker boundary; F11 governed reversal `82ac73e`; C04 live `77a47d6`)
 
-## Which revision is which
+## Superseded: which revision was which (af1ab86 era, historical)
 
 | Thing | Full SHA | Meaning |
 |---|---|---|
