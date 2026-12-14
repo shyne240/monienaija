@@ -1,0 +1,135 @@
+# Arena 3 — Bounded source-transport handoff for the Agent App build
+
+Sanitized transport plan for **push authorization only**. Nothing is pushed here. Source stays in
+the authorized workspace / GitHub; only this sanitized summary goes to Drive. No secrets, signing
+material or APKs.
+
+## 1. Why the branch diff is NOT one Agent-only handoff
+
+The branch diff contains **shared backend and documentation** work, so "all 78 commits" is not an
+Agent-API transport unit. Assessed against the already-pushed upstream tip
+`origin/arena/843c38d0-monienaija` = **`354a0459aac4c64b528fc98950901ad392dbed95`** (this session's
+branch is 65 commits ahead of it), and against the base `c1274bca` (78 commits ahead of base).
+
+### Area inventory (65 commits since the pushed tip)
+
+| Area | Files changed | Notes |
+|---|---:|---|
+| `apps/agent-mobile/**` | 107 | 61 `src`, 30 `__tests__`, 5 `scripts`, 3 `fixture`, `App.tsx`, `app.json`, `eas.json`, `package.json`, `package-lock.json`, `tsconfig.json`, `A088-RECOVERY.md`, 1 asset |
+| `.handoff/**` | 115 | Evidence, checklists, handoffs; Drive candidates |
+| `src/**` + `test/**` + root build | 21 | **shared/backend** — see §2 |
+| `docs/**` | 0 | — |
+
+### The app is self-contained (no backend dependency at build time)
+
+- `apps/agent-mobile` has its own `package.json` **and** `package-lock.json`; the root has **no
+  `workspaces`**. No `file:`/workspace references.
+- All app imports resolve inside `apps/agent-mobile`. No relative path escapes the app directory.
+- `tsconfig.json` extends `expo/tsconfig.base` only.
+
+So the Agent App can be compiled **from `apps/agent-mobile/**` alone**; the shared backend files are
+not compile inputs. They are still in the diff and must be kept out of an Agent-only transport.
+
+### How the two kinds of change can be separated
+
+Every commit can be split by path: `apps/agent-mobile/**` is Agent-only; `src/**`, `test/**`, root
+`package.json`, `eslint.config.mjs` are shared/backend. The backend changes that arrived with this
+branch are not required to *build* the app, but they **are** required to *run* the baseline backend
+that supports `A086`/credentials (see Readiness §2). They belong to a separate, backend-reviewed
+ref — not to the Agent build handoff.
+
+## 2. Shared / backend changes in the diff (keep out of the Agent transport)
+
+| File | Change | Needed to build the APK? |
+|---|---|---|
+| `src/agent-authentication/agent-authentication.controller.ts` | DTO/policy wiring for the credential-format rules | no |
+| `src/agent-authentication/credential-format.ts` **(new)** | Authoritative six-digit passcode / four-digit PIN contract + legacy acceptance | no |
+| `src/agent-authentication/dto/{agent-login,change-transaction-pin,rotate-initial-credential,set-transaction-pin,verify-transaction-pin}.dto.ts` | DTO decorators for the format contract | no |
+| `src/agent/agent-app.controller.ts` | A086 `GET /agents/me/transfer-recipient/identity-eligibility` preflight | no |
+| `src/agent/identity-eligibility.service.ts` **(new)** | A086 tri-state identity-eligibility predicate (advisory preflight + settlement) | no |
+| `src/agent/agent-cash-to-cash-claim.service.ts` | Refactors the claim-path predicate onto `IdentityEligibilityService` | no |
+| `src/agent/agent.module.ts` | Registers `IdentityEligibilityService` | no |
+| `test/a088-session-expiry-recovery.integration.spec.ts` **(new)** | A088 HTTP integration tests | no |
+| `test/a088-session-semantics.integration.spec.ts` **(new)** | A088 session-semantics tests | no |
+| `test/agent-credential-format.spec.ts` **(new)** | Passcode/PIN format tests | no |
+| `test/agent-identity-eligibility.spec.ts` **(new)** | A086 predicate tests | no |
+| `test/agent-identity-eligibility-preflight.spec.ts` **(new)** | A086 preflight tests | no |
+| `test/agent-cash-to-cash-precondition-codes.spec.ts` | A086 precondition-code assertions | no |
+| `test/v1-agent-credentials-01.integration.spec.ts` | Credential integration test adjustments | no |
+| `src/agent/agent-cash-to-cash-claim-transaction.spec.ts` | Claim-transaction spec alignment | no |
+| `package.json` (root) | Adds `lint:agent-mobile`, `lint:agent-mobile:tests` scripts | no |
+| `eslint.config.mjs` (root) | Adds Agent Mobile lint config block | no |
+
+These 17 shared/backend files are the **only** non-Agent, non-handoff changes in the 65-commit delta.
+
+## 3. Proposed bounded transport — exact ref, SHA and file boundary
+
+Two options; **Option B is what this handoff proposes for push authorization**, because it can be
+created without rewriting history and without touching the shared backend branch.
+
+### Option A — the already-pushed transport ref (remote, exists today)
+
+| | |
+|---|---|
+| Remote ref | `refs/remotes/origin/arena/843c38d0-monienaija` |
+| **Full commit SHA** | **`354a0459aac4c64b528fc98950901ad392dbed95`** |
+| Contents | The Agent App at that point **without** this session's 65 commits (no `eas.json testing` profile, no A088 recovery, no push binding, no `A086` client). |
+| Verdict | **Insufficient** — predates the work this handoff is for. It is safe and buildable, but does not include the A088/push client. |
+
+### Option B — PROPOSED new commit/ref (local, created only on authorization)
+
+| | |
+|---|---|
+| Proposed local ref (to be created on approval) | `refs/heads/handoff/agent3-test-apk` |
+| Proposed tip commit | a **new** local commit whose tree = current `HEAD` restricted to the Agent boundary below (i.e. current app tree, agent-only) |
+| File boundary (allowlist — **only** these paths) | `apps/agent-mobile/**` |
+| Explicitly **excluded** | `src/**`, `test/**`, root `package.json`, `package-lock.json`, `eslint.config.mjs`, `docs/**`, `.handoff/**`, `.review/**`, `google_drive/**`, any `.jks/.keystore/.p12/.pem/.key/.env`, any APK/AAB |
+| Base | it branches off the current tree at `19c5bdb610dde078bb5d7fa5984850f4bd93da96`, with only the allowlist paths applied |
+| Why bounded | the app is self-contained (§1); the shared backend is not a compile input; only the app source and its own config/lockfile/fixtures/assets travel |
+
+**On authorization**, the exact ref and commit will be:
+
+```
+ref:  refs/heads/handoff/agent3-test-apk
+sha:  <full 40-char SHA of the new local commit, reported after the commit is created>
+tree boundary: apps/agent-mobile/** only
+```
+
+The branch is **not** created in this round. `HEAD` is unchanged (`19c5bdb610dde078bb5d7fa5984850f4bd93da96`), nothing is pushed,
+no remote is touched.
+
+### If a GitHub ref from the existing branch must be used instead
+
+Point the authorized build environment at `refs/remotes/origin/arena/843c38d0-monienaija`
+(`354a0459aac4c64b528fc98950901ad392dbed95`) for a **push-disabled, A088-absent** build; that is the
+only ref currently on the remote. To include the current app work, the Option B commit must first be
+authorized and pushed.
+
+## 4. File-boundary manifest (for push authorization)
+
+Included in the proposed transport (`apps/agent-mobile/**` allowlist):
+
+| Group | Paths |
+|---|---|
+| App entry | `App.tsx` |
+| Expo config | `app.json`, `eas.json` (with `testing` profile), `babel.config.js`, `metro.config.js`, `tsconfig.json`, `jest.config.js`, `jest.setup.js` |
+| Package | `package.json`, `package-lock.json` |
+| Source | `src/**` (61 changed files in the delta; 163 tracked files total in the app) |
+| Tests | `__tests__/**` (30 changed) |
+| Fixtures | `fixture/**` (3 changed) |
+| Scripts | `scripts/**` (5 changed) |
+| Assets | `assets/**` (logo, icons, splash, brand GIF/wordmark) |
+| App notes | `A088-RECOVERY.md` |
+
+Excluded from the transport and from Drive: all shared backend (`src/`, `test/`), root build config,
+documentation, signing material, and any APK/build artifact.
+
+## 5. Authorization checklist (what is being asked for)
+
+- [ ] Approve creating the local ref `refs/heads/handoff/agent3-test-apk` and its commit from the
+      `apps/agent-mobile/**` boundary.
+- [ ] Approve pushing **only** that ref to a remote the authorized build environment can read.
+- [ ] Approve building a **push-disabled, debug-signed** APK (no Firebase, no external EAS upload).
+- [ ] Confirm the real handset-reachable HTTPS test API URL to embed (replaces the placeholder).
+
+Until those are approved: no commit is created, no push, no build, no upload, no distribution.

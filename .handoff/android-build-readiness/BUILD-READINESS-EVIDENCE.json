@@ -1,202 +1,145 @@
 {
-  "artifact": "Arena 3 \u2014 Android test-build readiness evidence (sanitized)",
+  "artifact": "Arena 3 \u2014 Android test-build readiness evidence (sanitized, corrected)",
   "generated_at": "2026-12-05",
-  "branch": "arena/843c38d0-monienaija",
-  "documentation_head_at_capture": "355cd711e15aa416fd55ea46a30a33410f662d62",
-  "client_code_head": "e31a32ba7f64219e24a57ba79f75c5b99e2790cd",
-  "preserved_lineage_commit": "a7fb62dc44e6c300a620195dd9207b65972c4128",
-  "server_tested_revision": "1d8669d7f2de35cc86a38624f3f5ac6e2e1ad971",
-  "scope": "Inspection, configuration preparation, and offline prebuild validation only. No APK was produced; no build was uploaded; no account created; no charge incurred; no APK distributed.",
-  "not_performed": [
-    "no APK was built (no JDK, Android SDK, Gradle or signing keystore in this environment)",
-    "no build was uploaded to EAS or any external build service",
-    "no physical device or emulator check was performed (emulator is refused by the client's own policy)",
-    "no push notification was delivered (no Firebase project, no google-services.json, no provider activation)"
-  ],
+  "scope": "Inspection, configuration preparation, offline prebuild validation and bounded source-transport planning only. No APK was produced; no build was uploaded; no account created; no charge incurred; no APK distributed; nothing pushed.",
+  "revisions": {
+    "client_code_head": "e31a32ba7f64219e24a57ba79f75c5b99e2790cd",
+    "config_only_commit": "88eb6677981296976000910d3790d44b41e2f331",
+    "documentation_head_at_capture": "19c5bdb610dde078bb5d7fa5984850f4bd93da96",
+    "branch": "arena/843c38d0-monienaija",
+    "branch_base": "c1274bca7de93355e6bcf2a3be757e445d588607",
+    "pushed_tip_of_branch": "354a0459aac4c64b528fc98950901ad392dbed95",
+    "baseline_nonpush_backend": {
+      "revision": "a7fb62dc44e6c300a620195dd9207b65972c4128",
+      "migrations": 185,
+      "migration_head": "1785753601300-SharedCustomerDailyOutboundAllowance",
+      "has_push_routes": false,
+      "has_a086": true,
+      "has_credential_format": true,
+      "has_a088_recovery": true
+    },
+    "arena22_push_integrated_backend": {
+      "revision": "1d8669d7f2de35cc86a38624f3f5ac6e2e1ad971",
+      "ref_name_reported": "refs/heads/arena/b27181af-monienaija",
+      "note": "commit exists in this clone's object store; no local ref holds it",
+      "migrations": 195,
+      "migration_head": "1785753602006-InstallationBindingSecret",
+      "push_only_migrations": [
+        "1785753601001-CreatePushDeviceTokens",
+        "1785753601002-PushNotificationProviderChannel",
+        "1785753601301-CustomerOneToOneNotifications",
+        "1785753602000-BindPushTokenToInstallationSession",
+        "1785753602001-AuthenticationSessionLineage",
+        "1785753602002-PushPendingRevocations",
+        "1785753602003-ExpandPushAppScopesAndAudiences",
+        "1785753602004-WorkforcePushSendPreviews",
+        "1785753602005-WorkforcePushMessageEvent",
+        "1785753602006-InstallationBindingSecret"
+      ],
+      "has_push_routes": true,
+      "has_a086": false,
+      "has_credential_format": false,
+      "has_a088_recovery": true
+    },
+    "migration_parity": "baseline migration set is a strict prefix of the push-integrated set (0 baseline migrations missing from 1d8669d7); ordering is by numeric filename prefix"
+  },
+  "corrections_this_round": {
+    "handset": "physical Android handset is an ACCEPTANCE dependency, not a compilation dependency (reclassified DEP-3)",
+    "backends": "baseline non-push (a7fb62dc) separated from Arena 22 push-integrated (1d8669d7); no single revision has both push and A086/PIN server work; both have A088 recovery",
+    "testing_profile": "eas.json 'testing' carries a non-resolvable .example.invalid placeholder \u2014 compiles but cannot authenticate; NOT ready for device testing",
+    "push_disabled_caveat": "register() checks/requests POST_NOTIFICATIONS before token acquisition, so a push-disabled build may show the Android 13+ permission prompt once post-sign-in; do not count it as PD-1 pass"
+  },
   "app": {
     "name": "MonieNaija Agent",
     "slug": "moneynaija-agent",
     "android_package": "ng.monienaija.agent",
-    "ios_bundle_identifier": "ng.monienaija.agent",
     "version": "1.0.0",
     "android_version_code": 1,
-    "ios_build_number": "1",
     "expo_sdk": "52.0.0",
+    "expo_installed": "52.0.49",
     "react_native": "0.76.2",
     "react": "18.3.1",
-    "workflow": "managed (no android/ or ios/ directory committed)",
-    "app_version_source": "local"
-  },
-  "environment_selection": {
-    "variable": "EXPO_PUBLIC_API_URL",
-    "other_variable_also_accepted": null,
-    "note": "Agent Mobile reads only EXPO_PUBLIC_API_URL. Customer Mobile also accepts EXPO_PUBLIC_API_BASE_URL; the two apps are intentionally not identical here.",
-    "resolution_rule": {
-      "explicit_value": "used verbatim with trailing slash stripped",
-      "unset_in_production": "empty string -> API client has no base URL, requests fail closed",
-      "unset_outside_production": "http://10.0.2.2:3000 (Android emulator alias for the host)"
-    },
-    "pinned_by_tests": "apps/agent-mobile/__tests__/config-endpoint.test.ts",
-    "eas_profiles": {
-      "development": {
-        "distribution": "internal",
-        "developmentClient": true
-      },
-      "preview": {
-        "distribution": "internal",
-        "android": {
-          "buildType": "apk"
-        },
-        "env": {
-          "EXPO_PUBLIC_API_URL": "placeholder (.example.invalid)"
-        }
-      },
-      "production": {
-        "android": {
-          "buildType": "app-bundle"
-        },
-        "env": {
-          "EXPO_PUBLIC_API_URL": "placeholder (.example.invalid)"
-        }
-      },
-      "testing_added_this_round": {
-        "extends": "preview",
-        "android": {
-          "buildType": "apk"
-        },
-        "distribution": "internal",
-        "env": {
-          "EXPO_PUBLIC_API_URL": "placeholder (.example.invalid)"
-        }
-      }
-    },
-    "resolved_testing_profile": {
-      "credentialsSource": "remote",
-      "distribution": "internal",
-      "env": {
-        "EXPO_PUBLIC_API_URL": "https://REPLACE_WITH_ISOLATED_TEST_API_URL.example.invalid"
-      },
-      "buildType": "apk"
-    },
-    "resolver_check": "Verified with @expo/eas-json resolveBuildProfile: testing inherits distribution=internal and buildType=apk from preview; production profile unchanged."
-  },
-  "permissions": {
-    "declared_in_app_json": [
+    "workflow": "managed",
+    "declared_permissions": [
       "android.permission.POST_NOTIFICATIONS"
-    ],
-    "present_in_generated_manifest": [
-      "android.permission.INTERNET",
-      "android.permission.POST_NOTIFICATIONS",
-      "android.permission.READ_EXTERNAL_STORAGE",
-      "android.permission.SYSTEM_ALERT_WINDOW",
-      "android.permission.VIBRATE",
-      "android.permission.WRITE_EXTERNAL_STORAGE"
-    ],
-    "provenance": "Only POST_NOTIFICATIONS is declared by app.json. INTERNET, VIBRATE, READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE and SYSTEM_ALERT_WINDOW come from the Expo prebuild base-manifest template (@expo/config-plugins withAndroidBaseMods), not from project config.",
-    "identical_without_notifications_plugin": true,
-    "note": "Removing the expo-notifications plugin from a scratch copy produced the identical six permissions and no Firebase Gradle plugin, so the permission set is not what makes Firebase a requirement."
-  },
-  "splash_and_startup": {
-    "native_splash_config": {
-      "backgroundColor": "#FFFFFF",
-      "image": "./assets/splash-logo.png",
-      "resizeMode": "contain"
-    },
-    "in_app_startup_background": "#FFFFFF (brand.surface.page)",
-    "background_consistency": "Native splash background equals the in-app startup background (#FFFFFF), so the native->JS handoff should not flash between two colours.",
-    "generated_native_theme": "Theme.App.SplashScreen over MainActivity, windowBackground = @drawable/ic_launcher_background (layer-list: @color/splashscreen_background + centred splashscreen_logo)",
-    "expo_splash_screen_dependency": "not installed; the native splash auto-hides on the first JS frame, and the in-app SplashScreen route holds the transition until session restore settles",
-    "startup_route_gate": "AppNavigator holds Splash while auth-store isLoading is true; useSessionRestore clears isLoading in finally",
-    "brand_loader": "animated GIF (assets/brand/monienaija-loading-logo.gif) with static PNG fallback under reduce-motion; size 180 on the startup screen",
-    "test_ids": [
-      "startup-screen",
-      "startup-loader",
-      "startup-status"
     ]
   },
-  "native_dependencies": [
-    "expo-secure-store",
-    "expo-notifications",
-    "expo-crypto",
-    "expo-device",
-    "expo-application",
-    "expo-asset",
-    "expo-clipboard",
-    "expo-font",
-    "expo-status-bar",
-    "react-native-screens",
-    "react-native-safe-area-context"
-  ],
+  "toolchain": {
+    "jdk": 17,
+    "android_sdk_platform": 35,
+    "build_tools": "35.0.0",
+    "ndk": "26.1.10909125",
+    "gradle": "8.10.2",
+    "agp": "8.6.0",
+    "kotlin": "1.9.25",
+    "node": "22",
+    "npm": ">=10"
+  },
+  "signing": {
+    "local_debug_keystore_generated_by_prebuild": true,
+    "generated_release_signing": "debug",
+    "upload_keystore_for_signed_release": "not present; release/ops; never in Git or Drive"
+  },
+  "eas_credentials": {
+    "testing_credentials_source_default": "remote",
+    "remote_eas_build_requires_account": true,
+    "local_build_requires_eas_account": false,
+    "local_build_command": "npm ci && npx expo prebuild --platform android --clean && cd android && EXPO_PUBLIC_API_URL=<real https> ./gradlew :app:assembleRelease"
+  },
+  "env_selection": {
+    "variable": "EXPO_PUBLIC_API_URL",
+    "production_unset": "empty (fails closed)",
+    "non_production_unset": "http://10.0.2.2:3000",
+    "placeholder_host": "REPLACE_WITH_ISOLATED_TEST_API_URL.example.invalid",
+    "placeholder_runnable": false
+  },
   "firebase": {
     "google_services_json_in_repo": 0,
     "googleServicesFile_in_app_json": null,
-    "google_services_gradle_plugin_in_generated_project": false,
-    "firebase_messaging_dependency_present": "com.google.firebase:firebase-messaging:24.0.1 via expo-notifications",
-    "behaviour_with_absent_google_services_json": "prebuild succeeds; the manifest carries notification icon/colour metadata; only FCM token acquisition would fail on device",
-    "behaviour_when_googleServicesFile_is_set": "prebuild fails immediately (ENOENT) and the google-services Gradle plugin is added \u2014 so binding google-services.json is what introduces the build-time Firebase requirement",
-    "conclusion": "A push-disabled APK builds without google-services.json. Firebase is a push-delivery prerequisite, not an APK-build prerequisite."
+    "prebuild_without_file": "succeeds",
+    "prebuild_with_file_absent": "fails immediately (ENOENT)",
+    "push_disabled_build_supported": true
   },
-  "prebuild_validation": {
-    "command": "EXPO_OFFLINE=1 npx expo prebuild --platform android --no-install (run in a throwaway copy; the working tree was not left with android/)",
-    "result": "succeeded",
-    "warnings": [
-      "android: userInterfaceStyle: Install expo-system-ui in your project to enable this feature."
+  "checks_run": {
+    "expo_prebuild_throwaway": "succeeded (warning: userInterfaceStyle / expo-system-ui; generated debug.keystore)",
+    "agent_mobile_tests": "44 suites / 591 tests passed",
+    "agent_mobile_tsc": "exit 0",
+    "release_readiness_evaluator": "WARNING (shared 1.0.0; no runtimeVersion)",
+    "apk_compilation": "NOT performed \u2014 no JDK/SDK/Gradle in this environment; no external build run"
+  },
+  "source_transport": {
+    "proposed_ref": "refs/heads/handoff/agent3-test-apk",
+    "proposed_sha": "to be created locally on authorization; reported after commit",
+    "base_head": "19c5bdb610dde078bb5d7fa5984850f4bd93da96",
+    "file_boundary_allowlist": [
+      "apps/agent-mobile/**"
     ],
-    "generated_gradle_settings": {
-      "minSdkVersion": 24,
-      "compileSdkVersion": 35,
-      "targetSdkVersion": 34,
-      "gradle_wrapper": "8.10.2"
+    "excluded": [
+      "src/**",
+      "test/**",
+      "package.json (root)",
+      "package-lock.json (root)",
+      "eslint.config.mjs",
+      "docs/**",
+      ".handoff/**",
+      ".review/**",
+      "google_drive/**",
+      "signing material",
+      "APK/AAB"
+    ],
+    "pushed": false,
+    "delta_since_pushed_tip": {
+      "agent_mobile_files": 107,
+      "handoff_files": 115,
+      "shared_backend_files": 17,
+      "docs_files": 0
     },
-    "application_id": "ng.monienaija.agent",
-    "version_code": 1,
-    "version_name": "1.0.0",
-    "cleartext_traffic": "only the debug source set sets usesCleartextTraffic=true; the main (release) manifest does not, so a release APK cannot reach a plain-HTTP test backend by default",
-    "signing_in_generated_project": "release buildType is wired to the debug keystore generated by prebuild; no upload keystore exists in this environment"
-  },
-  "isolated_test_backend": {
-    "existing_local_launcher": "scripts/local-dev-api-server.js (npm run local:api)",
-    "binds_to": "127.0.0.1 only",
-    "requires": [
-      "loopback DB_HOST",
-      "LOCAL_DB_CONFIRMED_ISOLATED=yes",
-      "LOCAL_DEV_API_CONFIRM=disposable-local-database",
-      "NODE_ENV development|test",
-      "workers and partner provider pinned off"
-    ],
-    "reachable_from_physical_device": false,
-    "why": "127.0.0.1 is the sandbox loopback; a physical Android handset cannot reach it without a tunnel or a bind to a LAN-reachable interface, and a release APK would also need HTTPS or a cleartext exception.",
-    "missing": "an isolated test-backend URL reachable from the device (HTTPS origin, or an explicitly configured cleartext exception for a test build)"
-  },
-  "server_side_push": {
-    "registration_endpoint": "POST /api/v1/agents/me/push-tokens (client path verified; no controller implementing it exists in THIS repository's src/)",
-    "device_token_model_in_this_repo": "none (no push_device_tokens entity or migration found in src/)",
-    "fcm_provider_in_this_repo": "none (notification providers are SMS/EMAIL; PUSH returns PUSH_TOKEN_DEPENDENCY_MISSING)",
-    "evidence_that_endpoint_exists_elsewhere": ".handoff/push/evidence/real-client-to-server.json \u2014 recorded 201/200/401 against a server at 127.0.0.1:8120",
-    "conclusion": "Server-side push (token table, registration endpoint, FCM HTTP v1 adapter and credentials) is Arena 22's server, not this repository's tree. It is a push-delivery prerequisite and does not block an APK build."
-  },
-  "reuse_of_existing_checks": {
-    "compile_actual": "apps/agent-mobile test suite: 44 suites / 591 tests passed",
-    "release_readiness_evaluator": "src/mobile/mobile-release-readiness.service.ts -> evaluateRepositoryMobileRelease: verdict WARNING (not PASS)",
-    "release_readiness_findings": [
-      "PASS version-format (both apps) 1.0.0 registerable",
-      "WARNING cross-app-version-collision (both apps share 1.0.0)",
-      "PASS identifier-stability (both apps)",
-      "WARNING runtime-version (no runtimeVersion declared)"
-    ],
-    "release_readiness_not_performed": [
-      "no native build was produced (no Xcode or Android SDK in this environment)",
-      "no binary was signed (no signing identity or keystore exists here)",
-      "no submission was made to any store (no developer account, no credentials)",
-      "no build was installed on a device or emulator (no device, no simulator)",
-      "no over-the-air update was published or delivered",
-      "no store review was performed and no review outcome is claimed"
-    ]
+    "app_self_contained": true
   },
   "acceptance_status": {
     "native_checks_total": 32,
     "passed": 0,
-    "status": "all NOT PERFORMED (no physical device; an emulator is refused by the client's own policy)",
+    "status": "all NOT PERFORMED (no physical device; emulator refused)",
     "ids": [
       "DS-1..DS-5",
       "PD-1..PD-7",
@@ -204,5 +147,11 @@
       "GN-1..GN-6",
       "A088-1..A088-11"
     ]
-  }
+  },
+  "kept_out_of_drive": [
+    "source code",
+    "secret-bearing configuration",
+    "signing material",
+    "APK/build artifacts"
+  ]
 }
