@@ -133,10 +133,10 @@ documentation, signing material, and any APK/build artifact.
 
 ## 5. Authorization checklist (what is being asked for)
 
-- [ ] Approve creating the local ref `refs/heads/handoff/agent3-test-apk` and its commit from the
-      `apps/agent-mobile/**` boundary.
-- [ ] Approve pushing **only** that ref to a remote the authorized build environment can read.
+- [x] Local ref `refs/heads/handoff/agent3-test-apk` and its commit (`9e3b6b8844039561b51b32d47763f78e43d05b52`,
+      parent `354a0459`, `apps/agent-mobile/**` boundary) were **created locally on authorization**.
+- [ ] Approve **pushing only that ref** to a remote the authorized build environment can read.
 - [ ] Approve building a **push-disabled, debug-signed** APK (no Firebase, no external EAS upload).
 - [ ] Confirm the real handset-reachable HTTPS test API URL to embed (replaces the placeholder).
 
-Until those are approved: no commit is created, no push, no build, no upload, no distribution.
+Until the push is approved: the candidate stays local, **no push, no build, no upload, no distribution**.
