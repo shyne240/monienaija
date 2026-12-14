@@ -18,9 +18,9 @@ Published 2026-12-05. All work local: nothing pushed, merged, deployed, activate
 
 | Item | Value |
 |---|---|
-| **Client HEAD** | `a7fb62dc44e6c300a620195dd9207b65972c4128` — **A088 closeout, preserved** |
-| Documentation commit | `96b98f31` (this checklist, superseded banners, harness cleanup) |
-| `DEF-3` client fix | `e31a32ba7f64219e24a57ba79f75c5b99e2790cd` |
+| **Client code HEAD** — last commit touching application code | `e31a32ba7f64219e24a57ba79f75c5b99e2790cd` |
+| Preserved lineage commit | `a7fb62dc44e6c300a620195dd9207b65972c4128` — still an ancestor |
+| Documentation commits | sit above the code HEAD; the exact full HEAD is reported in the covering message |
 | A088 implementation commit | `df6e2a47` (client chain) |
 | A088 server-contract evidence | `4238b311` |
 | A088 chain + session semantics | `a7fb62dc` |
@@ -55,7 +55,7 @@ Reused from existing runs. **No new test cycle was performed for this document.*
 
 | Area | Result | Revision |
 |---|---|---|
-| Agent mobile suite | **44 suites / 589 tests PASS** | `a7fb62dc` |
+| Agent mobile suite | **44 suites / 591 tests PASS** (589 at `a7fb62dc`, +2 for `DEF-3`) | `e31a32ba` |
 | `tsc --noEmit` | clean | `a7fb62dc` |
 | `eslint` on changed files | clean | `a7fb62dc` |
 | A088 server recovery contract (real HTTP + real PostgreSQL) | **7 / 7 PASS** | `4238b311` |
@@ -106,7 +106,7 @@ layer that `SecureStorage.getDurable` refuses to provide on web. Both are docume
 ## 2. A088 — implementation vs acceptance
 
 Requirements and their implementation are settled. The right-hand column names the device check in
-§3.5 that would close each one; **every one of those checks is OPEN.**
+§3.5 that would close each one; **every one of those checks is NOT PERFORMED.**
 
 | Requirement | Implementation | Closed by |
 |---|---|---|
@@ -225,7 +225,7 @@ mistake the rejection for expiry, the other asserts the session survives it. Bot
 | `DEP-4` | **Push provider activation** (APNs/FCM dispatch) and APK distribution | End-to-end delivery | **Release/ops.** Out of scope by instruction: this task performs no activation or distribution. | **NO** |
 | `DEP-5` | **RESOLVED by the governed synthetic fixture.** A resolvable customer wallet (customer passing the KYC evidence gate) is supported by `test/support/governed-financial-fixture.ts` (`makeCustomerEligible`) + `test/support/kyc-test-fixtures.ts` (`makeCustomerFinanciallyEligible`), through the governed `CUSTOMER_INSTITUTION_ENROLMENT_CHANGE` workflow with `financialEligibility: 'ELIGIBLE'`. **Verified against a disposable PostgreSQL 18.4 cluster:** A16 #1 (customer-wallet claim, eligible) PASS, A16 #41 (Agent-cash claim, eligible) PASS, A16 #42 (refusal: no current approved assessment before OTP consumption) PASS, and the precondition-code contract 9/9 PASS. No KYC evidence was fabricated and no permission was broadened: the fixture composes accepted test seams (real consent/attempt/claim rows, governed tier policy, suite-installed evidence reader) and the gate itself still evaluates. | **No longer blocks — the acceptance case is met and evidenced** | **Arena 22 (fixtures)** — already supports it. | **YES — done.** Disposable cluster only; the shared `mn_cm_audit` database was not touched. |
 
-**`DEP-5` was resolved this round** by the governed synthetic fixture, verified on a disposable cluster; see the row and §3.6.
+**`DEP-5` was resolved this round** by the governed synthetic fixture, verified on a disposable cluster; see the row and §4.1.
 
 **`DEP-1` is a contract gap, not a client defect.** It is recorded as a dependency because it cannot
 be closed by any amount of client work or testing, and this round explicitly declined to invent the
@@ -322,7 +322,8 @@ Recorded so a reader who opens an older file is not misled:
 - It does **not** count mocked platform-module tests as native token rotation.
 - It does **not** count fixture captures as browser or device evidence.
 - It does **not** claim `CASH_IN` recovery works; the contract does not exist.
-- It does **not** claim `FOR UPDATE` makes handover safe; the opposite is documented.
+- It does **not** claim the 12/12-without-lock run proves the lock is unnecessary; it shows the
+  tested schedules did not exercise it. Nor does it claim the lock is what makes the path safe.
 - It does **not** include a new test cycle — every result above is reused from an existing run.
 
 ---
