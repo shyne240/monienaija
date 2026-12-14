@@ -134,7 +134,9 @@
       "docs_files": 0
     },
     "app_self_contained": true,
-    "base_tree": "88eb6677981296976000910d3790d44b41e2f331 (app tree; unchanged through later docs commits)"
+    "base_tree": "88eb6677981296976000910d3790d44b41e2f331 (app tree; unchanged through later docs commits)",
+    "app_subtree_tree_sha": "b8fa75f44099ba8e4fccf8c49233087b3f0cbcfe",
+    "app_subtree_files": 163
   },
   "acceptance_status": {
     "native_checks_total": 32,

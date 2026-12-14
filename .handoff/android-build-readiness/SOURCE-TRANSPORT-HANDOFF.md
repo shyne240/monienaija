@@ -87,6 +87,7 @@ created without rewriting history and without touching the shared backend branch
 | File boundary (allowlist — **only** these paths) | `apps/agent-mobile/**` |
 | Explicitly **excluded** | `src/**`, `test/**`, root `package.json`, `package-lock.json`, `eslint.config.mjs`, `docs/**`, `.handoff/**`, `.review/**`, `google_drive/**`, any `.jks/.keystore/.p12/.pem/.key/.env`, any APK/AAB |
 | Base tree | the app tree at `88eb6677981296976000910d3790d44b41e2f331` (unchanged through the docs commits above it), restricted to the allowlist |
+| Tree fingerprint (verify on arrival) | `git rev-parse <ref>:apps/agent-mobile` = **`b8fa75f44099ba8e4fccf8c49233087b3f0cbcfe`** — 163 files, 0 `android/`/`ios/`, 0 keystore/env/APK/google-services files |
 | Why bounded | the app is self-contained (§1); the shared backend is not a compile input; only the app source and its own config/lockfile/fixtures/assets travel |
 
 **On authorization**, the exact ref and commit will be:
