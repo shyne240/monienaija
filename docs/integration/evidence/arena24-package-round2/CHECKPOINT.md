@@ -5,7 +5,7 @@ Durable handoff for the next continuation. Workspace is the source of truth; thi
 ## Revision
 
 - Branch `arena/2e7ff539-monienaija`, status `active`.
-- Documentation tip **`7234d8f`** (overlay + CSV for C10–C13, C18–C23, C26, C28, C29).
+- Documentation tip **`2a48aad`** (overlay + CSV for C10–C13, C18–C23, C26, C28, C29 and F10).
 - Code revision exercised end-to-end: `86d41a8` (C28) was the last code commit driven
   live; every code commit up to `63579a6` was live-driven on the disposable stack.
   The last full jest suite run in one pass was at `aaccac1` (1585 passed); the Customer
@@ -35,16 +35,21 @@ Full ledger (newest first): `7234d8f` · `305561a` · `e260a90` · `b1ba82e` · 
 | `e260a90` | C23 class create "Catalogue is not assignment" + Review and result aside |
 | `305561a` | C29 profile editor "Unsaved local draft" + Current saved name Before/Proposed |
 | `7234d8f` | Overlay + regenerated CSV for all ten frames above |
+| `5338e02` | F10 reversal review "Independent approval stage" + two-service-steps list |
+| `2a48aad` | Overlay + regenerated CSV: F10 |
 
-**Conformance at `7234d8f` (168 frames, every axis sums 168):**
-layout conforms 19 / partial 49 / not-assessed 100; api_wiring wired-read 40 /
-wired-write 27 / not-wired 1 / not-assessed 100; browser driven 54, not-driven 114;
-evidence real-backend 54 / jest 13 / none 101.
+**Conformance at `2a48aad` (168 frames, every axis sums 168):**
+layout conforms 19 / partial 50 / not-assessed 99; api_wiring wired-read 40 /
+wired-write 28 / not-wired 1 / not-assessed 99; browser driven 54, not-driven 114;
+evidence real-backend 54 / jest 14 / none 100.
 
-The `not-assessed 100` are frames with **no overlay entry yet** — a true "not looked at",
+The `not-assessed 99` are frames with **no overlay entry yet** — a true "not looked at",
 not a claim of conformance or non-conformance. All 29 `C*` Customer frames now have an
 overlay entry; the remaining 2 Customers rows `U03`/`M01` are shared-state/responsive
-frames (M01 is explicitly a responsive proposal, not device acceptance).
+frames (M01 is explicitly a responsive proposal, not device acceptance). Finance now has
+one assessed frame (F10). Remaining unassessed by module: Administration 25, Agents 17,
+Pricing 12, Access 9, Finance 8, Support 8, Shared states 8, Risk & identity 6,
+Institutions 4, Customers 2.
 
 **Do not overstate closure.** Every Customer `C*` frame is now *assessed*; most are
 `partial` because the implementation keeps a tab/editor inside the existing 360 rather
@@ -67,9 +72,27 @@ real-backend drives this round are C18/C19 (OPERATIONS) and C28/C20 (SUPER_ADMIN
 - Customer suites green after each change: personal-information 31, workspace 55,
   registration-wizard 25, classes 6. Full suite last green at `aaccac1` (1585 passed) —
   re-run in batches before relying on it; the whole suite in one process OOMs.
-- Remaining Customer frames `U03`/`M01` and 100 other-module frames still `not-assessed`
-  (no overlay entry yet). Next module in dependency order after Customers: Finance
-  (F10/F11/F14), then Agents/Administration/Pricing/Access/Support.
+- Remaining `not-assessed`: 99 frames with no overlay entry (see counts above). Next
+  module in dependency order after Customers: Finance (F03–F06, F11, F14, F17, F19),
+  then Agents (G04–G27), Pricing, Institutions, Risk & identity, Access, Support,
+  Administration, Shared states.
+
+## Publication (Drive folder `1NbhQQH2PMFkeke-QxZRfhUnk47yhjhaH`, all public reader)
+
+- **Current CSV:** `ARENA24-FRAME-CONFORMANCE-7234d8f.csv`
+  `1keHG2u03SKW6TdDV3qeozc5KdtFW40ZB` — https://drive.google.com/file/d/1keHG2u03SKW6TdDV3qeozc5KdtFW40ZB/view
+  (NOTE: this is the 7234d8f CSV; the `2a48aad` CSV with F10 is committed locally but not
+  yet re-uploaded — re-upload it next turn and supersede `1keHG2…`.)
+- **Current checkpoint:** `ARENA24-CHECKPOINT-3d36260.md`
+  `1_xYwQDovy349K58nYtNqTncS3XZwRu13` — https://drive.google.com/file/d/1_xYwQDovy349K58nYtNqTncS3XZwRu13/view
+- **C28 screenshot:** `r4-c28-saved.png` `1aXAqVM3ZVuBcfxCboVWnM9u-HG37fUMK` —
+  https://drive.google.com/file/d/1aXAqVM3ZVuBcfxCboVWnM9u-HG37fUMK/view
+- Superseded this turn (renamed + description): CSV `13_jekrFj3dyrI_AapsbJ7sUtrdXzFvjh` →
+  `SUPERSEDED-STALE(362f578)…`; checkpoint `1isXaxlt6XtXL-j4x-kVzvuDBkBpS9tHe` →
+  `SUPERSEDED-STALE(00999f2)…`.
+- Still earlier documents in the folder: WALKTHROUGH-ROUND4 `1yOpHgFQD7vkDXgvVCOGzk-N7-zu4Ibm2`;
+  the two old Sheets remain marked `SUPERSEDED-STALE`; C01/C02/C04/C05/C06/C07/C09/C15/C17
+  screenshots as listed in the prior checkpoint.
 
 ## Verified state of the admin-web app
 
