@@ -1876,6 +1876,31 @@ const CustomerRegistrationWorkspace = forwardRef<
             </p>
           </div>
         </div>
+        {/* C14 — the saved-draft frame states plainly what is saved and what still blocks activation,
+            so a draft is never mistaken for an activated account. */}
+        <dl className="cm-detail-grid cm-saved-draft-status">
+          <div>
+            <dt>Profile</dt>
+            <dd>{displayName || derivedDisplayName ? 'Saved' : 'Not saved'}</dd>
+          </div>
+          <div>
+            <dt>Phone ownership</dt>
+            <dd>{phoneContact?.verifiedAt ? 'Verified' : phoneContact ? 'Pending' : 'Not recorded'}</dd>
+          </div>
+          <div>
+            <dt>Address</dt>
+            <dd>{address ? 'Saved as data only' : 'Not recorded'}</dd>
+          </div>
+          <div>
+            <dt>KYC / operating eligibility</dt>
+            <dd>Not approved</dd>
+          </div>
+        </dl>
+        <aside className="cm-policy-note" role="note" aria-label="What happens next">
+          <strong>What happens next — continue the required assessment.</strong> The production
+          record stays Draft until its real workflow permits activation; the customer exists as a
+          record but registration completion is not financial activation.
+        </aside>
         <dl className="cm-summary-grid">
           <div>
             <dt>Customer reference</dt>

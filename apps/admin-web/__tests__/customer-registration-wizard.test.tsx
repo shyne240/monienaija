@@ -619,6 +619,14 @@ describe('CustomerRegistrationWizard', () => {
 
     expect(view.getByText('DRAFT', { exact: true })).toBeTruthy();
     expect(view.getByText(/No activation or ledger wallet creation was requested/)).toBeTruthy();
+    // C14 — the saved-draft summary states what is saved and what still blocks activation.
+    const note = view.getByRole('note', { name: 'What happens next' });
+    expect(note.textContent).toMatch(/continue the required assessment/i);
+    expect(note.textContent).toMatch(/stays Draft until its real workflow permits activation/i);
+    expect(view.getByText('Profile').nextElementSibling?.textContent).toBe('Saved');
+    const status = view.getByText('Profile').closest('dl')!;
+    expect(status.textContent).toMatch(/Address\s*Saved as data only/);
+    expect(status.textContent).toMatch(/KYC \/ operating eligibility\s*Not approved/);
     expect(view.getByText(/NIN · ••••••0001/)).toBeTruthy();
     expect(view.getByText(/NIN · ••••••0002/)).toBeTruthy();
     expect(view.queryByText('00000000001')).toBeNull();
