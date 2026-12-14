@@ -45,6 +45,8 @@ import { RewardTerms, RewardBoundary } from '../../components/RewardTerms';
 import { feeWallTimeToInstant } from '../../utils/fee-operator-time';
 import './operational-surfaces.css';
 import './commercial-catalogue.css';
+import './commercial-config.css';
+import { CommercialStageStrip, minorToNaira, basisPointsToPercent } from './CommercialConfigChrome';
 import './commercial-authoring.css';
 
 type Tab = 'preview' | 'fees' | 'commissions' | 'rewards' | 'products' | 'limits' | 'assignments';
@@ -66,6 +68,31 @@ const TAB_LABELS: Record<Tab, string> = {
   products: 'Products',
   limits: 'Limits',
   assignments: 'Assignments',
+};
+/**
+ * Titles and ledes transcribed from the approved frames (P01, P02, P03, P08, P09, P10, P11).
+ * The frames give each destination its own sentence rather than one generic description, because
+ * the sentence tells the operator what the surface is FOR — e.g. Products is "read the catalogue
+ * and identify missing dependencies before changing a rule", not just "products".
+ */
+const TAB_TITLES: Record<Tab, string> = {
+  preview: 'Rule preview',
+  fees: 'Fee rules',
+  commissions: 'Commission rules',
+  rewards: 'Reward rules',
+  products: 'Products & service configuration',
+  limits: 'Limit catalogue',
+  assignments: 'Limit assignments',
+};
+const TAB_LEDE: Record<Tab, string> = {
+  preview:
+    'Explain what would govern a real operation. Nothing here charges, accrues, credits or consumes a limit.',
+  fees: 'Find the applicable rule, inspect its version and review its real scope.',
+  commissions: 'Find the applicable commission rule, inspect its version and review its real scope.',
+  rewards: 'Find the applicable reward rule, inspect its version and review its real scope.',
+  products: 'Read the catalogue and identify missing dependencies before changing a rule.',
+  limits: 'Read the configured profiles and thresholds. A threshold is configuration, not usage.',
+  assignments: 'Inspect which profile is assigned to which subject, and when that became effective.',
 };
 const TAB_ORDER: Tab[] = [
   'preview',
@@ -1269,19 +1296,18 @@ const CommercialRulesWorkspace: React.FC<{ initialTab?: Tab }> = ({ initialTab }
     );
   return (
     <div className="mn-operational commercial-workspace">
-      <PageHeader
-        eyebrow="Commercial Configuration Studio"
-        title="Commercial Rule Registries"
-        description="Explore the fee, commission, reward, product and limit configuration available to your workforce session."
-      />
-      <div className="commercial-boundary" role="note">
-        <strong>Configuration, not transactions</strong>
-        <span>
-          Registries show what is configured; the Preview tab explains what would govern a real
-          operation. Fee, commission, reward and limit-rule changes are proposals that a second
-          person must approve and an authorized executor must apply. Nothing here charges, accrues,
-          credits, settles or consumes a limit.
-        </span>
+      <div className="mn-cfg">
+        <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
+          <span>Pricing</span>
+          <span className="mn-cfg__crumb-sep" aria-hidden="true">
+            /
+          </span>
+          <span>{TAB_TITLES[tab]}</span>
+        </nav>
+        <div>
+          <h1 className="mn-cfg__title">{TAB_TITLES[tab]}</h1>
+          <p className="mn-cfg__lede">{TAB_LEDE[tab]}</p>
+        </div>
       </div>
       <div className="commercial-tabs" role="tablist" aria-label="Commercial registries">
         {availableTabs.map((candidate) => (
@@ -1315,6 +1341,8 @@ const CommercialRulesWorkspace: React.FC<{ initialTab?: Tab }> = ({ initialTab }
           </button>
         ))}
       </div>
+      <div className="mn-cfg__columns">
+        <div className="mn-cfg__main">
       <div
         id="commercial-panel"
         role="tabpanel"
@@ -1374,6 +1402,41 @@ const CommercialRulesWorkspace: React.FC<{ initialTab?: Tab }> = ({ initialTab }
             />
           </div>
         )}
+      </div>
+        </div>
+        {/*
+          Approved frames P01/P02 — the right-hand column. It answers the question a registry table
+          cannot: if I change something, what actually happens, and how long does it take? The three
+          facts are identical in every frame because the governance is identical in every domain.
+        */}
+        <aside className="mn-cfg__aside" aria-label="Configuration workflow">
+          <section className="mn-cfg__aside-card">
+            <h3 className="mn-cfg__aside-title">Configuration workflow</h3>
+            <dl className="mn-cfg__facts">
+              <div className="mn-cfg__fact">
+                <dt>Registry</dt>
+                <dd>Read-only source remains read-only</dd>
+              </div>
+              <div className="mn-cfg__fact">
+                <dt>Proposals</dt>
+                <dd>Separate governed surface</dd>
+              </div>
+              <div className="mn-cfg__fact">
+                <dt>Effect</dt>
+                <dd>Only after independent approval and application</dd>
+              </div>
+            </dl>
+          </section>
+          <section className="mn-cfg__aside-card">
+            <div className="mn-cfg__warn">
+              <strong>No policy invented</strong>
+              <span>
+                Amounts and rates are read from the returned record. No default, sample or
+                illustrative price is supplied by this screen, and unconfigured is not zero.
+              </span>
+            </div>
+          </section>
+        </aside>
       </div>
       <p className="commercial-footnote">
         Amounts are displayed in the returned currency's minor units; rates remain in basis points.

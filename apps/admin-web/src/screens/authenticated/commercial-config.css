@@ -1,0 +1,279 @@
+/*
+ * Approved frames P01–P07 — Pricing / commercial configuration chrome.
+ * Namespaced `mn-cfg*`.
+ *
+ * The frames' defining move is a two-column workspace: the registry on the left, and a short
+ * "what this surface is and is not" panel on the right. Before this, the boundary note ran across
+ * the full width above the table like a banner, which read as decoration; the frames put it where
+ * an operator actually looks for the consequence of a button.
+ */
+
+.mn-cfg {
+  --mn-cfg-gap: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mn-cfg-gap);
+  padding: var(--mn-space-4, 16px) 0;
+}
+
+/* --- breadcrumb ------------------------------------------------------------------------------ */
+
+.mn-cfg__crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--mn-font-size-xs, 12px);
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-cfg__crumb-sep {
+  color: var(--mn-text-tertiary, #7a8a81);
+}
+
+/* --- title block ----------------------------------------------------------------------------- */
+
+.mn-cfg__title {
+  margin: 0;
+  font-size: var(--mn-font-size-2xl, 28px);
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-cfg__lede {
+  margin: 6px 0 0;
+  max-width: 90ch;
+  font-size: var(--mn-font-size-base, 15px);
+  line-height: 1.5;
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+/* --- tab strip ------------------------------------------------------------------------------- */
+
+.mn-cfg__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--mn-border, #d6ded8);
+}
+
+.mn-cfg__tab {
+  position: relative;
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: var(--mn-font-size-sm, 13px);
+  font-weight: 600;
+  color: var(--mn-text-secondary, #4b5a53);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.mn-cfg__tab:hover {
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-cfg__tab[aria-selected='true'] {
+  color: var(--mn-action-primary, #1f6f4a);
+  border-bottom-color: var(--mn-action-primary, #1f6f4a);
+}
+
+.mn-cfg__tab:focus-visible {
+  outline: 2px solid var(--mn-focus, #2f6f4f);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+/* --- two-column workspace -------------------------------------------------------------------- */
+
+.mn-cfg__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2.15fr) minmax(280px, 1fr);
+  gap: var(--mn-cfg-gap);
+  align-items: start;
+}
+
+.mn-cfg__main,
+.mn-cfg__aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mn-cfg-gap);
+  min-width: 0;
+}
+
+.mn-cfg__aside-card {
+  padding: var(--mn-space-4, 16px);
+  background: var(--mn-surface, #ffffff);
+  border: 1px solid var(--mn-border, #d6ded8);
+  border-radius: var(--mn-radius-lg, 12px);
+}
+
+.mn-cfg__aside-title {
+  margin: 0 0 12px;
+  font-size: var(--mn-font-size-base, 15px);
+  font-weight: 700;
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-cfg__facts {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mn-cfg__fact {
+  display: grid;
+  grid-template-columns: minmax(80px, 0.75fr) minmax(0, 1.6fr);
+  gap: 10px;
+  font-size: var(--mn-font-size-xs, 12px);
+  line-height: 1.45;
+}
+
+.mn-cfg__fact dt {
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-cfg__fact dd {
+  margin: 0;
+  font-weight: 650;
+  text-align: right;
+  color: var(--mn-text-primary, #16211c);
+}
+
+/* --- callouts the frames use repeatedly ------------------------------------------------------ */
+
+.mn-cfg__note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  font-size: var(--mn-font-size-xs, 12px);
+  line-height: 1.55;
+  color: var(--mn-text-secondary, #4b5a53);
+  background: var(--mn-info-bg, #eef4fb);
+  border-left: 3px solid var(--mn-info-border, #9dbcd8);
+  border-radius: var(--mn-radius-sm, 6px);
+}
+
+.mn-cfg__note strong {
+  font-size: var(--mn-font-size-sm, 13px);
+  color: var(--mn-text-primary, #16211c);
+}
+
+.mn-cfg__warn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  font-size: var(--mn-font-size-xs, 12px);
+  line-height: 1.55;
+  color: var(--mn-text-primary, #16211c);
+  background: var(--mn-gold-soft, #fdf6e3);
+  border-left: 3px solid var(--mn-gold, #c9a227);
+  border-radius: var(--mn-radius-sm, 6px);
+}
+
+.mn-cfg__warn strong {
+  font-size: var(--mn-font-size-sm, 13px);
+}
+
+/* --- footer with the design-preview statement ------------------------------------------------ */
+
+.mn-cfg__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: var(--mn-space-3, 12px);
+  border-top: 1px solid var(--mn-border-subtle, #eaeeeb);
+  font-size: var(--mn-font-size-xs, 12px);
+  color: var(--mn-text-tertiary, #7a8a81);
+}
+
+@media (max-width: 1080px) {
+  .mn-cfg__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- P04 workflow stage strip ---------------------------------------------------------------- */
+
+.mn-cfg__stages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px;
+  list-style: none;
+  background: var(--mn-surface, #ffffff);
+  border: 1px solid var(--mn-border, #d6ded8);
+  border-radius: var(--mn-radius-lg, 12px);
+}
+
+.mn-cfg__stage {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  font-size: var(--mn-font-size-sm, 13px);
+  color: var(--mn-text-tertiary, #7a8a81);
+}
+
+.mn-cfg__stage-n {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mn-text-secondary, #4b5a53);
+  background: var(--mn-surface-sunken, #f5f8f6);
+  border: 1px solid var(--mn-border, #d6ded8);
+}
+
+.mn-cfg__stage--active {
+  color: var(--mn-text-primary, #16211c);
+  font-weight: 650;
+}
+
+.mn-cfg__stage--active .mn-cfg__stage-n {
+  color: #ffffff;
+  background: var(--mn-action-primary, #1f6f4a);
+  border-color: var(--mn-action-primary, #1f6f4a);
+}
+
+.mn-cfg__stage--done .mn-cfg__stage-n {
+  color: #ffffff;
+  background: var(--mn-action-primary, #1f6f4a);
+  border-color: var(--mn-action-primary, #1f6f4a);
+}
+
+.mn-cfg__stage--done {
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+.mn-cfg__stage-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mn-cfg__diagnostics {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--mn-border-subtle, #eaeeeb);
+  font-size: var(--mn-font-size-xs, 12px);
+  color: var(--mn-text-secondary, #4b5a53);
+}
+
+@media (max-width: 860px) {
+  .mn-cfg__stages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
