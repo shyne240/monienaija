@@ -990,3 +990,19 @@ test('registration is unavailable in a read-only session even when customer.crea
   expect(view.getByRole('alert').textContent).toContain('unavailable for this session');
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
+
+
+test('C10 draft context aside names the record state and the resume rule', async () => {
+  setPrincipal();
+  const view = render(
+    <CustomerRegistrationWizard
+      onCustomerCreated={jest.fn()}
+      onOpenCustomer={jest.fn()}
+      onClose={jest.fn()}
+    />,
+  );
+  const aside = view.getByRole('complementary', { name: 'Draft context' });
+  expect(aside.textContent).toMatch(/Record state\s*Not created yet/);
+  expect(aside.textContent).toMatch(/Saved through\s*Not created yet/);
+  expect(aside.textContent).toMatch(/If a request is uncertain, reopen its existing draft before creating another/);
+});

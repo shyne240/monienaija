@@ -2185,6 +2185,39 @@ const CustomerRegistrationWorkspace = forwardRef<
           </div>
         </div>
       )}
+      {/* C10 — Draft context aside: what record exists so far, and the resume rule. */}
+      <aside className="cm-card cm-draft-context" aria-label="Draft context">
+        <p className="cm-eyebrow">DRAFT CONTEXT</p>
+        <h3>Draft context</h3>
+        <dl className="cm-detail-grid">
+          <div>
+            <dt>Customer</dt>
+            <dd>
+              {customer
+                ? `${displayName || derivedDisplayName || 'Customer'} · ${customer.reference}`
+                : displayName || derivedDisplayName || 'Not yet named'}
+            </dd>
+          </div>
+          <div>
+            <dt>Record state</dt>
+            <dd>{customer ? 'Draft' : 'Not created yet'}</dd>
+          </div>
+          <div>
+            <dt>Saved through</dt>
+            <dd>
+              {customer
+                ? ['Customer details', 'Contact & verification', 'Residential address', 'Identity metadata'][
+                    Math.min(step, 3)
+                  ]
+                : 'Not created yet'}
+            </dd>
+          </div>
+        </dl>
+        <p className="cm-policy-note" role="note">
+          <strong>Resume the saved record.</strong> If a request is uncertain, reopen its existing
+          draft before creating another.
+        </p>
+      </aside>
       <fieldset
         className="cm-wizard-content"
         disabled={
