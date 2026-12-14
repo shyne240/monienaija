@@ -220,3 +220,18 @@ the customer workflow (C01 → C02 → C03 → C05) was then driven against thos
   before the item, or the item is not visible.
 - Credentials: `<role>@monienaija.local` / `MonieNaija_<ROLE>_123!`.
 - No `psql` binary in the sandbox; probe the API over HTTP instead.
+
+### Round-5 publication state (2026-12-14, tip `ae8dbf0`)
+
+Uploaded and made public (folder `1NbhQQH2PMFkeke-QxZRfhUnk47yhjhaH`):
+
+| Artifact | Drive ID |
+|---|---|
+| `ARENA24-FRAME-CONFORMANCE-e00357c.csv` | `13pgsgbr4cT9xT8jfGCRIhrV2WiuIKwT6` |
+| `ARENA24-CHECKPOINT-a4f52fe.md` | `1o9WRTc_qIqMI3NLACDg8EHvncfpYp4m1` |
+| `ARENA24-CUSTOMER-RECONCILIATION-a4f52fe.md` | `1JZNg1uz5adJKV4-fJrHIAW-tD2ofYDp_` |
+
+**Still pending upload** (hit the per-reply Drive upload limit; retry next turn):
+`ARENA24-CURRENT-INDEX.md`, `r4-u03-search.png`, `r4-m01-390.png`, and the four
+`*-approved-vs-implemented.png` montages (c03, c04, m01, u03). All are staged in
+`google_drive/publish/`. Do NOT treat this checkpoint as fully published until those land.
