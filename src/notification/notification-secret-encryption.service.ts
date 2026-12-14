@@ -2,7 +2,12 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-export type ManagedNotificationChannel = 'SMS' | 'EMAIL';
+/**
+ * ARENA 22: PUSH joins the managed-channel set so an FCM service account is encrypted with the
+ * same AES-256-GCM envelope, keyring and fingerprinting as SMS/EMAIL credentials. There is no
+ * second credential-custody mechanism for push.
+ */
+export type ManagedNotificationChannel = 'SMS' | 'EMAIL' | 'PUSH';
 
 export type NotificationSecretEncryptionErrorCode =
   | 'PROVIDER_ENCRYPTION_KEY_MISSING'

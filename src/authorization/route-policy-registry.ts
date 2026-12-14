@@ -1920,6 +1920,62 @@ export class RoutePolicyRegistry {
       };
     }
 
+    // ------------------------------------------------------------------ ARENA 22 push self-service
+    //
+    // A workforce principal declaring where its OWN browser notifications should be delivered.
+    // Registered explicitly, and BEFORE the generic `/internal/` fall-through, for two reasons:
+    //
+    //   1. The fall-through admits SUPPORT and SERVICE as well as OPERATOR/PRIVILEGED. SUPPORT
+    //      identities are issued by a different surface with a different session lifecycle, and
+    //      SERVICE principals have no browser to deliver to, so neither belongs in this audience.
+    //   2. The fall-through constrains no action at all; an explicit entry gives the audit record
+    //      a resource type and states the allowed principal types rather than inheriting them.
+    //
+    // No function code is required here and that is deliberate: this is a RECEIVING decision. It
+    // cannot send, and it cannot name another principal as the owner. The handlers additionally
+    // re-check the principal type and derive owner/scope from it, never from the body.
+    // Workforce push SENDING (preview/confirm for AGENT and STAFF audiences). Registered so the
+    // route cannot inherit the generic /internal/ fall-through, which admits SUPPORT/SERVICE and
+    // gates nothing.
+    //
+    // It deliberately declares NO requiredFunctions: the capability is not granted yet, and naming
+    // a catalogue function that no role holds would (a) deny every request inside the guard with an
+    // opaque 403 and (b) imply the capability exists. The service is the single gate: it refuses
+    // with SEND_CAPABILITY_NOT_GRANTED for every role until the owner approves
+    // notification.agent_send / notification.staff_send. When that happens, the function code is
+    // added HERE as well as in the service policy, so both layers name the same authority.
+    if (/^\/api\/v1\/internal\/notifications\/workforce-push(?:\/.*)?$/.test(path)) {
+      return {
+        public: false,
+        authenticationMode: 'WORKFORCE_SESSION',
+        resourceType: 'workforce-push-send',
+        policy: {
+          resourceType: 'workforce-push-send',
+          action: `${method}:${path}`,
+          allowedPrincipalTypes: ['OPERATOR', 'PRIVILEGED'],
+          customerAccess: 'NONE',
+          agentAccess: 'NONE',
+          aggregatorAccess: 'NONE',
+        },
+      };
+    }
+
+    if (/^\/api\/v1\/internal\/notifications\/me\/push-tokens(?:\/[^/]*)?$/.test(path)) {
+      return {
+        public: false,
+        authenticationMode: 'WORKFORCE_SESSION',
+        resourceType: 'staff-push-self-registration',
+        policy: {
+          resourceType: 'staff-push-self-registration',
+          action: `${method}:${path}`,
+          allowedPrincipalTypes: ['OPERATOR', 'PRIVILEGED'],
+          customerAccess: 'NONE',
+          agentAccess: 'NONE',
+          aggregatorAccess: 'NONE',
+        },
+      };
+    }
+
     // Notification template/configuration governance is workforce-session only. Keep the
     // existing delivery-diagnostics route separate; its legacy callers are unaffected.
     if (
@@ -2558,6 +2614,52 @@ export class RoutePolicyRegistry {
           allowedPrincipalTypes: [],
           requiredFunctions: [],
           customerAccess: 'NONE',
+          agentAccess: 'NONE',
+          aggregatorAccess: 'NONE',
+        },
+      };
+    }
+
+    // Arena 21 — one-to-one Customer 360 notifications. Function gates are explicit here and
+    // repeated by the controller through AuthorizationService.requireFunction(); the controller
+    // also resolves InstitutionWorkforceScopeService on every history, preview, and confirmation
+    // request. No internal-route catch-all or notification.test_send grant can authorize a send.
+    const customerNotificationHistoryPath =
+      /^\/api\/v1\/internal\/customers\/[^/]+\/notifications$/;
+    const customerNotificationPreviewPath =
+      /^\/api\/v1\/internal\/customers\/[^/]+\/notifications\/previews$/;
+    const customerNotificationConfirmPath =
+      /^\/api\/v1\/internal\/customers\/[^/]+\/notifications\/previews\/[^/]+\/confirm$/;
+    if (
+      (lookedUpMethod === 'GET' && customerNotificationHistoryPath.test(path)) ||
+      (lookedUpMethod === 'POST' && customerNotificationPreviewPath.test(path)) ||
+      (lookedUpMethod === 'POST' && customerNotificationConfirmPath.test(path))
+    ) {
+      const isHistory = lookedUpMethod === 'GET';
+      const functionCode = isHistory
+        ? 'notification.view_deliveries'
+        : 'notification.customer_send';
+      const resourceType = isHistory
+        ? 'customer-notification-history'
+        : lookedUpMethod === 'POST' && customerNotificationPreviewPath.test(path)
+          ? 'customer-notification-preview'
+          : 'customer-notification-send';
+      return {
+        public: false,
+        authenticationMode: 'WORKFORCE_SESSION',
+        auditDeniedWorkforceFunction: true,
+        resourceType,
+        resourceId: input.params?.previewId ?? input.params?.customerId,
+        customerId: input.params?.customerId,
+        policy: {
+          resourceType,
+          action: `${method}:${path}`,
+          allowedPrincipalTypes: ['OPERATOR', 'PRIVILEGED'],
+          requiredFunctions: [functionCode],
+          // SELF is the workforce route sentinel: it does not require customer-owned identity
+          // for OPERATOR/PRIVILEGED, while NONE would reject every resource carrying customerId.
+          // The controller enforces the live institution assignment on every request.
+          customerAccess: 'SELF',
           agentAccess: 'NONE',
           aggregatorAccess: 'NONE',
         },

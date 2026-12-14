@@ -619,14 +619,32 @@ export class ErasureService {
         return this.affected(result);
       }
       case 'NOTIFICATION_HISTORY': {
-        // The destination is the personal datum; the fact that a message was sent is operational history.
-        const result: unknown = await manager.query(
+        // Keep the operational fact and sender/outcome attribution, but remove destinations.
+        // Staff-authored bodies can themselves contain personal data, so redact those too.
+        const deliveryResult: unknown = await manager.query(
           `UPDATE notification_deliveries
-              SET destination = 'erased'
-            WHERE recipient_type = 'CUSTOMER' AND recipient_id = $1`,
+              SET destination = 'erased',
+                  message = CASE WHEN event_type='customer.staff_message'
+                                 THEN '[REDACTED_AFTER_ERASURE]' ELSE message END,
+                  payload = CASE WHEN event_type='customer.staff_message'
+                                 THEN '{}'::jsonb ELSE payload END
+            WHERE recipient_type = 'CUSTOMER' AND recipient_id = $1
+            RETURNING id`,
           [customerId],
         );
-        return this.affected(result);
+        // Unused previews are immutable except for this explicit one-time redaction marker.
+        // Consumed previews already contain only the post-delivery redaction marker.
+        const previewResult: unknown = await manager.query(
+          `UPDATE customer_notification_send_previews
+              SET destination='[REDACTED_AFTER_ERASURE]',
+                  destination_masked='[REDACTED]',
+                  message='[REDACTED_AFTER_ERASURE]',
+                  privacy_redacted_at=NOW()
+            WHERE customer_id=$1 AND privacy_redacted_at IS NULL
+            RETURNING id`,
+          [customerId],
+        );
+        return this.affected(deliveryResult) + this.affected(previewResult);
       }
       case 'BENEFICIARY_DETAILS':
       case 'AUTHENTICATION_CREDENTIALS':
@@ -660,7 +678,7 @@ export class ErasureService {
       case 'ADDRESSES':
         return 'customer_addresses:ANONYMISED';
       case 'NOTIFICATION_HISTORY':
-        return 'notification_deliveries:ANONYMISED';
+        return 'notification_deliveries+customer_notification_send_previews:ANONYMISED';
       default:
         return `${category}:NOT_IMPLEMENTED`;
     }

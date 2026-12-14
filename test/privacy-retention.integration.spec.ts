@@ -360,6 +360,133 @@ describe('Group 27 — privacy and retention', () => {
       expect(firstRow(addresses, 'address').city).toBe('erased');
     });
 
+    it('redacts customer notification destinations, staff message bodies, and unused previews', async () => {
+      await service.configureRetentionPolicy({
+        category: 'NOTIFICATION_HISTORY',
+        erasable: true,
+        minimumAgeDays: null,
+        legalBasis: 'Synthetic acceptance fixture: no statutory retention applies.',
+        configuredBy: 'compliance-head',
+      });
+
+      const customerId = await customer('notification-erasure');
+      await seedPersonalData(customerId);
+      const contactRows: Array<{ id: string }> = await db.query(
+        `SELECT id FROM customer_contact_methods WHERE customer_id=$1 AND type='PHONE' LIMIT 1`,
+        [customerId],
+      );
+      const contactMethodId = firstRow(contactRows, 'contact method').id;
+      const deliveryRows: Array<{ id: string }> = await db.query(
+        `INSERT INTO notification_deliveries
+           (event_type,event_key,aggregate_type,aggregate_id,recipient_type,recipient_id,
+            channel,destination,payload,message)
+         VALUES ('customer.staff_message',$1,'CUSTOMER',$2::uuid,'CUSTOMER',($2::uuid)::text,'SMS',$3,'{}'::jsonb,$4)
+         RETURNING id`,
+        [
+          `staff-customer-notification:${randomUUID()}`,
+          customerId,
+          '+2348031234567',
+          'Synthetic personal message for erasure coverage.',
+        ],
+      );
+      const deliveryId = firstRow(deliveryRows, 'notification delivery').id;
+      const previewRows: Array<{ id: string }> = await db.query(
+        `INSERT INTO customer_notification_send_previews
+           (customer_id,contact_method_id,sender_principal_id,channel,destination,
+            destination_masked,provider_name,provider_config_version,simulated_delivery,
+            message,expires_at)
+         VALUES ($1,$2,'workforce:synthetic-operations','SMS',$3,'+234******567',
+                 'console',0,true,$4,NOW()+INTERVAL '5 minutes')
+         RETURNING id`,
+        [
+          customerId,
+          contactMethodId,
+          '+2348031234567',
+          'Synthetic preview text containing an identifiable detail.',
+        ],
+      );
+      const previewId = firstRow(previewRows, 'unused notification preview').id;
+      const consumedPreviewRows: Array<{ id: string }> = await db.query(
+        `INSERT INTO customer_notification_send_previews
+           (customer_id,contact_method_id,sender_principal_id,channel,destination,
+            destination_masked,provider_name,provider_config_version,simulated_delivery,
+            message,expires_at,consumed_at,delivery_id)
+         VALUES ($1,$2,'workforce:synthetic-operations','SMS','[REDACTED_AFTER_DELIVERY]',
+                 '+234******567','console',0,true,'[REDACTED_AFTER_DELIVERY]',
+                 NOW()+INTERVAL '5 minutes',NOW(),$3)
+         RETURNING id`,
+        [customerId, contactMethodId, deliveryId],
+      );
+      const consumedPreviewId = firstRow(consumedPreviewRows, 'consumed notification preview').id;
+      await db.query(
+        `INSERT INTO customer_notification_send_attributions
+           (delivery_id,preview_id,customer_id,sender_principal_id)
+         VALUES ($1,$2,$3,'workforce:synthetic-operations')`,
+        [deliveryId, consumedPreviewId, customerId],
+      );
+
+      const requestId = await approvedRequest(customerId, ['NOTIFICATION_HISTORY']);
+      const result = await service.executeErasure({ requestId, executedBy: 'privacy-officer' });
+
+      expect(result.status).toBe('COMPLETED');
+      const delivery: Array<{
+        destination: string;
+        message: string;
+        payload: Record<string, unknown>;
+      }> = await db.query(
+        `SELECT destination,message,payload FROM notification_deliveries WHERE id=$1`,
+        [deliveryId],
+      );
+      expect(firstRow(delivery, 'delivery')).toMatchObject({
+        destination: 'erased',
+        message: '[REDACTED_AFTER_ERASURE]',
+        payload: {},
+      });
+      const preview: Array<{
+        destination: string;
+        destination_masked: string;
+        message: string;
+        privacy_redacted_at: Date | null;
+        delivery_id: string | null;
+      }> = await db.query(
+        `SELECT destination,destination_masked,message,privacy_redacted_at,delivery_id
+           FROM customer_notification_send_previews WHERE id=$1`,
+        [previewId],
+      );
+      expect(firstRow(preview, 'unused preview')).toMatchObject({
+        destination: '[REDACTED_AFTER_ERASURE]',
+        destination_masked: '[REDACTED]',
+        message: '[REDACTED_AFTER_ERASURE]',
+        delivery_id: null,
+      });
+      expect(firstRow(preview, 'unused preview').privacy_redacted_at).not.toBeNull();
+      const consumedPreview: Array<{
+        destination: string;
+        destination_masked: string;
+        message: string;
+        privacy_redacted_at: Date | null;
+        delivery_id: string;
+      }> = await db.query(
+        `SELECT destination,destination_masked,message,privacy_redacted_at,delivery_id
+           FROM customer_notification_send_previews WHERE id=$1`,
+        [consumedPreviewId],
+      );
+      expect(firstRow(consumedPreview, 'consumed preview')).toMatchObject({
+        destination: '[REDACTED_AFTER_ERASURE]',
+        destination_masked: '[REDACTED]',
+        message: '[REDACTED_AFTER_ERASURE]',
+        delivery_id: deliveryId,
+      });
+      expect(firstRow(consumedPreview, 'consumed preview').privacy_redacted_at).not.toBeNull();
+      const attribution: Array<{ sender_principal_id: string }> = await db.query(
+        `SELECT sender_principal_id FROM customer_notification_send_attributions WHERE delivery_id=$1`,
+        [deliveryId],
+      );
+      expect(firstRow(attribution, 'sender attribution').sender_principal_id).toBe(
+        'workforce:synthetic-operations',
+      );
+    });
+
     it('never touches ledger records', async () => {
       /*
        * The safety boundary. Erasure reaches profile-shaped tables only; a routine that reached into the ledger

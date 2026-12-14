@@ -1206,6 +1206,18 @@ export const AUTHORIZATION_FUNCTION_SEED: AuthorizationFunctionSeed[] = [
     v1Status: IMPLEMENTED,
     assignable: true,
   },
+  {
+    functionCode: 'notification.customer_send',
+    domain: 'OPERATIONS',
+    name: 'Send one-to-one customer notification',
+    description:
+      'Preview and send one SMS to one in-scope customer from Customer 360. Does not grant agent/staff messaging, group sends, bulk sends, or scheduled/recurring sends.',
+    sensitivity: OPERATIONAL,
+    v1Status: IMPLEMENTED,
+    assignable: true,
+    notes:
+      'Arena 21 owner decision: grant only to SUPER_ADMIN and OPERATIONS for the first slice. The server also enforces per-customer institution scope, SMS consent, verified destination, and provider readiness.',
+  },
   // ARENA3-NOTIFICATION-EMAIL: controlled notification connectivity test (SMS/EMAIL).
   // Fixed safe content, rate limited (5/hour/principal), audited with masked destination.
   {
@@ -1626,6 +1638,7 @@ export const AUTHORIZATION_ROLE_FUNCTION_SEED: AuthorizationRoleFunctionSeed[] =
   nowAssign('SUPER_ADMIN', 'metrics.view', VIEW),
   nowAssign('SUPER_ADMIN', 'diagnostics.view', VIEW),
   nowAssign('SUPER_ADMIN', 'notification.view_deliveries', VIEW),
+  nowAssign('SUPER_ADMIN', 'notification.customer_send', EXECUTE),
   nowAssign('SUPER_ADMIN', 'notification.test_send', EXECUTE),
   nowAssign('SUPER_ADMIN', 'notification.provider.view', VIEW),
   nowAssign('SUPER_ADMIN', 'notification.provider.configure', INITIATE),
@@ -1771,6 +1784,7 @@ export const AUTHORIZATION_ROLE_FUNCTION_SEED: AuthorizationRoleFunctionSeed[] =
   nowAssign('OPERATIONS', 'metrics.view', VIEW),
   nowAssign('OPERATIONS', 'diagnostics.view', VIEW),
   nowAssign('OPERATIONS', 'notification.view_deliveries', VIEW),
+  nowAssign('OPERATIONS', 'notification.customer_send', EXECUTE),
   nowAssign('OPERATIONS', 'notification.test_send', EXECUTE),
   nowAssign('OPERATIONS', 'notification.provider.view', VIEW),
   nowAssign('OPERATIONS', 'transaction.view', VIEW),

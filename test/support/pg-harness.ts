@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { seedNotificationDefaultsV1 } from '../../src/notification/notification-defaults-v1';
 import { seedNotificationDefaultsV2 } from '../../src/notification/notification-defaults-v2';
+import { seedNotificationDefaultsV3 } from '../../src/notification/notification-defaults-v3';
 import {
   AUTHORIZATION_FUNCTION_SEED,
   AUTHORIZATION_ROLE_FUNCTION_SEED,
@@ -344,6 +345,10 @@ export async function truncateAllTables(dataSource: DataSource): Promise<void> {
       `SELECT EXISTS (SELECT 1 FROM typeorm_migrations WHERE timestamp=1785753600103) AS applied`,
     );
     if (v2[0]?.applied) await seedNotificationDefaultsV2(dataSource.manager);
+    const v3: Array<{ applied: boolean }> = await dataSource.query(
+      `SELECT EXISTS (SELECT 1 FROM typeorm_migrations WHERE timestamp=1785753601301) AS applied`,
+    );
+    if (v3[0]?.applied) await seedNotificationDefaultsV3(dataSource.manager);
   }
   // Batch 2C: `kyc_tier_policy_head`, `kyc_provider_configuration` and
   // `kyc_registration_synthetic_provider_lock` are migration-seeded singletons too. A wholesale

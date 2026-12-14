@@ -85,9 +85,13 @@ describe('migration chain (real PostgreSQL)', () => {
              (SELECT count(*)::int FROM notification_templates t JOIN notification_event_configurations c
                  ON c.event_type=t.event_type AND c.channel=t.channel WHERE c.delivery_class='SECURITY') AS security_templates`);
     const ordinary = NOTIFICATION_DEFAULTS_V1.length + NOTIFICATION_ADDITIONAL_DEFAULTS_V2.length;
+    // ARENA 22 adds a PUSH channel row and a PUSH template for every ordinary event (both seeded
+    // DISABLED), plus the workforce-push event with its own EVENT control row, PUSH row and one
+    // template. Security events deliberately gain no push row, which is why their multipliers are
+    // unchanged and `security_templates` stays 0 — an OTP must never be pushable.
     expect(counts[0]).toEqual({
-      templates: ordinary * 2,
-      configurations: ordinary * 3 + NOTIFICATION_SECURITY_DEFAULTS_V1.length * 2,
+      templates: ordinary * 3 + 2,
+      configurations: ordinary * 4 + NOTIFICATION_SECURITY_DEFAULTS_V1.length * 2 + 4,
       security_locked: NOTIFICATION_SECURITY_DEFAULTS_V1.length * 2,
       security_templates: 0,
     });
@@ -417,9 +421,21 @@ describe('institution 0400 historical upgrade (real PostgreSQL)', () => {
         'SettlementReportReconciliation1785753600910',
         'BankingCredentialProfiles1785753600920',
         'KycAddressEvidenceAndLifetime1785753601000',
+        // ARENA 22 push destinations and their provider channel row.
+        'CreatePushDeviceTokens1785753601001',
+        'PushNotificationProviderChannel1785753601002',
         'RewardRuleProposalLinks1785753601100',
         'RevokeRuntimeAuditEventDelete1785753601200',
         'SharedCustomerDailyOutboundAllowance1785753601300',
+        'CustomerOneToOneNotifications1785753601301',
+        // ARENA 22 installation/session binding and the workforce push chain.
+        'BindPushTokenToInstallationSession1785753602000',
+        'AuthenticationSessionLineage1785753602001',
+        'PushPendingRevocations1785753602002',
+        'ExpandPushAppScopesAndAudiences1785753602003',
+        'WorkforcePushSendPreviews1785753602004',
+        'WorkforcePushMessageEvent1785753602005',
+        'InstallationBindingSecret1785753602006',
       ]);
       const boundary = await db.query<
         Array<{ decisions: string | null; consumptions: string | null; guarded: boolean }>

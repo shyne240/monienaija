@@ -376,6 +376,33 @@ const EMAIL_ENABLED_CUSTOMER_EVENTS: ReadonlySet<string> = new Set([
   'support.ticket.message_added',
 ]);
 
+/**
+ * ARENA 22 — PUSH intent augmentation for CUSTOMER recipients.
+ *
+ * Same deliberate posture as the EMAIL helper above: `mapEventToIntents` is byte-preserved, and
+ * PUSH copies are only produced for events that already have an eligible CUSTOMER intent. The
+ * event/channel governance row and the customer's `notification_push_enabled` preference are
+ * still evaluated downstream by the dispatcher and resolver, so an OFF push channel yields a
+ * SKIPPED row (or nothing at all) — never a delivery.
+ *
+ * The event set is the same one EMAIL uses: those are the events with a proven CUSTOMER
+ * recipient. No notification event is invented here.
+ */
+export function appendCustomerPushIntents(
+  eventType: string,
+  intents: NotificationIntent[],
+  pushEnabled: boolean,
+): NotificationIntent[] {
+  if (!pushEnabled) return intents;
+  if (!EMAIL_ENABLED_CUSTOMER_EVENTS.has(eventType)) return intents;
+  const copies: NotificationIntent[] = [];
+  for (const intent of intents) {
+    if (intent.recipientType !== 'CUSTOMER' || intent.channel !== 'SMS') continue;
+    copies.push({ ...intent, channel: 'PUSH' });
+  }
+  return copies.length > 0 ? [...intents, ...copies] : intents;
+}
+
 export function appendCustomerEmailIntents(
   eventType: string,
   intents: NotificationIntent[],

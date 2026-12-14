@@ -27,14 +27,20 @@ import { NotificationRegistryController } from './notification-registry.controll
 import { NotificationRegistryService } from './notification-registry.service';
 import { NotificationSecretEncryptionService } from './notification-secret-encryption.service';
 import { NotificationTemplateService } from './notification-template.service';
+import { StaffCustomerNotificationService } from './staff-customer-notification.service';
 import { NotificationWorkerService } from './notification-worker.service';
 import { NormalizingSmsNotificationProvider } from './normalizing-sms-notification-provider';
+import { PushTokenModule } from './push-token.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([NotificationDelivery]),
     forwardRef(() => AuthorizationModule),
+    // ARENA 22: CustomerAppModule (logout) and NotificationModule import each other — the
+    // token service must be injectable from both without a duplicate instance.
     forwardRef(() => OperationsModule),
+    // ARENA 22 — device-token lifecycle (also injected by the logout path).
+    PushTokenModule,
   ],
   controllers: [
     NotificationInboxController,
@@ -69,6 +75,7 @@ import { NormalizingSmsNotificationProvider } from './normalizing-sms-notificati
     NotificationReceiptService,
     NotificationTemplateService,
     NotificationDispatcherService,
+    StaffCustomerNotificationService,
     NotificationInboxService,
     NotificationWorkerService,
     NotificationRegistryService,
@@ -81,9 +88,11 @@ import { NormalizingSmsNotificationProvider } from './normalizing-sms-notificati
     NotificationOperationsService,
   ],
   exports: [
+    PushTokenModule,
     NotificationChannelResolverService,
     NotificationTemplateService,
     NotificationDispatcherService,
+    StaffCustomerNotificationService,
     NotificationInboxService,
     NotificationWorkerService,
     NotificationRegistryService,
