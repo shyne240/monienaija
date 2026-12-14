@@ -1318,3 +1318,23 @@ test('C26 identity editor states metadata is not verification and how the identi
   expect(handling.textContent).toMatch(/Verification\s*Separate governed process/);
   expect(ApiClient.post as jest.Mock).not.toHaveBeenCalled();
 });
+
+
+test('C28 saved confirmation names the changed section and refuses to imply eligibility', async () => {
+  setReadMocks();
+  const view = render(
+    <CustomerPersonalInformationPanel
+      customerId="synthetic-customer-id"
+      onProfileUpdated={jest.fn()}
+    />,
+  );
+  await view.findByText('Synthetic Customer');
+  fireEvent.click(view.getByRole('button', { name: 'Edit profile' }));
+  fireEvent.change(view.getByLabelText(/Display name/), { target: { value: 'Revised Name' } });
+  fireEvent.click(view.getByRole('button', { name: 'Save profile' }));
+  const card = await view.findByRole('region', { name: 'Customer information saved' });
+  expect(card.textContent).toMatch(/Changed section\s*profile/);
+  expect(card.textContent).toMatch(/Only the result actually returned/);
+  expect(card.textContent).toMatch(/No KYC, lifecycle, tier or financial\s*eligibility is inferred/);
+  expect(card.textContent).toMatch(/Partial and uncertain writes/);
+});

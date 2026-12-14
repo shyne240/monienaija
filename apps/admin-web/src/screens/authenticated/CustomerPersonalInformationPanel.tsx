@@ -282,6 +282,10 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
+  /** C28 — which section was just saved, for the confirmation card. */
+  const [savedSection, setSavedSection] = useState<'profile' | 'address' | 'contact' | 'identity' | null>(
+    null,
+  );
   const busyRef = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -633,6 +637,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
     setBusy(true);
     setError(null);
     setNotice(null);
+    setSavedSection(null);
     try {
       const saved = profile
         ? await ApiClient.patch<ProfileRecord>(
@@ -658,6 +663,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       setNotice(
         'Personal information saved. Changes are audited without storing the submitted values in audit metadata.',
       );
+      setSavedSection('profile');
       refresh();
     } catch (saveError) {
       if (!mounted.current) return;
@@ -779,6 +785,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
     setBusy(true);
     setError(null);
     setNotice(null);
+    setSavedSection(null);
     try {
       const saved = addressId
         ? await ApiClient.patch(
@@ -795,6 +802,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       setNotice(
         'Address correction saved. Primary designation is enforced across this customer’s addresses.',
       );
+      setSavedSection('address');
       refresh();
     } catch (saveError) {
       if (!mounted.current) return;
@@ -848,6 +856,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
     setBusy(true);
     setError(null);
     setNotice(null);
+    setSavedSection(null);
     try {
       const saved = contactForm.id
         ? await ApiClient.patch(
@@ -869,6 +878,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       setNotice(
         'Contact correction saved. Leave an existing value blank to retain it; replacing a phone clears its prior verification proof.',
       );
+      setSavedSection('contact');
       refresh();
     } catch (saveError) {
       if (!mounted.current) return;
@@ -1078,6 +1088,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
     setBusy(true);
     setError(null);
     setNotice(null);
+    setSavedSection(null);
     try {
       const saved = identityForm.id
         ? await ApiClient.patch(
@@ -1099,6 +1110,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       setNotice(
         'Identity metadata saved. The document number remains masked and is not included in audit metadata.',
       );
+      setSavedSection('identity');
       refresh();
     } catch (saveError) {
       if (!mounted.current) return;
@@ -1231,6 +1243,43 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         <div className="cm-notice cm-card-wide" role="status">
           {notice}
         </div>
+      )}
+      {savedSection && (
+        <section className="cm-card cm-card-wide" aria-label="Customer information saved">
+          <div className="cm-card-heading">
+            <div>
+              <p className="cm-eyebrow">CUSTOMER INFORMATION SAVED</p>
+              <h2>Saved information</h2>
+            </div>
+          </div>
+          <dl className="cm-detail-grid">
+            <div>
+              <dt>Changed section</dt>
+              <dd>{savedSection}</dd>
+            </div>
+            <div>
+              <dt>Verification status</dt>
+              <dd>Only the result actually returned</dd>
+            </div>
+          </dl>
+          <p className="cm-policy-note" role="note">
+            <strong>Reopen the saved section.</strong> No KYC, lifecycle, tier or financial
+            eligibility is inferred from saving this section.
+          </p>
+          <p className="cm-muted">
+            Partial and uncertain writes: if a multi-call operation saves one record before
+            another fails, report which part persisted and reconcile before another submission.
+          </p>
+          <div className="cm-actions-row">
+            <button
+              className="cm-button cm-button-secondary"
+              type="button"
+              onClick={() => setSavedSection(null)}
+            >
+              Dismiss saved confirmation
+            </button>
+          </div>
+        </section>
       )}
 
       {editorActive && !uncertain && (
