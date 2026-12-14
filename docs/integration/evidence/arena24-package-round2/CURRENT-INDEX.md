@@ -189,7 +189,7 @@ This section lists only the round-10 uploads. Earlier b7af0f8 uploads remain in 
 
 | Label | File ID | Complete URL |
 |---|---|---|
-| CURRENT INDEX b18d734 | `1q4zV7905pzkP7SUpHST0Yty3ru8ae6gpkwn2ROvSLvM` | https://docs.google.com/document/d/1q4zV7905pzkP7SUpHST0Yty3ru8ae6gpkwn2ROvSLvM/edit?usp=drivesdk |
+| CURRENT INDEX b18d734 | `1eZU5PJp0dfapmDylHTAI_QsrP1gsfbFxV8-UO9PCueQ` | https://docs.google.com/document/d/1eZU5PJp0dfapmDylHTAI_QsrP1gsfbFxV8-UO9PCueQ/edit?usp=drivesdk |
 | P06/P07 apply walkthrough a02c42f | `1RTm7ZwnaOO882b_ltHBQgXANf5HHmAzrgiMZv0LGI_s` | https://docs.google.com/document/d/1RTm7ZwnaOO882b_ltHBQgXANf5HHmAzrgiMZv0LGI_s/edit?usp=drivesdk |
 | Activation route reconciliation 24f14cc | `1wDpq5mupfQd6lyp56t7uPBYZz2w_tQjKJPYfv5tVgxM` | https://docs.google.com/document/d/1wDpq5mupfQd6lyp56t7uPBYZz2w_tQjKJPYfv5tVgxM/edit?usp=drivesdk |
 | P06 capture applied result | `1AAWHgJtt1myhBSY_UonhrAPcZ29MDyej` | https://drive.google.com/file/d/1AAWHgJtt1myhBSY_UonhrAPcZ29MDyej/view?usp=drivesdk |
@@ -199,7 +199,7 @@ Links, each label on its own line and the full URL in a code block:
 
 CURRENT INDEX b18d734
 ```
-https://docs.google.com/document/d/1q4zV7905pzkP7SUpHST0Yty3ru8ae6gpkwn2ROvSLvM/edit?usp=drivesdk
+https://docs.google.com/document/d/1eZU5PJp0dfapmDylHTAI_QsrP1gsfbFxV8-UO9PCueQ/edit?usp=drivesdk
 ```
 
 P06/P07 apply walkthrough a02c42f
@@ -210,4 +210,11 @@ https://docs.google.com/document/d/1RTm7ZwnaOO882b_ltHBQgXANf5HHmAzrgiMZv0LGI_s/
 Activation route reconciliation 24f14cc
 ```
 https://docs.google.com/document/d/1wDpq5mupfQd6lyp56t7uPBYZz2w_tQjKJPYfv5tVgxM/edit?usp=drivesdk
+```
+
+**Drive note:** the Drive copy named `ARENA24-CURRENT-INDEX-5f3433d` is the authoritative current index. An interim copy uploaded before the publication rows were added was trashed. The self-row in the uploaded copy shows the interim ID, so use the current URL below.
+
+CURRENT INDEX (current Drive copy)
+```
+https://docs.google.com/document/d/1eZU5PJp0dfapmDylHTAI_QsrP1gsfbFxV8-UO9PCueQ/edit?usp=drivesdk
 ```
