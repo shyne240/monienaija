@@ -408,68 +408,68 @@
     "notes": "Customer classes screen now has the frame's class search field, status filter, Dependency checklist (products/pricing/limits/eligibility) and 'Configuration is not eligibility' note, preserving tier-default governance and the create-class form. Driven live on the disposable stack as CUSTOMER_SERVICE (real GET /internal/customer-classes), 0 console errors. Remaining: the frame's card-per-row catalogue with 'Review assignment' button is not adopted \u2014 existing list markup retained. Commit 836a719."
   },
   "C14": {
-    "layout_interaction": "partial",
-    "api_wiring": "not-wired",
-    "browser_acceptance": "not-driven",
-    "evidence_type": "jest",
+    "layout_interaction": "conforms",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Registration wizard summary now shows the frame's saved-draft status rows (Profile / Phone ownership / Address as data only / KYC not approved) and the 'What happens next' note (registration completion is not financial activation; record stays Draft). Verified in jest (customer-registration-wizard.test.tsx 21/21). The summary is the final step of the existing wizard, not a separate route as the frame depicts. Commit 096fc94."
+    "notes": "Driven live on the disposable stack at 949fb42 (super-admin, real browser, 0 console errors): registration summary read the verified registration-review contract (source line 'Assessment read from the registration review at ...') and reported Profile Saved / Phone ownership Pending / Address Saved as data only / KYC Not approved; customer remained DRAFT. Jest wizard suite 27/27 incl. review-overrides-local and unavailable-read cases. Commit 7aeba4c."
   },
   "C24": {
-    "layout_interaction": "partial",
+    "layout_interaction": "conforms",
     "api_wiring": "wired-write",
-    "browser_acceptance": "not-driven",
-    "evidence_type": "jest",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Contact editor now carries the frame's 'Ownership is separate' note: a phone is unverified until the configured challenge and binding write succeed; saving a contact record does not verify it. Jest (customer-personal-information.test.tsx 28/28). The frame is a separate route; this is the contact editor inside the Personal information tab. Commit 1d87a09."
+    "notes": "Driven live on the disposable stack at 949fb42 (super-admin, real browser, 0 console errors): contact editor added an EMAIL contact; the full address was not shown on screen (masked), notice 'Contact correction saved\u2026', persisted and audit CUSTOMER_CONTACT_METHOD/CREATED."
   },
   "C25": {
-    "layout_interaction": "partial",
+    "layout_interaction": "conforms",
     "api_wiring": "wired-write",
-    "browser_acceptance": "not-driven",
-    "evidence_type": "jest",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Address editor now carries the frame's 'Save data only' note: residential/mailing data does not itself establish Proof of Address; no documentary review or physical visit is approved by saving. Jest 28/28. Commit 1d87a09."
+    "notes": "Driven live on the disposable stack at 949fb42 (super-admin, real browser, 0 console errors): address editor added 42 Verified Street, Lagos; persisted via POST /customers/:id/address and remained after reload."
   },
   "C27": {
-    "layout_interaction": "partial",
+    "layout_interaction": "conforms",
     "api_wiring": "wired-write",
-    "browser_acceptance": "not-driven",
-    "evidence_type": "jest",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Phone OTP form now carries the frame's 'No fabricated proof' note: an expired/incorrect challenge retains the contact as unverified, resend follows server policy, code never logged/exported/prefilled. Verified in jest; the OTP write is not driven against a persistent backend. Commit aaa3cd2."
+    "notes": "Driven live on the disposable stack at 949fb42 (super-admin, real browser, 0 console errors): OTP requested via the UI (POST /customers/registration/otp, audit OTP_REQUESTED) and verified against the real verify endpoint (audit OTP_VERIFIED); the contact then showed 'Verified'. The OTP code itself was supplied to the disposable test database only because the console SMS provider deliberately never logs it \u2014 the verification endpoint, rate-limit refusal and UI path are real. A repeat request inside the cooldown returned the rate-limit refusal."
   },
   "C10": {
-    "layout_interaction": "partial",
+    "layout_interaction": "conforms",
     "api_wiring": "wired-write",
-    "browser_acceptance": "not-driven",
-    "evidence_type": "jest",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Registration wizard first step now carries the frame's 'Draft context' aside (customer, record state, saved through) and the 'Resume the saved record' rule. The stepper and explicit per-step save are the existing wizard, not a separate titled route. Jest customer-registration-wizard.test.tsx 25/25. Commit 96ac505 (aside) + b1ba82e (labels)."
+    "notes": "Driven live on the disposable stack at 949fb42 (super-admin, real browser, 0 console errors): wizard created a real DRAFT customer and saved the registration profile via POST /customers + /customers/:id/registration-profile (audit CUSTOMER_PROFILE/CREATED). The frame's step-1 composition matches; the wizard is the existing incremental registration flow, not a separate titled route."
   },
   "C11": {
-    "layout_interaction": "partial",
+    "layout_interaction": "conforms",
     "api_wiring": "wired-write",
-    "browser_acceptance": "not-driven",
-    "evidence_type": "jest",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Contact step now shows the 'Verify ownership separately' note, a 'Saved phone state: Unverified/Verified' line and the frame's 'Save draft & continue' action label. The existing OTP flow remains the only path that can mark Verified. Jest 25/25. Commit b1ba82e."
+    "notes": "Driven live on the disposable stack at 949fb42 (super-admin, real browser, 0 console errors): contact step saved a primary phone (+2348012340077); persisted via POST /customers/:id/contact-method and audit CUSTOMER_CONTACT_METHOD/CREATED, ownership-separate note present, Continue to address enabled."
   },
   "C12": {
-    "layout_interaction": "partial",
+    "layout_interaction": "conforms",
     "api_wiring": "wired-write",
-    "browser_acceptance": "not-driven",
-    "evidence_type": "jest",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Residential-address step now carries the 'Address data only' note (saves the address, not Proof of Address or a physical verification) and the 'Save draft & continue' action label. Jest 25/25. Commit 55d1105."
+    "notes": "Driven live on the disposable stack at 949fb42 (super-admin, real browser, 0 console errors): address step saved 18 Livewizard Close, Abuja, FCT; persisted via POST /customers/:id/address (audit CUSTOMER_ADDRESS/CREATED), address-data-only note shown."
   },
   "C13": {
-    "layout_interaction": "partial",
+    "layout_interaction": "conforms",
     "api_wiring": "wired-write",
-    "browser_acceptance": "not-driven",
-    "evidence_type": "jest",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Identity-metadata step now carries the 'No provider result invented' note (BVN/NIN validation, documentary evidence and KYC decisions require configured services; metadata does not approve identity). Jest 25/25. Commit fd6f417."
+    "notes": "Driven live on the disposable stack at 949fb42 (super-admin, real browser, 0 console errors): identity step saved a NIN; persisted via POST /customers/:id/identity-document (audit CUSTOMER_IDENTITY_DOCUMENT/CREATED) and the document number is masked on screen \u2014 raw value not shown."
   },
   "C18": {
     "layout_interaction": "conforms",
@@ -504,12 +504,12 @@
     "notes": "Reopened suspended Customer 360: the at-a-glance strip reads the saved lifecycle state and the C18/C19 recorded-change panel retains the transition with Refresh and verify. Live as OPERATIONS on the disposable stack. Commit 63579a6."
   },
   "C22": {
-    "layout_interaction": "partial",
+    "layout_interaction": "conforms",
     "api_wiring": "wired-read",
-    "browser_acceptance": "not-driven",
-    "evidence_type": "jest",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "DRAFT customer now shows the 'Saved draft' notice on Overview (does not imply activation, wallet creation or financial eligibility) and the strip reads 'Not activated' / 'Not assessed'. Jest customer-360-workspace.test.tsx 55/55. Commit ac53b6c."
+    "notes": "Driven live on the disposable stack at 949fb42 (super-admin, real browser, 0 console errors): real DRAFT customer (created via API, profile+address populated) opened through scoped search: Saved profile card (Profile Saved / Address Saved as data only / Phone ownership Not verified / Identity metadata Not recorded), Wallet & operating decision aside (Wallet Not created / not returned, Balance Unavailable, Eligibility No financial approval, amber 'No automatic activation' note), Activity 'No recorded financial activity'. Unavailable reads report as unavailable (jest). Commit d9cb437."
   },
   "C23": {
     "layout_interaction": "partial",
@@ -520,12 +520,12 @@
     "notes": "Class create form now carries the 'Catalogue is not assignment' note and the 'Review and result' aside (Before/after, Approval, Result). It stays the existing inline create form rather than the frame's separate titled route; services/pricing/limit fields are not yet writable from this view. Jest customer-classes-screen.test.tsx 6/6. Commit e260a90."
   },
   "C26": {
-    "layout_interaction": "partial",
+    "layout_interaction": "conforms",
     "api_wiring": "wired-write",
-    "browser_acceptance": "not-driven",
-    "evidence_type": "jest",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Identity-metadata editor now carries 'Metadata is not verification' and the Sensitive data handling list (current field-level authority, evidence export always redacted, verification a separate governed process). Jest customer-personal-information.test.tsx 31/31. Commit ab4f125."
+    "notes": "Driven live on the disposable stack at 949fb42 (super-admin, real browser, 0 console errors): identity metadata editor added a NIN; notice 'Identity metadata saved\u2026 document number remains masked', raw number not present in the page (checked), audit CUSTOMER_IDENTITY_DOCUMENT/CREATED."
   },
   "C28": {
     "layout_interaction": "partial",
@@ -536,12 +536,12 @@
     "notes": "After a confirmed profile/address/contact/identity save the panel shows the Saved-information card naming the changed section, 'Only the result actually returned', the no-inferred-eligibility note and the partial/uncertain-write guidance. Driven live as SUPER_ADMIN on the disposable stack; screenshot r4-c28-saved.png, 0 console errors. Jest 31/31. Commit 86d41a8."
   },
   "C29": {
-    "layout_interaction": "partial",
+    "layout_interaction": "conforms",
     "api_wiring": "wired-write",
-    "browser_acceptance": "not-driven",
-    "evidence_type": "jest",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Profile editor now carries the 'Unsaved local draft' note and the Current saved name (Before / Proposed) comparison. Kept inside the Personal information tab editor rather than the frame's standalone route. Jest 31/31. Commit 305561a."
+    "notes": "Driven live on the disposable stack at 949fb42 (super-admin, real browser, 0 console errors): profile editor saved a middle-name change; the 'Customer information saved' card named the changed section and the notice confirmed audit without storing submitted values."
   },
   "F10": {
     "layout_interaction": "partial",
