@@ -80,7 +80,16 @@ interface TransactionSummary {
   currency: string;
   direction: string;
   createdAt: string | Date;
+  reference?: string | null;
+  narration?: string | null;
   counterparty?: unknown;
+}
+
+function transactionReference(transaction: TransactionSummary): string {
+  if (typeof transaction.reference === 'string' && transaction.reference.trim()) {
+    return transaction.reference.trim();
+  }
+  return 'Reference not recorded';
 }
 
 interface TransactionList {
@@ -397,6 +406,8 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
   }, []);
   useEffect(() => () => onCustomerGuardChange?.(false, false), [onCustomerGuardChange]);
   useDialogFocus(exitDialogRef, Boolean(pendingExit), () => setPendingExit(null));
+  const [activitySearch, setActivitySearch] = useState('');
+  const [activityType, setActivityType] = useState('ALL');
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [selectedWalletId, setSelectedWalletId] = useState<string | null>(null);
@@ -642,6 +653,23 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
   const selectedWallet = walletItems.find((wallet) => wallet.id === selectedWalletId) ?? null;
   const walletsAvailable = Array.isArray(visibleOverview?.wallets.value?.data);
   const transactionsAvailable = Array.isArray(visibleOverview?.transactions.value?.items);
+  const activityQuery = activitySearch.trim().toLowerCase();
+  const visibleActivityItems = transactionItems.filter((transaction) => {
+    if (activityType !== 'ALL' && transaction.type !== activityType) return false;
+    if (!activityQuery) return true;
+    const haystack = [
+      transactionReference(transaction),
+      transaction.type,
+      transaction.type.replace(/_/g, ' '),
+      transaction.status,
+      transaction.direction,
+      transaction.narration ?? '',
+      safeCounterpartyLabel(transaction.counterparty) ?? '',
+    ]
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(activityQuery);
+  });
   const walletCountLabel = walletItems.length === 1 ? '1 wallet' : `${walletItems.length} wallets`;
   const awaitingOverview = overviewLoading || !visibleOverview;
   const registrationReview = visibleOverview?.registrationReview ?? null;
@@ -1916,7 +1944,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               <div className="cm-card-heading">
                 <div>
                   <p className="cm-eyebrow">ACTIVITY</p>
-                  <h2>Recent transactions</h2>
+                  <h2>Recorded activity</h2>
                 </div>
                 {hasFunction('customer.view_transactions') && onNavigate && (
                   <button
@@ -1941,29 +1969,108 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               ) : transactionItems.length === 0 ? (
                 <p className="cm-empty-state">No recent transactions are available.</p>
               ) : (
-                <div className="cm-transaction-list">
-                  {transactionItems.map((transaction) => (
-                    <div className="cm-transaction-row" key={transaction.id}>
-                      <div>
-                        <strong>{transaction.type.replace(/_/g, ' ')}</strong>
-                        <span className="cm-secondary-line">
-                          {formatDateTime(transaction.createdAt)} · {transaction.direction}
-                        </span>
-                        {safeCounterpartyLabel(transaction.counterparty) && (
-                          <span className="cm-secondary-line">
-                            Counterparty: {safeCounterpartyLabel(transaction.counterparty)}
-                          </span>
+                <>
+                  <div className="cm-activity-toolbar">
+                    <label className="cm-activity-search">
+                      <span className="cm-visually-hidden">Search returned customer records</span>
+                      <input
+                        type="search"
+                        placeholder="Search returned customer records"
+                        value={activitySearch}
+                        onChange={(event) => setActivitySearch(event.target.value)}
+                      />
+                    </label>
+                    <label className="cm-activity-filter">
+                      <span className="cm-visually-hidden">Filter returned records by type</span>
+                      <select
+                        aria-label="Filter returned records by type"
+                        value={
+                          activityType === 'ALL' ||
+                          transactionItems.some((item) => item.type === activityType)
+                            ? activityType
+                            : 'ALL'
+                        }
+                        onChange={(event) => setActivityType(event.target.value)}
+                      >
+                        <option value="ALL">All supported types</option>
+                        {Array.from(new Set(transactionItems.map((item) => item.type))).map(
+                          (type) => (
+                            <option key={type} value={type}>
+                              {type.replace(/_/g, ' ')}
+                            </option>
+                          ),
                         )}
-                      </div>
-                      <div className="cm-transaction-amount">
-                        <strong>
-                          {formatMinorAmount(transaction.amountMinor, transaction.currency)}
-                        </strong>
-                        <span className="cm-secondary-line">{transaction.status}</span>
-                      </div>
+                      </select>
+                    </label>
+                    <span className="cm-activity-page" aria-label="Loaded page">
+                      Current page · 1
+                    </span>
+                  </div>
+                  {visibleActivityItems.length === 0 ? (
+                    <p className="cm-empty-state" role="status">
+                      No returned record matches this search or type filter. Records outside the
+                      returned page are not searched.
+                    </p>
+                  ) : (
+                    <div className="cm-activity-table-wrap">
+                      <table className="cm-activity-table">
+                        <thead>
+                          <tr>
+                            <th scope="col">Reference / time</th>
+                            <th scope="col">Type</th>
+                            <th scope="col">Amount</th>
+                            <th scope="col">State</th>
+                            <th scope="col">
+                              <span className="cm-visually-hidden">Action</span>
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {visibleActivityItems.map((transaction) => (
+                            <tr key={transaction.id}>
+                              <td>
+                                <strong>{transactionReference(transaction)}</strong>
+                                <span className="cm-secondary-line">
+                                  {formatDateTime(transaction.createdAt)} · {transaction.direction}
+                                </span>
+                                {safeCounterpartyLabel(transaction.counterparty) && (
+                                  <span className="cm-secondary-line">
+                                    Counterparty: {safeCounterpartyLabel(transaction.counterparty)}
+                                  </span>
+                                )}
+                              </td>
+                              <td>{transaction.type.replace(/_/g, ' ')}</td>
+                              <td className="cm-activity-amount">
+                                {formatMinorAmount(transaction.amountMinor, transaction.currency)}
+                              </td>
+                              <td>
+                                <span className="cm-status cm-status-draft">
+                                  {transaction.status}
+                                </span>
+                              </td>
+                              <td>
+                                <button
+                                  className="cm-button cm-button-secondary"
+                                  type="button"
+                                  disabled={!onNavigate}
+                                  onClick={() => onNavigate?.('transfers', customer.id)}
+                                >
+                                  Inspect
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
-                  ))}
-                </div>
+                  )}
+                  <div className="cm-policy-note" role="note">
+                    <strong>Use the returned record</strong>
+                    Search and filters apply only to the customer records returned on this page. Do
+                    not imply a global transaction search or unsupported date filtering. The
+                    customer context is preserved on the return path.
+                  </div>
+                </>
               )}
             </article>
           </div>

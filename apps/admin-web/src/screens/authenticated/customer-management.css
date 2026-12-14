@@ -1902,3 +1902,21 @@
 .cm-poa-aside .cm-detail-grid dt { font-size: 12px; font-weight: 600; color: #52655f; }
 .cm-poa-aside .cm-detail-grid dd { margin: 2px 0 0; font-size: 13px; font-weight: 700; color: #132b25; }
 .cm-poa-column .cm-poa-upload-section { margin-top: 16px; }
+/* C07 — Activity tab: the approved frame renders a search/type/page toolbar above a "Recorded
+   activity" table (Reference/time, Type, Amount, State, Inspect) and a blue "Use the returned
+   record" note. Search and filters only operate on the returned page of records. */
+.cm-activity-toolbar { display: grid; grid-template-columns: 1fr; gap: 10px; margin: 4px 0 14px; }
+@media (min-width: 900px) {
+  .cm-activity-toolbar { grid-template-columns: minmax(0, 1fr) 200px 150px; align-items: center; }
+}
+.cm-activity-search input { width: 100%; padding: 11px 13px; border: 1px solid #cfe0d6; border-radius: 8px; font: inherit; font-weight: 400; background: #fff; }
+.cm-activity-filter select { width: 100%; padding: 11px 12px; border: 1px solid #cfe0d6; border-radius: 8px; font: inherit; background: #fff; }
+.cm-activity-page { display: block; padding: 11px 12px; border: 1px solid #cfe0d6; border-radius: 8px; font-size: 12px; color: #33463f; background: #fbfdfc; white-space: nowrap; }
+.cm-activity-table-wrap { overflow-x: auto; }
+.cm-activity-table { width: 100%; border-collapse: collapse; }
+.cm-activity-table th { text-align: left; padding: 9px 10px; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #52655f; background: #f4f8f5; }
+.cm-activity-table td { padding: 12px 10px; border-top: 1px solid #edf1ef; font-size: 12.5px; color: #132b25; vertical-align: top; }
+.cm-activity-table td strong { display: block; font-size: 12.5px; }
+.cm-activity-table .cm-activity-amount { font-weight: 700; white-space: nowrap; }
+.cm-activity-table td:last-child { text-align: right; white-space: nowrap; }
+.cm-activity-table .cm-status { white-space: nowrap; }

@@ -360,12 +360,12 @@
     "notes": "Wallets tab (db4cc81): wallet summary with ledger-derived balance + restricted/unavailable states, wallet-details drawer masks the identifier, allowance panel, and the frame's 'Balance meaning' aside (balance is not a credit facility; available/reserved only when supplied; missing is unavailable, not Naira zero). Driven live as CUSTOMER_SERVICE; 0 console errors."
   },
   "C07": {
-    "layout_interaction": "partial",
+    "layout_interaction": "conforms",
     "api_wiring": "wired-read",
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Activity tab driven live (db4cc81): recent transactions with 'Open transaction workspace \u2192' deep link carrying the customer context; restricted/unavailable/empty states preserved."
+    "notes": "C07 composition implemented inside the Customer 360 Activity tab (tab context preserved per the brief; the standalone 'Customer activity' route is not created): 'Recorded activity' card with the frame's toolbar (search over returned customer records, All supported types type filter, 'Current page \u00b7 1') and table columns REFERENCE / TIME, TYPE, AMOUNT, STATE, Inspect; the blue 'Use the returned record' note states the search/filters cover only the returned page and not a global search; the customer-context deep link 'Open transaction workspace \u2192' is kept in the card header. Driven live at 5185 as SUPER_ADMIN on the disposable stack: created a real PENDING customer funding request via POST /internal/customers/22222222-...-2201/funding-requests (CF-5ab16d53-75fb-461f-9a6d-5dcca0d35ad1, \u20a650,000.00), re-opened Customer 360 for Amina Abdullahi, Activity tab rendered the real row (1 table row, 0 console errors); screenshot assets/r4-c07-activity-live.png, montage comparisons/c07-approved-vs-implemented.png. Empty/restricted/unavailable states unchanged. Jest 60/60 incl. new C07 test (filters only returned page, no-match copy, Inspect carries customer id)."
   },
   "C17": {
     "layout_interaction": "conforms",

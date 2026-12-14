@@ -288,7 +288,7 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     expect(await view.findAllByText('₦3,500.50')).toEqual(expect.arrayContaining([]));
     expect((await view.findAllByText('₦3,500.50')).length).toBeGreaterThan(0);
     openTab(view, 'Activity');
-    expect(await view.findByText('WALLET TRANSFER')).toBeTruthy();
+    expect((await view.findAllByText('WALLET TRANSFER')).length).toBeGreaterThan(0);
     expect(await view.findByText(/••••••1234/)).toBeTruthy();
     expect(view.queryByText('+2340000001234')).toBeNull();
     expect(view.queryByText(fullPhone)).toBeNull();
@@ -1765,4 +1765,75 @@ test('C22 draft overview reports unavailable reads as unavailable rather than em
   expect(saved.textContent).toMatch(/Address\s*Restricted for this role/);
   const wallet = view.getByRole('complementary', { name: 'Wallet & operating decision' });
   expect(wallet.textContent).toMatch(/Wallet\s*Unavailable/);
+});
+
+test('C07 Recorded activity filters only the returned page and keeps the customer context on Inspect', async () => {
+  const onNavigate = jest.fn();
+  setPrincipal(['customer.view', 'customer.view_transactions']);
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path.includes('/transactions?'))
+      return Promise.resolve({
+        items: [
+          {
+            id: 'tx-1',
+            type: 'WALLET_TRANSFER',
+            status: 'COMPLETED',
+            amountMinor: '1000000',
+            currency: 'NGN',
+            direction: 'OUTGOING',
+            createdAt: '2026-12-13T11:54:00.000Z',
+            reference: 'MN-DEMO-0582',
+          },
+          {
+            id: 'tx-2',
+            type: 'WITHDRAWAL',
+            status: 'PROCESSING',
+            amountMinor: '500000',
+            currency: 'NGN',
+            direction: 'OUTGOING',
+            createdAt: '2026-12-13T11:45:00.000Z',
+            reference: null,
+          },
+        ],
+        pagination: { page: 1, limit: 5, total: 2 },
+      });
+    return Promise.resolve({});
+  });
+  const view = render(
+    <Customer360Workspace
+      customer={customer}
+      onBack={jest.fn()}
+      onCustomerUpdated={jest.fn()}
+      onNavigate={onNavigate}
+    />,
+  );
+  await view.findByRole('heading', { name: 'Synthetic Customer 360' });
+  openTab(view, 'Activity');
+  const table = await view.findByRole('table');
+  expect(within(table).getByText('MN-DEMO-0582')).toBeTruthy();
+  expect(within(table).getByText('Reference not recorded')).toBeTruthy();
+  expect(view.getByText(/Use the returned record/i)).toBeTruthy();
+  expect(view.getByText(/do not imply a global transaction search/i)).toBeTruthy();
+
+  fireEvent.change(view.getByPlaceholderText('Search returned customer records'), {
+    target: { value: 'MN-DEMO-0582' },
+  });
+  expect(within(view.getByRole('table')).queryByText('WITHDRAWAL')).toBeNull();
+  expect(within(view.getByRole('table')).getByText('WALLET TRANSFER')).toBeTruthy();
+
+  fireEvent.change(view.getByPlaceholderText('Search returned customer records'), {
+    target: { value: 'nothing-matches' },
+  });
+  expect(view.getByText(/No returned record matches this search/i)).toBeTruthy();
+  expect(view.queryByText(/No recent transactions are available/i)).toBeNull();
+
+  fireEvent.change(view.getByPlaceholderText('Search returned customer records'), {
+    target: { value: '' },
+  });
+  fireEvent.change(view.getByLabelText('Filter returned records by type'), {
+    target: { value: 'WITHDRAWAL' },
+  });
+  expect(within(view.getByRole('table')).queryByText('WALLET TRANSFER')).toBeNull();
+  fireEvent.click(within(view.getByRole('table')).getByRole('button', { name: 'Inspect' }));
+  expect(onNavigate).toHaveBeenCalledWith('transfers', customer.id);
 });
