@@ -1,4 +1,4 @@
-# ARENA 20 — Customer Completion Register (single current view, 2026-12-14)
+# ARENA 20 — Customer Completion Register (single current view, revision 2 — 2026-12-14)
 
 This register supersedes scattered status statements for Customer acceptance as of today.
 It records exact revisions, the resolved approval/version distinction, the reconciled
@@ -11,117 +11,142 @@ no push, merge, activation, deployment, or real messages.
 
 REVISION_SET
 - Base: `4e30e508ce405fdf19986cebc0d8f8ba6e1f440e` (arena/5-main-web-integration)
-- Mixed-history branch `arena/3be49e6b-monienaija`:
-  `6499766261bc302f20a1709278e6bb4a444bc4bd` — PUSHED (source transport; labeled mixed
-  historical work, 484 files/41 commits, not a Customer-only merge candidate). This
-  cycle's isolated changes are LOCAL ONLY on top of it: pin fix
-  `2bd3113cb9c9d9d1252e5826b5eb14c5ae57eab1` + this register/addendum doc commit
-  (local HEAD at publication; its exact SHA is the branch tip after this commit and is
-  recorded in the publication report — nothing pushed).
+- Mixed-history branch `arena/3be49e6b-monienaija` — pushed tip remains
+  `6499766261bc302f20a1709278e6bb4a444bc4bd` (source transport; labeled mixed historical
+  work, 484 files/41 commits, not a Customer-only merge candidate). LOCAL-ONLY commits on
+  top (nothing pushed):
+  - `2bd3113cb9c9d9d1252e5826b5eb14c5ae57eab1` — isolated-suite inventory pin 16 → 17
+  - `a5f0cff7b858dd6eb3eea70031e1516b85e0531e` — register rev1 + proposal status
+    addendum (superseded in place by this revision)
+  - `bbd311f264e92f8e7a326f7edd05a45fa6bc1e72` — **feat: To Banks execution wiring**
+    (live quote, PIN → withdrawal commitment, result/track; Save option per v2 Part B;
+    honest refusal mapping)
+  - `12ef6072372193eceb9fff84c88ce604e2f205be` — **test: To Banks execution contract +
+    N02–N05 identity states** (code tip at publication; this documentation commit follows
+    it as the branch tip — exact SHA recorded in the publication report)
 - Customer build candidate `arena/20-customer-build-candidate`:
   `a6b77cefc5494a943a341bdaad14fca58daf519a` — PUSHED, PRESERVED UNTOUCHED by this cycle
   (parent `64997662…`; excludes alternative Agent implementation; 197-migration backend).
-- Backend/client build revision for any APK: `a6b77cefc5494a943a341bdaad14fca58daf519a`
-  (backend code identical to `64997662…` / `ec68ce1f3b242ebaa9dfb8033816c14227e1aedd`).
+  Any APK build revision stays `a6b77cef…`; backend code identical to `64997662…`.
 - Migration inventory (build candidate): **197** files, head
-  `1785753602006-InstallationBindingSecret.ts`; NO 1302/1303.
+  `1785753602006-InstallationBindingSecret.ts`; NO 1302/1303; **no migration was added or
+  changed in this cycle** (migration-governance review kept separate).
 - Lab result (experimental, excluded from all refs): `/tmp/mig-lab` — **199**-migration
-  combined chain (197 + Arena 18 1302 reviewed blob `6af6b584…` + Arena 23 1303 blob
-  `149624b4…` from `7921721e7322959bf792b1a0b0881d469304751d`) applies from empty on
-  disposable PG 18.4 (ledger exit 0); post-reconciliation unit 43/43 + PG 8/8 suites green
-  (compatibility evidence only — NOT governance acceptance).
+  combined chain applies from empty on disposable PG 18.4 (compatibility evidence only —
+  NOT governance acceptance; PR #116 stays FAIL-CLOSED).
 
-## 2. Approval/version distinction — bank identity/saving vs bank execution/O11 (resolved)
+## 2. Approval/version distinction — identity/saving vs execution/O11 (current)
 
-| Scope | Version | Approval state (recorded evidence) | Implementation |
+| Scope | Version | Approval state | Implementation |
 |---|---|---|---|
-| Bank recipient identity `(bank, account)` + separate saving preference (the proposal's two decisions) | **v2** (supersedes v1; v1 never approved) | **APPROVED** — "the approved v2 implementation" (Drive: *Arena20 — Bounded Verification Report (Bank Identity & Saving v2)*, 2026-12-13); "Per owner direction this cycle" (`SAVED-COMPATIBILITY-NOTE.md`); listed among approved surfaces with guard diffs EMPTY vs `55b1ac19` (gap report §2) | **APPLIED** at `55b1ac19`: migrations `1785753601400`/`1785753601401`, `setSavedPreference` routes, fixture surfaces; seven-point bounded verification recorded (14/14 affected suites, isolated 39/39, static checks 0) |
-| Bank confirmation/**execution** (F06 Confirm → withdrawal-commitments) and **O11 integrated capture** | never proposed (explicit non-goal of v1/v2) | **NOT APPROVED** — "Bank confirmation/execution remained disabled throughout" + §9 "no bank/financial execution" (same verification report); STATE-PROGRESS items 2/4 + O11 row; gap report remaining-gap row 2 (owner must approve the execution step) | **NOT WIRED** — Confirm disabled, chooser keeps exactly two approved routes, O11 stays Partial. **Not enabled by inference; no code/gate changed.** |
+| Bank recipient identity + separate saving preference | **v2** (supersedes v1) | **APPROVED** (Bounded Verification Report "approved v2 implementation"; owner direction; approved-surfaces guard diffs EMPTY vs `55b1ac19`) | **APPLIED** at `55b1ac19` (migrations 1400/1401, `setSavedPreference`); unchanged this cycle |
+| Bank confirmation/**execution** (F06 Confirm → withdrawal-commitments) and **O11 integrated path** | never a proposal scope (explicit non-goal) | **AUTHORIZED 2026-12-14 (owner, this cycle):** "Bank execution implementation is now authorized within the approved To Banks journey. This supersedes the earlier 'execution not approved' implementation blocker." Recorded as a dated supersession in the proposal addendum. **Production activation, real-money transactions and deployment remain unauthorized.** | **WIRED** this cycle: live `bank-transfer-preview` quote, recipient binding via the RESOLVED-gated self-service endpoint, PIN → `POST /customers/me/withdrawal-commitments` with durable idempotency + unresolved-attempt anchoring, honest refusal mapping, result → TransferStatus. Two routes preserved; no third route; never bypasses an unavailable provider; never invents a result |
 
-Stale-text resolution: the proposal's header ("PROPOSAL ONLY — nothing applied") and
-footer ("both remain unapproved") are the pre-approval submission snapshot; they are
-superseded for identity+saving by the approval records above and are recorded as such in
-the dated **Status addendum** appended to `BANK-IDENTITY-SAVING-PROPOSAL.md` (append-only;
-historical text preserved). Approval of identity/saving does NOT extend to execution.
+Stale-text note: the proposal header/footer ("PROPOSAL ONLY — nothing applied / both
+remain unapproved") remains the pre-approval submission snapshot for identity+saving; the
+earlier "execution NOT APPROVED" conclusion is now superseded by the 2026-12-14
+authorization above. Approval of identity/saving never implied execution; execution now
+rests on its own explicit authorization, implementation-only.
 
-## 3. Customer crosswalk reconciliation (70 approved v8 states)
+## 3. Customer crosswalk reconciliation (70 approved v8 states) — revision 2
 
 Baseline (`DESIGN-RECONCILIATION.md` §2): M=20, C=19, X=27, B=4 (total 70).
-Current (`STATE-PROGRESS.md`, re-checked this cycle): **D=64, P=2, O=0, B=4 (total 70)**.
-Movement math verified nonoverlapping: 20 M→D; 18 C→D + 1 C→P (O11); 26 X→D + 1 X→P
-(N11); B unchanged (N02–N05). Row identities/titles are the verbatim v8 index (O01–O24,
-N01–N15 + N18–N41, F01–F09); F-series 7/7 render Done with execution explicitly disabled
-on F06. No state was upgraded this cycle; no state was downgraded.
+Current: **D=68, P=2, O=0, B=0 (total 70)**.
+Movement: 20 M→D; 18 C→D + 1 C→P (O11); 26 X→D + 1 X→P (N11); **4 B→D this cycle
+(N02–N05)** — the identity-record states are implemented against the existing documented
+Dojah contract and covered by tests (11/11); their *live reachability* is a sandbox
+integration matter (§6), not an implementation gap.
+- **O11 Track transfer — P.** Implementation path now exists end-to-end (chooser → To Banks
+  → execution → TransferStatus); integrated-journey **capture** is an acceptance activity
+  that still needs reachable provider responses (sandbox inputs, §6). The old "execution
+  disabled pending approval" blocker is stale and is not carried forward; "do not add a
+  third route" stands.
+- **N11 Sign-in restricted — P (DECIDED, no stale blocker).** Generic pre-login refusal /
+  anti-enumeration masking is the current policy; the design-specific restriction variant
+  (restrictionType / server retry time) is recorded as unavailable under current policy.
+  This is a decided outcome, not a pending approval — no further request will be made.
+- All other rows: D (unchanged this cycle). Row identities/titles remain the verbatim v8
+  index (O01–O24, N01–N15 + N18–N41, F01–F09); F-series 7/7 render Done with execution
+  now genuinely wired on F06.
 
-## 4. Accepted workflows (standing evidence reused — no reruns this cycle)
+## 4. Accepted workflows (standing evidence reused; one customer-suite run this cycle)
 
 - **J1 funded transfer + persistence, J2 refusal + recovery, J3 insufficient-funds soft
-  refusal** — 19/19 assertions, 16/16 screenshots, failures=[], 47×2xx + 3 deliberate
-  4xx (run 8; gap report §1; `docs/arena20/evidence/journeys/`).
-- **Transfer/chooser + bank entry surfaces** — chooser (3), bank entry (9),
-  send-money auto-lookup, Home shortcuts; probe `arena20-probe-phasec.cjs` 20/20.
+  refusal** — 19/19 assertions, 16/16 screenshots, failures=[] (gap report §1).
+- **To Banks full journey (new):** `bank-transfer.test.tsx` **18/18** — automatic
+  verification contracts (9 original) + execution contract (binding creation, server quote,
+  saved reuse, Confirm→initiate→TransferStatus, 503/uncertain refusals, 404/quote blocking,
+  v2 Save PATCH, stale RESERVED guard, different-params anchor).
+- **Dojah identity journey (new):** `customer-kyc-verification.test.tsx` **11/11** —
+  N02 record choice, N03 pending same-request re-check, N04 review with no tier promise,
+  N05 configuration-incomplete + outage refusals (no identity number collected), plus the
+  four pre-existing consent/ambiguity/lock contracts.
+- **Customer app suite (single full run):** **41/41 suites, 419/419 tests PASS**; customer
+  `tsc` 0 errors.
 - **Push integration contract** — push-binding contract 13/13; arena22 e2e 13/13 suites /
-  202 tests; push closeout 7/7 shots, 6/6 assertions (PUSH-CLOSEOUT-REPORT).
-- **Standing suites** — backend 332/332 + 3,758/3,758; mobile 41/41, 405/405; preservation
-  39/39; affected PG integrations 23/23; guard diffs EMPTY vs `55b1ac19`.
-- **This cycle's targeted verification** — `test/postgres-acceptance.spec.ts` 13/13 PASS
-  after the pin fix (§7). No broad rerun performed.
+  202 tests; push closeout 7/7 shots (PUSH-CLOSEOUT-REPORT).
+- **Standing suites (reused, not rerun):** backend 332/332 + 3,758/3,758; mobile 405/405
+  (pre-cycle baseline); preservation 39/39; affected PG 23/23; guard diffs EMPTY vs
+  `55b1ac19`; postgres-acceptance 13/13 after the pin fix (rev1).
 
-## 5. Unresolved functionality (not independently executable — owner/external)
+## 5. Unresolved functionality (precisely; none is a stale approval blocker)
 
-1. **O11 Track transfer — integrated capture (Partial).** Blocked: no integrated path
-   reaches TransferStatus while execution is disabled; isolated-fixture capture is
-   design-review-only and does not close acceptance. Needs §2 execution approval first.
-2. **Bank execution wiring (F06 Confirm → withdrawal-commitments).** Not built; requires
-   explicit execution approval (separate from the approved identity/saving scope).
-3. **N11 Sign-in restricted (Partial, DECIDED).** Generic pre-login refusal preserved by
-   decision; restriction variant unavailable under current policy — standing outcome, not
-   a pending request.
-4. **Backfill classification (owner decision open).** Legacy rows read `saved=false`;
-   no grandfathering, no inferred intent (SAVED-COMPATIBILITY-NOTE).
+1. **O11 integrated capture (Partial).** Implementation complete; capture blocked only on
+   reachable provider responses → sandbox inputs (§6). Owner/acceptance activity.
+2. **Sandbox integration of both providers** — blocked on the exact inputs in
+   `ARENA20-PROVIDER-INTEGRATION-STATUS.md` §3 (flags, secret custody, config copy,
+   governance rows). Application code has no remaining gap.
+3. **Backfill classification (owner decision open):** legacy rows read `saved=false`; no
+   grandfathering, no inferred intent (SAVED-COMPATIBILITY-NOTE).
+4. **N11 restriction variant** — decided unavailable under current policy (standing
+   outcome, §3).
 5. **F05 Recent full-number source** — deferred unless the history projection gains one.
-6. **Watch items (non-blocking):** Welcome-screen anomaly (not reproduced after
-   instrumentation; harness-handling root cause recorded); web-only
-   `validateDOMNesting` warning (no functional impact; approved screens untouched).
+6. **Watch items (non-blocking):** Welcome-screen anomaly (harness-handling root cause
+   recorded); web-only `validateDOMNesting` warning (approved screens untouched).
 
 ## 6. External dependencies (who supplies what)
 
-- **Proposal owner:** explicit approval of the bank EXECUTION step → unlocks F06
-  execution + O11 integrated capture (gap report row 2).
-- **Identity-record provider contract owner:** approved contract → N02–N05 (4 Blocked).
+- **Sandbox inputs (both providers):** see `ARENA20-PROVIDER-INTEGRATION-STATUS.md` §3 —
+  (1) owner flags (six currently `false`), (2) secret custody: Dojah sandbox
+  `DOJAH_SECRET_KEY`/`DOJAH_APP_ID` and Monnify sandbox contract keys/contract code —
+  environment/secret-store of the authorized machine only, never repo/Drive/APK,
+  (3) owner consent-notice + verification-policy copy, (4) maker-checker DB rows: KYC route
+  (BVN/NIN → DOJAH) and wallet-institution banking provider configuration with
+  `OUTBOUND_TRANSFER_SUBMIT` (sandbox).
+- **Identity-record provider contract owner:** contract already exists in code (documented
+  Dojah transport); any *contract change* remains that owner's.
 - **Device environment owner:** Android SDK + adb + device/emulator → physical-device
-  acceptance (R4).
-- **Push provider path:** `NOTIFICATION_PUSH_PROVIDER=none`, 15 capability rows ungranted —
-  activation only on explicit instruction (R3).
-- **Arena 23 / cross-owner (D1–D4):** adoption of additive catalogue seed entries (D1),
-  route-policy deny block + issuance tightening (D2), adoption of 1302/1303 + five spec
-  pins (D3), remaining divergences (D4). 1303's exact revision is now AVAILABLE
-  (`7921721e…`) and lab-proven — formal combined-lineage acceptance remains an owner
-  decision (compatibility ≠ governance acceptance; PR #116 stays FAIL-CLOSED).
+  acceptance; bundled-JS launch remains inspected-not-observed.
+- **Push provider path:** `NOTIFICATION_PUSH_PROVIDER=none` — activation only on explicit
+  instruction (R3).
+- **Arena 23 / cross-owner (D1–D4):** catalogue seed adoption, route-policy deny +
+  issuance hunks, adoption of 1302/1303 + five spec pins, remaining divergences. 1303's
+  exact revision is AVAILABLE (`7921721e…`) and lab-proven; formal combined-lineage
+  acceptance remains an owner decision (compatibility ≠ governance acceptance).
 - **Environment constraints:** eligibility-fixture UPDATEs retired (never re-run);
   `arena20-round3-capture.cjs` never rerun.
 
-## 7. Gaps fixed this cycle (independently executable)
+## 7. Gaps fixed (independently executable) — cumulative
 
-- **`test/postgres-acceptance.spec.ts` isolated-suite count pin 16 → 17** (three
-  assertions + comment). Evidence: 17 `*.isolated-pg.test.ts` exist; both ARENA 20
-  suites (`arena20-credential-compat`, `arena20-bank-identity-saving`) are claimed by the
-  suffix-matching runner (`jest.isolated-kyc.config.js` testRegex) and CI invokes
-  `test:pg:isolated-kyc`; the inventory's PASS/unclaimed-empty property was already green
-  with 17 — only the hardcoded count was stale (it had been raised once already, 15→16,
-  when credential-compat landed). No assertion removed or weakened; runner-claim,
-  substantial-matrix and exclusion-property tests untouched. **Targeted re-run: 13/13
-  PASS, exit 0.** This closes the three known root-test failures from the build-candidate
-  manifest.
-- **Proposal status addendum** appended to `BANK-IDENTITY-SAVING-PROPOSAL.md`
-  (append-only, 39 lines) recording §2's distinction with evidence citations, so the
-  stale header can no longer be read as contradicting the applied identity/saving state
-  — or as approving execution.
+- **Rev1:** postgres-acceptance isolated-suite pin 16 → 17 (13/13 PASS); proposal status
+  addendum recording the identity/saving vs execution distinction.
+- **Rev2 (this cycle):**
+  1. **To Banks execution wired** (was fixture-labeled disabled Confirm) — live quote,
+     binding creation/reuse, PIN → withdrawal commitment, result/track, durable
+     idempotency + unresolved-attempt anchoring, honest refusal mapping; fixture module
+     marked superseded (retained as history); "Try again" now genuinely re-issues.
+  2. **N02–N05 identity states completed and tested** against the existing Dojah contract
+     (previously recorded backend-blocked; the contract was already in the tree — the
+     remaining gap was coverage, now closed).
+  3. **Approval blockers reconciled:** execution authorization recorded (supersession
+     addendum); O11/N11 stale blocker text not carried forward (§3).
 
 ## 8. Boundaries observed
 
-Local commits only on `arena/3be49e6b-monienaija`; the published build candidate
-(`a6b77cef…`) and the mixed-history transport (`64997662…`) are unchanged; no push this
-cycle; no merge; no bank/financial execution enabled; no activation; no deployment; no
-real messages; no shared/production database touched; no broad test reruns; source and
-builds stay out of Drive (this register is the sanitized published artifact).
+Local commits only on `arena/3be49e6b-monienaija`; published build candidate
+(`a6b77cef…`) and mixed-history transport (`64997662…`) unchanged; **no push** this cycle;
+no merge; no deployment; no production activation; no grants; no real messages; no APK
+distribution; no live provider call, production credential, real identity record or
+real-money movement; no migration/governance change; secrets never read into evidence;
+source and builds stay out of Drive (this register and the provider-integration status
+note are the sanitized published artifacts).
