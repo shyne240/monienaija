@@ -13,7 +13,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "servicing write contracts per panel are separate frames (C24-C29)",
-    "notes": "Now 4 tabs live: Overview, Personal information & contact, Proof of Address & physical verification, Institutions (C08). Frame's remaining tabs (Wallets, Activity, Access & support) still render as Overview panels rather than tabs. Class-of-service form layout fixed (197b1df)."
+    "notes": "Six tabs live: Overview, Personal information & contact, Proof of Address & physical verification, Wallets (C06), Activity (C07), Institutions (C08). Frame's 'Access & support' tab is the remaining one (C09). Class-of-service form fixed (197b1df)."
   },
   "C03": {
     "layout_interaction": "partial",
@@ -350,5 +350,21 @@
     "evidence_type": "real-backend",
     "remaining_dependency": "none for the read; enrolment request/execute writes are the institution workspace's maker-checker flow, not offered on this customer tab",
     "notes": "Institutions tab added (80cd490) after the existing GET /internal/institution-enrolments/customers/:id contract. Enrolment status and financial eligibility are independent columns; 403 names the missing grant (CUSTOMER_SERVICE) rather than an empty list; SUPER_ADMIN reads [] honestly. 4 new tests."
+  },
+  "C06": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Wallets tab driven live (db4cc81): wallet summary with ledger-derived balance + restricted/unavailable states, wallet-details drawer masks the identifier, allowance panel. Frame's 'Balance meaning' aside not yet added."
+  },
+  "C07": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none",
+    "notes": "Activity tab driven live (db4cc81): recent transactions with 'Open transaction workspace →' deep link carrying the customer context; restricted/unavailable/empty states preserved."
   }
 }
