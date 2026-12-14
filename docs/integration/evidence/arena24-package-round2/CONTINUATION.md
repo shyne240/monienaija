@@ -68,3 +68,11 @@ Commits this turn: e1a789e (C04 standalone review route) · ae995f9 (G03 six-tab
 4. Pricing (21 frames) and Administration (29 frames): inspect contracts, implement supported layouts.
 5. Migrate the 47 tab-hidden Agent tests to tab-aware queries.
 6. Publish updated index (Drive) with complete URLs.
+
+## Checkpoint at this turn (C04 live, G03 404 root cause)
+- C04 live check done (5185, SUPER_ADMIN, Zainab Ibrahim): review route, Back to draft, Save, read-back of middleName 'C04Live'. No reason field in the profile payload. Overlay updated. C04 stays partial on the Reason contract only.
+- G03 expected 404 root cause: institution-scope denial on /internal/agents/{id}/class/* for the synthetic Agent (no affiliation; manager is institution-assigned). Fail-closed; not loosened. Open decision + agent-specific copy fix.
+- Git history note: the branch carries commits 82ac73e (F11 governed live reversal, journal 33dd5690), ae995f9 (G03 six tabs), 0b1c1e6, 2fc925e. The earlier note that F11 execution was blocked is superseded by 82ac73e.
+- Agent suites: `npx jest __tests__/agent-` 142/142 pass in this turn.
+- Published index still 00d451b; a refresh is needed to include 82ac73e–this commit.
+- Still open, in order: G04–G07 onboarding; G14/G26/G27 class configuration; G15–G20, G22–G25; Pricing (21); Administration (29) incl. notification management; C04 Reason contract decision; agent-scope decision; identity-level maker≠checker (not exercisable with seeded roles).
