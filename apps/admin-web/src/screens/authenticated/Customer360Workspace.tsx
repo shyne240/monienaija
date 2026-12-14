@@ -7,6 +7,7 @@ import { useDialogFocus } from '../../utils/use-dialog-focus';
 import { useAuthStore } from '../../store/auth-store';
 import { CustomerPersonalInformationPanel } from './CustomerPersonalInformationPanel';
 import { CustomerDraftOverviewCards } from './CustomerDraftOverviewCards';
+import { CustomerMobileOverview } from './CustomerMobileOverview';
 import { CustomerProofOfAddressPanel } from './CustomerProofOfAddressPanel';
 import { CustomerInstitutionPanel } from './CustomerInstitutionPanel';
 import { CustomerAllowancePanel } from './CustomerAllowancePanel';
@@ -483,6 +484,25 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [statusUnconfirmed, isUpdatingStatus]);
+
+  // M01 — below 720px the Overview uses the frame's mobile composition (Next servicing task,
+  // Profile overview, NGN wallet, Activity). CSS also toggles visibility so a resize without a
+  // matchMedia event still lands on the right composition.
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia('(max-width: 720px)').matches;
+  });
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia('(max-width: 720px)');
+    const sync = () => setIsMobileViewport(query.matches);
+    sync();
+    if (typeof query.addEventListener === 'function') {
+      query.addEventListener('change', sync);
+      return () => query.removeEventListener('change', sync);
+    }
+    return undefined;
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -1324,7 +1344,91 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
             <h2 className="cm-draft-detail-heading">Registration record and activation requirements</h2>
           )}
 
-          <div className="cm-overview-grid">
+          {/* M01 — the approved mobile (390px) composition, rendered only below 720px. */}
+          {isMobileViewport && customer.status !== 'DRAFT' && (
+            <CustomerMobileOverview
+              customerType={customer.type}
+              customerStatus={customer.status}
+              phoneLine={
+                phone?.activationGate?.verifiedPrimaryPhone
+                  ? 'Verified · redacted'
+                  : primaryPhone || customer.primaryContact?.maskedValue
+                    ? 'Not verified · redacted'
+                    : hasFunction('customer.view')
+                      ? 'Not recorded'
+                      : 'Restricted'
+              }
+              readinessLine={
+                awaitingOverview
+                  ? 'Checking…'
+                  : customer.status === 'ACTIVE'
+                    ? 'Profile review pending'
+                    : readiness?.status === 'READY'
+                      ? 'Ready for staff activation'
+                      : 'Profile review pending'
+              }
+              nextServicingTitle={
+                awaitingOverview
+                  ? 'Checking next servicing task'
+                  : nextActionLabel(registrationReview)
+              }
+              nextServicingDetail={
+                awaitingOverview
+                  ? 'The registration review is still loading.'
+                  : eligibility?.status === 'ELIGIBLE'
+                    ? 'Eligibility is recorded; the next action is a servicing step, not a tier upgrade.'
+                    : 'Institution KYC remains pending. The active customer account does not grant financial eligibility at this institution.'
+              }
+              showReviewEnrolment={!awaitingOverview && nextActionLabel(registrationReview) === 'Review enrolment'}
+              onReviewEnrolment={() => requestTab('institutions')}
+              walletCurrency={walletItems[0]?.currency ?? null}
+              walletBalance={
+                !hasFunction('customer.view_wallets')
+                  ? 'Restricted'
+                  : awaitingOverview
+                    ? 'Loading…'
+                    : !walletsAvailable
+                      ? 'Unavailable'
+                      : walletItems.length === 0
+                        ? 'No wallet recorded'
+                        : visibleOverview?.balances[walletItems[0].id]?.value
+                          ? formatMinorAmount(
+                              visibleOverview.balances[walletItems[0].id].value!.balanceMinor,
+                              visibleOverview.balances[walletItems[0].id].value!.currency,
+                            )
+                          : 'Balance unavailable'
+              }
+              latestTransaction={
+                transactionItems.length > 0
+                  ? {
+                      reference: transactionReference(transactionItems[0]),
+                      type: transactionItems[0].type.replace(/_/g, ' '),
+                      amount: formatMinorAmount(
+                        transactionItems[0].amountMinor,
+                        transactionItems[0].currency,
+                      ),
+                      state: transactionItems[0].status,
+                    }
+                  : null
+              }
+              transactionsNote={
+                !hasFunction('customer.view_transactions')
+                  ? 'Transaction history is restricted to authorized transaction viewers.'
+                  : awaitingOverview
+                    ? 'Loading recent transactions…'
+                    : !transactionsAvailable
+                      ? 'Recent transactions are unavailable.'
+                      : null
+              }
+              onOpenActivity={() => requestTab('activity')}
+            />
+          )}
+
+          {/* C20/C21 — the approved frame's two-column Overview: Profile overview + Recent activity on
+              the left, Readiness & operating decision + Wallet & service context on the right. Every
+              card is the same component and read the workspace already made — no extra request. */}
+          <div className="cm-overview-grid cm-overview-grid--c20">
+            <div className="cm-overview-column cm-overview-column--main">
             <article className="cm-card cm-card-wide">
               <div className="cm-card-heading">
                 <div>
@@ -1335,7 +1439,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   {CUSTOMER_STATUSES[customer.status] ?? customer.status}
                 </span>
               </div>
-              <dl className="cm-detail-grid">
+              <dl className="cm-detail-grid cm-profile-rows">
                 <div>
                   <dt>Display name</dt>
                   <dd>{customer.displayName || 'Not recorded'}</dd>
@@ -1349,7 +1453,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   <dd>{customer.type}</dd>
                 </div>
                 <div>
-                  <dt>Registration date</dt>
+                  <dt>Registered</dt>
                   <dd>{formatDate(customer.createdAt)}</dd>
                 </div>
                 <div>
@@ -1382,7 +1486,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 </div>
               </dl>
               <details className="cm-technical-details">
-                <summary>Technical details</summary>
+                <summary>Technical identifiers &amp; request context</summary>
                 <dl>
                   <div>
                     <dt>Customer ID</dt>
@@ -1418,72 +1522,89 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               )}
             </article>
 
-            <article className="cm-card">
-              <div className="cm-card-heading">
-                <div>
-                  <p className="cm-eyebrow">KYC</p>
-                  <h2>Verification summary</h2>
-                </div>
-              </div>
-              <p className="cm-large-value">{customer.kycLevel}</p>
-              <p className="cm-supporting-text">
-                Current KYC state: <strong>{customer.kycStatus}</strong>
-              </p>
-              {!hasFunction('kyc.view') && (
-                <p className="cm-muted">
-                  Assessment details are restricted to authorized KYC roles.
-                </p>
-              )}
-              {onNavigate && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-                  {(hasFunction('kyc.view') ||
-                    hasFunction('kyc.review') ||
-                    hasFunction('kyc.approve') ||
-                    hasFunction('kyc.reject')) && (
+            {customer.status !== 'DRAFT' && (
+              <article className="cm-card cm-card-wide cm-recent-activity">
+                <div className="cm-card-heading">
+                  <div>
+                    <p className="cm-eyebrow">ACTIVITY</p>
+                    <h2>Recent activity</h2>
+                  </div>
+                  {hasFunction('customer.view_transactions') && (
                     <button
                       className="cm-text-button"
                       type="button"
-                      onClick={() => onNavigate('kycQueue', customer.id)}
+                      onClick={() => requestTab('activity')}
                     >
-                      Open KYC review →
-                    </button>
-                  )}
-                  {hasFunction('compliance.manage_case') && (
-                    <button
-                      className="cm-text-button"
-                      type="button"
-                      onClick={() => onNavigate('complianceCases', customer.id)}
-                    >
-                      Compliance cases →
-                    </button>
-                  )}
-                  {hasFunction('risk_fraud.manage_fraud_case') && (
-                    <button
-                      className="cm-text-button"
-                      type="button"
-                      onClick={() => onNavigate('fraudCases', customer.id)}
-                    >
-                      Fraud cases →
-                    </button>
-                  )}
-                  {hasFunction('customer.manage_support_case') && (
-                    <button
-                      className="cm-text-button"
-                      type="button"
-                      onClick={() => onNavigate('support', customer.id)}
-                    >
-                      Support tickets →
+                      Open activity →
                     </button>
                   )}
                 </div>
-              )}
-            </article>
+                {!hasFunction('customer.view_transactions') ? (
+                  <p className="cm-muted">
+                    Transaction history is restricted to authorized transaction viewers.
+                  </p>
+                ) : awaitingOverview ? (
+                  <p className="cm-muted">Loading recent transactions…</p>
+                ) : !transactionsAvailable ? (
+                  <p className="cm-muted" role="status">
+                    Recent transactions are unavailable.
+                  </p>
+                ) : transactionItems.length === 0 ? (
+                  <p className="cm-empty-state">No recent transactions are available.</p>
+                ) : (
+                  <div className="cm-activity-table-wrap">
+                    <table className="cm-activity-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Reference</th>
+                          <th scope="col">Type / amount</th>
+                          <th scope="col">State</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {transactionItems.slice(0, 3).map((transaction) => (
+                          <tr key={transaction.id}>
+                            <td>
+                              <strong>{transactionReference(transaction)}</strong>
+                              <span className="cm-secondary-line">
+                                {formatDateTime(transaction.createdAt)}
+                              </span>
+                            </td>
+                            <td>
+                              {transaction.type.replace(/_/g, ' ')}
+                              <span className="cm-secondary-line">
+                                {formatMinorAmount(transaction.amountMinor, transaction.currency)}
+                              </span>
+                            </td>
+                            <td>
+                              <span className="cm-status cm-status-draft">{transaction.status}</span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </article>
+            )}
+            </div>
 
+            <div className="cm-overview-column cm-overview-column--aside">
+              <div
+                className="cm-card cm-overview-panel"
+                role="group"
+                aria-label="Readiness and operating decision"
+              >
+                <div className="cm-card-heading">
+                  <div>
+                    <h2>Readiness &amp; operating decision</h2>
+                  </div>
+                </div>
             <article className="cm-card">
               <div className="cm-card-heading">
                 <div>
                   <p className="cm-eyebrow">ONBOARDING</p>
-                  <h2>Readiness</h2>
+                  <h3>Readiness</h3>
                 </div>
               </div>
               {awaitingOverview ? (
@@ -1577,7 +1698,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               <div className="cm-card-heading">
                 <div>
                   <p className="cm-eyebrow">ELIGIBILITY</p>
-                  <h2>Operating decision</h2>
+                  <h3>Operating decision</h3>
                 </div>
               </div>
               {awaitingOverview ? (
@@ -1723,6 +1844,126 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               )}
             </article>
 
+                <p className="cm-policy-note cm-policy-note--warning">
+                  <strong>No automatic Tier 3 upgrade.</strong> Readiness factors are evidence
+                  signals. No tier or eligibility decision is inferred.
+                </p>
+            {/* C02 cross-link from the readiness card into the Address evidence tab. */}
+            <div className="cm-inline-action">
+              <button
+                className="cm-button cm-button-secondary"
+                type="button"
+                onClick={() => requestTab('proof')}
+              >
+                Inspect address evidence
+              </button>
+            </div>
+
+              </div>
+
+              {customer.status !== 'DRAFT' && (
+                <article className="cm-card cm-wallet-context" aria-label="Wallet & service context">
+                  <div className="cm-card-heading">
+                    <div>
+                      <p className="cm-eyebrow">WALLET</p>
+                      <h2>Wallet &amp; service context</h2>
+                    </div>
+                  </div>
+                  {!hasFunction('customer.view_wallets') ? (
+                    <p className="cm-muted">
+                      Wallet balances are restricted to authorized wallet viewers.
+                    </p>
+                  ) : awaitingOverview ? (
+                    <p className="cm-muted">Loading ledger balances…</p>
+                  ) : !walletsAvailable ? (
+                    <p className="cm-muted" role="status">
+                      Wallet balance is unavailable.
+                    </p>
+                  ) : walletItems.length === 0 ? (
+                    <p className="cm-muted">No wallet is recorded for this customer.</p>
+                  ) : (
+                    <dl className="cm-detail-grid cm-wallet-context-rows">
+                      {walletItems.map((wallet) => (
+                        <div key={wallet.id}>
+                          <dt>{wallet.currency} wallet balance</dt>
+                          <dd>
+                            {visibleOverview?.balances[wallet.id]?.value
+                              ? formatMinorAmount(
+                                  visibleOverview.balances[wallet.id].value!.balanceMinor,
+                                  visibleOverview.balances[wallet.id].value!.currency,
+                                )
+                              : 'Balance unavailable'}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                </article>
+              )}
+            </div>
+
+            <div className="cm-overview-column cm-overview-column--full">
+            <article className="cm-card">
+              <div className="cm-card-heading">
+                <div>
+                  <p className="cm-eyebrow">KYC</p>
+                  <h2>Verification summary</h2>
+                </div>
+              </div>
+              <p className="cm-large-value">{customer.kycLevel}</p>
+              <p className="cm-supporting-text">
+                Current KYC state: <strong>{customer.kycStatus}</strong>
+              </p>
+              {!hasFunction('kyc.view') && (
+                <p className="cm-muted">
+                  Assessment details are restricted to authorized KYC roles.
+                </p>
+              )}
+              {onNavigate && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                  {(hasFunction('kyc.view') ||
+                    hasFunction('kyc.review') ||
+                    hasFunction('kyc.approve') ||
+                    hasFunction('kyc.reject')) && (
+                    <button
+                      className="cm-text-button"
+                      type="button"
+                      onClick={() => onNavigate('kycQueue', customer.id)}
+                    >
+                      Open KYC review →
+                    </button>
+                  )}
+                  {hasFunction('compliance.manage_case') && (
+                    <button
+                      className="cm-text-button"
+                      type="button"
+                      onClick={() => onNavigate('complianceCases', customer.id)}
+                    >
+                      Compliance cases →
+                    </button>
+                  )}
+                  {hasFunction('risk_fraud.manage_fraud_case') && (
+                    <button
+                      className="cm-text-button"
+                      type="button"
+                      onClick={() => onNavigate('fraudCases', customer.id)}
+                    >
+                      Fraud cases →
+                    </button>
+                  )}
+                  {hasFunction('customer.manage_support_case') && (
+                    <button
+                      className="cm-text-button"
+                      type="button"
+                      onClick={() => onNavigate('support', customer.id)}
+                    >
+                      Support tickets →
+                    </button>
+                  )}
+                </div>
+              )}
+            </article>
+
             {hasFunction('customer.view') && (
               <CustomerClassAssignmentPanel
                 customerId={customer.id}
@@ -1732,6 +1973,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 onClassChanged={() => setOverviewReloadVersion((version) => version + 1)}
               />
             )}
+
 
             {hasFunction('customer.view') && (
               <CustomerConfigurationRecoveryPanel
@@ -1762,16 +2004,6 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               />
             )}
 
-            {/* C02 cross-link from the readiness card into the Address evidence tab. */}
-            <div className="cm-inline-action">
-              <button
-                className="cm-button cm-button-secondary"
-                type="button"
-                onClick={() => requestTab('proof')}
-              >
-                Inspect address evidence
-              </button>
-            </div>
 
             <CustomerTier3ReadinessPanel
               customerType={customer.type}
@@ -1782,6 +2014,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               financialEligibility={eligibility?.status ?? null}
               signalsLoading={awaitingOverview}
             />
+
 
             {hasFunction('customer.view') && (
               <CustomerRegistrationReviewPanel
@@ -1799,10 +2032,12 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               />
             )}
 
+
             <CustomerNotificationPanel
               customer={customer}
               canViewHistory={hasFunction('notification.view_deliveries')}
             />
+            </div>
           </div>
         </section>
       ) : activeTab === 'personal' ? (

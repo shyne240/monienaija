@@ -1237,6 +1237,80 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         <a href="#c360-identity">Identity metadata</a>
         <a href="#c360-preferences">Preferences</a>
       </nav>
+      {savedSection && (
+        <section className="cm-card cm-card-wide cm-saved-layout" style={{ gridColumn: '1 / -1' }} aria-label="Customer information saved">
+          <div className="cm-saved-main">
+            <div className="cm-card-heading">
+              <div>
+                <p className="cm-eyebrow">CUSTOMER INFORMATION SAVED</p>
+                <h2>Saved information</h2>
+              </div>
+            </div>
+            <dl className="cm-detail-grid">
+              <div>
+                <dt>Customer</dt>
+                <dd>
+                  {[profile?.displayName || profile?.legalName, maskCustomerReference(customerReference ?? customerId)]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </dd>
+              </div>
+              <div>
+                <dt>Changed section</dt>
+                <dd>{savedSection}</dd>
+              </div>
+              <div>
+                <dt>Verification status</dt>
+                <dd>Only the result actually returned</dd>
+              </div>
+            </dl>
+            <p className="cm-policy-note cm-policy-note--saved" role="note">
+              <strong>Reopen the saved section.</strong> No KYC, lifecycle, tier or financial
+              eligibility is inferred from saving this section.
+            </p>
+            <div className="cm-actions-row">
+              <button
+                className="cm-button cm-button-secondary"
+                type="button"
+                onClick={() => {
+                  const target =
+                    savedSection === 'address'
+                      ? 'c360-addresses'
+                      : savedSection === 'contact'
+                        ? 'c360-contacts'
+                        : savedSection === 'identity'
+                          ? 'c360-identity'
+                          : 'c360-profile';
+                  document.getElementById(target)?.scrollIntoView?.({ block: 'start' });
+                }}
+              >
+                Reopen {savedSection === 'address'
+                  ? 'addresses'
+                  : savedSection === 'contact'
+                    ? 'contacts'
+                    : savedSection === 'identity'
+                      ? 'identity metadata'
+                      : 'profile'}
+              </button>
+              <button
+                className="cm-button cm-button-secondary"
+                type="button"
+                onClick={() => setSavedSection(null)}
+              >
+                Dismiss saved confirmation
+              </button>
+            </div>
+          </div>
+          <aside className="cm-card cm-saved-aside" aria-label="Partial and uncertain writes">
+            <p className="cm-eyebrow">PARTIAL AND UNCERTAIN WRITES</p>
+            <h3>Partial and uncertain writes</h3>
+            <p>
+              If a multi-call operation saves one record before another fails, report which part
+              persisted. Keep unconfirmed context and reconcile before another submission.
+            </p>
+          </aside>
+        </section>
+      )}
       {/* C03 — two-column composition: profile + contact on the left, address + identity on the right. */}
       <div className="cm-personal-column cm-personal-column--primary">
       {error && (
@@ -1248,43 +1322,6 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         <div className="cm-notice cm-card-wide" role="status">
           {notice}
         </div>
-      )}
-      {savedSection && (
-        <section className="cm-card cm-card-wide" aria-label="Customer information saved">
-          <div className="cm-card-heading">
-            <div>
-              <p className="cm-eyebrow">CUSTOMER INFORMATION SAVED</p>
-              <h2>Saved information</h2>
-            </div>
-          </div>
-          <dl className="cm-detail-grid">
-            <div>
-              <dt>Changed section</dt>
-              <dd>{savedSection}</dd>
-            </div>
-            <div>
-              <dt>Verification status</dt>
-              <dd>Only the result actually returned</dd>
-            </div>
-          </dl>
-          <p className="cm-policy-note" role="note">
-            <strong>Reopen the saved section.</strong> No KYC, lifecycle, tier or financial
-            eligibility is inferred from saving this section.
-          </p>
-          <p className="cm-muted">
-            Partial and uncertain writes: if a multi-call operation saves one record before
-            another fails, report which part persisted and reconcile before another submission.
-          </p>
-          <div className="cm-actions-row">
-            <button
-              className="cm-button cm-button-secondary"
-              type="button"
-              onClick={() => setSavedSection(null)}
-            >
-              Dismiss saved confirmation
-            </button>
-          </div>
-        </section>
       )}
 
       {editorActive && !uncertain && (
@@ -1422,7 +1459,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                 setProfileEditing(true);
               }}
             >
-              {profile ? 'Edit profile' : 'Add profile'}
+              Review profile change
             </button>
           )}
         </div>
@@ -1716,16 +1753,6 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                 {showContactValues ? 'Mask values' : 'Show values'}
               </button>
             ) : null}
-            {canWriteContacts && (
-              <button
-                className="cm-button cm-button-secondary"
-                type="button"
-                onClick={() => startContactEdit()}
-                disabled={editorActive || Boolean(uncertain) || busy || !contacts}
-              >
-                Add contact
-              </button>
-            )}
           </div>
         </div>
         {!canViewContacts ? (
@@ -1963,16 +1990,6 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
             <p className="cm-eyebrow">ADDRESSES</p>
             <h2>Residential and mailing addresses</h2>
           </div>
-          {canWriteAddress && (
-            <button
-              className="cm-button cm-button-secondary"
-              type="button"
-              onClick={() => startAddressEdit()}
-              disabled={editorActive || Boolean(uncertain) || busy || !addresses}
-            >
-              Add address
-            </button>
-          )}
         </div>
         {!canViewAddress ? (
           <p className="cm-muted">Address details are restricted to authorized address viewers.</p>
@@ -2410,6 +2427,66 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         </p>
       </article>
 
+      </div>
+      {/* C03 — the approved frame's bottom action row; each action is the same guarded handler
+          as its card-header button, duplicated here for the frame's footer placement. */}
+      <div className="cm-card cm-card-wide cm-c03-action-row">
+        <p className="cm-muted-copy">Design preview · no request is sent until an action is saved.</p>
+        <div className="cm-actions-row">
+          {canViewProfile && canWriteProfile && !profileEditing && (
+            <button
+              className="cm-button cm-button-secondary"
+              type="button"
+              disabled={
+                editorActive || Boolean(uncertain) || busy || (!profile && profileStatus !== 404)
+              }
+              onClick={() => {
+                if (
+                  editorActive ||
+                  uncertain ||
+                  busyRef.current ||
+                  (!profile && profileStatus !== 404)
+                )
+                  return;
+                setProfileForm(profileFormFrom(profile));
+                setFieldErrors({});
+                setProfileEditing(true);
+              }}
+            >
+              {profile ? 'Edit profile' : 'Add profile'}
+            </button>
+          )}
+          {canWriteContacts && (
+            <button
+              className="cm-button cm-button-secondary"
+              type="button"
+              onClick={() => startContactEdit()}
+              disabled={editorActive || Boolean(uncertain) || busy || !contacts}
+            >
+              Add contact
+            </button>
+          )}
+          {canWriteAddress && (
+            <button
+              className="cm-button cm-button-secondary"
+              type="button"
+              onClick={() => startAddressEdit()}
+              disabled={editorActive || Boolean(uncertain) || busy || !addresses}
+            >
+              Add address
+            </button>
+          )}
+          {canWriteIdentity && (
+            <button
+              className="cm-button cm-button-secondary"
+              type="button"
+              onClick={() => startIdentityEdit()}
+              disabled={editorActive || Boolean(uncertain) || busy || !identityDocuments}
+            >
+              Add identity metadata
+            </button>
+          )}
+        </div>
       </div>
       {/* Customer Communication & Account Preferences — customer self-service only; workforce access not authorized */}
       <article id="c360-preferences" className="cm-card cm-card-wide" data-testid="customer-preferences-card">

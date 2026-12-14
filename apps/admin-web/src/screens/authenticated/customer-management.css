@@ -1964,3 +1964,88 @@
 @media (min-width: 760px) { .cm-class-catalogue-action { justify-self: end; } }
 .cm-class-catalogue-action .cm-button { padding: 8px 14px; border: 1px solid #cfe0d6; border-radius: 8px; background: #f7fbf9; color: #134a35; font-size: 12px; font-weight: 700; cursor: pointer; }
 .cm-class-catalogue-section > .cm-policy-note { margin: 14px 0 0; }
+/* C28 — saved-information confirmation: the approved frame pairs the "Saved information" card
+   (left) with a "Partial and uncertain writes" aside (right). */
+.cm-saved-layout { display: grid; grid-template-columns: 1fr; gap: 15px; align-items: start; }
+@media (min-width: 1100px) {
+  .cm-saved-layout { grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr); }
+}
+.cm-saved-main { min-width: 0; }
+.cm-saved-aside { min-width: 0; padding: 16px; }
+.cm-saved-aside h3 { margin: 3px 0 8px; font-size: 16px; color: #103a2b; }
+.cm-saved-aside p { margin: 0; font-size: 12.5px; line-height: 1.55; color: #33463f; }
+.cm-saved-aside p.cm-eyebrow { margin: 0; font-size: 10px; letter-spacing: .08em; font-weight: 700; color: #526e5e; }
+/* C28 — the frame's "Reopen the saved section" note is a green confirmation inset. */
+.cm-policy-note--saved {
+  background: #ecf8f0;
+  border-left: 4px solid #1e8a5a;
+  color: #123c28;
+}
+.cm-policy-note--saved strong { color: #0d5c3a; }
+/* C03 — bottom action row from the approved frame (duplicates the card-header actions). */
+.cm-c03-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cm-c03-action-row .cm-muted-copy { margin: 0; }
+/* C20/C21 — approved Overview composition: main column (Profile overview + Recent activity) and
+   aside column (Readiness & operating decision + Wallet & service context), with the remaining
+   full-width governance cards below both. */
+.cm-overview-grid--c20 {
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  align-items: start;
+}
+.cm-overview-column { display: grid; gap: 15px; min-width: 0; align-content: start; }
+.cm-overview-column--full { grid-column: 1 / -1; }
+.cm-overview-column .cm-card-wide { grid-column: auto; }
+.cm-overview-panel { display: grid; gap: 14px; padding: 19px; }
+.cm-overview-panel > .cm-card { padding: 0; border: 0; box-shadow: none; background: transparent; }
+.cm-overview-panel h3 { margin: 3px 0 0; font-size: 16px; letter-spacing: -0.02em; }
+.cm-overview-panel .cm-inline-action { margin-top: 0; }
+.cm-wallet-context-rows { grid-template-columns: 1fr; gap: 10px; }
+.cm-policy-note--warning {
+  background: #fdf6e3;
+  border-left: 4px solid #c99700;
+  color: #4a3a00;
+}
+.cm-policy-note--warning strong { color: #6b5200; }
+@media (max-width: 1000px) {
+  .cm-overview-grid--c20 { grid-template-columns: 1fr; }
+  .cm-overview-column--full { grid-column: auto; }
+}
+/* C20 — the frame's Profile overview is a label/value list: label left, value right, one row each. */
+.cm-profile-rows { grid-template-columns: 1fr; gap: 0; }
+.cm-profile-rows > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e4ece7;
+}
+.cm-profile-rows > div:last-child { border-bottom: 0; padding-bottom: 0; }
+.cm-profile-rows dt { color: #5a7369; font-weight: 500; }
+.cm-profile-rows dd { text-align: right; font-weight: 600; }
+/* M01 — approved mobile (390px) Customer 360 composition. Shown only below 720px; the desktop
+   Overview grid is hidden below 720px so the two compositions never both render visibly. */
+.cm-mobile-overview { display: none; }
+@media (max-width: 720px) {
+  .cm-mobile-overview { display: grid; gap: 14px; margin-bottom: 16px; }
+  .cm-overview-grid--c20 { display: none; }
+  .cm-mobile-overview .cm-card { padding: 16px; }
+  .cm-mobile-overview .cm-card-heading h2 { font-size: 16px; margin: 0; }
+  .cm-mobile-block-button { width: 100%; margin-top: 12px; }
+}
+@media (max-width: 720px) {
+  .cm-overview-grid--c20 { display: grid; grid-template-columns: 1fr; }
+  .cm-overview-grid--c20 > .cm-overview-column--main,
+  .cm-overview-grid--c20 > .cm-overview-column--aside { display: none; }
+}
+/* M01 — the approved 390px frame shows the name/chips row then the four mobile cards; the desktop
+   at-a-glance strip is not part of that composition, so it is hidden below 720px. */
+@media (max-width: 720px) {
+  .cm-summary-strip { display: none; }
+}

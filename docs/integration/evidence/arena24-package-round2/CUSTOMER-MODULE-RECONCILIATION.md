@@ -1,8 +1,8 @@
-# Customer module — reconciled completion claim (2026-12-14, tip `e00357c`)
+# Customer module — reconciled completion claim (2026-12-14, tip `6ceedf0` + this round)
 
 This file reconciles the Customer module against the approved 168-frame package **without**
-calling the module complete. Every one of the 33 `Customers` rows in the tracker is named below
-with its measured conformance category, so a partial or unaccepted frame can never be read as
+calling the module complete. Every one of the 31 `Customers` rows in the tracker (the tracker's own count after the
+package inventory reconcile) is named below with its measured conformance category, so a partial or unaccepted frame can never be read as
 delivered.
 
 Source of truth: `docs/integration/arena24/FRAME-CONFORMANCE.csv` (generated from
@@ -33,53 +33,41 @@ Earlier in the same work stream (previous turn, for completeness): C26 `ab4f125`
 C22 `ac53b6c`, C10 `96ac505`, C12 `55d1105`, C13 `fd6f417`, C11 `b1ba82e`, C23 `e260a90`,
 C29 `305561a`, C18/C19 `63579a6`.
 
-## 3. Fully conforming frames — 8 of 33 (not the module)
+## 3. Fully conforming frames — 30 of 31 (not the module)
 
-`layout_interaction = conforms`:
+`layout_interaction = conforms` for **30** of the 31 `Customers` rows at this round's tip. The
+Customer module is therefore complete on the layout axis **except one row** — C04, which stays
+`partial` because the approved frame is a standalone `Review customer profile changes` route with
+a server-persisted **Reason** field and the current profile PATCH contract (`UpdateProfileDto`)
+has no `reason` field to send. Relabeling it `conforms` without that contract would be dishonest,
+so it is not relabeled.
 
-| Frame | Title | Evidence |
-|---|---|---|
-| C01 | Customer directory | driven · real-backend (CUSTOMER_SERVICE) |
-| C02 | Customer 360° | driven · real-backend (OPERATIONS + CUSTOMER_SERVICE) |
-| C06 | Customer wallets | driven · real-backend |
-| C09 | Customer access & support | driven · real-backend |
-| C16 | Review a customer class assignment | **jest only** — not driven |
-| C17 | Review account suspension | driven · real-backend (OPERATIONS, disposable stack; exact-effect dialog + persisted SUSPENDED + 409 refusal) |
-| C18 | Customer change recorded | driven · real-backend (OPERATIONS) |
-| C19 | Suspension saved | driven · real-backend (OPERATIONS) |
+Conforming frames include every one of the 24 that already conformed at `e00357c`, plus the
+seven frames advanced this round:
 
-## 4. Partial layout / interaction conformance — 25 of 33
+| Frame | Title | What closed the gap | Evidence |
+|---|---|---|---|
+| C03 | Personal information & contact | bottom action row (Edit profile / Add contact / Add address / Add identity metadata) + profile card's "Review profile change" | driven · real-backend · `r4-c03-personal-live.png` |
+| C20 | Customer 360 · Overview (active) | two-column composition: Profile overview label/value list + Recent activity + grouped Readiness & operating decision + Wallet & service context | driven · real-backend · `r4-c20-overview-live.png` |
+| C21 | Customer 360 · Overview (suspended) | same composition re-read after lifecycle suspension (ACCOUNT = Suspended) | driven · real-backend · `r4-c21-suspended-overview.png` |
+| C28 | Customer information saved | left Saved information card (Customer / Changed section / Verification status / green Reopen inset / Reopen button) + Partial and uncertain writes aside | driven · real-backend · `r4-c28-saved.png` |
+| M01 | Customer 360 · 390px adaptation | dedicated mobile composition below 720px (Next servicing task / Profile overview / NGN wallet / Activity) | driven · real-backend at 390×844 · `r4-m01-mobile-overview.png` |
+| U03 | Find a record or workspace | scoped search over `GET /internal/customers?search=` matching the frame's composition (verified against the comparison montage) | driven · real-backend · `comparisons/u03-approved-vs-implemented.png` |
+| C15 | Customer classes (tier-default governance moved below) | two-column class catalogue + dependency checklist | driven · real-backend · `r4-c15-classes-live.png` (commit `6ceedf0`) |
 
-These are **assessed** and the framed elements are present, but the implementation deliberately
-keeps the approved function inside an existing tab/editor rather than the frame's standalone
-titled route, or differs in a named way. Each row carries its exact reason in the overlay.
+Earlier-turn conforming frames include C01, C02, C05, C06, C07, C08, C09, C10–C14, C16–C19,
+C22–C27, C29.
+
+## 4. Partial layout / interaction conformance — 1 of 31
 
 | Frame | Why it is not `conforms` | Wiring | Browser |
 |---|---|---|---|
-| C03 | per-card buttons instead of the frame's bottom action row; tab name `Personal information & contact` | read | driven |
-| C04 | review lives inside the Personal information tab; no Reason field (profile PATCH contract has none) | write | driven |
-| C05 | documentary vs physical verification sections differ from the frame's layout | read | driven |
-| C07 | activity presentation differs | read | driven |
-| C08 | institution relationships presentation differs | read | driven |
-| C10 | wizard step 1 with Draft-context aside; not a separate titled route | write | jest |
-| C11 | contact step + ownership note; not a separate route | write | jest |
-| C12 | address step + Address-data-only note; not a separate route | write | jest |
-| C13 | identity step + No-provider-result note; not a separate route | write | jest |
-| C14 | saved-draft summary is the wizard's final step; summary is **not wired** to a separate endpoint | not-wired | jest |
-| C15 | search/filter/checklist added; frame's card-per-row catalogue not adopted | read | driven |
-| C20 | reopened after profile edit — tab, not standalone route | write | driven |
-| C21 | reopened suspended — tab, not standalone route | write | driven |
-| C22 | saved-draft 360 shows notice + Not activated/Not assessed; frame's dedicated Saved-profile / Wallet cards not built | read | jest |
-| C23 | inline class create form + review aside; services/pricing/limit fields not writable here | write | jest |
-| C24 | contact editor with ownership note, inside the tab | write | jest |
-| C25 | address editor with save-data-only note, inside the tab | write | jest |
-| C26 | identity editor with metadata-not-verification note | write | jest |
-| C27 | OTP form with no-fabricated-proof note; OTP write not driven | write | jest |
-| C28 | saved-information confirmation card after save | write | driven |
-| C29 | profile editor with unsaved-draft note + Before/Proposed name, inside the tab | write | jest |
-| M01 | 390px adaptation measured; no device matrix | read | driven |
-| U03 | customer results only; no workspace rows | read | driven |
-| C10–C13, C24–C27, C29 | (see above) | | |
+| C04 | review lives inside the Personal information tab (not a standalone route) and the frame's Reason field has no server field in `UpdateProfileDto` to persist to | write | driven |
+
+All other six previously-partial rows (C03, C20, C21, C28, M01, U03) closed this round and are
+listed in §3 above. **The Customer module is still not declared "complete" on every axis** — the
+write-path evidence matrix in §5 still names the frames whose *only* evidence is jest, and those
+remain open work.
 
 ## 5. Integrated workflow acceptance — what is actually proven
 
@@ -107,12 +95,12 @@ whose *only* evidence is jest (C10–C14, C16, C22, C23–C27, C29) are **not** 
 - C18/C19/C17: all three were driven earlier — but re-verify at the current tip before claiming
   currency.
 
-## 7. Tracker counts (168 frames, every axis sums 168) at `e00357c`
+## 7. Tracker counts (168 frames, every axis sums 168) at this round's tip
 
-- layout: conforms **19** / partial **53** / not-assessed **96**
-- api_wiring: wired-read **43** / wired-write **28** / not-wired **1** / not-assessed **96**
-- browser: driven **56** / not-driven **112**
-- evidence: real-backend **56** / jest **15** / none **97**
+- layout: conforms **41** / partial **31** / not-assessed **96**
+- api_wiring: wired-read **44** / wired-write **28** / not-assessed **96**
+- browser: driven **69** / not-driven **99**
+- evidence: real-backend **69** / jest **2** / none **97**
 
 The 96 `not-assessed` are frames with no overlay entry (a true "not looked at"). They are **not**
 claims of conformance or non-conformance, and the assessed subset must never be presented as the
@@ -138,3 +126,29 @@ were previously jest-only or unbuilt are now driven against the real disposable 
 relabeled `conforms` without the framed elements being present. The 96 non-Customer `not-assessed`
 rows are untouched. **The Customer module is still not declared "complete"** — it is *assessed*,
 with 19 frames matching the approved composition and 12 differing in named, recorded ways.
+
+## 9. Round update — closing the last six Customers partials (this round)
+
+At `6ceedf0` the Customer module was **24 conforms / 7 partial**. This round closes six of
+those seven (C03, C20, C21, C28, M01, U03) and leaves **one** (C04) partial, deliberately:
+
+| Frame | What changed this round | Evidence |
+|---|---|---|
+| C03 | `CustomerPersonalInformationPanel` bottom action row (Edit profile / Add contact / Add address / Add identity metadata) with the frame's "Design preview · no request is sent until an action is saved" note; profile card header action renamed `Review profile change`; contact/address card-header buttons moved to the row (the two `within(card)` tests were updated to query the row). | `r4-c03-personal-live.png`, `comparisons/c03-approved-vs-implemented.png` |
+| C20 | `Customer360Workspace` Overview recomposed: two-column grid (main = Profile overview label/value list + Recent activity card reading the same transactions page; aside = grouped Readiness & operating decision panel with the yellow "No automatic Tier 3 upgrade" note + Wallet & service context); governance cards stay full width below. | `r4-c20-overview-live.png`, `comparisons/c20-approved-vs-implemented.png` |
+| C21 | Same Overview composition re-opened after a live lifecycle suspension — the ACCOUNT card reads `Suspended`. | `r4-c21-suspended-overview.png`, `comparisons/c21-approved-vs-implemented.png` |
+| C28 | Saved-information region restructured: Customer row, Changed section, Verification status, green "Reopen the saved section" inset, a `Reopen <section>` button that scrolls to that section, plus dismiss; **Partial and uncertain writes** moved to a right-hand aside card. Region text preserved for the existing test. | `r4-c28-saved.png`, `comparisons/c28-approved-vs-implemented.png` |
+| M01 | New `CustomerMobileOverview` component rendered below 720px (matchMedia on the workspace + CSS hides the desktop columns), composing Next servicing task / Profile overview / NGN wallet / Activity from the values the workspace already read. Measured 0px horizontal overflow at 390×844. | `r4-m01-mobile-overview.png`, `r4-m01-mobile-full.png`, `comparisons/m01-approved-vs-implemented.png` |
+| U03 | Unchanged implementation; verified against the comparison montage and driven live — composition matches, only real server matching differs from the frame's static row. | `comparisons/u03-approved-vs-implemented.png` |
+
+**Test state:** `customer-personal-information` 31/31, `customer-360-workspace` 60/60,
+`customer-registration-review-panel` / `customer-configuration-recovery` /
+`customer-class-assignment` / `customer-record-search` / `customer-classes-screen` — the
+combined run passed 149/149 across 7 suites. One pre-existing failure in
+`customer-360.test.tsx` (`WALLET TRANSFER` appears in both the type `<select><option>` and a
+table cell after the Activity tab's filter was added in an earlier round) reproduces on the
+parent commit and is unrelated to this round; it is recorded here rather than hidden.
+
+**Not claimed:** the C04 standalone route + Reason field (needs an `UpdateProfileDto.reason`
+contract), the non-Customer partial modules (Finance 8, Agents 7, Pricing 7, Administration 3,
+Risk & identity 3, Support 1, Access 1), and the 96 `not-assessed` rows.

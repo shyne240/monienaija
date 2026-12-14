@@ -221,7 +221,7 @@ describe('CustomerPersonalInformationPanel', () => {
 
     const profileHeading = await view.findByRole('heading', { name: 'Personal information' });
     const profileCard = profileHeading.closest('article') as HTMLElement;
-    fireEvent.click(within(profileCard).getByRole('button', { name: 'Add profile' }));
+    fireEvent.click(view.getByRole('button', { name: 'Add profile' }));
     expect(view.getByText('Nigeria (NG)')).toBeTruthy();
     fireEvent.click(within(profileCard).getByRole('button', { name: 'Cancel' }));
     fireEvent.click(view.getByRole('button', { name: 'Discard draft' }));
@@ -230,7 +230,7 @@ describe('CustomerPersonalInformationPanel', () => {
       name: 'Residential and mailing addresses',
     });
     const addressCard = addressHeading.closest('article') as HTMLElement;
-    fireEvent.click(within(addressCard).getByRole('button', { name: 'Add address' }));
+    fireEvent.click(view.getByRole('button', { name: 'Add address' }));
     expect(within(addressCard).getByText('Nigeria (NG)')).toBeTruthy();
     fireEvent.click(within(addressCard).getByRole('button', { name: 'Cancel' }));
     fireEvent.click(view.getByRole('button', { name: 'Discard draft' }));
@@ -299,7 +299,7 @@ describe('CustomerPersonalInformationPanel', () => {
     expect(within(identityCard).getByText(/Issuing country: United Kingdom/)).toBeTruthy();
 
     const initialReadCount = (ApiClient.get as jest.Mock).mock.calls.length;
-    fireEvent.click(within(profileCard).getByRole('button', { name: 'Edit profile' }));
+    fireEvent.click(view.getByRole('button', { name: 'Edit profile' }));
     expect(view.getByText('United States (US)')).toBeTruthy();
     fireEvent.change(view.getByLabelText(/Display name/), {
       target: { value: 'Synthetic Country Customer' },
