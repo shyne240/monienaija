@@ -1,9 +1,14 @@
 name: Agent Android isolated test APK
 
 # Manual preparation only. No upload, distribution, EAS, deployment or provider activation.
-# Before dispatch, the owner MUST configure this environment with required reviewers,
-# prevent self-review, restrict deployment branches, and set its isolated-test URL variable.
-# An environment name alone does not establish protection or backend isolation.
+# EXECUTION HOLD: the build job is disabled below until an owner/admin verifies
+# required reviewers, prevented self-review, disabled admin bypass, main-only branch
+# restrictions, and the isolated endpoint in this exact environment. Only then may
+# a separately reviewed change remove the literal false from the job condition.
+# GitHub enforces reviewers in environment settings, NOT in this YAML. A matching
+# environment name does not prove that protection or backend isolation is configured.
+# Owner must define AGENT_ISOLATED_TEST_API_URL at environment scope and confirm
+# no same-named repository/organization variable can supply a fallback approval.
 # Missing Firebase configuration is NOT a verified push kill switch. Native push and
 # logout/recovery behavior remain unchanged; device/push acceptance is still outstanding.
 on:
@@ -16,7 +21,6 @@ on:
 
 permissions:
   contents: read
-  actions: read # Required only to verify Environment protection through the API.
 
 concurrency:
   group: agent-android-isolated-test
@@ -24,7 +28,8 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch'
+    # Keep disabled until the owner/admin verification above is recorded.
+    if: ${{ false && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: agent-android-isolated-test
@@ -36,41 +41,11 @@ jobs:
       EXPO_NO_TELEMETRY: '1'
       EXPO_NO_DOTENV: '1'
       EXPO_NO_CACHE: '1'
-      EXPO_PUBLIC_API_URL: ${{ inputs.isolated_test_api_url }}
 
     steps:
-      - name: Fail closed unless environment protection and scoped approval are verifiable
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          APPROVED_URL: ${{ vars.AGENT_ISOLATED_TEST_API_URL }}
-        run: |
-          # Any non-2xx response (including ambiguous 404), missing API permission,
-          # malformed response or missing rule/variable stops execution. Never
-          # substitute a repository variable for environment-scoped approval.
-          gh api "repos/$GH_REPO/environments/agent-android-isolated-test" \
-            > "$RUNNER_TEMP/agent-environment.json"
-          gh api "repos/$GH_REPO/environments/agent-android-isolated-test/variables/AGENT_ISOLATED_TEST_API_URL" \
-            > "$RUNNER_TEMP/agent-environment-url.json"
-          node <<'NODE'
-          const fs = require('node:fs');
-          const path = require('node:path');
-          const read = name => JSON.parse(fs.readFileSync(path.join(process.env.RUNNER_TEMP, name), 'utf8'));
-          const environment = read('agent-environment.json');
-          const approval = read('agent-environment-url.json');
-          const review = environment.protection_rules?.find(rule => rule.type === 'required_reviewers');
-          const branches = environment.deployment_branch_policy;
-          if (environment.name !== 'agent-android-isolated-test' ||
-              !review?.reviewers?.length || review.prevent_self_review !== true ||
-              !(branches?.protected_branches === true || branches?.custom_branch_policies === true) ||
-              approval.name !== 'AGENT_ISOLATED_TEST_API_URL' ||
-              !approval.value || approval.value !== process.env.APPROVED_URL) {
-            throw new Error('Environment protection or environment-scoped URL approval is unverified');
-          }
-          console.log('Environment protection rules and scoped approval verified through the API.');
-          NODE
-
-      - name: Validate isolated-test endpoint before checkout or dependency execution
+      # Once the hold is separately lifted, GitHub evaluates configured environment
+      # protection before steps start. Read its URL here, not in a pre-approval gate.
+      - name: Validate approved environment URL before checkout or dependency execution
         env:
           APPROVED_URL: ${{ vars.AGENT_ISOLATED_TEST_API_URL }}
           REQUESTED_URL: ${{ inputs.isolated_test_api_url }}
@@ -147,6 +122,7 @@ jobs:
         working-directory: candidate/apps/agent-mobile
         env:
           NODE_ENV: production
+          EXPO_PUBLIC_API_URL: ${{ vars.AGENT_ISOLATED_TEST_API_URL }}
         run: |
           ./node_modules/.bin/expo prebuild --platform android --no-install \
             --template expo-template-bare-minimum@52.0.79
@@ -187,6 +163,7 @@ jobs:
         working-directory: candidate/apps/agent-mobile/android
         env:
           NODE_ENV: production
+          EXPO_PUBLIC_API_URL: ${{ vars.AGENT_ISOLATED_TEST_API_URL }}
         run: |
           ./gradlew --no-daemon --console=plain :app:assembleRelease \
             -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
@@ -214,5 +191,4 @@ jobs:
           rm -f candidate/apps/agent-mobile/android/app/debug.keystore
           rm -f "$RUNNER_TEMP/agent-test-certificate.txt" \
             "$RUNNER_TEMP/agent-apk-contents.txt" "$RUNNER_TEMP/agent-apk-signature.txt" \
-            "$RUNNER_TEMP/agent-prebuild-package.sha256" \
-            "$RUNNER_TEMP/agent-environment.json" "$RUNNER_TEMP/agent-environment-url.json"
+            "$RUNNER_TEMP/agent-prebuild-package.sha256"
