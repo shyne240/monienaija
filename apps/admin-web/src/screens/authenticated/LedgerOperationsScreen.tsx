@@ -1,5 +1,6 @@
 import './operational-surfaces.css';
 import { PageHeader, ScrollRegion } from '../../design-system/primitives';
+import './commercial-config.css';
 import { WorkspaceDrawer } from '../../design-system/WorkspaceDrawer';
 import React, { useState, useEffect, useRef } from 'react';
 import './ledger-workspace.css';
@@ -675,11 +676,29 @@ const LedgerWorkspace: React.FC<{
 
   return (
     <div className="mn-operational mn-ledger" style={styles.container}>
-      <PageHeader
-        eyebrow="Finance and ledger"
-        title="Ledger Core & Reversals Desk"
-        description="Search ledger records by reference and date, resolve their source transaction, and use the existing governed reversal workflow."
-      />
+      {/* Approved frame F07 — crumb, title and the frame's own one-line purpose. */}
+      <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
+        <span>Finance</span>
+        <span className="mn-cfg__crumb-sep" aria-hidden="true">
+          /
+        </span>
+        <span>Ledger &amp; reversals</span>
+      </nav>
+      <h1 className="mn-cfg__title">Ledger &amp; reversals</h1>
+      <p className="mn-cfg__lede">
+        Inspect posted accounting records and start only the governed reversal path.
+      </p>
+      {/*
+        Frame F07's two boundary statements, reproduced as the frame draws them. Both describe limits
+        of THIS surface rather than of the backend, so they belong beside the controls they constrain.
+      */}
+      <div className="mn-cfg__note" role="note">
+        <strong>No general journal list assumed</strong>
+        <span>
+          Open a linked journal from a financial record or use its exact identifier. The search below
+          is scoped to your institution and assignments; it is not a global journal listing.
+        </span>
+      </div>
       {Object.keys(reversalReviews).length > 0 && (
         <div role="status" style={styles.gapWarning}>
           Local journal safeguards:{' '}
