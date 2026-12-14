@@ -228,16 +228,16 @@
     "api_wiring": "wired-read",
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
-    "remaining_dependency": "#8 staff directory for assignee selection (narrowed - governed endpoint exists)",
-    "notes": "Crumb/title/lede + queue-control disclosure naming which control is server-side (f5ac28e). GET /internal/support/assignable-staff exists; fails honestly when unavailable."
+    "remaining_dependency": "none",
+    "notes": "Support inbox driven live as CUSTOMER_SERVICE against 4 real tickets (sup-ops-0001..0003 + SUP-…): ticket queue with status/priority/category/queue filters, counts (Total 4, Open 2, In Progress 1, Unassigned 2), assignee selection via GET /internal/support/assignable-staff, disclosure 'Queue controls follow the API'. Real tickets came from the local-dev fixture."
   },
   "S02": {
     "layout_interaction": "partial",
     "api_wiring": "wired-write",
-    "browser_acceptance": "not-driven",
-    "evidence_type": "jest",
-    "remaining_dependency": "real ticket ticket creation is a real backend write - forbidden in this sandbox, verified at wire level instead",
-    "notes": "Internal-note / customer-reply disclosure added before the submit row. Wire-level test asserts both disclosure copy and body.isInternal=true on POST (m2-support-lifecycle.test.tsx, 17/17)."
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "none for the disclosure; the message POST itself was not driven (real backend write forbidden in this sandbox) — verified at the wire level in jest (m2-support-lifecycle.test.tsx 17/17)",
+    "notes": "Both composer modes verified live on a real ticket: unticked → 'Customer-visible reply — The customer will be able to read this…'; ticked → 'Internal note — Visible to operators only — never sent to the customer, and not a reply.' Message history and status actions present."
   },
   "N01": {
     "layout_interaction": "conforms",
