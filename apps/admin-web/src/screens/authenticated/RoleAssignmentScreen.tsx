@@ -528,7 +528,7 @@ const RoleWorkspace: React.FC<{
     return (
       <div className="mn-operational mn-role-workspace role-redesign" style={styles.container}>
         <PageHeader
-        breadcrumb={['Administration', 'Role governance']}
+          breadcrumb={['Administration', 'Role governance']}
           eyebrow="Workforce and governance"
           title="Role definition review"
           description="This session cannot change role assignments. It can review role definitions that await an independent decision."
@@ -555,6 +555,7 @@ const RoleWorkspace: React.FC<{
   return (
     <div className="mn-operational mn-role-workspace role-redesign" style={styles.container}>
       <PageHeader
+        breadcrumb={['Administration', 'Role governance']}
         eyebrow="Workforce and governance"
         title={title}
         description="Prepare a governed role change. The target's current roles, effective permissions and institution scope are read from the authorized workforce directory before the change is sent."

@@ -11,6 +11,7 @@ import {
   type BankingCredentialProposeInput,
 } from '../services/banking-credential-api';
 import './banking-credential-settings.css';
+import '../screens/authenticated/commercial-config.css';
 
 /**
  * Monnify Banking credential profiles — Sandbox and Live, side by side.
@@ -252,7 +253,20 @@ export const BankingCredentialSettings: React.FC<Props> = ({ principal, onGuardC
     <div className="banking-credential-settings" data-testid="banking-credential-settings">
       <header className="banking-credential-settings__header">
         <div>
-          <h2>Monnify Banking credentials</h2>
+          {/*
+            This screen's page title was an <h2>, so the destination had NO level-one heading —
+            the same defect found on the agent network screen. Screen-reader heading navigation
+            started at level two and the page never named itself. Nothing looked wrong, because
+            the h2 was styled as the title.
+          */}
+          <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
+            <span>Administration</span>
+            <span className="mn-cfg__crumb-sep" aria-hidden="true">
+              /
+            </span>
+            <span>Monnify credentials</span>
+          </nav>
+          <h1>Monnify Banking credentials</h1>
           <p className="banking-credential-settings__lede">
             Sandbox and Live profiles are governed separately. A change takes effect only after an
             independent approval, and only for the environment it was submitted against.

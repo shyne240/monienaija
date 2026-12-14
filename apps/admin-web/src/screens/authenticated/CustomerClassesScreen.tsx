@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import './commercial-config.css';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import './operational-surfaces.css';
@@ -338,12 +339,26 @@ export const CustomerClassesScreen: React.FC = () => {
   if (!canView)
     return (
       <section>
+        <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
+          <span>Customers</span>
+          <span className="mn-cfg__crumb-sep" aria-hidden="true">
+            /
+          </span>
+          <span>Customer classes</span>
+        </nav>
         <h1>Customer classes</h1>
         <p>Customer class information is restricted.</p>
       </section>
     );
   return (
     <section className="cm-card">
+      <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
+        <span>Customers</span>
+        <span className="mn-cfg__crumb-sep" aria-hidden="true">
+          /
+        </span>
+        <span>Customer classes</span>
+      </nav>
       <h1>Customer classes</h1>
       <p>
         Class of service is independent of KYC tier. New custom classes start unconfigured and
