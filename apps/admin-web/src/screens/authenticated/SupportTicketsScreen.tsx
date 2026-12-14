@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PageHeader, ScrollRegion } from '../../design-system/primitives';
+import './commercial-config.css';
 import { WorkspaceDrawer, WorkspaceFilterTabs } from '../../design-system/WorkspaceDrawer';
 import './operational-surfaces.css';
 import './support-redesign.css';
@@ -725,11 +726,35 @@ const SupportWorkspace: React.FC<SupportProps> = ({
 
   return (
     <div className="mn-operational mn-support-redesign" style={wrap}>
-      <PageHeader
-        eyebrow="Support"
-        title="Support Tickets"
-        description="View customer and agent support tickets, assign an operator, update status and record messages."
-      />
+      {/* Approved frame S01 — crumb, title, and the frame's framing sentence. */}
+      <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
+        <span>Support</span>
+        <span className="mn-cfg__crumb-sep" aria-hidden="true">
+          /
+        </span>
+        <span>Support inbox</span>
+      </nav>
+      <h1 className="mn-cfg__title">Support inbox</h1>
+      <p className="mn-cfg__lede">
+        Resolve a complaint from its subject and customer context — not from a raw ticket identifier.
+      </p>
+      {/*
+        Frame S01's rule: "Queue controls follow the API. Where subject filtering is local to a loaded
+        page, label it as such. Do not claim unimplemented server-wide search."
+
+        This queue's `search` parameter is genuinely sent to the server (it is added to the request
+        query string alongside page and limit), so a server-wide claim would be accurate here. What is
+        NOT server-wide is the customer/agent context filter applied when arriving from a record, so
+        the note says exactly which control does what instead of leaving both unlabelled.
+      */}
+      <div className="mn-cfg__note" role="note">
+        <strong>Queue controls follow the API</strong>
+        <span>
+          Search is applied by the server across the queue, alongside the status filter. The
+          customer or Agent context below is not: it narrows the records you arrived with, so clear it
+          to search the whole permitted scope.
+        </span>
+      </div>
       {initialCustomerId && (
         <div style={contextNote}>
           <span>
