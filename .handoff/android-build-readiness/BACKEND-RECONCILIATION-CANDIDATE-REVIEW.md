@@ -1,5 +1,15 @@
 # Arena 3 — Backend reconciliation candidate: review handoff (local only; NOT pushed, NOT merged)
 
+
+> **UPDATE 2026-12-14 — TRANSPORT COMPLETED.** The backend reconciliation candidate is no longer local-only.
+> It was pushed for review to `refs/heads/handoff/agent3-backend-reconcile` at
+> `e0a21b9732171c96c53fa4d3b92b90c544aa01a1` (refs/heads/reconcile/agent-backend-arena22-push-scoped;
+> normal push, no force). It is **not merged**, not deployed, no provider activated, no capability
+> granted. See `AGENT-ANDROID-BACKEND-RECONCILIATION-TRANSPORT-CONFIRMATION` (Drive doc id
+> `10HvvO3tpj2K8zMfWZFrDmlQ6j9puo-Bg8H95-72mRYg`). The Muse APK task is stopped and was not restarted;
+> see `AGENT-ANDROID-ARENA-BUILD-ROUTE-FINDING` (Drive doc id `16DgJ30zQF2mfuSHMwF-2XK6v4OQjs7ntsB6qS886YCs`).
+> Statements below describing the candidate as "not pushed"/"local only" are a pre-transport snapshot.
+
 Sanitized. No secrets, tokens, credentials, signing material, APKs or source code are included.
 Everything below is factual state measured on the candidate commit; nothing is claimed that was not run.
 

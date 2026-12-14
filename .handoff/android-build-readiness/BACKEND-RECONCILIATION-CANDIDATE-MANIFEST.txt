@@ -1,4 +1,14 @@
 Arena 3 — local backend reconciliation candidate: exact changed-file manifest vs baseline
+
+> **UPDATE 2026-12-14 — TRANSPORT COMPLETED.** The backend reconciliation candidate is no longer local-only.
+> It was pushed for review to `refs/heads/handoff/agent3-backend-reconcile` at
+> `e0a21b9732171c96c53fa4d3b92b90c544aa01a1` (refs/heads/reconcile/agent-backend-arena22-push-scoped;
+> normal push, no force). It is **not merged**, not deployed, no provider activated, no capability
+> granted. See `AGENT-ANDROID-BACKEND-RECONCILIATION-TRANSPORT-CONFIRMATION` (Drive doc id
+> `10HvvO3tpj2K8zMfWZFrDmlQ6j9puo-Bg8H95-72mRYg`). The Muse APK task is stopped and was not restarted;
+> see `AGENT-ANDROID-ARENA-BUILD-ROUTE-FINDING` (Drive doc id `16DgJ30zQF2mfuSHMwF-2XK6v4OQjs7ntsB6qS886YCs`).
+> Statements below describing the candidate as "not pushed"/"local only" are a pre-transport snapshot.
+
 Candidate HEAD : e0a21b9732171c96c53fa4d3b92b90c544aa01a1
 Base           : a7fb62dc44e6c300a620195dd9207b65972c4128
 Merge source   : 1d8669d7f2de35cc86a38624f3f5ac6e2e1ad971 (Arena 22 push; origin/arena/b27181af-monienaija)

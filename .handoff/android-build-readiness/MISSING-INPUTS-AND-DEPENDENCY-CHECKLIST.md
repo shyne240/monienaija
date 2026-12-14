@@ -1,5 +1,15 @@
 # Arena 3 — Missing-inputs & dependency checklist (Android test build), corrected
 
+
+> **UPDATE 2026-12-14 — TRANSPORT COMPLETED.** The backend reconciliation candidate is no longer local-only.
+> It was pushed for review to `refs/heads/handoff/agent3-backend-reconcile` at
+> `e0a21b9732171c96c53fa4d3b92b90c544aa01a1` (refs/heads/reconcile/agent-backend-arena22-push-scoped;
+> normal push, no force). It is **not merged**, not deployed, no provider activated, no capability
+> granted. See `AGENT-ANDROID-BACKEND-RECONCILIATION-TRANSPORT-CONFIRMATION` (Drive doc id
+> `10HvvO3tpj2K8zMfWZFrDmlQ6j9puo-Bg8H95-72mRYg`). The Muse APK task is stopped and was not restarted;
+> see `AGENT-ANDROID-ARENA-BUILD-ROUTE-FINDING` (Drive doc id `16DgJ30zQF2mfuSHMwF-2XK6v4OQjs7ntsB6qS886YCs`).
+> Statements below describing the candidate as "not pushed"/"local only" are a pre-transport snapshot.
+
 Sanitized. No secrets, tokens, credentials, source, signing material or APKs.
 
 **Revisions.** Client code HEAD `e31a32ba7f64219e24a57ba79f75c5b99e2790cd` (config-only commit
