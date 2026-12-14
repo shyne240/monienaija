@@ -86,7 +86,7 @@ Mapping is by destination and workflow, not by screenshot identity:
 | P09 Reward rules | **conforms** (`c7de4c5`) | Reward tab exists (+ `RewardProposalPanel`) |
 | P03 Commercial rule details | **partial** | "View details" drawer exists |
 | P04 Prepare a commercial change | **conforms** (`fbdcba7`) | Four-stage strip in the authoring drawer; governed proposal contract unchanged |
-| P05 Review the commercial proposal | **conforms** (`86d8f4b`) | CURRENT/PROPOSED diff table built; wired into the approvals workspace in a later slice |
+| P05 Review the commercial proposal | **conforms** (`86d8f4b`, `2dc8c9d`) | CURRENT/PROPOSED diff rendered in the authoring drawer's review step (MODIFY only). **Not** in the checker inbox: that payload carries proposed values only, so CURRENT cannot be populated there without inventing it |
 | P06 Apply approved commercial change | **partial** | Apply/execute route exists |
 | P07 Commercial change applied | **partial** | Receipt state exists |
 | P10 Limit catalogue | **conforms** (`c7de4c5`) | Limits tab + `LimitAssignmentScreen` |
@@ -111,6 +111,14 @@ Mapping is by destination and workflow, not by screenshot identity:
 | F01/F02 Transaction investigation / trace | **conforms** | `3726bf1` | Trace screen takes F01's framing and "No global listing promised" callout; the list screen keeps its own title because it is not F01 |
 | K01 KYC assessment review | **conforms** | `a2ba31c` | Crumb/title + the frame's load-bearing rule, "assessment state is not account lifecycle". Provider-availability constraint already implemented on the KYC provider screen, where it is actionable |
 | G01 Agent network | **conforms** | `e973018` | Crumb/title/lede. Found and fixed a real accessibility defect: the page title was an `<h2>`, so the screen had **no `<h1>`** at all |
+
+### Round 2 addenda
+
+| Item | Commit | Note |
+|---|---|---|
+| Breadcrumbs on every remaining destination | `ee9db87` | 18 screens; labels taken from the live nav config. Failures exposed by running the whole suite are recorded in the commit |
+| P05 diff wired | `2dc8c9d` | Maker review step of a MODIFY. Exposed and fixed a UTC-vs-WAT label contradiction and an ambiguous "CHANGED but never submitted" row |
+| Full jest suite green | `ee9db87` | 149 passed / 1 skipped suites, **1584 passed, 0 failed** |
 
 **Screens still without a level-one heading:** none. Every screen routed from `Layout.tsx` now
 renders a `PageHeader`/`<h1>`; the remaining files without one are sub-components (panels, drawers,
