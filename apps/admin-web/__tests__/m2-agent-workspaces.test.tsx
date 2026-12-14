@@ -289,7 +289,7 @@ test('late financial position from another Agent never replaces the selected Age
   const views = screen.getAllByRole('button', { name: 'View' });
   fireEvent.click(views[0]);
   fireEvent.click(views[1]);
-  expect(await screen.findByText('USD 12,345 minor units')).toBeTruthy();
+  expect((await screen.findAllByText('USD 12,345 minor units')).length).toBeGreaterThan(0);
   await act(async () => {
     old.resolve({
       agentId: 'old',
@@ -301,7 +301,9 @@ test('late financial position from another Agent never replaces the selected Age
     await old.promise;
   });
   expect(screen.queryByText('old-wallet')).toBeNull();
-  expect(screen.getByText('USD 12,345 minor units')).toBeTruthy();
+  // The live balance now appears in both the record summary and the financial-position card;
+  // what this test proves is that the STALE old-Agent value never replaced it.
+  expect(screen.getAllByText('USD 12,345 minor units').length).toBeGreaterThan(0);
 });
 
 test('Agent list discards a late response from the previous filter', async () => {

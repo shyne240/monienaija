@@ -69,3 +69,40 @@
   font-weight: 400;
 }
 .agent-directory-search__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Agent record summary — the three leading facts of the approved Agent workspace frame:
+   wallet balance, lifecycle and class. Reads-only, so it can never assert an unperformed check. */
+.agent-record-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 4px 0 14px;
+}
+.agent-record-summary__card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid #d7e3dc;
+  border-radius: 12px;
+  background: #f4f9f6;
+  min-width: 0;
+}
+.agent-record-summary__label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #486157;
+}
+.agent-record-summary__value {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  color: #103a2b;
+  overflow-wrap: anywhere;
+}
+.agent-record-summary__value--muted { color: #486157; font-weight: 600; }
+.agent-record-summary__hint { font-size: 11px; color: #486157; line-height: 1.4; }
+@media (max-width: 720px) {
+  .agent-record-summary { grid-template-columns: 1fr; }
+}

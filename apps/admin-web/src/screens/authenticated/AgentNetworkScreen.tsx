@@ -4042,6 +4042,59 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
           </div>
           <div className="agent-network-drawer__body" style={drawerBody}>
             {detailLookupNotice}
+            {/*
+              RECORD SUMMARY — the three facts the operator leads with in the approved Agent
+              workspace frame: what the Agent is worth right now, whether it may operate, and
+              which class governs what it can do. Every value comes from a read already loaded on
+              this record; a value that has not loaded is named as not loaded, never shown as
+              zero, so "balance not read" can never be mistaken for "wallet empty".
+            */}
+            <div className="agent-record-summary" aria-label="Agent record summary">
+              <div className="agent-record-summary__card">
+                <span className="agent-record-summary__label">Wallet balance</span>
+                {position ? (
+                  <strong className="agent-record-summary__value">
+                    {formatMinor(position.balanceMinor, position.currency)}
+                  </strong>
+                ) : (
+                  <strong className="agent-record-summary__value agent-record-summary__value--muted">
+                    {detailError ? 'Not available' : 'Loading…'}
+                  </strong>
+                )}
+                <span className="agent-record-summary__hint">
+                  {position
+                    ? `Ledger-derived · ${position.currency || 'currency unavailable'}`
+                    : 'Not read from the ledger yet'}
+                </span>
+              </div>
+              <div className="agent-record-summary__card">
+                <span className="agent-record-summary__label">Lifecycle</span>
+                <strong className="agent-record-summary__value">{selected.status}</strong>
+                <span className="agent-record-summary__hint">
+                  {selected.status === 'ACTIVE'
+                    ? 'May operate within its assigned services'
+                    : selected.status === 'SUSPENDED'
+                      ? 'Operational services blocked; receiving number retained'
+                      : 'Lifecycle state limits permitted actions'}
+                </span>
+              </div>
+              <div className="agent-record-summary__card">
+                <span className="agent-record-summary__label">Class</span>
+                <strong className="agent-record-summary__value">
+                  {(() => {
+                    const matched = classCatalog.find((c) => c.id === selected.agentClassId);
+                    if (matched) return matched.name;
+                    if (selected.agentClassId) return 'Class name unavailable';
+                    return 'None assigned';
+                  })()}
+                </strong>
+                <span className="agent-record-summary__hint">
+                  {selected.agentClassId
+                    ? 'Configured services apply'
+                    : 'No class is in force for this Agent'}
+                </span>
+              </div>
+            </div>
             <div>
               <strong>ID:</strong> <code>{selected.id}</code>
             </div>
