@@ -66,6 +66,23 @@ real-backend drives this round are C18/C19 (OPERATIONS) and C28/C20 (SUPER_ADMIN
   delete when no longer needed: `pg-run-c17.cjs`, `data/pgdata-c17/`. `pg-run.cjs` is the
   shared persistent runner — do not delete.
 
+## Immediate next steps (for continuation)
+
+1. **Re-upload the current CSV/CHECKPOINT after the final `8928b7c` checkpoint edit** —
+   the Drive copy `ARENA24-CHECKPOINT-0b7baaf.md` predates the URL-record commit, so its
+   publication section still names `1keHG2…` as current. Upload `ARENA24-CHECKPOINT-0b7baaf.md`
+   from `google_drive/publish/` again (or bump the name) and supersede the old one.
+2. Continue the **168-frame package** module by module. Customers is fully assessed (29/29
+   `C*`), Finance has F10. Next Finance frames: F03–F06 (deposit/withdrawal/cash-to-cash
+   trace + receipt), F11 (reversal recorded), F14 (Platform funds), F17 (posted transfer
+   journal), F19 (failed transfer investigation). Then Agents, Pricing, Institutions,
+   Risk & identity, Access, Support, Administration, Shared states.
+3. The 99 `not-assessed` frames are the honest remaining surface — do NOT represent the
+   assessed subset as the whole 168.
+4. For any frame you call "conforms", prefer a real-browser drive on the disposable stack
+   (C18/C19/C28 pattern) over a jest-only claim. Keep `remaining_dependency` honest for
+   the 8 backend dependencies (#2–#8 in DEPENDENCY-REGISTER.md).
+
 ## Verified state of the admin-web app
 
 - `tsc --noEmit` clean after every commit this turn.
