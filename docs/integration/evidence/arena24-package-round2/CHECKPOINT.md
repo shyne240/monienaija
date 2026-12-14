@@ -245,3 +245,24 @@ Uploaded and made public (folder `1NbhQQH2PMFkeke-QxZRfhUnk47yhjhaH`):
 `ARENA24-CURRENT-INDEX.md`, `r4-u03-search.png`, `r4-m01-390.png`, and the four
 `*-approved-vs-implemented.png` montages (c03, c04, m01, u03). All are staged in
 `google_drive/publish/`. Do NOT treat this checkpoint as fully published until those land.
+
+### Upload queue as of `e7c7e6e` (retry next reply; Drive rate-limits per reply)
+
+Staged in `google_drive/publish/`, NOT yet uploaded:
+
+- `ARENA24-FRAME-CONFORMANCE-f9aa66a.csv`
+- `ARENA24-CHECKPOINT-2e4143a.md`
+- `ARENA24-CUSTOMER-RECONCILIATION-2e4143a.md`
+- `ARENA24-CURRENT-INDEX.md` (version at `e7c7e6e`)
+- montages: `c04-`, `m01-`, `u03-`, `c11-`, `c14-`, `c22-`, `c23-`, `c27-approved-vs-implemented.png`
+- assets: `r4-c22-draft.png`, `r4-c23-configuration.png`, `r4-c14-summary-live.png`,
+  `r4-c27-phone-verified.png`, `r4-c16-class-assigned.png`
+
+Previously published this round (public): CURRENT-INDEX `1NG6x8ts1-Lh1ZCNXs4MPJ2HTBcQbwgYj`,
+r4-u03-search `1ZEHPJjMLsD1dW7K9wFnrXphvzRJouNkK`, r4-m01-390 `1tLGS3sPXS3NN3MYAMmJajfR6gOad84vn`,
+c03 montage `13sKcxeo8uepLGBdPNL20ppb2NkgLwhIK`.
+Earlier public: CSV-e00357c `13pgsgbr4cT9xT8jfGCRIhrV2WiuIKwT6`, CHECKPOINT-a4f52fe
+`1o9WRTc_qIqMI3NLACDg8EHvncfpYp4m1`, RECONCILIATION-a4f52fe `1JZNg1uz5adJKV4-fJrHIAW-tD2ofYDp_`.
+
+**Flush rule:** upload in batches of ≤4 per reply until the queue is empty, then record the final
+IDs here and re-upload this CHECKPOINT once more so the IDs are inside it.
