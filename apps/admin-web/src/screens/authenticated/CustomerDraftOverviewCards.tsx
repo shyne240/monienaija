@@ -73,8 +73,18 @@ export interface CustomerDraftOverviewCardsProps {
   eligibilityStatus: string | null;
   /** True when a restriction or lifecycle state refuses the customer without a decision row. */
   operatingRefusal: boolean;
-  /** Transaction count already read by the workspace; null when the read is unavailable. */
-  transactionCount: number | null;
+  /**
+   * The outcome of the workspace's transaction read. "No recorded financial activity" is shown
+   * ONLY for a successful authoritative empty read (`empty`); a loading, restricted, failed or
+   * unavailable read is reported as such and never implies there is no activity.
+   */
+  transactionRead:
+    | { state: 'loading' }
+    | { state: 'restricted' }
+    | { state: 'failed' }
+    | { state: 'unavailable' }
+    | { state: 'empty' }
+    | { state: 'nonEmpty'; rowCount: number; total: number | null };
   /** Continue the saved registration in the Personal information & contact tab. */
   onContinueContact: () => void;
 }
@@ -85,7 +95,7 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
   walletCount,
   eligibilityStatus,
   operatingRefusal,
-  transactionCount,
+  transactionRead,
   onContinueContact,
 }) => {
   const { principal } = useAuthStore();
@@ -305,20 +315,38 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
               <h2>Activity</h2>
             </div>
           </div>
-          {transactionCount === null ? (
-            <p className="cm-muted">
-              Transaction activity could not be read for this draft. Treat it as unavailable rather
-              than empty.
+          {transactionRead.state === 'loading' ? (
+            <p className="cm-muted" role="status">
+              Checking recorded activity…
             </p>
-          ) : transactionCount > 0 ? (
+          ) : transactionRead.state === 'restricted' ? (
+            <p className="cm-muted">
+              Transaction history is restricted to authorized transaction viewers. This is not a
+              statement that the draft has no activity.
+            </p>
+          ) : transactionRead.state === 'failed' ? (
+            <p className="cm-muted" role="alert">
+              Transaction activity could not be read for this draft. An unavailable read does not
+              mean there is no activity.
+            </p>
+          ) : transactionRead.state === 'unavailable' ? (
+            <p className="cm-muted" role="status">
+              Transaction activity is unavailable for this draft. An unavailable read does not mean
+              there is no activity.
+            </p>
+          ) : transactionRead.state === 'nonEmpty' ? (
             <p className="cm-supporting-text">
-              {transactionCount} recorded transaction{transactionCount === 1 ? '' : 's'} exist for
-              this record. Open the Activity tab to review them.
+              {' '}
+              {transactionRead.total !== null
+                ? `${transactionRead.total} recorded transaction${transactionRead.total === 1 ? '' : 's'}`
+                : `${transactionRead.rowCount} transaction row${transactionRead.rowCount === 1 ? '' : 's'} returned`}{' '}
+              exist for this record. Open the Activity tab to review them.
             </p>
           ) : (
             <p className="cm-policy-note" role="note" aria-label="No recorded financial activity">
               <strong>No recorded financial activity</strong>
-              This saved draft does not inherit a later Active customer&apos;s transactions.
+              The transaction read completed and returned no transactions for this draft. A saved
+              draft does not inherit a later Active customer&apos;s transactions.
             </p>
           )}
         </article>

@@ -1702,6 +1702,8 @@ test('C22 saved-draft overview renders Saved profile, Wallet & operating decisio
     if (path.endsWith('/addresses')) return Promise.resolve([{ id: 'a1', isPrimary: true }]);
     if (path.endsWith('/contact-methods')) return Promise.resolve([{ id: 'c1', type: 'PHONE', isPrimary: true, verifiedAt: null }]);
     if (path.endsWith('/identity-documents')) return Promise.resolve([{ id: 'd1', type: 'NIN', maskedDocumentNumber: '••••••0001' }]);
+    if (path.includes('/transactions?'))
+      return Promise.resolve({ items: [], pagination: { page: 1, limit: 5, total: 0, totalPages: 0, hasNextPage: false } });
     return Promise.resolve({ items: [], data: [], total: 0 });
   });
   const view = render(<Customer360Workspace customer={draft} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />);
@@ -1718,7 +1720,36 @@ test('C22 saved-draft overview renders Saved profile, Wallet & operating decisio
   expect(wallet.textContent).toMatch(/Eligibility\s*No financial approval/);
   expect(view.getByRole('note', { name: 'No automatic activation' }).textContent).toMatch(/Complete the real registration/);
   const activity = view.getByRole('article', { name: 'Activity' });
-  expect(activity.textContent).toMatch(/does not inherit a later Active customer/);
+  await waitFor(() => expect(activity.textContent).toMatch(/does not inherit a later Active customer/));
+  expect(activity.textContent).toMatch(/The transaction read completed and returned no transactions/);
+});
+
+test('C22 does NOT claim no activity when the transaction read fails or returns no authoritative total', async () => {
+  setPrincipal(['customer.view', 'customer.view_wallets', 'customer.view_transactions']);
+  const draft: DirectoryCustomer = { ...customer, id: 'cust-draft-c22c', status: 'DRAFT', kycLevel: 'NONE', kycStatus: 'PENDING' };
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path.endsWith('/profile')) return Promise.reject(Object.assign(new Error('bad'), { status: 500 }));
+    if (path.includes('/transactions?')) return Promise.reject(Object.assign(new Error('tx failed'), { status: 500 }));
+    return Promise.reject(Object.assign(new Error('nf'), { status: 404 }));
+  });
+  const view = render(<Customer360Workspace customer={draft} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />);
+  const activity = await view.findByRole('article', { name: 'Activity' });
+  await waitFor(() => expect(activity.textContent).toMatch(/Transaction activity could not be read/));
+  expect(activity.textContent).toMatch(/does not\s+mean there is no activity/);
+  expect(view.queryByRole('note', { name: 'No recorded financial activity' })).toBeNull();
+});
+
+test('C22 treats an empty array without a pagination total as not proving emptiness', async () => {
+  setPrincipal(['customer.view', 'customer.view_wallets', 'customer.view_transactions']);
+  const draft: DirectoryCustomer = { ...customer, id: 'cust-draft-c22d', status: 'DRAFT', kycLevel: 'NONE', kycStatus: 'PENDING' };
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path.includes('/transactions?')) return Promise.resolve({ items: [] });
+    return Promise.resolve({ items: [], data: [], total: 0 });
+  });
+  const view = render(<Customer360Workspace customer={draft} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />);
+  const activity = await view.findByRole('article', { name: 'Activity' });
+  await waitFor(() => expect(activity.textContent).not.toMatch(/Checking recorded activity/));
+  expect(view.queryByRole('note', { name: 'No recorded financial activity' })).toBeNull();
 });
 
 test('C22 draft overview reports unavailable reads as unavailable rather than empty', async () => {

@@ -1965,11 +1965,13 @@ const CustomerRegistrationWorkspace = forwardRef<
             <dd>
               {draftReview.status === 'ready'
                 ? requirementCopy(draftReview.review, 'phone_verified')
-                : phoneContact?.verifiedAt
-                  ? 'Verified'
-                  : phoneContact
-                    ? 'Pending'
-                    : 'Not recorded'}
+                : draftReview.status === 'loading'
+                  ? 'Checking…'
+                  : phoneContact?.verifiedAt
+                    ? 'Phone saved locally; not confirmed by the review'
+                    : phoneContact
+                      ? 'Saved locally — not verified'
+                      : 'Not recorded'}
             </dd>
           </div>
           <div>
@@ -1983,9 +1985,7 @@ const CustomerRegistrationWorkspace = forwardRef<
                 ? requirementCopy(draftReview.review, 'kyc_assessment')
                 : draftReview.status === 'loading'
                   ? 'Checking…'
-                  : customer?.kycStatus === 'APPROVED'
-                    ? 'Approved'
-                    : 'Not approved'}
+                  : 'Not confirmed — review unavailable'}
             </dd>
           </div>
         </dl>

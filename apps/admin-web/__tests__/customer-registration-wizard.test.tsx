@@ -626,7 +626,10 @@ describe('CustomerRegistrationWizard', () => {
     expect(view.getByText('Profile').nextElementSibling?.textContent).toBe('Saved');
     const status = view.getByText('Profile').closest('dl')!;
     expect(status.textContent).toMatch(/Address\s*Saved as data only/);
-    expect(status.textContent).toMatch(/KYC \/ operating eligibility\s*Not approved/);
+    // The review read did not resolve in this fixture, so KYC is reported as not confirmed —
+    // an unavailable review never becomes an eligibility claim.
+    expect(status.textContent).toMatch(/KYC \/ operating eligibility\s*Not confirmed — review unavailable/);
+    expect(status.textContent).not.toMatch(/Approved|ELIGIBLE/);
     expect(view.getByText(/NIN · ••••••0001/)).toBeTruthy();
     expect(view.getByText(/NIN · ••••••0002/)).toBeTruthy();
     expect(view.queryByText('00000000001')).toBeNull();
@@ -1175,6 +1178,10 @@ describe('C14 — saved-draft summary is wired to the registration-review contra
       await view.findByText(/The registration review could not be read\. Rows above show only/),
     ).toBeTruthy();
     const status = view.getByText('Profile').closest('dl')!;
-    expect(status.textContent).toMatch(/KYC \/ operating eligibility\s*Not approved/);
+    expect(status.textContent).toMatch(/KYC \/ operating eligibility\s*Not confirmed — review unavailable/);
+    // Local facts are labelled as local: an unavailable review never becomes verified or eligible.
+    expect(status.textContent).toMatch(/Phone ownership\s*(Saved locally — not verified|Not recorded|Saved locally; not confirmed by the review)/);
+    expect(status.textContent).not.toMatch(/Phone ownership\s*Verified/);
+    expect(status.textContent).not.toMatch(/Approved/);
   });
 });

@@ -85,6 +85,13 @@ interface TransactionSummary {
 
 interface TransactionList {
   items: TransactionSummary[];
+  pagination?: {
+    page?: number;
+    limit?: number;
+    total?: number;
+    totalPages?: number;
+    hasNextPage?: boolean;
+  };
 }
 
 interface ReadinessSummary {
@@ -1250,8 +1257,33 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               }
               eligibilityStatus={eligibility?.status ?? null}
               operatingRefusal={Boolean(operatingRefusal)}
-              transactionCount={
-                awaitingOverview ? null : transactionsAvailable ? transactionItems.length : null
+              transactionRead={
+                awaitingOverview
+                  ? { state: 'loading' }
+                  : !hasFunction('customer.view_transactions')
+                    ? { state: 'restricted' }
+                    : visibleOverview?.transactions.status === 404 ||
+                        visibleOverview?.transactions.status === 403
+                      ? { state: 'unavailable' }
+                      : !transactionsAvailable
+                        ? { state: 'failed' }
+                        : {
+                            // "No recorded financial activity" requires a SUCCESSFUL authoritative
+                            // empty read: an array with a numeric pagination.total of 0. An empty
+                            // array alone (no total) proves nothing either way.
+                            state:
+                              typeof visibleOverview?.transactions.value?.pagination?.total ===
+                                'number' &&
+                              visibleOverview.transactions.value.pagination.total === 0
+                                ? 'empty'
+                                : 'nonEmpty',
+                            rowCount: transactionItems.length,
+                            total:
+                              typeof visibleOverview?.transactions.value?.pagination?.total ===
+                              'number'
+                                ? visibleOverview.transactions.value.pagination.total
+                                : null,
+                          }
               }
               onContinueContact={() => requestTab('personal')}
             />
