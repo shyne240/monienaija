@@ -843,6 +843,41 @@ describe('Phase 1 ordinary Agent security (real PostgreSQL and HTTP)', () => {
       if (pending) await pending;
     }
   });
+  it('retired initial rotation input is rejected before the Agent row lock', async () => {
+    const a = await agent();
+    const credential = await auth.issueInitialCredential(a.id, {
+      passwordHash: hash('temporary-password'),
+      hashAlgorithm: AgentPasswordHashAlgorithm.PBKDF2,
+      passwordExpiresAt: new Date(Date.now() + 3600000).toISOString(),
+      actor: maker.id,
+    });
+    const runner = ds.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    try {
+      await runner.manager
+        .getRepository(Agent)
+        .findOne({ where: { id: a.id }, lock: { mode: 'pessimistic_write' } });
+      await request(app.getHttpServer())
+        .post('/api/v1/agents/credentials/rotate')
+        .send({
+          agentId: a.id,
+          currentPassword: 'temporary-password',
+          newPassword: 'replacement-password',
+        })
+        .timeout({ deadline: 5000 })
+        .expect(400);
+      const unchanged = await ds
+        .getRepository(AgentAuthenticationCredential)
+        .findOneByOrFail({ id: credential.id });
+      expect(unchanged.passwordHash).toBe(credential.passwordHash);
+      expect(unchanged.passwordVersion).toBe(credential.passwordVersion);
+      expect(unchanged.rotationRequired).toBe(true);
+    } finally {
+      if (runner.isTransactionActive) await runner.rollbackTransaction();
+      await runner.release();
+    }
+  });
   it('initial rotation rejects a lock established after password verification', async () => {
     const a = await agent();
     const credential = await auth.issueInitialCredential(a.id, {
@@ -867,7 +902,7 @@ describe('Phase 1 ordinary Agent security (real PostgreSQL and HTTP)', () => {
         .send({
           agentId: a.id,
           currentPassword: 'temporary-password',
-          newPassword: 'replacement-password',
+          newPasscode: '654321',
         })
         .then((r) => r);
       await waitUntilBlocked(rows[0]!.pid);
@@ -887,13 +922,13 @@ describe('Phase 1 ordinary Agent security (real PostgreSQL and HTTP)', () => {
       const response = (await pending) as request.Response;
       expect(response.status).toBe(409);
       expect(response.body.accessToken).toBeUndefined();
-      expect(
-        (
-          await ds
-            .getRepository(AgentAuthenticationCredential)
-            .findOneByOrFail({ id: credential.id })
-        ).accountLocked,
-      ).toBe(true);
+      const after = await ds
+        .getRepository(AgentAuthenticationCredential)
+        .findOneByOrFail({ id: credential.id });
+      expect(after.accountLocked).toBe(true);
+      expect(after.passwordHash).toBe(credential.passwordHash);
+      expect(after.passwordVersion).toBe(credential.passwordVersion);
+      expect(after.rotationRequired).toBe(true);
     } finally {
       if (runner.isTransactionActive) await runner.rollbackTransaction();
       await runner.release();

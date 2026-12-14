@@ -483,13 +483,16 @@ describe('V1-AGENT-05 Agent Transaction PIN security (real PostgreSQL)', () => {
   });
 
   it('16. Validation — change endpoint rejects malformed currentPin/newPin, no state mutated', async () => {
-    const { token } = await createActiveAgentWithCredential();
+    const { agentId, token } = await createActiveAgentWithCredential();
     await setPinViaHttp(token, '1234').expect(200);
-    // non-digit but length-valid (4-32) → fails the controller's digit-only check (401)
+    const before = await agentPinService.getTransactionPin(agentId);
+    // A length-valid, nonnumeric current proof reaches the existing controller check.
     await changePinViaHttp(token, 'abcd', '5678').expect(401);
-    await changePinViaHttp(token, '1234', 'abcd').expect(401);
-    // below the DTO's length floor (4) → rejected by class-validator before the controller runs (400)
+    // New PINs must be exactly four digits; the DTO rejects both malformed values.
+    await changePinViaHttp(token, '1234', 'abcd').expect(400);
     await changePinViaHttp(token, '1234', 'ab').expect(400);
+    const after = await agentPinService.getTransactionPin(agentId);
+    expect(after).toEqual(before);
     const v = await verifyViaHttp(token, '1234').expect(200);
     expect(v.body.verified).toBe(true);
   });
