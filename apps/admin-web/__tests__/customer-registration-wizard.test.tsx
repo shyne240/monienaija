@@ -1071,3 +1071,110 @@ test('C11 contact step states ownership is verified separately and shows the sav
   expect(note.textContent).toMatch(/Adding the phone is not verification/);
   expect(view.getByLabelText('Saved phone state').textContent).toMatch(/Unverified/);
 });
+
+describe('C14 — saved-draft summary is wired to the registration-review contract', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    identitySequence = 0;
+    setPrincipal();
+    (ApiClient.patch as jest.Mock).mockImplementation((path: string) =>
+      path.endsWith('/profile')
+        ? Promise.reject(Object.assign(new Error('not found'), { status: 404 }))
+        : Promise.resolve({}),
+    );
+    (ApiClient.post as jest.Mock).mockImplementation((path: string, body?: { type?: string }) => {
+      if (path === '/customers') return Promise.resolve(createdCustomer);
+      if (path.endsWith('/registration-profile'))
+        return Promise.resolve({
+          id: 'synthetic-profile',
+          customerId: 'synthetic-customer-id',
+          displayName: 'Synthetic New Customer',
+        });
+      if (path.endsWith('/contact-method'))
+        return Promise.resolve({
+          id: 'synthetic-phone-contact',
+          customerId: 'synthetic-customer-id',
+          type: 'PHONE',
+          maskedValue: '+234*****0001',
+          isPrimary: true,
+          verifiedAt: null,
+        });
+      if (path.endsWith('/address'))
+        return Promise.resolve({
+          id: 'synthetic-address',
+          customerId: 'synthetic-customer-id',
+          type: 'RESIDENTIAL',
+          isPrimary: true,
+        });
+      return Promise.resolve({});
+    });
+  });
+
+  async function reachSummary(view: ReturnType<typeof render>) {
+    fireEvent.change(view.getByLabelText(/First name/), { target: { value: 'Synthetic' } });
+    fireEvent.change(view.getByLabelText(/Last name/), { target: { value: 'Customer' } });
+    fireEvent.click(view.getByRole('button', { name: 'Create DRAFT & continue' }));
+    await view.findByLabelText(/Primary phone number/);
+    fireEvent.change(view.getByLabelText(/Primary phone number/), {
+      target: { value: '+2348012340001' },
+    });
+    fireEvent.click(view.getByRole('button', { name: 'Save draft & continue' }));
+    await view.findByText(/Contact details saved/);
+    fireEvent.click(view.getByRole('button', { name: 'Continue to address' }));
+    fireEvent.click(view.getByRole('button', { name: 'Skip address' }));
+    await view.findByRole('heading', { name: 'Identity documents' });
+    fireEvent.click(view.getByRole('button', { name: 'Skip identity documents' }));
+    await view.findByRole('heading', { name: 'Registration summary' });
+  }
+
+  test('reads the real registration review and states its requirement outcomes', async () => {
+    (ApiClient.get as jest.Mock).mockResolvedValue({
+      customerId: 'synthetic-customer-id',
+      reference: 'mn-cus-••••4567',
+      customerType: 'INDIVIDUAL',
+      customerStatus: 'DRAFT',
+      isSynthetic: false,
+      requirements: [
+        { code: 'phone_verified', label: 'Phone verified', state: 'MET' },
+        { code: 'kyc_assessment', label: 'KYC assessment approved', state: 'MET' },
+        { code: 'account_active', label: 'Account activated by MonieNaija', state: 'OUTSTANDING' },
+      ],
+      outstanding: ['phone_verified', 'kyc_assessment', 'account_active'],
+      activatable: false,
+      evaluatedAt: '2026-12-14T09:00:00.000Z',
+    });
+    const view = render(
+      <CustomerRegistrationWizard
+        onClose={jest.fn()}
+        onCustomerCreated={jest.fn()}
+        onOpenCustomer={jest.fn()}
+      />,
+    );
+    await reachSummary(view);
+    expect(ApiClient.get).toHaveBeenCalledWith(
+      '/internal/customers/synthetic-customer-id/registration-review',
+    );
+    const status = view.getByText('Profile').closest('dl')!;
+    // The local wizard never verified this phone; the review says MET, and the review wins.
+    await waitFor(() => expect(status.textContent).toMatch(/Phone ownership\s*Verified/));
+    expect(status.textContent).toMatch(/KYC \/ operating eligibility\s*Approved/);
+    expect(view.getByText(/Assessment read from the registration review at/)).toBeTruthy();
+  });
+
+  test('reports an unavailable review rather than presenting a guessed state as read', async () => {
+    (ApiClient.get as jest.Mock).mockRejectedValue(new Error('review unavailable'));
+    const view = render(
+      <CustomerRegistrationWizard
+        onClose={jest.fn()}
+        onCustomerCreated={jest.fn()}
+        onOpenCustomer={jest.fn()}
+      />,
+    );
+    await reachSummary(view);
+    expect(
+      await view.findByText(/The registration review could not be read\. Rows above show only/),
+    ).toBeTruthy();
+    const status = view.getByText('Profile').closest('dl')!;
+    expect(status.textContent).toMatch(/KYC \/ operating eligibility\s*Not approved/);
+  });
+});

@@ -21,6 +21,7 @@ import {
   validateProfileFields,
 } from '../../../../../src/customer/customer-validation';
 import { ApiClient } from '../../services/api-client';
+import type { RegistrationReview } from './CustomerRegistrationReviewPanel';
 import { useAuthStore } from '../../store/auth-store';
 import { useDialogFocus } from '../../utils/use-dialog-focus';
 import { maskContactValue } from './customer-masking';
@@ -168,6 +169,25 @@ function fieldErrorsFrom(error: unknown): Record<string, string> {
   );
 }
 
+/** Maps one registration-review requirement to the summary's expected copy. */
+function requirementCopy(review: RegistrationReview, code: string): string {
+  const requirement = review.requirements.find((item) => item.code === code);
+  if (!requirement) return 'Unavailable';
+  if (code === 'phone_verified') {
+    if (requirement.state === 'MET') return 'Verified';
+    if (requirement.state === 'UNAVAILABLE') return 'Unavailable';
+    return 'Pending';
+  }
+  if (code === 'kyc_assessment') {
+    return requirement.state === 'MET'
+      ? 'Approved'
+      : requirement.state === 'UNAVAILABLE'
+        ? 'Unavailable'
+        : 'Not approved';
+  }
+  return requirement.state === 'MET' ? 'Met' : requirement.state;
+}
+
 export const CustomerRegistrationWizard = forwardRef<
   CustomerRegistrationWizardHandle,
   CustomerRegistrationWizardProps
@@ -258,6 +278,47 @@ const CustomerRegistrationWorkspace = forwardRef<
     }
   };
   const [exitTarget, setExitTarget] = useState<'directory' | 'customer' | null>(null);
+  /**
+   * C14 — the saved-draft summary states what is saved and what still blocks activation. It used to
+   * infer every row from local wizard state; it now reads the verified
+   * `GET /internal/customers/:id/registration-review` contract when the summary opens, and says
+   * "Unavailable" rather than guessing when the read cannot be completed.
+   */
+  const [draftReview, setDraftReview] = useState<
+    | { status: 'idle' }
+    | { status: 'loading' }
+    | { status: 'ready'; review: RegistrationReview }
+    | { status: 'unavailable' }
+  >({ status: 'idle' });
+  useEffect(() => {
+    if (step !== 4 || !customer) return;
+    if (!(scopes.includes('customer.view') || canRegister)) return;
+    let active = true;
+    setDraftReview({ status: 'loading' });
+    Promise.resolve(
+      ApiClient.get<unknown>(`/internal/customers/${encodeURIComponent(customer.id)}/registration-review`),
+    )
+      .then((value) => {
+        if (!active) return;
+        const review = value as RegistrationReview | null;
+        if (
+          !review ||
+          typeof review !== 'object' ||
+          review.customerId !== customer.id ||
+          !Array.isArray(review.requirements)
+        ) {
+          setDraftReview({ status: 'unavailable' });
+          return;
+        }
+        setDraftReview({ status: 'ready', review });
+      })
+      .catch(() => {
+        if (active) setDraftReview({ status: 'unavailable' });
+      });
+    return () => {
+      active = false;
+    };
+  }, [step, customer, scopes.join('|'), canRegister]);
   const [pendingIdentityDiscard, setPendingIdentityDiscard] = useState<{
     id: string;
     nextType?: IdentityType;
@@ -1901,7 +1962,15 @@ const CustomerRegistrationWorkspace = forwardRef<
           </div>
           <div>
             <dt>Phone ownership</dt>
-            <dd>{phoneContact?.verifiedAt ? 'Verified' : phoneContact ? 'Pending' : 'Not recorded'}</dd>
+            <dd>
+              {draftReview.status === 'ready'
+                ? requirementCopy(draftReview.review, 'phone_verified')
+                : phoneContact?.verifiedAt
+                  ? 'Verified'
+                  : phoneContact
+                    ? 'Pending'
+                    : 'Not recorded'}
+            </dd>
           </div>
           <div>
             <dt>Address</dt>
@@ -1909,9 +1978,26 @@ const CustomerRegistrationWorkspace = forwardRef<
           </div>
           <div>
             <dt>KYC / operating eligibility</dt>
-            <dd>Not approved</dd>
+            <dd>
+              {draftReview.status === 'ready'
+                ? requirementCopy(draftReview.review, 'kyc_assessment')
+                : draftReview.status === 'loading'
+                  ? 'Checking…'
+                  : customer?.kycStatus === 'APPROVED'
+                    ? 'Approved'
+                    : 'Not approved'}
+            </dd>
           </div>
         </dl>
+        <p className="cm-muted cm-draft-review-source" role="status">
+          {draftReview.status === 'ready'
+            ? `Assessment read from the registration review at ${new Date(draftReview.review.evaluatedAt).toLocaleString()}.`
+            : draftReview.status === 'loading'
+              ? 'Checking the registration review…'
+              : draftReview.status === 'unavailable'
+                ? 'The registration review could not be read. Rows above show only what this session already knows; a draft is never activation.'
+                : null}
+        </p>
         <aside className="cm-policy-note" role="note" aria-label="What happens next">
           <strong>What happens next — continue the required assessment.</strong> The production
           record stays Draft until its real workflow permits activation; the customer exists as a
