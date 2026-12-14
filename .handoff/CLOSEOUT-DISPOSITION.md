@@ -5,7 +5,8 @@ in this document or in the checklist it summarises.
 
 | | |
 |---|---|
-| **Client HEAD** | `e31a32ba7f64219e24a57ba79f75c5b99e2790cd` |
+| **Client code HEAD** — last commit touching application code | `e31a32ba7f64219e24a57ba79f75c5b99e2790cd` |
+| Documentation commits | sit on top of the code HEAD; the exact full HEAD is reported in the covering message rather than baked in here, because writing it here would move it again |
 | Preserved lineage commit | `a7fb62dc44e6c300a620195dd9207b65972c4128` — still an ancestor of HEAD |
 | Not modified | `c1274bca7de93355e6bcf2a3be757e445d588607` (branch base), `1d8669d7f2de35cc86a38624f3f5ac6e2e1ad971` (server) |
 | **Branch** | `arena/843c38d0-monienaija`, **local only** — nothing pushed |
