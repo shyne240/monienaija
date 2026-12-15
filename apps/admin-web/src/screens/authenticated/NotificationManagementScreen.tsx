@@ -2589,11 +2589,11 @@ const NotificationManagementWorkspace: React.FC<{
                     <table style={{ ...styles.table, tableLayout: 'fixed', overflowWrap: 'anywhere' }} data-testid="notification-events-table">
                       <thead>
                         <tr>
-                          <th style={{ ...styles.th, width: '28%' }}>Event</th>
-                          <th style={{ ...styles.th, width: '14%' }}>Recipient</th>
-                          <th style={{ ...styles.th, width: '18%' }}>Saved gate</th>
-                          <th style={{ ...styles.th, width: '18%' }}>Effective state</th>
-                          <th style={{ ...styles.th, width: '22%' }}>Actions</th>
+                          <th style={{ ...styles.th, width: '24%' }}>Event</th>
+                          <th style={{ ...styles.th, width: '13%' }}>Recipient</th>
+                          <th style={{ ...styles.th, width: '17%' }}>Saved gate</th>
+                          <th style={{ ...styles.th, width: '17%' }}>Effective state</th>
+                          <th style={{ ...styles.th, width: '29%' }}>Actions</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2687,7 +2687,7 @@ const NotificationManagementWorkspace: React.FC<{
                                 </div>
                               </td>
                               <td style={{ ...styles.td, whiteSpace: 'normal' }}>
-                                <div style={{ display: 'flex', gap: 6, flexDirection: 'column', alignItems: 'flex-start' }}>
+                                <div style={{ display: 'flex', gap: 6, flexDirection: 'column', alignItems: 'flex-start', maxWidth: '100%', minWidth: 0 }}>
                                   <Button
                                     size="sm"
                                     disabled={loadingInitial || eventsSource === 'LOADING'}
@@ -4292,7 +4292,11 @@ const NotificationManagementWorkspace: React.FC<{
                                   <dd>Masked, owner-scoped (not shown here)</dd>
                                   <dt>Recipient</dt>
                                   <dd>
-                                    {selectedDelivery.recipientType} <code>{selectedDelivery.recipientId}</code>
+                                    {selectedDelivery.recipientType}
+                                    <details data-testid="delivery-inspector-recipient-diagnostics">
+                                      <summary>Diagnostics</summary>
+                                      <code>{selectedDelivery.recipientId}</code>
+                                    </details>
                                   </dd>
                                   <dt>Attempt history</dt>
                                   <dd>{selectedDelivery.attempts} attempt(s) recorded</dd>
@@ -4535,7 +4539,15 @@ const NotificationManagementWorkspace: React.FC<{
                                   </td>
                                   <td style={styles.td}>{row.channel}</td>
                                   <td style={styles.td}>
-                                    {row.recipientType} <code>{row.recipientId.slice(0, 8)}…</code>
+                                    <span data-testid={`delivery-recipient-type-${row.id}`}>
+                                      {row.recipientType}
+                                    </span>
+                                    <details data-testid={`delivery-recipient-diagnostics-${row.id}`}>
+                                      <summary>Diagnostics</summary>
+                                      <div style={{ fontSize: 11 }}>
+                                        Recipient identifier: <code>{row.recipientId}</code>
+                                      </div>
+                                    </details>
                                   </td>
                                   <td style={styles.td} data-testid={`delivery-state-${row.id}`}>
                                     <span
