@@ -5165,19 +5165,21 @@ const NotificationManagementWorkspace: React.FC<{
                     style={{ ...styles.card, margin: '12px 0' }}
                   >
                     <h3 style={styles.cardTitle}>Result rules</h3>
-                    <dl style={{ display: 'grid', gap: 8, margin: 0 }}>
-                      <div>
-                        <dt>Provider acceptance</dt>
-                        <dd>Not proof of handset receipt</dd>
-                      </div>
-                      <div>
-                        <dt>Simulation</dt>
-                        <dd>Labelled simulated when the provider is the console</dd>
-                      </div>
-                      <div>
-                        <dt>Refused before dispatch</dt>
-                        <dd>Nothing was sent</dd>
-                      </div>
+                    <dl
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'minmax(180px, 240px) 1fr',
+                        gap: '8px 16px',
+                        margin: 0,
+                        fontSize: 14,
+                      }}
+                    >
+                      <dt style={{ fontWeight: 600 }}>Provider acceptance</dt>
+                      <dd style={{ margin: 0 }}>Not proof of handset receipt</dd>
+                      <dt style={{ fontWeight: 600 }}>Simulation</dt>
+                      <dd style={{ margin: 0 }}>Labelled simulated when the provider is the console</dd>
+                      <dt style={{ fontWeight: 600 }}>Refused before dispatch</dt>
+                      <dd style={{ margin: 0 }}>Nothing was sent</dd>
                     </dl>
                   </aside>
                   <form onSubmit={handleTestSendSubmit} noValidate>
