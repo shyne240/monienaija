@@ -253,10 +253,11 @@ describe('Workforce Compliance, Fraud, KYC Review & Support Operational Surfaces
     fireEvent.click(screen.getByRole('button', { name: 'Load compliance queue' }));
     expect(await screen.findByText('cc-ops-aml-0001')).toBeTruthy();
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Inspect queue case cc-ops-aml-0001' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect queue case cc-ops-aml-0001' }));
     expect(await screen.findByText('AUTHORIZED CASE RECORD')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Case overview' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Permitted case actions' })).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: 'Case evidence and activity' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Assign to me' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save assignment' }));
@@ -492,7 +493,13 @@ describe('Workforce Compliance, Fraud, KYC Review & Support Operational Surfaces
 
     render(<KycProviderManagementScreen />);
 
-    expect(await screen.findByText('Provider roles & routing paths')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Provider readiness' })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Provider roles & routing paths' }).closest('details')
+        ?.open,
+    ).toBe(false);
+    fireEvent.click(screen.getByText('Provider responsibilities and routing paths'));
+    expect(screen.getByRole('heading', { name: 'Provider roles & routing paths' })).toBeTruthy();
     expect(screen.getByText('MONNIFY — Identity (BVN / NIN)')).toBeTruthy();
     expect(screen.getByText('DOJAH — Identity & Address Assurance')).toBeTruthy();
     expect(screen.getByText('PREMBLY — Governed BVN / NIN Adapter')).toBeTruthy();

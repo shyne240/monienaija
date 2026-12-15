@@ -270,7 +270,9 @@ const FraudWorkspace: React.FC<
     } catch (err: any) {
       if (err?.status === 404) {
         setCaseTarget(null);
-        setCreateErr('Customer is no longer available in your scope. Search for an authorized customer.');
+        setCreateErr(
+          'Customer is no longer available in your scope. Search for an authorized customer.',
+        );
       } else setCreateErr(err?.message || 'Failed to open FRAUD case.');
     } finally {
       setCreating(false);
@@ -298,365 +300,16 @@ const FraudWorkspace: React.FC<
         breadcrumb={['Risk & compliance', 'Fraud case lookup']}
         eyebrow="Compliance and risk"
         title="Fraud case lookup"
-        description={`Triage the FRAUD investigation queue, open new FRAUD cases, or inspect customer FRAUD records. ${initialCustomerId ? 'Customer ID pre-filled from Customer 360°.' : 'Search by customer UUID or browse the queue.'}`}
+        description={
+          initialCustomerId
+            ? 'Review this customer’s returned FRAUD cases first. The institution-scoped triage queue remains available below.'
+            : 'Triage the institution-scoped FRAUD investigation queue or search authorized customer records.'
+        }
       />
       {initialCustomerId && onBackToCustomer && (
         <Button onClick={onBackToCustomer}>← Back to Customer 360°</Button>
       )}
 
-      <section
-        className="compliance-workspace__panel"
-        aria-labelledby="fraud-queue-heading"
-        data-testid="fraud-case-queue-panel"
-      >
-        <div className="compliance-workspace__heading">
-          <div>
-            <p className="compliance-workspace__eyebrow">FRAUD INVESTIGATION QUEUE</p>
-            <h2 id="fraud-queue-heading">Active FRAUD case triage</h2>
-            <p>
-              Institution-scoped queue strictly bounded to <code>FRAUD</code>-category cases.
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {canMutate && (
-              <Button
-                variant="primary"
-                onClick={() => {
-                  if (!caseTarget && searched && !error) {
-                    setCaseTarget(contextualTarget(customerId.trim()));
-                  }
-                  setShowCreate((open) => !open);
-                  setCreateErr('');
-                  setCreateMsg('');
-                }}
-              >
-                {showCreate ? 'Close new case form' : '+ Open FRAUD case'}
-              </Button>
-            )}
-            <Button
-              variant="secondary"
-              onClick={() => void loadFraudQueue()}
-              disabled={queueLoading}
-            >
-              {queueLoading
-                ? 'Loading queue…'
-                : queueLoaded
-                  ? 'Refresh FRAUD queue'
-                  : 'Load FRAUD queue'}
-            </Button>
-          </div>
-        </div>
-
-        {createMsg && (
-          <div
-            className="compliance-workspace__state compliance-workspace__state--success"
-            role="status"
-          >
-            {createMsg}
-          </div>
-        )}
-
-        {showCreate && canMutate && (
-          <form
-            onSubmit={handleCreateFraudCase}
-            style={{ ...subPanelStyle, marginBottom: 14 }}
-            aria-label="Create FRAUD case"
-          >
-            <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>Open new FRAUD investigation case</h3>
-            {createErr && (
-              <div
-                className="compliance-workspace__state compliance-workspace__state--error"
-                role="alert"
-                style={{ marginBottom: 8 }}
-              >
-                {createErr}
-              </div>
-            )}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                gap: 10,
-              }}
-            >
-              <ServicingTargetPicker
-                workflow="fraud"
-                value={caseTarget}
-                onChange={setCaseTarget}
-                disabled={creating}
-              />
-              <label style={inlineFilterLabel}>
-                Case number (lowercase)
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <input
-                    aria-label="New FRAUD case number"
-                    value={newFraudCaseNumber}
-                    onChange={(e) => setNewFraudCaseNumber(e.target.value)}
-                    placeholder="fraud-2026-0091"
-                    style={{ flex: 1 }}
-                  />
-                  <button
-                    type="button"
-                    className="compliance-case-detail"
-                    onClick={() => setNewFraudCaseNumber(`fraud-${Date.now().toString(36)}`)}
-                  >
-                    Generate
-                  </button>
-                </div>
-              </label>
-              <label style={inlineFilterLabel}>
-                Severity
-                <select
-                  aria-label="New FRAUD case severity"
-                  value={newFraudSeverity}
-                  onChange={(e) => setNewFraudSeverity(e.target.value)}
-                >
-                  <option value="CRITICAL">CRITICAL</option>
-                  <option value="HIGH">HIGH</option>
-                  <option value="MEDIUM">MEDIUM</option>
-                  <option value="LOW">LOW</option>
-                </select>
-              </label>
-            </div>
-            <div style={{ marginTop: 10 }}>
-              <Button type="submit" variant="primary" disabled={creating || !caseTarget}>
-                {creating ? 'Opening…' : 'Create FRAUD case'}
-              </Button>
-            </div>
-          </form>
-        )}
-
-        {queueCounts && (
-          <div style={kpiGridStyle} data-testid="fraud-case-kpis">
-            <div style={kpiCardStyle}>
-              <span>Total FRAUD Cases</span>
-              <strong>{queueCounts.total}</strong>
-            </div>
-            <div style={kpiCardStyle}>
-              <span>Escalated</span>
-              <strong>{queueCounts.escalated}</strong>
-            </div>
-            <div style={kpiCardStyle}>
-              <span>Open</span>
-              <strong>{queueCounts.open}</strong>
-            </div>
-            <div style={kpiCardStyle}>
-              <span>Under Review</span>
-              <strong>{queueCounts.underReview}</strong>
-            </div>
-            <div style={kpiCardStyle}>
-              <span>Unassigned</span>
-              <strong>{queueCounts.unassigned}</strong>
-            </div>
-            <div style={kpiCardStyle}>
-              <span>Critical / High</span>
-              <strong>{queueCounts.criticalOrHigh}</strong>
-            </div>
-          </div>
-        )}
-
-        <div style={filterBarStyle}>
-          <label style={inlineFilterLabel}>
-            Queue status
-            <select
-              aria-label="FRAUD queue status"
-              value={queueStatus}
-              onChange={(e) => {
-                const next = e.target.value;
-                setQueueStatus(next);
-                setQueuePage(1);
-                void loadFraudQueue({ status: next, page: 1 });
-              }}
-            >
-              <option value="ALL">All statuses</option>
-              <option value="ACTIVE">Active (Unresolved)</option>
-              <option value="ESCALATED">ESCALATED</option>
-              <option value="OPEN">OPEN</option>
-              <option value="UNDER_REVIEW">UNDER_REVIEW</option>
-              <option value="PENDING_CUSTOMER">PENDING_CUSTOMER</option>
-              <option value="RESOLVED">RESOLVED</option>
-              <option value="CLOSED">CLOSED</option>
-            </select>
-          </label>
-          <label style={inlineFilterLabel}>
-            Queue severity
-            <select
-              aria-label="FRAUD queue severity"
-              value={queueSeverity}
-              onChange={(e) => {
-                const next = e.target.value;
-                setQueueSeverity(next);
-                setQueuePage(1);
-                void loadFraudQueue({ severity: next, page: 1 });
-              }}
-            >
-              <option value="ALL">All severities</option>
-              <option value="CRITICAL">CRITICAL</option>
-              <option value="HIGH">HIGH</option>
-              <option value="MEDIUM">MEDIUM</option>
-              <option value="LOW">LOW</option>
-            </select>
-          </label>
-          <label style={inlineFilterLabel}>
-            Assignment
-            <select
-              aria-label="FRAUD queue assignment"
-              value={queueAssigned}
-              onChange={(e) => {
-                const next = e.target.value;
-                setQueueAssigned(next);
-                setQueuePage(1);
-                void loadFraudQueue({ assignedTo: next, page: 1 });
-              }}
-            >
-              <option value="ALL">All</option>
-              <option value="UNASSIGNED">Unassigned</option>
-              <option value="ME">Assigned to me</option>
-            </select>
-          </label>
-          <label style={inlineFilterLabel}>
-            Search FRAUD queue
-            <input
-              aria-label="Search FRAUD queue"
-              value={queueSearch}
-              onChange={(e) => setQueueSearch(e.target.value)}
-              placeholder="Case #, customer ref or UUID"
-            />
-          </label>
-          <button
-            type="button"
-            className="compliance-case-detail"
-            disabled={queueLoading}
-            onClick={() => {
-              setQueuePage(1);
-              void loadFraudQueue({ page: 1 });
-            }}
-          >
-            Filter queue
-          </button>
-        </div>
-
-        {queueLoading && (
-          <LoadingState
-            label="Loading the authorized FRAUD queue…"
-            retainedContext={<span>Category scope: FRAUD. Active filters are not cleared.</span>}
-            rows={4}
-          />
-        )}
-        {!queueLoading && queueError && (
-          <ErrorState
-            title="FRAUD queue could not be loaded"
-            description={queueError}
-            onRetry={() => void loadFraudQueue({ page: 1 })}
-            retryLabel="Reload FRAUD queue"
-          />
-        )}
-        {!queueLoading && queueLoaded && !queueError && queueCases.length === 0 && (
-          <EmptyState
-            title="No FRAUD cases match"
-            description="The successful, institution-scoped FRAUD queue read returned no cases for the current filters."
-            appliedFilters={[
-              ...(queueStatus !== 'ALL' ? [`Status: ${queueStatus}`] : []),
-              ...(queueSeverity !== 'ALL' ? [`Severity: ${queueSeverity}`] : []),
-              ...(queueAssigned !== 'ALL' ? [`Assignment: ${queueAssigned}`] : []),
-              ...(queueSearch.trim() ? ['Search term applied'] : []),
-            ]}
-          />
-        )}
-        {queueCases.length > 0 && !queueError && (
-          <>
-            <ScrollRegion label="FRAUD case queue" hint="Scroll horizontally to see all columns.">
-              <table className="compliance-workspace__table">
-                <thead>
-                  <tr>
-                    <th scope="col">Case number</th>
-                    <th scope="col">Customer</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Severity</th>
-                    <th scope="col">Assigned</th>
-                    <th scope="col">Opened</th>
-                    <th scope="col">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {queueCases.map((item) => (
-                    <tr key={item.id}>
-                      <td>
-                        <code>{item.caseNumber}</code>
-                      </td>
-                      <td>
-                        <div>
-                          {item.customerDisplayName ||
-                            item.customerReference ||
-                            item.customerId.slice(0, 8)}
-                        </div>
-                        <div style={{ fontSize: 11, color: '#64748B' }}>
-                          <code>{item.customerId.slice(0, 8)}…</code>
-                        </div>
-                      </td>
-                      <td>
-                        <span className="compliance-workspace__badge">{item.status}</span>
-                      </td>
-                      <td>{item.severity}</td>
-                      <td>{item.assignedTo || 'Unassigned'}</td>
-                      <td>{fmtShortDate(item.openedAt)}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="compliance-case-detail"
-                          aria-label={`Investigate fraud case ${item.caseNumber}`}
-                          onClick={() => setSelectedCase(item)}
-                        >
-                          Investigate case
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ScrollRegion>
-            {queueTotalPages > 1 && (
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10 }}>
-                <span style={{ fontSize: 12, color: '#475569' }}>
-                  Page {queuePage} of {queueTotalPages}
-                </span>
-                <button
-                  type="button"
-                  className="compliance-case-detail"
-                  disabled={queuePage <= 1 || queueLoading}
-                  onClick={() => {
-                    const prev = Math.max(1, queuePage - 1);
-                    setQueuePage(prev);
-                    void loadFraudQueue({ page: prev });
-                  }}
-                >
-                  Prev
-                </button>
-                <button
-                  type="button"
-                  className="compliance-case-detail"
-                  disabled={queuePage >= queueTotalPages || queueLoading}
-                  onClick={() => {
-                    const next = queuePage + 1;
-                    setQueuePage(next);
-                    void loadFraudQueue({ page: next });
-                  }}
-                >
-                  Next
-                </button>
-              </div>
-            )}
-          </>
-        )}
-      </section>
-
-      <div className="compliance-workspace__boundary" role="note">
-        <strong>Authorized case categories</strong>
-        <span>
-          The server returns cases in categories authorized by your active role grants. This view
-          displays FRAUD cases from those results; the server remains authoritative.
-        </span>
-      </div>
       <section className="compliance-workspace__panel" aria-labelledby="fraud-search-heading">
         <div className="compliance-workspace__heading">
           <div>
@@ -777,6 +430,369 @@ const FraudWorkspace: React.FC<
           )
         )}
       </section>
+      <details
+        className="compliance-workspace__queue-disclosure"
+        open={initialCustomerId ? undefined : true}
+      >
+        <summary>
+          {initialCustomerId
+            ? 'Open the FRAUD investigation queue'
+            : 'FRAUD queue filters and results'}
+        </summary>
+        <section
+          className="compliance-workspace__panel"
+          aria-labelledby="fraud-queue-heading"
+          data-testid="fraud-case-queue-panel"
+        >
+          <div className="compliance-workspace__heading">
+            <div>
+              <p className="compliance-workspace__eyebrow">FRAUD INVESTIGATION QUEUE</p>
+              <h2 id="fraud-queue-heading">Active FRAUD case triage</h2>
+              <p>
+                Institution-scoped queue strictly bounded to <code>FRAUD</code>-category cases.
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {canMutate && (
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    if (!caseTarget && searched && !error) {
+                      setCaseTarget(contextualTarget(customerId.trim()));
+                    }
+                    setShowCreate((open) => !open);
+                    setCreateErr('');
+                    setCreateMsg('');
+                  }}
+                >
+                  {showCreate ? 'Close new case form' : '+ Open FRAUD case'}
+                </Button>
+              )}
+              <Button
+                variant="secondary"
+                onClick={() => void loadFraudQueue()}
+                disabled={queueLoading}
+              >
+                {queueLoading
+                  ? 'Loading queue…'
+                  : queueLoaded
+                    ? 'Refresh FRAUD queue'
+                    : 'Load FRAUD queue'}
+              </Button>
+            </div>
+          </div>
+
+          {createMsg && (
+            <div
+              className="compliance-workspace__state compliance-workspace__state--success"
+              role="status"
+            >
+              {createMsg}
+            </div>
+          )}
+
+          {showCreate && canMutate && (
+            <form
+              onSubmit={handleCreateFraudCase}
+              style={{ ...subPanelStyle, marginBottom: 14 }}
+              aria-label="Create FRAUD case"
+            >
+              <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>Open new FRAUD investigation case</h3>
+              {createErr && (
+                <div
+                  className="compliance-workspace__state compliance-workspace__state--error"
+                  role="alert"
+                  style={{ marginBottom: 8 }}
+                >
+                  {createErr}
+                </div>
+              )}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                  gap: 10,
+                }}
+              >
+                <ServicingTargetPicker
+                  workflow="fraud"
+                  value={caseTarget}
+                  onChange={setCaseTarget}
+                  disabled={creating}
+                />
+                <label style={inlineFilterLabel}>
+                  Case number (lowercase)
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <input
+                      aria-label="New FRAUD case number"
+                      value={newFraudCaseNumber}
+                      onChange={(e) => setNewFraudCaseNumber(e.target.value)}
+                      placeholder="fraud-2026-0091"
+                      style={{ flex: 1 }}
+                    />
+                    <button
+                      type="button"
+                      className="compliance-case-detail"
+                      onClick={() => setNewFraudCaseNumber(`fraud-${Date.now().toString(36)}`)}
+                    >
+                      Generate
+                    </button>
+                  </div>
+                </label>
+                <label style={inlineFilterLabel}>
+                  Severity
+                  <select
+                    aria-label="New FRAUD case severity"
+                    value={newFraudSeverity}
+                    onChange={(e) => setNewFraudSeverity(e.target.value)}
+                  >
+                    <option value="CRITICAL">CRITICAL</option>
+                    <option value="HIGH">HIGH</option>
+                    <option value="MEDIUM">MEDIUM</option>
+                    <option value="LOW">LOW</option>
+                  </select>
+                </label>
+              </div>
+              <div style={{ marginTop: 10 }}>
+                <Button type="submit" variant="primary" disabled={creating || !caseTarget}>
+                  {creating ? 'Opening…' : 'Create FRAUD case'}
+                </Button>
+              </div>
+            </form>
+          )}
+
+          {queueCounts && (
+            <div style={kpiGridStyle} data-testid="fraud-case-kpis">
+              <div style={kpiCardStyle}>
+                <span>Total FRAUD Cases</span>
+                <strong>{queueCounts.total}</strong>
+              </div>
+              <div style={kpiCardStyle}>
+                <span>Escalated</span>
+                <strong>{queueCounts.escalated}</strong>
+              </div>
+              <div style={kpiCardStyle}>
+                <span>Open</span>
+                <strong>{queueCounts.open}</strong>
+              </div>
+              <div style={kpiCardStyle}>
+                <span>Under Review</span>
+                <strong>{queueCounts.underReview}</strong>
+              </div>
+              <div style={kpiCardStyle}>
+                <span>Unassigned</span>
+                <strong>{queueCounts.unassigned}</strong>
+              </div>
+              <div style={kpiCardStyle}>
+                <span>Critical / High</span>
+                <strong>{queueCounts.criticalOrHigh}</strong>
+              </div>
+            </div>
+          )}
+
+          <div style={filterBarStyle}>
+            <label style={inlineFilterLabel}>
+              Queue status
+              <select
+                aria-label="FRAUD queue status"
+                value={queueStatus}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setQueueStatus(next);
+                  setQueuePage(1);
+                  void loadFraudQueue({ status: next, page: 1 });
+                }}
+              >
+                <option value="ALL">All statuses</option>
+                <option value="ACTIVE">Active (Unresolved)</option>
+                <option value="ESCALATED">ESCALATED</option>
+                <option value="OPEN">OPEN</option>
+                <option value="UNDER_REVIEW">UNDER_REVIEW</option>
+                <option value="PENDING_CUSTOMER">PENDING_CUSTOMER</option>
+                <option value="RESOLVED">RESOLVED</option>
+                <option value="CLOSED">CLOSED</option>
+              </select>
+            </label>
+            <label style={inlineFilterLabel}>
+              Queue severity
+              <select
+                aria-label="FRAUD queue severity"
+                value={queueSeverity}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setQueueSeverity(next);
+                  setQueuePage(1);
+                  void loadFraudQueue({ severity: next, page: 1 });
+                }}
+              >
+                <option value="ALL">All severities</option>
+                <option value="CRITICAL">CRITICAL</option>
+                <option value="HIGH">HIGH</option>
+                <option value="MEDIUM">MEDIUM</option>
+                <option value="LOW">LOW</option>
+              </select>
+            </label>
+            <label style={inlineFilterLabel}>
+              Assignment
+              <select
+                aria-label="FRAUD queue assignment"
+                value={queueAssigned}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setQueueAssigned(next);
+                  setQueuePage(1);
+                  void loadFraudQueue({ assignedTo: next, page: 1 });
+                }}
+              >
+                <option value="ALL">All</option>
+                <option value="UNASSIGNED">Unassigned</option>
+                <option value="ME">Assigned to me</option>
+              </select>
+            </label>
+            <label style={inlineFilterLabel}>
+              Search FRAUD queue
+              <input
+                aria-label="Search FRAUD queue"
+                value={queueSearch}
+                onChange={(e) => setQueueSearch(e.target.value)}
+                placeholder="Case #, customer ref or UUID"
+              />
+            </label>
+            <button
+              type="button"
+              className="compliance-case-detail"
+              disabled={queueLoading}
+              onClick={() => {
+                setQueuePage(1);
+                void loadFraudQueue({ page: 1 });
+              }}
+            >
+              Filter queue
+            </button>
+          </div>
+
+          {queueLoading && (
+            <LoadingState
+              label="Loading the authorized FRAUD queue…"
+              retainedContext={<span>Category scope: FRAUD. Active filters are not cleared.</span>}
+              rows={4}
+            />
+          )}
+          {!queueLoading && queueError && (
+            <ErrorState
+              title="FRAUD queue could not be loaded"
+              description={queueError}
+              onRetry={() => void loadFraudQueue({ page: 1 })}
+              retryLabel="Reload FRAUD queue"
+            />
+          )}
+          {!queueLoading && queueLoaded && !queueError && queueCases.length === 0 && (
+            <EmptyState
+              title="No FRAUD cases match"
+              description="The successful, institution-scoped FRAUD queue read returned no cases for the current filters."
+              appliedFilters={[
+                ...(queueStatus !== 'ALL' ? [`Status: ${queueStatus}`] : []),
+                ...(queueSeverity !== 'ALL' ? [`Severity: ${queueSeverity}`] : []),
+                ...(queueAssigned !== 'ALL' ? [`Assignment: ${queueAssigned}`] : []),
+                ...(queueSearch.trim() ? ['Search term applied'] : []),
+              ]}
+            />
+          )}
+          {queueCases.length > 0 && !queueError && (
+            <>
+              <ScrollRegion label="FRAUD case queue" hint="Scroll horizontally to see all columns.">
+                <table className="compliance-workspace__table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Case number</th>
+                      <th scope="col">Customer</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Severity</th>
+                      <th scope="col">Assigned</th>
+                      <th scope="col">Opened</th>
+                      <th scope="col">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {queueCases.map((item) => (
+                      <tr key={item.id}>
+                        <td>
+                          <code>{item.caseNumber}</code>
+                        </td>
+                        <td>
+                          <div>
+                            {item.customerDisplayName ||
+                              item.customerReference ||
+                              item.customerId.slice(0, 8)}
+                          </div>
+                          <div style={{ fontSize: 11, color: '#64748B' }}>
+                            <code>{item.customerId.slice(0, 8)}…</code>
+                          </div>
+                        </td>
+                        <td>
+                          <span className="compliance-workspace__badge">{item.status}</span>
+                        </td>
+                        <td>{item.severity}</td>
+                        <td>{item.assignedTo || 'Unassigned'}</td>
+                        <td>{fmtShortDate(item.openedAt)}</td>
+                        <td>
+                          <button
+                            type="button"
+                            className="compliance-case-detail"
+                            aria-label={`Investigate fraud case ${item.caseNumber}`}
+                            onClick={() => setSelectedCase(item)}
+                          >
+                            Investigate case
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </ScrollRegion>
+              {queueTotalPages > 1 && (
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10 }}>
+                  <span style={{ fontSize: 12, color: '#475569' }}>
+                    Page {queuePage} of {queueTotalPages}
+                  </span>
+                  <button
+                    type="button"
+                    className="compliance-case-detail"
+                    disabled={queuePage <= 1 || queueLoading}
+                    onClick={() => {
+                      const prev = Math.max(1, queuePage - 1);
+                      setQueuePage(prev);
+                      void loadFraudQueue({ page: prev });
+                    }}
+                  >
+                    Prev
+                  </button>
+                  <button
+                    type="button"
+                    className="compliance-case-detail"
+                    disabled={queuePage >= queueTotalPages || queueLoading}
+                    onClick={() => {
+                      const next = queuePage + 1;
+                      setQueuePage(next);
+                      void loadFraudQueue({ page: next });
+                    }}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      </details>
+
+      <div className="compliance-workspace__boundary" role="note">
+        <strong>Authorized case categories</strong>
+        <span>
+          The server returns cases in categories authorized by your active role grants. This view
+          displays FRAUD cases from those results; the server remains authoritative.
+        </span>
+      </div>
       {selectedCase && (
         <ComplianceCaseDrawer
           record={selectedCase}
@@ -785,7 +801,8 @@ const FraudWorkspace: React.FC<
           principalId={principalId}
           onCaseUpdated={syncUpdatedCase}
           onQueueChanged={() => {
-            if (liveWorkspace || queueLoaded) void loadFraudQueue({ search: appliedCaseSearch.current });
+            if (liveWorkspace || queueLoaded)
+              void loadFraudQueue({ search: appliedCaseSearch.current });
           }}
           onNavigateToCustomer={onNavigateToCustomer}
           onNavigateToSupport={onNavigateToSupport}

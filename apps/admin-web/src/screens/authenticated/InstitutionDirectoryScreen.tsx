@@ -306,11 +306,11 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
       <div className="mn-cfg__note" role="note">
         <strong>Directory integration</strong>
         <span>
-          Scope is decided by the server, not the browser: the list endpoint derives what you receive
-          from your own authority, so a principal without platform authority only ever loads the
-          institutions it may see, and no search can reach past that. Search and Status then narrow
-          that loaded set in this page — they are not estate-wide queries, and a match is never
-          offered on an institution outside your scope.
+          Scope is decided by the server, not the browser: the list endpoint derives what you
+          receive from your own authority, so a principal without platform authority only ever loads
+          the institutions it may see, and no search can reach past that. Search and Status then
+          narrow that loaded set in this page — they are not estate-wide queries, and a match is
+          never offered on an institution outside your scope.
         </span>
       </div>
       <Alert tone="info" title="Registration is not authorisation">
@@ -426,61 +426,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
         </section>
       ) : null}
 
-      <section className="mn-inst__panel" aria-labelledby="mn-inst-coverage-title">
-        <h2 id="mn-inst-coverage-title" className="mn-inst__panel-title">
-          Directory coverage
-        </h2>
-        <p className="mn-inst__panel-note">
-          Derived from the institution records listed below for your principal. No figure is
-          estimated or extrapolated.
-        </p>
-        <dl className="mn-inst__stats">
-          <div>
-            <dt>Institutions in scope</dt>
-            <dd>{rows ? totals.total : '—'}</dd>
-          </div>
-          <div>
-            <dt>Operationally approved</dt>
-            <dd>{rows ? totals.approved : '—'}</dd>
-          </div>
-          <div>
-            <dt>Without financial authority</dt>
-            <dd>{rows ? totals.withoutAuthority : '—'}</dd>
-          </div>
-          <div>
-            <dt>Closed</dt>
-            <dd>{rows ? totals.closed : '—'}</dd>
-          </div>
-        </dl>
 
-        {canSeeGaps ? (
-          <div className="mn-inst__gaps">
-            <h3 className="mn-inst__subtitle">Unresolved attribution gaps (platform)</h3>
-            {gapsError ? (
-              <p className="mn-inst__hint">{gapsError}</p>
-            ) : gaps === null ? (
-              <p className="mn-inst__hint">Loading gap summary…</p>
-            ) : gaps.length === 0 ? (
-              <p className="mn-inst__hint">
-                No unresolved gaps reported by the attribution resolver.
-              </p>
-            ) : (
-              <ul className="mn-inst__gap-list">
-                {gaps.map((gap) => (
-                  <li key={gap.gapReason}>
-                    <span className="mn-inst__gap-reason">{gap.gapReason.replace(/_/g, ' ')}</span>
-                    <StatusBadge tone="warning">{gap.agentCount} agent(s)</StatusBadge>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="mn-inst__hint">
-              A gap means the resolver could not attribute an agent to exactly one usable
-              institution. Gaps are reported, never filled with a default institution.
-            </p>
-          </div>
-        ) : null}
-      </section>
 
       <section className="mn-inst__panel" aria-labelledby="mn-inst-list-title">
         <div className="mn-inst__list-head">
@@ -532,9 +478,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
             {/* The server message carries no trailing period, so the two sentences are rendered
                 as separate blocks rather than concatenated into one run-on line. */}
             <span>{loadError}</span>
-            <span>
-              The institutions below are the last confirmed read and may be out of date.
-            </span>
+            <span>The institutions below are the last confirmed read and may be out of date.</span>
           </Alert>
         ) : null}
 
@@ -643,6 +587,67 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
           </p>
         ) : null}
       </section>
+      <details className="mn-inst__details">
+        <summary>Directory coverage &amp; attribution</summary>
+        <section className="mn-inst__panel" aria-labelledby="mn-inst-coverage-title">
+          <h2 id="mn-inst-coverage-title" className="mn-inst__panel-title">
+            Directory coverage
+          </h2>
+          <p className="mn-inst__panel-note">
+            Derived from the institution records listed below for your principal. No figure is
+            estimated or extrapolated.
+          </p>
+          <dl className="mn-inst__stats">
+            <div>
+              <dt>Institutions in scope</dt>
+              <dd>{rows ? totals.total : '—'}</dd>
+            </div>
+            <div>
+              <dt>Operationally approved</dt>
+              <dd>{rows ? totals.approved : '—'}</dd>
+            </div>
+            <div>
+              <dt>Without financial authority</dt>
+              <dd>{rows ? totals.withoutAuthority : '—'}</dd>
+            </div>
+            <div>
+              <dt>Closed</dt>
+              <dd>{rows ? totals.closed : '—'}</dd>
+            </div>
+          </dl>
+
+          {canSeeGaps ? (
+            <div className="mn-inst__gaps">
+              <h3 className="mn-inst__subtitle">Unresolved attribution gaps (platform)</h3>
+              {gapsError ? (
+                <p className="mn-inst__hint">{gapsError}</p>
+              ) : gaps === null ? (
+                <p className="mn-inst__hint">Loading gap summary…</p>
+              ) : gaps.length === 0 ? (
+                <p className="mn-inst__hint">
+                  No unresolved gaps reported by the attribution resolver.
+                </p>
+              ) : (
+                <ul className="mn-inst__gap-list">
+                  {gaps.map((gap) => (
+                    <li key={gap.gapReason}>
+                      <span className="mn-inst__gap-reason">
+                        {gap.gapReason.replace(/_/g, ' ')}
+                      </span>
+                      <StatusBadge tone="warning">{gap.agentCount} agent(s)</StatusBadge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mn-inst__hint">
+                A gap means the resolver could not attribute an agent to exactly one usable
+                institution. Gaps are reported, never filled with a default institution.
+              </p>
+            </div>
+          ) : null}
+        </section>
+      </details>
+
     </div>
   );
 };

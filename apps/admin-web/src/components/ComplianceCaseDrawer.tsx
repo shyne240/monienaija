@@ -309,7 +309,8 @@ export function ComplianceCaseDrawer({
       <header className="compliance-case-drawer__header">
         <div>
           <p className="compliance-workspace__eyebrow">AUTHORIZED CASE RECORD</p>
-          <h2>{activeRecord.caseNumber}</h2>
+          <h2>Case investigation</h2>
+          <p className="compliance-case-drawer__case-number">{activeRecord.caseNumber}</p>
         </div>
         <button type="button" className="compliance-case-detail" onClick={onClose}>
           Close
@@ -356,34 +357,57 @@ export function ComplianceCaseDrawer({
           </div>
         )}
 
-        <dl>
-          <dt>Case ID</dt>
-          <dd>{activeRecord.id}</dd>
-          <dt>Customer ID</dt>
-          <dd>
-            {activeRecord.customerId}
-            {activeRecord.customerDisplayName ? ` (${activeRecord.customerDisplayName})` : ''}
-            {activeRecord.customerReference ? ` · ${activeRecord.customerReference}` : ''}
-          </dd>
-          <dt>Category</dt>
-          <dd>{activeRecord.category}</dd>
-          <dt>Status</dt>
-          <dd>{activeRecord.status}</dd>
-          <dt>Severity</dt>
-          <dd>{activeRecord.severity}</dd>
-          <dt>Assigned To</dt>
-          <dd>{activeRecord.assignedTo || 'Unassigned'}</dd>
-          <dt>Resolution</dt>
-          <dd>{activeRecord.resolution || 'Not recorded'}</dd>
-          <dt>Opened</dt>
-          <dd>{opened}</dd>
-          {activeRecord.closedAt && (
-            <>
-              <dt>Closed</dt>
-              <dd>{fmtDate(activeRecord.closedAt)}</dd>
-            </>
-          )}
-        </dl>
+        <section
+          className="compliance-case-drawer__overview"
+          aria-labelledby="case-overview-heading"
+        >
+          <h3 id="case-overview-heading">Case overview</h3>
+          <dl>
+            <div>
+              <dt>Customer</dt>
+              <dd>
+                {activeRecord.customerDisplayName || activeRecord.customerReference || 'Customer'}
+                <span className="compliance-case-drawer__fact-detail">
+                  {activeRecord.customerId}
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt>Category</dt>
+              <dd>{activeRecord.category}</dd>
+            </div>
+            <div>
+              <dt>Status</dt>
+              <dd>{activeRecord.status}</dd>
+            </div>
+            <div>
+              <dt>Severity</dt>
+              <dd>{activeRecord.severity}</dd>
+            </div>
+            <div>
+              <dt>Assigned to</dt>
+              <dd>{activeRecord.assignedTo || 'Unassigned'}</dd>
+            </div>
+            <div>
+              <dt>Resolution</dt>
+              <dd>{activeRecord.resolution || 'Not recorded'}</dd>
+            </div>
+            <div>
+              <dt>Opened</dt>
+              <dd>{opened}</dd>
+            </div>
+            {activeRecord.closedAt && (
+              <div>
+                <dt>Closed</dt>
+                <dd>{fmtDate(activeRecord.closedAt)}</dd>
+              </div>
+            )}
+            <div>
+              <dt>Case ID</dt>
+              <dd className="compliance-case-drawer__identifier">{activeRecord.id}</dd>
+            </div>
+          </dl>
+        </section>
 
         {actionMsg && (
           <div
@@ -404,267 +428,279 @@ export function ComplianceCaseDrawer({
           </div>
         )}
 
-        {allowCaseEdits && (
-          <div style={{ display: 'grid', gap: 16, marginTop: 16 }}>
-            <form
-              onSubmit={handleStatusUpdate}
-              style={cardStyle}
-              aria-label="Update case status and resolution"
+        <div className="compliance-case-drawer__workspace">
+          {allowCaseEdits && (
+            <section
+              className="compliance-case-drawer__actions"
+              aria-label="Permitted case actions"
             >
-              <h3 style={subheadStyle}>Status &amp; resolution</h3>
-              <p style={mutedStyle}>
-                {transitions
-                  ? `Only transitions allowed from ${activeRecord.status} are listed.`
-                  : 'Allowed transitions have not been verified for this case.'}
-              </p>
-              <div style={{ display: 'grid', gap: 8 }}>
-                <label style={labelStyle}>
-                  Case status
-                  <select
-                    aria-label="Case status"
-                    value={nextStatus}
-                    onChange={(e) => setNextStatus(e.target.value)}
-                    disabled={Boolean(busyAction)}
-                    style={fieldStyle}
-                  >
-                    {[activeRecord.status, ...(transitions ?? [])].map((st) => (
-                      <option key={st} value={st}>
-                        {st}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label style={labelStyle}>
-                  Resolution / disposition summary
-                  <input
-                    aria-label="Case resolution"
-                    value={resolution}
-                    onChange={(e) => setResolution(e.target.value)}
-                    placeholder="Summarize disposition or escalation basis"
-                    disabled={Boolean(busyAction)}
-                    style={fieldStyle}
-                  />
-                </label>
-                <div>
-                  <button
-                    type="submit"
-                    className="compliance-case-detail"
-                    disabled={Boolean(busyAction) || !statusAllowed}
-                  >
-                    {busyAction === 'status' ? 'Updating…' : 'Save case status'}
-                  </button>
-                </div>
-              </div>
-            </form>
-
-            <form onSubmit={handleAssign} style={cardStyle} aria-label="Assign compliance case">
-              <h3 style={subheadStyle}>Investigator assignment</h3>
-              <p style={mutedStyle}>
-                Use Assign to me, or enter a known investigator principal ID. No case-scoped staff
-                picker is available.
-              </p>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-end' }}>
-                <label style={{ ...labelStyle, flex: '1 1 220px' }}>
-                  Assignee principal ID
-                  <input
-                    aria-label="Case assignee principal ID"
-                    value={assigneeInput}
-                    onChange={(e) => setAssigneeInput(e.target.value)}
-                    placeholder="Principal ID"
-                    disabled={Boolean(busyAction)}
-                    style={fieldStyle}
-                  />
-                </label>
-                {principalId && (
-                  <button
-                    type="button"
-                    className="compliance-case-detail"
-                    disabled={Boolean(busyAction)}
-                    onClick={() => setAssigneeInput(principalId)}
-                  >
-                    Assign to me
-                  </button>
-                )}
-                <button
-                  type="submit"
-                  className="compliance-case-detail"
-                  disabled={Boolean(busyAction) || !assigneeInput.trim()}
-                >
-                  {busyAction === 'assign' ? 'Assigning…' : 'Save assignment'}
-                </button>
-              </div>
-            </form>
-
-            <form onSubmit={handleAddEvidence} style={cardStyle} aria-label="Attach case evidence">
-              <h3 style={subheadStyle}>Attach structured evidence</h3>
-              <div style={{ display: 'grid', gap: 8 }}>
-                <label style={labelStyle}>
-                  Document name
-                  <input
-                    aria-label="Evidence document name"
-                    value={docName}
-                    onChange={(e) => setDocName(e.target.value)}
-                    placeholder="e.g. Sanctions screening hit packet"
-                    disabled={Boolean(busyAction)}
-                    style={fieldStyle}
-                  />
-                </label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <form
+                onSubmit={handleStatusUpdate}
+                style={cardStyle}
+                aria-label="Update case status and resolution"
+              >
+                <h3 style={subheadStyle}>Status &amp; resolution</h3>
+                <p style={mutedStyle}>
+                  {transitions
+                    ? `Only transitions allowed from ${activeRecord.status} are listed.`
+                    : 'Allowed transitions have not been verified for this case.'}
+                </p>
+                <div style={{ display: 'grid', gap: 8 }}>
                   <label style={labelStyle}>
-                    Document type
+                    Case status
                     <select
-                      aria-label="Evidence document type"
-                      value={docType}
-                      onChange={(e) => setDocType(e.target.value)}
+                      aria-label="Case status"
+                      value={nextStatus}
+                      onChange={(e) => setNextStatus(e.target.value)}
                       disabled={Boolean(busyAction)}
                       style={fieldStyle}
                     >
-                      <option value="SCREENING_REPORT">SCREENING_REPORT</option>
-                      <option value="TRANSACTION_EXTRACT">TRANSACTION_EXTRACT</option>
-                      <option value="IDENTITY_ATTESTATION">IDENTITY_ATTESTATION</option>
-                      <option value="ADDRESS_VERIFICATION">ADDRESS_VERIFICATION</option>
-                      <option value="CUSTOMER_STATEMENT">CUSTOMER_STATEMENT</option>
-                      <option value="REGULATORY_FILING">REGULATORY_FILING</option>
+                      {[activeRecord.status, ...(transitions ?? [])].map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
                     </select>
                   </label>
                   <label style={labelStyle}>
-                    Evidence reference
+                    Resolution / disposition summary
                     <input
-                      aria-label="Evidence reference"
-                      value={docRef}
-                      onChange={(e) => setDocRef(e.target.value)}
-                      placeholder="EVD-2026-001"
+                      aria-label="Case resolution"
+                      value={resolution}
+                      onChange={(e) => setResolution(e.target.value)}
+                      placeholder="Summarize disposition or escalation basis"
                       disabled={Boolean(busyAction)}
                       style={fieldStyle}
                     />
                   </label>
+                  <div>
+                    <button
+                      type="submit"
+                      className="compliance-case-detail"
+                      disabled={Boolean(busyAction) || !statusAllowed}
+                    >
+                      {busyAction === 'status' ? 'Updating…' : 'Save case status'}
+                    </button>
+                  </div>
                 </div>
-                <div>
+              </form>
+
+              <form onSubmit={handleAssign} style={cardStyle} aria-label="Assign compliance case">
+                <h3 style={subheadStyle}>Investigator assignment</h3>
+                <p style={mutedStyle}>
+                  Use Assign to me, or enter a known investigator principal ID. No case-scoped staff
+                  picker is available.
+                </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-end' }}>
+                  <label style={{ ...labelStyle, flex: '1 1 220px' }}>
+                    Assignee principal ID
+                    <input
+                      aria-label="Case assignee principal ID"
+                      value={assigneeInput}
+                      onChange={(e) => setAssigneeInput(e.target.value)}
+                      placeholder="Principal ID"
+                      disabled={Boolean(busyAction)}
+                      style={fieldStyle}
+                    />
+                  </label>
+                  {principalId && (
+                    <button
+                      type="button"
+                      className="compliance-case-detail"
+                      disabled={Boolean(busyAction)}
+                      onClick={() => setAssigneeInput(principalId)}
+                    >
+                      Assign to me
+                    </button>
+                  )}
                   <button
                     type="submit"
                     className="compliance-case-detail"
-                    disabled={Boolean(busyAction) || !docName.trim() || !docRef.trim()}
+                    disabled={Boolean(busyAction) || !assigneeInput.trim()}
                   >
-                    {busyAction === 'evidence' ? 'Attaching…' : 'Attach evidence'}
+                    {busyAction === 'assign' ? 'Assigning…' : 'Save assignment'}
                   </button>
                 </div>
-              </div>
-            </form>
+              </form>
 
-            <form
-              onSubmit={handleAddComment}
-              style={cardStyle}
-              aria-label="Add investigation comment"
+              <form
+                onSubmit={handleAddEvidence}
+                style={cardStyle}
+                aria-label="Attach case evidence"
+              >
+                <h3 style={subheadStyle}>Attach structured evidence</h3>
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <label style={labelStyle}>
+                    Document name
+                    <input
+                      aria-label="Evidence document name"
+                      value={docName}
+                      onChange={(e) => setDocName(e.target.value)}
+                      placeholder="e.g. Sanctions screening hit packet"
+                      disabled={Boolean(busyAction)}
+                      style={fieldStyle}
+                    />
+                  </label>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                    <label style={labelStyle}>
+                      Document type
+                      <select
+                        aria-label="Evidence document type"
+                        value={docType}
+                        onChange={(e) => setDocType(e.target.value)}
+                        disabled={Boolean(busyAction)}
+                        style={fieldStyle}
+                      >
+                        <option value="SCREENING_REPORT">SCREENING_REPORT</option>
+                        <option value="TRANSACTION_EXTRACT">TRANSACTION_EXTRACT</option>
+                        <option value="IDENTITY_ATTESTATION">IDENTITY_ATTESTATION</option>
+                        <option value="ADDRESS_VERIFICATION">ADDRESS_VERIFICATION</option>
+                        <option value="CUSTOMER_STATEMENT">CUSTOMER_STATEMENT</option>
+                        <option value="REGULATORY_FILING">REGULATORY_FILING</option>
+                      </select>
+                    </label>
+                    <label style={labelStyle}>
+                      Evidence reference
+                      <input
+                        aria-label="Evidence reference"
+                        value={docRef}
+                        onChange={(e) => setDocRef(e.target.value)}
+                        placeholder="EVD-2026-001"
+                        disabled={Boolean(busyAction)}
+                        style={fieldStyle}
+                      />
+                    </label>
+                  </div>
+                  <div>
+                    <button
+                      type="submit"
+                      className="compliance-case-detail"
+                      disabled={Boolean(busyAction) || !docName.trim() || !docRef.trim()}
+                    >
+                      {busyAction === 'evidence' ? 'Attaching…' : 'Attach evidence'}
+                    </button>
+                  </div>
+                </div>
+              </form>
+
+              <form
+                onSubmit={handleAddComment}
+                style={cardStyle}
+                aria-label="Add investigation comment"
+              >
+                <h3 style={subheadStyle}>Add investigation comment</h3>
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <label style={labelStyle}>
+                    Investigation comment
+                    <textarea
+                      aria-label="Investigation comment"
+                      rows={3}
+                      value={commentText}
+                      onChange={(e) => setCommentText(e.target.value)}
+                      placeholder="Record factual review findings, screening analysis, or escalation context…"
+                      disabled={Boolean(busyAction)}
+                      style={fieldStyle}
+                    />
+                  </label>
+                  <div>
+                    <button
+                      type="submit"
+                      className="compliance-case-detail"
+                      disabled={Boolean(busyAction) || !commentText.trim()}
+                    >
+                      {busyAction === 'comment' ? 'Posting…' : 'Post comment'}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </section>
+          )}
+
+          {isPersistedUuidCase && (
+            <aside
+              className="compliance-case-drawer__activity"
+              aria-label="Case evidence and activity"
             >
-              <h3 style={subheadStyle}>Add investigation comment</h3>
-              <div style={{ display: 'grid', gap: 8 }}>
-                <label style={labelStyle}>
-                  Investigation comment
-                  <textarea
-                    aria-label="Investigation comment"
-                    rows={3}
-                    value={commentText}
-                    onChange={(e) => setCommentText(e.target.value)}
-                    placeholder="Record factual review findings, screening analysis, or escalation context…"
-                    disabled={Boolean(busyAction)}
-                    style={fieldStyle}
-                  />
-                </label>
-                <div>
-                  <button
-                    type="submit"
-                    className="compliance-case-detail"
-                    disabled={Boolean(busyAction) || !commentText.trim()}
-                  >
-                    {busyAction === 'comment' ? 'Posting…' : 'Post comment'}
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {isPersistedUuidCase && (
-          <div style={{ display: 'grid', gap: 14, marginTop: 18 }}>
-            {subresourceLoading && (
-              <p style={{ fontSize: 12, color: '#64748B' }}>Loading case activity &amp; trail…</p>
-            )}
-
-            <section style={cardStyle} aria-label="Case evidence records">
-              <h3 style={subheadStyle}>Attached evidence ({evidence.length})</h3>
-              {evidence.length === 0 ? (
-                <p style={mutedStyle}>No evidence references attached yet.</p>
-              ) : (
-                <ul style={listStyle}>
-                  {evidence.map((ev) => (
-                    <li key={ev.id} style={itemStyle}>
-                      <strong>{ev.documentName}</strong> · <code>{ev.documentType}</code> · Ref:{' '}
-                      <code>{ev.reference}</code>
-                      <div style={metaStyle}>
-                        Uploaded by {ev.uploadedBy} · {fmtDate(ev.createdAt)}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+              {subresourceLoading && (
+                <p style={{ fontSize: 12, color: '#64748B' }}>Loading case activity &amp; trail…</p>
               )}
-            </section>
 
-            <section style={cardStyle} aria-label="Case investigation comments">
-              <h3 style={subheadStyle}>Investigation comments ({comments.length})</h3>
-              {comments.length === 0 ? (
-                <p style={mutedStyle}>No investigation comments recorded yet.</p>
-              ) : (
-                <ul style={listStyle}>
-                  {comments.map((cm) => (
-                    <li key={cm.id} style={itemStyle}>
-                      <div>{cm.comment}</div>
-                      <div style={metaStyle}>
-                        {cm.actor} · {fmtDate(cm.createdAt)}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+              <section style={cardStyle} aria-label="Case evidence records">
+                <h3 style={subheadStyle}>Attached evidence ({evidence.length})</h3>
+                {evidence.length === 0 ? (
+                  <p style={mutedStyle}>No evidence references attached yet.</p>
+                ) : (
+                  <ul style={listStyle}>
+                    {evidence.map((ev) => (
+                      <li key={ev.id} style={itemStyle}>
+                        <strong>{ev.documentName}</strong> · <code>{ev.documentType}</code> · Ref:{' '}
+                        <code>{ev.reference}</code>
+                        <div style={metaStyle}>
+                          Uploaded by {ev.uploadedBy} · {fmtDate(ev.createdAt)}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
 
-            <section style={cardStyle} aria-label="Case assignment log">
-              <h3 style={subheadStyle}>Assignment history ({assignments.length})</h3>
-              {assignments.length === 0 ? (
-                <p style={mutedStyle}>No investigator assignments recorded yet.</p>
-              ) : (
-                <ul style={listStyle}>
-                  {assignments.map((asgn) => (
-                    <li key={asgn.id} style={itemStyle}>
-                      Assigned to <code>{asgn.assignedTo}</code> by <code>{asgn.assignedBy}</code>
-                      <div style={metaStyle}>{fmtDate(asgn.createdAt)}</div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+              <section style={cardStyle} aria-label="Case investigation comments">
+                <h3 style={subheadStyle}>Investigation comments ({comments.length})</h3>
+                {comments.length === 0 ? (
+                  <p style={mutedStyle}>No investigation comments recorded yet.</p>
+                ) : (
+                  <ul style={listStyle}>
+                    {comments.map((cm) => (
+                      <li key={cm.id} style={itemStyle}>
+                        <div>{cm.comment}</div>
+                        <div style={metaStyle}>
+                          {cm.actor} · {fmtDate(cm.createdAt)}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
 
-            <section style={cardStyle} aria-label="Case audit timeline">
-              <h3 style={subheadStyle}>Immutable case history ({history.length})</h3>
-              {history.length === 0 ? (
-                <p style={mutedStyle}>No history events returned.</p>
-              ) : (
-                <ul style={listStyle}>
-                  {history.map((h) => (
-                    <li key={h.id} style={itemStyle}>
-                      <strong>{h.action}</strong>
-                      {h.fromStatus || h.toStatus
-                        ? ` (${h.fromStatus ?? '—'} → ${h.toStatus ?? '—'})`
-                        : ''}
-                      <div style={metaStyle}>
-                        Actor: <code>{h.actor}</code> · {fmtDate(h.createdAt)}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
-        )}
+              <section style={cardStyle} aria-label="Case assignment log">
+                <h3 style={subheadStyle}>Assignment history ({assignments.length})</h3>
+                {assignments.length === 0 ? (
+                  <p style={mutedStyle}>No investigator assignments recorded yet.</p>
+                ) : (
+                  <ul style={listStyle}>
+                    {assignments.map((asgn) => (
+                      <li key={asgn.id} style={itemStyle}>
+                        Assigned to <code>{asgn.assignedTo}</code> by <code>{asgn.assignedBy}</code>
+                        <div style={metaStyle}>{fmtDate(asgn.createdAt)}</div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section style={cardStyle} aria-label="Case audit timeline">
+                <h3 style={subheadStyle}>Immutable case history ({history.length})</h3>
+                {history.length === 0 ? (
+                  <p style={mutedStyle}>No history events returned.</p>
+                ) : (
+                  <ul style={listStyle}>
+                    {history.map((h) => (
+                      <li key={h.id} style={itemStyle}>
+                        <strong>{h.action}</strong>
+                        {h.fromStatus || h.toStatus
+                          ? ` (${h.fromStatus ?? '—'} → ${h.toStatus ?? '—'})`
+                          : ''}
+                        <div style={metaStyle}>
+                          Actor: <code>{h.actor}</code> · {fmtDate(h.createdAt)}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </aside>
+          )}
+        </div>
       </div>
     </WorkspaceDrawer>
   );

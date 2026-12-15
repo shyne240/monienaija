@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { PageHeader, ScrollRegion } from '../../design-system/primitives';
 import { EmptyState, ErrorState, LoadingState } from '../../design-system/workflow-states';
 import './commercial-config.css';
-import { WorkspaceDrawer, WorkspaceFilterTabs } from '../../design-system/WorkspaceDrawer';
+import { WorkspaceDrawer } from '../../design-system/WorkspaceDrawer';
 import './operational-surfaces.css';
 import './support-redesign.css';
 import { ApiClient } from '../../services/api-client';
@@ -727,7 +727,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
 
   return (
     <div className="mn-operational mn-support-redesign" style={wrap}>
-      {/* Approved frame S01 — crumb, title, and the frame's framing sentence. */}
+      {/* S01 framing sentence: lead with the complaint and its customer context. */}
       <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
         <span>Support</span>
         <span className="mn-cfg__crumb-sep" aria-hidden="true">
@@ -737,25 +737,9 @@ const SupportWorkspace: React.FC<SupportProps> = ({
       </nav>
       <h1 className="mn-cfg__title">Support inbox</h1>
       <p className="mn-cfg__lede">
-        Resolve a complaint from its subject and customer context — not from a raw ticket identifier.
+        Resolve a complaint from its subject and customer context — not from a raw ticket
+        identifier.
       </p>
-      {/*
-        Frame S01's rule: "Queue controls follow the API. Where subject filtering is local to a loaded
-        page, label it as such. Do not claim unimplemented server-wide search."
-
-        This queue's `search` parameter is genuinely sent to the server (it is added to the request
-        query string alongside page and limit), so a server-wide claim would be accurate here. What is
-        NOT server-wide is the customer/agent context filter applied when arriving from a record, so
-        the note says exactly which control does what instead of leaving both unlabelled.
-      */}
-      <div className="mn-cfg__note" role="note">
-        <strong>Queue controls follow the API</strong>
-        <span>
-          Search is applied by the server across the queue, alongside the status filter. The
-          customer or Agent context below is not: it narrows the records you arrived with, so clear it
-          to search the whole permitted scope.
-        </span>
-      </div>
       {initialCustomerId && (
         <div style={contextNote}>
           <span>
@@ -802,8 +786,10 @@ const SupportWorkspace: React.FC<SupportProps> = ({
         >
           <div>
             <p>SUPPORT OPERATIONS</p>
-            <h2>Ticket queue</h2>
-            <span>Find a ticket, review its history and act within your permissions.</span>
+            <h2>Customer &amp; Agent requests</h2>
+            <span>
+              Review the complaint, permitted owner and status before opening its history.
+            </span>
           </div>
           {canChange && (
             <button
@@ -968,55 +954,55 @@ const SupportWorkspace: React.FC<SupportProps> = ({
         )}
 
         {summaryCounts && (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
-              gap: 8,
-              marginBottom: 12,
-            }}
-            data-testid="support-ticket-kpis"
-          >
-            <div style={contextNote}>
-              <span>Total:</span> <strong>{summaryCounts.total}</strong>
+          <details className="mn-support-redesign__counts">
+            <summary>Queue counts</summary>
+            <div data-testid="support-ticket-kpis">
+              <span>
+                Total <strong>{summaryCounts.total}</strong>
+              </span>
+              <span>
+                Open <strong>{summaryCounts.open}</strong>
+              </span>
+              <span>
+                In progress <strong>{summaryCounts.inProgress}</strong>
+              </span>
+              <span>
+                Unassigned <strong>{summaryCounts.unassigned}</strong>
+              </span>
+              <span>
+                Critical / high <strong>{summaryCounts.criticalOrHigh}</strong>
+              </span>
+              <span>
+                Resolved <strong>{summaryCounts.resolved}</strong>
+              </span>
             </div>
-            <div style={contextNote}>
-              <span>Open:</span> <strong>{summaryCounts.open}</strong>
-            </div>
-            <div style={contextNote}>
-              <span>In Progress:</span> <strong>{summaryCounts.inProgress}</strong>
-            </div>
-            <div style={contextNote}>
-              <span>Unassigned:</span> <strong>{summaryCounts.unassigned}</strong>
-            </div>
-            <div style={contextNote}>
-              <span>Critical/High:</span> <strong>{summaryCounts.criticalOrHigh}</strong>
-            </div>
-            <div style={contextNote}>
-              <span>Resolved:</span> <strong>{summaryCounts.resolved}</strong>
-            </div>
-          </div>
+          </details>
         )}
 
-        <WorkspaceFilterTabs
-          label="Ticket status filters"
-          value={status}
-          options={[
-            { value: '', label: 'All Tickets' },
-            { value: 'OPEN', label: 'Open' },
-            { value: 'IN_PROGRESS', label: 'In Progress' },
-            { value: 'RESOLVED', label: 'Resolved' },
-            { value: 'CLOSED', label: 'Closed' },
-          ]}
-          onChange={(value) => {
-            setStatus(value);
+        <form
+          className="mn-support-redesign__toolbar"
+          role="search"
+          aria-label="Support ticket queue"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setAppliedSearch(searchDraft.trim());
             setPage(1);
           }}
-        />
-        <div className="mn-support-redesign__filters" style={filters}>
+        >
           <label>
-            Status{' '}
+            Search tickets
+            <input
+              aria-label="Search tickets"
+              placeholder="Subject, reference, or customer / Agent ID"
+              value={searchDraft}
+              onChange={(event) => setSearchDraft(event.target.value)}
+              style={input}
+            />
+          </label>
+          <label>
+            Status
             <select
+              aria-label="Filter support queue by status"
               style={statusSelect}
               value={status}
               onChange={(event) => {
@@ -1024,158 +1010,152 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                 setPage(1);
               }}
             >
-              <option value="">All</option>
-              <option value="OPEN">OPEN</option>
-              <option value="IN_PROGRESS">IN_PROGRESS</option>
-              <option value="RESOLVED">RESOLVED</option>
-              <option value="CLOSED">CLOSED</option>
+              <option value="">All statuses</option>
+              <option value="OPEN">Open</option>
+              <option value="IN_PROGRESS">In progress</option>
+              <option value="RESOLVED">Resolved</option>
+              <option value="CLOSED">Closed</option>
             </select>
           </label>
-          <label>
-            Priority{' '}
-            <select
-              aria-label="Filter by priority"
-              style={statusSelect}
-              value={priorityFilter}
-              onChange={(event) => {
-                setPriorityFilter(event.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All</option>
-              <option value="CRITICAL">CRITICAL</option>
-              <option value="HIGH">HIGH</option>
-              <option value="MEDIUM">MEDIUM</option>
-              <option value="LOW">LOW</option>
-            </select>
-          </label>
-          <label>
-            Category{' '}
-            <select
-              aria-label="Filter by category"
-              style={statusSelect}
-              value={categoryFilter}
-              onChange={(event) => {
-                setCategoryFilter(event.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All</option>
-              <option value="FUNDING">FUNDING</option>
-              <option value="TRANSFER">TRANSFER</option>
-              <option value="WALLET">WALLET</option>
-              <option value="CASH_IN">CASH_IN</option>
-              <option value="CASH_OUT">CASH_OUT</option>
-              <option value="CASH_TO_CASH">CASH_TO_CASH</option>
-              <option value="PROFILE">PROFILE</option>
-              <option value="PIN">PIN</option>
-              <option value="AUTHENTICATION">AUTHENTICATION</option>
-              <option value="AGENT_FUNDING">AGENT_FUNDING</option>
-              <option value="OUTLET">OUTLET</option>
-              <option value="TERMINAL">TERMINAL</option>
-              <option value="OTHER">OTHER</option>
-            </select>
-          </label>
-          <label>
-            Queue{' '}
-            <select
-              aria-label="Filter by assignment"
-              style={statusSelect}
-              value={assignedFilter}
-              onChange={(event) => {
-                setAssignedFilter(event.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All</option>
-              <option value="__UNASSIGNED__">Unassigned</option>
-              <option value="__ME__">Assigned to me</option>
-              <option value="__UNRESOLVED__">Unknown assignee</option>
-            </select>
-          </label>
-          <label>
-            Sort{' '}
-            <select
-              aria-label="Sort tickets"
-              style={statusSelect}
-              value={sortBy}
-              onChange={(event) => {
-                setSortBy(event.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">Newest first</option>
-              <option value="priority">Priority &amp; urgency</option>
-              <option value="updated_at">Recently updated</option>
-            </select>
-          </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
-            Search
-            <input
-              aria-label="Search tickets"
-              placeholder="Reference, subject, or UUID"
-              value={searchDraft}
-              onChange={(event) => setSearchDraft(event.target.value)}
-              style={{ ...input, minWidth: 160, padding: '6px 8px' }}
-            />
-          </label>
-          <button
-            type="button"
-            style={smallBtn}
-            disabled={loading}
-            onClick={() => {
-              setAppliedSearch(searchDraft.trim());
-              setPage(1);
-            }}
-          >
+          <button type="submit" style={btn} disabled={loading}>
             Search
           </button>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
-            Agent ID
-            <input
-              aria-label="Filter by Agent ID"
-              placeholder="Agent UUID"
-              value={agentIdDraft}
-              onChange={(event) => setAgentIdDraft(event.target.value)}
-              style={{ ...input, minWidth: 160, padding: '6px 8px' }}
-            />
-          </label>
           <button
             type="button"
+            onClick={() => void fetchList()}
             style={smallBtn}
             disabled={loading}
-            onClick={() => {
-              setAppliedAgentFilter(agentIdDraft.trim());
-              setPage(1);
-            }}
           >
-            Filter Agent
+            Refresh
           </button>
-          {appliedAgentFilter && (
+          <span className="mn-support-redesign__scope" role="note">
+            My permitted scope · enforced by the server
+          </span>
+        </form>
+
+        <details className="mn-support-redesign__advanced">
+          <summary>More queue filters</summary>
+          <div className="mn-support-redesign__advanced-fields" style={filters}>
+            <label>
+              Priority
+              <select
+                aria-label="Filter by priority"
+                style={statusSelect}
+                value={priorityFilter}
+                onChange={(event) => {
+                  setPriorityFilter(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">All priorities</option>
+                <option value="CRITICAL">CRITICAL</option>
+                <option value="HIGH">HIGH</option>
+                <option value="MEDIUM">MEDIUM</option>
+                <option value="LOW">LOW</option>
+              </select>
+            </label>
+            <label>
+              Category
+              <select
+                aria-label="Filter by category"
+                style={statusSelect}
+                value={categoryFilter}
+                onChange={(event) => {
+                  setCategoryFilter(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">All categories</option>
+                <option value="FUNDING">FUNDING</option>
+                <option value="TRANSFER">TRANSFER</option>
+                <option value="WALLET">WALLET</option>
+                <option value="CASH_IN">CASH_IN</option>
+                <option value="CASH_OUT">CASH_OUT</option>
+                <option value="CASH_TO_CASH">CASH_TO_CASH</option>
+                <option value="PROFILE">PROFILE</option>
+                <option value="PIN">PIN</option>
+                <option value="AUTHENTICATION">AUTHENTICATION</option>
+                <option value="AGENT_FUNDING">AGENT_FUNDING</option>
+                <option value="OUTLET">OUTLET</option>
+                <option value="TERMINAL">TERMINAL</option>
+                <option value="OTHER">OTHER</option>
+              </select>
+            </label>
+            <label>
+              Assignment
+              <select
+                aria-label="Filter by assignment"
+                style={statusSelect}
+                value={assignedFilter}
+                onChange={(event) => {
+                  setAssignedFilter(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">All assignments</option>
+                <option value="__UNASSIGNED__">Unassigned</option>
+                <option value="__ME__">Assigned to me</option>
+                <option value="__UNRESOLVED__">Unknown assignee</option>
+              </select>
+            </label>
+            <label>
+              Sort
+              <select
+                aria-label="Sort tickets"
+                style={statusSelect}
+                value={sortBy}
+                onChange={(event) => {
+                  setSortBy(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">Newest first</option>
+                <option value="priority">Priority &amp; urgency</option>
+                <option value="updated_at">Recently updated</option>
+              </select>
+            </label>
+            <label>
+              Agent ID
+              <input
+                aria-label="Filter by Agent ID"
+                placeholder="Agent UUID"
+                value={agentIdDraft}
+                onChange={(event) => setAgentIdDraft(event.target.value)}
+                style={input}
+              />
+            </label>
             <button
               type="button"
               style={smallBtn}
               disabled={loading}
               onClick={() => {
-                setAgentIdDraft('');
-                setAppliedAgentFilter('');
+                setAppliedAgentFilter(agentIdDraft.trim());
                 setPage(1);
               }}
             >
-              Clear Agent
+              Filter Agent
             </button>
-          )}
-          <button type="button" onClick={() => void fetchList()} style={btn} disabled={loading}>
-            Refresh
-          </button>
-        </div>
+            {appliedAgentFilter && (
+              <button
+                type="button"
+                style={smallBtn}
+                disabled={loading}
+                onClick={() => {
+                  setAgentIdDraft('');
+                  setAppliedAgentFilter('');
+                  setPage(1);
+                }}
+              >
+                Clear Agent
+              </button>
+            )}
+          </div>
+        </details>
         {loading ? (
           <LoadingState
             label="Loading the authorized support queue…"
             retainedContext={
-              <span>
-                Current filters are retained while this scoped queue refreshes.
-              </span>
+              <span>Current filters are retained while this scoped queue refreshes.</span>
             }
             rows={4}
           />
@@ -1206,35 +1186,53 @@ const SupportWorkspace: React.FC<SupportProps> = ({
             <table className="mn-data-table" style={table}>
               <thead>
                 <tr>
-                  <th>ID</th>
-                  <th>Status</th>
-                  <th>Category</th>
-                  <th>Customer/Agent</th>
-                  <th>Owner</th>
-                  <th>Created</th>
-                  <th></th>
+                  <th scope="col">Subject / reference</th>
+                  <th scope="col">Customer / Agent</th>
+                  <th scope="col">Priority</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Assigned</th>
+                  <th scope="col">
+                    <span className="mn-support-redesign__sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {tickets.map((ticket) => (
                   <tr key={ticket.id}>
-                    <td style={mono}>{ticket.reference || `${ticket.id.slice(0, 8)}…`}</td>
                     <td>
-                      <span style={badge(ticket.status)}>{ticket.status}</span>
+                      <strong className="mn-support-redesign__subject">
+                        {ticket.subject?.trim() || 'Subject not recorded'}
+                      </strong>
+                      <span className="mn-support-redesign__reference">
+                        {ticket.reference || `Ticket ${ticket.id.slice(0, 8)}…`}
+                      </span>
                     </td>
-                    <td>{ticket.category ? <code>{ticket.category}</code> : '—'}</td>
                     <td>
                       {ticket.agentId ? (
-                        <span>
-                          <strong>AGENT</strong> · <code>{ticket.agentId.slice(0, 8)}</code>
+                        <span className="mn-support-redesign__principal">
+                          Agent <code title={ticket.agentId}>{ticket.agentId.slice(0, 8)}…</code>
                         </span>
                       ) : ticket.customerId ? (
-                        <span>
-                          CUSTOMER · <code>{ticket.customerId.slice(0, 8)}</code>
+                        <span className="mn-support-redesign__principal">
+                          Customer{' '}
+                          <code title={ticket.customerId}>{ticket.customerId.slice(0, 8)}…</code>
                         </span>
                       ) : (
-                        '—'
+                        <span className="mn-support-redesign__muted">
+                          No linked customer or Agent
+                        </span>
                       )}
+                    </td>
+                    <td>
+                      <span
+                        className="mn-support-redesign__priority"
+                        style={priorityBadge(ticket.priority)}
+                      >
+                        {ticket.priority || 'Not recorded'}
+                      </span>
+                    </td>
+                    <td>
+                      <span style={badge(ticket.status)}>{formatTicketStatus(ticket.status)}</span>
                     </td>
                     <td data-testid="ticket-owner">
                       {ticket.assigneeState === 'UNRESOLVED' ? (
@@ -1247,7 +1245,6 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                         'Unassigned'
                       )}
                     </td>
-                    <td>{ticket.createdAt ? new Date(ticket.createdAt).toLocaleString() : '—'}</td>
                     <td>
                       <button
                         type="button"
@@ -1287,6 +1284,14 @@ const SupportWorkspace: React.FC<SupportProps> = ({
             </button>
           </div>
         )}
+        <div className="mn-support-redesign__queue-note" role="note">
+          <strong>Queue controls follow the API</strong>
+          <span>
+            Search and status are applied by the server across your permitted queue. Customer or
+            Agent context filters narrow that scope; clear an active context filter to search the
+            rest of the records you are allowed to see.
+          </span>
+        </div>
       </section>
       {detailLoading && (
         <div role="status" style={loadingBox}>
@@ -1878,6 +1883,25 @@ const badge = (value: string): React.CSSProperties => ({
           : 'var(--mn-surface-sunken, #eef3f0)',
   color: 'var(--mn-text-primary, #132b25)',
 });
+const formatTicketStatus = (status: string) =>
+  status
+    .toLowerCase()
+    .replace(/_/g, ' ')
+    .replace(/^\w/u, (letter) => letter.toUpperCase());
+const priorityBadge = (priority?: string): React.CSSProperties => {
+  const tones: Record<string, { background: string; color: string }> = {
+    CRITICAL: { background: '#fef2f2', color: '#991b1b' },
+    HIGH: { background: '#fff7ed', color: '#92400e' },
+    MEDIUM: { background: '#f1f5f9', color: '#475569' },
+    LOW: { background: '#ecfdf5', color: '#166534' },
+  };
+  return (
+    tones[priority?.toUpperCase() ?? ''] ?? {
+      background: '#f1f5f9',
+      color: '#475569',
+    }
+  );
+};
 const errBox: React.CSSProperties = {
   background: '#FEF2F2',
   border: '1px solid #FCA5A5',

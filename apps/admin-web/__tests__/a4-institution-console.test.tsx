@@ -124,11 +124,18 @@ describe('ARENA 4 institutional console — navigation guard', () => {
 });
 
 describe('ARENA 4 institutional console — directory', () => {
-  test('lists institutions and states that evidence is not authorisation', async () => {
+  test('lists institutions and keeps secondary coverage available without crowding the directory', async () => {
     render(<InstitutionDirectoryScreen onOpenInstitution={jest.fn()} />);
     expect(await screen.findByText('Example MMO')).toBeTruthy();
     expect(screen.getByText('No financial authority')).toBeTruthy();
     expect(screen.getByText(/never proof of a valid licence/i)).toBeTruthy();
+    const directoryHeading = screen.getByRole('heading', { name: 'Institutions' });
+    const coverageHeading = screen.getByRole('heading', { name: 'Directory coverage' });
+    const headings = screen.getAllByRole('heading');
+    expect(headings.indexOf(directoryHeading)).toBeLessThan(headings.indexOf(coverageHeading));
+    expect(coverageHeading.closest('details')?.open).toBe(false);
+    fireEvent.click(screen.getByText('Directory coverage & attribution'));
+    expect(screen.getByRole('heading', { name: 'Directory coverage' })).toBeTruthy();
     expect(ApiClient.get).toHaveBeenCalledWith('/internal/institutions');
   });
 
@@ -699,14 +706,15 @@ describe('ARENA 4 institutional console — workspace', () => {
           totalPages: 1,
           hasNextPage: false,
         },
-      '/internal/limit-profiles?page=1&limit=100&kind=UNIVERSAL&status=ACTIVE&enabled=true&configurationStatus=CONFIGURED': {
-        data: [],
-        page: 1,
-        limit: 100,
-        total: 0,
-        totalPages: 0,
-        hasNextPage: false,
-      },
+      '/internal/limit-profiles?page=1&limit=100&kind=UNIVERSAL&status=ACTIVE&enabled=true&configurationStatus=CONFIGURED':
+        {
+          data: [],
+          page: 1,
+          limit: 100,
+          total: 0,
+          totalPages: 0,
+          hasNextPage: false,
+        },
       '/internal/limit-rules?page=1&limit=100&product=WALLET_TRANSFER&currency=NGN&isActive=true': {
         data: matchingRules,
         page: 1,
@@ -960,7 +968,8 @@ describe('ARENA 4 institutional console — workspace', () => {
       ),
     );
     const proposalPost = (ApiClient.post as jest.Mock).mock.calls.find(
-      ([path]) => path === `/internal/institutions/${INSTITUTION_ID}/kyc-tier-limit-policy/proposals`,
+      ([path]) =>
+        path === `/internal/institutions/${INSTITUTION_ID}/kyc-tier-limit-policy/proposals`,
     );
     const submittedDefinition = proposalPost?.[1] as
       | { definition?: { mappings?: Array<Record<string, unknown>> } }

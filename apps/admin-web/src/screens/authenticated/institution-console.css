@@ -34,6 +34,30 @@
   box-shadow: 0 1px 2px rgba(19, 43, 37, 0.04);
 }
 
+.mn-inst__details {
+  display: grid;
+  gap: 10px;
+}
+
+.mn-inst__details > summary {
+  width: fit-content;
+  color: var(--mn-action-primary);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  text-underline-offset: 3px;
+}
+
+.mn-inst__details > summary:focus-visible {
+  outline: 3px solid var(--mn-focus-ring);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+.mn-inst__details[open] > summary {
+  margin-bottom: 2px;
+}
+
 .mn-inst__panel-title {
   margin: 0 0 4px;
   font-size: 15px;

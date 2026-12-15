@@ -477,20 +477,56 @@ test('ticket drawer traps focus and Escape respects unsaved-message protection',
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 
-test('status tabs use the existing support API status filter', async () => {
+test('the primary queue status control uses the existing server-side filter', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValue({
     items: [ticket('A')],
     pagination: { total: 1 },
   });
   render(<SupportTicketsScreen />);
   await screen.findByText('T-A');
-  fireEvent.click(screen.getByRole('button', { name: 'Open', pressed: false }));
+  fireEvent.change(screen.getByLabelText('Filter support queue by status'), {
+    target: { value: 'OPEN' },
+  });
   await waitFor(() =>
     expect(
       (ApiClient.get as jest.Mock).mock.calls.some(([url]) => url.includes('status=OPEN')),
     ).toBe(true),
   );
-  expect(screen.getByRole('button', { name: 'Open', pressed: true })).toBeTruthy();
+  expect(screen.getByLabelText('Filter support queue by status')).toHaveProperty('value', 'OPEN');
+});
+
+test('S01: the queue leads with subject, customer context, priority, and assignment', async () => {
+  const complaint = {
+    ...ticket('A'),
+    subject: 'Transfer marked complete, recipient not credited',
+    customerId: 'customer-12345678',
+    priority: 'HIGH',
+    assignedTo: 'operator-1',
+    assignedToName: 'Ada Support',
+  };
+  (ApiClient.get as jest.Mock).mockResolvedValue({
+    items: [complaint],
+    pagination: { total: 1 },
+  });
+  render(<SupportTicketsScreen />);
+
+  const row = await screen.findByText(complaint.subject).then((node) => node.closest('tr'));
+  expect(row).toBeTruthy();
+  expect(screen.getByRole('columnheader', { name: 'Subject / reference' })).toBeTruthy();
+  expect(screen.getByRole('columnheader', { name: 'Customer / Agent' })).toBeTruthy();
+  expect(screen.getByRole('columnheader', { name: 'Priority' })).toBeTruthy();
+  expect(screen.getByRole('columnheader', { name: 'Status' })).toBeTruthy();
+  expect(screen.getByRole('columnheader', { name: 'Assigned' })).toBeTruthy();
+  expect(row?.textContent).toContain('T-A');
+  expect(row?.textContent).toContain('Customer customer');
+  expect(row?.textContent).toContain('HIGH');
+  expect(row?.textContent).toContain('Ada Support');
+  expect(screen.getByText('My permitted scope · enforced by the server')).toBeTruthy();
+
+  const advancedFilters = screen.getByText('More queue filters').closest('details');
+  expect(advancedFilters?.open).toBe(false);
+  fireEvent.click(screen.getByText('More queue filters'));
+  expect(screen.getByLabelText('Filter by priority')).toBeTruthy();
 });
 
 /*
@@ -525,7 +561,9 @@ test('S02: the composer states which mode it is in, and the request carries isIn
   expect(screen.getByText(/never sent to the customer, and not a reply/)).toBeTruthy();
   expect(screen.queryByText(/The customer will be able to read this/)).toBeNull();
 
-  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Investigating outcome' } });
+  fireEvent.change(screen.getByLabelText('Message'), {
+    target: { value: 'Investigating outcome' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   await waitFor(() => expect(ApiClient.post).toHaveBeenCalled());
   const [, body] = (ApiClient.post as jest.Mock).mock.calls[0];

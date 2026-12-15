@@ -930,13 +930,19 @@ const ComplianceWorkspace: React.FC<
       */}
       <PageHeader
         breadcrumb={
-          mode === 'cases' ? ['Risk & compliance', 'Compliance cases'] : ['Risk & compliance', 'KYC reviews']
+          mode === 'cases'
+            ? ['Risk & compliance', 'Compliance cases']
+            : ['Risk & compliance', 'KYC reviews']
         }
         title={mode === 'cases' ? 'Compliance case lookup' : 'KYC assessment review'}
         description={
           mode === 'cases'
-            ? 'Triage the non-FRAUD compliance case queue, open new cases, or look up compliance cases for a customer.'
-            : 'Open a customer from the scoped directory; assessment state is not account lifecycle.'
+            ? initialCustomerId
+              ? 'Review this customer’s returned non-FRAUD compliance cases. Open the institution-scoped triage queue when broader review is needed.'
+              : 'Triage the non-FRAUD compliance case queue, open new cases, or look up compliance cases for a customer.'
+            : initialCustomerId
+              ? 'Review this customer’s assessment separately from account lifecycle. Open the institution-scoped review queues when broader triage is needed.'
+              : 'Open a customer from the scoped directory; assessment state is not account lifecycle.'
         }
       />
 
@@ -966,703 +972,728 @@ const ComplianceWorkspace: React.FC<
           </div>
         )}
 
-      {canUseOperationalKycWorkspace && (
-        <section
-          className="compliance-workspace__panel"
-          aria-labelledby="operational-kyc-queue-heading"
-          data-testid="operational-kyc-queue-panel"
+      {mode === 'kyc' && (canUseOperationalKycWorkspace || canLoadTierReviewQueue) && (
+        <details
+          className="compliance-workspace__queue-disclosure"
+          open={initialCustomerId ? undefined : true}
         >
-          <div className="compliance-workspace__heading">
-            <div>
-              <p className="compliance-workspace__eyebrow">OPERATIONAL WORKSPACE</p>
-              <h2 id="operational-kyc-queue-heading">Operational KYC customer queue</h2>
-              <p>
-                Institution-scoped customer KYC queue with tier progression, verification status,
-                manual holds, and proof-of-address state.
-              </p>
-            </div>
-            <Button
-              variant="secondary"
-              onClick={() => void loadOperationalKycQueue()}
-              disabled={opQueueLoading}
+          <summary>
+            {initialCustomerId
+              ? 'Open the operational KYC review queues'
+              : 'Operational KYC review queues'}
+          </summary>
+          {canUseOperationalKycWorkspace && (
+            <section
+              className="compliance-workspace__panel"
+              aria-labelledby="operational-kyc-queue-heading"
+              data-testid="operational-kyc-queue-panel"
             >
-              {opQueueLoading
-                ? 'Loading operational queue…'
-                : opQueueLoaded
-                  ? 'Refresh operational queue'
-                  : 'Load operational KYC queue'}
-            </Button>
-          </div>
+              <div className="compliance-workspace__heading">
+                <div>
+                  <p className="compliance-workspace__eyebrow">OPERATIONAL WORKSPACE</p>
+                  <h2 id="operational-kyc-queue-heading">Operational KYC customer queue</h2>
+                  <p>
+                    Institution-scoped customer KYC queue with tier progression, verification
+                    status, manual holds, and proof-of-address state.
+                  </p>
+                </div>
+                <Button
+                  variant="secondary"
+                  onClick={() => void loadOperationalKycQueue()}
+                  disabled={opQueueLoading}
+                >
+                  {opQueueLoading
+                    ? 'Loading operational queue…'
+                    : opQueueLoaded
+                      ? 'Refresh operational queue'
+                      : 'Load operational KYC queue'}
+                </Button>
+              </div>
 
-          {opQueueCounts && (
-            <div style={kpiGridStyle} data-testid="operational-kyc-kpis">
-              <div style={kpiCardStyle}>
-                <span>Actionable</span>
-                <strong>
-                  {(opQueueCounts as any).actionable ?? (opQueueCounts as any).total ?? 0}
-                </strong>
-              </div>
-              <div style={kpiCardStyle}>
-                <span>Pending</span>
-                <strong>
-                  {(opQueueCounts as any).pending ?? (opQueueCounts as any).pendingReview ?? 0}
-                </strong>
-              </div>
-              <div style={kpiCardStyle}>
-                <span>Rejected</span>
-                <strong>{opQueueCounts.rejected ?? 0}</strong>
-              </div>
-              <div style={kpiCardStyle}>
-                <span>Not Started</span>
-                <strong>{opQueueCounts.notStarted ?? 0}</strong>
-              </div>
-              <div style={kpiCardStyle}>
-                <span>Approved</span>
-                <strong>{opQueueCounts.approved ?? 0}</strong>
-              </div>
-              <div style={kpiCardStyle}>
-                <span>Manual / Auto Holds</span>
-                <strong>
-                  {(opQueueCounts as any).tierReviewHolds ??
-                    (opQueueCounts as any).manualHolds ??
-                    0}
-                </strong>
-              </div>
-            </div>
-          )}
-
-          <div style={filterBarStyle}>
-            <label style={inlineFilterLabel}>
-              Queue slice
-              <select
-                aria-label="Operational KYC status filter"
-                value={opQueueStatus}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setOpQueueStatus(next);
-                  setOpQueuePage(1);
-                  void loadOperationalKycQueue({ status: next, page: 1 });
-                }}
-              >
-                <option value="ACTIONABLE">Actionable (Pending / Rejected / Holds)</option>
-                <option value="PENDING">Pending reviews</option>
-                <option value="REJECTED">Rejected reviews</option>
-                <option value="NOT_STARTED">Not started</option>
-                <option value="APPROVED">Approved customers</option>
-                <option value="ALL">All customers</option>
-              </select>
-            </label>
-            <label style={inlineFilterLabel}>
-              Tier
-              <select
-                aria-label="Operational KYC tier filter"
-                value={opQueueLevel}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setOpQueueLevel(next);
-                  setOpQueuePage(1);
-                  void loadOperationalKycQueue({ level: next, page: 1 });
-                }}
-              >
-                <option value="ALL">All tiers</option>
-                <option value="NONE">Tier 0 (None)</option>
-                <option value="LEVEL_1">Tier 1</option>
-                <option value="LEVEL_2">Tier 2</option>
-                <option value="LEVEL_3">Tier 3</option>
-              </select>
-            </label>
-            <label style={inlineFilterLabel}>
-              Search customer
-              <input
-                aria-label="Search operational KYC queue"
-                value={opQueueSearch}
-                onChange={(e) => setOpQueueSearch(e.target.value)}
-                placeholder="Name, reference, or UUID"
-              />
-            </label>
-            <button
-              type="button"
-              className="compliance-case-detail"
-              disabled={opQueueLoading}
-              onClick={() => {
-                setOpQueuePage(1);
-                void loadOperationalKycQueue({ page: 1 });
-              }}
-            >
-              Apply filter
-            </button>
-          </div>
-
-          {opQueueError && (
-            <div
-              className="compliance-workspace__state compliance-workspace__state--error"
-              role="alert"
-            >
-              {opQueueError}
-            </div>
-          )}
-          {opQueueLoaded && !opQueueError && opQueueItems.length === 0 && (
-            <div className="compliance-workspace__state">
-              No customers match the selected operational KYC queue filter.
-            </div>
-          )}
-          {opQueueItems.length > 0 && !opQueueError && (
-            <>
-              <ScrollRegion
-                label="Operational KYC queue"
-                hint="Scroll horizontally to see all columns."
-              >
-                <table className="compliance-workspace__table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Customer</th>
-                      <th scope="col">Status &amp; Tier</th>
-                      <th scope="col">Hold / Review Signal</th>
-                      <th scope="col">PoA</th>
-                      <th scope="col">Updated</th>
-                      <th scope="col">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {opQueueItems.map((row) => (
-                      <tr key={row.customerId}>
-                        <td>
-                          <div>
-                            <strong>
-                              {row.displayName || row.reference || row.customerId.slice(0, 8)}
-                            </strong>
-                          </div>
-                          <div style={{ fontSize: 11, color: '#64748B' }}>
-                            <code>{row.customerId}</code>
-                            {row.reference ? ` · ${row.reference}` : ''}
-                          </div>
-                        </td>
-                        <td>
-                          <span className="compliance-workspace__badge">{row.kycStatus}</span> ·{' '}
-                          <strong>{row.kycLevel}</strong>
-                        </td>
-                        <td>
-                          {row.manualHoldReason ||
-                            row.manualHold?.reason ||
-                            row.tierReviewReason ||
-                            row.latestEvaluation?.reason ||
-                            row.assessmentReason ||
-                            row.currentAssessment?.reason ||
-                            '—'}
-                        </td>
-                        <td>{row.poaStatus || row.priorityBand || '—'}</td>
-                        <td>
-                          {fmtShortDate(
-                            row.assessmentUpdatedAt ||
-                              row.manualHold?.createdAt ||
-                              row.latestEvaluation?.createdAt ||
-                              row.currentAssessment?.createdAt ||
-                              row.updatedAt,
-                          )}
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            className="compliance-case-detail"
-                            aria-label={`Review customer ${row.customerId}`}
-                            disabled={decisionTargetLocked}
-                            onClick={() => changeCustomer(row.customerId, true)}
-                          >
-                            Review customer
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </ScrollRegion>
-              {opQueueTotalPages > 1 && (
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10 }}>
-                  <span style={{ fontSize: 12, color: '#475569' }}>
-                    Page {opQueuePage} of {opQueueTotalPages}
-                  </span>
-                  <button
-                    type="button"
-                    className="compliance-case-detail"
-                    disabled={opQueuePage <= 1 || opQueueLoading}
-                    onClick={() => {
-                      const prev = Math.max(1, opQueuePage - 1);
-                      setOpQueuePage(prev);
-                      void loadOperationalKycQueue({ page: prev });
-                    }}
-                  >
-                    Prev
-                  </button>
-                  <button
-                    type="button"
-                    className="compliance-case-detail"
-                    disabled={opQueuePage >= opQueueTotalPages || opQueueLoading}
-                    onClick={() => {
-                      const next = opQueuePage + 1;
-                      setOpQueuePage(next);
-                      void loadOperationalKycQueue({ page: next });
-                    }}
-                  >
-                    Next
-                  </button>
+              {opQueueCounts && (
+                <div style={kpiGridStyle} data-testid="operational-kyc-kpis">
+                  <div style={kpiCardStyle}>
+                    <span>Actionable</span>
+                    <strong>
+                      {(opQueueCounts as any).actionable ?? (opQueueCounts as any).total ?? 0}
+                    </strong>
+                  </div>
+                  <div style={kpiCardStyle}>
+                    <span>Pending</span>
+                    <strong>
+                      {(opQueueCounts as any).pending ?? (opQueueCounts as any).pendingReview ?? 0}
+                    </strong>
+                  </div>
+                  <div style={kpiCardStyle}>
+                    <span>Rejected</span>
+                    <strong>{opQueueCounts.rejected ?? 0}</strong>
+                  </div>
+                  <div style={kpiCardStyle}>
+                    <span>Not Started</span>
+                    <strong>{opQueueCounts.notStarted ?? 0}</strong>
+                  </div>
+                  <div style={kpiCardStyle}>
+                    <span>Approved</span>
+                    <strong>{opQueueCounts.approved ?? 0}</strong>
+                  </div>
+                  <div style={kpiCardStyle}>
+                    <span>Manual / Auto Holds</span>
+                    <strong>
+                      {(opQueueCounts as any).tierReviewHolds ??
+                        (opQueueCounts as any).manualHolds ??
+                        0}
+                    </strong>
+                  </div>
                 </div>
               )}
-            </>
-          )}
-        </section>
-      )}
 
-      {canLoadTierReviewQueue && (
-        <section
-          className="compliance-workspace__panel"
-          aria-labelledby="kyc-tier-review-queue-heading"
-        >
-          <div className="compliance-workspace__heading">
-            <div>
-              <p className="compliance-workspace__eyebrow">AUTOMATED TIER REVIEW</p>
-              <h2 id="kyc-tier-review-queue-heading">KYC review queue</h2>
-              <p>
-                This queue contains customer IDs and machine reason codes only. Provider evidence
-                and identity values are not included.
-              </p>
-            </div>
-            <Button
-              variant="secondary"
-              onClick={() => void refreshReviewQueue()}
-              disabled={reviewQueueLoading}
-            >
-              {reviewQueueLoading ? 'Loading queue…' : 'Refresh review queue'}
-            </Button>
-          </div>
-          {reviewQueueError ? (
-            <div className="compliance-workspace__state" role="alert">
-              {reviewQueueError}
-            </div>
-          ) : null}
-          {reviewQueueLoaded && !reviewQueueError && reviewQueue.length === 0 ? (
-            <div className="compliance-workspace__state">
-              No current KYC tier items are awaiting review.
-            </div>
-          ) : null}
-          {reviewQueue.length > 0 && !reviewQueueError ? (
-            <ScrollRegion label="KYC review queue" hint="Scroll horizontally to see all columns.">
-              <table className="compliance-workspace__table">
-                <thead>
-                  <tr>
-                    <th scope="col">Customer</th>
-                    <th scope="col">Reason</th>
-                    <th scope="col">Policy version</th>
-                    <th scope="col">Opened</th>
-                    <th scope="col">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {reviewQueue.map((item) => (
-                    <tr key={item.customer_id}>
-                      <td>
-                        <code>{item.customer_id}</code>
-                      </td>
-                      <td>{item.hold_reason ?? item.reason}</td>
-                      <td>{item.policy_version ?? '—'}</td>
-                      <td>{item.created_at}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="compliance-case-detail"
-                          aria-label={`Open KYC review for ${item.customer_id}`}
-                          disabled={decisionTargetLocked}
-                          onClick={() => changeCustomer(item.customer_id, true)}
-                        >
-                          Open customer review
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ScrollRegion>
-          ) : null}
-        </section>
-      )}
-
-      {mode === 'cases' && canManageCases && (
-        <section
-          className="compliance-workspace__panel"
-          aria-labelledby="compliance-case-queue-heading"
-          data-testid="compliance-case-queue-panel"
-        >
-          <div className="compliance-workspace__heading">
-            <div>
-              <p className="compliance-workspace__eyebrow">COMPLIANCE CASE QUEUE</p>
-              <h2 id="compliance-case-queue-heading">Non-FRAUD compliance case queue</h2>
-              <p>
-                Institution-scoped triage queue across AML, KYC, Sanctions, PEP, Document, Account
-                Review, and Manual Review cases.
-              </p>
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {canMutateCases && (
-                <Button
-                  variant="primary"
+              <div style={filterBarStyle}>
+                <label style={inlineFilterLabel}>
+                  Queue slice
+                  <select
+                    aria-label="Operational KYC status filter"
+                    value={opQueueStatus}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setOpQueueStatus(next);
+                      setOpQueuePage(1);
+                      void loadOperationalKycQueue({ status: next, page: 1 });
+                    }}
+                  >
+                    <option value="ACTIONABLE">Actionable (Pending / Rejected / Holds)</option>
+                    <option value="PENDING">Pending reviews</option>
+                    <option value="REJECTED">Rejected reviews</option>
+                    <option value="NOT_STARTED">Not started</option>
+                    <option value="APPROVED">Approved customers</option>
+                    <option value="ALL">All customers</option>
+                  </select>
+                </label>
+                <label style={inlineFilterLabel}>
+                  Tier
+                  <select
+                    aria-label="Operational KYC tier filter"
+                    value={opQueueLevel}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setOpQueueLevel(next);
+                      setOpQueuePage(1);
+                      void loadOperationalKycQueue({ level: next, page: 1 });
+                    }}
+                  >
+                    <option value="ALL">All tiers</option>
+                    <option value="NONE">Tier 0 (None)</option>
+                    <option value="LEVEL_1">Tier 1</option>
+                    <option value="LEVEL_2">Tier 2</option>
+                    <option value="LEVEL_3">Tier 3</option>
+                  </select>
+                </label>
+                <label style={inlineFilterLabel}>
+                  Search customer
+                  <input
+                    aria-label="Search operational KYC queue"
+                    value={opQueueSearch}
+                    onChange={(e) => setOpQueueSearch(e.target.value)}
+                    placeholder="Name, reference, or UUID"
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="compliance-case-detail"
+                  disabled={opQueueLoading}
                   onClick={() => {
-                    if (!caseTarget && searched && !error) {
-                      setCaseTarget(contextualTarget(customerId.trim()));
-                    }
-                    setShowCreateCase((open) => !open);
-                    setCreateCaseErr('');
-                    setCreateCaseMsg('');
+                    setOpQueuePage(1);
+                    void loadOperationalKycQueue({ page: 1 });
                   }}
                 >
-                  {showCreateCase ? 'Close new case form' : '+ Open compliance case'}
-                </Button>
-              )}
-              <Button
-                variant="secondary"
-                onClick={() => void loadComplianceCaseQueue()}
-                disabled={queueCasesLoading}
-              >
-                {queueCasesLoading
-                  ? 'Loading queue…'
-                  : queueCasesLoaded
-                    ? 'Refresh case queue'
-                    : 'Load compliance queue'}
-              </Button>
-            </div>
-          </div>
+                  Apply filter
+                </button>
+              </div>
 
-          {createCaseMsg && (
-            <div
-              className="compliance-workspace__state compliance-workspace__state--success"
-              role="status"
-            >
-              {createCaseMsg}
-            </div>
-          )}
-
-          {showCreateCase && canMutateCases && (
-            <form
-              onSubmit={handleCreateComplianceCase}
-              style={{ ...subPanelStyle, marginBottom: 14 }}
-              aria-label="Create compliance case"
-            >
-              <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>
-                Open new non-FRAUD compliance case
-              </h3>
-              {createCaseErr && (
+              {opQueueError && (
                 <div
                   className="compliance-workspace__state compliance-workspace__state--error"
                   role="alert"
-                  style={{ marginBottom: 8 }}
                 >
-                  {createCaseErr}
+                  {opQueueError}
                 </div>
               )}
+              {opQueueLoaded && !opQueueError && opQueueItems.length === 0 && (
+                <div className="compliance-workspace__state">
+                  No customers match the selected operational KYC queue filter.
+                </div>
+              )}
+              {opQueueItems.length > 0 && !opQueueError && (
+                <>
+                  <ScrollRegion
+                    label="Operational KYC queue"
+                    hint="Scroll horizontally to see all columns."
+                  >
+                    <table className="compliance-workspace__table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Customer</th>
+                          <th scope="col">Status &amp; Tier</th>
+                          <th scope="col">Hold / Review Signal</th>
+                          <th scope="col">PoA</th>
+                          <th scope="col">Updated</th>
+                          <th scope="col">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {opQueueItems.map((row) => (
+                          <tr key={row.customerId}>
+                            <td>
+                              <div>
+                                <strong>
+                                  {row.displayName || row.reference || row.customerId.slice(0, 8)}
+                                </strong>
+                              </div>
+                              <div style={{ fontSize: 11, color: '#64748B' }}>
+                                <code>{row.customerId}</code>
+                                {row.reference ? ` · ${row.reference}` : ''}
+                              </div>
+                            </td>
+                            <td>
+                              <span className="compliance-workspace__badge">{row.kycStatus}</span> ·{' '}
+                              <strong>{row.kycLevel}</strong>
+                            </td>
+                            <td>
+                              {row.manualHoldReason ||
+                                row.manualHold?.reason ||
+                                row.tierReviewReason ||
+                                row.latestEvaluation?.reason ||
+                                row.assessmentReason ||
+                                row.currentAssessment?.reason ||
+                                '—'}
+                            </td>
+                            <td>{row.poaStatus || row.priorityBand || '—'}</td>
+                            <td>
+                              {fmtShortDate(
+                                row.assessmentUpdatedAt ||
+                                  row.manualHold?.createdAt ||
+                                  row.latestEvaluation?.createdAt ||
+                                  row.currentAssessment?.createdAt ||
+                                  row.updatedAt,
+                              )}
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                className="compliance-case-detail"
+                                aria-label={`Review customer ${row.customerId}`}
+                                disabled={decisionTargetLocked}
+                                onClick={() => changeCustomer(row.customerId, true)}
+                              >
+                                Review customer
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </ScrollRegion>
+                  {opQueueTotalPages > 1 && (
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10 }}>
+                      <span style={{ fontSize: 12, color: '#475569' }}>
+                        Page {opQueuePage} of {opQueueTotalPages}
+                      </span>
+                      <button
+                        type="button"
+                        className="compliance-case-detail"
+                        disabled={opQueuePage <= 1 || opQueueLoading}
+                        onClick={() => {
+                          const prev = Math.max(1, opQueuePage - 1);
+                          setOpQueuePage(prev);
+                          void loadOperationalKycQueue({ page: prev });
+                        }}
+                      >
+                        Prev
+                      </button>
+                      <button
+                        type="button"
+                        className="compliance-case-detail"
+                        disabled={opQueuePage >= opQueueTotalPages || opQueueLoading}
+                        onClick={() => {
+                          const next = opQueuePage + 1;
+                          setOpQueuePage(next);
+                          void loadOperationalKycQueue({ page: next });
+                        }}
+                      >
+                        Next
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+          )}
+
+          {canLoadTierReviewQueue && (
+            <section
+              className="compliance-workspace__panel"
+              aria-labelledby="kyc-tier-review-queue-heading"
+            >
+              <div className="compliance-workspace__heading">
+                <div>
+                  <p className="compliance-workspace__eyebrow">AUTOMATED TIER REVIEW</p>
+                  <h2 id="kyc-tier-review-queue-heading">KYC review queue</h2>
+                  <p>
+                    This queue contains customer IDs and machine reason codes only. Provider
+                    evidence and identity values are not included.
+                  </p>
+                </div>
+                <Button
+                  variant="secondary"
+                  onClick={() => void refreshReviewQueue()}
+                  disabled={reviewQueueLoading}
+                >
+                  {reviewQueueLoading ? 'Loading queue…' : 'Refresh review queue'}
+                </Button>
+              </div>
+              {reviewQueueError ? (
+                <div className="compliance-workspace__state" role="alert">
+                  {reviewQueueError}
+                </div>
+              ) : null}
+              {reviewQueueLoaded && !reviewQueueError && reviewQueue.length === 0 ? (
+                <div className="compliance-workspace__state">
+                  No current KYC tier items are awaiting review.
+                </div>
+              ) : null}
+              {reviewQueue.length > 0 && !reviewQueueError ? (
+                <ScrollRegion
+                  label="KYC review queue"
+                  hint="Scroll horizontally to see all columns."
+                >
+                  <table className="compliance-workspace__table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Customer</th>
+                        <th scope="col">Reason</th>
+                        <th scope="col">Policy version</th>
+                        <th scope="col">Opened</th>
+                        <th scope="col">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {reviewQueue.map((item) => (
+                        <tr key={item.customer_id}>
+                          <td>
+                            <code>{item.customer_id}</code>
+                          </td>
+                          <td>{item.hold_reason ?? item.reason}</td>
+                          <td>{item.policy_version ?? '—'}</td>
+                          <td>{item.created_at}</td>
+                          <td>
+                            <button
+                              type="button"
+                              className="compliance-case-detail"
+                              aria-label={`Open KYC review for ${item.customer_id}`}
+                              disabled={decisionTargetLocked}
+                              onClick={() => changeCustomer(item.customer_id, true)}
+                            >
+                              Open customer review
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </ScrollRegion>
+              ) : null}
+            </section>
+          )}
+        </details>
+      )}
+
+      {mode === 'cases' && canManageCases && (
+        <details
+          className="compliance-workspace__queue-disclosure"
+          open={initialCustomerId ? undefined : true}
+        >
+          <summary>
+            {initialCustomerId
+              ? 'Open the compliance case triage queue'
+              : 'Compliance case triage queue'}
+          </summary>
+          <section
+            className="compliance-workspace__panel"
+            aria-labelledby="compliance-case-queue-heading"
+            data-testid="compliance-case-queue-panel"
+          >
+            <div className="compliance-workspace__heading">
+              <div>
+                <p className="compliance-workspace__eyebrow">COMPLIANCE CASE QUEUE</p>
+                <h2 id="compliance-case-queue-heading">Non-FRAUD compliance case queue</h2>
+                <p>
+                  Institution-scoped triage queue across AML, KYC, Sanctions, PEP, Document, Account
+                  Review, and Manual Review cases.
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {canMutateCases && (
+                  <Button
+                    variant="primary"
+                    onClick={() => {
+                      if (!caseTarget && searched && !error) {
+                        setCaseTarget(contextualTarget(customerId.trim()));
+                      }
+                      setShowCreateCase((open) => !open);
+                      setCreateCaseErr('');
+                      setCreateCaseMsg('');
+                    }}
+                  >
+                    {showCreateCase ? 'Close new case form' : '+ Open compliance case'}
+                  </Button>
+                )}
+                <Button
+                  variant="secondary"
+                  onClick={() => void loadComplianceCaseQueue()}
+                  disabled={queueCasesLoading}
+                >
+                  {queueCasesLoading
+                    ? 'Loading queue…'
+                    : queueCasesLoaded
+                      ? 'Refresh case queue'
+                      : 'Load compliance queue'}
+                </Button>
+              </div>
+            </div>
+
+            {createCaseMsg && (
               <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
-                  gap: 10,
+                className="compliance-workspace__state compliance-workspace__state--success"
+                role="status"
+              >
+                {createCaseMsg}
+              </div>
+            )}
+
+            {showCreateCase && canMutateCases && (
+              <form
+                onSubmit={handleCreateComplianceCase}
+                style={{ ...subPanelStyle, marginBottom: 14 }}
+                aria-label="Create compliance case"
+              >
+                <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>
+                  Open new non-FRAUD compliance case
+                </h3>
+                {createCaseErr && (
+                  <div
+                    className="compliance-workspace__state compliance-workspace__state--error"
+                    role="alert"
+                    style={{ marginBottom: 8 }}
+                  >
+                    {createCaseErr}
+                  </div>
+                )}
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+                    gap: 10,
+                  }}
+                >
+                  <ServicingTargetPicker
+                    workflow="compliance"
+                    value={caseTarget}
+                    onChange={setCaseTarget}
+                    disabled={creatingCase}
+                  />
+                  <label style={inlineFilterLabel}>
+                    Case number (lowercase)
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <input
+                        aria-label="New case number"
+                        value={newCaseNumber}
+                        onChange={(e) => setNewCaseNumber(e.target.value)}
+                        placeholder="aml-2026-0042"
+                        style={{ flex: 1 }}
+                      />
+                      <button
+                        type="button"
+                        className="compliance-case-detail"
+                        onClick={() =>
+                          setNewCaseNumber(
+                            `${newCaseCategory.toLowerCase().replace(/_/g, '-')}-${Date.now().toString(36)}`,
+                          )
+                        }
+                      >
+                        Generate
+                      </button>
+                    </div>
+                  </label>
+                  <label style={inlineFilterLabel}>
+                    Category
+                    <select
+                      aria-label="New case category"
+                      value={newCaseCategory}
+                      onChange={(e) => setNewCaseCategory(e.target.value)}
+                    >
+                      {NON_FRAUD_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label style={inlineFilterLabel}>
+                    Severity
+                    <select
+                      aria-label="New case severity"
+                      value={newCaseSeverity}
+                      onChange={(e) => setNewCaseSeverity(e.target.value)}
+                    >
+                      <option value="CRITICAL">CRITICAL</option>
+                      <option value="HIGH">HIGH</option>
+                      <option value="MEDIUM">MEDIUM</option>
+                      <option value="LOW">LOW</option>
+                    </select>
+                  </label>
+                </div>
+                <div style={{ marginTop: 10 }}>
+                  <Button type="submit" variant="primary" disabled={creatingCase || !caseTarget}>
+                    {creatingCase ? 'Creating…' : 'Create compliance case'}
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            {queueCounts && (
+              <div style={kpiGridStyle} data-testid="compliance-case-kpis">
+                <div style={kpiCardStyle}>
+                  <span>Total Cases</span>
+                  <strong>{queueCounts.total}</strong>
+                </div>
+                <div style={kpiCardStyle}>
+                  <span>Escalated</span>
+                  <strong>{queueCounts.escalated}</strong>
+                </div>
+                <div style={kpiCardStyle}>
+                  <span>Open</span>
+                  <strong>{queueCounts.open}</strong>
+                </div>
+                <div style={kpiCardStyle}>
+                  <span>Under Review</span>
+                  <strong>{queueCounts.underReview}</strong>
+                </div>
+                <div style={kpiCardStyle}>
+                  <span>Unassigned</span>
+                  <strong>{queueCounts.unassigned}</strong>
+                </div>
+                <div style={kpiCardStyle}>
+                  <span>Critical / High</span>
+                  <strong>{queueCounts.criticalOrHigh}</strong>
+                </div>
+              </div>
+            )}
+
+            <div style={filterBarStyle}>
+              <label style={inlineFilterLabel}>
+                Queue status
+                <select
+                  aria-label="Compliance queue status"
+                  value={queueStatusFilter}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setQueueStatusFilter(next);
+                    setQueuePage(1);
+                    void loadComplianceCaseQueue({ status: next, page: 1 });
+                  }}
+                >
+                  <option value="ALL">All statuses</option>
+                  <option value="ACTIVE">Active (Unresolved)</option>
+                  <option value="ESCALATED">ESCALATED</option>
+                  <option value="OPEN">OPEN</option>
+                  <option value="UNDER_REVIEW">UNDER_REVIEW</option>
+                  <option value="PENDING_CUSTOMER">PENDING_CUSTOMER</option>
+                  <option value="RESOLVED">RESOLVED</option>
+                  <option value="CLOSED">CLOSED</option>
+                </select>
+              </label>
+              <label style={inlineFilterLabel}>
+                Queue severity
+                <select
+                  aria-label="Compliance queue severity"
+                  value={queueSeverityFilter}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setQueueSeverityFilter(next);
+                    setQueuePage(1);
+                    void loadComplianceCaseQueue({ severity: next, page: 1 });
+                  }}
+                >
+                  <option value="ALL">All severities</option>
+                  <option value="CRITICAL">CRITICAL</option>
+                  <option value="HIGH">HIGH</option>
+                  <option value="MEDIUM">MEDIUM</option>
+                  <option value="LOW">LOW</option>
+                </select>
+              </label>
+              <label style={inlineFilterLabel}>
+                Queue category
+                <select
+                  aria-label="Compliance queue category"
+                  value={queueCategoryFilter}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setQueueCategoryFilter(next);
+                    setQueuePage(1);
+                    void loadComplianceCaseQueue({ category: next, page: 1 });
+                  }}
+                >
+                  <option value="ALL">All non-FRAUD</option>
+                  {NON_FRAUD_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label style={inlineFilterLabel}>
+                Assignment
+                <select
+                  aria-label="Compliance queue assignment"
+                  value={queueAssignedFilter}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setQueueAssignedFilter(next);
+                    setQueuePage(1);
+                    void loadComplianceCaseQueue({ assignedTo: next, page: 1 });
+                  }}
+                >
+                  <option value="ALL">All</option>
+                  <option value="UNASSIGNED">Unassigned</option>
+                  <option value="ME">Assigned to me</option>
+                </select>
+              </label>
+              <label style={inlineFilterLabel}>
+                Search queue
+                <input
+                  aria-label="Search compliance queue"
+                  value={queueSearch}
+                  onChange={(e) => setQueueSearch(e.target.value)}
+                  placeholder="Case #, customer ref or UUID"
+                />
+              </label>
+              <button
+                type="button"
+                className="compliance-case-detail"
+                disabled={queueCasesLoading}
+                onClick={() => {
+                  setQueuePage(1);
+                  void loadComplianceCaseQueue({ page: 1 });
                 }}
               >
-                <ServicingTargetPicker
-                  workflow="compliance"
-                  value={caseTarget}
-                  onChange={setCaseTarget}
-                  disabled={creatingCase}
-                />
-                <label style={inlineFilterLabel}>
-                  Case number (lowercase)
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <input
-                      aria-label="New case number"
-                      value={newCaseNumber}
-                      onChange={(e) => setNewCaseNumber(e.target.value)}
-                      placeholder="aml-2026-0042"
-                      style={{ flex: 1 }}
-                    />
+                Filter queue
+              </button>
+            </div>
+
+            {queueCasesError && (
+              <div
+                className="compliance-workspace__state compliance-workspace__state--error"
+                role="alert"
+              >
+                {queueCasesError}
+              </div>
+            )}
+            {queueCasesLoaded && !queueCasesError && queueCases.length === 0 && (
+              <div className="compliance-workspace__state">
+                No compliance cases match the active queue filters.
+              </div>
+            )}
+            {queueCases.length > 0 && !queueCasesError && (
+              <>
+                <ScrollRegion
+                  label="Compliance case queue"
+                  hint="Scroll horizontally to see all columns."
+                >
+                  <table className="compliance-workspace__table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Case number</th>
+                        <th scope="col">Customer</th>
+                        <th scope="col">Category</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Severity</th>
+                        <th scope="col">Assigned</th>
+                        <th scope="col">Opened</th>
+                        <th scope="col">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {queueCases.map((item) => (
+                        <tr key={item.id}>
+                          <td>
+                            <code>{item.caseNumber}</code>
+                          </td>
+                          <td>
+                            <div>
+                              {item.customerDisplayName ||
+                                item.customerReference ||
+                                item.customerId.slice(0, 8)}
+                            </div>
+                            <div style={{ fontSize: 11, color: '#64748B' }}>
+                              <code>{item.customerId.slice(0, 8)}…</code>
+                            </div>
+                          </td>
+                          <td>{item.category}</td>
+                          <td>
+                            <span className="compliance-workspace__badge">{item.status}</span>
+                          </td>
+                          <td>{item.severity}</td>
+                          <td>{item.assignedTo || 'Unassigned'}</td>
+                          <td>{fmtShortDate(item.openedAt)}</td>
+                          <td>
+                            <button
+                              type="button"
+                              className="compliance-case-detail"
+                              aria-label={`Inspect queue case ${item.caseNumber}`}
+                              onClick={() => setSelectedCase(item)}
+                            >
+                              Manage case
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </ScrollRegion>
+                {queueTotalPages > 1 && (
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10 }}>
+                    <span style={{ fontSize: 12, color: '#475569' }}>
+                      Page {queuePage} of {queueTotalPages}
+                    </span>
                     <button
                       type="button"
                       className="compliance-case-detail"
-                      onClick={() =>
-                        setNewCaseNumber(
-                          `${newCaseCategory.toLowerCase().replace(/_/g, '-')}-${Date.now().toString(36)}`,
-                        )
-                      }
+                      disabled={queuePage <= 1 || queueCasesLoading}
+                      onClick={() => {
+                        const prev = Math.max(1, queuePage - 1);
+                        setQueuePage(prev);
+                        void loadComplianceCaseQueue({ page: prev });
+                      }}
                     >
-                      Generate
+                      Prev
+                    </button>
+                    <button
+                      type="button"
+                      className="compliance-case-detail"
+                      disabled={queuePage >= queueTotalPages || queueCasesLoading}
+                      onClick={() => {
+                        const next = queuePage + 1;
+                        setQueuePage(next);
+                        void loadComplianceCaseQueue({ page: next });
+                      }}
+                    >
+                      Next
                     </button>
                   </div>
-                </label>
-                <label style={inlineFilterLabel}>
-                  Category
-                  <select
-                    aria-label="New case category"
-                    value={newCaseCategory}
-                    onChange={(e) => setNewCaseCategory(e.target.value)}
-                  >
-                    {NON_FRAUD_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label style={inlineFilterLabel}>
-                  Severity
-                  <select
-                    aria-label="New case severity"
-                    value={newCaseSeverity}
-                    onChange={(e) => setNewCaseSeverity(e.target.value)}
-                  >
-                    <option value="CRITICAL">CRITICAL</option>
-                    <option value="HIGH">HIGH</option>
-                    <option value="MEDIUM">MEDIUM</option>
-                    <option value="LOW">LOW</option>
-                  </select>
-                </label>
-              </div>
-              <div style={{ marginTop: 10 }}>
-                <Button type="submit" variant="primary" disabled={creatingCase || !caseTarget}>
-                  {creatingCase ? 'Creating…' : 'Create compliance case'}
-                </Button>
-              </div>
-            </form>
-          )}
-
-          {queueCounts && (
-            <div style={kpiGridStyle} data-testid="compliance-case-kpis">
-              <div style={kpiCardStyle}>
-                <span>Total Cases</span>
-                <strong>{queueCounts.total}</strong>
-              </div>
-              <div style={kpiCardStyle}>
-                <span>Escalated</span>
-                <strong>{queueCounts.escalated}</strong>
-              </div>
-              <div style={kpiCardStyle}>
-                <span>Open</span>
-                <strong>{queueCounts.open}</strong>
-              </div>
-              <div style={kpiCardStyle}>
-                <span>Under Review</span>
-                <strong>{queueCounts.underReview}</strong>
-              </div>
-              <div style={kpiCardStyle}>
-                <span>Unassigned</span>
-                <strong>{queueCounts.unassigned}</strong>
-              </div>
-              <div style={kpiCardStyle}>
-                <span>Critical / High</span>
-                <strong>{queueCounts.criticalOrHigh}</strong>
-              </div>
-            </div>
-          )}
-
-          <div style={filterBarStyle}>
-            <label style={inlineFilterLabel}>
-              Queue status
-              <select
-                aria-label="Compliance queue status"
-                value={queueStatusFilter}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setQueueStatusFilter(next);
-                  setQueuePage(1);
-                  void loadComplianceCaseQueue({ status: next, page: 1 });
-                }}
-              >
-                <option value="ALL">All statuses</option>
-                <option value="ACTIVE">Active (Unresolved)</option>
-                <option value="ESCALATED">ESCALATED</option>
-                <option value="OPEN">OPEN</option>
-                <option value="UNDER_REVIEW">UNDER_REVIEW</option>
-                <option value="PENDING_CUSTOMER">PENDING_CUSTOMER</option>
-                <option value="RESOLVED">RESOLVED</option>
-                <option value="CLOSED">CLOSED</option>
-              </select>
-            </label>
-            <label style={inlineFilterLabel}>
-              Queue severity
-              <select
-                aria-label="Compliance queue severity"
-                value={queueSeverityFilter}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setQueueSeverityFilter(next);
-                  setQueuePage(1);
-                  void loadComplianceCaseQueue({ severity: next, page: 1 });
-                }}
-              >
-                <option value="ALL">All severities</option>
-                <option value="CRITICAL">CRITICAL</option>
-                <option value="HIGH">HIGH</option>
-                <option value="MEDIUM">MEDIUM</option>
-                <option value="LOW">LOW</option>
-              </select>
-            </label>
-            <label style={inlineFilterLabel}>
-              Queue category
-              <select
-                aria-label="Compliance queue category"
-                value={queueCategoryFilter}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setQueueCategoryFilter(next);
-                  setQueuePage(1);
-                  void loadComplianceCaseQueue({ category: next, page: 1 });
-                }}
-              >
-                <option value="ALL">All non-FRAUD</option>
-                {NON_FRAUD_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label style={inlineFilterLabel}>
-              Assignment
-              <select
-                aria-label="Compliance queue assignment"
-                value={queueAssignedFilter}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setQueueAssignedFilter(next);
-                  setQueuePage(1);
-                  void loadComplianceCaseQueue({ assignedTo: next, page: 1 });
-                }}
-              >
-                <option value="ALL">All</option>
-                <option value="UNASSIGNED">Unassigned</option>
-                <option value="ME">Assigned to me</option>
-              </select>
-            </label>
-            <label style={inlineFilterLabel}>
-              Search queue
-              <input
-                aria-label="Search compliance queue"
-                value={queueSearch}
-                onChange={(e) => setQueueSearch(e.target.value)}
-                placeholder="Case #, customer ref or UUID"
-              />
-            </label>
-            <button
-              type="button"
-              className="compliance-case-detail"
-              disabled={queueCasesLoading}
-              onClick={() => {
-                setQueuePage(1);
-                void loadComplianceCaseQueue({ page: 1 });
-              }}
-            >
-              Filter queue
-            </button>
-          </div>
-
-          {queueCasesError && (
-            <div
-              className="compliance-workspace__state compliance-workspace__state--error"
-              role="alert"
-            >
-              {queueCasesError}
-            </div>
-          )}
-          {queueCasesLoaded && !queueCasesError && queueCases.length === 0 && (
-            <div className="compliance-workspace__state">
-              No compliance cases match the active queue filters.
-            </div>
-          )}
-          {queueCases.length > 0 && !queueCasesError && (
-            <>
-              <ScrollRegion
-                label="Compliance case queue"
-                hint="Scroll horizontally to see all columns."
-              >
-                <table className="compliance-workspace__table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Case number</th>
-                      <th scope="col">Customer</th>
-                      <th scope="col">Category</th>
-                      <th scope="col">Status</th>
-                      <th scope="col">Severity</th>
-                      <th scope="col">Assigned</th>
-                      <th scope="col">Opened</th>
-                      <th scope="col">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {queueCases.map((item) => (
-                      <tr key={item.id}>
-                        <td>
-                          <code>{item.caseNumber}</code>
-                        </td>
-                        <td>
-                          <div>
-                            {item.customerDisplayName ||
-                              item.customerReference ||
-                              item.customerId.slice(0, 8)}
-                          </div>
-                          <div style={{ fontSize: 11, color: '#64748B' }}>
-                            <code>{item.customerId.slice(0, 8)}…</code>
-                          </div>
-                        </td>
-                        <td>{item.category}</td>
-                        <td>
-                          <span className="compliance-workspace__badge">{item.status}</span>
-                        </td>
-                        <td>{item.severity}</td>
-                        <td>{item.assignedTo || 'Unassigned'}</td>
-                        <td>{fmtShortDate(item.openedAt)}</td>
-                        <td>
-                          <button
-                            type="button"
-                            className="compliance-case-detail"
-                            aria-label={`Inspect queue case ${item.caseNumber}`}
-                            onClick={() => setSelectedCase(item)}
-                          >
-                            Manage case
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </ScrollRegion>
-              {queueTotalPages > 1 && (
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10 }}>
-                  <span style={{ fontSize: 12, color: '#475569' }}>
-                    Page {queuePage} of {queueTotalPages}
-                  </span>
-                  <button
-                    type="button"
-                    className="compliance-case-detail"
-                    disabled={queuePage <= 1 || queueCasesLoading}
-                    onClick={() => {
-                      const prev = Math.max(1, queuePage - 1);
-                      setQueuePage(prev);
-                      void loadComplianceCaseQueue({ page: prev });
-                    }}
-                  >
-                    Prev
-                  </button>
-                  <button
-                    type="button"
-                    className="compliance-case-detail"
-                    disabled={queuePage >= queueTotalPages || queueCasesLoading}
-                    onClick={() => {
-                      const next = queuePage + 1;
-                      setQueuePage(next);
-                      void loadComplianceCaseQueue({ page: next });
-                    }}
-                  >
-                    Next
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </section>
+                )}
+              </>
+            )}
+          </section>
+        </details>
       )}
 
       {initialCustomerId && onBackToCustomer && (
@@ -2052,126 +2083,183 @@ const ComplianceWorkspace: React.FC<
               )}
             </div>
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-                gap: 14,
-              }}
-            >
-              <div style={subPanelStyle}>
-                <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>
-                  Verification Attempts &amp; Consents
-                </h3>
-                {(
-                  kycDossier.evidenceStatus?.trustedVerificationEngine?.verificationAttempts ??
-                  kycDossier.evidence?.verificationAttempts
-                )?.length ? (
-                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12 }}>
-                    {(
-                      kycDossier.evidenceStatus?.trustedVerificationEngine?.verificationAttempts ??
-                      kycDossier.evidence?.verificationAttempts
-                    )
-                      .slice(0, 6)
-                      .map((att: any) => (
-                        <li key={att.id} style={{ marginBottom: 4 }}>
-                          <strong>{att.kind}</strong> via <code>{att.provider}</code> —{' '}
-                          <span>{att.outcome || att.status}</span> (
-                          {fmtShortDate(att.completedAt || att.verifiedAt || att.createdAt)})
-                        </li>
-                      ))}
-                  </ul>
-                ) : (
-                  <p style={{ margin: 0, fontSize: 12, color: '#64748B' }}>
-                    No provider verification attempts recorded.
-                  </p>
-                )}
-                <div style={{ marginTop: 8, fontSize: 12 }}>
-                  <strong>Active Consents:</strong>{' '}
+            <details className="compliance-workspace__evidence-disclosure">
+              <summary>Supporting verification and permission-bounded evidence</summary>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                  gap: 14,
+                }}
+              >
+                <div style={subPanelStyle}>
+                  <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>
+                    Verification Attempts &amp; Consents
+                  </h3>
                   {(
-                    kycDossier.evidenceStatus?.trustedVerificationEngine?.consents ??
-                    kycDossier.evidence?.consents
-                  )?.length
-                    ? (
-                        kycDossier.evidenceStatus?.trustedVerificationEngine?.consents ??
-                        kycDossier.evidence?.consents
+                    kycDossier.evidenceStatus?.trustedVerificationEngine?.verificationAttempts ??
+                    kycDossier.evidence?.verificationAttempts
+                  )?.length ? (
+                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12 }}>
+                      {(
+                        kycDossier.evidenceStatus?.trustedVerificationEngine
+                          ?.verificationAttempts ?? kycDossier.evidence?.verificationAttempts
                       )
-                        .map(
-                          (c: any) =>
-                            `${c.kind || c.scope} (${c.withdrawnAt ? 'WITHDRAWN' : c.status || 'GRANTED'})`,
+                        .slice(0, 6)
+                        .map((att: any) => (
+                          <li key={att.id} style={{ marginBottom: 4 }}>
+                            <strong>{att.kind}</strong> via <code>{att.provider}</code> —{' '}
+                            <span>{att.outcome || att.status}</span> (
+                            {fmtShortDate(att.completedAt || att.verifiedAt || att.createdAt)})
+                          </li>
+                        ))}
+                    </ul>
+                  ) : (
+                    <p style={{ margin: 0, fontSize: 12, color: '#64748B' }}>
+                      No provider verification attempts recorded.
+                    </p>
+                  )}
+                  <div style={{ marginTop: 8, fontSize: 12 }}>
+                    <strong>Active Consents:</strong>{' '}
+                    {(
+                      kycDossier.evidenceStatus?.trustedVerificationEngine?.consents ??
+                      kycDossier.evidence?.consents
+                    )?.length
+                      ? (
+                          kycDossier.evidenceStatus?.trustedVerificationEngine?.consents ??
+                          kycDossier.evidence?.consents
                         )
-                        .join(', ')
-                    : 'None recorded'}
+                          .map(
+                            (c: any) =>
+                              `${c.kind || c.scope} (${c.withdrawnAt ? 'WITHDRAWN' : c.status || 'GRANTED'})`,
+                          )
+                          .join(', ')
+                      : 'None recorded'}
+                  </div>
+                </div>
+
+                <div style={subPanelStyle}>
+                  <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>
+                    Permission-Bounded Customer Evidence
+                  </h3>
+                  {(() => {
+                    const ev = kycDossier.evidenceStatus ?? kycDossier.evidence ?? {};
+                    return (
+                      <div style={{ display: 'grid', gap: 8, fontSize: 12 }}>
+                        <div>
+                          <strong>Primary Phone:</strong>{' '}
+                          {ev.primaryPhone?.access === 'GRANTED'
+                            ? ev.primaryPhone.present
+                              ? `${ev.primaryPhone.maskedValue} (${ev.primaryPhone.verified ? 'Verified' : 'Unverified'})`
+                              : 'Not on file'
+                            : `Restricted (requires ${ev.primaryPhone?.requiredScope || 'customer.view'})`}
+                        </div>
+                        <div>
+                          <strong>Residential Address:</strong>{' '}
+                          {ev.residentialAddress?.access === 'GRANTED'
+                            ? ev.residentialAddress.count > 0
+                              ? `${ev.residentialAddress.primarySummary} (${ev.residentialAddress.count} on file)`
+                              : 'No address recorded'
+                            : `Restricted (requires ${ev.residentialAddress?.requiredScope || 'customer.view_addresses'})`}
+                        </div>
+                        <div>
+                          <strong>Identity Documents:</strong>{' '}
+                          {ev.identityDocuments?.access === 'GRANTED' ? (
+                            ev.identityDocuments.items?.length ? (
+                              ev.identityDocuments.items
+                                .map(
+                                  (d: any) =>
+                                    `${d.type || d.documentType} ${d.maskedDocumentNumber || d.maskedNumber}`,
+                                )
+                                .join(', ')
+                            ) : (
+                              'No identity documents submitted'
+                            )
+                          ) : (
+                            <span>
+                              Restricted — requires{' '}
+                              <code>
+                                {ev.identityDocuments?.requiredScope ||
+                                  'customer.view_identity_documents'}
+                              </code>
+                            </span>
+                          )}
+                        </div>
+                        <div>
+                          <strong>Proof of Address:</strong>{' '}
+                          {ev.proofOfAddress?.access === 'GRANTED' ? (
+                            ev.proofOfAddress.items?.length ? (
+                              ev.proofOfAddress.items
+                                .map(
+                                  (p: any) =>
+                                    `${p.documentType}: ${p.reviewStatus || p.status} (${p.documentStatus || 'SCAN_PENDING'})`,
+                                )
+                                .join(', ')
+                            ) : (
+                              'No Proof of Address submissions'
+                            )
+                          ) : (
+                            <span>
+                              Restricted — requires{' '}
+                              <code>
+                                {ev.proofOfAddress?.requiredScope ||
+                                  'customer.view_proof_of_address_metadata'}
+                              </code>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
+            </details>
 
+            <details className="compliance-workspace__evidence-disclosure">
+              <summary>Active policy and provider routing context</summary>
               <div style={subPanelStyle}>
                 <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>
-                  Permission-Bounded Customer Evidence
+                  Active KYC Policy &amp; Provider Routing Context
                 </h3>
                 {(() => {
-                  const ev = kycDossier.evidenceStatus ?? kycDossier.evidence ?? {};
+                  const gov = kycDossier.governance ?? kycDossier.governanceContext ?? {};
+                  const tp = gov.tierPolicy ?? gov.activeTierPolicy;
+                  const pr = gov.providerRouting;
                   return (
-                    <div style={{ display: 'grid', gap: 8, fontSize: 12 }}>
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                        gap: 12,
+                        fontSize: 12,
+                      }}
+                    >
                       <div>
-                        <strong>Primary Phone:</strong>{' '}
-                        {ev.primaryPhone?.access === 'GRANTED'
-                          ? ev.primaryPhone.present
-                            ? `${ev.primaryPhone.maskedValue} (${ev.primaryPhone.verified ? 'Verified' : 'Unverified'})`
-                            : 'Not on file'
-                          : `Restricted (requires ${ev.primaryPhone?.requiredScope || 'customer.view'})`}
-                      </div>
-                      <div>
-                        <strong>Residential Address:</strong>{' '}
-                        {ev.residentialAddress?.access === 'GRANTED'
-                          ? ev.residentialAddress.count > 0
-                            ? `${ev.residentialAddress.primarySummary} (${ev.residentialAddress.count} on file)`
-                            : 'No address recorded'
-                          : `Restricted (requires ${ev.residentialAddress?.requiredScope || 'customer.view_addresses'})`}
-                      </div>
-                      <div>
-                        <strong>Identity Documents:</strong>{' '}
-                        {ev.identityDocuments?.access === 'GRANTED' ? (
-                          ev.identityDocuments.items?.length ? (
-                            ev.identityDocuments.items
-                              .map(
-                                (d: any) =>
-                                  `${d.type || d.documentType} ${d.maskedDocumentNumber || d.maskedNumber}`,
-                              )
-                              .join(', ')
-                          ) : (
-                            'No identity documents submitted'
-                          )
-                        ) : (
+                        <strong>Effective Tier Policy:</strong>{' '}
+                        {tp ? (
                           <span>
-                            Restricted — requires{' '}
-                            <code>
-                              {ev.identityDocuments?.requiredScope ||
-                                'customer.view_identity_documents'}
-                            </code>
+                            Status: <strong>{tp.status || 'PUBLISHED'}</strong> · Published v
+                            {tp.publishedVersion ?? tp.policy?.version ?? 0}
+                            {tp.effectiveVersion != null
+                              ? ` (Effective v${tp.effectiveVersion})`
+                              : ''}
                           </span>
+                        ) : (
+                          'Unconfigured'
                         )}
                       </div>
                       <div>
-                        <strong>Proof of Address:</strong>{' '}
-                        {ev.proofOfAddress?.access === 'GRANTED' ? (
-                          ev.proofOfAddress.items?.length ? (
-                            ev.proofOfAddress.items
-                              .map(
-                                (p: any) =>
-                                  `${p.documentType}: ${p.reviewStatus || p.status} (${p.documentStatus || 'SCAN_PENDING'})`,
-                              )
-                              .join(', ')
-                          ) : (
-                            'No Proof of Address submissions'
-                          )
+                        <strong>Provider Routing:</strong>{' '}
+                        {pr?.access === 'GRANTED' ? (
+                          <span>
+                            Config v{pr.version} · Ready:{' '}
+                            {pr.dispatchReadyProviders?.length
+                              ? pr.dispatchReadyProviders.join(', ')
+                              : 'None dispatch-ready'}
+                          </span>
                         ) : (
                           <span>
-                            Restricted — requires{' '}
-                            <code>
-                              {ev.proofOfAddress?.requiredScope ||
-                                'customer.view_proof_of_address_metadata'}
-                            </code>
+                            Restricted — requires <code>kyc.provider.view</code>
                           </span>
                         )}
                       </div>
@@ -2179,58 +2267,7 @@ const ComplianceWorkspace: React.FC<
                   );
                 })()}
               </div>
-            </div>
-
-            <div style={subPanelStyle}>
-              <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>
-                Active KYC Policy &amp; Provider Routing Context
-              </h3>
-              {(() => {
-                const gov = kycDossier.governance ?? kycDossier.governanceContext ?? {};
-                const tp = gov.tierPolicy ?? gov.activeTierPolicy;
-                const pr = gov.providerRouting;
-                return (
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                      gap: 12,
-                      fontSize: 12,
-                    }}
-                  >
-                    <div>
-                      <strong>Effective Tier Policy:</strong>{' '}
-                      {tp ? (
-                        <span>
-                          Status: <strong>{tp.status || 'PUBLISHED'}</strong> · Published v
-                          {tp.publishedVersion ?? tp.policy?.version ?? 0}
-                          {tp.effectiveVersion != null
-                            ? ` (Effective v${tp.effectiveVersion})`
-                            : ''}
-                        </span>
-                      ) : (
-                        'Unconfigured'
-                      )}
-                    </div>
-                    <div>
-                      <strong>Provider Routing:</strong>{' '}
-                      {pr?.access === 'GRANTED' ? (
-                        <span>
-                          Config v{pr.version} · Ready:{' '}
-                          {pr.dispatchReadyProviders?.length
-                            ? pr.dispatchReadyProviders.join(', ')
-                            : 'None dispatch-ready'}
-                        </span>
-                      ) : (
-                        <span>
-                          Restricted — requires <code>kyc.provider.view</code>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
+            </details>
           </div>
         )}
 
