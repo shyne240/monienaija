@@ -69,3 +69,11 @@ Revision key: `24e997c` = P17/P18 page composition and tests; `c1a3e45` = P18/P1
 - N25: not compared in this batch. Remaining N-frames: not compared in this batch.
 - N11: UI refusal (disabled controls) is recorded separately from historical server-refusal evidence. This batch did not run a new backend refusal.
 - Read-only browser checks: 0 non-GET requests for every capture in this batch.
+
+## N09 row level and N25 inspector comparison (after ad31c9d)
+
+- N09 row-level and N25 inspector comparisons recorded in `N09-N25-ROW-COMPARISON-THIS-BATCH.md`. Both remain `partial`.
+- Finding for owner review: the live Deliveries table shows a recipient UUID in the list; the approved frame masks the destination. Not changed.
+- N25 presentation is a drawer over the list rather than a full page; state vocabulary follows the recorded ACCEPTED classification. Recorded, not changed.
+- Read-only: 0 non-GET requests. Raw delivery and recipient identifiers were not reproduced in documentation.
+- Not done in this batch: N02 Actions overflow fix, N01 overview composition, remaining N-frame comparisons, N11 historical-versus-UI separation section, redacted capture publication, live-index full-text update, and the Arena 33 R6 integration.

@@ -740,7 +740,7 @@
     "api_wiring": "wired-read",
     "browser_acceptance": "driven-browser-read-only",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Partial. Comparison in N02-N09-COMPARISON-THIS-BATCH.md. Deviations: heading and copy framing; filter set differs (status, channel, recipient type, event type, recipient UUID); per-row state badges replaced by summary cards and inspector state; per-row table not captured in the viewport and still to be compared on a full-page capture. The tab is now reached under the approved 'Deliveries' top-level item.",
+    "remaining_dependency": "Partial. Row-level comparison in N09-N25-ROW-COMPARISON-THIS-BATCH.md. Deviations: table column 'Recipient' shows a customer type and UUID where the frame shows a masked destination (owner decision requested); state cell shows 'Accepted by provider' with recorded SENT rather than a Sent/simulated badge (truthful vocabulary kept); horizontal scroll at 1440px; heading and summary-card framing differ; filter set differs.",
     "notes": "Table columns Event/reference, Channel, Recipient, State, Inspect implemented; state uses describeDeliveryOutcome labels; 'Recorded state, not handset proof' callout added. Inspect opens the inspector; Close Inspector and Return to delivery history both work; list retained after return (1 row). FINANCE_CONTROLLER: permission banner, no delivery requests. Filter-then-return was NOT exercised in the browser run. Browser run /tmp/n10/n0209.cjs."
   },
   "N10": {
@@ -756,7 +756,7 @@
     "api_wiring": "wired-read",
     "browser_acceptance": "driven-browser-read-only",
     "evidence_type": "simulated-provider",
-    "remaining_dependency": "Simulated label is inferred from the console provider reference prefix (qualified). Attempt history card renders from GET /deliveries/:id; the frame's 'Governed worker policy only' retry wording is not shown because the API returns manualRetrySupported and automaticRetryState, not a policy label. Frame layout is two cards; implemented as receipt boundary plus attempt history column.",
+    "remaining_dependency": "Partial. Comparison in N09-N25-ROW-COMPARISON-THIS-BATCH.md. Presentation is a right-hand Delivery inspection drawer, not the frame's full page. State pill reads 'Accepted by provider' (ACCEPTED), not 'SENT / SIMULATED'. Retry wording reports manual retry not supported and automatic state from the API rather than the frame's 'Governed worker policy only'. Simulated boundary, device-receipt boundary and secrets wording are aligned in meaning.",
     "notes": "Commit f4d9ca1. Attempt history card with loading, unavailable and empty states. Browser: detail GET 200, one ACCEPTED attempt, provider console returned to SUPER_ADMIN, no writes. Screenshot assets/n25-attempt-history-live.png."
   },
   "N07": {
