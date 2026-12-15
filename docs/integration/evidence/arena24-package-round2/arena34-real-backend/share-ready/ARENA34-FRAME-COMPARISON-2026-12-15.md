@@ -1,0 +1,81 @@
+# Arena 34 approved-render comparison — Support, Risk & Institutions
+
+**Review date:** 2026-12-15 (UTC)
+
+**Scope:** Support S01–S10; Risk & identity K01–K10; Institutions I01–I05.
+
+**Result type:** element-level visual review, not workflow acceptance and not a pixel-conformance test.
+
+## Reference identity and method
+
+The comparison uses the corrected **168-frame** package, not the superseded 13-frame checkpoint. The approved target PNGs are the ZIP's `proposed/` exports (`S01.png`–`S10.png`, `K01.png`–`K10.png`, `I01.png`–`I05.png`), each 1440 × 1000. The ZIP is 25,086,221 bytes; SHA-256 `de62da6105c60174429d8557a624e60a1358c1d3044f1010135a019911f1fcf3`.
+
+The package inventory, `DESIGN-COVERAGE.csv`, `START-HERE.txt`, and the Support, Risk & identity, and Institutions module PDFs were reviewed. The module briefs mark the package **PROPOSED — NOT IMPLEMENTED**, distinguish absent original captures from new conditional layouts, and prohibit interpreting those layouts as authority or a confirmed backend contract.
+
+The live side uses only previously saved disposable-stack browser evidence and a read-only source-structure inspection. No accepted journey was repeated, no new browser session or database write was made, and no provider, KYC, institution, message, or Finance action was attempted. Raw timestamped screenshots and reports remain local; this share-ready report does not reproduce their record identifiers. Existing sanitized evidence beside this file is supporting context, not a claim that each image is a like-for-like frame capture.
+
+Evidence labels below:
+
+- **Direct capture** — an existing live screenshot shows the same workspace or task surface; page state may still differ.
+- **Related state** — an existing screenshot shows a neighboring state or result, not the approved stage itself.
+- **Source-only** — the component structure was inspected, but there is no frame-matched live screenshot.
+- **Blocked / absent** — no safe matching state was produced; no authority, fixture, or workflow was manufactured to obtain one.
+
+No pixel-difference score is reported: several captures are loading, drawer, long-scroll, or result states rather than the approved frame's viewport/state. This is an element-level comparison only.
+
+## Support — S01–S10
+
+| Frame | Evidence | Material difference from approved render | Disposition |
+|---|---|---|---|
+| **S01 Support inbox** | Direct capture; historical run `20261215T190238500Z` (S01 passed). | Approved S01 leads with subject, priority, and assignee in a compact queue. The live inbox adds KPI cards, status tabs, several filter controls, a server/local-scope disclosure, and an ID-first table with customer/Agent, owner, and created columns. It does not lead with the complaint subject and assignee as the frame does. | Material information hierarchy and density difference. No safe CSS-only correction; a queue redesign must preserve actual server pagination, scope/search behavior, and assignment semantics. Formal visual state remains `visual-unverified`. |
+| **S02 Review customer complaint** | Direct capture; historical run `20261215T190238500Z`. | Approved S02 is a full-page conversation plus ticket-context composition. The live screen opens a right-side detail drawer over the inbox. Both retain message history, assignment/status controls, and a clearly disclosed internal-note versus customer-visible composer; that content distinction is not a reason to change the workflow. | Material page-versus-drawer composition difference. No customer-visible message was sent; no message POST acceptance is claimed. |
+| **S03 Review the customer reply** | Related state only; `20261215T192757081Z` is an assignment-only fresh-context recovery with no message. | The approved frame is a full-page recipient/visibility review before send. The saved live screenshot is an assignment detail, not a reply-review screen. Source uses the shared Support detail drawer, but that is not a frame-matched capture. | No like-for-like comparison; message send intentionally not exercised. |
+| **S04 Reply recorded** | Source-only; no saved-reply receipt capture. | The approved frame is a distinct saved conversation entry with the ticket status still separately controlled and a next-step panel. The current shared ticket workspace has not been shown in this receipt state. | Not visually assessed; no message write or receipt was created. |
+| **S05 Review Agent complaint** | Source-only; no Agent-ticket screenshot. | The approved frame keeps the Agent ticket's own owner and business context in a full-page conversation/context layout. Existing Support captures are for other states/fixtures and cannot establish this composition. | No Agent complaint journey or new message. |
+| **S06 Review Agent reply** | Source-only; no Agent-reply review screenshot. | The approved frame provides a separate recipient/visibility review for the Agent's ticket. The shared composer exists in source, but there is no matching live capture to compare its Agent-specific layout. | Not visually assessed; no message write. |
+| **S07 Agent reply recorded** | Source-only; no saved Agent-reply receipt capture. | The approved frame is a distinct saved reply receipt and reopens the same Agent ticket. No matching receipt is available in the saved evidence. | Not visually assessed; no message write. |
+| **S08 Review ticket resolution** | Direct capture; `20261215T192029544Z` shows the existing ticket in the inbox detail drawer before the recovery. | Approved S08 is a full-page resolution preflight with the requested status/effect and an explicit review step. The live drawer sits over the queue and exposes status actions together; it does not present the same separate preflight composition. | Material structural/workflow difference; do not hide or re-sequence actions as a visual-only patch. The later recovery did not send a second resolve write. |
+| **S09 Ticket resolution recorded** | Related state only; the recovery evidence verifies the persisted resolved state, but no exact S09 receipt screenshot exists. | Approved S09 has a dedicated saved-result composition and explicitly states that financial records are unchanged. The live recovery shows a resolved ticket in the detail drawer; it is not the S09 receipt layout. | State persistence is historical workflow evidence, not S09 visual conformance. No transaction or finance record was created. |
+| **S10 Reopened resolved ticket** | Direct capture of a fresh-context read; `20261215T192639690Z`. | The approved frame is a full-page reopened ticket with status, conversation, assignment, and context. The live state is a right-side drawer over the inbox. The recovered record was intentionally unlinked and had no messages, so it cannot supply the approved populated conversation example. | Resolved state/refused reopen are accepted historical checks; composition remains different. No retry or message was sent. |
+
+## Risk & identity — K01–K10
+
+| Frame | Evidence | Material difference from approved render | Disposition |
+|---|---|---|---|
+| **K01 KYC assessment review** | Direct capture; queue and customer-review captures from `20261215T190251289Z` / `20261215T190337454Z`. | Approved K01 is a customer-scoped assessment summary with separate customer context. The live page is a global operational queue plus a customer lookup and a long dossier/review workspace; its lookup asks for a customer UUID, and the captured detail expands into many evidence, consent, tier, policy/provider, and decision sections. | Material information hierarchy and page-length difference. This is not a safe compaction-only change because it could hide evidence or authority context. Formal visual state remains `visual-unverified`. |
+| **K02 Review KYC decision** | Related state; the long K01 customer-review screenshot includes the decision workspace, but there is no separate K02-stage capture. | Approved K02 is a bounded two-column decision review with an impact summary and an explicit no-documentary/provider-shortcut warning. The live workspace is one long page with the decision controls inside the dossier, not a distinct compact review/impact stage. | No KYC decision POST. Earlier K01–K03 harness attempts failed on a policy-message expectation and a disabled control; neither is counted as a pass. |
+| **K03 KYC assessment recorded** | Blocked / absent. | The approved frame is a saved assessment receipt with eligibility context kept separate. No assessment receipt exists in the live evidence. The harness requires the selected customer to have `is_synthetic === true`; no approved live-acceptance fixture was identified. | K03 remains unsubmitted. No customer was assessed and no fixture was seeded. |
+| **K04 Compliance cases** | Direct capture; `20261215T192029544Z`. | Approved K04 is a selected-customer case list carried from Customer 360. The live screen is a non-FRAUD global queue with counts and filters, followed by a separate UUID customer lookup and customer-record area. The role/category boundary is visible, but the main composition is broader and more queue-oriented. | Read-only K04/K05 acceptance is historical; material scope/navigation presentation difference remains. No mutation. |
+| **K05 Case investigation** | Direct capture; `20261215T192029544Z`. | Approved K05 is a dedicated two-column case view with linked evidence and permitted actions. The live case opens in a tall right-side drawer over the global queue, with case summary and mutation sections in the drawer. | Drawer-versus-page and density difference. The evidence, assignment, comment, and status controls were not used. |
+| **K06 Fraud cases** | Direct capture; `20261215T192029544Z`. | Approved K06 is customer-bound and shows the selected customer's FRAUD cases. The live screen presents a FRAUD-only triage queue with counts/filters and a separate customer UUID lookup; opening a case uses the shared drawer. | The FRAUD scope is confirmed by the read-only run, but its global queue/drawer composition differs materially from the selected-customer frame. No mutation. |
+| **K07 KYC providers** | Direct readiness capture; `20261215T192639690Z` and existing sanitized image `07-kyc-provider-readiness-sanitized.png`. | Approved K07 is a compact unconfigured-provider/readiness state with a configuration task aside. The live screen is a much longer provider-management/readiness workspace with routing and provider cards. | Material density and grouping difference. No live provider call, activation, credential exposure, or write. |
+| **K08 KYC tier policies** | Direct combined-page capture; `20261215T192639690Z` and existing sanitized image `05-kyc-tier-policy-sanitized.png`. | Approved K08 is a compact unconfigured-policy state with a configuration task. The live page combines published-version status, proposal/editor content, and proposal history in one long screen. Its observed state was version 0, no published policy, and no proposals. | The status boundary is truthful; composition combines summary and authoring surfaces. No policy values or writes. |
+| **K09 Prepare a tier-policy configuration** | Direct combined-page capture; same `K08-K09` live screenshot. | Approved K09 is a conditional two-column form with a review/result aside, and explicitly supplies no approved regulatory values. The live editor is a long grouped evidence form with no separate review/result aside. | Material grouping/composition difference. Existing schema/editor fields were not submitted; no policy was changed or activated. |
+| **K10 KYC provider configuration** | Source-only / adjacent readiness state; the saved provider screenshot is not a dedicated K10 configuration submission/reopen capture. | Approved K10 separates write-only custody input from verification, governed enablement, and identity-assessment checks. The available live evidence establishes provider readiness/routing only, not the K10 custody form/result. | Not like-for-like. No credentials were supplied, provider contacted, or provider activated. |
+
+## Institutions — I01–I05
+
+| Frame | Evidence | Material difference from approved render | Disposition |
+|---|---|---|---|
+| **I01 Institution directory** | Direct capture; `20261215T192029544Z`. | Approved I01 is a compact searchable directory with a selected institution row. The live capture is still loading: it shows additional integration/authority guidance, directory-coverage and attribution-gap panels, search/status controls, and a table skeleton. No settled directory row is visible. | The loading capture is not a settled-state comparison; the extra panels also change the hierarchy. No new directory journey. Formal visual state remains `visual-unverified`. |
+| **I02 Irewole Microfinance Bank** | Source-only; no live institution-detail screenshot. | Approved I02 is a selected-institution summary combining lifecycle, customer relationships, and affiliations. The current institution workspace is a multi-tab console, so these concerns are distributed rather than presented as the frame's summary. | No like-for-like visual capture. Preserve per-enrolment financial eligibility and per-relationship affiliation; I02 remains blocked where a prohibited grant is required. |
+| **I03 Agent affiliations** | Source-only; no live affiliation-list screenshot. | Approved I03 is a scoped affiliation list and explicitly does not create a new grant. The source has institution relationship/affiliation surfaces, but no frame-matched screenshot was recorded. | No grant or affiliation write; visual state remains not assessed. |
+| **I04 Review institution lifecycle** | Source-only; no lifecycle-review screenshot. | Approved I04 is a lifecycle review with relationship-impact guidance and “Continue unavailable pending contract.” The source workspace has lifecycle guidance and governed-action/evidence/request sections, but there is no captured side-by-side state. | No lifecycle/grant action; visual state remains not assessed. |
+| **I05 Prepare an institution record** | Related state only; registration and fresh-context recovery in `20261215T192029544Z` / `20261215T192757081Z`; existing sanitized image `03-institution-lifecycle-sanitized.png`. | Approved I05 is a conditional registration form with downstream dependencies. Live evidence is the already-registered institution's detailed multi-tab lifecycle workspace, showing `REGISTERED` and no financial authority—not the preparation form. | Historical synthetic registration/reopen passed; this result is not I05 form conformance. No additional registration or authority change. |
+
+## Visual-conformance decision
+
+The material differences are chiefly information architecture and state sequencing: page versus drawer, global queue versus customer-scoped review, long dossier versus compact decision summary, and conditional form versus readiness/result state. Those changes touch shared components and/or the supported workflow. I found no isolated color, spacing, typography, or asset correction that is both clearly wrong and safe to apply without risking those semantics. **No application code or formal frame status was changed in this comparison pass.**
+
+The formal `FRAME-CONFORMANCE.csv`/overlay values remain unchanged. In particular, the tracker continues to say S01, K01, and I01 are `visual-unverified`; I02–I04 and K03 remain `not-assessed`; historical browser acceptance is recorded separately in the Arena 34 UAT. This report records differences and evidence gaps; it does not claim visual conformance.
+
+## Supporting sanitized evidence
+
+The following existing share-ready images are useful for workflow context, but are not substitutes for missing frame-matched captures:
+
+- `01-support-assignment-sanitized.png` — unlinked assignment and empty message history.
+- `02-support-resolution-sanitized.png` — resolved unlinked ticket and empty message history.
+- `03-institution-lifecycle-sanitized.png` — registered state and no-financial-authority guidance.
+- `04-risk-fraud-sanitized.png` — FRAUD-scoped heading; records omitted.
+- `05-kyc-tier-policy-sanitized.png` — unconfigured policy state.
+- `07-kyc-provider-readiness-sanitized.png` — provider readiness boundary; no credential values.
