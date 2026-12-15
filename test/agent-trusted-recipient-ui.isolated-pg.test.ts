@@ -424,6 +424,19 @@ test('disposable trusted evidence recipient lookup and safe navigation', async (
       path: '.handoff/agent-audit-resumption/current/recipient-c8-preview.png',
       mask: [page.getByText(/Debiting customer wallet of/)],
     });
+    await page.getByTestId('w2c-amount-input').fill('1500');
+    await page.getByTestId('w2c-amount-continue').click();
+    await page.getByTestId('w2c-storage-error').waitFor();
+    expect(await page.getByRole('button', { name: 'Send verification code' }).isDisabled()).toBe(
+      true,
+    );
+    await page.screenshot({
+      path: '.handoff/agent-audit-resumption/current/recipient-c9-storage.png',
+      mask: [page.getByTestId('w2c-confirm-customer'), page.getByTestId('w2c-confirm-number')],
+    });
+    // Do not press any authorization or financial action.
+    await page.getByRole('button', { name: /back/i }).first().click();
+    await page.getByTestId('w2c-amount-input').waitFor();
     await page.getByRole('button', { name: /back/i }).first().click();
     await page.getByTestId('w2c-recipient-input').waitFor();
     await page.getByRole('button', { name: /back/i }).first().click();
