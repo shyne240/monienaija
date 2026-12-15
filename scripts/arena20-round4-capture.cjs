@@ -568,6 +568,8 @@ async function flowAmountValidation(page) {
 
 /** F05 gating — an incomplete account number issues NO account-enquiry request. */
 async function flowBankGating(page) {
+  // A filtered run starts with a fresh browser context, not the earlier flows' session.
+  await login(page, PHONES.A);
   await tabTo(page, 'Transfer');
   await waitForTestId(page, 'route-to-banks', 30000);
   await page.getByTestId('route-to-banks').click();
@@ -584,6 +586,9 @@ async function flowBankGating(page) {
   assertions.bankIncompleteNoLookupCard = true;
   // BankTransfer is a PUSHED stack screen — it has no footer TabBar; leave in-app.
   await goBackToHome(page);
+  await waitForVisibleText(page, 'Add money', 20000);
+  assertions.bankGatingReturnedHome = true;
+  await shot(page, 'bank-gating-returned-home', 'F05 exit — in-app navigation returned to Home');
 }
 
 /** N14 — dashboard load failure renders the approved wallet-error state; refresh recovers. */
@@ -685,27 +690,29 @@ async function main() {
     pin: PIN,
     reference: 'mn-8011111111',
   });
-  customers.B = await ensureProvisioned({
-    phone: PHONES.B,
-    displayName: 'Chidi Okeke',
-    passcode: PASSCODE,
-    pin: PIN,
-    reference: 'mn-8022222222',
-  });
-  customers.C = await ensureProvisioned({
-    phone: PHONES.C,
-    displayName: 'Uche Nwosu',
-    passcode: PASSCODE,
-    pin: PIN,
-    reference: 'mn-8033333333',
-  });
+  if (!(flowFilter.length === 1 && flowFilter[0] === 'BANK-GATING')) {
+    customers.B = await ensureProvisioned({
+      phone: PHONES.B,
+      displayName: 'Chidi Okeke',
+      passcode: PASSCODE,
+      pin: PIN,
+      reference: 'mn-8022222222',
+    });
+    customers.C = await ensureProvisioned({
+      phone: PHONES.C,
+      displayName: 'Uche Nwosu',
+      passcode: PASSCODE,
+      pin: PIN,
+      reference: 'mn-8033333333',
+    });
+  }
   process.stdout.write(`PROVISIONED ${JSON.stringify(customers)}\n`);
 
   // N23 honesty basis: customer C was provisioned this run and NEVER funded or
   // transacted (no /fund call anywhere in this harness); the History empty state can
   // only render when the server's transaction list for C comes back with zero rows
   // (a failed read renders the distinct load-error state instead).
-  assertions.customerCProvisionedOnly = true;
+  if (customers.C) assertions.customerCProvisionedOnly = true;
 
   const head = require('node:child_process')
     .execSync('git rev-parse HEAD', { cwd: ROOT })

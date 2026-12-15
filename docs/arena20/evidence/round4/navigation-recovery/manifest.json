@@ -1,0 +1,46 @@
+{
+  "round": "arena20-round4",
+  "flowsFilter": [
+    "BANK-GATING"
+  ],
+  "capturedAt": "2026-12-15T20:41:01.234Z",
+  "head": "0b272dfac5bc11fa5e2bfef193148ead27aea641",
+  "expo": "http://127.0.0.1:8081",
+  "elapsedSeconds": 19,
+  "boundaries": {
+    "financialWrites": "none (no quote POST, no confirm, no withdrawal commitment, no /fund)",
+    "providerCalls": "none (no account-enquiry, no KYC submission, console OTP only)",
+    "eligibilityFixtureSql": "none (read-only DB access; no TTL or validity is altered)",
+    "round3Harness": "never rerun; round3 evidence reused as-is for design comparison",
+    "openProviderStates": "O11 integrated capture + N02–N05 live reachability remain open",
+    "openNativeStates": "Android playback/splash handoff remain open (no SDK/adb)"
+  },
+  "assertions": {
+    "bankIncompleteNoLookupCard": true,
+    "bankGatingReturnedHome": true,
+    "counters": {
+      "quotePost": 0,
+      "accountEnquiry": 0,
+      "withdrawalPost": 0,
+      "transferConfirm": 0
+    }
+  },
+  "notes": [],
+  "failures": [],
+  "files": [
+    {
+      "file": "01-validation-bank-account-incomplete.png",
+      "page": "validation-bank-account-incomplete",
+      "board": "F05 p70 To Banks — incomplete account number gated (no enquiry)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "02-bank-gating-returned-home.png",
+      "page": "bank-gating-returned-home",
+      "board": "F05 exit — in-app navigation returned to Home",
+      "status": "ok",
+      "detail": ""
+    }
+  ]
+}
