@@ -297,3 +297,19 @@
   margin: 0 0 10px;
   font-size: 13px;
 }
+
+/* F02 standalone trace page: approved card treatment around the shared detail body. */
+.th-trace-page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px 0 40px;
+}
+.th-trace-page .th-detail {
+  background: #ffffff;
+  border: 1px solid #d7e3dc;
+  border-radius: 12px;
+  padding: 28px;
+}
+.th-trace-page .th-diagnostics {
+  margin-top: 16px;
+}
