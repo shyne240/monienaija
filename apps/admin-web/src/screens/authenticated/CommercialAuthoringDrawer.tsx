@@ -810,6 +810,26 @@ export const CommercialAuthoringDrawer: React.FC<{
                 />
               );
             })}
+            {(commission || reward || domain === 'products') && (
+              <aside aria-label="After application" className="commercial-authoring__after">
+                <h3>After application</h3>
+                <dl>
+                  <dt>Result</dt>
+                  <dd>
+                    A new saved {domain === 'products' ? 'product' : 'rule'} version, only after the
+                    independent checker approves and the change is executed.
+                  </dd>
+                  <dt>Effective state</dt>
+                  <dd>From server policy. The date and flag saved on the record decide it.</dd>
+                  <dt>Registry</dt>
+                  <dd>Reload the corresponding {domain === 'products' ? 'product' : 'rule type'} after execution.</dd>
+                </dl>
+                <p>
+                  <strong>Exact payload before approval.</strong> The reviewer sees the exact DTO
+                  fields, bounds, version and governance. No defaults or policy values are invented.
+                </p>
+              </aside>
+            )}
             {validation && (
               <p className="commercial-authoring__validation" role="alert">
                 {validation}

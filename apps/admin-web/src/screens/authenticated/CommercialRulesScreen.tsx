@@ -928,6 +928,10 @@ const RegistrySection: React.FC<{
                 </p>
                 <CommissionTerms terms={selected} />
                 <CommissionBoundary />
+                <aside aria-label="No estimated policy" className="commercial-state">
+                  <strong>No estimated policy.</strong> Use recorded configuration only. Commission
+                  values are not inferred from a fee example or a preview.
+                </aside>
                 <a
                   href={commissionRef('rule', String(selected.id))}
                   target="_blank"
@@ -958,6 +962,10 @@ const RegistrySection: React.FC<{
                 <RewardTerms terms={selected} productName={selected.productName as string | null} />
                 <RewardWindowTerms terms={selected} />
                 <RewardBoundary />
+                <aside aria-label="No estimated policy" className="commercial-state">
+                  <strong>No estimated policy.</strong> Use recorded configuration only. Reward
+                  values are not inferred from a fee example or a preview.
+                </aside>
                 <details>
                   <summary>Stored rule fields</summary>
                   <StructuredKeyValueList data={selected} />
@@ -972,6 +980,7 @@ const RegistrySection: React.FC<{
                   · v{String(selected.version)}
                 </p>
                 <FeeTerms terms={selected} />
+                <FeeConversionNote terms={selected} />
                 <details>
                   <summary>Stored rule fields</summary>
                   <StructuredKeyValueList data={selected} />
@@ -1057,6 +1066,35 @@ const RegistrySection: React.FC<{
  * own total. It never changes the profile's configuration status, and a failed read is shown
  * as unavailable rather than as zero.
  */
+/**
+ * Exact API conversion for a saved fee rule (approved P15 render). Built only from the stored
+ * flat_fee_minor (kobo for NGN) and percentage_bps values. Basis points are never shown as percent.
+ */
+const FeeConversionNote: React.FC<{ terms: Record<string, unknown> }> = ({ terms }) => {
+  const flat = terms.flatFeeMinor ?? terms.flat_fee_minor;
+  const bps = terms.percentageBps ?? terms.percentage_bps;
+  const parts: string[] = [];
+  if (flat != null && String(flat) !== '' && /^\d+$/.test(String(flat))) {
+    const kobo = Number(flat);
+    if (terms.currency === 'NGN')
+      parts.push(
+        `₦${(kobo / 100).toLocaleString('en-NG', { minimumFractionDigits: 2 })} = ${kobo.toLocaleString('en-NG')} kobo.`,
+      );
+    else parts.push(`${kobo} minor units.`);
+  }
+  if (bps != null && String(bps) !== '' && /^\d+$/.test(String(bps))) {
+    const b = Number(bps);
+    parts.push(`${(b / 100).toFixed(2)}% = ${b} basis points. Do not treat basis points as percent.`);
+  }
+  if (parts.length === 0) return null;
+  return (
+    <aside aria-label="Exact API conversion" className="commercial-state">
+      <h3>Exact API conversion</h3>
+      <p>Boundary conversion only. {parts.join(' ')}</p>
+    </aside>
+  );
+};
+
 const ProfileRuleSummary: React.FC<{ code: string }> = ({ code }) => {
   const [state, setState] = useState<
     { kind: 'loading' } | { kind: 'ok'; total: number } | { kind: 'error'; message: string }
@@ -1279,10 +1317,24 @@ const LimitProfileEditorDrawer: React.FC<{
             {notice}
           </div>
         )}
-        <p>
-          Profile values save directly. Threshold rules are not changed here; propose them with
-          "Propose limit rule" so they go through maker and checker.
-        </p>
+        <section aria-label="Actual policy" className="commercial-state">
+          <h3>Actual policy</h3>
+          <dl>
+            <dt>Function</dt>
+            <dd>limit.modify authority, direct and audited</dd>
+            <dt>Approval</dt>
+            <dd>No checker for profile values. Threshold rules use maker and checker.</dd>
+            <dt>Version</dt>
+            <dd>Save sends the version you opened. A stale version is refused and reloaded.</dd>
+            <dt>Verification</dt>
+            <dd>The saved profile is reopened from the server after save.</dd>
+          </dl>
+        </section>
+        <aside aria-label="Separate configuration and assignment" className="commercial-state">
+          <strong>Separate configuration and assignment.</strong> Saving a profile does not assign
+          it to an Agent or change recorded usage. Threshold rules are not changed here; propose
+          them with "Propose limit rule" so they go through maker and checker.
+        </aside>
         <label className="commercial-filter-field">
           Profile code
           <input
