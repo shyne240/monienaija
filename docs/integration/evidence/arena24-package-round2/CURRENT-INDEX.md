@@ -48,12 +48,9 @@ https://docs.google.com/document/d/1jA7K79lHUspIZO7r-gdarQ1GffCh1guT5lWgOMYYvqA/
 | Notification: test-send N11 | EMAIL refused 400 `EMAIL_PROVIDER_DISABLED` (copy fixed to "nothing was sent"); SMS console 201 SENT (simulated); non-tester 403 | `PROVIDER-AND-TESTSEND-CHAIN.md` |
 | Notification: N02, N09, N25 | Frame-aligned layout implemented (`ce289a7`, `f4d9ca1`); browser read-only on the real backend. Deviations pending owner review (filter set, Propose button, horizontal scroll, simulated wording) | `N02-N09-N25-EVIDENCE.md` |
 | Notification: N05–N07, N10, N15, N16 | Browser read-only or API only; layout not compared | `FRAME-CONFORMANCE.csv` |
-| Not yet implemented or not assessed | Pricing P10–P21 (P10–P11 partial, wired read only); Administration remaining rows; Support, Risk, Institution and shared-state frames; staff WebAuthn, groups/bulk, provider activation (kept unavailable) | — |
+| Not yet implemented or not assessed | Pricing P12, P15–P21 (P10, P11, P13, P14 partial, see the connected batch);  Administration remaining rows; Support, Risk, Institution and shared-state frames; staff WebAuthn, groups/bulk, provider activation (kept unavailable) | — |
 
-**Frame crosswalk (168 frames; `FRAME-CONFORMANCE.csv`; `--check` exit 0, regenerated at `53421c5`):**
-- Layout: 48 conforms, 42 partial, 78 not assessed.
-- API wiring: 61 wired-read, 42 wired-write, 1 not wired by design, 64 not assessed.
-- Evidence (each frame counted once): 92 browser-integrated against the real backend; 4 browser-driven on the simulated provider (N08, N11, N20, N25); 5 API-only; 2 Jest only (F10, F14); 1 design-contract only; 64 unverified.
+**Frame crosswalk:** see the 168-frame totals section below (regenerated at `ed8f8b1`).
 
 ## Round notes
 
