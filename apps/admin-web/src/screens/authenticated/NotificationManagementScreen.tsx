@@ -3,6 +3,7 @@ import './notification-redesign.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NotificationTemplateWorkspace } from '../../components/NotificationTemplateWorkspace';
 import { classifyTestSendError, classifyTestSendResponse } from './notification-test-send-outcome';
+import { describeDeliveryOutcome } from './notification-delivery-outcome';
 import { NotificationAudienceStatus } from './NotificationAudienceStatus';
 import { ProviderConfigurationWorkspace } from '../../components/ProviderConfigurationWorkspace';
 import { Alert, Button, Field, PageHeader } from '../../design-system/primitives';
@@ -4134,102 +4135,162 @@ const NotificationManagementWorkspace: React.FC<{
                         className="notification-redesign__delivery-drawer"
                         onDismiss={() => setSelectedDelivery(null)}
                       >
-                        <section
-                          className="notification-redesign__delivery-inspector"
-                          style={styles.drawerCard}
-                          aria-label="Delivery diagnostic inspector"
-                          data-testid="delivery-inspector-panel"
-                        >
-                          <div style={styles.cardTitleRow}>
-                            <h3 style={styles.cardTitle}>
-                              Delivery & Retry Diagnostics — <code>{selectedDelivery.id}</code>
-                            </h3>
-                            <button
-                              type="button"
-                              style={styles.secondarySmallBtn}
-                              onClick={() => setSelectedDelivery(null)}
-                            >
-                              Close Inspector
-                            </button>
-                          </div>
-                          <p className="notification-redesign__inspector-note">
-                            This is the delivery snapshot captured when the inspector opened.
-                            Refresh the list and reopen it to inspect newer data.
-                          </p>
-                          <div
-                            className="notification-redesign__delivery-facts"
-                            style={styles.kvList}
-                          >
-                            <div>
-                              <strong>Event:</strong> <code>{selectedDelivery.eventType}</code> ·
-                              Event Key: <code>{selectedDelivery.eventKey}</code>
-                            </div>
-                            <div>
-                              <strong>Channel & Status:</strong>{' '}
-                              <code>{selectedDelivery.channel}</code> ·{' '}
-                              <strong>{selectedDelivery.status}</strong> (Note: <code>SENT</code>{' '}
-                              indicates accepted by provider; destination phone/email is redacted by
-                              backend privacy policy)
-                            </div>
-                            <div>
-                              <strong>Recipient:</strong> {selectedDelivery.recipientType}{' '}
-                              <code>{selectedDelivery.recipientId}</code>
-                            </div>
-                            <div>
-                              <strong>Attempts & Retry Isolation:</strong>{' '}
-                              {selectedDelivery.attempts} attempt(s) · Provider Ref:{' '}
-                              <code>{selectedDelivery.providerRef || 'None'}</code> · Correlation
-                              ID: <code>{selectedDelivery.correlationId || 'None'}</code> (Retries
-                              never re-run committed financial operations)
-                            </div>
-                            {selectedDelivery.providerRef?.startsWith('console-') && (
-                              <div data-testid="delivery-simulated-label">
-                                <strong>Simulated delivery:</strong> the provider reference
-                                uses the console prefix. This record came from the simulated
-                                console provider. No handset received it, and handset receipt
-                                is not confirmed. (Inferred from the reference; the delivery
-                                record itself does not carry a provider field.)
-                              </div>
-                            )}
-                            <div>
-                              <strong>Timestamps:</strong> Created{' '}
-                              {new Date(selectedDelivery.createdAt).toLocaleString()}
-                              {selectedDelivery.sentAt
-                                ? ` · Sent ${new Date(selectedDelivery.sentAt).toLocaleString()}`
-                                : ''}
-                              {selectedDelivery.failedAt
-                                ? ` · Failed ${new Date(selectedDelivery.failedAt).toLocaleString()}`
-                                : ''}
-                            </div>
-                            {selectedDelivery.errorCode && (
-                              <div style={{ color: '#991B1B' }}>
-                                <strong>Error / Skip Code:</strong>{' '}
-                                <code>{selectedDelivery.errorCode}</code>
-                              </div>
-                            )}
-                            {/* SPRINT1-P0-02: rendered message content is no longer returned by the
-                        diagnostics API (data minimization) and is never displayed here. */}
-                          </div>
-
-                          {selectedDelivery.status === 'FAILED' && (
-                            <div
-                              role="note"
-                              data-testid="manual-retry-policy"
+                        {(() => {
+                          const view = describeDeliveryOutcome(selectedDelivery.status);
+                          const simulated = selectedDelivery.providerRef?.startsWith('console-') ?? false;
+                          return (
+                            <section
+                              className="notification-redesign__delivery-inspector"
+                              aria-label="Delivery inspection"
+                              data-testid="delivery-inspector-panel"
                               style={{
-                                marginTop: 12,
-                                paddingTop: 12,
-                                borderTop: '1px solid #CBD5E1',
+                                display: 'grid',
+                                gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)',
+                                gap: 16,
                               }}
                             >
-                              Manual retry is outside the approved read-only V1 scope and requires a
-                              new requirement and authorization policy. No retry or worker action is
-                              started here; review worker status separately.
-                              <button type="button" data-testid="request-manual-retry-btn" disabled>
-                                Manual retry unavailable
-                              </button>
-                            </div>
-                          )}
-                        </section>
+                              <div style={styles.card} data-testid="delivery-inspection-main">
+                                <p className="notification-redesign__eyebrow">DELIVERY INSPECTION</p>
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    gap: 12,
+                                  }}
+                                >
+                                  <h3 style={styles.cardTitle}>
+                                    <code>{selectedDelivery.id}</code>
+                                  </h3>
+                                  <span
+                                    data-testid="delivery-state-badge"
+                                    data-classification={view.classification}
+                                    style={{
+                                      border: '1px solid #CBD5E1',
+                                      borderRadius: 6,
+                                      padding: '2px 10px',
+                                      fontWeight: 600,
+                                    }}
+                                  >
+                                    {view.label}
+                                  </span>
+                                </div>
+                                <p data-testid="delivery-meaning" style={{ margin: '8px 0' }}>
+                                  {view.meaning}
+                                </p>
+                                <dl style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '6px 16px', margin: 0 }}>
+                                  <dt>Event</dt>
+                                  <dd>
+                                    <code>{selectedDelivery.eventType}</code> · key{' '}
+                                    <code>{selectedDelivery.eventKey}</code>
+                                  </dd>
+                                  <dt>Channel</dt>
+                                  <dd>{selectedDelivery.channel}</dd>
+                                  <dt>Destination</dt>
+                                  <dd>Masked, owner-scoped (not shown here)</dd>
+                                  <dt>Recipient</dt>
+                                  <dd>
+                                    {selectedDelivery.recipientType} <code>{selectedDelivery.recipientId}</code>
+                                  </dd>
+                                  <dt>Attempt history</dt>
+                                  <dd>{selectedDelivery.attempts} recorded attempt(s)</dd>
+                                  <dt>Correlation</dt>
+                                  <dd>
+                                    <code>{selectedDelivery.correlationId || 'None'}</code>
+                                  </dd>
+                                  <dt>Timestamps</dt>
+                                  <dd>
+                                    Created {new Date(selectedDelivery.createdAt).toLocaleString()}
+                                    {selectedDelivery.sentAt
+                                      ? ` · Sent ${new Date(selectedDelivery.sentAt).toLocaleString()}`
+                                      : ''}
+                                    {selectedDelivery.failedAt
+                                      ? ` · Failed ${new Date(selectedDelivery.failedAt).toLocaleString()}`
+                                      : ''}
+                                  </dd>
+                                  {selectedDelivery.errorCode && (
+                                    <>
+                                      <dt>Error code</dt>
+                                      <dd>
+                                        <code>{selectedDelivery.errorCode}</code>
+                                      </dd>
+                                    </>
+                                  )}
+                                </dl>
+                                {simulated && (
+                                  <div data-testid="delivery-simulated-label" style={{ marginTop: 12 }}>
+                                    <strong>Simulated delivery:</strong> the provider reference uses the
+                                    console prefix. No handset received it, and handset receipt is not
+                                    confirmed. (Inferred from the reference; the delivery record does not
+                                    carry a provider field.)
+                                  </div>
+                                )}
+                                <div
+                                  role="note"
+                                  data-testid="delivery-recovery-callout"
+                                  style={{
+                                    marginTop: 12,
+                                    padding: 12,
+                                    borderLeft: '4px solid #D97706',
+                                    background: '#FFFBEB',
+                                  }}
+                                >
+                                  <strong>Do not send another</strong>
+                                  <div>{view.recoveryNote}</div>
+                                </div>
+                                {selectedDelivery.status === 'FAILED' && (
+                                  <div data-testid="manual-retry-policy" role="note" style={{ marginTop: 12 }}>
+                                    Manual retry is outside the approved read-only scope. No retry or worker
+                                    action is started here.
+                                    <button type="button" data-testid="request-manual-retry-btn" disabled style={{ marginLeft: 8 }}>
+                                      Manual retry unavailable
+                                    </button>
+                                  </div>
+                                )}
+                                <div
+                                  style={{
+                                    marginTop: 16,
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    gap: 12,
+                                  }}
+                                >
+                                  <span>Read-only view · no request is sent</span>
+                                  <button
+                                    type="button"
+                                    data-testid="return-to-delivery-history-btn"
+                                    style={styles.secondarySmallBtn}
+                                    onClick={() => setSelectedDelivery(null)}
+                                  >
+                                    Return to delivery history
+                                  </button>
+                                </div>
+                              </div>
+                              <aside style={styles.card} aria-label="Receipt boundary" data-testid="delivery-receipt-boundary">
+                                <h3 style={styles.cardTitle}>Receipt boundary</h3>
+                                <dl style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 10, margin: 0 }}>
+                                  <div>
+                                    <dt>Adapter response</dt>
+                                    <dd>
+                                      {simulated
+                                        ? 'Simulated console classification only'
+                                        : `Recorded provider classification: ${view.label}`}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt>Device receipt</dt>
+                                    <dd data-testid="delivery-device-receipt">Not verified</dd>
+                                  </div>
+                                  <div>
+                                    <dt>Raw token / binding secret</dt>
+                                    <dd>Never shown</dd>
+                                  </div>
+                                </dl>
+                              </aside>
+                            </section>
+                          );
+                        })()}
                       </WorkspaceDrawer>
                     )}
 
