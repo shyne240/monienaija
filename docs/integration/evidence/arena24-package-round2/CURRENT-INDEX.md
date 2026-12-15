@@ -232,7 +232,9 @@ https://docs.google.com/document/d/1sMNEJPMxDMR5XBtjU-KdSR5vb4QixZIs/edit?usp=dr
 
 - P18 reward: aborted-run outcome recovered from persisted records (request `5b581dc7…` approved by a different principal, consumed, rule `9672aaf5…`). Fresh page run: maker receipt captured (`cb616304…`), approve 201, execute-create 201, reopened row `9b843099…`.
 - P19 product: edit path is Products → row details → Propose a governed change. Apply is the Products tab "Approved change · apply" panel. Page run applied (execute-modify 200, version 4). Stale request refused at application (execute-modify 409, approval still open).
-- Conformance audit: 40 C/F/G `conforms` rows have approved renders in the archive (`proposed/Cxx`, `Fxx`, `Gxx`) but no documented comparison. Flagged in the overlay for visual review. Status unchanged.
+- Conformance correction (`c1a3e45` and the following commit): the 48 former `conforms` rows are relabelled `visual-unverified`. Verified conforming: 0. API and browser evidence retained.
+- Consolidated UAT record: `docs/integration/arena24/UAT-RECORD.md` (new). Live index remains this file.
+- Open P19 approvals `055804de…` (stale, expires 12:04:13Z) and `b4302554…` (expired, stored status APPROVED) are labelled, not replayed. No supported cancel path exists for APPROVED approvals.
 - 168-frame totals unchanged: layout 48 conform / 52 partial / 68 not assessed; wiring 65 wired-read / 50 wired-write / 1 not wired by design / 52 not assessed.
 - Notification management remains tracked across customers, agents and staff. Not started this round.
 
@@ -253,7 +255,7 @@ Earlier long-form tables (af1ab86-era revision lists and per-frame Drive IDs) ar
 ## 168-frame totals (`FRAME-CONFORMANCE.csv`, regenerated after P16 create/edit, `5a21ada`)
 
 Frames: 168
-Layout: 48 conform, 52 partial, 68 not assessed.
+Layout: verified conforming 0; claimed but visually unverified 48 (the earlier 'conform' label is withdrawn for these rows; see `docs/integration/arena24/UAT-RECORD.md`); partial 52; not assessed 68.
 API wiring: 65 wired-read, 50 wired-write, 1 not wired by design, 52 not assessed.
 
 Evidence type (each frame counted once): real-backend 109; simulated-provider 4; jest 2; design-contract 1; none 52.
