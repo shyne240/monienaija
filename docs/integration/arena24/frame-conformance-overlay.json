@@ -156,8 +156,8 @@
     "api_wiring": "wired-read",
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
-    "remaining_dependency": "none",
-    "notes": "Limits tab + LimitAssignmentScreen."
+    "remaining_dependency": "Frame deviations: per-row Assignments action, limit configuration proposal button, search-by-profile-name and status clipping; the seeded registry has one SYSTEM profile.",
+    "notes": "Limit catalogue (Pricing > Limit catalogue > Limits). Browser-driven 2026-12-13 against real backend: GET limit-profiles and limit-rules 200; one SYSTEM profile CUSTOMER_SHARED_OUTBOUND shown read-only; Status column clipped at 1440px (horizontal scroll). Frame P10 shows Standard Agent with an Assignments action and proposal button; those are not present. Evidence /tmp/p10/live-limits.png (not uploaded)."
   },
   "P11": {
     "layout_interaction": "partial",
