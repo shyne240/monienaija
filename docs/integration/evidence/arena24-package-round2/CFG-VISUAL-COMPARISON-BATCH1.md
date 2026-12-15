@@ -29,3 +29,24 @@ Live captures are read-only (navigation only, zero writes recorded). Fixture rol
 | This batch record | https://docs.google.com/document/d/1QpOb4gFrVI5btke5xA8HqqKicO8Pgv_8/edit?usp=drivesdk |
 
 Sharing confirmed on each file: permission `anyoneWithLink`, role reader, allow_file_discovery false.
+
+## Round 3 addendum: F01 v2 and F02 (code SHA bb87f42, captures 96afb7c)
+
+Drive (anyone-with-link reader, not discoverable), literal URLs:
+
+- F01 trace v2, 1440×1000, synthetic:
+```
+https://drive.google.com/file/d/1jb0HZ_zcX6Lc8lt4nDY2PH0n-wii5ENm/view?usp=drivesdk
+```
+- F02 transaction detail, read-only auditor, 1440×1000, synthetic:
+```
+https://drive.google.com/file/d/1qOE3tVQb2UBPBk0roGxt0M--AvC1ZWtO/view?usp=drivesdk
+```
+- F02 refusal (same existing ID under a mismatched type; server 404 shown as "Transaction not found"):
+```
+https://drive.google.com/file/d/1V5wnvQODbA4vXvHGUVc-n4oZ9P_2UIOr/view?usp=drivesdk
+```
+
+Diagnosis of the earlier F02 failure: a probe defect, not a product defect. The History "View details" control is an `<a href="#transaction-history/<TYPE>/<UUID>">`. The probe searched for `role=button` and swallowed the error. The product path works: link → one scoped detail GET (200) → drawer → Close → reopen (200). Regression test: `apps/admin-web/__tests__/transaction-history-link-navigation.test.tsx`.
+
+Layout status for F01 remains `partial`. Layout status for F02 is `partial` (detail and refusal verified live; not a rendered comparison against an approved F02 frame, because no approved F02 render was located in the archive).

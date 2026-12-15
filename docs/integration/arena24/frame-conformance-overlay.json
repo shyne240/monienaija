@@ -173,15 +173,15 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "F01 composition implemented (96d48a9): 'Find the originating record' card with the no-global-listing callout and permission-gated Customer/Agent directory entries via existing navigation; 'Exact transaction lookup' card with the existing exact-UUID lookup and 'Inspect known transaction'; Pricing Fee Simulator moved below as a separate labelled tool with unchanged gating. Remaining differences, not owner-approved: category tabs (Transfers/Deposits/Withdrawals) instead of the approved type select; no Customer-or-Agent selector in the originating card; simulator spans full width. Recomposed capture: https://drive.google.com/file/d/1Tt2adx9ZW5islSlvBYpcdQIg2GWeuhKv/view?usp=drivesdk. F02 detail not yet captured: the History list rows show 'View details' but the detail did not open in the read-only probe; no transaction was fabricated or selected."
+    "notes": "F01 composition implemented (96d48a9): 'Find the originating record' card with the no-global-listing callout and permission-gated Customer/Agent directory entries via existing navigation; 'Exact transaction lookup' card with the existing exact-UUID lookup and 'Inspect known transaction'; Pricing Fee Simulator moved below as a separate labelled tool with unchanged gating. Remaining differences, not owner-approved: category tabs (Transfers/Deposits/Withdrawals) instead of the approved type select; no Customer-or-Agent selector in the originating card; simulator spans full width. v2 (bb87f42): origin card states the real contracts (trace = exact ID; Transaction History = scoped filtered list; customer/agent records list their own) with an Open Transaction History action; raw UUID lookup labelled optional; simulator in a closed disclosure. Remaining differences: category tabs instead of an approved type select; origin card has Customer and Agent buttons, not an approved selector; the approved frame's exact visual is not reproduced. v2 capture: https://drive.google.com/file/d/1jb0HZ_zcX6Lc8lt4nDY2PH0n-wii5ENm/view?usp=drivesdk"
   },
   "F02": {
-    "layout_interaction": "visual-unverified",
+    "layout_interaction": "partial",
     "api_wiring": "wired-read",
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Trace screen retains F01/F02 framing ('Transaction investigation', 'No global listing promised') and now composes the recorded-state trace card with trace events and the 'Technical identifiers & request context' collapsible. Now reachable in-app through the Finance money-workspace Transaction trace tab; driven live as FINANCE_AUDITOR, 0 console errors. Layout status corrected to visual-unverified: the earlier 'conforms' claim has no documented comparison against the approved render. API and browser acceptance evidence is retained unchanged."
+    "notes": "F02 detail verified live as finance-auditor through History → View details (200 detail read, Close, reopen 200, mismatched-type refusal 404 shown as 'Transaction not found'; no non-GET requests). Captures: https://drive.google.com/file/d/1qOE3tVQb2UBPBk0roGxt0M--AvC1ZWtO/view?usp=drivesdk and https://drive.google.com/file/d/1V5wnvQODbA4vXvHGUVc-n4oZ9P_2UIOr/view?usp=drivesdk . No approved F02 render was located in the archive, so layout is not compared."
   },
   "F07": {
     "layout_interaction": "partial",
