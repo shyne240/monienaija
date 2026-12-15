@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
+import { AgentLimitUsagePanel } from './AgentLimitUsagePanel';
 
 /*
  * P11 → P13 → P14: select an Agent, review the assignment, save, and reopen the recorded state.
@@ -10,8 +11,7 @@ import { useAuthStore } from '../../store/auth-store';
  *   requires `agent.assign_limit` for OPERATOR / SERVICE / PRIVILEGED principals.
  *   This is a single-actor supported write. No maker/checker is added, and none is bypassed.
  *
- * The request DTO has no reason field, so the reason typed here is shown for review only and is
- * never sent. The UI says so explicitly.
+ * The request DTO has no reason field. The review step therefore has no reason input.
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -51,8 +51,8 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
   const [current, setCurrent] = useState<Assignment[] | null>(null);
   const [currentError, setCurrentError] = useState('');
   const [selectedCode, setSelectedCode] = useState('');
-  const [reason, setReason] = useState('');
   const [step, setStep] = useState<'select' | 'review'>('select');
+  const [showUsage, setShowUsage] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<Assignment | null>(null);
   const [saveError, setSaveError] = useState('');
@@ -84,6 +84,7 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
     setSaveError('');
     setUncertain(false);
     setStep('select');
+    setShowUsage(false);
     (async () => {
       try {
         const record = await ApiClient.get(`/internal/agents/${encodeURIComponent(agentId)}`);
@@ -227,8 +228,22 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
           </div>
           <div>
             <span style={label}>Usage</span>
-            <span>Separate diagnostics. Use Usage &amp; reservations below.</span>
+            <button
+              type="button"
+              style={{ ...btn, justifySelf: 'start' }}
+              aria-expanded={showUsage}
+              aria-controls="agent-usage-panel-region"
+              onClick={() => setShowUsage((open) => !open)}
+            >
+              {showUsage ? 'Hide usage & reservations' : 'Inspect usage & reservations'}
+            </button>
           </div>
+        </div>
+      )}
+
+      {agentId && showUsage && (
+        <div id="agent-usage-panel-region">
+          <AgentLimitUsagePanel agentId={agentId} canRead={canRead} />
         </div>
       )}
 
@@ -275,18 +290,6 @@ export const AgentLimitAssignmentFlow: React.FC<{ initialAgentId?: string }> = (
             <dt>Requested profile</dt>
             <dd>{profileName}</dd>
           </dl>
-          <label style={field}>
-            Reason (review only)
-            <input
-              aria-label="Assignment reason"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              style={input}
-            />
-          </label>
-          <p style={muted} data-testid="agent-reason-note">
-            The assignment contract has no reason field. The reason is not sent and is not stored.
-          </p>
           <div style={row}>
             <button type="button" style={btn} onClick={() => setStep('select')} disabled={busy}>
               Back

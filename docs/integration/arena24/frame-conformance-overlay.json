@@ -846,8 +846,8 @@
     "api_wiring": "wired-write",
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Persisted assignment-reason contract (DTO has no reason). Preview replaced by real save: implemented deviation pending owner review.",
-    "notes": "Review step reads subject, current and requested profile; reason labelled review-only and not sent."
+    "remaining_dependency": "Persisted assignment-reason contract: none exists (the assignment DTO has no reason field), so the review step has no reason input. Implemented as review-only with no reason field; pending owner decision.",
+    "notes": "Review step reads subject, current and requested profile. No reason input is offered because nothing persists it."
   },
   "P14": {
     "layout_interaction": "partial",
@@ -856,5 +856,13 @@
     "evidence_type": "real-backend",
     "remaining_dependency": "Usage/diagnostics link from the recorded state (P12 not browser-verified).",
     "notes": "Recorded notice and server re-read after full reload show SYN_AGENT_LIMIT_P11 version 1. Refusal by API 403 FUNCTION_MISSING for FINANCE_PREPARER."
+  },
+  "P12": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Standalone diagnostics page not built: P12 is reached from the Agent assignment flow only ('Inspect usage & reservations'). Customer-scoped diagnostics remain in LimitAssignmentScreen. Owner to confirm whether a separate page is required.",
+    "notes": "Read-only AGENT usage and reservations on 1440px. Verified: populated read, reopened read after reload, empty state (successful read, no zero substitution), forced read failure shown as error. Stale reservation flagged as diagnostic only. No release, remaining balance or write. Disposable fixture: one usage row and one stale RESERVED reservation for synthetic Agent 4461abe3 (DB 5433). Evidence /tmp/p12/run.cjs."
   }
 }
