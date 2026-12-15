@@ -39,7 +39,10 @@ function validatePreviewEnvironment() {
   } catch {
     throw new Error('EAS preview requires a verified isolated HTTPS API origin.');
   }
-  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  const host = url.hostname
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+    .replace(/\.$/, '');
   if (
     url.protocol !== 'https:' ||
     url.username ||
@@ -52,7 +55,9 @@ function validatePreviewEnvironment() {
     /(^|\.)(localhost|invalid|example|test)$/.test(host) ||
     /(^|\.)example\.(com|net|org)$/.test(host)
   ) {
-    throw new Error('EAS preview requires a non-placeholder HTTPS DNS origin, without credentials or path.');
+    throw new Error(
+      'EAS preview requires a non-placeholder HTTPS DNS origin, without credentials or path.',
+    );
   }
 }
 
