@@ -345,3 +345,10 @@ Untracked and not to be committed: `google_drive/`, `pg-*.cjs`.
 - `badd13b`: P10 recorded as partial, browser-driven read-only on the real backend. Deviations: per-row Assignments action, limit configuration proposal button, search by profile name, Status column clipped at 1440px, single SYSTEM profile seeded.
 - Next: P11 (Limit assignments), P12 (usage & reservations), P13 (review), P14 (recorded). Browser-run each against `LimitAssignmentScreen.tsx`; record mutations or missing lookup contracts. Then Drive index update to the latest HEAD, plus the still-missing provider link in the repository index.
 - Pending: Drive live index `1jA7K79…` needs in-place update to HEAD; `1eZU5…` stays superseded.
+
+## Continuation note (after 1ab57a4)
+
+- `5a6dedb`: P10 code. Fit profile table at 1440px (scroll 748 = client 748); page search on code and name (no server search exists); per-row Assignments deep link seeds the profile filter; governed "Limit configuration proposal" entry opens the existing limit-rule drawer. FINANCE_PREPARER: enabled, drawer opens, no submit. SUPER_ADMIN: disabled with reason. Jest 176/176 (commercial, limit, structured), tsc 0.
+- `1ab57a4`: `P10-LIMIT-CATALOGUE-IMPLEMENTATION.md`, three sanitised captures, overlay P10 row, CSV `--check` 0.
+- Open: P11–P14 browser runs (assignment review, detail/actions, save, reopen, refusals). Drive upload of P10 captures and the index batch (repository index and live Drive copy) are pending.
+- Open dependency: server-side profile-name search needs a `name`/`search` query parameter on `GET /internal/limit-profiles`.
