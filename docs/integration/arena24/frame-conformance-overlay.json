@@ -847,7 +847,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "Persisted assignment-reason contract: none exists (the assignment DTO has no reason field), so the review step has no reason input. Implemented as review-only with no reason field; pending owner decision.",
-    "notes": "Review step reads subject, current and requested profile. No reason input is offered because nothing persists it."
+    "notes": "Review step reads subject, current and requested profile. No reason input. Targeted Jest tests verify the review step has no reason control and that save sends exactly {limitProfileCode, subjectType, subjectId}."
   },
   "P14": {
     "layout_interaction": "partial",
@@ -862,7 +862,55 @@
     "api_wiring": "wired-read",
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Standalone diagnostics page not built: P12 is reached from the Agent assignment flow only ('Inspect usage & reservations'). Customer-scoped diagnostics remain in LimitAssignmentScreen. Owner to confirm whether a separate page is required.",
-    "notes": "Read-only AGENT usage and reservations on 1440px. Verified: populated read, reopened read after reload, empty state (successful read, no zero substitution), forced read failure shown as error. Stale reservation flagged as diagnostic only. No release, remaining balance or write. Disposable fixture: one usage row and one stale RESERVED reservation for synthetic Agent 4461abe3 (DB 5433). Evidence /tmp/p12/run.cjs."
+    "remaining_dependency": "None for the approved frame. The approved design (DESIGN-COVERAGE, WORKSPACE-STATE) specifies read-only semantics and states X01–X08 and names no standalone route. Diagnostics live as a section inside limitAssignments, consistent with the A18 precedent. Agent diagnostics expose no filters beyond the Agent principal; customer diagnostics in LimitAssignmentScreen keep their filters. Remaining: browser-driven evidence for the usage/reservations rows is synthetic (directly inserted fixture).",
+    "notes": "Read-only AGENT usage and reservations, 1440px. Populated read, reopened read after reload, empty state (successful read, no zero substitution), and a forced read failure shown as an error. Stale reservation flagged as diagnostic only. No release, remaining balance or write. Usage/reservation rows are directly inserted synthetic fixtures (test DB 5433), not proof that real financial operations create those rows correctly. Forced failure was induced by a browser-side route fulfil (HTTP 500) in the Playwright context; the server never received that request."
+  },
+  "P15": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven-browser-reopen-read-only",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Reopened applied fee version read after fresh login: WALLET_TRANSFER flat 2500 minor, 50 bps, active, from 2026-12-15T08:00Z, version 1. Rendered comparison to the approved frame not done.",
+    "notes": "Read-only browser readback on the 5185 stack; no writes. Precision shown as stored (minor units; bps)."
+  },
+  "P19": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven-browser-read-only",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Product configuration editor not driven. Product catalogue read works (9 products; most NOT_CONFIGURED). Editing requires the governed proposal chain, not run.",
+    "notes": "Products tab read-only. Real data; no writes."
+  },
+  "P20": {
+    "layout_interaction": "not-assessed",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "none",
+    "remaining_dependency": "No commission rule exists in the test database (0 records), so the details drawer cannot be verified against a recorded calculation. Creating one needs the governed proposal chain.",
+    "notes": "Commissions tab reads real empty state; no details drawer to test."
+  },
+  "P21": {
+    "layout_interaction": "not-assessed",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "none",
+    "remaining_dependency": "No reward rule exists in the test database (0 records). Same dependency as P20.",
+    "notes": "Rewards tab reads real empty state."
+  },
+  "P17": {
+    "layout_interaction": "not-assessed",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "none",
+    "remaining_dependency": "Commission editor not browser-driven in this round. Governed proposal (maker) required; checker and apply chain would follow the P06 pattern.",
+    "notes": "Authoring drawer exists (CommercialAuthoringDrawer); not exercised."
+  },
+  "P18": {
+    "layout_interaction": "not-assessed",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "not-driven",
+    "evidence_type": "none",
+    "remaining_dependency": "Reward editor not browser-driven in this round. Same governed chain as P17.",
+    "notes": "RewardProposalPanel exists; not exercised."
   }
 }

@@ -40,3 +40,9 @@ P13: no reason input (review only). P14: the usage link is now wired and browser
 
 ## Not re-run
 The P11/P13 save journey was not re-run after the Reason field was removed. The change is a removal only, and tsc passes. A re-run would post another assignment, so it is left for a deliberate run.
+
+## Conformance and evidence distinctions (added)
+- Design check: the approved design (DESIGN-COVERAGE, WORKSPACE-STATE) specifies read-only semantics and states X01–X08. It names no standalone route. Diagnostics stay a section inside `limitAssignments`, matching the A18 precedent. No route conflict exists; no standalone page is required by the frame.
+- The usage and reservation rows are directly inserted synthetic read fixtures. They prove that the diagnostics read and render such rows. They do not prove that real financial operations create those rows correctly.
+- Forced failure induction: a Playwright route handler on `**/internal/limit-usages?*` fulfilled HTTP 500 with a synthetic message, in the browser context only. The request never reached the server; the server state was unchanged.
+- Reason-input removal is covered by `apps/admin-web/__tests__/arena24-p13-reason-removal-payload.test.tsx` (no reason control; payload exactly `{limitProfileCode, subjectType, subjectId}`). No additional assignment was posted.
