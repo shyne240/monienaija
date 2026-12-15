@@ -98,6 +98,22 @@ describe('Cash→Wallet — recipient step', () => {
     expect(mockApi.resolveAgentRecipient).toHaveBeenCalledWith('8000000001');
   });
 
+  test('an older lookup cannot restore a recipient after the identifier changes', async () => {
+    let complete!: (recipient: ResolvedRecipientView) => void;
+    mockApi.resolveAgentRecipient.mockReturnValueOnce(
+      new Promise<ResolvedRecipientView>((resolve) => { complete = resolve; }),
+    );
+    const { getByTestId, queryByTestId } = wrap(<CashToWalletRecipientScreen />);
+    fireEvent.changeText(getByTestId('recipient-input'), '8000000001');
+    fireEvent.press(getByTestId('recipient-verify-button'));
+    await waitFor(() => expect(mockApi.resolveAgentRecipient).toHaveBeenCalledTimes(1));
+    fireEvent.changeText(getByTestId('recipient-input'), '8000000002');
+    await act(async () => { complete(customerRecipient); });
+    expect(queryByTestId('recipient-identity-card')).toBeNull();
+    expect(queryByTestId('recipient-continue')).toBeNull();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   test('3. resolution failure (404) shows sanitized error, no identity', async () => {
     mockApi.resolveAgentRecipient.mockRejectedValue(
       apiError('Recipient 8000000009 not found', 404),

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -33,9 +33,14 @@ export const CashToWalletRecipientScreen: React.FC = () => {
   const [clientError, setClientError] = useState('');
   const [recipient, setRecipient] = useState<ResolvedRecipientView | null>(null);
 
+  // A lookup can finish after the input has changed or a newer lookup has started. Never
+  // associate that older response with the current recipient field.
+  const lookupGeneration = useRef(0);
   const resolveMutation = useMutation({
-    mutationFn: () => resolveAgentRecipient(identifier),
-    onSuccess: (view) => setRecipient(view),
+    mutationFn: ({ value }: { value: string; generation: number }) => resolveAgentRecipient(value),
+    onSuccess: (view, { generation }) => {
+      if (generation === lookupGeneration.current) setRecipient(view);
+    },
   });
 
   const sanitizeForLookup = (value: string) => value.replace(/[\s-]/g, '');
@@ -48,7 +53,7 @@ export const CashToWalletRecipientScreen: React.FC = () => {
       return;
     }
     setClientError('');
-    resolveMutation.mutate();
+    resolveMutation.mutate({ value: cleaned, generation: ++lookupGeneration.current });
   };
 
   const handleProceed = () => {
@@ -89,6 +94,7 @@ export const CashToWalletRecipientScreen: React.FC = () => {
             maxLength={15}
             testID="recipient-input"
             onChangeText={(text) => {
+              lookupGeneration.current += 1;
               setIdentifier(text);
               setClientError('');
               setRecipient(null);
