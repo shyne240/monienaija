@@ -110,11 +110,16 @@ function parseEnvFile(text) {
 }
 
 function formatLine(key, value) {
-  // Quote when dotenv semantics require it (hash or surrounding whitespace).
-  if (/[\s#"'\\]/.test(value) || value !== value.trim()) {
-    return `${key}="${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+  // dotenv-safe writing (verified against dotenv v16 parse):
+  // - no whitespace/'#'  -> write RAW (JSON with quotes round-trips; escaping would NOT)
+  // - whitespace/'#'     -> wrap in double quotes ONLY if the value has no '"' or backslash
+  //   (dotenv strips outer quotes but does not unescape, so escaped quotes cannot round-trip)
+  const needsQuote = /\s|#/.test(value) || value !== value.trim();
+  if (!needsQuote) return `${key}=${value}`;
+  if (/["\\]/.test(value)) {
+    fail(2, `REFUSED: value for ${key} contains quotes/backslashes AND whitespace - cannot be written dotenv-safe`);
   }
-  return `${key}=${value}`;
+  return `${key}="${value}"`;
 }
 
 function fail(code, msg) {
