@@ -1,4 +1,4 @@
-# ARENA 20 — Customer Completion Register (single current view, revision 2 — 2026-12-14)
+# ARENA 20 — Customer Completion Register (single current view, revision 3 — 2026-12-15)
 
 This register supersedes scattered status statements for Customer acceptance as of today.
 It records exact revisions, the resolved approval/version distinction, the reconciled
@@ -150,3 +150,45 @@ distribution; no live provider call, production credential, real identity record
 real-money movement; no migration/governance change; secrets never read into evidence;
 source and builds stay out of Drive (this register and the provider-integration status
 note are the sanitized published artifacts).
+
+## 9. Round 4 addendum — supported-state completion (2026-12-15)
+
+Round 4 executed the remaining **supported** acceptance work against the actual Customer
+App + disposable backend (no provider, no native device, no financial write, no flag or
+credential change). Counts are **unchanged — D=68 / P=2 / O=0 / B=0** — because both
+non-D rows stay open by decision (O11 provider-dependent capture; N11 decided); the round
+completes *evidence and presentation* for rows already D, plus one presentation defect.
+
+- **N14 Wallet connection error — browser evidence completed and presentation fixed.**
+  As-found capture exposed a contradictory "No wallet provisioned yet" card under the
+  approved v8 p41 banner; `HomeScreen` now renders that card only after a successful
+  read, locked by two new `home.test` assertions; post-fix re-capture recorded. Frames:
+  `evidence/round4/08-…` (as-found) and `evidence/round4/n14-fix/01-…` (post-fix).
+- **N23 History empty — recapture completed** on a fresh never-funded account with the
+  aligned approved copy (`evidence/round4/04-…`); the older frame is superseded, not
+  deleted.
+- **Validation presentation verified in-browser (4 paths, all request-counted):** sign-in
+  empty submit (0 requests), registration server rejection (no OTP issued), amount zero
+  refused before review (0 quote POSTs), incomplete bank account gated (0
+  account-enquiry POSTs — the provider leg never fired).
+- **Navigation verified:** footer cycle with root markers; chooser renders **exactly the
+  two approved routes** (0 withdraw entries, 0 mode toggles); active tab non-re-clickable.
+- **Session/recovery presentation verified:** durable session restore after reload; N09
+  wrong-code rejection with the code field cleared in-frame.
+- **Visual comparisons:** 14 design-vs-app composites (`evidence/round4/comparisons/`),
+  design copy verified verbatim on O02/N14/N39 among them; round-3 frames reused, never
+  re-run. Observations recorded (N08 generic server-rejection wording; design p41 "My
+  wallet" heading absent from the accepted O06 composition) — no unrequested copy change.
+- **Gates:** customer jest **41/41, 420/420**; tsc 0; eslint/prettier on changed files
+  clean (14 pre-existing prettier warnings in untouched files predate this round).
+  Backend unchanged → standing 332/332 + 3,758/3,758 reused.
+- **Artifacts:** `ROUND4-WALKTHROUGH.md`, `CUSTOMER-UAT-ROUND4.md`,
+  `evidence/round4/` (+`n14-fix/`, `comparisons/`), harness
+  `scripts/arena20-round4-capture.cjs` (round-3 harness never rerun; eligibility fixture
+  SQL never executed).
+- **Not done here (unchanged open list):** O11 integrated capture and N02–N05 live
+  reach (provider-dependent), Android/native acceptance, N11 (decided), backfill
+  classification and F05 recent source (owner), PR #113 fresh-key correction (handled
+  separately — not integrated or duplicated). Provider routing unchanged: Monnify
+  primary BVN/NIN + banking; Dojah address + alternative BVN/NIN; Robase OTP — zero
+  provider calls this round.

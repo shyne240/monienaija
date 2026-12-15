@@ -1,0 +1,124 @@
+{
+  "round": "arena20-round4",
+  "capturedAt": "2026-12-15T20:03:51.171Z",
+  "head": "ca4f59269a2fbc8f50d04458bdc6506050c5656e",
+  "expo": "http://127.0.0.1:8081",
+  "elapsedSeconds": 74,
+  "boundaries": {
+    "financialWrites": "none (no quote POST, no confirm, no withdrawal commitment, no /fund)",
+    "providerCalls": "none (no account-enquiry, no KYC submission, console OTP only)",
+    "eligibilityFixtureSql": "none (read-only DB access; no TTL or validity is altered)",
+    "round3Harness": "never rerun; round3 evidence reused as-is for design comparison",
+    "openProviderStates": "O11 integrated capture + N02–N05 live reachability remain open",
+    "openNativeStates": "Android playback/splash handoff remain open (no SDK/adb)"
+  },
+  "assertions": {
+    "customerCProvisionedOnly": true,
+    "loginValidationRequests": 0,
+    "registrationBanner": "We could not complete this step. Check your details or try again later.",
+    "registrationOtpIssuedForInvalidPhone": false,
+    "historyEmptyCopy": true,
+    "chooserRouteCount": 2,
+    "chooserWithdrawEntries": 0,
+    "activeTabAriaDisabled": true,
+    "amountErrorShown": true,
+    "bankIncompleteNoLookupCard": true,
+    "n14BannerPath": "tab-focus-refetch",
+    "n14RefreshRecovered": true,
+    "sessionRestoredAfterReload": true,
+    "n09TitleShown": "That code did not match",
+    "counters": {
+      "quotePost": 0,
+      "accountEnquiry": 0,
+      "withdrawalPost": 0,
+      "transferConfirm": 0
+    }
+  },
+  "notes": [
+    "footer cycle Home→Transfer→History→Profile→Home verified with root markers",
+    "flow BANK-GATING: no clickable footer tab \"Home\"",
+    "N14: Refresh wallet re-fetch restored the balance read (no fabricated value)"
+  ],
+  "failures": [
+    "BANK-GATING: no clickable footer tab \"Home\""
+  ],
+  "files": [
+    {
+      "file": "01-validation-login-required.png",
+      "page": "validation-login-required",
+      "board": "O02 p5 Sign in — client validation (empty submit)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "02-validation-login-required-cont1.png",
+      "page": "validation-login-required-cont1",
+      "board": "O02 p5 Sign in — client validation (empty submit) (continued — scrolled to end)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "03-validation-registration-banner.png",
+      "page": "validation-registration-banner",
+      "board": "N08 p35 Registration validation error (server rejection)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "04-n23-history-empty.png",
+      "page": "n23-history-empty",
+      "board": "N23 p48 History empty (fresh zero-activity account)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "05-nav-transfer-chooser-two-routes.png",
+      "page": "nav-transfer-chooser-two-routes",
+      "board": "Transfer chooser — exactly two approved routes (F05/F09 entry)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "06-validation-amount-zero.png",
+      "page": "validation-amount-zero",
+      "board": "O21/O10 amount validation — zero refused before any quote request",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "07-validation-bank-account-incomplete.png",
+      "page": "validation-bank-account-incomplete",
+      "board": "F05 p70 To Banks — incomplete account number gated (no enquiry)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "08-n14-wallet-connection-error.png",
+      "page": "n14-wallet-connection-error",
+      "board": "N14 p41 Wallet connection error (induced dashboard abort)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "09-n14-wallet-connection-error-cont1.png",
+      "page": "n14-wallet-connection-error-cont1",
+      "board": "N14 p41 Wallet connection error (induced dashboard abort) (continued — scrolled to end)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "10-session-restore-authenticated.png",
+      "page": "session-restore-authenticated",
+      "board": "Session presentation — durable restore (supporting; pairs with WEB-AUTH-PERSISTENCE-REVIEW)",
+      "status": "ok",
+      "detail": ""
+    },
+    {
+      "file": "11-n09-verification-code-rejected.png",
+      "page": "n09-verification-code-rejected",
+      "board": "N09 p36 Verification code rejected (wrong code, field cleared)",
+      "status": "ok",
+      "detail": ""
+    }
+  ]
+}

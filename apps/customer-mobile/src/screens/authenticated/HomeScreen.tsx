@@ -272,6 +272,9 @@ export const HomeScreen: React.FC = () => {
           </View>
         )}
 
+        {/* N14 (v8 p41): a failed dashboard read leaves the wallet state UNKNOWN — the error
+            banner above is the whole state. The no-wallet card belongs only to a successful
+            read that found no wallet. */}
         {primaryWallet ? (
           <>
             <View style={styles.balanceCard}>
@@ -331,7 +334,7 @@ export const HomeScreen: React.FC = () => {
               ) : null}
             </View>
           </>
-        ) : (
+        ) : error ? null : (
           <View style={styles.noWalletCard}>
             <Text style={styles.noWalletTitle}>No wallet provisioned yet</Text>
             <Text style={styles.noWalletBody}>

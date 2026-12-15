@@ -1,0 +1,42 @@
+{
+  "round": "arena20-round4",
+  "flowsFilter": [
+    "N14"
+  ],
+  "capturedAt": "2026-12-15T20:21:53.591Z",
+  "head": "ca4f59269a2fbc8f50d04458bdc6506050c5656e",
+  "expo": "http://127.0.0.1:8081",
+  "elapsedSeconds": 4,
+  "boundaries": {
+    "financialWrites": "none (no quote POST, no confirm, no withdrawal commitment, no /fund)",
+    "providerCalls": "none (no account-enquiry, no KYC submission, console OTP only)",
+    "eligibilityFixtureSql": "none (read-only DB access; no TTL or validity is altered)",
+    "round3Harness": "never rerun; round3 evidence reused as-is for design comparison",
+    "openProviderStates": "O11 integrated capture + N02–N05 live reachability remain open",
+    "openNativeStates": "Android playback/splash handoff remain open (no SDK/adb)"
+  },
+  "assertions": {
+    "customerCProvisionedOnly": true,
+    "n14BannerPath": "tab-focus-refetch",
+    "n14RefreshRecovered": true,
+    "counters": {
+      "quotePost": 0,
+      "accountEnquiry": 0,
+      "withdrawalPost": 0,
+      "transferConfirm": 0
+    }
+  },
+  "notes": [
+    "N14: Refresh wallet re-fetch restored the balance read (no fabricated value)"
+  ],
+  "failures": [],
+  "files": [
+    {
+      "file": "01-n14-wallet-connection-error.png",
+      "page": "n14-wallet-connection-error",
+      "board": "N14 p41 Wallet connection error (induced dashboard abort)",
+      "status": "ok",
+      "detail": ""
+    }
+  ]
+}

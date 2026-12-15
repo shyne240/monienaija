@@ -262,6 +262,10 @@ describe('HomeScreen banking dashboard', () => {
     expect(getByText('Refresh wallet')).toBeTruthy();
     expect(getByText('Get help')).toBeTruthy();
     expect(queryByText('Available balance')).toBeNull();
+    // v8 p41 shows the banner as the whole wallet state: a failed read must never
+    // render the contradictory "No wallet provisioned yet" card underneath it.
+    expect(queryByText('No wallet provisioned yet')).toBeNull();
+    expect(queryByText('Contact support')).toBeNull();
   });
 });
 
