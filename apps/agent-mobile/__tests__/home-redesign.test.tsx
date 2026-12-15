@@ -136,7 +136,12 @@ const allAllowed = {
     { service: 'CASH_IN', canonicalService: 'CASH_IN', allowed: true, reason: null },
     { service: 'CASH_OUT', canonicalService: 'CASH_OUT', allowed: true, reason: null },
     { service: 'CASH_TO_CASH', canonicalService: 'CASH_TO_CASH', allowed: true, reason: null },
-    { service: 'WALLET_TRANSFER', canonicalService: 'WALLET_TRANSFER', allowed: true, reason: null },
+    {
+      service: 'WALLET_TRANSFER',
+      canonicalService: 'WALLET_TRANSFER',
+      allowed: true,
+      reason: null,
+    },
     {
       service: 'EXTERNAL_BANK_TRANSFER',
       canonicalService: 'EXTERNAL_BANK_TRANSFER',
@@ -302,12 +307,14 @@ describe('Agent Home redesign', () => {
     expect(getByTestId('financial-balance')).toBeTruthy();
   });
 
-  test('Add float is absent while capabilities are still loading (fail-closed)', () => {
-    primeMocks(undefined);
-    const { queryByTestId } = wrap();
+  test('Add float is absent while capabilities are still loading (fail-closed)', async () => {
+    primeMocks(allAllowed);
+    mockApi.getAgentCapabilities.mockReturnValue(new Promise(() => {}));
+    const { queryByTestId, getByTestId } = wrap();
+    await waitFor(() => expect(getByTestId('financial-balance')).toBeTruthy());
+    expect(getByTestId('capabilities-loading')).toBeTruthy();
     expect(queryByTestId('nav-add-float')).toBeNull();
   });
-
 
   test('Help is reachable from Home in every state, including a failed balance', async () => {
     mockApi.getAgentProfile.mockResolvedValue(profileFixture);
