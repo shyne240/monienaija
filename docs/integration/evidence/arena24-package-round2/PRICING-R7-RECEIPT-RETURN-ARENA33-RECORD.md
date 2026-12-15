@@ -53,15 +53,32 @@ Console errors: **`0`**. No proposals were approved, rejected, or executed. No d
 - **Live PostgreSQL records unchanged:** `products.BILL_PAYMENT` remained `version: 2`, `enabled: true`, `configuration_status: 'CONFIGURED'`, `status: 'ACTIVE'`, original description. `commission_rules.03cc96e2-...` remained `priority: 10`, `version: 3`, `is_active: true`.
 - **Hard reload honesty:** Verified `page.reload()` resets React state and returns to `/` (`bannerSurvivesHardReload: false`). **In-memory receipt and banner do NOT survive hard reload**; persisted proposals remain stored in PostgreSQL and reappear in `Change history` when reopening the product or rule.
 
-## 3. Affected Checks Only
+## 3. Affected Checks Only (Final Aggregate Run)
+
+After applying the R7b operator-usability update (readable proposal type, persisted status, next actor, `Copy reference`, collapsed `Diagnostics` `<details>`, and honest create-mode unavailability notice) and the `PRODUCT_MODIFY` selector scoping fix in `arena24-p15-p21-composition.test.tsx`:
 
 - `apps/admin-web`: `npx tsc --noEmit` → exit `0`.
-- `apps/admin-web`: `npx jest --testPathPattern='arena24-p15-p21-composition|arena24-p17-p19-editor-page|commercial-authoring|commercial-rules'` → `3/4` passed (`71/72`); fixed duplicate `PRODUCT_MODIFY` selector scope in `arena24-p15-p21-composition.test.tsx`, then re-ran `arena24-p15-p21-composition` → **`1/1` suite, `7/7` tests PASS** (0 `act(...)` warnings).
-- `apps/admin-web`: `npm run build` (`vite build`) → PASS (`546` modules, `5.86s`).
+- `apps/admin-web`: `npx jest --testPathPattern='arena24-p15-p21-composition|arena24-p17-p19-editor-page|commercial-authoring|commercial-rules' --maxWorkers=2 --no-coverage` (single aggregate run, all four suites together): **`4 passed, 4 total` suites, `73 passed, 73 total` tests** (`11.812 s`).
+  - `PASS __tests__/m2-commercial-authoring-surfaces.test.tsx`
+  - `PASS __tests__/arena24-p17-p19-editor-page.test.tsx` (pre-existing non-failing React `act(...)` warnings remain)
+  - `PASS __tests__/m2-commercial-authoring-contract.test.ts`
+  - `PASS __tests__/arena24-p15-p21-composition.test.tsx` (`0` `act(...)` warnings; includes modify, create-mode `resourceId: null`, `change-history` `403` error honesty, and P17 return/reload tests)
+- `apps/admin-web`: `npm run build` (`vite build`) → PASS (`546` modules, `5.79s`).
 
-## 4. Remaining Boundaries & Observations (Do Not Overclaim)
+## 4. R7b Continuation — Operator-Usability Banner & Create-Mode Live Check
 
-- **Not tested live in R7:** `mode === 'create'` (`POST /internal/products` / `POST /internal/commission-rules`) receipt + return banner (backend `change-history` requires non-empty `resourceId`, so the banner honestly states lookup requires a resource ID assigned at execution); checker approval / executor apply (explicitly prohibited by prompt); malformed-response and `409` stale-version refusal paths.
+Preserved commit `d46d9eeb24d2d4b0ae9966ca8d290feb9fae83e6` and layered a follow-up local correction:
+- **Banner copy & hierarchy (`CommercialRulesScreen.tsx`):**
+  - Leads with readable proposal type (`New product proposal`, `Product change proposal`, `New commission rule proposal`, `Commission rule change proposal`), `StatusBadge`, and who acts next (`"Next: an independent Finance Controller reviews and decides this proposal. Live configuration has not changed."` for `REQUESTED`).
+  - Adds a `Copy reference` action (clipboard write with textarea fallback, verified `"Copied"` in live Chromium).
+  - Moves `approvalId`, `actionType`, `resourceType`, and `resourceId` (`"Not assigned yet"` when `null`) into a collapsed `<details>` titled `Diagnostics` (`open === false` by default).
+- **Live R7b browser verification (`FINANCE_PREPARER`, disposable local PostgreSQL 18.4, `1440×1000`, `0` console errors, `0` approvals/executions):**
+  - **P19 create mode (`SYN_R7_CREATE_CHECK`, `enabled: false`):** `POST /api/v1/internal/products` → **`201`**, `d80c6084-53d6-4ee6-a30c-155ebf65d64a` (`status: REQUESTED`, `actionType: PRODUCT_MODIFY`, `resourceType: PRODUCT`, `resourceId: null`). Maker receipt stayed open (`assets/r7/P19-r7b-create-receipt-1440x1000.png`). On `Back to products` (`assets/r7/P19-r7b-create-after-back-1440x1000.png`): `GET /api/v1/internal/products?page=1&limit=20` (`200`), **zero** `change-history` calls (`changeHistoryCalled: false`), banner displayed `"New product proposal · REQUESTED"`, `"Registry confirmation is unavailable because this proposal has no resource ID yet."`, **no** `"Confirmed in change history"`, **no** raw UUID visible while `Diagnostics` was collapsed, expanding `Diagnostics` showed `d80c6084-...` / `PRODUCT_MODIFY` / `PRODUCT` / `Not assigned yet`, and `Copy reference` changed to `"Copied"`. Direct PostgreSQL query confirmed `SYN_R7_CREATE_CHECK` is **absent** from `products`.
+  - **P19 modify mode (`BILL_PAYMENT`):** `PATCH /api/v1/internal/products/BILL_PAYMENT` → **`200`**, `40e4b585-74f1-48af-946d-d5b6c3b4eefb` (`REQUESTED`, `2026-12-15T19:58:55.568Z`). On `Back to products` (`assets/r7/P19-r7b-modify-after-back-1440x1000.png`): `GET /api/v1/internal/commercial-configuration/change-history?actionType=PRODUCT_MODIFY&resourceId=BILL_PAYMENT` (`200`), banner displayed `"Product change proposal · REQUESTED"`, `"Confirmed in change history · requested 2026-12-15T19:58:55.568Z. Next: an independent Finance Controller reviews and decides this proposal. Live configuration has not changed."`, collapsed `Diagnostics`, and `Copy reference`. Direct PostgreSQL query confirmed `BILL_PAYMENT` stayed unchanged (`version: 2`, `enabled: true`, `ACTIVE`, original description) and both R7b proposals sit at `REQUESTED` (`approved_at: null`, `consumed_at: null`).
+
+## 5. Remaining Boundaries & Observations (Do Not Overclaim)
+
+- **Not exercised live in R7/R7b:** P17 create-mode (`POST /internal/commission-rules`) live submit (shares the exact same `resourceId === null` branch verified live on P19 create and covered by Jest); checker approval / executor apply (explicitly prohibited); malformed-response and `409` stale-version refusal paths.
 - **Pre-existing observations (untouched, outside R7 fix scope):**
   1. Left sidebar active highlight stays on `Products` when switching to `Commissions` via the in-page tab (Arena24-owned shell routing).
   2. When opening a `View details` drawer first, entering the P19 editor, and clicking `Back to products` without submitting (cancel path), the underlying `View details` drawer remains open until explicitly closed.

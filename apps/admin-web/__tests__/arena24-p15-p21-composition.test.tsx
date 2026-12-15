@@ -316,14 +316,70 @@ test('P19 product editor page refuses blank reason with zero writes, keeps verif
     expect(afterGets).toBeGreaterThan(initialGets);
   });
   const banner = await screen.findByTestId('last-subpage-proposal');
-  expect(banner.textContent).toContain('appr-prod-19');
+  expect(banner.textContent).toContain('Product change proposal');
   expect(banner.textContent).toContain('REQUESTED');
-  expect(await within(banner).findByText(/Confirmed in change history \(REQUESTED\)/i)).toBeTruthy();
+  expect(banner.textContent).toContain('Next: an independent Finance Controller');
+  expect(await within(banner).findByText(/Confirmed in change history/i)).toBeTruthy();
+  const details = banner.querySelector('details') as HTMLDetailsElement;
+  expect(details).not.toBeNull();
+  expect(details.open).toBe(false);
+  expect(details.textContent).toContain('appr-prod-19');
+  expect(details.textContent).toContain('PRODUCT_MODIFY');
+  expect(within(banner).getByRole('button', { name: 'Copy proposal reference' })).toBeTruthy();
   expect(
     (ApiClient.get as jest.Mock).mock.calls.some(([u]) =>
       String(u).includes('change-history?actionType=PRODUCT_MODIFY&resourceId=TRANSFER'),
     ),
   ).toBe(true);
+});
+
+test('P19 create-mode proposal retains receipt and honestly reports registry confirmation unavailable when resourceId is null', async () => {
+  session(['product.view', 'product.modify']);
+  (ApiClient.post as jest.Mock).mockResolvedValue({
+    approvalId: 'appr-prod-create-19',
+    actionType: 'PRODUCT_MODIFY',
+    resourceType: 'PRODUCT',
+    resourceId: null,
+    status: 'REQUESTED',
+  });
+
+  render(<CommercialRulesScreen initialTab="products" />);
+  expect(await screen.findByText('Transfer')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /Propose a new product|New product/i }));
+
+  const page = await screen.findByRole('region', { name: 'Product configuration editor' });
+  fireEvent.change(within(page).getByLabelText(/Product code/i), {
+    target: { value: 'SYN_NEW_PROD' },
+  });
+  fireEvent.change(within(page).getByLabelText(/Product name/i), {
+    target: { value: 'Synthetic new product' },
+  });
+  fireEvent.change(within(page).getByLabelText(/Reason/i), {
+    target: { value: 'Synthetic create-mode receipt check' },
+  });
+  fireEvent.click(within(page).getByRole('button', { name: 'Submit for approval' }));
+
+  await within(page).findByRole('heading', { name: 'Proposal recorded' });
+  const receiptSection = page.querySelector('.commercial-authoring__receipt') as HTMLElement;
+  expect(within(receiptSection).getByText('appr-prod-create-19')).toBeTruthy();
+  expect(ApiClient.post).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(within(page).getByRole('button', { name: 'Back to products' }));
+  const banner = await screen.findByTestId('last-subpage-proposal');
+  expect(banner.textContent).toContain('New product proposal');
+  expect(banner.textContent).toContain('REQUESTED');
+  expect(banner.textContent).toContain('Next: an independent Finance Controller');
+  expect(banner.textContent).toMatch(/Registry confirmation is unavailable/i);
+  expect(banner.textContent).not.toMatch(/Confirmed in change history/i);
+  const details = banner.querySelector('details') as HTMLDetailsElement;
+  expect(details.open).toBe(false);
+  expect(details.textContent).toContain('appr-prod-create-19');
+  expect(details.textContent).toContain('Not assigned yet');
+  expect(
+    (ApiClient.get as jest.Mock).mock.calls.some(([u]) =>
+      String(u).includes('change-history'),
+    ),
+  ).toBe(false);
 });
 
 test('P19 Back to products reports honestly when change-history re-verification fails', async () => {
@@ -437,7 +493,12 @@ test('P17 commission editor page keeps maker receipt open and shows persisted pe
     expect(afterGets).toBeGreaterThan(initialGets);
   });
   const banner = await screen.findByTestId('last-subpage-proposal');
-  expect(banner.textContent).toContain(apprId);
-  expect(await within(banner).findByText(/Confirmed in change history \(REQUESTED\)/i)).toBeTruthy();
+  expect(banner.textContent).toContain('Commission rule change proposal');
+  expect(banner.textContent).toContain('Next: an independent Finance Controller');
+  expect(await within(banner).findByText(/Confirmed in change history/i)).toBeTruthy();
+  const details = banner.querySelector('details') as HTMLDetailsElement;
+  expect(details.open).toBe(false);
+  expect(details.textContent).toContain(apprId);
+  expect(within(banner).getByRole('button', { name: 'Copy proposal reference' })).toBeTruthy();
   expect(within(banner).getByRole('link', { name: 'Open checker reference' })).toBeTruthy();
 });
