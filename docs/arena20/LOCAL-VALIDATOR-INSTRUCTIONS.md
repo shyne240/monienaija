@@ -23,8 +23,8 @@ instructions. The exact commit SHA and file path are provided in the conversatio
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\arena20-local-credential-validator.ps1 -Path .\sandbox-credentials.txt
    ```
-5. Wait for it to finish (each request has a 25-second timeout; the whole run is a few
-   requests at most). **Copy the entire output block back into the conversation.** The
+5. Wait for it to finish (one request per provider, 25-second timeout each — at most
+   two requests in total). **Copy the entire output block back into the conversation.** The
    output is safe to paste: it contains no values, fragments, encoded credentials, or
    provider response bodies — only line numbers, classifications, and status codes.
 
@@ -32,13 +32,13 @@ instructions. The exact commit SHA and file path are provided in the conversatio
 
 | Field | Meaning |
 |---|---|
-| `RESULT=PASS` | Credentials accepted per documented sandbox response semantics (Monnify: HTTP 200 + `requestSuccessful` + access token present; Dojah: HTTP 422 documented "unknown reference" or other documented auth-accepted codes) |
+| `RESULT=PASS` | **Documented positive success semantics only** — Monnify: HTTP 200 + `requestSuccessful` + access token present; Dojah: HTTP 200 (documented success response). A generic non-401 (incl. 422/403/404) is **never** treated as success |
 | `RESULT=REJECTED` | Documented credential rejection (HTTP 401, or Monnify `requestSuccessful=false`). **Not** treated as proof values are swapped — expiry, revocation, or wrong environment are equally possible |
-| `RESULT=INCONCLUSIVE` | Undocumented status, unparseable body, shape-assignment failure, or a **generic 404 (never counted as accepted credentials)** |
+| `RESULT=INCONCLUSIVE` | Any non-401 without documented positive success (422 unknown reference, 403, 400, generic 404, 5xx), unparseable body, or shape-assignment failure — **never counted as accepted credentials** |
 | `RESULT=NETWORK_BLOCKED` | DNS/TLS/connection failed before any HTTP request reached the provider (typical inside restricted sandboxes) |
 | `RESULT=UNVERIFIED_AMBIGUOUS` | The 10-digit line: contract-code vs account-number cannot be established by authentication — stays unverified |
-| `ORDER=as-listed / swapped` | Which mapping order produced the result (identified by original line numbers only) |
-| `ATTEMPT=n/6` | Requests used per provider (hard cap six) |
+| `ORDER=as-listed` | The single attempt uses the labelled roles exactly as listed — **no credential swapping is ever performed** |
+| `ATTEMPT=1/1` | Exactly one attempt per provider (hard cap — no retries, no swaps) |
 | `STOP=rate-limit-or-lockout-signal` | HTTP 419/423/425/429 or rate-limit/lockout body text — the whole run stops immediately |
 | `REDACTION_TEST=PASS` | Built-in self-check: no input value (or base64 form) appears in the output. `FAIL` exits with code 3 — do not paste that run |
 
@@ -53,7 +53,8 @@ Exit codes: `0` completed · `2` usage/parse error · `3` redaction self-test fa
   Dojah `GET /api/v1/messaging/otp/validate` with an unknown reference (authentication — it sends
   no OTP, creates nothing, verifies no identity).
 - **No identity verification, transfers, account creation, or chargeable calls.**
-- **≤ 6 requests per provider**, immediate stop on rate-limit/lockout signals.
+- **Exactly one attempt per provider** (labelled roles as listed; no credential swapping),
+  immediate stop on rate-limit/lockout signals.
 - **No echo/proxy/third-party service** — requests go only to the two fixed provider hosts.
 - Values, fragments, encoded credentials, tokens, and raw response bodies are **never printed**;
   a redaction self-test fails the run if any would appear.

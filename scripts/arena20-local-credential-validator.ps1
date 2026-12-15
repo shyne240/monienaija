@@ -12,12 +12,15 @@ WHAT IT DOES
                  (documented Basic base64(apiKey:secretKey) auth — no other endpoint)
       * Dojah    GET  https://sandbox.dojah.io/api/v1/messaging/otp/validate
                  (documented GET; sends no OTP, creates nothing, verifies no identity;
-                  an unknown reference_id returns documented422 = credentials accepted)
-  - Maximum6 requests per provider; the whole run stops on rate-limit/lockout signals
+                  an unknown reference_id returns documented422 — classified
+                  INCONCLUSIVE, never as authentication success)
+  - Exactly ONE attempt per provider (labelled roles as listed; NO credential
+    swapping); the whole run stops on rate-limit/lockout signals
     (HTTP419/423/425/429 or body text indicating rate limit/lockout — body text is
     inspected in memory and NEVER printed).
   - Classifies PASS / REJECTED / INCONCLUSIVE / NETWORK_BLOCKED using documented
-    response semantics. A generic HTTP404 is NEVER treated as accepted credentials.
+    response semantics. Authentication success requires documented POSITIVE success
+    semantics — a generic non-401 (incl.404/403/422) is NEVER treated as success.
   - Prints ONLY: provider, original line numbers, mapping roles, RESULT, HTTP status,
     attempt counts, and generic reason codes. It never prints values, fragments,
     encoded (base64) credentials, response bodies, or tokens. A built-in redaction
@@ -42,7 +45,7 @@ $ErrorActionPreference = 'Continue'
 # ---- Fixed official sandbox endpoints (never influenced by file content) ----
 $MONNIFY_LOGIN = 'https://sandbox.monnify.com/api/v1/auth/login'
 $DOJAH_VALIDATE = 'https://sandbox.dojah.io/api/v1/messaging/otp/validate?code=1234&reference_id=00000000-0000-0000-0000-000000000000'
-$MAX_PER_PROVIDER = 6
+$MAX_PER_PROVIDER = 1   # exactly one attempt per provider (owner rule)
 $STOP_STATUSES = @(419, 423, 425, 429)
 $STOP_BODY_PATTERN = '(?i)(rate.?limit|too many requests|lock.?out|account locked)'
 
@@ -191,20 +194,22 @@ function Invoke-DojahValidate([string]$appId, [string]$secretKey) {
   if (Test-StopSignal $r) { return @{ Result = 'STOP'; Status = $r.Status } }
   if ($r.Stage -eq 'transport') { return @{ Result = 'NETWORK_BLOCKED'; Status = 0 } }
   if ($r.Redirect) { return @{ Result = 'INCONCLUSIVE'; Status = 0; Reason = 'unexpected-redirect' } }
-  # Documented semantics (docs.dojah.io):401 auth rejected ·422 unknown reference (auth accepted)
-  # ·403 key valid but not permitted ·400 bad params ·429 rate limit.
-  # A generic404 is NEVER accepted as proof of credentials (owner rule).
+  # Owner rule: authentication success requires DOCUMENTED POSITIVE success semantics.
+  # HTTP200 (documented success response carrying the valid flag) is the ONLY pass.
+  # 401 = documented credential rejection. Every other non-401 (422 unknown reference,
+  # 403,400, generic404,5xx...) is INCONCLUSIVE — never treated as success.
+  # Stop statuses (419/423/425/429) were already handled above.
   switch ($r.Status) {
-    422 { return @{ Result = 'PASS'; Status = 422 } }
     200 { return @{ Result = 'PASS'; Status = 200 } }
-    403 { return @{ Result = 'PASS'; Status = 403; Reason = 'documented-key-valid' } }
     401 { return @{ Result = 'REJECTED'; Status = 401 } }
     404 { return @{ Result = 'INCONCLUSIVE'; Status = 404; Reason = 'generic-404-never-proof' } }
-    default { return @{ Result = 'INCONCLUSIVE'; Status = $r.Status; Reason = 'undocumented-status' } }
+    422 { return @{ Result = 'INCONCLUSIVE'; Status = 422; Reason = 'non-401-without-documented-success' } }
+    403 { return @{ Result = 'INCONCLUSIVE'; Status = 403; Reason = 'non-401-without-documented-success' } }
+    default { return @{ Result = 'INCONCLUSIVE'; Status = $r.Status; Reason = 'non-401-without-documented-success' } }
   }
 }
 
-# ---- Test plans (swap only on REJECTED; failure alone never proves a swap) ----
+# ---- Test plan: exactly one attempt per provider; no credential swapping ----
 Emit 'ARENA20-VALIDATOR-OUTPUT v1'
 Emit ('FILE_LINES_TOTAL=' + $rawLines.Count)
 
@@ -215,41 +220,20 @@ if (-not $script:Stopped) {
   if ($null -eq $apiKeyEntry -or $null -eq $secretEntry) {
     Emit ('MAP Monnify RESULT=INCONCLUSIVE reason=shape-assignment-failed')
   } else {
-    $order = @(
-      @{ Key = $apiKeyEntry; Sec = $secretEntry; Label = 'as-listed' },
-      @{ Key = $secretEntry; Sec = $apiKeyEntry; Label = 'swapped' }
-    )
-    $done = $false
-    $lastResult = ''
-    foreach ($o in $order) {
-      if ($done) { break }
-      if ($monnifyAttempts -ge $MAX_PER_PROVIDER) {
-        Emit ('MAP Monnify RESULT=INCONCLUSIVE reason=budget-exhausted')
-        break
+    $monnifyAttempts = 1
+    $res = Invoke-MonnifyLogin -apiKey $apiKeyEntry.Value -secretKey $secretEntry.Value
+    $mapLine = 'MAP Monnify LINE=' + $apiKeyEntry.Line + '->BANKING_MONNIFY_API_KEY LINE=' + $secretEntry.Line + '->BANKING_MONNIFY_SECRET_KEY ORDER=as-listed'
+    if ($res.Result -eq 'STOP') {
+      $script:Stopped = $true
+      $script:StopReason = 'rate-limit-or-lockout-signal'
+      Emit ($mapLine + ' RESULT=INCONCLUSIVE HTTP=' + $res.Status + ' ATTEMPT=1/' + $MAX_PER_PROVIDER + ' STOP=rate-limit-or-lockout-signal')
+    } elseif ($res.Result -eq 'PASS') {
+      Emit ($mapLine + ' RESULT=PASS HTTP=' + $res.Status + ' ATTEMPT=1/' + $MAX_PER_PROVIDER)
+    } else {
+      Emit ('ATTEMPT Monnify ORDER=as-listed RESULT=' + $res.Result + ' HTTP=' + $res.Status + ' ATTEMPT=1/' + $MAX_PER_PROVIDER)
+      if ($res.Result -eq 'REJECTED') {
+        Emit ($mapLine + ' RESULT=REJECTED ATTEMPT=1/' + $MAX_PER_PROVIDER + ' note=auth-failure-not-proof-of-swap-no-swap-performed')
       }
-      $monnifyAttempts++
-      $res = Invoke-MonnifyLogin -apiKey $o.Key.Value -secretKey $o.Sec.Value
-      $lastResult = $res.Result
-      if ($res.Result -eq 'STOP') {
-        $script:Stopped = $true
-        $script:StopReason = 'rate-limit-or-lockout-signal'
-        Emit ('MAP Monnify LINE=' + $o.Key.Line + '->BANKING_MONNIFY_API_KEY LINE=' + $o.Sec.Line + '->BANKING_MONNIFY_SECRET_KEY ORDER=' + $o.Label + ' RESULT=INCONCLUSIVE HTTP=' + $res.Status + ' ATTEMPT=' + $monnifyAttempts + '/' + $MAX_PER_PROVIDER + ' STOP=rate-limit-or-lockout-signal')
-        $done = $true
-        break
-      }
-      if ($res.Result -eq 'PASS') {
-        Emit ('MAP Monnify LINE=' + $o.Key.Line + '->BANKING_MONNIFY_API_KEY LINE=' + $o.Sec.Line + '->BANKING_MONNIFY_SECRET_KEY ORDER=' + $o.Label + ' RESULT=PASS HTTP=' + $res.Status + ' ATTEMPT=' + $monnifyAttempts + '/' + $MAX_PER_PROVIDER)
-        $done = $true
-      } elseif ($res.Result -eq 'REJECTED') {
-        Emit ('ATTEMPT Monnify ORDER=' + $o.Label + ' RESULT=REJECTED HTTP=' + $res.Status + ' ATTEMPT=' + $monnifyAttempts + '/' + $MAX_PER_PROVIDER)
-        # one swapped retry only (a rejection alone never proves the values are swapped)
-      } else {
-        Emit ('ATTEMPT Monnify ORDER=' + $o.Label + ' RESULT=' + $res.Result + ' HTTP=' + $res.Status + ' ATTEMPT=' + $monnifyAttempts + '/' + $MAX_PER_PROVIDER)
-        $done = $true   # NETWORK_BLOCKED / INCONCLUSIVE: do not retry the other order
-      }
-    }
-    if (-not $done -and $monnifyAttempts -gt 0) {
-      Emit ('MAP Monnify RESULT=' + $lastResult + ' ATTEMPTS=' + $monnifyAttempts + '/' + $MAX_PER_PROVIDER + ' note=auth-failure-not-proof-of-swap')
     }
   }
   if ($null -ne $ambiguousEntry) {
@@ -263,44 +247,22 @@ if (-not $script:Stopped) {
   } else {
     $d0 = $dojahOrdered[0]
     $d1 = $dojahOrdered[1]
-    $order = @(
-      @{ App = $d0; Sec = $d1; Label = 'as-listed' },
-      @{ App = $d1; Sec = $d0; Label = 'swapped' }
-    )
-    $done = $false
-    $lastResult = ''
-    foreach ($o in $order) {
-      if ($done) { break }
-      if ($dojahAttempts -ge $MAX_PER_PROVIDER) {
-        Emit ('MAP Dojah RESULT=INCONCLUSIVE reason=budget-exhausted')
-        break
+    $dojahAttempts = 1
+    $res = Invoke-DojahValidate -appId $d0.Value -secretKey $d1.Value
+    $mapLine = 'MAP Dojah LINE=' + $d0.Line + '->DOJAH_APP_ID LINE=' + $d1.Line + '->DOJAH_SECRET_KEY ORDER=as-listed'
+    $reason = ''
+    if ($res.ContainsKey('Reason') -and [string]$res.Reason -ne '') { $reason = ' reason=' + $res.Reason }
+    if ($res.Result -eq 'STOP') {
+      $script:Stopped = $true
+      $script:StopReason = 'rate-limit-or-lockout-signal'
+      Emit ($mapLine + ' RESULT=INCONCLUSIVE HTTP=' + $res.Status + ' ATTEMPT=1/' + $MAX_PER_PROVIDER + ' STOP=rate-limit-or-lockout-signal')
+    } elseif ($res.Result -eq 'PASS') {
+      Emit ($mapLine + ' RESULT=PASS HTTP=' + $res.Status + ' ATTEMPT=1/' + $MAX_PER_PROVIDER + $reason)
+    } else {
+      Emit ('ATTEMPT Dojah ORDER=as-listed RESULT=' + $res.Result + ' HTTP=' + $res.Status + ' ATTEMPT=1/' + $MAX_PER_PROVIDER + $reason)
+      if ($res.Result -eq 'REJECTED') {
+        Emit ($mapLine + ' RESULT=REJECTED ATTEMPT=1/' + $MAX_PER_PROVIDER + ' note=auth-failure-not-proof-of-swap-no-swap-performed')
       }
-      $dojahAttempts++
-      $res = Invoke-DojahValidate -appId $o.App.Value -secretKey $o.Sec.Value
-      $lastResult = $res.Result
-      if ($res.Result -eq 'STOP') {
-        $script:Stopped = $true
-        $script:StopReason = 'rate-limit-or-lockout-signal'
-        Emit ('MAP Dojah LINE=' + $o.App.Line + '->DOJAH_APP_ID LINE=' + $o.Sec.Line + '->DOJAH_SECRET_KEY ORDER=' + $o.Label + ' RESULT=INCONCLUSIVE HTTP=' + $res.Status + ' ATTEMPT=' + $dojahAttempts + '/' + $MAX_PER_PROVIDER + ' STOP=rate-limit-or-lockout-signal')
-        $done = $true
-        break
-      }
-      if ($res.Result -eq 'PASS') {
-        $reason = ''
-        if ($res.ContainsKey('Reason') -and [string]$res.Reason -ne '') { $reason = ' reason=' + $res.Reason }
-        Emit ('MAP Dojah LINE=' + $o.App.Line + '->DOJAH_APP_ID LINE=' + $o.Sec.Line + '->DOJAH_SECRET_KEY ORDER=' + $o.Label + ' RESULT=PASS HTTP=' + $res.Status + ' ATTEMPT=' + $dojahAttempts + '/' + $MAX_PER_PROVIDER + $reason)
-        $done = $true
-      } elseif ($res.Result -eq 'REJECTED') {
-        Emit ('ATTEMPT Dojah ORDER=' + $o.Label + ' RESULT=REJECTED HTTP=' + $res.Status + ' ATTEMPT=' + $dojahAttempts + '/' + $MAX_PER_PROVIDER)
-      } else {
-        $reason = ''
-        if ($res.ContainsKey('Reason') -and [string]$res.Reason -ne '') { $reason = ' reason=' + $res.Reason }
-        Emit ('ATTEMPT Dojah ORDER=' + $o.Label + ' RESULT=' + $res.Result + ' HTTP=' + $res.Status + ' ATTEMPT=' + $dojahAttempts + '/' + $MAX_PER_PROVIDER + $reason)
-        $done = $true
-      }
-    }
-    if (-not $done -and $dojahAttempts -gt 0) {
-      Emit ('MAP Dojah RESULT=' + $lastResult + ' ATTEMPTS=' + $dojahAttempts + '/' + $MAX_PER_PROVIDER + ' note=auth-failure-not-proof-of-swap')
     }
   }
 }
