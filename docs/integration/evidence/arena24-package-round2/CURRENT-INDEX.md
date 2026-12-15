@@ -58,7 +58,7 @@ Event configuration (N17–N19, `06b6f89`): governed no-op EMAIL configuration b
 
 N17–N19 read-back: the checker's browser reject of `9de46009-…` is recorded on the server (REJECTED, actor FINANCE_CONTROLLER, 04:21:46Z). The earlier "no request sent" reading was a stale list. EMAIL remains disabled. See `EVENT-CONFIGURATION-CHAIN.md`.
 
-Delivery inspector (`5017ce8`): browser-checked on the persisted delivery; FINANCE_CONTROLLER sees the scope banner and no delivery reads (API 403 `FUNCTION_MISSING`).
+Delivery inspector (`5017ce8`): browser-checked on the persisted delivery. FINANCE_CONTROLLER (no `notification.view_deliveries` function) sees the permission banner and no delivery reads. API returns 403 `FUNCTION_MISSING` on the list and the detail. This is a function-permission refusal. The institution-scope predicate was NOT exercised.
 
 Test-send classification (`2713308`): refusal only on structured backend codes; uncertain otherwise. Backend spec counts `provider.send` calls.
 
