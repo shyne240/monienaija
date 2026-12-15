@@ -11,6 +11,7 @@ jest.mock('../src/services/agent-api', () => ({
   getAgentFinancialPosition: jest.fn(),
   getAgentCapabilities: jest.fn(),
   getAgentReceivingNumber: jest.fn(),
+  getAgentTransactions: jest.fn(),
   describeApiError: jest.requireActual('../src/services/agent-api').describeApiError,
 }));
 
@@ -19,6 +20,7 @@ const mockApi = jest.requireMock('../src/services/agent-api') as {
   getAgentFinancialPosition: jest.Mock;
   getAgentCapabilities: jest.Mock;
   getAgentReceivingNumber: jest.Mock;
+  getAgentTransactions: jest.Mock;
 };
 
 jest.mock('@react-navigation/native', () => ({
@@ -118,6 +120,10 @@ function wrap(ui: React.ReactElement) {
 describe('HomeScreen (real Agent operating context)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockApi.getAgentTransactions.mockResolvedValue({
+      items: [],
+      pagination: { page: 1, limit: 3, total: 0, totalPages: 0, hasNextPage: false },
+    });
     useAuthStore.setState({
       isAuthenticated: true,
       isLoading: false,
