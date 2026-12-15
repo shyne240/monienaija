@@ -165,10 +165,14 @@ export class A2WorkforceSessionService {
     if (!s) throw new UnauthorizedException('Session not found');
     if (s.principalId !== principal.principalId && !principal.scopes.includes('privileged:execute'))
       throw new UnauthorizedException('Session revocation denied');
-    s.status = 'REVOKED';
-    s.revokedAt = now;
-    s.revokeReason = reason.slice(0, 500);
-    await r.save(s);
+    // Do not save a stale full entity: validation or another writer may have changed
+    // authentication evidence or scopes after the authorization read. Bind the update to
+    // the principal that was checked, and change only revocation fields.
+    const result = await r.update(
+      { id: sessionId, principalId: s.principalId },
+      { status: 'REVOKED', revokedAt: now, revokeReason: reason.slice(0, 500) },
+    );
+    if (result.affected !== 1) throw new UnauthorizedException('Session revocation denied');
   }
   /**
    * V1-SECURITY-SUPER-ADMIN-RECOVERY-01: manager-scoped (unlike `revoke()` above, which uses
@@ -184,15 +188,11 @@ export class A2WorkforceSessionService {
     reason: string,
     now = new Date(),
   ): Promise<number> {
-    const r = manager.getRepository(A2WorkforceSession),
-      rows = await r.find({ where: { principalId, status: 'ACTIVE' } });
-    for (const row of rows) {
-      row.status = 'REVOKED';
-      row.revokedAt = now;
-      row.revokeReason = reason.slice(0, 500);
-    }
-    if (rows.length) await r.save(rows);
-    return rows.length;
+    const result = await manager.getRepository(A2WorkforceSession).update(
+      { principalId, status: 'ACTIVE' },
+      { status: 'REVOKED', revokedAt: now, revokeReason: reason.slice(0, 500) },
+    );
+    return result.affected ?? 0;
   }
   /**
    * V1-ADMIN-AUTHORIZATION-RUNTIME-01: roles/scopes now resolve against BOTH sources —

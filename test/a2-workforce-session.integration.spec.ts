@@ -7,7 +7,7 @@ import type { DataSource } from 'typeorm';
 import { AuditEvent } from '../src/operations/audit-event.entity';
 import { AuditService } from '../src/operations/audit.service';
 import { A2WorkforceOidcService } from '../src/authorization/workforce-oidc.service';
-import { A2FinanceRoleAssignment } from '../src/authorization/workforce-authentication.entity';
+import { A2FinanceRoleAssignment, A2WorkforceSession } from '../src/authorization/workforce-authentication.entity';
 import { A2WorkforceSessionService } from '../src/authorization/workforce-session.service';
 import { workforceConfiguration } from '../src/authorization/workforce-configuration';
 import type { A2WorkforceConfigurationV1 } from '../src/authorization/workforce-authentication.types';
@@ -383,6 +383,61 @@ describe('A2 workforce session (real PostgreSQL + real JWKS endpoint)', () => {
     await expect(
       sessions.validate(session.accessToken, config.internalAudience),
     ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('revocation preserves a concurrent session-field update instead of saving a stale entity', async () => {
+    const evidence = await oidc.validate(signJwt(assertionPayload()));
+    const session = await establishSession(evidence);
+    const repository = dataSource.getRepository(A2WorkforceSession);
+    const findOne = repository.findOne.bind(repository);
+    const spy = jest.spyOn(repository, 'findOne').mockImplementationOnce(async (options) => {
+      const stale = await findOne(options);
+      await dataSource.query("UPDATE a2_workforce_sessions SET audience='updated-audience' WHERE id=$1", [session.sessionId]);
+      return stale;
+    });
+    try {
+      await sessions.revoke(session.sessionId, session.principal, 'synthetic revocation');
+    } finally {
+      spy.mockRestore();
+    }
+    const row = await repository.findOneByOrFail({ id: session.sessionId });
+    expect(row.status).toBe('REVOKED');
+    expect(row.audience).toBe('updated-audience');
+    expect(row.revokedAt).not.toBeNull();
+  });
+
+  it('refuses revocation if the session principal changes after the authorization read', async () => {
+    const evidence = await oidc.validate(signJwt(assertionPayload()));
+    const session = await establishSession(evidence);
+    const repository = dataSource.getRepository(A2WorkforceSession);
+    const findOne = repository.findOne.bind(repository);
+    const spy = jest.spyOn(repository, 'findOne').mockImplementationOnce(async (options) => {
+      const stale = await findOne(options);
+      await dataSource.query("UPDATE a2_workforce_sessions SET principal_id='synthetic-other' WHERE id=$1", [session.sessionId]);
+      return stale;
+    });
+    try {
+      await expect(sessions.revoke(session.sessionId, session.principal, 'synthetic')).rejects.toBeInstanceOf(UnauthorizedException);
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await repository.findOneByOrFail({ id: session.sessionId })).status).toBe('ACTIVE');
+  });
+
+  it('bulk session revocation changes only active rows for the selected principal', async () => {
+    const evidence = await oidc.validate(signJwt(assertionPayload()));
+    const session = await establishSession(evidence);
+    const other = await establishSession(await oidc.validate(signJwt(assertionPayload())));
+    const count = await dataSource.transaction((manager) =>
+      sessions.revokeAllForPrincipal(manager, evidence.principalId, 'synthetic bulk revoke'),
+    );
+    expect(count).toBe(1);
+    const repository = dataSource.getRepository(A2WorkforceSession);
+    expect((await repository.findOneByOrFail({ id: session.sessionId })).status).toBe('REVOKED');
+    expect((await repository.findOneByOrFail({ id: other.sessionId })).status).toBe('ACTIVE');
+    expect(await dataSource.transaction((manager) =>
+      sessions.revokeAllForPrincipal(manager, evidence.principalId, 'replay'),
+    )).toBe(0);
   });
 
   it('refuses an unknown session token', async () => {
