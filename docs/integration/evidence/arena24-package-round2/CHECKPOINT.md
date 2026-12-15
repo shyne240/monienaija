@@ -314,7 +314,7 @@ Open dependencies: executor and approver were the same FINANCE_CONTROLLER sessio
 ## Continuation note (2026-12-15, after 7fba028)
 
 Done this round:
-- `5017ce8`: delivery inspector N10 layout. Browser-checked on the persisted SENT SMS row (badge "Accepted by provider", receipt card "Device receipt: Not verified", simulated label once). FINANCE_CONTROLLER: scope banner, no delivery reads. API: FINANCE_CONTROLLER 403 FUNCTION_MISSING; SUPER_ADMIN 200. Outcome suite 8/8.
+- `5017ce8`: delivery inspector N10 layout. Browser-checked on the persisted SENT SMS row (badge "Accepted by provider", receipt card "Device receipt: Not verified", simulated label once). FINANCE_CONTROLLER: permission banner (notification.view_deliveries function missing; FUNCTION_MISSING), no delivery reads. Institution-scope predicate not exercised. API: FINANCE_CONTROLLER 403 FUNCTION_MISSING; SUPER_ADMIN 200. Outcome suite 8/8.
 - N17–N19 read-back: `9de46009-…` REJECTED on the server, actor FINANCE_CONTROLLER, 04:21:46Z. Browser reload shows REJECTED with only Inspect. EMAIL still `enabled: false`, configuration version 2. Recorded in `EVENT-CONFIGURATION-CHAIN.md` (`7b3b621`) and `assets/n19-approvals-readback.png`.
 - Repository index: provider link present in HEAD (`93848ee`). Captures for f24bc84 linked (`7fba028`).
 - Drive: live index `1jA7K79…` updated in place (04:34:47Z), now carrying the captures section. Captures uploaded and shared (reader, anyone with link, not discoverable): N23 `1rmOVlj…`, N20 `1QXYVJ…`, N11 SMS `1S4QsZ…`, N11 EMAIL refused `1Iyf-q…`. `1tsSXJQq…` and the live index show anyone-reader, discovery off.
