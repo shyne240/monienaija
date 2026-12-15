@@ -124,3 +124,14 @@ Revision key: `24e997c` = P17/P18 page composition and tests; `c1a3e45` = P18/P1
 - Still open: focused review pages (N05, N18, N21); activation and receipt pages (N06, N15, N19, N22, N23); N03, N07 composition; N08/N20 provider review card and browser approval; N14 saved-send card (waiting for Arena35 handoff).
 - Pending integration: Arena 33 R8 client-validation fix `1bc383580f8eaaafd31cf4bb03792ba1a0e1788f`, awaiting Arena 21 review. Not merged here, not duplicated.
 - Verification: `tsc` 0; 3 suites / 49 tests on the change-review helper and the workspace and management suites; unit tests for the result card added (4 cases).
+
+## Arena 33 R8 integration and batch 5 (5f02cd4, dfb58c7)
+
+- R8 integrated locally from `arena/68f7b849-monienaija` at `1bc3835` (merge `5f02cd4`, base `fecdab8`). `tsc` 0; 20 Pricing and composition suites / 222 tests pass.
+- Browser check (FINANCE_PREPARER, read-only, reason-only product create submitted): 7 required-field errors and the summary alert shown; `writes: []`; no request made. Screenshot https://drive.google.com/file/d/1DjmyUHvO5Cbiy7v_S4A8Iia3ZLwxnyYB/view?usp=drivesdk . Complete-proposal evidence is reused from the R8 record (`PRICING-R8-F1-VALIDATION-AND-REVIEW-RECONCILIATION-ARENA33-RECORD.md`).
+- Client F1 verified fixed. Backend request-time validation remains OPEN (not closed by this batch).
+- Focused review (N21): Based-on line added to the change inspector (`dfb58c7`), unit tests 2 cases added. Browser re-check of the inspector after this change: not re-run for the Based-on line; the Based-on line is unit-tested only.
+- "Message sent: No" audited. Used only in change-governance copy (approval, execution, result card, stage card). `executeChange` writes only event configuration, template registry and change-request rows; it does not insert into the outbox or call a provider. Not used for test-send or delivery outcomes.
+- Provider credential wording corrected to returned fields: the key value is not returned; the overview returns a stored flag and a key fingerprint. The shared workspace sentence in `ProviderConfigurationWorkspace.tsx` (line ~1087) still says "Stored keys are never returned" and is recorded for coordinator review.
+- Live index: NOT updated in this batch (see repository index).
+- Still open: N05/N18/N21 separate route; N06/N15/N19/N22/N23 activation pages; N03/N07 composition; N20 provider-proposal review card; N14 (Arena35 handoff pending).

@@ -788,7 +788,7 @@
     "api_wiring": "wired-write",
     "browser_acceptance": "driven-browser-inspector-read-only",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Partial. EMAIL CURRENT|PROPOSED (subject/body and gate) and stage card built. Based-on line shows loaded active version, Not loaded on the Approvals tab. Focused review page not built. F1 closed (10e22a6).",
+    "remaining_dependency": "Partial. EMAIL CURRENT|PROPOSED, stage card and Based-on line (loaded active version; Not loaded on the Approvals tab) built (dfb58c7). Focused review as an in-tab single-change view; separate route not built. F1 closed (10e22a6).",
     "notes": "Round 2 approval 14f0cc88 visible in FINANCE_CONTROLLER session queue; maker and checker separation by server authorization. | Batch 3/4 (04d9494, 97ed536, b7ff1cd): browser SUPER_ADMIN read-only, writes none; FINANCE_AUDITOR inspector and Test-Send opened, reopen not exercised; N11 refusal reused. Publication: 1x_amu9CtjFz8O7NN0RJfVvnmKrEJXzzR / 1-B0xkNNwHsnrT4EbASnKuwGMJ0_d0HR9 / 1xDA9gugX4TYR0IGgreWNO7ca-fr_5Vk7 / 1NvSdw-Bd6xsU7-7rLrF37s1GQh2Pe_xP (Drive, anyone-with-link reader), note 1eCwfqm40kBxno6NRr3qaoS84JX2cWqUV3lsdFSgnQJA."
   },
   "N22": {
@@ -820,7 +820,7 @@
     "api_wiring": "wired-write",
     "browser_acceptance": "driven-browser-reopen-read-only",
     "evidence_type": "simulated-provider",
-    "remaining_dependency": "Partial. Stage card (propose, approve, activate, verify) and write-only credential line now in the Providers > Provider configuration tab (04d9494, b7ff1cd). Browser propose form not driven; the propose step was API. Real provider credentials out of scope.",
+    "remaining_dependency": "Partial. Stage card (propose, approve, activate, verify) and write-only credential line (wording checked against returned fields: stored flag and key fingerprint, not key value) now in the Providers > Provider configuration tab (04d9494, b7ff1cd). Browser propose form not driven; the propose step was API. Real provider credentials out of scope.",
     "notes": "EMAIL provider proposal (console, enabled false) created by SUPER_ADMIN via API, 3d4b8116. Browser reopen shows the Email provider card. | Batch 3/4 (04d9494, 97ed536, b7ff1cd): browser SUPER_ADMIN read-only, writes none; FINANCE_AUDITOR inspector and Test-Send opened, reopen not exercised; N11 refusal reused. Publication: 1x_amu9CtjFz8O7NN0RJfVvnmKrEJXzzR / 1-B0xkNNwHsnrT4EbASnKuwGMJ0_d0HR9 / 1xDA9gugX4TYR0IGgreWNO7ca-fr_5Vk7 / 1NvSdw-Bd6xsU7-7rLrF37s1GQh2Pe_xP (Drive, anyone-with-link reader), note 1eCwfqm40kBxno6NRr3qaoS84JX2cWqUV3lsdFSgnQJA."
   },
   "N20": {
@@ -828,7 +828,7 @@
     "api_wiring": "wired-write",
     "browser_acceptance": "driven-browser-reopen-read-only",
     "evidence_type": "simulated-provider",
-    "remaining_dependency": "Partial. Saved-result contract and write-only credential line on the Provider configuration tab (b7ff1cd). Provider-proposal review card not built. Browser approval and activation not driven; decisions were API.",
+    "remaining_dependency": "Partial. Saved-result contract and write-only credential line (wording checked against returned fields: stored flag and key fingerprint, not key value) on the Provider configuration tab (b7ff1cd). Provider-proposal review card not built. Browser approval and activation not driven; decisions were API.",
     "notes": "Checker approve 200 (FC), activate 200 (SA, MFA), replay 409. Result: provider console, enabled false, CONSOLE_ONLY. No real provider enabled. | Batch 3/4 (04d9494, 97ed536, b7ff1cd): browser SUPER_ADMIN read-only, writes none; FINANCE_AUDITOR inspector and Test-Send opened, reopen not exercised; N11 refusal reused. Publication: 1x_amu9CtjFz8O7NN0RJfVvnmKrEJXzzR / 1-B0xkNNwHsnrT4EbASnKuwGMJ0_d0HR9 / 1xDA9gugX4TYR0IGgreWNO7ca-fr_5Vk7 / 1NvSdw-Bd6xsU7-7rLrF37s1GQh2Pe_xP (Drive, anyone-with-link reader), note 1eCwfqm40kBxno6NRr3qaoS84JX2cWqUV3lsdFSgnQJA."
   },
   "N11": {
