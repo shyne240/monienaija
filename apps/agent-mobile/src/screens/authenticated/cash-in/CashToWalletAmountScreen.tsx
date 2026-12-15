@@ -60,7 +60,7 @@ export const CashToWalletAmountScreen: React.FC = () => {
       style={styles.flex}
     >
       <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>How much cash did you receive?</Text>
+        <Text style={styles.title}>Enter cash-in amount</Text>
         <Text style={styles.helper}>
           Crediting wallet of <Text style={styles.strong}>{recipient.display}</Text> (
           {recipient.receivingNumber}).

@@ -172,6 +172,12 @@ describe('Cash→Wallet — amount step', () => {
     };
   });
 
+  test('amount heading does not imply cash was already collected', () => {
+    const { getByText, queryByText } = wrap(<CashToWalletAmountScreen />);
+    expect(getByText('Enter cash-in amount')).toBeTruthy();
+    expect(queryByText('How much cash did you receive?')).toBeNull();
+  });
+
   test('5. amount validation: zero/negative/3dp/bad input blocked client-side', () => {
     const { getByTestId, getByText } = wrap(<CashToWalletAmountScreen />);
     fireEvent.changeText(getByTestId('amount-input'), '0');
