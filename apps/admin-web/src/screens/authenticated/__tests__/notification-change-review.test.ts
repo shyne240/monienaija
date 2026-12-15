@@ -1,4 +1,5 @@
 import {
+  basedOnLine,
   changeResultRows,
   changeStages,
   gateComparisonRows,
@@ -176,5 +177,18 @@ describe('change result card', () => {
       .join(' ');
     expect(text).not.toMatch(/revalidat/i);
     expect(text).toMatch(/no reopen action exists/i);
+  });
+});
+
+describe('based-on line', () => {
+  it('names the loaded active version for a template proposal', () => {
+    const rec = base({ changeType: 'TEMPLATE_CREATE', channel: 'EMAIL', status: 'PENDING_APPROVAL' });
+    const tpl = { eventType: 'customer.funding.approved', channel: 'EMAIL', version: 1, isActive: true, subject: 's', body: 'b' } as unknown as NotificationTemplateVersion;
+    expect(basedOnLine(rec, [tpl], true)).toBe('Based on active version 1 (loaded).');
+    expect(basedOnLine(rec, [tpl], false)).toBe('Based on: Not loaded.');
+  });
+
+  it('is null for an event gate change', () => {
+    expect(basedOnLine(base({ status: 'PENDING_APPROVAL' }), [], true)).toBeNull();
   });
 });

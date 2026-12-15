@@ -237,3 +237,17 @@ export function changeResultRows(
   });
   return rows;
 }
+
+/**
+ * "Based on" line for a template proposal (matrix N21): the ACTIVE version the proposal was
+ * drafted against, from the loaded template list only. Null for event gate changes.
+ */
+export function basedOnLine(
+  record: NotificationChangeRequestRecord,
+  templates: NotificationTemplateVersion[],
+  loadedChannel: boolean,
+): string | null {
+  if (record.changeType !== 'TEMPLATE_CREATE' && record.changeType !== 'TEMPLATE_ACTIVATE') return null;
+  const active = currentActiveTemplate(record, templates, loadedChannel);
+  return active ? `Based on active version ${active.version} (loaded).` : 'Based on: Not loaded.';
+}

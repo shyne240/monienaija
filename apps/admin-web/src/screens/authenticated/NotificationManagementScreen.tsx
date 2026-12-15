@@ -6,6 +6,7 @@ import { classifyTestSendError, classifyTestSendResponse } from './notification-
 import { describeDeliveryOutcome } from './notification-delivery-outcome';
 import {
   CHANGE_REVIEW_NOTE,
+  basedOnLine,
   changeResultRows,
   changeStages,
   gateComparisonRows,
@@ -1821,8 +1822,8 @@ const NotificationManagementWorkspace: React.FC<{
                     and activation sends no message.
                   </p>
                   <p style={styles.cardDesc} data-testid="provider-credential-handling">
-                    Credential handling: provider API keys are write-only. Stored keys are never
-                    returned after save.
+                    Credential handling: the key value is write-only and is not returned after save.
+                    The status shows only whether a credential is configured and a key fingerprint.
                   </p>
                 </div>
               </aside>
@@ -3626,6 +3627,20 @@ const NotificationManagementWorkspace: React.FC<{
                         </div>
                       ) : null,
                     )}
+                    {(() => {
+                      const line = basedOnLine(
+                        reviewedChange,
+                        templates,
+                        reviewedChange.channel === 'SMS' || reviewedChange.channel === 'EMAIL'
+                          ? loadedTemplateChannels[reviewedChange.channel]
+                          : false,
+                      );
+                      return line ? (
+                        <p data-testid="change-based-on" style={{ ...styles.cardDesc, marginTop: 12 }}>
+                          {line}
+                        </p>
+                      ) : null;
+                    })()}
                     {(() => {
                       const rows = [
                         ...gateComparisonRows(reviewedChange, events, eventsSource === 'LIVE'),
