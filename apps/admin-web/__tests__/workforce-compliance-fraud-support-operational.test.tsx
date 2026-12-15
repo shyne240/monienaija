@@ -390,7 +390,7 @@ describe('Workforce Compliance, Fraud, KYC Review & Support Operational Surfaces
     render(<SupportTicketsScreen onNavigateToCustomer={onNavigateToCustomer} />);
 
     expect(await screen.findByText('TKT-OPS-0001')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View' }));
 
     const openCustomerBtn = await screen.findByRole('button', { name: 'Open Customer 360°' });
     fireEvent.click(openCustomerBtn);
