@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { RouteProp} from '@react-navigation/native';
+import type { RouteProp } from '@react-navigation/native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -207,7 +207,8 @@ export const CashToCashConfirmScreen: React.FC = () => {
       style={styles.flex}
     >
       <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>Confirm Cash→Cash Transfer</Text>
+        <Text style={styles.title}>Review cash transfer</Text>
+        <Text style={styles.reviewHelper}>Check the details before authorizing.</Text>
 
         <Card style={styles.card} testID="c2c-confirm-summary-card">
           <SummaryRow label="Sender phone" value={senderPhone} testID="c2c-confirm-sender-phone" />
@@ -297,6 +298,11 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
     color: brand.ink.strong,
+  },
+  reviewHelper: {
+    fontSize: theme.typography.sizes.sm,
+    color: brand.ink.muted,
+    lineHeight: 20,
   },
   card: {},
   row: {
