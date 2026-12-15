@@ -87,6 +87,25 @@ export const FILTERS: Readonly<Record<string, readonly Filter[]>> = {
 };
 
 export const WINDOW_STATES = ['In window', 'Scheduled', 'Ended', 'Window unavailable'] as const;
+/**
+ * Combined operational meaning. The stored active flag and the date window are separate facts:
+ * a rule is applied only when the flag is on AND its date window contains the instant. The
+ * window label alone never says the rule is applied.
+ */
+export function operationalStatus(row: DataRecord, at: number): string {
+  if (row.isActive !== true) return 'Not applied: flag off';
+  switch (windowState(row, at)) {
+    case 'In window':
+      return 'Applied now';
+    case 'Scheduled':
+      return 'Not applied yet: starts later';
+    case 'Ended':
+      return 'Not applied: window ended';
+    default:
+      return 'Not applied: window unavailable';
+  }
+}
+
 export function windowState(row: DataRecord, at: number): (typeof WINDOW_STATES)[number] {
   const from = typeof row.effectiveFrom === 'string' ? Date.parse(row.effectiveFrom) : NaN;
   const to =

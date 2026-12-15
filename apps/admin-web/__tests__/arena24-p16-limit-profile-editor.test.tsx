@@ -143,3 +143,32 @@ test('a saved edit shows its version and reopens the saved profile from the serv
   fireEvent.click(screen.getByRole('button', { name: 'Open saved profile' }));
   expect(await screen.findByText('Renamed')).toBeTruthy();
 });
+
+test('the rule count comes from the rules registry total and never changes the configuration status shown', async () => {
+  session(['limit.view']);
+  (ApiClient.get as jest.Mock).mockImplementation((url: string) =>
+    Promise.resolve(
+      url.includes('/limit-profiles/CUSTOMER_STD/rules?')
+        ? { data: [], total: 7, page: 1, limit: 1, totalPages: 7 }
+        : page([profile]),
+    ),
+  );
+  render(<CommercialRulesScreen initialTab="limits" />);
+  fireEvent.click(await screen.findByText('View details'));
+  expect(await screen.findByText(/Threshold rules on this profile: 7/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Edit limit profile' })).toBeNull();
+});
+
+test('a failed rules read is shown as unavailable, never as zero', async () => {
+  session(['limit.view']);
+  (ApiClient.get as jest.Mock).mockImplementation((url: string) =>
+    url.includes('/limit-profiles/CUSTOMER_STD/rules?')
+      ? Promise.reject(new Error('Rules registry offline'))
+      : Promise.resolve(url.startsWith('/internal/limit-profiles?') ? page([profile]) : page([])),
+  );
+  render(<CommercialRulesScreen initialTab="limits" />);
+  fireEvent.click(await screen.findByText('View details'));
+  const alert = await screen.findByText(/Threshold rules unavailable/);
+  expect(alert.textContent).toContain('Threshold rules unavailable: Rules registry offline');
+  expect(alert.textContent).toContain('not shown as zero');
+});

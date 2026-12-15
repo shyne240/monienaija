@@ -31,3 +31,8 @@ Screenshots (`assets/`): `p16-create-review-1440.png`, `p16-create-result-1440.p
 - Profile detail does not show the rule count or rule summary; rules are reached through the rule registry.
 - No rendered comparison against the approved P16 frame.
 - Rule-level changes (maker-checker) are not re-verified in this frame.
+
+## Rule count and defaults (this round)
+- Profile detail shows "Threshold rules on this profile: N (from the rules registry)" from the `total` of `GET /internal/limit-profiles/:code/rules` (limit.view). A failed read shows "Threshold rules unavailable", never zero. The count does not change the configuration status.
+- Browser (`/tmp/p16/summary-browser.cjs`, FINANCE_PREPARER): synthetic profile `SYN_P16_MXOLV4EU` shows 0 from the registry; WRITES []. Screenshot: `assets/p16-profile-rule-summary-1440.png`.
+- Default check: backend `createProfile` defaults to NOT_CONFIGURED (`limit-catalog.service.ts`); the UI default now matches it, and the browser-created profile was NOT_CONFIGURED.

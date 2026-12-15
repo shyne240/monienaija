@@ -19,6 +19,7 @@ import {
   targetingScope,
   WINDOW_STATES,
   windowState,
+  operationalStatus,
 } from './commercial-registry-contract';
 import { WorkspaceDrawer } from '../../design-system/WorkspaceDrawer';
 import {
@@ -124,7 +125,8 @@ const WINDOW_COLUMNS: StructuredColumn[] = [
     label: 'Until (UTC, exclusive)',
     render: (value) => (value === null ? 'Open-ended' : typeof value === 'string' ? value : '—'),
   },
-  { key: 'windowStatus', label: 'Effective window' },
+  { key: 'windowStatus', label: 'Date window (dates only)' },
+  { key: 'operationalStatus', label: 'Operational status (flag and dates)' },
 ];
 const PRIORITY_COLUMN = { key: 'priority', label: 'Priority' };
 const COLUMNS: Record<CommercialTab, StructuredColumn[]> = {
@@ -526,7 +528,10 @@ const RegistrySection: React.FC<{
               : null;
         return {
           ...row,
-          ...(hasWindow && { windowStatus: windowState(row, loadedAt) }),
+          ...(hasWindow && {
+            windowStatus: windowState(row, loadedAt),
+            operationalStatus: operationalStatus(row, loadedAt),
+          }),
           ...(scope && { targetingScope: targetingScope(row, scope) }),
           ...(scope === 'commission' && {
             productName: (row.names as CommissionNames)?.product ?? row.productCode,
@@ -910,7 +915,7 @@ const RegistrySection: React.FC<{
               Close
             </Button>
           </header>
-          <div className="commercial-detail__body">
+          <div className="commercial-detail__body">{endpoint === '/internal/limit-profiles' && typeof selected.code === 'string' && principal?.scopes.includes('limit.view') && <ProfileRuleSummary code={selected.code} />}
             <p>
               Registry values for this record. Where shown, targeting scope and effective window
               summarize the returned fields.
@@ -1041,6 +1046,54 @@ const RegistrySection: React.FC<{
             void load();
           }}
         />
+      )}
+    </section>
+  );
+};
+
+/**
+ * Threshold-rule count for one profile, read from the authoritative rules registry
+ * (GET /internal/limit-profiles/:code/rules, limit.view). The count is shown as the registry's
+ * own total. It never changes the profile's configuration status, and a failed read is shown
+ * as unavailable rather than as zero.
+ */
+const ProfileRuleSummary: React.FC<{ code: string }> = ({ code }) => {
+  const [state, setState] = useState<
+    { kind: 'loading' } | { kind: 'ok'; total: number } | { kind: 'error'; message: string }
+  >({ kind: 'loading' });
+  useEffect(() => {
+    let cancelled = false;
+    setState({ kind: 'loading' });
+    ApiClient.get(`/internal/limit-profiles/${encodeURIComponent(code)}/rules?page=1&limit=1`)
+      .then((result) => {
+        if (cancelled) return;
+        const total = (result as { total?: unknown } | null)?.total;
+        if (typeof total === 'number' && Number.isSafeInteger(total) && total >= 0)
+          setState({ kind: 'ok', total });
+        else setState({ kind: 'error', message: 'The rules registry returned no total.' });
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setState({
+          kind: 'error',
+          message: error instanceof Error ? error.message : 'Rules could not be read.',
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [code]);
+  return (
+    <section aria-label="Threshold rules on this profile" className="commercial-state">
+      {state.kind === 'loading' && <p>Threshold rules: loading…</p>}
+      {state.kind === 'ok' && (
+        <p>
+          Threshold rules on this profile: {state.total} (from the rules registry). Rules are
+          changed only through a governed proposal.
+        </p>
+      )}
+      {state.kind === 'error' && (
+        <p role="alert">Threshold rules unavailable: {state.message} The count is not shown as zero.</p>
       )}
     </section>
   );

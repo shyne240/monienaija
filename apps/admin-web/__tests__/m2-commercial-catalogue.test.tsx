@@ -456,6 +456,9 @@ test('assignments show subject, profile, precedence and UTC window without imply
     expect(screen.getAllByRole('cell', { name: 'AGENT_STANDARD' })).toHaveLength(2);
     expect(screen.getByText(/latest effective start, then the latest creation time/)).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'In window' })).toBeTruthy();
+    // The inactive assignment is in its date window but is not applied: the flag decides.
+    expect(screen.getByRole('cell', { name: 'Not applied: flag off' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'Not applied: window ended' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'Ended' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'Open-ended' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'No' })).toBeTruthy();

@@ -53,3 +53,16 @@ The product catalogue has two governed contracts. This round exercised `product.
 - Agent-target commission and reward rules need a FINANCE_PREPARER scope that includes the Agent. Not granted here.
 - Authoring-drawer browser runs for P17, P18, P20 and P21.
 - P19 browser run is complete for the description change; other `product.modify` fields (status, enabled, configuration) are not exercised in the browser.
+
+## P15 operational status (date window and active flag)
+The date window and the active flag are separate facts. The fee list shows "Date window (dates only)" and "Operational status (flag and dates)" side by side. A rule is applied only when its flag is on and its window contains the instant.
+
+Browser read (`/tmp/p15/combos-browser.cjs`, read-only, WRITES []), with four rows on the disposable DB:
+| Row | Flag | Date window | Operational status |
+|---|---|---|---|
+| Real WALLET_TRANSFER rule `b7e11b94-…` | Yes | In window | Applied now |
+| SYNTHETIC-P15-FIXTURE scheduled | Yes | Scheduled | Not applied yet: starts later |
+| SYNTHETIC-P15-FIXTURE in window, flag off | No | In window | Not applied: flag off |
+| SYNTHETIC-P15-FIXTURE ended | Yes | Ended | Not applied: window ended |
+
+The three fixtures are direct DB rows labelled `SYNTHETIC-P15-FIXTURE`, not governed writes. Screenshot: `assets/p15-operational-combinations-1440.png`.
