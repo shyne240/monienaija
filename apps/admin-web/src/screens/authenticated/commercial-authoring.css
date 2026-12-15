@@ -323,3 +323,50 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Approved P17–P19 editor page: breadcrumb, title, rule-specific draft and side column. */
+.commercial-editor-page {
+  display: grid;
+  gap: 16px;
+  max-width: 1200px;
+}
+.commercial-editor-page__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+.commercial-editor-page__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.commercial-editor-page__draft,
+.commercial-editor-page__side > aside {
+  background: var(--surface-card, #fff);
+  border: 1px solid var(--border-subtle, #dfe5df);
+  border-radius: 12px;
+  padding: 20px;
+}
+.commercial-editor-page__side > aside h3 {
+  margin-top: 0;
+}
+@media (max-width: 900px) {
+  .commercial-editor-page__grid {
+    grid-template-columns: 1fr;
+  }
+}
+.commercial-editor-page__side dl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.commercial-editor-page__side dt {
+  font-weight: 600;
+  margin: 0;
+}
+.commercial-editor-page__side dd {
+  margin: 0 0 4px 0;
+  color: var(--text-muted, #4a5b52);
+}

@@ -572,6 +572,26 @@ const RegistrySection: React.FC<{
           }),
       ) ?? [];
   const headingId = `registry-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  // Approved P17–P19 editors are full pages (breadcrumb, title, side column), not drawers.
+  if (authoring && drawerDomain && drawerDomain !== 'fees' && drawerDomain !== 'limits') {
+    return (
+      <CommercialAuthoringDrawer
+        presentation="page"
+        domain={drawerDomain}
+        mode={authoring.mode}
+        record={authoring.record}
+        onClose={() => setAuthoring(null)}
+        onRequested={(receipt) => {
+          if (authoringDomain === 'commissions') return; // Keep the maker's verified receipt open.
+          setAuthoring(null);
+          if (authoringDomain === 'rewards' && receipt.approvalId) {
+            onRewardRequested?.({ approvalId: receipt.approvalId, status: receipt.status });
+          }
+          void load();
+        }}
+      />
+    );
+  }
   return (
     <section className="commercial-registry" aria-labelledby={headingId}>
       <div className="commercial-registry__heading">
