@@ -53,6 +53,11 @@ https://docs.google.com/document/d/1jA7K79lHUspIZO7r-gdarQ1GffCh1guT5lWgOMYYvqA/
 
 ## Round notes
 
+Event configuration (N17–N19, `06b6f89`): governed no-op EMAIL configuration bump, positive EMAIL enable refused by the checker in API and in the browser, rejected proposal not executable (409). Evidence: `EVENT-CONFIGURATION-CHAIN.md`. No channel enabled.
+
+Test-send classification (`2713308`): refusal only on structured backend codes; uncertain otherwise. Backend spec counts `provider.send` calls.
+
+
 **Email template chain (`7c849cc`, `d9675bd`).** Round 1: maker in browser; checker, executor and replay refusal by API (201, 200, 409). Round 2: maker in browser, then an independent FINANCE_CONTROLLER browser session approved and executed. Approval `14f0cc88-4b58-4d65-a19a-af16fd7d05fb` CONSUMED. Template v3 active, v2 and v1 inactive. Per-call status codes for round 2 browser steps were not captured; no 4xx responses were seen.
 
 **Provider and test-send (`f24bc84`).** Proposal `3d4b8116-f8d2-4cff-b606-c0c85d5da943`: self-approve 403 (role refusal), checker approve 200, activate 200 (SUPER_ADMIN, MFA), replay 409. EMAIL provider now `console`, `enabled: false`, lifecycle CONSOLE_ONLY. Enabling the provider and the EMAIL channel are separate, and neither was done.
@@ -107,3 +112,18 @@ https://docs.google.com/document/d/1lCMJDZvmeLrj3M1PhbtS19mEqJnsOhJRhYcZC0StyVM/
 - Checkpoint: `docs/integration/evidence/arena24-package-round2/CHECKPOINT.md`
 
 Earlier long-form tables (af1ab86-era revision lists and per-frame Drive IDs) are in git history at `c6620a9`. They are not repeated here.
+
+## 168-frame totals (this round, `FRAME-CONFORMANCE.csv`, `--check` exit 0)
+
+Layout: 48 conforms, 39 partial, 81 not assessed.
+
+Evidence category (each frame counted once, by first matching rule):
+- Browser-integrated (browser driven in the disposable environment): 94
+- API-only (API wired, browser not driven): 7
+- Mocked or unit only (Jest): 2 (F10, F14)
+- Simulated provider frames (N08, N11, N20, N25): counted under browser-integrated, because browser acceptance was driven on the simulated provider
+- Unverified (no browser or API acceptance recorded; 2 of these were loaded in the browser only): 65
+
+These counts do not treat one passing API chain as acceptance. The frame status is the layout column and the browser column together.
+
+Not in this round: layout comparisons for the remaining frames, Pricing P10–P21, and the G05/P07 batch comparison. Those counts are unchanged from the crosswalk.
