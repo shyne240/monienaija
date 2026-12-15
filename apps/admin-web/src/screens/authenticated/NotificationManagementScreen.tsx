@@ -2524,16 +2524,10 @@ const NotificationManagementWorkspace: React.FC<{
                     <table style={styles.table} data-testid="notification-events-table">
                       <thead>
                         <tr>
-                          <th style={styles.th}>Event Type</th>
-                          <th style={styles.th}>Class</th>
-                          <th style={styles.th}>Recipient</th>
-                          <th style={styles.th}>Runtime Wiring</th>
                           <th style={styles.th}>Event</th>
-                          <th style={styles.th}>SMS saved</th>
-                          <th style={styles.th}>Email saved</th>
-                          <th style={styles.th}>Effective channels</th>
-                          <th style={styles.th}>Loaded proposals</th>
-                          <th style={styles.th}>Governance</th>
+                          <th style={styles.th}>Recipient</th>
+                          <th style={styles.th}>Saved gate</th>
+                          <th style={styles.th}>Effective state</th>
                           <th style={styles.th}>Actions</th>
                         </tr>
                       </thead>
@@ -2561,97 +2555,71 @@ const NotificationManagementWorkspace: React.FC<{
                                 <div>
                                   <code>{row.eventType}</code>
                                 </div>
-                                <div
-                                  style={{
-                                    fontSize: 12,
-                                    color: 'var(--mn-text-secondary, #52655f)',
-                                    marginTop: 2,
-                                  }}
-                                >
+                                <div style={{ fontSize: 12, color: 'var(--mn-text-secondary, #52655f)', marginTop: 2 }}>
                                   {row.description}
                                 </div>
-                              </td>
-                              <td style={styles.td}>
-                                <span
-                                  style={
-                                    row.deliveryClass === 'SECURITY'
-                                      ? styles.securityChip
-                                      : row.deliveryClass === 'TRANSACTIONAL'
-                                        ? styles.transactionalChip
-                                        : styles.infoChip
-                                  }
-                                >
-                                  {row.deliveryClass}
-                                </span>
+                                <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                                  <span
+                                    style={
+                                      row.deliveryClass === 'SECURITY'
+                                        ? styles.securityChip
+                                        : row.deliveryClass === 'TRANSACTIONAL'
+                                          ? styles.transactionalChip
+                                          : styles.infoChip
+                                    }
+                                  >
+                                    {row.deliveryClass}
+                                  </span>
+                                  <span style={{ fontSize: 12 }} title="Runtime wiring">{row.runtimeTriggerState}</span>
+                                </div>
                               </td>
                               <td style={styles.td}>{row.recipientTarget}</td>
                               <td style={styles.td}>
-                                <span style={{ fontSize: 12 }}>{row.runtimeTriggerState}</span>
-                              </td>
-                              <td style={styles.td} data-testid={`event-master-${row.eventType}`}>
-                                {eventsSource !== 'LIVE'
-                                  ? 'UNAVAILABLE'
-                                  : row.eventEnabled === undefined
-                                    ? row.deliveryClass === 'SECURITY'
-                                      ? 'NOT APPLICABLE'
-                                      : 'UNAVAILABLE'
-                                    : row.eventEnabled
-                                      ? 'ENABLED'
-                                      : 'DISABLED'}
-                              </td>
-                              <td style={styles.td} data-testid={`saved-sms-${row.eventType}`}>
-                                {eventsSource !== 'LIVE' || row.smsEnabled === undefined
-                                  ? 'UNAVAILABLE'
-                                  : row.smsEnabled
-                                    ? 'ENABLED'
-                                    : 'DISABLED'}
-                              </td>
-                              <td style={styles.td} data-testid={`saved-email-${row.eventType}`}>
-                                {eventsSource !== 'LIVE' || row.emailEnabled === undefined
-                                  ? 'UNAVAILABLE'
-                                  : row.emailEnabled
-                                    ? 'ENABLED'
-                                    : 'DISABLED'}
-                              </td>
-                              <td
-                                style={styles.td}
-                                data-testid={`effective-channels-${row.eventType}`}
-                              >
-                                {eventsSource === 'LIVE'
-                                  ? effectiveConfiguredChannels(row)
-                                  : 'Unavailable'}
-                              </td>
-                              <td style={styles.td} data-testid={`event-pending-${row.eventType}`}>
-                                {pending.length > 0 ? (
-                                  <>
-                                    {pendingStatusWarning && <div>{pendingStatusWarning}</div>}
-                                    {pending.map((request) => (
-                                      <div key={request.id} title={request.approvalId ?? undefined}>
-                                        {describePendingConfigurationChange(request)}
-                                      </div>
-                                    ))}
-                                  </>
-                                ) : loadingInitial ? (
-                                  'Loading'
-                                ) : changeRequestsBlockedMsg || globalLoadErrors.changeRequests ? (
-                                  'Approval status unavailable'
-                                ) : (
-                                  'None in loaded queue'
-                                )}
+                                <div style={{ fontSize: 12, display: 'grid', gap: 4 }}>
+                                  <div>
+                                    Event:{' '}
+                                    <span data-testid={`event-master-${row.eventType}`}>
+                                      {eventsSource !== 'LIVE'
+                                        ? 'UNAVAILABLE'
+                                        : row.eventEnabled === undefined
+                                          ? row.deliveryClass === 'SECURITY'
+                                            ? 'NOT APPLICABLE'
+                                            : 'UNAVAILABLE'
+                                          : row.eventEnabled
+                                            ? 'ENABLED'
+                                            : 'DISABLED'}
+                                    </span>
+                                  </div>
+                                  <div>
+                                    SMS saved:{' '}
+                                    <span data-testid={`saved-sms-${row.eventType}`}>
+                                      {eventsSource !== 'LIVE' || row.smsEnabled === undefined
+                                        ? 'UNAVAILABLE'
+                                        : row.smsEnabled
+                                          ? 'ENABLED'
+                                          : 'DISABLED'}
+                                    </span>
+                                  </div>
+                                  <div>
+                                    Email saved:{' '}
+                                    <span data-testid={`saved-email-${row.eventType}`}>
+                                      {eventsSource !== 'LIVE' || row.emailEnabled === undefined
+                                        ? 'UNAVAILABLE'
+                                        : row.emailEnabled
+                                          ? 'ENABLED'
+                                          : 'DISABLED'}
+                                    </span>
+                                  </div>
+                                </div>
                               </td>
                               <td style={styles.td}>
-                                {isLocked ? (
-                                  <span
-                                    title={row.lockReason ?? undefined}
-                                    style={styles.lockedChip}
-                                  >
-                                    LOCKED
-                                  </span>
-                                ) : eventsSource !== 'LIVE' || !hasEditableTarget ? (
-                                  'UNAVAILABLE'
-                                ) : (
-                                  <span style={styles.eligibleChip}>ELIGIBLE</span>
-                                )}
+                                <div data-testid={`effective-channels-${row.eventType}`} style={{ fontWeight: 600 }}>
+                                  {eventsSource === 'LIVE' ? effectiveConfiguredChannels(row) : 'Unavailable'}
+                                </div>
+                                <div style={{ fontSize: 12, color: 'var(--mn-text-secondary, #52655f)', marginTop: 4 }}>
+                                  Configuration gate only. Recipient eligibility, preferences and provider state are
+                                  not evaluated here, so this is not a delivery guarantee.
+                                </div>
                               </td>
                               <td style={styles.td}>
                                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -2684,6 +2652,14 @@ const NotificationManagementWorkspace: React.FC<{
                                   >
                                     {isLocked ? 'Locked' : 'Configure Triggers'}
                                   </Button>
+                                  <button
+                                    type="button"
+                                    style={styles.secondarySmallBtn}
+                                    aria-label={`Inspect provider for ${row.eventType}`}
+                                    onClick={() => setActiveTab('providers')}
+                                  >
+                                    Inspect provider
+                                  </button>
                                   {row.templateEditable && (
                                     <>
                                       <button
@@ -2718,6 +2694,37 @@ const NotificationManagementWorkspace: React.FC<{
                                       </button>
                                     </>
                                   )}
+                                </div>
+                                <div style={{ fontSize: 12, marginTop: 8 }}>
+                                  <div>
+                                    {isLocked ? (
+                                      <span title={row.lockReason ?? undefined} style={styles.lockedChip}>
+                                        LOCKED
+                                      </span>
+                                    ) : eventsSource !== 'LIVE' || !hasEditableTarget ? (
+                                      'Eligibility: UNAVAILABLE'
+                                    ) : (
+                                      <span style={styles.eligibleChip}>ELIGIBLE</span>
+                                    )}
+                                  </div>
+                                  <div data-testid={`event-pending-${row.eventType}`} style={{ marginTop: 4 }}>
+                                    {pending.length > 0 ? (
+                                      <>
+                                        {pendingStatusWarning && <div>{pendingStatusWarning}</div>}
+                                        {pending.map((request) => (
+                                          <div key={request.id} title={request.approvalId ?? undefined}>
+                                            {describePendingConfigurationChange(request)}
+                                          </div>
+                                        ))}
+                                      </>
+                                    ) : loadingInitial ? (
+                                      'Loading'
+                                    ) : changeRequestsBlockedMsg || globalLoadErrors.changeRequests ? (
+                                      'Approval status unavailable'
+                                    ) : (
+                                      'None in loaded queue'
+                                    )}
+                                  </div>
                                 </div>
                               </td>
                             </tr>
@@ -4223,7 +4230,7 @@ const NotificationManagementWorkspace: React.FC<{
                                     {selectedDelivery.recipientType} <code>{selectedDelivery.recipientId}</code>
                                   </dd>
                                   <dt>Attempt history</dt>
-                                  <dd>{selectedDelivery.attempts} recorded attempt(s)</dd>
+                                  <dd>{selectedDelivery.attempts} attempt(s) recorded</dd>
                                   <dt>Correlation</dt>
                                   <dd>
                                     <code>{selectedDelivery.correlationId || 'None'}</code>
@@ -4287,6 +4294,14 @@ const NotificationManagementWorkspace: React.FC<{
                                   }}
                                 >
                                   <span>Read-only view · no request is sent</span>
+                                  <div style={{ display: 'flex', gap: 8 }}>
+                                  <button
+                                    type="button"
+                                    style={styles.secondarySmallBtn}
+                                    onClick={() => setSelectedDelivery(null)}
+                                  >
+                                    Close Inspector
+                                  </button>
                                   <button
                                     type="button"
                                     data-testid="return-to-delivery-history-btn"
@@ -4295,6 +4310,7 @@ const NotificationManagementWorkspace: React.FC<{
                                   >
                                     Return to delivery history
                                   </button>
+                                  </div>
                                 </div>
                               </div>
                               <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
@@ -4433,14 +4449,10 @@ const NotificationManagementWorkspace: React.FC<{
                           <table style={styles.table} data-testid="notification-deliveries-table">
                             <thead>
                               <tr>
-                                <th style={styles.th}>Event</th>
+                                <th style={styles.th}>Event / reference</th>
                                 <th style={styles.th}>Channel</th>
                                 <th style={styles.th}>Recipient</th>
-                                <th style={styles.th}>Status</th>
-                                <th style={styles.th}>Attempts</th>
-                                <th style={styles.th}>Provider Ref</th>
-                                <th style={styles.th}>Error / Skip Code</th>
-                                <th style={styles.th}>Created</th>
+                                <th style={styles.th}>State</th>
                                 <th style={styles.th}>Inspect</th>
                               </tr>
                             </thead>
@@ -4449,12 +4461,18 @@ const NotificationManagementWorkspace: React.FC<{
                                 <tr key={row.id} data-testid={`delivery-row-${row.id}`}>
                                   <td style={styles.td}>
                                     <code>{row.eventType}</code>
+                                    <div style={{ fontSize: 12 }}>
+                                      <code>{row.eventKey}</code>
+                                    </div>
+                                    <div style={{ fontSize: 12, color: 'var(--mn-text-secondary, #52655f)' }}>
+                                      Created {row.createdAt ? new Date(row.createdAt).toLocaleString() : '—'}
+                                    </div>
                                   </td>
                                   <td style={styles.td}>{row.channel}</td>
                                   <td style={styles.td}>
                                     {row.recipientType} <code>{row.recipientId.slice(0, 8)}…</code>
                                   </td>
-                                  <td style={styles.td}>
+                                  <td style={styles.td} data-testid={`delivery-state-${row.id}`}>
                                     <span
                                       style={
                                         row.status === 'SENT'
@@ -4466,18 +4484,16 @@ const NotificationManagementWorkspace: React.FC<{
                                               : styles.mutedBadge
                                       }
                                     >
-                                      {row.status}
+                                      {describeDeliveryOutcome(row.status).label}
                                     </span>
-                                  </td>
-                                  <td style={styles.td}>{row.attempts}</td>
-                                  <td style={styles.td}>
-                                    <code>{row.providerRef || '—'}</code>
-                                  </td>
-                                  <td style={styles.td}>
-                                    <code>{row.errorCode || '—'}</code>
-                                  </td>
-                                  <td style={styles.td}>
-                                    {row.createdAt ? new Date(row.createdAt).toLocaleString() : '—'}
+                                    <div style={{ fontSize: 12, marginTop: 4 }}>
+                                      Recorded: <code>{row.status}</code> · attempts {row.attempts}
+                                      {row.errorCode ? (
+                                        <>
+                                          {' '}· error <code>{row.errorCode}</code>
+                                        </>
+                                      ) : null}
+                                    </div>
                                   </td>
                                   <td style={styles.td}>
                                     <button
@@ -4494,6 +4510,17 @@ const NotificationManagementWorkspace: React.FC<{
                               ))}
                             </tbody>
                           </table>
+                          <div
+                            role="note"
+                            data-testid="delivery-recorded-state-boundary"
+                            style={{ marginTop: 12, padding: 12, borderLeft: '4px solid #2563EB', background: '#EFF6FF' }}
+                          >
+                            <strong>Recorded state, not handset proof</strong>
+                            <div>
+                              SENT, FAILED, SKIPPED, UNKNOWN and DEAD keep distinct meanings. A recorded state is
+                              not a device receipt. No manual resend is started from this table.
+                            </div>
+                          </div>
                         </div>
                       )}
 
