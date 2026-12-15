@@ -208,7 +208,7 @@ https://docs.google.com/document/d/1vyj0IKx5sAydbonCCmdPT4ebGtdowA-L/edit?usp=dr
 
 Earlier long-form tables (af1ab86-era revision lists and per-frame Drive IDs) are in git history at `c6620a9`. They are not repeated here.
 
-## 168-frame totals (`FRAME-CONFORMANCE.csv`, regenerated after P16 create/edit, `$SHA`)
+## 168-frame totals (`FRAME-CONFORMANCE.csv`, regenerated after P16 create/edit, `5a21ada`)
 
 Frames: 168
 Layout: 48 conform, 52 partial, 68 not assessed.
