@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { A2WorkforceSessionService } from '../src/authorization/workforce-session.service';
 import { reviewCustomerIdentityReasonsInternal } from '../src/authorization/customer-identity-reason-review.internal';
 import { randomUUID } from 'node:crypto';
+import { AuditService } from '../src/operations/audit.service';
 import type { DataSource } from 'typeorm';
 import { RoleFunctionAccessType } from '../src/authorization-catalogue/authorization-catalogue.enums';
 import { evaluateCustomerIdentityCapacityInternal as evaluate } from '../src/authorization/customer-identity-capacity.internal';
@@ -138,7 +139,7 @@ describe('unregistered capacity reader on provisioned separate roles', () => {
     const inside = new Promise<void>((resolve) => { entered = resolve; });
     const gate = new Promise<void>((resolve) => { release = resolve; });
     const pending = reviewCustomerIdentityReasonsInternal({ ...input, authorizeReasonScope: async () => { entered(); await gate; return false; } });
-    const sessions = new A2WorkforceSessionService(authority, undefined as never, undefined as never, undefined as never);
+    const sessions = new A2WorkforceSessionService(authority, new AuditService(authority.getRepository(AuditEvent)), undefined as never, undefined as never);
     let revokePromise: Promise<void> | undefined;
     try {
       await inside;

@@ -440,6 +440,83 @@ describe('A2 workforce session (real PostgreSQL + real JWKS endpoint)', () => {
     )).toBe(0);
   });
 
+  it('preserves first revocation on sequential and concurrent replay and audits the winner once', async () => {
+    const session = await establishSession(await oidc.validate(signJwt(assertionPayload())));
+    await Promise.all([
+      sessions.revoke(session.sessionId, session.principal, 'first candidate'),
+      sessions.revoke(session.sessionId, session.principal, 'second candidate'),
+    ]);
+    const repository = dataSource.getRepository(A2WorkforceSession);
+    const before = await repository.findOneByOrFail({ id: session.sessionId });
+    expect(['first candidate', 'second candidate']).toContain(before.revokeReason);
+    expect(before.status).toBe('REVOKED');
+    expect(before.revokedAt).not.toBeNull();
+    await sessions.revoke(session.sessionId, session.principal, 'sequential replay', new Date(Date.now()+10000));
+    const after = await repository.findOneByOrFail({ id: session.sessionId });
+    expect(after.revokeReason).toBe(before.revokeReason);
+    expect(after.revokedAt?.getTime()).toBe(before.revokedAt?.getTime());
+    const events = await dataSource.getRepository(AuditEvent).find({ where: { entityId: session.sessionId, action: 'WORKFORCE_SESSION_REVOKED' } });
+    expect(events).toHaveLength(1);
+    expect(events[0]?.actor).toBe(session.principal.principalId);
+    expect(events[0]?.newValues).toMatchObject({ targetPrincipalId: session.principal.principalId, actorSessionId: session.sessionId });
+    expect(JSON.stringify(events[0])).not.toContain(session.accessToken);
+    expect(JSON.stringify(events[0])).not.toContain(before.revokeReason);
+  });
+
+  it('does not convert expired history into revocation or generate a misleading audit', async () => {
+    const session = await establishSession(await oidc.validate(signJwt(assertionPayload())));
+    const repository = dataSource.getRepository(A2WorkforceSession);
+    await repository.update({ id: session.sessionId }, { status: 'EXPIRED' });
+    await sessions.revoke(session.sessionId, session.principal, 'later request');
+    const row = await repository.findOneByOrFail({ id: session.sessionId });
+    expect(row.status).toBe('EXPIRED');
+    expect(row.revokedAt).toBeNull();
+    expect(row.revokeReason).toBeNull();
+    expect(await dataSource.getRepository(AuditEvent).count({ where: { entityId: session.sessionId, action: 'WORKFORCE_SESSION_REVOKED' } })).toBe(0);
+  });
+
+  it('rolls back revocation when required audit insertion fails', async () => {
+    const session = await establishSession(await oidc.validate(signJwt(assertionPayload())));
+    await dataSource.query(`CREATE FUNCTION public.a23_reject_session_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action='WORKFORCE_SESSION_REVOKED' THEN RAISE EXCEPTION 'synthetic audit failure'; END IF; RETURN NEW; END $$`);
+    await dataSource.query(`CREATE TRIGGER a23_reject_session_audit BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION public.a23_reject_session_audit()`);
+    try {
+      await expect(sessions.revoke(session.sessionId, session.principal, 'synthetic')).rejects.toThrow('synthetic audit failure');
+    } finally {
+      await dataSource.query('DROP TRIGGER a23_reject_session_audit ON audit_events');
+      await dataSource.query('DROP FUNCTION public.a23_reject_session_audit()');
+    }
+    const row = await dataSource.getRepository(A2WorkforceSession).findOneByOrFail({ id: session.sessionId });
+    expect(row.status).toBe('ACTIVE');
+    expect(row.revokedAt).toBeNull();
+    await expect(sessions.validate(session.accessToken, config.internalAudience)).resolves.toMatchObject({ principalId: session.principal.principalId });
+  });
+
+  it('keeps the existing cross-principal scope check and audits the acting principal', async () => {
+    const actor = await establishSession(await oidc.validate(signJwt(assertionPayload())));
+    const target = await establishSession(await oidc.validate(signJwt(assertionPayload())));
+    await expect(sessions.revoke(target.sessionId, actor.principal, 'not authorized')).rejects.toBeInstanceOf(UnauthorizedException);
+    await sessions.revoke(target.sessionId, { ...actor.principal, scopes: [...actor.principal.scopes, 'privileged:execute'] }, 'authorized synthetic');
+    const audit = await dataSource.getRepository(AuditEvent).findOneByOrFail({ entityId: target.sessionId, action: 'WORKFORCE_SESSION_REVOKED' });
+    expect(audit.actor).toBe(actor.principal.principalId);
+    expect(audit.newValues).toMatchObject({ targetPrincipalId: target.principal.principalId, actorSessionId: actor.sessionId });
+  });
+
+  it('does not report success when the revocation audit transaction fails at commit', async () => {
+    const session = await establishSession(await oidc.validate(signJwt(assertionPayload())));
+    await dataSource.query(`CREATE FUNCTION public.a23_reject_session_commit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action='WORKFORCE_SESSION_REVOKED' THEN RAISE EXCEPTION 'synthetic commit failure'; END IF; RETURN NEW; END $$`);
+    await dataSource.query(`CREATE CONSTRAINT TRIGGER a23_reject_session_commit AFTER INSERT ON audit_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.a23_reject_session_commit()`);
+    try {
+      await expect(sessions.revoke(session.sessionId, session.principal, 'synthetic')).rejects.toThrow('synthetic commit failure');
+    } finally {
+      await dataSource.query('DROP TRIGGER a23_reject_session_commit ON audit_events');
+      await dataSource.query('DROP FUNCTION public.a23_reject_session_commit()');
+    }
+    const row = await dataSource.getRepository(A2WorkforceSession).findOneByOrFail({ id: session.sessionId });
+    expect(row.status).toBe('ACTIVE');
+    expect(row.revokedAt).toBeNull();
+    expect(await dataSource.getRepository(AuditEvent).count({ where: { entityId: session.sessionId, action: 'WORKFORCE_SESSION_REVOKED' } })).toBe(0);
+  });
+
   it('refuses an unknown session token', async () => {
     await expect(
       sessions.validate('not-a-real-session-token', config.internalAudience),

@@ -165,14 +165,30 @@ export class A2WorkforceSessionService {
     if (!s) throw new UnauthorizedException('Session not found');
     if (s.principalId !== principal.principalId && !principal.scopes.includes('privileged:execute'))
       throw new UnauthorizedException('Session revocation denied');
-    // Do not save a stale full entity: validation or another writer may have changed
-    // authentication evidence or scopes after the authorization read. Bind the update to
-    // the principal that was checked, and change only revocation fields.
-    const result = await r.update(
-      { id: sessionId, principalId: s.principalId },
-      { status: 'REVOKED', revokedAt: now, revokeReason: reason.slice(0, 500) },
-    );
-    if (result.affected !== 1) throw new UnauthorizedException('Session revocation denied');
+    // A conditional update and its audit share the authority transaction. A replay
+    // never rewrites the first revocation or converts an EXPIRED session to REVOKED.
+    await this.authoritySource.transaction(async (manager) => {
+      const repository = manager.getRepository(A2WorkforceSession);
+      const result = await repository.update(
+        { id: sessionId, principalId: s.principalId, status: 'ACTIVE', revokedAt: IsNull() },
+        { status: 'REVOKED', revokedAt: now, revokeReason: reason.slice(0, 500) },
+      );
+      if (result.affected === 1) {
+        await this.audit.record(manager, {
+          entityType: 'A2_WORKFORCE_SESSION', entityId: sessionId,
+          action: 'WORKFORCE_SESSION_REVOKED', actor: principal.principalId,
+          newValues: { targetPrincipalId: s.principalId, actorSessionId: principal.sessionId ?? null },
+        });
+        return;
+      }
+      // READ COMMITTED sees the winning writer after its row lock is released.
+      // Recheck identity before treating a concurrent terminal state as idempotent.
+      const current = await repository.findOne({ where: { id: sessionId } });
+      if (!current || current.principalId !== s.principalId)
+        throw new UnauthorizedException('Session revocation denied');
+      if (current.status === 'REVOKED' || current.status === 'EXPIRED') return;
+      throw new UnauthorizedException('Session revocation denied');
+    });
   }
   /**
    * V1-SECURITY-SUPER-ADMIN-RECOVERY-01: manager-scoped (unlike `revoke()` above, which uses
