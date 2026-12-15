@@ -247,8 +247,26 @@ test('P18 reward editor page omits tabs, proposal panel and apply panel, places 
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 
-test('P19 product editor page keeps verified maker receipt open until Back to products and then reloads registry', async () => {
+test('P19 product editor page refuses blank reason with zero writes, keeps verified maker receipt open, and shows persisted pending proposal on Back to products', async () => {
   session(['product.view', 'product.modify']);
+  (ApiClient.get as jest.Mock).mockImplementation((url: string) => {
+    if (url.startsWith('/internal/products')) return Promise.resolve(listPage([PRODUCT_ROW]));
+    if (url.startsWith('/internal/commercial-configuration/change-history'))
+      return Promise.resolve({
+        entries: [
+          {
+            approvalId: 'appr-prod-19',
+            actionType: 'PRODUCT_MODIFY',
+            resourceType: 'PRODUCT',
+            resourceId: 'TRANSFER',
+            status: 'REQUESTED',
+            reason: 'Update product copy for governed review',
+            requestedAt: '2026-12-15T19:45:00.000Z',
+          },
+        ],
+      });
+    return Promise.resolve(listPage([]));
+  });
   (ApiClient.patch as jest.Mock).mockResolvedValue({
     approvalId: 'appr-prod-19',
     actionType: 'PRODUCT_MODIFY',
@@ -271,6 +289,11 @@ test('P19 product editor page keeps verified maker receipt open until Back to pr
   expect(screen.queryByRole('region', { name: 'Apply approved commercial change' })).toBeNull();
   expect(screen.queryByRole('complementary', { name: 'Configuration workflow' })).toBeNull();
 
+  // Blank reason refuses cleanly without any PATCH/POST write.
+  fireEvent.click(within(page).getByRole('button', { name: 'Submit for approval' }));
+  expect((await within(page).findByRole('alert')).textContent).toMatch(/reason/i);
+  expect(ApiClient.patch).not.toHaveBeenCalled();
+
   fireEvent.change(within(page).getByLabelText(/Description/i), {
     target: { value: 'Updated wallet transfer product description' },
   });
@@ -279,9 +302,10 @@ test('P19 product editor page keeps verified maker receipt open until Back to pr
   });
   fireEvent.click(within(page).getByRole('button', { name: 'Submit for approval' }));
 
-  expect(await within(page).findByRole('heading', { name: 'Proposal recorded' })).toBeTruthy();
-  expect(within(page).getByText('appr-prod-19')).toBeTruthy();
-  expect(within(page).getByText('PRODUCT_MODIFY')).toBeTruthy();
+  await within(page).findByRole('heading', { name: 'Proposal recorded' });
+  const receiptSection = page.querySelector('.commercial-authoring__receipt') as HTMLElement;
+  expect(within(receiptSection).getByText('appr-prod-19')).toBeTruthy();
+  expect(within(receiptSection).getByText('PRODUCT_MODIFY')).toBeTruthy();
   expect(ApiClient.patch).toHaveBeenCalledTimes(1);
 
   fireEvent.click(within(page).getByRole('button', { name: 'Back to products' }));
@@ -291,4 +315,190 @@ test('P19 product editor page keeps verified maker receipt open until Back to pr
     ).length;
     expect(afterGets).toBeGreaterThan(initialGets);
   });
+  const banner = await screen.findByTestId('last-subpage-proposal');
+  expect(banner.textContent).toContain('Product change proposal');
+  expect(banner.textContent).toContain('REQUESTED');
+  expect(banner.textContent).toContain('Next: an independent Finance Controller');
+  expect(await within(banner).findByText(/Confirmed in change history/i)).toBeTruthy();
+  const details = banner.querySelector('details') as HTMLDetailsElement;
+  expect(details).not.toBeNull();
+  expect(details.open).toBe(false);
+  expect(details.textContent).toContain('appr-prod-19');
+  expect(details.textContent).toContain('PRODUCT_MODIFY');
+  expect(within(banner).getByRole('button', { name: 'Copy proposal reference' })).toBeTruthy();
+  expect(
+    (ApiClient.get as jest.Mock).mock.calls.some(([u]) =>
+      String(u).includes('change-history?actionType=PRODUCT_MODIFY&resourceId=TRANSFER'),
+    ),
+  ).toBe(true);
+});
+
+test('P19 create-mode proposal retains receipt and honestly reports registry confirmation unavailable when resourceId is null', async () => {
+  session(['product.view', 'product.modify']);
+  (ApiClient.post as jest.Mock).mockResolvedValue({
+    approvalId: 'appr-prod-create-19',
+    actionType: 'PRODUCT_MODIFY',
+    resourceType: 'PRODUCT',
+    resourceId: null,
+    status: 'REQUESTED',
+  });
+
+  render(<CommercialRulesScreen initialTab="products" />);
+  expect(await screen.findByText('Transfer')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /Propose a new product|New product/i }));
+
+  const page = await screen.findByRole('region', { name: 'Product configuration editor' });
+  fireEvent.change(within(page).getByLabelText(/Product code/i), {
+    target: { value: 'SYN_NEW_PROD' },
+  });
+  fireEvent.change(within(page).getByLabelText(/Product name/i), {
+    target: { value: 'Synthetic new product' },
+  });
+  fireEvent.change(within(page).getByLabelText(/Reason/i), {
+    target: { value: 'Synthetic create-mode receipt check' },
+  });
+  fireEvent.click(within(page).getByRole('button', { name: 'Submit for approval' }));
+
+  await within(page).findByRole('heading', { name: 'Proposal recorded' });
+  const receiptSection = page.querySelector('.commercial-authoring__receipt') as HTMLElement;
+  expect(within(receiptSection).getByText('appr-prod-create-19')).toBeTruthy();
+  expect(ApiClient.post).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(within(page).getByRole('button', { name: 'Back to products' }));
+  const banner = await screen.findByTestId('last-subpage-proposal');
+  expect(banner.textContent).toContain('New product proposal');
+  expect(banner.textContent).toContain('REQUESTED');
+  expect(banner.textContent).toContain('Next: an independent Finance Controller');
+  expect(banner.textContent).toMatch(/Registry confirmation is unavailable/i);
+  expect(banner.textContent).not.toMatch(/Confirmed in change history/i);
+  const details = banner.querySelector('details') as HTMLDetailsElement;
+  expect(details.open).toBe(false);
+  expect(details.textContent).toContain('appr-prod-create-19');
+  expect(details.textContent).toContain('Not assigned yet');
+  expect(
+    (ApiClient.get as jest.Mock).mock.calls.some(([u]) =>
+      String(u).includes('change-history'),
+    ),
+  ).toBe(false);
+});
+
+test('P19 Back to products reports honestly when change-history re-verification fails', async () => {
+  session(['product.view', 'product.modify']);
+  (ApiClient.get as jest.Mock).mockImplementation((url: string) => {
+    if (url.startsWith('/internal/products')) return Promise.resolve(listPage([PRODUCT_ROW]));
+    if (url.startsWith('/internal/commercial-configuration/change-history'))
+      return Promise.reject(Object.assign(new Error('Forbidden'), { status: 403 }));
+    return Promise.resolve(listPage([]));
+  });
+  (ApiClient.patch as jest.Mock).mockResolvedValue({
+    approvalId: 'appr-prod-fail',
+    actionType: 'PRODUCT_MODIFY',
+    resourceType: 'PRODUCT',
+    resourceId: 'TRANSFER',
+    status: 'REQUESTED',
+  });
+
+  render(<CommercialRulesScreen initialTab="products" />);
+  expect(await screen.findByText('Transfer')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Propose a governed change' }));
+  const page = await screen.findByRole('region', { name: 'Product configuration editor' });
+  fireEvent.change(within(page).getByLabelText(/Description/i), {
+    target: { value: 'Another description change' },
+  });
+  fireEvent.change(within(page).getByLabelText(/Reason/i), {
+    target: { value: 'Check honest failure handling' },
+  });
+  fireEvent.click(within(page).getByRole('button', { name: 'Submit for approval' }));
+  expect(await within(page).findByRole('heading', { name: 'Proposal recorded' })).toBeTruthy();
+
+  fireEvent.click(within(page).getByRole('button', { name: 'Back to products' }));
+  const banner = await screen.findByTestId('last-subpage-proposal');
+  expect(
+    await within(banner).findByText(/could not be re-verified from change history/i),
+  ).toBeTruthy();
+  expect(banner.textContent).not.toMatch(/Confirmed in change history/i);
+});
+
+test('P17 commission editor page keeps maker receipt open and shows persisted pending proposal on Back to rules', async () => {
+  session(['commission_rule.view', 'commission_rule.modify']);
+  const ruleId = '03cc96e2-7329-45f3-b315-4507eb79d88c';
+  const apprId = '948aaaef-b101-4286-8b2d-02ec95ea17c9';
+  const rule = {
+    id: ruleId,
+    productCode: 'WALLET_TRANSFER',
+    currency: 'NGN',
+    recipientType: 'AGENT',
+    calculationModel: 'PERCENTAGE_MIN_MAX',
+    calculationBasis: 'PRINCIPAL',
+    flatCommissionMinor: null,
+    percentageBps: 30,
+    minimumCommissionMinor: '1000',
+    maximumCommissionMinor: '50000',
+    priority: 10,
+    effectiveFrom: '2026-01-01T00:00:00.000Z',
+    effectiveTo: null,
+    isActive: true,
+    version: 3,
+  };
+  (ApiClient.get as jest.Mock).mockImplementation((url: string) => {
+    if (url.startsWith('/internal/commission-rules')) return Promise.resolve(listPage([rule]));
+    if (url.startsWith('/internal/commercial-configuration/change-history'))
+      return Promise.resolve({
+        entries: [
+          {
+            approvalId: apprId,
+            actionType: 'COMMISSION_RULE_MODIFY',
+            resourceType: 'COMMISSION_RULE',
+            resourceId: ruleId,
+            status: 'REQUESTED',
+            reason: 'Synthetic P17 priority check',
+            requestedAt: '2026-12-15T19:46:00.000Z',
+          },
+        ],
+      });
+    return Promise.resolve(listPage([]));
+  });
+  (ApiClient.patch as jest.Mock).mockResolvedValue({
+    approvalId: apprId,
+    actionType: 'COMMISSION_RULE_MODIFY',
+    resourceType: 'COMMISSION_RULE',
+    resourceId: ruleId,
+    status: 'REQUESTED',
+  });
+
+  render(<CommercialRulesScreen initialTab="commissions" />);
+  expect(await screen.findByText('WALLET_TRANSFER')).toBeTruthy();
+  const initialGets = (ApiClient.get as jest.Mock).mock.calls.filter(([u]) =>
+    String(u).startsWith('/internal/commission-rules'),
+  ).length;
+
+  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Propose a governed change/i }));
+  const page = await screen.findByRole('region', { name: 'Commission rule editor' });
+  fireEvent.change(within(page).getByLabelText(/Priority/i), { target: { value: '11' } });
+  fireEvent.change(within(page).getByLabelText(/Reason/i), {
+    target: { value: 'Synthetic P17 priority check' },
+  });
+  fireEvent.click(within(page).getByRole('button', { name: /Review commission proposal/i }));
+  fireEvent.click(await within(page).findByRole('button', { name: 'Submit for approval' }));
+  expect(await within(page).findByText('MAKER RECEIPT')).toBeTruthy();
+  expect(within(page).getByRole('link', { name: 'Open proposal for checker' })).toBeTruthy();
+
+  fireEvent.click(within(page).getByRole('button', { name: 'Back to rules' }));
+  await waitFor(() => {
+    const afterGets = (ApiClient.get as jest.Mock).mock.calls.filter(([u]) =>
+      String(u).startsWith('/internal/commission-rules'),
+    ).length;
+    expect(afterGets).toBeGreaterThan(initialGets);
+  });
+  const banner = await screen.findByTestId('last-subpage-proposal');
+  expect(banner.textContent).toContain('Commission rule change proposal');
+  expect(banner.textContent).toContain('Next: an independent Finance Controller');
+  expect(await within(banner).findByText(/Confirmed in change history/i)).toBeTruthy();
+  const details = banner.querySelector('details') as HTMLDetailsElement;
+  expect(details.open).toBe(false);
+  expect(details.textContent).toContain(apprId);
+  expect(within(banner).getByRole('button', { name: 'Copy proposal reference' })).toBeTruthy();
+  expect(within(banner).getByRole('link', { name: 'Open checker reference' })).toBeTruthy();
 });
