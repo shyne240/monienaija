@@ -42,7 +42,7 @@ import {
   type CommissionNames,
 } from './commission-operator-form';
 import { FeeClocks, FeeTerms, feeRef } from '../../components/FeeTerms';
-import { RewardTerms, RewardBoundary } from '../../components/RewardTerms';
+import { RewardTerms, RewardBoundary, RewardWindowTerms } from '../../components/RewardTerms';
 import { feeWallTimeToInstant } from '../../utils/fee-operator-time';
 import './operational-surfaces.css';
 import './commercial-catalogue.css';
@@ -135,8 +135,12 @@ const COLUMNS: Record<CommercialTab, StructuredColumn[]> = {
     { key: 'customerClassCode', label: 'Customer class' },
     { key: 'agentClassId', label: 'Agent class ID' },
     { key: 'institutionId', label: 'Institution ID' },
-    { key: 'flatFeeMinor', label: 'Flat fee (minor)' },
-    { key: 'percentageBps', label: 'Rate (bps)' },
+    {
+      key: 'flatFeeMinor',
+      label: 'Flat fee',
+      render: (value, row) => commissionAmount(value, row.currency),
+    },
+    { key: 'percentageBps', label: 'Rate', render: (value) => commissionRate(value) },
     { key: 'vatBps', label: 'VAT (bps)' },
     { key: 'isActive', label: 'Active' },
     PRIORITY_COLUMN,
@@ -882,6 +886,9 @@ const RegistrySection: React.FC<{
             {authoringDomain === 'commissions' ? (
               <>
                 <h3>Configured commission · v{String(selected.version)}</h3>
+                <p data-testid="commission-rule-identity">
+                  Rule ID <code>{String(selected.id)}</code>
+                </p>
                 <CommissionTerms terms={selected} />
                 <CommissionBoundary />
                 <a
@@ -908,7 +915,11 @@ const RegistrySection: React.FC<{
                     </>
                   )}
                 </p>
+                <p data-testid="reward-rule-identity">
+                  Rule ID <code>{String(selected.id)}</code>
+                </p>
                 <RewardTerms terms={selected} productName={selected.productName as string | null} />
+                <RewardWindowTerms terms={selected} />
                 <RewardBoundary />
                 <details>
                   <summary>Stored rule fields</summary>

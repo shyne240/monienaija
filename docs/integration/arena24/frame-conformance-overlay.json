@@ -870,47 +870,47 @@
     "api_wiring": "wired-read",
     "browser_acceptance": "driven-browser-reopen-read-only",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Reopened applied fee version read after fresh login: WALLET_TRANSFER flat 2500 minor, 50 bps, active, from 2026-12-15T08:00Z, version 1. Rendered comparison to the approved frame not done.",
-    "notes": "Read-only browser readback on the 5185 stack; no writes. Precision shown as stored (minor units; bps)."
+    "remaining_dependency": "Fee amounts now show naira and percentages (₦25.00, 0.50%); effective instants show Lagos and UTC. Rendered comparison to the approved frame not done. Version 1 is the rule-row version (fee_rules.version), distinct from approval and template versions.",
+    "notes": "Reopened after fresh login: rule b7e11b94-eb96-4bc6-b0aa-175416d29f61, version 1, from approval 9b315053-10ff-4d86-9a01-048e519ab7f0 (CONSUMED 2026-12-14T21:42:17.631Z = row created_at). Evidence: PRICING-P15-P21-EDITORS.md."
   },
   "P19": {
     "layout_interaction": "partial",
-    "api_wiring": "wired-read",
-    "browser_acceptance": "driven-browser-read-only",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven-browser-read-only; governed mutation API-driven",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Product configuration editor not driven. Product catalogue read works (9 products; most NOT_CONFIGURED). Editing requires the governed proposal chain, not run.",
-    "notes": "Products tab read-only. Real data; no writes."
+    "remaining_dependency": "Product configuration mutation runs through PATCH /internal/products/:code (product.modify, version-checked). Only the description was changed on CUSTOMER_FUNDING; status, enabled and configuration status unchanged. Editor UI not built for this contract. Stale-version refusal recorded (409 at execute). Product-governance records (product.governance) are a separate contract, not exercised.",
+    "notes": "Approval 4ad82860-c80f-4bf8-aed4-c93e856e0890 (approve 201, execute 200, version 1→2); stale approval b4302554-39e2-4aa9-b10d-f23b7e7ec2d1 refused at execute 409, left unexecuted at version 2."
   },
   "P20": {
-    "layout_interaction": "not-assessed",
+    "layout_interaction": "partial",
     "api_wiring": "wired-read",
-    "browser_acceptance": "not-driven",
-    "evidence_type": "none",
-    "remaining_dependency": "No commission rule exists in the test database (0 records), so the details drawer cannot be verified against a recorded calculation. Creating one needs the governed proposal chain.",
-    "notes": "Commissions tab reads real empty state; no details drawer to test."
+    "browser_acceptance": "driven-browser-reopen-read-only",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Details drawer now shows the rule ID, priority, active flag, and the effective window in Lagos and UTC. Authoring from the drawer is the governed proposal chain, not driven in the browser.",
+    "notes": "Reopened commission 23d499ed-7a28-4ed6-ab73-8e8aa4ca0c32, configured v1: 0.25%, Platform recipient, transaction fee basis, effective 2026-12-16 01:00 WAT (Lagos) = 00:00 UTC."
   },
   "P21": {
-    "layout_interaction": "not-assessed",
+    "layout_interaction": "partial",
     "api_wiring": "wired-read",
-    "browser_acceptance": "not-driven",
-    "evidence_type": "none",
-    "remaining_dependency": "No reward rule exists in the test database (0 records). Same dependency as P20.",
-    "notes": "Rewards tab reads real empty state."
+    "browser_acceptance": "driven-browser-reopen-read-only",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Details drawer now shows the rule ID, priority, active flag, and effective window (previously absent). Authoring from the drawer not driven in the browser.",
+    "notes": "Reopened reward 275cadf0-d509-4ca7-bc59-50d8abc6a3ca, saved v1: cashback, customer beneficiary, 0.1%, untargeted, effective 2026-12-16 01:00 WAT = 00:00 UTC."
   },
   "P17": {
-    "layout_interaction": "not-assessed",
+    "layout_interaction": "partial",
     "api_wiring": "wired-write",
-    "browser_acceptance": "not-driven",
-    "evidence_type": "none",
-    "remaining_dependency": "Commission editor not browser-driven in this round. Governed proposal (maker) required; checker and apply chain would follow the P06 pattern.",
-    "notes": "Authoring drawer exists (CommercialAuthoringDrawer); not exercised."
+    "browser_acceptance": "not-driven-in-browser (governed API chain driven on real backend)",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Commission editor UI not driven in the browser. The governed commission create chain ran through the supported API: maker, self-approval 403, checker approval, execute 201, replay 409. Scope refusal for an Agent target (404 'Commission agent unavailable') for FINANCE_PREPARER.",
+    "notes": "Synthetic commission rule 23d499ed-7a28-4ed6-ab73-8e8aa4ca0c32 (PLATFORM recipient, WALLET_TRANSFER, 25 bps, effective 2026-12-16T00:00Z), approval db4eba30-7259-40bb-b59d-7e209f5078fa."
   },
   "P18": {
-    "layout_interaction": "not-assessed",
+    "layout_interaction": "partial",
     "api_wiring": "wired-write",
-    "browser_acceptance": "not-driven",
-    "evidence_type": "none",
-    "remaining_dependency": "Reward editor not browser-driven in this round. Same governed chain as P17.",
-    "notes": "RewardProposalPanel exists; not exercised."
+    "browser_acceptance": "not-driven-in-browser (governed API chain driven on real backend)",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Reward editor UI not driven in the browser. Governed reward create chain ran through the supported API: maker, self-approval 403, checker approval, execute 201, replay 409.",
+    "notes": "Synthetic reward rule 275cadf0-d509-4ca7-bc59-50d8abc6a3ca (CUSTOMER beneficiary, cashback, 10 bps, effective 2026-12-16T00:00Z), approval 9e9b59df-0b53-4c10-9918-eb6028940f2a. Configuration only; no earn, accrual or payment."
   }
 }

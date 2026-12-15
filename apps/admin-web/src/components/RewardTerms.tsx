@@ -1,4 +1,5 @@
 import React from 'react';
+import { FeeClocks } from './FeeTerms';
 
 import {
   MAXIMUM_LABEL,
@@ -117,5 +118,52 @@ export function RewardTerms({
         </div>
       ))}
     </dl>
+  );
+}
+
+/**
+ * Priority, active flag and the effective window for a saved reward rule. Mirrors the window block in
+ * CommissionTerms so that operators read both rule types the same way. Dates use FeeClocks (Lagos + UTC).
+ */
+export function RewardWindowTerms({ terms }: { terms: Record<string, unknown> }) {
+  return (
+    <section className="fee-terms" aria-label="Reward window">
+      <dl className="fee-facts">
+        {terms.priority != null && (
+          <div>
+            <dt>Priority</dt>
+            <dd>{String(terms.priority)}</dd>
+          </div>
+        )}
+        {terms.isActive != null && (
+          <div>
+            <dt>Active</dt>
+            <dd>{terms.isActive === true ? 'Yes' : 'No'}</dd>
+          </div>
+        )}
+      </dl>
+      <dl className="fee-window">
+        <div>
+          <dt>Effective from · inclusive</dt>
+          <dd>
+            {typeof terms.effectiveFrom === 'string' ? (
+              <FeeClocks instant={terms.effectiveFrom} />
+            ) : (
+              'Not supplied'
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>Effective until · exclusive</dt>
+          <dd>
+            {typeof terms.effectiveTo === 'string' ? (
+              <FeeClocks instant={terms.effectiveTo} />
+            ) : (
+              'Open-ended'
+            )}
+          </dd>
+        </div>
+      </dl>
+    </section>
   );
 }
