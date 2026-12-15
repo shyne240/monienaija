@@ -876,7 +876,7 @@
     "api_wiring": "wired-read",
     "browser_acceptance": "driven-browser-combinations-read-only",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Date window and active flag are shown separately, with an Operational status column (Active and in date window / Not applied: flag off / Not applied yet: starts later / Not applied: window ended). Browser-verified on seeded synthetic fixtures plus the real rule (read-only, WRITES []). Rendered comparison to the approved P15 frame not done.",
+    "remaining_dependency": "Date window and active flag are shown separately, with an Operational status column (Active and in date window / Not applied: flag off / Not applied yet: starts later / Not applied: window ended). Browser-verified on seeded synthetic fixtures plus the real rule (read-only, WRITES []). No rendered approved reference exists in the approved package for P15; comparison is against the written frame row and X01–X08 states (see PRICING-P15-P21-EDITORS.md).",
     "notes": "Reopened after fresh login: rule b7e11b94-eb96-4bc6-b0aa-175416d29f61, version 1, from approval 9b315053-10ff-4d86-9a01-048e519ab7f0 (CONSUMED 2026-12-14T21:42:17.631Z = row created_at). Evidence: PRICING-P15-P21-EDITORS.md. Combinations run /tmp/p15/combos-browser.cjs: ENDED flag-on = 'Not applied: window ended'; IN_WINDOW flag-off = 'In window' date state but 'Not applied: flag off'; real WALLET_TRANSFER rule = 'Active and in date window'; SCHEDULED flag-on = 'Not applied yet: starts later'. Fixtures are direct DB rows labelled SYNTHETIC-P15-FIXTURE on the disposable DB (not governed writes)."
   },
   "P19": {
@@ -924,7 +924,7 @@
     "api_wiring": "wired-write",
     "browser_acceptance": "driven-browser-create-edit-reopen",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Profile create/edit is a direct audited action (limit.modify). Threshold rules stay on the governed Propose-limit-rule path. Rule count comes from the registry total only. Rendered comparison to the approved P16 frame not done.",
+    "remaining_dependency": "Profile create/edit is a direct audited action (limit.modify). Threshold rules stay on the governed Propose-limit-rule path. Rule count comes from the registry total only. No rendered approved reference exists in the approved package for P16; comparison is against the written frame row and X01–X08 states (see PRICING-P15-P21-EDITORS.md).",
     "notes": "Browser run /tmp/p16/run.cjs (FINANCE_PREPARER, limit.modify): POST /internal/limit-profiles 201 (SYN_P16_MXOLV4EU v1, NOT_CONFIGURED default), PATCH 200 (v2), saved banner with Open saved profile, reopen after full reload shows edited name. Jest: arena24-p16-limit-profile-editor.test.tsx (review, code validation, discard guard, stale 409 keeps draft, saved result). Profile detail shows 'Threshold rules on this profile: N' from GET /internal/limit-profiles/:code/rules total (limit.view); a failed read shows unavailable, never zero; browser-verified (0 for a profile with no rules, WRITES [])."
   }
 }

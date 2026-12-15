@@ -66,3 +66,10 @@ Browser read (`/tmp/p15/combos-browser.cjs`, read-only, WRITES []), with four ro
 | SYNTHETIC-P15-FIXTURE ended | Yes | Ended | Not applied: window ended |
 
 The three fixtures are direct DB rows labelled `SYNTHETIC-P15-FIXTURE`, not governed writes. Screenshot: `assets/p15-operational-combinations-1440.png`.
+
+## Approved-versus-rendered comparison (P15/P16, this round)
+- **Reference available:** the approved package contains the written frame row (`package/DESIGN-COVERAGE.csv`) and the state specification (`package/WORKSPACE-STATE-SPECIFICATION.csv`). It contains no rendered approved image for P15–P21. The images under `docs/admin-m2` and `docs/admin-one` are earlier implementation captures, not approved frames, so they are not used as the reference.
+- **Contract limitation (justified):** a pixel comparison to an approved image is not possible from the repository. The comparison is therefore against the written keep/improve/dependency text and the X01–X08 state rules.
+- **P15 against its row** ("Recorded minor-unit and basis-point precision; reopened applied rule shows the new saved version"): met for precision and reopen. The window label now states eligibility only ("Active and in date window"). Transaction selection needs resolver or transaction evidence, which this list does not read.
+- **P16 against its row** ("UI proposal over inspected limit catalogue controller; policy values from owner-approved configuration"): profile create and edit use the controller; the UI does not invent policy values; the rule count comes from the registry total and never sets configuration status.
+- **Still open for P15/P16:** rendering against an approved image is not possible until such an image exists in the approved package.
