@@ -1,0 +1,22 @@
+frame_id,lane,status,evidence_mode,r6_asset,total_diff_pct,content_diff_pct,role_checked,writes,notes
+P01,Arena33,partial,inherited-real-backend,,,,,0,Unchanged from baseline 2259c26 (not modified in R6)
+P02,Arena33,partial,inherited-real-backend,,,,,0,Unchanged from baseline 2259c26 (not modified in R6)
+P03,Arena33,partial,inherited-real-backend,,,,,0,Unchanged from baseline 2259c26 (not modified in R6)
+P04,Arena33,visual-unverified,inherited-real-backend,,,,,0,Unchanged from baseline 2259c26 (not modified in R6)
+P05,Arena33,visual-unverified,inherited-real-backend,,,,,0,Unchanged from baseline 2259c26 (not modified in R6)
+P06,Arena33,partial,inherited-real-backend,,,,,0,Unchanged from baseline 2259c26 (not modified in R6)
+P07,Arena33,partial,inherited-real-backend,,,,,0,Unchanged from baseline 2259c26 (not modified in R6)
+P08,Arena33,partial,inherited-real-backend,,,,,0,Unchanged from baseline 2259c26 (not modified in R6)
+P09,Arena33,partial,inherited-real-backend,,,,,0,Unchanged from baseline 2259c26 (not modified in R6)
+P10,Arena33,partial,inherited-real-backend,,,,,0,Unchanged from baseline 2259c26 (not modified in R6)
+P11,Arena33,partial,inherited-real-backend,,,,,0,Unchanged from baseline 2259c26 (not modified in R6)
+P12,Arena33,partial,inherited-real-backend,,,,,0,Unchanged from baseline 2259c26 (not modified in R6)
+P13,Arena33,partial,inherited-real-backend,,,,,0,Unchanged from baseline 2259c26 (not modified in R6)
+P14,Arena33,partial,inherited-real-backend,,,,,0,Unchanged from baseline 2259c26 (not modified in R6)
+P15,Arena33,partial,real-backend-browser+jest,assets/r6/P15-r6-1440x1000.png,9.26,8.35,finance-preparer+finance-auditor,0,"R6: H1; apply panel, header and workflow aside omitted; white side cards; single-line footer button; auditor Propose disabled; Prepare governed change unsupported; shared-shell residual owned by Arena24"
+P16,Arena33,partial,real-backend-browser+jest,assets/r6/P16-r6-1440x1000.png,9.93,9.23,finance-preparer+finance-auditor,0,"R6: scroll fixed; H1 Configure a limit profile; tabs, apply, aside and sibling Limit rules omitted; uniform 38px inputs/selects; Actual policy right card; auditor button absent; Save preview unsupported"
+P17,Arena33,partial,real-backend-browser+jest,assets/r6/P17-r6-1440x1000.png,10.69,10.28,finance-preparer,0,"R6: tabs, apply and aside omitted; Rule-specific draft heading; Exact payload before approval inside draft card; After application right card; prior governed chain inherited (not replayed)"
+P18,Arena33,partial,real-backend-browser+jest,assets/r6/P18-r6-1440x1000.png,10.20,9.63,finance-preparer,0,"R6: recaptured live at current revision; RewardProposalPanel omitted; Exact payload before approval inside draft card; blank-review refusal role=alert verified in P18-r6-refusal-bottom-1440x1000.png with 0 writes; prior governed chains inherited"
+P19,Arena33,partial,real-backend-browser+jest,assets/r6/P19-r6-1440x1000.png,10.42,9.86,finance-preparer,0,"R6: tabs, apply and aside omitted; Back to products; Rule-specific draft + Exact payload before approval in draft card; verified maker receipt retention fixed (Jest-tested); prior governed chain inherited"
+P20,Arena33,partial,real-backend-browser+jest,assets/r6/P20-r6-1440x1000.png,8.21,7.03,finance-preparer+finance-auditor,0,"R6: upgraded to 2-col layout with No estimated policy right card; H1; diagnostics collapsed (incl. Rule ID & Open saved commission rule); auditor Propose disabled"
+P21,Arena33,partial,real-backend-browser+jest,assets/r6/P21-r6-1440x1000.png,8.02,6.77,finance-preparer+finance-auditor,0,"R6: capture bug fixed; upgraded to 2-col layout with No estimated policy right card; H1; RewardProposalPanel omitted; dual-clock window preserved; auditor Propose disabled"

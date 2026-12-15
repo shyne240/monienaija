@@ -375,7 +375,8 @@ export const CommercialAuthoringDrawer: React.FC<{
       }
       const text = messageOf(err);
       // Format problems the operator can fix are separated from backend refusals.
-      if (/must be|is required|reason of|requires a value/i.test(text)) setValidation(text);
+      if (/must be|is required|reason of|requires a value|choose a product/i.test(text))
+        setValidation(text);
       else setError(text);
     } finally {
       setBusy(false);
@@ -390,6 +391,16 @@ export const CommercialAuthoringDrawer: React.FC<{
   });
   const requestAction = actions.find((action) => action.phase === 'request');
 
+  const exactPayloadCallout =
+    commission || reward || domain === 'products' ? (
+      <div className="mn-cfg__note commercial-authoring__exact-note" role="note">
+        <strong>Exact payload before approval</strong>
+        <span>
+          Retain the actual DTO fields, bounds, version and independent governance. No defaults or
+          policy values are invented.
+        </span>
+      </div>
+    ) : null;
   const afterPanel =
     commission || reward || domain === 'products' ? (
               <aside aria-label="After application" className="commercial-authoring__after">
@@ -413,12 +424,9 @@ export const CommercialAuthoringDrawer: React.FC<{
                   is executed. The date and flag saved on the record decide the effective state.
                   Reload the corresponding {domain === 'products' ? 'product' : 'rule type'} after execution.
                 </p>
-                <p>
-                  <strong>Exact payload before approval.</strong> The reviewer sees the exact DTO
-                  fields, bounds, version and governance. No defaults or policy values are invented.
-                </p>
               </aside>
     ) : null;
+  const backLabel = domain === 'products' ? 'Back to products' : 'Back to rules';
   const pageTitle =
     domain === 'commissions'
       ? 'Commission rule editor'
@@ -634,6 +642,7 @@ export const CommercialAuthoringDrawer: React.FC<{
             <form
               className="commercial-authoring__form"
               aria-label={`${contract.resource} ${mode} form`}
+              noValidate
               onSubmit={(event) => {
                 event.preventDefault();
                 void submit();
@@ -834,6 +843,7 @@ export const CommercialAuthoringDrawer: React.FC<{
                 );
               })}
               {presentation === 'drawer' && afterPanel}
+              {exactPayloadCallout}
               {validation && (
                 <p className="commercial-authoring__validation" role="alert">
                   {validation}
@@ -922,11 +932,16 @@ export const CommercialAuthoringDrawer: React.FC<{
             <p className="mn-cfg__lede">{pageLede}</p>
           </div>
           <Button size="sm" onClick={onClose} disabled={busy}>
-            Back to rules
+            {backLabel}
           </Button>
         </div>
         <div className="commercial-editor-page__grid">
-          <div className="commercial-editor-page__draft">{bodyNode}</div>
+          <div className="commercial-editor-page__draft">
+            {!review && !receipt && (
+              <h2 className="commercial-editor-page__card-title">Rule-specific draft</h2>
+            )}
+            {bodyNode}
+          </div>
           <div className="commercial-editor-page__side">{afterPanel}</div>
         </div>
       </section>
