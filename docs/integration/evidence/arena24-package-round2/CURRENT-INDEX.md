@@ -20,6 +20,7 @@ https://docs.google.com/document/d/1jA7K79lHUspIZO7r-gdarQ1GffCh1guT5lWgOMYYvqA/
 | Reference | Full SHA | Meaning |
 | --- | --- | --- |
 | Tested code, G05–G07 | `b7af0f8` | Browser-accepted G06/G07 code and tests (66/66) |
+| Tested code, notification delivery inspector (N10 layout) | `5017ce8` | Two-card inspector; outcome classifier 8/8; browser-checked on a persisted SENT SMS row |
 | Tested code, Pricing P06/P07 | `a02c42f` | Apply panel with requester/approver gate, live run |
 | Activation route reconciliation | `24f14cc` | Route resolved from `src/` |
 | Customer staff-message SMS | `c59f9ff` | Browser run on simulated console |
@@ -54,6 +55,10 @@ https://docs.google.com/document/d/1jA7K79lHUspIZO7r-gdarQ1GffCh1guT5lWgOMYYvqA/
 ## Round notes
 
 Event configuration (N17–N19, `06b6f89`): governed no-op EMAIL configuration bump, positive EMAIL enable refused by the checker in API and in the browser, rejected proposal not executable (409). Evidence: `EVENT-CONFIGURATION-CHAIN.md`. No channel enabled.
+
+N17–N19 read-back: the checker's browser reject of `9de46009-…` is recorded on the server (REJECTED, actor FINANCE_CONTROLLER, 04:21:46Z). The earlier "no request sent" reading was a stale list. EMAIL remains disabled. See `EVENT-CONFIGURATION-CHAIN.md`.
+
+Delivery inspector (`5017ce8`): browser-checked on the persisted delivery; FINANCE_CONTROLLER sees the scope banner and no delivery reads (API 403 `FUNCTION_MISSING`).
 
 Test-send classification (`2713308`): refusal only on structured backend codes; uncertain otherwise. Backend spec counts `provider.send` calls.
 

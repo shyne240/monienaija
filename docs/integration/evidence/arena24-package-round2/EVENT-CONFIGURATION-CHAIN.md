@@ -38,3 +38,10 @@
 - The only executed change was the governed no-op (A/G), which bumped the EMAIL configuration version without changing its value.
 - The checker's browser reject needed a comment of at least five characters. The first failed attempt was client-side, and no request was sent.
 - The read-only principal refusal for N17–N19 was not driven, because no read-only token exists in this environment.
+
+## Read-back after the browser reject (2026-12-15)
+
+- Server read-back of approval `9de46009-…`: `status: REJECTED`, `approvedBy: null`. Audit row `PRIVILEGED_ACTION_REJECTED` at 2026-12-15T04:21:46Z, actor = the FINANCE_CONTROLLER credential (the same identity the browser checker session uses), comment "Checker refuses the Email enable in this round; no positive activation authorized."
+- A fresh browser session as FINANCE_CONTROLLER, Approvals tab, shows the row as `REJECTED` with only an Inspect action (`assets/n19-approvals-readback.png`).
+- An earlier note that the reject "sent no request" was a stale list reading. The server record is authoritative and shows the rejection landed.
+- EMAIL channel after the round: `enabled: false`, configuration version 2, template v3 active. SMS unchanged. No positive EMAIL activation was executed or authorized.
