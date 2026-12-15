@@ -706,26 +706,26 @@
   "N05": {
     "layout_interaction": "partial",
     "api_wiring": "wired-write",
-    "browser_acceptance": "not-driven",
+    "browser_acceptance": "driven-browser-inspector-read-only",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Partial. Decision-checks list added (ebcacd1). CURRENT|PROPOSED diff and focused single-proposal review page not built. Disposition in docs/integration/evidence/arena24-package-round2/ARENA21-MATRIX-DISPOSITIONS-THIS-BATCH.md.",
-    "notes": "Checker approval of the SMS template proposal 0a9aca7e… by FINANCE_CONTROLLER returned 201 (API). | Batch: ebcacd1 decision checks; browser SUPER_ADMIN count 1; writes []"
+    "remaining_dependency": "Partial. CURRENT|PROPOSED table, stage card and result card now in the inspector (04d9494, b7ff1cd). Focused single-proposal review page not built.",
+    "notes": "Checker approval of the SMS template proposal 0a9aca7e... by FINANCE_CONTROLLER returned 201 (API). | Batch 3/4 (04d9494, 97ed536, b7ff1cd): browser SUPER_ADMIN read-only, writes none; FINANCE_AUDITOR inspector and Test-Send opened, reopen not exercised; N11 refusal reused. Publication: 1x_amu9CtjFz8O7NN0RJfVvnmKrEJXzzR / 1-B0xkNNwHsnrT4EbASnKuwGMJ0_d0HR9 / 1xDA9gugX4TYR0IGgreWNO7ca-fr_5Vk7 / 1NvSdw-Bd6xsU7-7rLrF37s1GQh2Pe_xP (Drive, anyone-with-link reader), note 1eCwfqm40kBxno6NRr3qaoS84JX2cWqUV3lsdFSgnQJA."
   },
   "N06": {
-    "layout_interaction": "not-assessed",
+    "layout_interaction": "partial",
     "api_wiring": "wired-write",
-    "browser_acceptance": "not-driven",
+    "browser_acceptance": "driven-browser-inspector-read-only",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Browser executor screen not driven. API-driven chain only (not screen acceptance); see SMS-TEMPLATE-PROPOSAL-CHAIN.md",
-    "notes": "Execution of 0a9aca7e… returned 200; replay returned 409 (CONSUMED). Executor equals checker session."
+    "remaining_dependency": "Partial. Result card (Applied: No, Message sent: No, Reopen not offered) on the approved row. Activation screen with Revalidate and preview result not built: no such backend contract is recorded. Execute not pressed.",
+    "notes": "Execution of 0a9aca7e... returned 200 earlier (API); replay returned 409 (CONSUMED). | Batch 3/4 (04d9494, 97ed536, b7ff1cd): browser SUPER_ADMIN read-only, writes none; FINANCE_AUDITOR inspector and Test-Send opened, reopen not exercised; N11 refusal reused. Publication: 1x_amu9CtjFz8O7NN0RJfVvnmKrEJXzzR / 1-B0xkNNwHsnrT4EbASnKuwGMJ0_d0HR9 / 1xDA9gugX4TYR0IGgreWNO7ca-fr_5Vk7 / 1NvSdw-Bd6xsU7-7rLrF37s1GQh2Pe_xP (Drive, anyone-with-link reader), note 1eCwfqm40kBxno6NRr3qaoS84JX2cWqUV3lsdFSgnQJA."
   },
   "N15": {
     "layout_interaction": "partial",
     "api_wiring": "wired-read",
-    "browser_acceptance": "not-driven",
+    "browser_acceptance": "driven-browser-inspector-read-only",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Partial. Applied row shows \"Applied to the saved configuration. Message sent: No.\" (ebcacd1). Reopen and verification cards remain. Post-execution state is not driven (Execute prohibited).",
-    "notes": "Registry read shows v2 active, v1 inactive. | Batch: ebcacd1 change-applied-receipt line"
+    "remaining_dependency": "Partial. Result card with Applied and Message sent: No, Verification guidance and Reopen not offered (no backend action). Standalone activation result card not built. Post-execution state not driven (Execute prohibited).",
+    "notes": "Registry read shows v2 active, v1 inactive. | Batch 3/4 (04d9494, 97ed536, b7ff1cd): browser SUPER_ADMIN read-only, writes none; FINANCE_AUDITOR inspector and Test-Send opened, reopen not exercised; N11 refusal reused. Publication: 1x_amu9CtjFz8O7NN0RJfVvnmKrEJXzzR / 1-B0xkNNwHsnrT4EbASnKuwGMJ0_d0HR9 / 1xDA9gugX4TYR0IGgreWNO7ca-fr_5Vk7 / 1NvSdw-Bd6xsU7-7rLrF37s1GQh2Pe_xP (Drive, anyone-with-link reader), note 1eCwfqm40kBxno6NRr3qaoS84JX2cWqUV3lsdFSgnQJA."
   },
   "N16": {
     "layout_interaction": "not-assessed",
@@ -786,26 +786,26 @@
   "N21": {
     "layout_interaction": "partial",
     "api_wiring": "wired-write",
-    "browser_acceptance": "driven-browser-checker-queue-and-sign",
+    "browser_acceptance": "driven-browser-inspector-read-only",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Partial. Decision-checks list (ebcacd1). CURRENT|PROPOSED diff, Based-on Active v1 line and focused review page remain. F1 closed (10e22a6).",
-    "notes": "Round 2 approval 14f0cc88 visible in FINANCE_CONTROLLER session queue; Maker and checker separation by server authorization. | Batch: ebcacd1 decision checks"
+    "remaining_dependency": "Partial. EMAIL CURRENT|PROPOSED (subject/body and gate) and stage card built. Based-on line shows loaded active version, Not loaded on the Approvals tab. Focused review page not built. F1 closed (10e22a6).",
+    "notes": "Round 2 approval 14f0cc88 visible in FINANCE_CONTROLLER session queue; maker and checker separation by server authorization. | Batch 3/4 (04d9494, 97ed536, b7ff1cd): browser SUPER_ADMIN read-only, writes none; FINANCE_AUDITOR inspector and Test-Send opened, reopen not exercised; N11 refusal reused. Publication: 1x_amu9CtjFz8O7NN0RJfVvnmKrEJXzzR / 1-B0xkNNwHsnrT4EbASnKuwGMJ0_d0HR9 / 1xDA9gugX4TYR0IGgreWNO7ca-fr_5Vk7 / 1NvSdw-Bd6xsU7-7rLrF37s1GQh2Pe_xP (Drive, anyone-with-link reader), note 1eCwfqm40kBxno6NRr3qaoS84JX2cWqUV3lsdFSgnQJA."
   },
   "N22": {
-    "layout_interaction": "not-assessed",
+    "layout_interaction": "partial",
     "api_wiring": "wired-write",
-    "browser_acceptance": "driven-browser-execute",
+    "browser_acceptance": "driven-browser-inspector-read-only",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Layout comparison not done. Round 1 execute 200 and replay 409 are API evidence.",
-    "notes": "Round 2 Execute Approved Proposal in browser; server read-back CONSUMED, v3 active."
+    "remaining_dependency": "Partial. Result card on the approved EMAIL row (Applied: No, Message sent: No). Activation screen not built. Round 1 execute 200 and replay 409 are API evidence.",
+    "notes": "Round 2 Execute Approved Proposal in browser earlier; server read-back CONSUMED, v3 active. | Batch 3/4 (04d9494, 97ed536, b7ff1cd): browser SUPER_ADMIN read-only, writes none; FINANCE_AUDITOR inspector and Test-Send opened, reopen not exercised; N11 refusal reused. Publication: 1x_amu9CtjFz8O7NN0RJfVvnmKrEJXzzR / 1-B0xkNNwHsnrT4EbASnKuwGMJ0_d0HR9 / 1xDA9gugX4TYR0IGgreWNO7ca-fr_5Vk7 / 1NvSdw-Bd6xsU7-7rLrF37s1GQh2Pe_xP (Drive, anyone-with-link reader), note 1eCwfqm40kBxno6NRr3qaoS84JX2cWqUV3lsdFSgnQJA."
   },
   "N23": {
     "layout_interaction": "partial",
     "api_wiring": "wired-read",
-    "browser_acceptance": "driven-browser-reopen-read-only",
+    "browser_acceptance": "driven-browser-inspector-read-only",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Partial. Applied receipt line on APPLIED rows (ebcacd1). Receipt card, Reopen and verification guidance remain. Execute prohibited.",
-    "notes": "Reopened Email editor shows v3 DB active; EMAIL channel enabled: false (activation separate from delivery). | Batch: ebcacd1 change-applied-receipt line"
+    "remaining_dependency": "Partial. Result card on APPLIED EMAIL rows (Applied, Message sent: No, Verification guidance). Receipt card and Reopen not built (Reopen not offered). Execute prohibited.",
+    "notes": "Reopened Email editor shows v3 DB active; EMAIL channel enabled: false (activation separate from delivery). | Batch 3/4 (04d9494, 97ed536, b7ff1cd): browser SUPER_ADMIN read-only, writes none; FINANCE_AUDITOR inspector and Test-Send opened, reopen not exercised; N11 refusal reused. Publication: 1x_amu9CtjFz8O7NN0RJfVvnmKrEJXzzR / 1-B0xkNNwHsnrT4EbASnKuwGMJ0_d0HR9 / 1xDA9gugX4TYR0IGgreWNO7ca-fr_5Vk7 / 1NvSdw-Bd6xsU7-7rLrF37s1GQh2Pe_xP (Drive, anyone-with-link reader), note 1eCwfqm40kBxno6NRr3qaoS84JX2cWqUV3lsdFSgnQJA."
   },
   "N24": {
     "layout_interaction": "not-assessed",
@@ -816,20 +816,20 @@
     "notes": "Reopened subject and body match v3. Reopened Email state is distinct from SMS (SMS v2, enabled true)."
   },
   "N08": {
-    "layout_interaction": "not-assessed",
+    "layout_interaction": "partial",
     "api_wiring": "wired-write",
     "browser_acceptance": "driven-browser-reopen-read-only",
     "evidence_type": "simulated-provider",
-    "remaining_dependency": "Browser propose form not driven; the propose step was API. Real provider credentials and verification are out of scope and remain open.",
-    "notes": "EMAIL provider proposal (console, enabled false) created by SUPER_ADMIN via API, 3d4b8116. Browser reopen shows the Email provider card."
+    "remaining_dependency": "Partial. Stage card (propose, approve, activate, verify) and write-only credential line now in the Providers > Provider configuration tab (04d9494, b7ff1cd). Browser propose form not driven; the propose step was API. Real provider credentials out of scope.",
+    "notes": "EMAIL provider proposal (console, enabled false) created by SUPER_ADMIN via API, 3d4b8116. Browser reopen shows the Email provider card. | Batch 3/4 (04d9494, 97ed536, b7ff1cd): browser SUPER_ADMIN read-only, writes none; FINANCE_AUDITOR inspector and Test-Send opened, reopen not exercised; N11 refusal reused. Publication: 1x_amu9CtjFz8O7NN0RJfVvnmKrEJXzzR / 1-B0xkNNwHsnrT4EbASnKuwGMJ0_d0HR9 / 1xDA9gugX4TYR0IGgreWNO7ca-fr_5Vk7 / 1NvSdw-Bd6xsU7-7rLrF37s1GQh2Pe_xP (Drive, anyone-with-link reader), note 1eCwfqm40kBxno6NRr3qaoS84JX2cWqUV3lsdFSgnQJA."
   },
   "N20": {
-    "layout_interaction": "not-assessed",
+    "layout_interaction": "partial",
     "api_wiring": "wired-write",
     "browser_acceptance": "driven-browser-reopen-read-only",
     "evidence_type": "simulated-provider",
-    "remaining_dependency": "Browser approval and activation not driven; decisions were API (200, 409 replay). Layout not compared.",
-    "notes": "Checker approve 200 (FC), activate 200 (SA, MFA), replay 409. Result: provider console, enabled false, CONSOLE_ONLY. No real provider enabled."
+    "remaining_dependency": "Partial. Saved-result contract and write-only credential line on the Provider configuration tab (b7ff1cd). Provider-proposal review card not built. Browser approval and activation not driven; decisions were API.",
+    "notes": "Checker approve 200 (FC), activate 200 (SA, MFA), replay 409. Result: provider console, enabled false, CONSOLE_ONLY. No real provider enabled. | Batch 3/4 (04d9494, 97ed536, b7ff1cd): browser SUPER_ADMIN read-only, writes none; FINANCE_AUDITOR inspector and Test-Send opened, reopen not exercised; N11 refusal reused. Publication: 1x_amu9CtjFz8O7NN0RJfVvnmKrEJXzzR / 1-B0xkNNwHsnrT4EbASnKuwGMJ0_d0HR9 / 1xDA9gugX4TYR0IGgreWNO7ca-fr_5Vk7 / 1NvSdw-Bd6xsU7-7rLrF37s1GQh2Pe_xP (Drive, anyone-with-link reader), note 1eCwfqm40kBxno6NRr3qaoS84JX2cWqUV3lsdFSgnQJA."
   },
   "N11": {
     "layout_interaction": "not-assessed",
@@ -850,18 +850,18 @@
   "N18": {
     "layout_interaction": "partial",
     "api_wiring": "wired-write",
-    "browser_acceptance": "driven-browser-reject",
+    "browser_acceptance": "driven-browser-inspector-read-only",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Partial. Decision checks apply to pending rows (ebcacd1). Current to requested gate comparison, Maker and version lines and separate-stages note remain.",
-    "notes": "Browser checker reject 201 (REJECTED); API approve 201 and self-approve 403 ROLE_MISSING. | Batch: ebcacd1 decision checks"
+    "remaining_dependency": "Partial. Current to requested gate comparison, stage card and result card built (04d9494, b7ff1cd). Focused review page not built. Maker shown as recorded actor (Requested by).",
+    "notes": "Browser checker reject 201 (REJECTED); API approve 201 and self-approve 403 ROLE_MISSING. | Batch 3/4 (04d9494, 97ed536, b7ff1cd): browser SUPER_ADMIN read-only, writes none; FINANCE_AUDITOR inspector and Test-Send opened, reopen not exercised; N11 refusal reused. Publication: 1x_amu9CtjFz8O7NN0RJfVvnmKrEJXzzR / 1-B0xkNNwHsnrT4EbASnKuwGMJ0_d0HR9 / 1xDA9gugX4TYR0IGgreWNO7ca-fr_5Vk7 / 1NvSdw-Bd6xsU7-7rLrF37s1GQh2Pe_xP (Drive, anyone-with-link reader), note 1eCwfqm40kBxno6NRr3qaoS84JX2cWqUV3lsdFSgnQJA."
   },
   "N19": {
     "layout_interaction": "partial",
     "api_wiring": "wired-read",
-    "browser_acceptance": "driven-browser-reopen-read-only",
+    "browser_acceptance": "driven-browser-inspector-read-only",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Partial. Applied receipt line on APPLIED rows (ebcacd1). Event application receipt, Verify source state and Reopen catalogue remain. Execute prohibited.",
-    "notes": "EMAIL configuration version 2 with enabled false after no-op execute; rejected proposal not executable (409). | Batch: ebcacd1 change-applied-receipt line"
+    "remaining_dependency": "Partial. Result card on APPLIED event rows (Applied, Message sent: No, Verification guidance). Event application receipt card and Reopen catalogue not built (Reopen not offered). Execute prohibited.",
+    "notes": "EMAIL configuration version 2 with enabled false after no-op execute; rejected proposal not executable (409). | Batch 3/4 (04d9494, 97ed536, b7ff1cd): browser SUPER_ADMIN read-only, writes none; FINANCE_AUDITOR inspector and Test-Send opened, reopen not exercised; N11 refusal reused. Publication: 1x_amu9CtjFz8O7NN0RJfVvnmKrEJXzzR / 1-B0xkNNwHsnrT4EbASnKuwGMJ0_d0HR9 / 1xDA9gugX4TYR0IGgreWNO7ca-fr_5Vk7 / 1NvSdw-Bd6xsU7-7rLrF37s1GQh2Pe_xP (Drive, anyone-with-link reader), note 1eCwfqm40kBxno6NRr3qaoS84JX2cWqUV3lsdFSgnQJA."
   },
   "P13": {
     "layout_interaction": "partial",

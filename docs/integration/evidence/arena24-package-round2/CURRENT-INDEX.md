@@ -371,3 +371,12 @@ Live Google Doc note: the live index (`ARENA24-CURRENT-INDEX-live`) carried a to
 - Frame totals (`FRAME-CONFORMANCE.csv`, regenerated at `f27846a`): layout 67 partial, 42 visual-unverified, 59 not assessed, 0 conforming. API wiring unchanged.
 - Live index (Drive, updated in place, version 45): `https://docs.google.com/document/d/1jA7K79lHUspIZO7r-gdarQ1GffCh1guT5lWgOMYYvqA/edit?usp=drivesdk`. Read-back equal to the intended text, ignoring blank lines.
 - Not done: CURRENT|PROPOSED and focused review pages; activation and receipt cards; N09 masked destination; N07/N08/N20 cards; N03 layout; N11 Result rules; shell S1–S3 (coordinator); N14 saved-send card (Arena 35 dependent).
+
+## Notifications batches 3–4 (04d9494, 97ed536, b7ff1cd; local, not pushed)
+
+- Browser acceptance (read-only, 0 writes): CURRENT | PROPOSED inspector, stage card, result card, Test-Send Result rules, Provider configuration stage card and write-only credential line, breadcrumb/heading. SUPER_ADMIN reopen verified; FINANCE_AUDITOR reopen not exercised; N11 refusal evidence reused. Detail: `BATCH-3-4-ACCEPTANCE-NOTE.md`.
+- Drive (anyone-with-link reader, not discoverable): inspector compare https://drive.google.com/file/d/1x_amu9CtjFz8O7NN0RJfVvnmKrEJXzzR/view?usp=drivesdk ; result card https://drive.google.com/file/d/1-B0xkNNwHsnrT4EbASnKuwGMJ0_d0HR9/view?usp=drivesdk ; Test-Send Result rules https://drive.google.com/file/d/1xDA9gugX4TYR0IGgreWNO7ca-fr_5Vk7/view?usp=drivesdk ; provider stage card https://drive.google.com/file/d/1NvSdw-Bd6xsU7-7rLrF37s1GQh2Pe_xP/view?usp=drivesdk ; note https://docs.google.com/document/d/1eCwfqm40kBxno6NRr3qaoS84JX2cWqUV3lsdFSgnQJA/edit?usp=drivesdk
+- Overlay, CSV (168 rows, `--check` exit 0) and UAT updated. Frame totals: layout partial 71, not-assessed 55, visual-unverified 42, conforming 0.
+- Live index Doc (`1jA7K79l…`): NOT updated in this batch. The connector replaces full content only; the staged text needs a verified full-text write. Continuation: stage `/tmp/vis3/ARENA24-CURRENT-INDEX-live-next.txt` plus the batch 3–4 section, write, export and compare line sets.
+- Open: N05/N18/N21 focused review pages; N06/N15/N19/N22/N23 activation and receipt pages; N03/N07 composition; N08/N20 review card and browser approval; N14 (Arena35 handoff requested through the master chat, not received).
+- Pending integration: Arena 33 R8 `1bc383580f8eaaafd31cf4bb03792ba1a0e1788f` (awaiting Arena 21 review; not merged, not duplicated).
