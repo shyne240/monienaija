@@ -9,11 +9,13 @@
     },
     "preview": {
       "distribution": "internal",
+      "environment": "preview",
       "android": {
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://REPLACE_WITH_STAGING_API_URL.example.invalid"
+        "EXPO_PUSH_TEST_DISABLED": "1",
+        "EXPO_PUBLIC_PUSH_DISABLED": "1"
       }
     },
     "production": {

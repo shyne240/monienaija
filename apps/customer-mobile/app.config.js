@@ -12,15 +12,53 @@
  *     (./google-services.json) must exist. A missing file FAILS CLEARLY at config resolution
  *     with remediation instructions; the config is never silently rewritten to push-disabled.
  *
- * Production safeguards kept: app.json is byte-for-byte intact; every other resolved value is
- * unchanged; API base URL resolution stays fail-closed in src/config (no fallback host).
+ * API base URL resolution stays fail-closed in src/config. Preview builds additionally
+ * reject missing/obvious placeholder hosts; syntax validation is NOT reachability or
+ * evidence that an endpoint is isolated, providers-disabled or safe for financial writes.
  */
 const fs = require('fs');
+const net = require('net');
 const path = require('path');
 
-const PUSH_DISABLED = process.env.EXPO_PUSH_TEST_DISABLED === '1';
+function validatePreviewEnvironment() {
+  if (process.env.EAS_BUILD_PROFILE !== 'preview') return;
+  if (
+    process.env.EXPO_PUSH_TEST_DISABLED !== '1' ||
+    process.env.EXPO_PUBLIC_PUSH_DISABLED !== '1'
+  ) {
+    throw new Error('EAS preview requires the push-disabled build and runtime configuration.');
+  }
+  // This variable takes precedence over EXPO_PUBLIC_API_URL in src/config.
+  if ((process.env.EXPO_PUBLIC_API_BASE_URL || '').trim()) {
+    throw new Error('EAS preview must not set EXPO_PUBLIC_API_BASE_URL; use EXPO_PUBLIC_API_URL.');
+  }
+  const raw = (process.env.EXPO_PUBLIC_API_URL || '').trim();
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error('EAS preview requires a verified isolated HTTPS API origin.');
+  }
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (
+    url.protocol !== 'https:' ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    (url.pathname !== '/' && url.pathname !== '') ||
+    !host.includes('.') ||
+    net.isIP(host) ||
+    /(^|\.)(localhost|invalid|example|test)$/.test(host) ||
+    /(^|\.)example\.(com|net|org)$/.test(host)
+  ) {
+    throw new Error('EAS preview requires a non-placeholder HTTPS DNS origin, without credentials or path.');
+  }
+}
 
 module.exports = ({ config }) => {
+  validatePreviewEnvironment();
+  const PUSH_DISABLED = process.env.EXPO_PUSH_TEST_DISABLED === '1';
   const declared = config.android && config.android.googleServicesFile;
   const resolved = path.resolve(__dirname, declared || 'google-services.json');
 

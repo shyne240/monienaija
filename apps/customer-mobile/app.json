@@ -2,6 +2,12 @@
   "expo": {
     "name": "MonieNaija",
     "slug": "moneynaija-customer",
+    "owner": "monienaija",
+    "extra": {
+      "eas": {
+        "projectId": "e7046129-4112-45a8-b828-b35597669927"
+      }
+    },
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
