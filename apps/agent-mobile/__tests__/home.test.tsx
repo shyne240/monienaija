@@ -140,7 +140,7 @@ describe('HomeScreen (real Agent operating context)', () => {
     });
   });
 
-  test('loading state: balance shows a distinct loading indicator', () => {
+  test('loading state: balance shows a distinct loading indicator', async () => {
     mockApi.getAgentProfile.mockResolvedValue(profileFixture);
     mockApi.getAgentFinancialPosition.mockReturnValue(new Promise(() => {}));
     mockApi.getAgentCapabilities.mockResolvedValue(capabilitiesFixture);
@@ -148,6 +148,11 @@ describe('HomeScreen (real Agent operating context)', () => {
 
     const { getByTestId } = wrap(<HomeScreen />);
     expect(getByTestId('financial-loading')).toBeTruthy();
+    await waitFor(() => {
+      expect(getByTestId('agent-reference')).toBeTruthy();
+      expect(getByTestId('capabilities-list')).toBeTruthy();
+      expect(getByTestId('activity-empty')).toBeTruthy();
+    });
   });
 
   test('success: identity+class, balance from server minor units, receiving number, capabilities', async () => {
@@ -290,7 +295,8 @@ describe('HomeScreen (real Agent operating context)', () => {
     const { getByText, queryByText, getByTestId } = wrap(<HomeScreen />);
     // History is now reached through the Recent activity section's compact "See all" link
     // (Arena 3 correction), not a full-width button.
-    await waitFor(() => expect(getByText('Recent activity')).toBeTruthy());
+    await waitFor(() => expect(getByTestId('activity-empty')).toBeTruthy());
+    expect(getByText('Recent activity')).toBeTruthy();
     expect(getByText('See all')).toBeTruthy();
     expect(getByTestId('nav-transactions')).toBeTruthy();
     expect(queryByText('Execute')).toBeNull();

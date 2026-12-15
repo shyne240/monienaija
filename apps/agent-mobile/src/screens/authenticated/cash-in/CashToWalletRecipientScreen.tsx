@@ -79,8 +79,7 @@ export const CashToWalletRecipientScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.title}>Receive cash / credit a wallet</Text>
         <Text style={styles.helper}>
-          Collect the physical cash from the customer first. Then enter the MonieNaija receiving
-          number of the wallet you are crediting.
+          Enter the customer&apos;s MonieNaija receiving number or phone number to verify their wallet.
         </Text>
 
         <Card style={styles.card}>

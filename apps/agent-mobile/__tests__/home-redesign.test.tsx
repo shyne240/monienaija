@@ -252,6 +252,7 @@ describe('Agent Home redesign', () => {
   });
 
   test('while capabilities are still loading, no journey tile is offered', async () => {
+    mockApi.getAgentTransactions.mockResolvedValue(activityFixture);
     mockApi.getAgentProfile.mockResolvedValue(profileFixture);
     mockApi.getAgentFinancialPosition.mockResolvedValue(financialFixture);
     mockApi.getAgentCapabilities.mockReturnValue(new Promise(() => {}));
@@ -259,7 +260,12 @@ describe('Agent Home redesign', () => {
 
     const { getByTestId, queryByTestId } = wrap();
 
-    await waitFor(() => expect(getByTestId('capabilities-loading')).toBeTruthy());
+    await waitFor(() => {
+      expect(getByTestId('capabilities-loading')).toBeTruthy();
+      expect(getByTestId('financial-balance')).toBeTruthy();
+      expect(getByTestId('agent-reference')).toBeTruthy();
+      expect(getByTestId('activity-row-txn-1')).toBeTruthy();
+    });
     expect(queryByTestId('nav-cash-to-wallet')).toBeNull();
     expect(queryByTestId('nav-wallet-to-cash')).toBeNull();
   });
@@ -311,7 +317,11 @@ describe('Agent Home redesign', () => {
     primeMocks(allAllowed);
     mockApi.getAgentCapabilities.mockReturnValue(new Promise(() => {}));
     const { queryByTestId, getByTestId } = wrap();
-    await waitFor(() => expect(getByTestId('financial-balance')).toBeTruthy());
+    await waitFor(() => {
+      expect(getByTestId('financial-balance')).toBeTruthy();
+      expect(getByTestId('agent-reference')).toBeTruthy();
+      expect(getByTestId('activity-row-txn-1')).toBeTruthy();
+    });
     expect(getByTestId('capabilities-loading')).toBeTruthy();
     expect(queryByTestId('nav-add-float')).toBeNull();
   });
