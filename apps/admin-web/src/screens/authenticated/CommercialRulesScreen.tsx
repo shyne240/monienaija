@@ -452,7 +452,9 @@ const RegistrySection: React.FC<{
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<DataRecord | null>(null);
-  const ruleDetailOpen = authoringDomain === 'fees' && selected !== null;
+  const ruleDetailOpen =
+    (authoringDomain === 'fees' || authoringDomain === 'commissions' || authoringDomain === 'rewards') &&
+    selected !== null;
   useEffect(() => {
     onRuleDetailChange?.(ruleDetailOpen);
     return () => onRuleDetailChange?.(false);
@@ -601,31 +603,123 @@ const RegistrySection: React.FC<{
       />
     );
   }
-  if (authoringDomain === 'fees' && selected) {
+  // Shared receipt handling for the authoring drawer (drawer and page composition use the same rules).
+  const handleAuthoringRequested = (
+    receipt: Parameters<NonNullable<React.ComponentProps<typeof CommercialAuthoringDrawer>['onRequested']>>[0],
+  ) => {
+    if (authoringDomain === 'commissions') return; // Keep the maker's verified receipt open.
+    if (authoringDomain === 'fees') {
+      setLastFeeProposal(receipt.approvalId ?? null);
+      return;
+    }
+    setAuthoring(null);
+    if (authoringDomain === 'rewards' && receipt.approvalId) {
+      onRewardRequested?.({
+        approvalId: receipt.approvalId,
+        status: receipt.status,
+      });
+    }
+    void load();
+  };
+  // Shared record body for the drawer and the page composition (same content, same guards).
+  const renderDetailBody = (): React.ReactNode =>
+    selected ? (
+      <>{endpoint === '/internal/limit-profiles' && typeof selected.code === 'string' && principal?.scopes.includes('limit.view') && <ProfileRuleSummary code={selected.code} />}
+            <p>
+              Registry values for this record. Where shown, targeting scope and effective window
+              summarize the returned fields.
+            </p>
+            {authoringDomain === 'commissions' ? (
+              <>
+                <h3>Configured commission · v{String(selected.version)}</h3>
+                <p data-testid="commission-rule-identity">
+                  Rule ID <code>{String(selected.id)}</code>
+                </p>
+                <CommissionTerms terms={selected} />
+                <CommissionBoundary />
+                <aside aria-label="No estimated policy" className="commercial-state">
+                  <strong>No estimated policy.</strong> Use recorded configuration only. Commission
+                  values are not inferred from a fee example or a preview.
+                </aside>
+                <a
+                  href={commissionRef('rule', String(selected.id))}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open saved commission rule
+                </a>
+                <details>
+                  <summary>Stored rule fields</summary>
+                  <StructuredKeyValueList data={selected} />
+                </details>
+              </>
+            ) : authoringDomain === 'rewards' ? (
+              <>
+                <p>
+                  Saved reward rule · v{String(selected.version)}
+                  {typeof selected.productName === 'string' && selected.productName ? null : (
+                    <>
+                      {' '}
+                      · the stored product code is not in the catalogue any more, so it is shown
+                      exactly as recorded
+                    </>
+                  )}
+                </p>
+                <p data-testid="reward-rule-identity">
+                  Rule ID <code>{String(selected.id)}</code>
+                </p>
+                <RewardTerms terms={selected} productName={selected.productName as string | null} />
+                <RewardWindowTerms terms={selected} />
+                <RewardBoundary />
+                <aside aria-label="No estimated policy" className="commercial-state">
+                  <strong>No estimated policy.</strong> Use recorded configuration only. Reward
+                  values are not inferred from a fee example or a preview.
+                </aside>
+                <details>
+                  <summary>Stored rule fields</summary>
+                  <StructuredKeyValueList data={selected} />
+                </details>
+              </>
+            ) : (
+              <StructuredKeyValueList data={selected} />
+            )}</>
+    ) : null;
+  if ((authoringDomain === 'fees' || authoringDomain === 'commissions' || authoringDomain === 'rewards') && selected) {
     const canPropose =
       authoringActions({
-        domain: 'fees',
+        domain: authoringDomain,
         mode: 'modify',
         scopes: principal?.scopes ?? [],
         readOnlyPrincipal: principal?.readOnlyPrincipal === true,
       })[0]?.entitled === true;
     return (
       <>
-        <FeeRuleDetailPage
-          record={selected}
-          loadedAt={loadedAt}
-          canPropose={canPropose}
-          lastProposalId={lastFeeProposal}
-          onBack={() => setSelected(null)}
-          onPropose={() => setAuthoring({ mode: 'modify', record: selected })}
-        />
+        {authoringDomain === 'fees' ? (
+          <FeeRuleDetailPage
+            record={selected}
+            loadedAt={loadedAt}
+            canPropose={canPropose}
+            lastProposalId={lastFeeProposal}
+            onBack={() => setSelected(null)}
+            onPropose={() => setAuthoring({ mode: 'modify', record: selected })}
+          />
+        ) : (
+          <CommercialRuleDetailPage
+            title={authoringDomain === 'commissions' ? 'Commission rule details' : 'Reward rule details'}
+            lede="Inspect the selected rule type without presenting fee fields as its definition."
+            body={renderDetailBody()}
+            canPropose={canPropose}
+            onBack={() => setSelected(null)}
+            onPropose={() => setAuthoring({ mode: 'modify', record: selected })}
+          />
+        )}
         {authoring && drawerDomain && (
           <CommercialAuthoringDrawer
             domain={drawerDomain}
             mode={authoring.mode}
             record={authoring.record}
             onClose={() => setAuthoring(null)}
-            onRequested={(receipt) => setLastFeeProposal(receipt.approvalId ?? null)}
+            onRequested={handleAuthoringRequested}
           />
         )}
       </>
@@ -974,65 +1068,7 @@ const RegistrySection: React.FC<{
               Close
             </Button>
           </header>
-          <div className="commercial-detail__body">{endpoint === '/internal/limit-profiles' && typeof selected.code === 'string' && principal?.scopes.includes('limit.view') && <ProfileRuleSummary code={selected.code} />}
-            <p>
-              Registry values for this record. Where shown, targeting scope and effective window
-              summarize the returned fields.
-            </p>
-            {authoringDomain === 'commissions' ? (
-              <>
-                <h3>Configured commission · v{String(selected.version)}</h3>
-                <p data-testid="commission-rule-identity">
-                  Rule ID <code>{String(selected.id)}</code>
-                </p>
-                <CommissionTerms terms={selected} />
-                <CommissionBoundary />
-                <aside aria-label="No estimated policy" className="commercial-state">
-                  <strong>No estimated policy.</strong> Use recorded configuration only. Commission
-                  values are not inferred from a fee example or a preview.
-                </aside>
-                <a
-                  href={commissionRef('rule', String(selected.id))}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Open saved commission rule
-                </a>
-                <details>
-                  <summary>Stored rule fields</summary>
-                  <StructuredKeyValueList data={selected} />
-                </details>
-              </>
-            ) : authoringDomain === 'rewards' ? (
-              <>
-                <p>
-                  Saved reward rule · v{String(selected.version)}
-                  {typeof selected.productName === 'string' && selected.productName ? null : (
-                    <>
-                      {' '}
-                      · the stored product code is not in the catalogue any more, so it is shown
-                      exactly as recorded
-                    </>
-                  )}
-                </p>
-                <p data-testid="reward-rule-identity">
-                  Rule ID <code>{String(selected.id)}</code>
-                </p>
-                <RewardTerms terms={selected} productName={selected.productName as string | null} />
-                <RewardWindowTerms terms={selected} />
-                <RewardBoundary />
-                <aside aria-label="No estimated policy" className="commercial-state">
-                  <strong>No estimated policy.</strong> Use recorded configuration only. Reward
-                  values are not inferred from a fee example or a preview.
-                </aside>
-                <details>
-                  <summary>Stored rule fields</summary>
-                  <StructuredKeyValueList data={selected} />
-                </details>
-              </>
-            ) : (
-              <StructuredKeyValueList data={selected} />
-            )}
+          <div className="commercial-detail__body">{renderDetailBody()}
           </div>
           {authoringDomain && (
             <footer className="commercial-detail__footer">
@@ -1070,21 +1106,7 @@ const RegistrySection: React.FC<{
           mode={authoring.mode}
           record={authoring.record}
           onClose={() => setAuthoring(null)}
-          onRequested={(receipt) => {
-            if (authoringDomain === 'commissions') return; // Keep the maker's verified receipt open.
-            if (authoringDomain === 'fees') {
-              setLastFeeProposal(receipt.approvalId ?? null);
-              return;
-            }
-            setAuthoring(null);
-            if (authoringDomain === 'rewards' && receipt.approvalId) {
-              onRewardRequested?.({
-                approvalId: receipt.approvalId,
-                status: receipt.status,
-              });
-            }
-            void load();
-          }}
+          onRequested={handleAuthoringRequested}
         />
       )}
       {profileEditor && canModifyLimitProfiles && (
@@ -1273,6 +1295,42 @@ const FeeRuleDetailPage: React.FC<{
     </section>
   );
 };
+
+/**
+ * Rule-detail page for a saved commission or reward rule (approved P20/P21 composition).
+ * The body is the same record content the drawer shows; the governed action stays the
+ * existing proposal path and its entitlement check.
+ */
+const CommercialRuleDetailPage: React.FC<{
+  title: string;
+  lede: string;
+  body: React.ReactNode;
+  canPropose: boolean;
+  onBack: () => void;
+  onPropose: () => void;
+}> = ({ title, lede, body, canPropose, onBack, onPropose }) => (
+  <section className="fee-rule-detail fee-rule-detail--single" aria-label={title}>
+    <p className="fee-rule-detail__crumb">Pricing / {title}</p>
+    <div className="commercial-registry__heading">
+      <div>
+        <h2>{title}</h2>
+        <p className="fee-rule-detail__lede">{lede}</p>
+      </div>
+      <Button size="sm" onClick={onBack}>
+        Back to rules
+      </Button>
+    </div>
+    <article className="fee-rule-detail__card">
+      {body}
+      <div className="fee-rule-detail__footer">
+        <span>Read from the saved record · no request is sent until a proposal is submitted</span>
+        <Button size="sm" disabled={!canPropose} onClick={onPropose}>
+          Propose a governed change
+        </Button>
+      </div>
+    </article>
+  </section>
+);
 
 const ProfileRuleSummary: React.FC<{ code: string }> = ({ code }) => {
   const [state, setState] = useState<

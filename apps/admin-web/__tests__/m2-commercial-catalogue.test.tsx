@@ -556,7 +556,8 @@ test('reward configuration exposes documented targeting and tier fields, not raw
   expect(screen.getByRole('cell', { name: 'Scheduled' })).toBeTruthy();
   expect(screen.getByText(/Equal highest priorities are ambiguous/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'View details' }));
-  const dialog = screen.getByRole('dialog', { name: 'Rewards record details' });
+  // Reward details are a rule page (approved P21 composition), not a drawer; same record content.
+  const dialog = screen.getByRole('region', { name: 'Reward rule details' });
   expect(dialog.textContent).toContain('900719925474099301');
   expect(dialog.textContent).not.toContain('hidden tier value');
   expect(dialog.textContent).not.toContain('hidden row value');

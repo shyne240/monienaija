@@ -109,3 +109,6 @@
 .commercial-authoring__after-rows dt { color: #5b6b64; font-size: 14px; }
 .commercial-authoring__after-rows dd { margin: 0; font-weight: 700; text-align: right; font-size: 14px; }
 .commercial-authoring__after-note { font-size: 13px; color: #5b6b64; margin-top: 12px; }
+
+/* Single-column rule page (commission and reward details). */
+.fee-rule-detail--single .fee-rule-detail__card { max-width: 900px; }
