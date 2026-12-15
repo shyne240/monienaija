@@ -27,3 +27,9 @@ Environment: disposable local database, real API, simulated console provider, sy
 ## Not claimed
 - No handset receipt, no real delivery, no provider activation.
 - Staff, Agent and customer custom-message delivery are not part of this batch.
+
+## N02 follow-up (4118436)
+
+- Overflow: the events table had a legacy `min-width: 1250px` in `notification-redesign.css`. It is now 880px with fixed column widths. Browser check at 1440px: region scrollWidth 1058 = clientWidth 1058 (`/tmp/n10/n02fix.cjs`). Screenshot `/tmp/n10/n02-fixed.png`.
+- Filter round trip (`/tmp/n10/ret.cjs`): filter "funding" gives "Showing 3 of 33". Inspect opens a read-only side drawer ("Close inspection"). After closing, the filter is still "funding" and the count is still 3 of 33. No writes.
+- Jest admin-web screens and services 112/112; tsc 0.
