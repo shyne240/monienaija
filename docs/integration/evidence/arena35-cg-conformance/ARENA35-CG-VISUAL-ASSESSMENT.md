@@ -33,9 +33,25 @@
 - CUSTOMER_SERVICE role: no New Customer, no Edit/Add controls (identity gated on `customer.view_identity_documents`) — read-frame probes.
 - Draft-scoping copy enforced throughout: "Continuing the saved registration does not imply activation, wallet creation or financial eligibility" (C22); "A request is not a credit" (G08/G10); "Configuration is not eligibility" (C15).
 
-## Verdict summary (56 frames)
+## Verdict summary (56 frames) — after handoff review 2026-12-15
 
-- layout: conforming-with-retained-differences 7 (C04, C19, C22, C28, G06, G07, G27) · partial 48 · not-verified 1 (C18).
-- wiring: wired-write-verified 32 · wired-write-partial 2 (C27, G13/G25 → 3 with G25) · wired-read-verified 21.
+- layout: conforming-with-retained-differences 1 (C22) · partial 54 · not-verified 1 (C18).
+- wiring: wired-write-verified 32 · wired-write-partial 3 (C27, G13, G25) · wired-read-verified 21.
 - browser: driven 52 · driven-partial 4 (C18, C27, G13, G25).
 - No row is labeled conforming without a visual comparison against the actual approved render; retained differences are recorded explicitly per row in the CSV.
+
+## Handoff review of the proposed conforming rows (2026-12-15)
+
+An earlier pass proposed seven rows as "conforming-with-retained-differences" (C04, C19, C22, C28, G06, G07, G27); the frame-results CSV also carried G12 and G20 at that verdict. On review against the rule that a **material layout difference keeps a row at partial** and that a row is never promoted on pixel statistics alone, every row except C22 was held at or demoted to partial. C18 remains not-verified. Per-row reasoning (full notes in the CSV):
+
+| Row | Retained difference | Verdict |
+|---|---|---|
+| C04 | Approved = dedicated review page with a required Reason input; implemented = inline editor card **without** the reason field (C04 backend-contract dependency), same before/after table and effect language | partial (material: composition + missing required field) |
+| C19 | Approved = dedicated recorded-change page ("Reopen Customer 360"); implemented = inline receipt card on the Access & support tab ("Refresh and verify / Dismiss recorded change"); card fields and refresh-and-verify guidance conform verbatim | partial (material: dedicated screen → in-place banner) |
+| C22 | Same composition (workspace overview): status triple, saved-profile provenance, wallet & operating decision, activity, "Continue contact step" all match; deltas are one additive section ("Registration record and activation requirements") and a state-dependent next-action label | conforming-with-retained-differences (additive/label deltas only) |
+| C28 | Approved = dedicated saved-result page ("Reopen personal information"); implemented = inline receipt card atop the personal tab ("Reopen profile / Dismiss saved confirmation"); both card texts conform verbatim. Original verdict rested partly on a 9.08% pixel figure; corrected | partial (material: dedicated screen → in-place banner) |
+| G06 | Approved = dedicated "Review Agent application" page (Decision reason + Review evidence cards); implemented = onboarding applications list on the Agent network page with the review detail opened in place, load-bearing cards only partially visible in the capture; governed chain behavior journey-verified | partial (material: composition; original verdict rested partly on pixel statistics) |
+| G07 | Approved = dedicated "Approved application · activate" page (After activation card); implemented = in-place activation from the onboarding detail/record; no dedicated activation surface in the capture; chain behavior verified (idempotent double-activate, unapproved-activate 409) | partial (material: composition; original verdict rested partly on pixel statistics) |
+| G12 | Approved = dedicated approved-instruction page (Approved instruction + Execution contract cards, "Execute approved funding" action); implemented = Approvals inbox with "Approved – not applied" filter chip + Generic checker decision panel; capture shows the inbox. The approved design carries the Execute action on this page; the implemented inbox exposes no execute control — consistent with the recorded G13 gap | partial (material: composition; original verdict rested partly on pixel statistics) |
+| G20 | Approved = Agent workspace with post-funding ledger-derived balance; compared capture shows the Agent network directory (onboarding list), not the reopened agent record | partial (material: capture/composition; original verdict rested partly on pixel statistics) |
+| G27 | Approved = dedicated "Agent class configuration saved" receipt page (Saved class / After write cards); implemented = class editor surface with a "saved at version 2" banner; server-returned version and description change journey-verified | partial (material: composition; original verdict rested partly on pixel statistics) |
