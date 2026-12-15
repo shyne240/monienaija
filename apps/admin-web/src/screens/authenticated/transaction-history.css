@@ -305,11 +305,80 @@
   padding: 24px 0 40px;
 }
 .th-trace-page .th-detail {
-  background: #ffffff;
-  border: 1px solid #d7e3dc;
-  border-radius: 12px;
-  padding: 28px;
+  background: transparent;
+  border: 0;
+  padding: 0;
 }
 .th-trace-page .th-diagnostics {
   margin-top: 16px;
+}
+
+/*
+ * F02 two-column composition (approved frame `proposed/F02.png`). Page-only: the DOM and every
+ * guard, read and diagnostic field are unchanged; only placement and card treatment differ.
+ * Left: recorded transaction, then receipt and ledger references. Right: trace events, then the
+ * no-replay statement. Summary, diagnostics and the read-only disclaimer span the full width.
+ */
+.th-trace-page .th-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 20px 24px;
+  align-items: start;
+}
+.th-trace-page .th-detail > section[aria-label='Recorded transaction'] {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  border: 1px solid #d7e3dc;
+  border-radius: 12px;
+  padding: 18px 22px;
+  background: #f4f9f6;
+}
+.th-trace-page .th-detail > section[aria-label='Recorded details'] {
+  grid-column: 1;
+  grid-row: 2;
+  border: 1px solid #d7e3dc;
+  border-radius: 12px;
+  padding: 20px 22px;
+}
+.th-trace-page .th-detail > section[aria-label='Trace events'] {
+  grid-column: 2;
+  grid-row: 2;
+  border: 1px solid #d7e3dc;
+  border-radius: 12px;
+  padding: 20px 22px;
+}
+.th-trace-page .th-detail > .th-no-replay {
+  grid-column: 2;
+  grid-row: 3;
+  margin: 0;
+  border-left: 3px solid #6b8fb8;
+  background: #eef4fb;
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+.th-trace-page .th-detail > section[aria-label='Receipt and ledger references'] {
+  grid-column: 1;
+  grid-row: 3;
+  border: 1px solid #d7e3dc;
+  border-radius: 12px;
+  padding: 20px 22px;
+}
+.th-trace-page .th-detail > .th-diagnostics {
+  grid-column: 1 / -1;
+  grid-row: 4;
+  margin: 0;
+}
+.th-trace-page .th-detail > p.th-muted {
+  grid-column: 1 / -1;
+  grid-row: 5;
+  margin: 0;
+}
+@media (max-width: 900px) {
+  .th-trace-page .th-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .th-trace-page .th-detail > * {
+    grid-column: 1 !important;
+    grid-row: auto !important;
+  }
 }
