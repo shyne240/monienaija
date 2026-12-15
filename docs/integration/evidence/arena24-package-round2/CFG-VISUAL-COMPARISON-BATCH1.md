@@ -50,3 +50,34 @@ https://drive.google.com/file/d/1V5wnvQODbA4vXvHGUVc-n4oZ9P_2UIOr/view?usp=drive
 Diagnosis of the earlier F02 failure: a probe defect, not a product defect. The History "View details" control is an `<a href="#transaction-history/<TYPE>/<UUID>">`. The probe searched for `role=button` and swallowed the error. The product path works: link → one scoped detail GET (200) → drawer → Close → reopen (200). Regression test: `apps/admin-web/__tests__/transaction-history-link-navigation.test.tsx`.
 
 Layout status for F01 remains `partial`. Layout status for F02 is `partial` (detail and refusal verified live; not a rendered comparison against an approved F02 frame, because no approved F02 render was located in the archive).
+
+## Round 4 addendum: F02 approved render located and compared (code 86f5c4e, capture 7cfa319)
+
+Correction: the Round 3 statement "no approved F02 render was located in the archive" was wrong. The archive contains `proposed/F02.png` (126,128 bytes). It was extracted from `google_drive/MonieNaija-Full-Size-Design-Screens.zip` by exact member name. Its SHA-256 `f1cc147fb86e37d03f6a9c2ee4bead6ed289c08a9f82d12ab21d54df8d911dd5` matches the existing copy at `approved-renders/cfg/F02.png`. The approved archive link is:
+```
+https://drive.google.com/file/d/1_zUt-Ml9V5MF39ZOCMo9hdCRChA9e7WB/view?usp=drivesdk
+```
+The approved frame is a standalone "Transaction trace" page (Wallet transfer, "Recorded transfer", trace events, "No manual replay", "Open posted journal" and "Back to customer"). Its footer reads "NOT IMPLEMENTED", and it shows "Design preview · no request is sent".
+
+Live surface compared: History → View details drawer for an existing synthetic Agent Funding record (read-only auditor), capture v2:
+```
+https://drive.google.com/file/d/1Tj3-STDvbkj-x_bGyuESMxEUTKKOxyEq/view?usp=drivesdk
+```
+
+Implemented material differences (code 86f5c4e):
+- Summary header with type, reference and status pill (approved: header card).
+- "Recorded transaction" rows: Amount, Status, Created, Completed, Fee, VAT, Institution, Created by, Approved by, rejection reason when present.
+- Maker and checker are shown as roles. The contract returns only principal identifiers and no display name, so no name is shown and no identity lookup was added.
+- Raw principal, approval, agent, customer, channel, external-reference and scope-evidence identifiers are in a labelled "Diagnostics · raw identifiers" disclosure. Audit attribution is kept.
+- Trace events are built only from recorded data: Request accepted (created), Approved (time not recorded), Posted (only when a journal is linked and ledger.view is held), Completed (completed time).
+- "No manual replay" statement: this read-only screen does not resubmit the transaction.
+- Journal action relabelled "Open posted journal" (approved label).
+
+Remaining differences, recorded, not implemented:
+- Container: approved F02 is a standalone trace page. The live surface is the History drawer. A route change is outside this presentation pass.
+- Header customer name and account reference (approved "Adaeze N. Okonkwo", "MN-DEMO-0582"): not in the History contract for this record type. Not invented.
+- "Back to customer": not implemented. This Agent Funding record has no customer context in the contract.
+- "Design preview · no request is sent" footer and "NOT IMPLEMENTED" footer: design annotations, not product behaviour.
+- Layout status remains `partial`. Visual conformance is not claimed; functional acceptance is separate.
+
+Live verification (code 86f5c4e, read-only auditor): list → detail (200) → Close → reopen (200) → mismatched-type refusal (404, shown as "Transaction not found"). No non-GET requests.

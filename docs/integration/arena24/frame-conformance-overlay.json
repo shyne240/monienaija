@@ -181,7 +181,7 @@
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "F02 detail verified live as finance-auditor through History → View details (200 detail read, Close, reopen 200, mismatched-type refusal 404 shown as 'Transaction not found'; no non-GET requests). Captures: https://drive.google.com/file/d/1qOE3tVQb2UBPBk0roGxt0M--AvC1ZWtO/view?usp=drivesdk and https://drive.google.com/file/d/1V5wnvQODbA4vXvHGUVc-n4oZ9P_2UIOr/view?usp=drivesdk . No approved F02 render was located in the archive, so layout is not compared."
+    "notes": "Approved render located: proposed/F02.png in the archive (SHA-256 f1cc147f…d911dd5). Earlier 'no render located' claim corrected. Presentation aligned at 86f5c4e: summary header, recorded rows, roles for maker and checker, raw identifiers in a diagnostics disclosure, trace events from recorded data, no-manual-replay statement, 'Open posted journal'. Remaining differences (not implemented): standalone page vs History drawer; customer name and account reference not in contract; 'Back to customer' not applicable to this record; design annotations. Live v2 capture: https://drive.google.com/file/d/1Tj3-STDvbkj-x_bGyuESMxEUTKKOxyEq/view?usp=drivesdk . Live verification: detail 200, close, reopen 200, mismatched-type 404; no non-GET requests."
   },
   "F07": {
     "layout_interaction": "partial",
