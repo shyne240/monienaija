@@ -8,6 +8,7 @@ import { theme } from '../../../theme';
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { RecipientIdentityGlyph } from '../../../components/RecipientIdentityGlyph';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import {
@@ -128,18 +129,23 @@ export const CashToWalletRecipientScreen: React.FC = () => {
             style={[styles.card, eligible && styles.verifiedCard]}
             testID="recipient-identity-card"
           >
-            <Text style={styles.sectionTitle}>
-              {recipient.ownerType === 'CUSTOMER' ? 'Customer wallet' : 'Agent wallet'}
-            </Text>
-            <Text style={styles.displayName} testID="recipient-display">
-              {recipient.display}
-            </Text>
-            <Text selectable style={styles.receivingNumber} testID="recipient-number">
-              {recipient.receivingNumber}
-            </Text>
-            <Text style={styles.muted} testID="recipient-status">
-              Wallet status: {recipient.status}
-            </Text>
+            <View style={styles.identityRow}>
+              <RecipientIdentityGlyph />
+              <View style={styles.identityContent}>
+                <Text style={styles.sectionTitle}>
+                  {recipient.ownerType === 'CUSTOMER' ? 'Customer wallet' : 'Agent wallet'}
+                </Text>
+                <Text style={styles.displayName} testID="recipient-display">
+                  {recipient.display}
+                </Text>
+                <Text selectable style={styles.receivingNumber} testID="recipient-number">
+                  {recipient.receivingNumber}
+                </Text>
+                <Text style={styles.muted} testID="recipient-status">
+                  Wallet status: {recipient.status}
+                </Text>
+              </View>
+            </View>
             {recipient.ownerType !== 'CUSTOMER' && (
               <Text style={styles.errorText} testID="recipient-ineligible">
                 Agent wallets cannot receive Cash→Wallet credits.
@@ -181,6 +187,8 @@ const styles = StyleSheet.create({
   },
   entryForm: { marginTop: theme.spacing.md },
   card: {},
+  identityRow: { flexDirection: 'row', alignItems: 'stretch' },
+  identityContent: { flex: 1, minWidth: 0 },
   verifiedCard: { backgroundColor: brand.green.wash, borderColor: brand.green.hairline },
   sectionTitle: {
     fontSize: theme.typography.sizes.md,

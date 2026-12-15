@@ -8,6 +8,7 @@ import { theme } from '../../../theme';
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { RecipientIdentityGlyph } from '../../../components/RecipientIdentityGlyph';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import {
@@ -138,16 +139,21 @@ export const WalletToCashRecipientScreen: React.FC = () => {
             style={[styles.card, eligible && styles.verifiedCard]}
             testID="w2c-customer-identity-card"
           >
-            <Text style={styles.sectionTitle}>Customer wallet</Text>
-            <Text style={styles.displayName} testID="w2c-customer-display">
-              {customer.display}
-            </Text>
-            <Text selectable style={styles.receivingNumber} testID="w2c-customer-number">
-              {customer.receivingNumber}
-            </Text>
-            <Text style={styles.muted} testID="w2c-customer-status">
-              Wallet status: {customer.status}
-            </Text>
+            <View style={styles.identityRow}>
+              <RecipientIdentityGlyph />
+              <View style={styles.identityContent}>
+                <Text style={styles.sectionTitle}>Customer wallet</Text>
+                <Text style={styles.displayName} testID="w2c-customer-display">
+                  {customer.display}
+                </Text>
+                <Text selectable style={styles.receivingNumber} testID="w2c-customer-number">
+                  {customer.receivingNumber}
+                </Text>
+                <Text style={styles.muted} testID="w2c-customer-status">
+                  Wallet status: {customer.status}
+                </Text>
+              </View>
+            </View>
             {customer.ownerType !== 'CUSTOMER' && (
               <Text style={styles.errorText} testID="w2c-customer-ineligible">
                 Only Customer wallets can perform Wallet→Cash cash-outs.
@@ -207,6 +213,8 @@ const styles = StyleSheet.create({
   flowHelper: { color: brand.ink.body, fontSize: theme.typography.sizes.sm, marginTop: 4 },
   entryForm: { marginTop: theme.spacing.md },
   card: {},
+  identityRow: { flexDirection: 'row', alignItems: 'stretch' },
+  identityContent: { flex: 1, minWidth: 0 },
   verifiedCard: { backgroundColor: brand.green.wash, borderColor: brand.green.hairline },
   sectionTitle: {
     fontSize: theme.typography.sizes.md,

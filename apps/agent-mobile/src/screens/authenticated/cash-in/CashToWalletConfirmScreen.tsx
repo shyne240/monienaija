@@ -14,6 +14,7 @@ import {
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { RecipientIdentityGlyph } from '../../../components/RecipientIdentityGlyph';
 import { CashInProgress } from '../../../components/CashInProgress';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
@@ -180,16 +181,21 @@ export const CashToWalletConfirmScreen: React.FC = () => {
         <Text style={styles.reviewHelper}>Check the details before authorizing.</Text>
 
         <Card style={styles.card} testID="confirm-summary-card">
-          <SummaryRow
-            label="You credit wallet of"
-            value={recipient.display}
-            testID="confirm-recipient"
-          />
-          <SummaryRow
-            label="Receiving number"
-            value={recipient.receivingNumber}
-            testID="confirm-number"
-          />
+          <View style={styles.identityRow}>
+            <RecipientIdentityGlyph />
+            <View style={styles.identityContent}>
+              <SummaryRow
+                label="You credit wallet of"
+                value={recipient.display}
+                testID="confirm-recipient"
+              />
+              <SummaryRow
+                label="Receiving number"
+                value={recipient.receivingNumber}
+                testID="confirm-number"
+              />
+            </View>
+          </View>
           <SummaryRow
             label="Amount"
             highlighted
@@ -302,6 +308,8 @@ const styles = StyleSheet.create({
   },
   reviewHelper: { fontSize: theme.typography.sizes.sm, color: brand.ink.muted, lineHeight: 20 },
   card: {},
+  identityRow: { flexDirection: 'row', alignItems: 'stretch', marginBottom: theme.spacing.md },
+  identityContent: { flex: 1, minWidth: 0 },
   highlightedRow: {
     backgroundColor: brand.green.wash,
     borderRadius: theme.radius.md,

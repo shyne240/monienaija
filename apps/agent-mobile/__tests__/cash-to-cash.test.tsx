@@ -163,7 +163,9 @@ describe('Cash→Cash — availability state (A01 review)', () => {
     expect(rendered).not.toMatch(/cannot be authorized/i);
     expect(rendered).not.toMatch(/ledger|journal|reserv|settlement|debit/i);
     // The old wording is gone entirely.
-    expect(rendered).not.toMatch(/unavailable for your institution because no approved funding policy is in place/);
+    expect(rendered).not.toMatch(
+      /unavailable for your institution because no approved funding policy is in place/,
+    );
   });
 
   test('a fresh entry screen still offers the progression — the server has not refused anything yet', () => {
@@ -233,6 +235,13 @@ describe('Cash→Cash — availability state (A01 review)', () => {
 });
 
 describe('Cash→Cash — Step 1: Beneficiary Phone Screen (C2C-1)', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    jest.useRealTimers();
+  });
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -368,6 +377,13 @@ describe('Cash→Cash — Step 2: Amount Entry Screen (C2C-2)', () => {
 });
 
 describe('Cash→Cash — Step 3: Confirmation & Authorize (C2C-4 / C2C-7 / SEC-1 / SEC-2)', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    jest.useRealTimers();
+  });
   const params = {
     senderPhone: '8031234567',
     beneficiaryPhone: '8012345678',
@@ -730,6 +746,13 @@ describe('Cash→Cash — Step 4: Display-Once Success & Receipt (C2C-5 / C2C-6 
 // independently guarded by cash_to_cash_transfers' own state machine, see
 // src/services/pending-operation.ts's module doc).
 describe('Cash→Cash Send — Idempotency-Key durability across a simulated process kill', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    jest.useRealTimers();
+  });
   const agentId = 'agent-persist-c2c';
   const senderPhone = '8031234567';
   const beneficiaryPhone = '8012345678';

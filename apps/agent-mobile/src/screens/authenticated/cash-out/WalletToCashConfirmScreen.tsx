@@ -446,6 +446,7 @@ export const WalletToCashConfirmScreen: React.FC = () => {
           />
           <SummaryRow
             label="Amount to cash out"
+            highlighted
             value={`${formatNairaFromMinor(amountMinor)} NGN`}
             testID="w2c-confirm-amount"
           />
@@ -675,10 +676,11 @@ interface SummaryRowProps {
   label: string;
   value: string;
   testID?: string;
+  highlighted?: boolean;
 }
 
-const SummaryRow: React.FC<SummaryRowProps> = ({ label, value, testID }) => (
-  <View style={styles.row}>
+const SummaryRow: React.FC<SummaryRowProps> = ({ label, value, testID, highlighted }) => (
+  <View style={[styles.row, highlighted && styles.highlightedRow]}>
     <Text style={styles.rowLabel}>{label}</Text>
     <Text style={styles.rowValue} testID={testID}>
       {value}
@@ -700,6 +702,11 @@ const styles = StyleSheet.create({
     color: brand.ink.strong,
   },
   card: {},
+  highlightedRow: {
+    backgroundColor: brand.wash.cream,
+    borderRadius: theme.radius.md,
+    paddingHorizontal: theme.spacing.md,
+  },
   summaryCard: { borderColor: brand.green.hairline, backgroundColor: brand.green.wash },
   row: {
     flexDirection: 'row',

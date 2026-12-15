@@ -8,6 +8,7 @@ import { theme } from '../../../theme';
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { RecipientIdentityGlyph } from '../../../components/RecipientIdentityGlyph';
 import { CashToCashAvailabilityNotice } from '../../../components/CashToCashAvailabilityNotice';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
@@ -240,15 +241,20 @@ export const CashToCashRecipientScreen: React.FC = () => {
             style={[styles.card, resolvedView.ownerType === 'CUSTOMER' && styles.verifiedCard]}
             testID="beneficiary-resolved-card"
           >
-            <Text style={styles.sectionTitle}>
-              {resolvedView.ownerType === 'CUSTOMER' ? 'Registered Customer' : 'Agent Account'}
-            </Text>
-            <Text style={styles.displayName} testID="beneficiary-display">
-              {resolvedView.display}
-            </Text>
-            <Text selectable style={styles.receivingNumber} testID="beneficiary-number">
-              {resolvedView.receivingNumber}
-            </Text>
+            <View style={styles.identityRow}>
+              <RecipientIdentityGlyph />
+              <View style={styles.identityContent}>
+                <Text style={styles.sectionTitle}>
+                  {resolvedView.ownerType === 'CUSTOMER' ? 'Registered Customer' : 'Agent Account'}
+                </Text>
+                <Text style={styles.displayName} testID="beneficiary-display">
+                  {resolvedView.display}
+                </Text>
+                <Text selectable style={styles.receivingNumber} testID="beneficiary-number">
+                  {resolvedView.receivingNumber}
+                </Text>
+              </View>
+            </View>
             {isAgent && (
               <Text style={styles.errorText} testID="beneficiary-agent-ineligible">
                 Agent accounts cannot receive Cash→Cash transfers.
@@ -313,6 +319,8 @@ const styles = StyleSheet.create({
   },
   entryForm: { marginTop: theme.spacing.xs },
   card: {},
+  identityRow: { flexDirection: 'row', alignItems: 'stretch' },
+  identityContent: { flex: 1, minWidth: 0 },
   verifiedCard: { backgroundColor: brand.green.wash, borderColor: brand.green.hairline },
   buttonRow: {
     marginTop: theme.spacing.xs,

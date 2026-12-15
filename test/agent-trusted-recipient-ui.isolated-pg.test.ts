@@ -54,6 +54,7 @@ beforeAll(async () => {
   }
   await admin.initialize();
   await assertIsolatedKycCluster(admin, cluster);
+  console.log(`isolated-agent: database ${name} in ${cluster.socketDirectory}`);
   await admin.query(`CREATE DATABASE "${name}"`);
   created = true;
   db = new DataSource({
@@ -97,7 +98,15 @@ afterAll(async () => {
   if (app) await app.close();
   if (db?.isInitialized) await db.destroy();
   if (admin.isInitialized) {
-    if (created) await admin.query(`DROP DATABASE "${name}"`);
+    if (created) {
+      await admin.query(`DROP DATABASE "${name}"`);
+      const remaining = await admin.query<Array<{ datname: string }>>(
+        'SELECT datname FROM pg_database WHERE datname=$1',
+        [name],
+      );
+      if (remaining.length) throw new Error(`Disposable database still exists: ${name}`);
+      console.log(`isolated-agent: verified database absent ${name}`);
+    }
     await admin.destroy();
   }
 });
