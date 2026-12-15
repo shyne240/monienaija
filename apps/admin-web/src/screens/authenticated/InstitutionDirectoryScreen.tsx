@@ -129,10 +129,24 @@ const EMPTY_FORM = {
   licenceReference: '',
 };
 
+type InstitutionDirectoryFilters = {
+  search: string;
+  statusFilter: 'ALL' | InstitutionStatus;
+};
+
+/*
+ * Layout unmounts the directory while an institution workspace is open. Keep only the local
+ * search/status view state in memory so returning to the directory restores the operator's
+ * context. Keep it on the in-memory principal object only, so it is neither persisted nor carried
+ * into a different authenticated session.
+ */
+const directoryFiltersByPrincipal = new WeakMap<object, InstitutionDirectoryFilters>();
+
 export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProps> = ({
   onOpenInstitution,
 }) => {
   const { principal } = useAuthStore();
+  const savedFilters = principal ? directoryFiltersByPrincipal.get(principal) : undefined;
   const scopes = principal?.scopes ?? [];
   const canView = hasAnyScope(scopes, INSTITUTION_FUNCTIONS.view);
   const canManage =
@@ -142,8 +156,10 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
   const [rows, setRows] = useState<InstitutionSummary[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | InstitutionStatus>('ALL');
+  const [search, setSearch] = useState(savedFilters?.search ?? '');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | InstitutionStatus>(
+    savedFilters?.statusFilter ?? 'ALL',
+  );
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [saving, setSaving] = useState(false);
@@ -151,6 +167,14 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
   const [formNotice, setFormNotice] = useState<string | null>(null);
   const [gaps, setGaps] = useState<AttributionGapSummaryRow[] | null>(null);
   const [gapsError, setGapsError] = useState<string | null>(null);
+
+  const updateDirectoryFilters = (patch: Partial<InstitutionDirectoryFilters>) => {
+    const current = principal ? directoryFiltersByPrincipal.get(principal) : undefined;
+    const next = { ...(current ?? { search, statusFilter }), ...patch };
+    if (principal) directoryFiltersByPrincipal.set(principal, next);
+    setSearch(next.search);
+    setStatusFilter(next.statusFilter);
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -426,8 +450,6 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
         </section>
       ) : null}
 
-
-
       <section className="mn-inst__panel" aria-labelledby="mn-inst-list-title">
         <div className="mn-inst__list-head">
           <h2 id="mn-inst-list-title" className="mn-inst__panel-title">
@@ -440,7 +462,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
                 className="mn-input"
                 placeholder="Reference, code, legal name"
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => updateDirectoryFilters({ search: event.target.value })}
               />
             </Field>
             <Field label="Status" htmlFor="inst-status-filter" layout="inline">
@@ -449,7 +471,9 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
                 className="mn-input"
                 value={statusFilter}
                 onChange={(event) =>
-                  setStatusFilter(event.target.value as 'ALL' | InstitutionStatus)
+                  updateDirectoryFilters({
+                    statusFilter: event.target.value as 'ALL' | InstitutionStatus,
+                  })
                 }
               >
                 {STATUS_FILTERS.map((option) => (
@@ -504,10 +528,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
             action={
               <Button
                 variant="quiet"
-                onClick={() => {
-                  setSearch('');
-                  setStatusFilter('ALL');
-                }}
+                onClick={() => updateDirectoryFilters({ search: '', statusFilter: 'ALL' })}
               >
                 Clear filters
               </Button>
@@ -647,7 +668,6 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
           ) : null}
         </section>
       </details>
-
     </div>
   );
 };
