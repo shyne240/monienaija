@@ -32,9 +32,10 @@
 .one-command-results .one-search-heading{margin:8px 10px 3px;color:#61766a;font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:700}.one-command-results button small{display:block;margin-top:3px;color:#63776a;font-size:11px}.one-command-results .one-search-note{margin:8px 10px;color:#6a786e;font-size:11px}
 /* Persistent, independently scrollable navigation and always-visible account actions. */
 @media(min-width:1024px){
- .mn-shell { grid-template-columns:280px minmax(0,1fr); grid-template-rows:64px auto; align-items:start; }
+ /* Shared shell geometry (approved P-frames): 64px icon rail + 203px sidebar = 267px. Reversible. */
+ .mn-shell { grid-template-columns:267px minmax(0,1fr); grid-template-rows:64px auto; align-items:start; }
  .mn-shell--collapsed { grid-template-columns:72px minmax(0,1fr); }
- .mn-shell__sidebar { position:sticky;top:0;height:100vh;height:100dvh;max-height:100dvh;grid-template-columns:72px minmax(0,1fr);overflow:hidden;align-self:start; }
+ .mn-shell__sidebar { position:sticky;top:0;height:100vh;height:100dvh;max-height:100dvh;grid-template-columns:64px minmax(0,1fr);overflow:hidden;align-self:start; }
  .mn-shell--collapsed .mn-shell__sidebar { grid-template-columns:72px; }
  .one-rail { position:relative;height:100%;min-height:0;overflow-y:auto;gap:6px;padding:14px 8px; }
  .one-rail__logo { flex:none;margin-bottom:12px; }
