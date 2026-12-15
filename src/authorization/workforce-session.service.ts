@@ -229,7 +229,7 @@ export class A2WorkforceSessionService {
     // never relied on this grant (see its V1-ADMIN-UAT-IDENTITY-01 note).
     const rows = await this.authoritySource
       .getRepository(A2FinanceRoleAssignment)
-      .find({ where: { principalId, status: 'ACTIVE' } });
+      .find({ where: { principalId, status: 'ACTIVE', revokedAt: IsNull() } });
     const legacyDefs = new Map(
       this.config.roles.filter((r) => r.enabled).map((r) => [r.roleKey, r]),
     );

@@ -56,7 +56,7 @@ describe('Arena 23 credential containment: real AppModule, sessions and PostgreS
     if (ds) await destroyIntegrationDataSource(ds);
   }, 60000);
 
-  async function workforce(roleKey: string) {
+  async function workforce(roleKey: string, revokedAt: Date | null = null) {
     const now = new Date();
     const principalId = `arena23-${roleKey}-${randomUUID()}`;
     await ds.getRepository(A2FinanceRoleAssignment).save({
@@ -74,7 +74,7 @@ describe('Arena 23 credential containment: real AppModule, sessions and PostgreS
       assignedBy: 'test-fixture',
       assignedAt: now,
       revokedBy: null,
-      revokedAt: null,
+      revokedAt,
       bootstrapReference: null,
       approvalIds: [],
       auditReferences: [],
@@ -93,6 +93,23 @@ describe('Arena 23 credential containment: real AppModule, sessions and PostgreS
       signingKeyId: 'synthetic',
     });
   }
+
+  it('rejects a revoked assignment even if its status remains ACTIVE', async () => {
+    await expect(workforce('SUPER_ADMIN', new Date())).rejects.toThrow();
+  });
+
+  it('denies a previously valid bearer after its assignment acquires a revocation timestamp', async () => {
+    const session = await workforce('SUPER_ADMIN');
+    await ds.getRepository(A2FinanceRoleAssignment).update(
+      { principalId: session.principal.principalId, status: 'ACTIVE' },
+      { revokedAt: new Date() },
+    );
+    await request(app.getHttpServer())
+      .post(`/api/v1/internal/admin/customers/${customerId}/credentials`)
+      .set('Authorization', `Bearer ${session.accessToken}`)
+      .send({})
+      .expect(401);
+  });
 
   it('keeps global-scope storage empty and inaccessible to the runtime role', async () => {
     const [state] = await ds.query(`SELECT
@@ -165,11 +182,26 @@ describe('Arena 23 credential containment: real AppModule, sessions and PostgreS
         "SELECT count(*)::int AS count FROM audit_events WHERE actor='arena23-forged-actor'",
       );
       expect(forged).toBe(0);
-      await request(app.getHttpServer())
-        .post(`/api/v1/internal/admin/customers/${customerId}/credentials`)
-        .set('Authorization', `Bearer ${token}`)
-        .send({})
-        .expect(role === 'SUPER_ADMIN' ? 503 : 403);
+      const notificationCount = fakeNotifications.sent.length;
+      for (const suffix of ['', '/reissue']) {
+        const response = await request(app.getHttpServer())
+          .post(`/api/v1/internal/admin/customers/${customerId}/credentials${suffix}`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({ actor: 'arena23-forged-actor' })
+          .expect(role === 'SUPER_ADMIN' ? 503 : 403);
+        expect(JSON.stringify(response.body)).not.toContain('arena23-forged-actor');
+      }
+      expect(fakeNotifications.sent).toHaveLength(notificationCount);
+      const [afterIssuance] = await ds.query(
+        'SELECT password_hash,password_version,account_locked,failed_authentication_count FROM customer_authentication_credentials WHERE id=$1',
+        [credentialId],
+      );
+      expect(afterIssuance).toEqual(credential);
+      const [{ count: credentialCount }] = await ds.query(
+        'SELECT count(*)::int AS count FROM customer_authentication_credentials WHERE customer_id=$1',
+        [customerId],
+      );
+      expect(credentialCount).toBe(1);
     },
     30000,
   );
