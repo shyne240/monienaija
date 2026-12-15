@@ -33,7 +33,9 @@ Full SHA `b3dbc47bae8f173985bc7672d5473bae16e0dad7`, parent
   insufficient funds, unknown outcome) survive until acted on.
 - **Probes/fixtures (2):** `scripts/arena20-probe-sandbox-acceptance.cjs` (new),
   `scripts/arena20-boot-api.cjs` (labeled disposable-DB fixture seed route).
-- **Evidence (14):** `docs/arena20/evidence/sandbox-acceptance/` — 12 PNGs + `manifest.json`.
+- **Evidence (13):** `docs/arena20/evidence/sandbox-acceptance/` — 12 PNGs + `manifest.json`
+  (12 + 1 = 13; the sub-counts are 1 + 2 + 13 + 2 = 18, matching Git's actual list for
+  `b3dbc47b` — reconciled2026-12-14, documentation-only correction).
 - **Docs (2):** `SANDBOX-ACCEPTANCE-REPORT.md`, `SANDBOX-ACTIVATION-PLAN.md`.
 
 Follow-up commit `55815fc3…` adds only the regression test
