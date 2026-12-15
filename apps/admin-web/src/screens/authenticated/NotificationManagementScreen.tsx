@@ -2512,6 +2512,20 @@ const NotificationManagementWorkspace: React.FC<{
                       effective registry snapshot. Each changed control creates a separate proposal
                       requiring approval and execution before it takes effect.
                     </p>
+                    <div
+                      data-testid="event-gate-application-notice"
+                      role="note"
+                      style={{ ...styles.card, margin: '12px 0' }}
+                    >
+                      <p style={styles.cardDesc}>
+                        <strong>Unchanged until application.</strong> The saved gate stays in effect
+                        until an approved proposal is executed.
+                      </p>
+                      <p style={styles.cardDesc}>
+                        <strong>Gate is not delivery.</strong> Saving, approving or applying a gate
+                        change sends no message. Message sent: No.
+                      </p>
+                    </div>
                     {(pendingConfigurationByEvent.get(editingTriggerEvent.eventType) ?? []).length >
                       0 && (
                       <div data-testid={`event-pending-drawer-${editingTriggerEvent.eventType}`}>
@@ -3331,6 +3345,14 @@ const NotificationManagementWorkspace: React.FC<{
                                   >
                                     {reqRow.status}
                                   </span>
+                                  {reqRow.status === 'APPLIED' && (
+                                    <div
+                                      data-testid={`change-applied-receipt-${reqRow.id}`}
+                                      style={{ ...styles.cardDesc, marginTop: 4 }}
+                                    >
+                                      Applied to the saved configuration. Message sent: No.
+                                    </div>
+                                  )}
                                 </td>
                                 <td style={styles.td}>
                                   <button
@@ -3571,6 +3593,17 @@ const NotificationManagementWorkspace: React.FC<{
                     already in <code>APPROVED</code> state (recovering proposals approved in the
                     generic Workforce Approvals queue).
                   </p>
+                  <ul data-testid="approval-decision-checks" style={styles.cardDesc}>
+                    <li>
+                      The checker must be a different authorized person from the requester; a
+                      requester cannot approve their own proposal.
+                    </li>
+                    <li>
+                      Approve and Execute are separate actions. Approving does not execute or
+                      activate the change.
+                    </li>
+                    <li>Approval and execution send no message. Message sent: No.</li>
+                  </ul>
                   <div style={styles.filterGrid}>
                     <div>
                       <label htmlFor="direct-approval-id" style={styles.label}>
