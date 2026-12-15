@@ -48,7 +48,14 @@ const MARKER = '.kyc-isolated-disposable-cluster';
 const MANIFEST = 'cluster.json';
 const ROLE = 'kyc_synthetic';
 const MINIMUM_SERVER_VERSION = 16;
-const JEST_CONFIG = path.join(ROOT, 'jest.isolated-kyc.config.js');
+// The Agent audit uses isolated-module transpilation to keep its full AppModule fixture within
+// constrained local memory. All database and network guardrails below remain unchanged.
+const JEST_CONFIG = path.join(
+  ROOT,
+  process.env.KYC_ISOLATED_JEST_PROFILE === 'agent-audit'
+    ? 'jest.isolated-agent-audit.config.js'
+    : 'jest.isolated-kyc.config.js',
+);
 const JEST_BIN = path.join(ROOT, 'node_modules', 'jest', 'bin', 'jest.js');
 
 function fail(message) {
