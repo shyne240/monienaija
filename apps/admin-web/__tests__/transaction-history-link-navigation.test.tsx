@@ -116,11 +116,11 @@ test('maker and checker are shown as roles; raw principals stay in the diagnosti
   await within(dialog).findByRole('heading', { name: agentFunding.reference });
 
   // Primary rows show roles, not raw identifiers.
-  expect(within(dialog).getByText('Created by').nextElementSibling?.textContent).toBe(
-    'An authorised maker (identifier in diagnostics)',
+  expect(within(dialog).getByText('Recorded maker').nextElementSibling?.textContent).toBe(
+    'Recorded (identifier in diagnostics)',
   );
-  expect(within(dialog).getByText('Approved by').nextElementSibling?.textContent).toBe(
-    'An authorised checker (identifier in diagnostics)',
+  expect(within(dialog).getByText('Recorded checker').nextElementSibling?.textContent).toBe(
+    'Recorded (identifier in diagnostics)',
   );
   const primary = dialog.querySelector('section[aria-label="Recorded details"]');
   expect(primary?.textContent).not.toContain(maker);
@@ -139,7 +139,7 @@ test('maker and checker are shown as roles; raw principals stay in the diagnosti
   // Trace events come only from recorded data; no-replay statement is present.
   const events = within(dialog).getByRole('region', { name: 'Trace events' });
   expect(within(events).getByText('Request accepted')).toBeTruthy();
-  expect(within(events).getByText('Approved')).toBeTruthy();
+  expect(within(events).getByText('Checker recorded')).toBeTruthy();
   expect(within(events).queryByText('Posted')).toBeNull();
   expect(within(events).getByText('Completed')).toBeTruthy();
   expect(within(dialog).getByRole('note').textContent).toContain('No manual replay');

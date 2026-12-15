@@ -301,11 +301,11 @@ function History({
                           ? 'Not recorded'
                           : formatFinancialAmount(detail.vatMinor, detail.currency),
                       Institution: detail.institutionId || 'Unattributed',
-                      'Created by': detail.investigation?.makerId
-                        ? 'An authorised maker (identifier in diagnostics)'
+                      'Recorded maker': detail.investigation?.makerId
+                        ? 'Recorded (identifier in diagnostics)'
                         : 'Not recorded',
-                      'Approved by': detail.investigation?.checkerId
-                        ? 'An authorised checker (identifier in diagnostics)'
+                      'Recorded checker': detail.investigation?.checkerId
+                        ? 'Recorded (identifier in diagnostics)'
                         : 'Not recorded',
                       ...(detail.investigation?.rejectionReason
                         ? { 'Rejection reason': detail.investigation.rejectionReason }
@@ -327,7 +327,7 @@ function History({
                     </li>
                     {detail.investigation?.checkerId && (
                       <li>
-                        <strong>Approved</strong>
+                        <strong>Checker recorded</strong>
                         <span className="th-muted"> · time not recorded</span>
                       </li>
                     )}
