@@ -424,6 +424,7 @@ const RegistrySection: React.FC<{
   /** Limit profiles only: navigate to limit assignments filtered to this profile code. */
   onOpenProfileAssignments?: (code: string) => void;
   onRuleDetailChange?: (open: boolean) => void;
+  onEditorPageChange?: (open: boolean) => void;
 }> = ({
   title,
   endpoint,
@@ -436,6 +437,7 @@ const RegistrySection: React.FC<{
   profileProposal,
   onOpenProfileAssignments,
   onRuleDetailChange,
+  onEditorPageChange,
 }) => {
   const isProfiles = endpoint === '/internal/limit-profiles';
   const drawerDomain: AuthoringDomain | undefined =
@@ -452,14 +454,6 @@ const RegistrySection: React.FC<{
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<DataRecord | null>(null);
-  const ruleDetailOpen =
-    (authoringDomain === 'fees' || authoringDomain === 'commissions' || authoringDomain === 'rewards') &&
-    selected !== null;
-  useEffect(() => {
-    onRuleDetailChange?.(ruleDetailOpen);
-    return () => onRuleDetailChange?.(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ruleDetailOpen]);
   const [authoring, setAuthoring] = useState<{
     mode: 'create' | 'modify';
     record: DataRecord | null;
@@ -470,11 +464,33 @@ const RegistrySection: React.FC<{
     mode: 'create' | 'modify';
     record: DataRecord | null;
   } | null>(null);
+  const pendingPageReloadRef = useRef(false);
   const principal = useAuthStore((state) => state.principal);
   const canModifyLimitProfiles =
     endpoint === '/internal/limit-profiles' &&
     Boolean(principal?.scopes.includes('limit.modify')) &&
     principal?.readOnlyPrincipal !== true;
+  const authoringPageOpen = Boolean(
+    authoring && drawerDomain && drawerDomain !== 'fees' && drawerDomain !== 'limits',
+  );
+  const profileEditorPageOpen = Boolean(
+    endpoint === '/internal/limit-profiles' && profileEditor && canModifyLimitProfiles,
+  );
+  const editorPageOpen = authoringPageOpen || profileEditorPageOpen;
+  const ruleDetailOpen =
+    (authoringDomain === 'fees' || authoringDomain === 'commissions' || authoringDomain === 'rewards') &&
+    selected !== null &&
+    !editorPageOpen;
+  useEffect(() => {
+    onRuleDetailChange?.(ruleDetailOpen);
+    return () => onRuleDetailChange?.(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ruleDetailOpen]);
+  useEffect(() => {
+    onEditorPageChange?.(editorPageOpen);
+    return () => onEditorPageChange?.(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editorPageOpen]);
   const requestId = useRef(0);
   const load = async () => {
     const id = ++requestId.current;
@@ -591,9 +607,20 @@ const RegistrySection: React.FC<{
         domain={drawerDomain}
         mode={authoring.mode}
         record={authoring.record}
-        onClose={() => setAuthoring(null)}
+        onClose={() => {
+          setAuthoring(null);
+          if (pendingPageReloadRef.current) {
+            pendingPageReloadRef.current = false;
+            void load();
+          }
+        }}
         onRequested={(receipt) => {
-          if (authoringDomain === 'commissions') return; // Keep the maker's verified receipt open.
+          // Keep the maker's verified receipt open on P17 (commissions) and P19 (products)
+          // so the approval reference and status can be inspected before returning to the registry.
+          if (authoringDomain === 'commissions' || authoringDomain === 'products') {
+            pendingPageReloadRef.current = true;
+            return;
+          }
           setAuthoring(null);
           if (authoringDomain === 'rewards' && receipt.approvalId) {
             onRewardRequested?.({ approvalId: receipt.approvalId, status: receipt.status });
@@ -710,6 +737,52 @@ const RegistrySection: React.FC<{
         scopes: principal?.scopes ?? [],
         readOnlyPrincipal: principal?.readOnlyPrincipal === true,
       })[0]?.entitled === true;
+    const detailHeading =
+      authoringDomain === 'commissions'
+        ? `Configured commission · v${String(selected.version ?? '?')}`
+        : `Saved reward rule · v${String(selected.version ?? '?')}`;
+    const detailContent =
+      authoringDomain === 'commissions' ? (
+        <>
+          <CommissionTerms terms={selected} />
+          <details className="fee-rule-detail__diagnostics">
+            <summary>Technical identifiers &amp; request context</summary>
+            <p data-testid="commission-rule-identity">
+              Rule ID <code>{String(selected.id)}</code> · Version {String(selected.version ?? '?')}
+            </p>
+            <CommissionBoundary />
+            <p>
+              <a
+                href={commissionRef('rule', String(selected.id))}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open saved commission rule
+              </a>
+            </p>
+            <StructuredKeyValueList data={selected} />
+          </details>
+        </>
+      ) : (
+        <>
+          {typeof selected.productName === 'string' && selected.productName ? null : (
+            <p className="fee-rule-detail__hint">
+              The stored product code is not in the catalogue any more, so it is shown exactly as
+              recorded.
+            </p>
+          )}
+          <RewardTerms terms={selected} productName={selected.productName as string | null} />
+          <RewardWindowTerms terms={selected} />
+          <details className="fee-rule-detail__diagnostics">
+            <summary>Technical identifiers &amp; request context</summary>
+            <p data-testid="reward-rule-identity">
+              Rule ID <code>{String(selected.id)}</code> · Version {String(selected.version ?? '?')}
+            </p>
+            <RewardBoundary />
+            <StructuredKeyValueList data={selected} />
+          </details>
+        </>
+      );
     return (
       <>
         {authoringDomain === 'fees' ? (
@@ -725,7 +798,8 @@ const RegistrySection: React.FC<{
           <CommercialRuleDetailPage
             title={authoringDomain === 'commissions' ? 'Commission rule details' : 'Reward rule details'}
             lede="Inspect the selected rule type without presenting fee fields as its definition."
-            body={renderDetailBody()}
+            cardTitle={detailHeading}
+            body={detailContent}
             canPropose={canPropose}
             onBack={() => setSelected(null)}
             onPropose={() => setAuthoring({ mode: 'modify', record: selected })}
@@ -1172,10 +1246,13 @@ const FeeConversionNote: React.FC<{ terms: Record<string, unknown> }> = ({ terms
   }
   if (parts.length === 0) return null;
   return (
-    <aside aria-label="Exact API conversion" className="commercial-state">
+    <section aria-label="Exact API conversion" className="fee-rule-detail__side-card">
       <h3>Exact API conversion</h3>
-      <p>Boundary conversion only. {parts.join(' ')}</p>
-    </aside>
+      <div className="mn-cfg__note">
+        <strong>Boundary conversion only</strong>
+        <span>{parts.join(' ')}</span>
+      </div>
+    </section>
   );
 };
 
@@ -1214,7 +1291,7 @@ const FeeRuleDetailPage: React.FC<{
       <p className="fee-rule-detail__crumb">Pricing / Commercial rule details</p>
       <div className="commercial-registry__heading">
         <div>
-          <h2>Commercial rule details</h2>
+          <h1 className="mn-cfg__title">Commercial rule details</h1>
           <p className="fee-rule-detail__lede">
             Read configuration in familiar units and keep technical values in diagnostics.
           </p>
@@ -1233,7 +1310,7 @@ const FeeRuleDetailPage: React.FC<{
       )}
       <div className="fee-rule-detail__columns">
         <article className="fee-rule-detail__card" aria-label="Fee rule summary">
-          <h3>Fee rule · version {version}</h3>
+          <h2>Fee rule · version {version}</h2>
           <dl className="fee-rule-detail__facts">
             <div>
               <dt>Product</dt>
@@ -1280,7 +1357,7 @@ const FeeRuleDetailPage: React.FC<{
               <dd>{windowLabel}</dd>
             </div>
           </dl>
-          <details>
+          <details className="fee-rule-detail__diagnostics">
             <summary>Technical identifiers &amp; request context</summary>
             <p>
               Rule ID <code>{String(record.id)}</code> · Version {version}
@@ -1301,12 +1378,16 @@ const FeeRuleDetailPage: React.FC<{
         </article>
         <aside className="fee-rule-detail__side" aria-label="Conversion and policy">
           <FeeConversionNote terms={record} />
-          <aside aria-label="No policy invented" className="commercial-state">
+          <aside aria-label="No policy invented" className="fee-rule-detail__side-card">
             <h3>No policy invented</h3>
-            <p>
-              Amounts and rates are read from the returned record. No default, sample or illustrative
-              price is supplied by this screen, and an unconfigured value is not zero.
-            </p>
+            <div className="mn-cfg__warn">
+              <strong>Recorded values only</strong>
+              <span>
+                Amounts and rates are read from the returned record. No default, sample or
+                illustrative price is supplied by this screen, and an unconfigured value is not
+                zero.
+              </span>
+            </div>
           </aside>
         </aside>
       </div>
@@ -1316,37 +1397,52 @@ const FeeRuleDetailPage: React.FC<{
 
 /**
  * Rule-detail page for a saved commission or reward rule (approved P20/P21 composition).
- * The body is the same record content the drawer shows; the governed action stays the
- * existing proposal path and its entitlement check.
+ * Uses the same two-column layout as P15: recorded fields and diagnostics on the left,
+ * "No estimated policy" side card on the right.
  */
 const CommercialRuleDetailPage: React.FC<{
   title: string;
   lede: string;
+  cardTitle: string;
   body: React.ReactNode;
   canPropose: boolean;
   onBack: () => void;
   onPropose: () => void;
-}> = ({ title, lede, body, canPropose, onBack, onPropose }) => (
-  <section className="fee-rule-detail fee-rule-detail--single" aria-label={title}>
+}> = ({ title, lede, cardTitle, body, canPropose, onBack, onPropose }) => (
+  <section className="fee-rule-detail" aria-label={title}>
     <p className="fee-rule-detail__crumb">Pricing / {title}</p>
     <div className="commercial-registry__heading">
       <div>
-        <h2>{title}</h2>
+        <h1 className="mn-cfg__title">{title}</h1>
         <p className="fee-rule-detail__lede">{lede}</p>
       </div>
       <Button size="sm" onClick={onBack}>
         Back to rules
       </Button>
     </div>
-    <article className="fee-rule-detail__card">
-      {body}
-      <div className="fee-rule-detail__footer">
-        <span>Read from the saved record · no request is sent until a proposal is submitted</span>
-        <Button size="sm" disabled={!canPropose} onClick={onPropose}>
-          Propose a governed change
-        </Button>
-      </div>
-    </article>
+    <div className="fee-rule-detail__columns">
+      <article className="fee-rule-detail__card">
+        <h2>{cardTitle}</h2>
+        <div className="fee-rule-detail__terms">{body}</div>
+        <div className="fee-rule-detail__footer">
+          <span>Read from the saved record · no request is sent until a proposal is submitted</span>
+          <Button size="sm" disabled={!canPropose} onClick={onPropose}>
+            Propose a governed change
+          </Button>
+        </div>
+      </article>
+      <aside className="fee-rule-detail__side" aria-label="Policy boundaries">
+        <aside aria-label="No estimated policy" className="fee-rule-detail__side-card">
+          <h3>No estimated policy</h3>
+          <div className="mn-cfg__note">
+            <strong>Use recorded configuration only</strong>
+            <span>
+              Commission and reward values are not inferred from the fee example or a preview.
+            </span>
+          </div>
+        </aside>
+      </aside>
+    </div>
   </section>
 );
 
@@ -1549,8 +1645,261 @@ const LimitProfileEditorDrawer: React.FC<{
   const title = mode === 'create' ? 'New limit profile' : `Edit ${baseline.code}`;
   const label = mode === 'create' ? 'Create limit profile' : 'Edit limit profile';
 
-  const content = (
+  const alertsAndNotices = (
     <>
+      {err && (
+        <div className="commercial-state commercial-state--error" role="alert">
+          {err}
+        </div>
+      )}
+      {notice && (
+        <div className="commercial-state" role="status">
+          {notice}
+        </div>
+      )}
+    </>
+  );
+
+  const actualPolicyCard = (
+    <section
+      aria-label="Actual policy"
+      className={presentation === 'page' ? 'fee-rule-detail__side-card' : 'commercial-state'}
+    >
+      <h3>Actual policy</h3>
+      <dl className={presentation === 'page' ? 'fee-rule-detail__facts' : undefined}>
+        <div>
+          <dt>Function</dt>
+          <dd>limit.modify authority, direct and audited</dd>
+        </div>
+        <div>
+          <dt>Approval</dt>
+          <dd>No checker for profile values. Threshold rules use maker and checker.</dd>
+        </div>
+        <div>
+          <dt>Version</dt>
+          <dd>Save sends the version you opened. A stale version is refused and reloaded.</dd>
+        </div>
+        <div>
+          <dt>Verification</dt>
+          <dd>The saved profile is reopened from the server after save.</dd>
+        </div>
+      </dl>
+    </section>
+  );
+
+  const separationCallout = (
+    <aside
+      aria-label="Separate configuration and assignment"
+      className={presentation === 'page' ? 'mn-cfg__note' : 'commercial-state'}
+    >
+      <strong>Separate configuration and assignment</strong>
+      <span>
+        Saving a profile does not assign it to an Agent or change recorded usage. Threshold rules
+        are not changed here; propose them with &ldquo;Propose limit rule&rdquo; so they go through
+        maker and checker.
+      </span>
+    </aside>
+  );
+
+  const fieldsNode = (
+    <>
+      <label className="commercial-filter-field">
+        Profile code
+        <input
+          aria-label="Limit profile code"
+          value={draft.code}
+          onChange={(e) => set('code', e.target.value)}
+          disabled={mode === 'modify' || busy}
+          required
+          aria-invalid={codeError ? true : undefined}
+        />
+        {mode === 'modify' ? (
+          <small>The code is fixed after creation.</small>
+        ) : codeError ? (
+          <small role="alert">{codeError}</small>
+        ) : null}
+      </label>
+      <label className="commercial-filter-field">
+        Profile name
+        <input
+          aria-label="Limit profile name"
+          value={draft.name}
+          onChange={(e) => set('name', e.target.value)}
+          disabled={busy}
+          required
+          aria-invalid={nameError && draft.name !== '' ? true : undefined}
+        />
+        {nameError && draft.name === '' && <small>{nameError}</small>}
+      </label>
+      <label className="commercial-filter-field">
+        Description
+        <input
+          aria-label="Limit profile description"
+          value={draft.description}
+          onChange={(e) => set('description', e.target.value)}
+          disabled={busy}
+        />
+      </label>
+      <label className="commercial-filter-field">
+        Profile kind
+        <select
+          aria-label="Limit profile kind"
+          value={draft.kind}
+          onChange={(e) => set('kind', e.target.value)}
+          disabled={busy}
+        >
+          <option value="CUSTOMER">CUSTOMER</option>
+          <option value="AGENT">AGENT</option>
+          <option value="SYSTEM">SYSTEM</option>
+          <option value="UNIVERSAL">UNIVERSAL</option>
+        </select>
+      </label>
+      <label className="commercial-filter-field">
+        Profile status
+        <select
+          aria-label="Limit profile status"
+          value={draft.status}
+          onChange={(e) => set('status', e.target.value)}
+          disabled={busy}
+        >
+          <option value="ACTIVE">ACTIVE</option>
+          <option value="DISABLED">DISABLED</option>
+          <option value="DEPRECATED">DEPRECATED</option>
+        </select>
+      </label>
+      <label className="commercial-filter-field">
+        Configuration status
+        <select
+          aria-label="Limit profile configuration status"
+          value={draft.configurationStatus}
+          onChange={(e) => set('configurationStatus', e.target.value)}
+          disabled={busy}
+        >
+          <option value="NOT_CONFIGURED">NOT_CONFIGURED</option>
+          <option value="CONFIGURED">CONFIGURED</option>
+          <option value="DISABLED">DISABLED</option>
+        </select>
+        <small>
+          Set CONFIGURED only when the profile&rsquo;s approved rules are complete. A new profile is
+          NOT_CONFIGURED until then.
+        </small>
+      </label>
+      <label className="commercial-filter-field">
+        Enabled
+        <select
+          aria-label="Limit profile enabled"
+          value={draft.enabled ? 'true' : 'false'}
+          onChange={(e) => set('enabled', e.target.value === 'true')}
+          disabled={busy}
+        >
+          <option value="true">Enabled</option>
+          <option value="false">Disabled</option>
+        </select>
+      </label>
+    </>
+  );
+
+  const reviewSection = (
+    <section aria-label="Changes to save" className="limit-profile-page__review">
+      <h3>{mode === 'create' ? 'Profile to create' : 'Changes to save'}</h3>
+      {mode === 'create' && !draft.code && !draft.name ? (
+        <p>Enter a code and name to review the new profile.</p>
+      ) : mode === 'modify' && !dirty ? (
+        <p>No unsaved changes. Version {baselineVersion}.</p>
+      ) : (
+        <ul>
+          {(mode === 'create'
+            ? (Object.keys(PROFILE_FIELD_LABELS) as (keyof ProfileDraft)[]).filter(
+                (key) => draft[key] !== '' && draft[key] !== profileDraftOf(null)[key],
+              )
+            : changed
+          ).map((key) => (
+            <li key={key}>
+              {mode === 'create' ? (
+                <>
+                  {PROFILE_FIELD_LABELS[key]}: {profileFieldText(key, draft[key])}
+                </>
+              ) : (
+                <>
+                  {PROFILE_FIELD_LABELS[key]}: {profileFieldText(key, baseline[key])} →{' '}
+                  {profileFieldText(key, draft[key])}
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {mode === 'modify' && dirty && (
+        <p>
+          Saving changes the profile from version {baselineVersion} to version {baselineVersion + 1}.
+        </p>
+      )}
+      {confirmDiscard && (
+        <div role="alert" className="commercial-state commercial-state--error">
+          <p>You have unsaved changes. Discard them?</p>
+          <Button size="sm" onClick={onClose}>
+            Discard changes
+          </Button>{' '}
+          <Button size="sm" onClick={() => setConfirmDiscard(false)}>
+            Keep editing
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+
+  const submitButton = (
+    <Button
+      type="submit"
+      size="sm"
+      disabled={busy || Boolean(codeError) || Boolean(nameError) || (mode === 'modify' && !dirty)}
+    >
+      {busy ? 'Saving…' : mode === 'create' ? 'Create profile' : 'Save profile'}
+    </Button>
+  );
+
+  if (presentation === 'page') {
+    // Approved P16 composition: breadcrumb, H1 title, left editor card with separation callout
+    // and review summary, right "Actual policy" card. No unsupported "Save preview" control.
+    return (
+      <section className="fee-rule-detail limit-profile-page" aria-label={label}>
+        <p className="fee-rule-detail__crumb">Pricing / Configure a limit profile</p>
+        <div className="commercial-registry__heading">
+          <div>
+            <h1 className="mn-cfg__title">Configure a limit profile</h1>
+            <p className="fee-rule-detail__lede">
+              Use configured monetary/count dimensions without inventing thresholds.
+            </p>
+          </div>
+          <Button size="sm" onClick={requestClose}>
+            Close
+          </Button>
+        </div>
+        <div className="fee-rule-detail__columns">
+          <form onSubmit={submit} className="fee-rule-detail__card limit-profile-page__form">
+            <div className="limit-profile-page__head">
+              <h2>Profile &amp; rule editor</h2>
+              <span className="commercial-authoring__capability">{title}</span>
+            </div>
+            {alertsAndNotices}
+            <div className="limit-profile-page__fields">{fieldsNode}</div>
+            {separationCallout}
+            {reviewSection}
+            <footer className="fee-rule-detail__footer">
+              <span>Direct audited profile write (limit.modify) · no save preview endpoint</span>
+              {submitButton}
+            </footer>
+          </form>
+          <aside className="fee-rule-detail__side" aria-label="Profile policy">
+            {actualPolicyCard}
+          </aside>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <WorkspaceDrawer label={label} className="commercial-detail" onDismiss={requestClose}>
       <header className="commercial-detail__header">
         <div>
           <p className="commercial-kicker">LIMIT CATALOGUE</p>
@@ -1561,193 +1910,13 @@ const LimitProfileEditorDrawer: React.FC<{
         </Button>
       </header>
       <form onSubmit={submit} className="commercial-detail__body">
-        {err && (
-          <div className="commercial-state commercial-state--error" role="alert">
-            {err}
-          </div>
-        )}
-        {notice && (
-          <div className="commercial-state" role="status">
-            {notice}
-          </div>
-        )}
-        <section aria-label="Actual policy" className="commercial-state">
-          <h3>Actual policy</h3>
-          <dl>
-            <dt>Function</dt>
-            <dd>limit.modify authority, direct and audited</dd>
-            <dt>Approval</dt>
-            <dd>No checker for profile values. Threshold rules use maker and checker.</dd>
-            <dt>Version</dt>
-            <dd>Save sends the version you opened. A stale version is refused and reloaded.</dd>
-            <dt>Verification</dt>
-            <dd>The saved profile is reopened from the server after save.</dd>
-          </dl>
-        </section>
-        <aside aria-label="Separate configuration and assignment" className="commercial-state">
-          <strong>Separate configuration and assignment.</strong> Saving a profile does not assign
-          it to an Agent or change recorded usage. Threshold rules are not changed here; propose
-          them with "Propose limit rule" so they go through maker and checker.
-        </aside>
-        <label className="commercial-filter-field">
-          Profile code
-          <input
-            aria-label="Limit profile code"
-            value={draft.code}
-            onChange={(e) => set('code', e.target.value)}
-            disabled={mode === 'modify' || busy}
-            required
-            aria-invalid={codeError ? true : undefined}
-          />
-          {mode === 'modify' ? (
-            <small>The code is fixed after creation.</small>
-          ) : codeError ? (
-            <small role="alert">{codeError}</small>
-          ) : null}
-        </label>
-        <label className="commercial-filter-field">
-          Profile name
-          <input
-            aria-label="Limit profile name"
-            value={draft.name}
-            onChange={(e) => set('name', e.target.value)}
-            disabled={busy}
-            required
-            aria-invalid={nameError && draft.name !== '' ? true : undefined}
-          />
-          {nameError && draft.name === '' && <small>{nameError}</small>}
-        </label>
-        <label className="commercial-filter-field">
-          Description
-          <input
-            aria-label="Limit profile description"
-            value={draft.description}
-            onChange={(e) => set('description', e.target.value)}
-            disabled={busy}
-          />
-        </label>
-        <label className="commercial-filter-field">
-          Profile kind
-          <select
-            aria-label="Limit profile kind"
-            value={draft.kind}
-            onChange={(e) => set('kind', e.target.value)}
-            disabled={busy}
-          >
-            <option value="CUSTOMER">CUSTOMER</option>
-            <option value="AGENT">AGENT</option>
-            <option value="SYSTEM">SYSTEM</option>
-            <option value="UNIVERSAL">UNIVERSAL</option>
-          </select>
-        </label>
-        <label className="commercial-filter-field">
-          Profile status
-          <select
-            aria-label="Limit profile status"
-            value={draft.status}
-            onChange={(e) => set('status', e.target.value)}
-            disabled={busy}
-          >
-            <option value="ACTIVE">ACTIVE</option>
-            <option value="DISABLED">DISABLED</option>
-            <option value="DEPRECATED">DEPRECATED</option>
-          </select>
-        </label>
-        <label className="commercial-filter-field">
-          Configuration status
-          <select
-            aria-label="Limit profile configuration status"
-            value={draft.configurationStatus}
-            onChange={(e) => set('configurationStatus', e.target.value)}
-            disabled={busy}
-          >
-            <option value="NOT_CONFIGURED">NOT_CONFIGURED</option>
-            <option value="CONFIGURED">CONFIGURED</option>
-            <option value="DISABLED">DISABLED</option>
-          </select>
-          <small>
-            Set CONFIGURED only when the profile's approved rules are complete. A new profile is
-            NOT_CONFIGURED until then.
-          </small>
-        </label>
-        <label className="commercial-filter-field">
-          Enabled
-          <select
-            aria-label="Limit profile enabled"
-            value={draft.enabled ? 'true' : 'false'}
-            onChange={(e) => set('enabled', e.target.value === 'true')}
-            disabled={busy}
-          >
-            <option value="true">Enabled</option>
-            <option value="false">Disabled</option>
-          </select>
-        </label>
-        <section aria-label="Changes to save">
-          <h3>{mode === 'create' ? 'Profile to create' : 'Changes to save'}</h3>
-          {mode === 'create' && !draft.code && !draft.name ? (
-            <p>Enter a code and name to review the new profile.</p>
-          ) : mode === 'modify' && !dirty ? (
-            <p>No unsaved changes. Version {baselineVersion}.</p>
-          ) : (
-            <ul>
-              {(mode === 'create'
-                ? (Object.keys(PROFILE_FIELD_LABELS) as (keyof ProfileDraft)[]).filter(
-                    (key) => draft[key] !== '' && draft[key] !== profileDraftOf(null)[key],
-                  )
-                : changed
-              ).map((key) => (
-                <li key={key}>
-                  {mode === 'create' ? (
-                    <>
-                      {PROFILE_FIELD_LABELS[key]}: {profileFieldText(key, draft[key])}
-                    </>
-                  ) : (
-                    <>
-                      {PROFILE_FIELD_LABELS[key]}: {profileFieldText(key, baseline[key])} →{' '}
-                      {profileFieldText(key, draft[key])}
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {mode === 'modify' && dirty && (
-            <p>Saving changes the profile from version {baselineVersion} to version {baselineVersion + 1}.</p>
-          )}
-          {confirmDiscard && (
-            <div role="alert">
-              <p>You have unsaved changes. Discard them?</p>
-              <Button size="sm" onClick={onClose}>
-                Discard changes
-              </Button>{' '}
-              <Button size="sm" onClick={() => setConfirmDiscard(false)}>
-                Keep editing
-              </Button>
-            </div>
-          )}
-        </section>
-        <footer className="commercial-detail__footer">
-          <Button
-            type="submit"
-            size="sm"
-            disabled={busy || Boolean(codeError) || Boolean(nameError) || (mode === 'modify' && !dirty)}
-          >
-            {busy ? 'Saving…' : mode === 'create' ? 'Create profile' : 'Save profile'}
-          </Button>
-        </footer>
+        {alertsAndNotices}
+        {actualPolicyCard}
+        {separationCallout}
+        {fieldsNode}
+        {reviewSection}
+        <footer className="commercial-detail__footer">{submitButton}</footer>
       </form>
-    </>
-  );
-  if (presentation === 'page') {
-    return (
-      <section className="commercial-detail-page limit-profile-page" aria-label={label}>
-        {content}
-      </section>
-    );
-  }
-  return (
-    <WorkspaceDrawer label={label} className="commercial-detail" onDismiss={requestClose}>
-      {content}
     </WorkspaceDrawer>
   );
 };
@@ -1910,6 +2079,8 @@ const CommercialRulesWorkspace: React.FC<{
   // Arena 15: kept at workspace level so the tracking panel and the authoring drawer can both use
   // it. A proposal is only a request; the registry below still shows only applied rules.
   const [ruleDetailOpen, setRuleDetailOpen] = useState(false);
+  const [editorPageOpen, setEditorPageOpen] = useState(false);
+  const subpageOpen = ruleDetailOpen || editorPageOpen;
   const [lastRewardProposal, setLastRewardProposal] = useState<{
     approvalId: string;
     status: string;
@@ -1931,8 +2102,8 @@ const CommercialRulesWorkspace: React.FC<{
     );
   return (
     <div className="mn-operational commercial-workspace">
-      {/* Saved commission, reward and fee rule pages render their own heading; the registry header is omitted, not hidden. */}
-      {!ruleDetailOpen && (
+      {/* Saved rule pages (P15/P20/P21) and editor pages (P16–P19) render their own heading; parent chrome is omitted, not hidden. */}
+      {!subpageOpen && (
       <div className="mn-cfg">
         <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
           <span>Pricing</span>
@@ -1947,9 +2118,10 @@ const CommercialRulesWorkspace: React.FC<{
         </div>
       </div>
       )}
-      {(principal?.scopes ?? []).some((scope) =>
-        ['fee_rule.modify', 'fee_rule.create', 'commission_rule.modify', 'commission_rule.create', 'reward_rule.modify', 'reward_rule.create', 'product.modify', 'limit.modify'].includes(scope),
-      ) && (
+      {!subpageOpen &&
+        (principal?.scopes ?? []).some((scope) =>
+          ['fee_rule.modify', 'fee_rule.create', 'commission_rule.modify', 'commission_rule.create', 'reward_rule.modify', 'reward_rule.create', 'product.modify', 'limit.modify'].includes(scope),
+        ) && (
         <CommercialApplyPanel
           scopes={principal?.scopes ?? []}
           readOnly={principal?.readOnlyPrincipal === true}
@@ -1957,6 +2129,7 @@ const CommercialRulesWorkspace: React.FC<{
           onApplied={() => setRewardRegistryToken((token) => token + 1)}
         />
       )}
+      {!editorPageOpen && (
       <div className="commercial-tabs" role="tablist" aria-label="Commercial registries">
         {availableTabs.map((candidate) => (
           <button
@@ -1989,7 +2162,8 @@ const CommercialRulesWorkspace: React.FC<{
           </button>
         ))}
       </div>
-      <div className={ruleDetailOpen ? 'mn-cfg__columns mn-cfg__columns--single' : 'mn-cfg__columns'}>
+      )}
+      <div className={subpageOpen ? 'mn-cfg__columns mn-cfg__columns--single' : 'mn-cfg__columns'}>
         <div className="mn-cfg__main">
       <div
         id="commercial-panel"
@@ -2007,8 +2181,10 @@ const CommercialRulesWorkspace: React.FC<{
               columns={PROFILE_COLUMNS}
               profileProposal
               onOpenProfileAssignments={onOpenProfileAssignments}
+              onEditorPageChange={setEditorPageOpen}
               description="Profile configuration and availability. Profiles are not assignments. Profile create/edit is a direct limit.modify action (audited); limit rule changes remain governed by maker-checker approval."
             />
+            {!editorPageOpen && (
             <RegistrySection
               title="Limit rules"
               endpoint="/internal/limit-rules"
@@ -2017,6 +2193,7 @@ const CommercialRulesWorkspace: React.FC<{
               precedence="The baseline enforcement orders matching rules by highest priority, then oldest creation first, and evaluates all applicable thresholds. Priority does not make another matching threshold disappear."
               authoringDomain="limits"
             />
+            )}
           </div>
         ) : tab === 'assignments' ? (
           <RegistrySection
@@ -2029,7 +2206,7 @@ const CommercialRulesWorkspace: React.FC<{
           />
         ) : (
           <div key={tab} className="commercial-sections">
-            {tab === 'rewards' && (
+            {tab === 'rewards' && !subpageOpen && (
               <RewardProposalPanel
                 receipt={lastRewardProposal}
                 onReceiptDismissed={() => setLastRewardProposal(null)}
@@ -2044,6 +2221,7 @@ const CommercialRulesWorkspace: React.FC<{
               precedence={PRECEDENCE[tab]}
               onRewardRequested={setLastRewardProposal}
               onRuleDetailChange={setRuleDetailOpen}
+              onEditorPageChange={setEditorPageOpen}
               refreshToken={tab === 'rewards' ? rewardRegistryToken : undefined}
               authoringDomain={
                 tab === 'fees' || tab === 'commissions' || tab === 'rewards' || tab === 'products'
@@ -2060,7 +2238,7 @@ const CommercialRulesWorkspace: React.FC<{
           cannot: if I change something, what actually happens, and how long does it take? The three
           facts are identical in every frame because the governance is identical in every domain.
         */}
-        {!ruleDetailOpen && (
+        {!subpageOpen && (
         <aside className="mn-cfg__aside" aria-label="Configuration workflow">
           <section className="mn-cfg__aside-card">
             <h3 className="mn-cfg__aside-title">Configuration workflow</h3>

@@ -51,16 +51,114 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid #e8eee9;
-  font-size: 13px;
+  font-size: 12.5px;
+  line-height: 1.35;
   color: #3e4c46;
+}
+.fee-rule-detail__footer button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .fee-rule-detail__side {
   display: grid;
   gap: 16px;
+}
+.fee-rule-detail__side-card {
+  background: #ffffff;
+  border: 1px solid #d9e2dd;
+  border-radius: 12px;
+  padding: 20px 22px;
+  display: grid;
+  gap: 12px;
+}
+.fee-rule-detail__side-card h3 {
+  margin: 0;
+  font-size: 18px;
+  color: #16211c;
+}
+.fee-rule-detail__side-card .fee-rule-detail__facts > div {
+  font-size: 13px;
+  padding: 9px 0;
+  gap: 14px;
+  align-items: flex-start;
+}
+.fee-rule-detail__side-card .fee-rule-detail__facts dt {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.fee-rule-detail__side-card .fee-rule-detail__facts dd {
+  font-weight: 600;
+  line-height: 1.38;
+}
+.fee-rule-detail__side-card .fee-rule-detail__facts > div:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.fee-rule-detail__card h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+  color: #16211c;
+}
+.fee-rule-detail__hint {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #4b5a53;
+}
+.fee-rule-detail__diagnostics {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #e8eee9;
+  font-size: 13px;
+  color: #3e4c46;
+}
+.fee-rule-detail__diagnostics summary {
+  cursor: pointer;
+  color: #365a48;
+  font-weight: 600;
+}
+.fee-rule-detail__terms .fee-terms {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.fee-rule-detail__terms .fee-terms .fee-facts,
+.fee-rule-detail__terms .fee-terms .fee-window,
+.fee-rule-detail__terms .reward-terms {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.fee-rule-detail__terms .fee-terms .fee-facts > div,
+.fee-rule-detail__terms .fee-terms .fee-window > div,
+.fee-rule-detail__terms .reward-terms > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e8eee9;
+}
+.fee-rule-detail__terms .fee-terms dt,
+.fee-rule-detail__terms .reward-terms dt {
+  font-size: 14px;
+  color: #3e4c46;
+  margin: 0;
+}
+.fee-rule-detail__terms .fee-terms dd,
+.fee-rule-detail__terms .reward-terms dd {
+  font-size: 14px;
+  font-weight: 600;
+  text-align: right;
+  color: #16211c;
+  margin: 0;
 }
 @media (max-width: 960px) {
   .fee-rule-detail__columns {
@@ -68,32 +166,12 @@
   }
 }
 
-/* A saved rule page has no registry header or workflow aside (omitted in the component), so its column is full width. */
+/* A saved rule page or editor page has no registry header or workflow aside (omitted in the component), so its column is full width. */
 .mn-cfg__columns--single {
   display: block;
 }
 .mn-cfg__columns--single .mn-cfg__main {
   width: 100%;
-}
-.fee-rule-detail__side .commercial-state {
-  border-style: solid;
-  border-radius: 10px;
-  padding: 16px 18px;
-  color: #1f2d27;
-}
-.fee-rule-detail__side aside[aria-label='Exact API conversion'] {
-  background: #f0f5fa;
-  border: 1px solid #9fb5c9;
-  border-left: 4px solid #5b7fa3;
-}
-.fee-rule-detail__side aside[aria-label='No policy invented'] {
-  background: #fdf7e6;
-  border: 1px solid #d9b65c;
-  border-left: 4px solid #c99a2e;
-}
-.fee-rule-detail__side aside h3 {
-  margin: 0 0 8px;
-  font-size: 16px;
 }
 
 /* P18 approved side card: compact label/value rows (presentation only; statements unchanged). */
@@ -106,10 +184,55 @@
 .commercial-authoring__after-rows dd { margin: 0; font-weight: 700; text-align: right; font-size: 14px; }
 .commercial-authoring__after-note { font-size: 13px; color: #5b6b64; margin-top: 12px; }
 
-/* Single-column rule page (commission and reward details). */
-.fee-rule-detail--single .fee-rule-detail__card { max-width: 900px; }
-
-/* Inline limit profile page (approved P16): full-width composition on the Limit catalogue. */
-.limit-profile-page {
-  max-width: 980px;
+/* Inline limit profile page (approved P16): full-width two-column composition on the Limit catalogue. */
+.limit-profile-page__form {
+  display: grid;
+  gap: 16px;
+}
+.limit-profile-page__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.limit-profile-page__head h2 {
+  margin: 0;
+}
+.limit-profile-page__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  align-items: start;
+}
+.limit-profile-page__fields .commercial-filter-field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.limit-profile-page__fields input,
+.limit-profile-page__fields select {
+  height: 38px;
+  min-height: 38px;
+  box-sizing: border-box;
+  width: 100%;
+}
+.limit-profile-page__fields small {
+  line-height: 1.35;
+}
+.limit-profile-page__review h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  color: #16211c;
+}
+.limit-profile-page__review p,
+.limit-profile-page__review ul {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #3e4c46;
+}
+@media (max-width: 720px) {
+  .limit-profile-page__fields {
+    grid-template-columns: 1fr;
+  }
 }
