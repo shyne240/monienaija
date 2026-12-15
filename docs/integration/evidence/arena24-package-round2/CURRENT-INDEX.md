@@ -199,19 +199,14 @@ Status recorded in this batch: P10 partial, P11 partial, P13 partial, P14 partia
 
 Earlier long-form tables (af1ab86-era revision lists and per-frame Drive IDs) are in git history at `c6620a9`. They are not repeated here.
 
-## 168-frame totals (`FRAME-CONFORMANCE.csv`, regenerated at `ed8f8b1`)
+## 168-frame totals (`FRAME-CONFORMANCE.csv`, regenerated at cdeab97)
 
-Layout: 48 conforms, 44 partial, 76 not assessed.
-API wiring: 61 wired-read, 44 wired-write, 1 not wired by design, 62 not assessed.
+Frames: 168
+Layout: 48 conform, 51 partial, 69 not assessed.
+API wiring: 65 wired-read, 47 wired-write, 1 not wired by design, 55 not assessed.
 
-Evidence categories (each frame counted once, first matching rule):
-- Browser-integrated, real backend: 99 (evidence_type; browser_acceptance driven 81)
-- Browser-driven on the simulated provider (N08, N11, N20, N25): 4. Not handset delivery.
-- API-only (API wired, no browser acceptance): 5
-- Jest only: 2 (F10, F14)
-- Design-contract only: 1
-- Unverified (no evidence): 62
+Evidence type (each frame counted once): real-backend 106; simulated-provider 4; jest 2; design-contract 1; none 55.
 
 These totals are not a claim of frame acceptance. Layout, wiring and browser evidence are separate columns in the CSV. Earlier summaries in this index (for example, 94 browser-integrated and 79 browser-driven) predate the overlay corrections and are superseded by these numbers.
 
-Not in this round: Pricing P12 (usage and reservations browser run), P15–P21, Administration remaining rows (N05, N06, N07, N15, N16), Support, Risk, Institution and shared-state frames, and the G05/P07 rendered comparisons. P10, P11, P13 and P14 are partial, with deviations and dependencies recorded in the overlay.
+Pricing P12 (Agent usage and reservations) browser-read; P15, P19, P20, P21 read-back and the governed chains for P17/P18/P19 are in cdeab97 (see PRICING-P15-P21-EDITORS.md). Not in this round: Administration remaining rows (N05, N06, N07, N15, N16), Support, Risk, Institution and shared-state frames, and the G05/P07 rendered comparisons. P10, P11, P13 and P14 are partial, with deviations and dependencies recorded in the overlay.
