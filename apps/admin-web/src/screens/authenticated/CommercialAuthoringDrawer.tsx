@@ -17,6 +17,7 @@ import {
   explainChangeState,
   historyActionFor,
   historyQuery,
+  validateProductAuthoringValues,
   type AuthoringDomain,
   type AuthoringFieldSpec,
 } from './commercial-authoring-contract';
@@ -171,6 +172,7 @@ export const CommercialAuthoringDrawer: React.FC<{
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [validation, setValidation] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [receipt, setReceipt] = useState<ChangeRequestReceipt | null>(null);
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
   const [historyError, setHistoryError] = useState('');
@@ -285,6 +287,7 @@ export const CommercialAuthoringDrawer: React.FC<{
   const submit = async () => {
     setError('');
     setValidation('');
+    setFieldErrors({});
     setBusy(true);
     try {
       if (blocked || !contract.createPathTemplate)
@@ -293,6 +296,15 @@ export const CommercialAuthoringDrawer: React.FC<{
         throw new Error(
           'This rule has no readable version, so a governed change cannot be bound to it.',
         );
+      if (domain === 'products') {
+        const productErrors = validateProductAuthoringValues(values, mode);
+        const messages = Object.values(productErrors);
+        if (messages.length > 0) {
+          setFieldErrors(productErrors);
+          setValidation(messages.join(' '));
+          return;
+        }
+      }
       if (operatorReview && !review) {
         if (needsClassChoice)
           throw new Error('Choose a customer class or Any for the new institution.');
@@ -375,7 +387,11 @@ export const CommercialAuthoringDrawer: React.FC<{
       }
       const text = messageOf(err);
       // Format problems the operator can fix are separated from backend refusals.
-      if (/must be|is required|reason of|requires a value|choose a product/i.test(text))
+      if (
+        /must be|must match|is required|should not be empty|reason of|requires a value|choose a product|choose a customer class/i.test(
+          text,
+        )
+      )
         setValidation(text);
       else setError(text);
     } finally {
@@ -804,6 +820,7 @@ export const CommercialAuthoringDrawer: React.FC<{
                           : values[field.key]
                     }
                     disabled={disabled}
+                    fieldError={fieldErrors[field.key]}
                     suffix={
                       mode === 'modify' && immutable.includes(field.key)
                         ? 'Immutable after creation — create a new rule instead.'
@@ -812,6 +829,14 @@ export const CommercialAuthoringDrawer: React.FC<{
                     onChange={(value) => {
                       const next =
                         field.uppercase && typeof value === 'string' ? value.toUpperCase() : value;
+                      if (fieldErrors[field.key]) {
+                        setFieldErrors((prev) => {
+                          const updated = { ...prev };
+                          delete updated[field.key];
+                          if (Object.keys(updated).length === 0) setValidation('');
+                          return updated;
+                        });
+                      }
                       const unitChange =
                         operatorReview &&
                         field.key === 'currency' &&
@@ -979,17 +1004,22 @@ const AuthoringField: React.FC<{
   zone: FeeTimeZone;
   value: unknown;
   disabled: boolean;
+  fieldError?: string;
   suffix?: string;
   optionLabel?: (v: string) => string;
   onChange: (value: unknown) => void;
-}> = ({ field, zone, value, disabled, suffix, optionLabel, onChange }) => {
+}> = ({ field, zone, value, disabled, fieldError, suffix, optionLabel, onChange }) => {
   const id = `authoring-${field.key}`;
   const hint = [field.hint, suffix].filter(Boolean).join(' ');
+  const describedBy = [hint ? `${id}-hint` : '', fieldError ? `${id}-error` : '']
+    .filter(Boolean)
+    .join(' ');
   const common = {
     id,
     name: field.key,
     disabled,
-    'aria-describedby': hint ? `${id}-hint` : undefined,
+    'aria-describedby': describedBy || undefined,
+    'aria-invalid': fieldError ? true : undefined,
     required: field.required,
   };
   return (
@@ -1066,6 +1096,11 @@ const AuthoringField: React.FC<{
       {hint && (
         <p id={`${id}-hint`} className="commercial-authoring__hint">
           {hint}
+        </p>
+      )}
+      {fieldError && (
+        <p id={`${id}-error`} className="commercial-authoring__field-error">
+          {fieldError}
         </p>
       )}
     </div>

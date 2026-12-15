@@ -307,13 +307,18 @@ test('P19 product editor page refuses blank reason with zero writes, keeps verif
   expect(within(receiptSection).getByText('appr-prod-19')).toBeTruthy();
   expect(within(receiptSection).getByText('PRODUCT_MODIFY')).toBeTruthy();
   expect(ApiClient.patch).toHaveBeenCalledTimes(1);
+  // F3: verify zero registry GETs fired between submit and Back to products.
+  const getsBeforeBack = (ApiClient.get as jest.Mock).mock.calls.filter(([u]) =>
+    String(u).startsWith('/internal/products'),
+  ).length;
+  expect(getsBeforeBack).toBe(initialGets);
 
   fireEvent.click(within(page).getByRole('button', { name: 'Back to products' }));
   await waitFor(() => {
     const afterGets = (ApiClient.get as jest.Mock).mock.calls.filter(([u]) =>
       String(u).startsWith('/internal/products'),
     ).length;
-    expect(afterGets).toBeGreaterThan(initialGets);
+    expect(afterGets).toBeGreaterThan(getsBeforeBack);
   });
   const banner = await screen.findByTestId('last-subpage-proposal');
   expect(banner.textContent).toContain('Product change proposal');
@@ -333,7 +338,54 @@ test('P19 product editor page refuses blank reason with zero writes, keeps verif
   ).toBe(true);
 });
 
-test('P19 create-mode proposal retains receipt and honestly reports registry confirmation unavailable when resourceId is null', async () => {
+test('P19 create-mode blocks reason-only and incomplete submissions inline with zero writes (F1 regression)', async () => {
+  session(['product.view', 'product.modify']);
+  render(<CommercialRulesScreen initialTab="products" />);
+  expect(await screen.findByText('Transfer')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /Propose a new product|New product/i }));
+
+  const page = await screen.findByRole('region', { name: 'Product configuration editor' });
+
+  // Reason-only submit (F1 defect path) must emit inline feedback for every missing field and zero writes.
+  fireEvent.change(within(page).getByLabelText(/Reason/i), {
+    target: { value: 'Reason-only blank product attempt' },
+  });
+  fireEvent.click(within(page).getByRole('button', { name: 'Submit for approval' }));
+
+  const alert = await within(page).findByRole('alert');
+  expect(alert.textContent).toContain('Product code is required');
+  expect(alert.textContent).toContain('Product name is required');
+  expect(alert.textContent).toContain('Domain is required');
+  expect(alert.textContent).toContain('Currency is required');
+  expect(alert.textContent).toContain('Product scope is required');
+  expect(alert.textContent).toContain('Lifecycle status is required');
+  expect(alert.textContent).toContain('Configuration status is required');
+  expect(within(page).getByLabelText(/Product code/i).getAttribute('aria-invalid')).toBe('true');
+  expect(within(page).getByLabelText(/Product name/i).getAttribute('aria-invalid')).toBe('true');
+  expect(within(page).getByLabelText(/^Domain/i).getAttribute('aria-invalid')).toBe('true');
+  expect(within(page).getByLabelText(/^Currency/i).getAttribute('aria-invalid')).toBe('true');
+  expect(within(page).getByLabelText(/Product scope/i).getAttribute('aria-invalid')).toBe('true');
+  expect(within(page).getByLabelText(/Lifecycle status/i).getAttribute('aria-invalid')).toBe('true');
+  expect(within(page).getByLabelText(/Configuration status/i).getAttribute('aria-invalid')).toBe('true');
+  expect(ApiClient.post).not.toHaveBeenCalled();
+
+  // Partial/malformed values still refuse cleanly without any write.
+  fireEvent.change(within(page).getByLabelText(/Product code/i), { target: { value: 'ab-1' } });
+  fireEvent.change(within(page).getByLabelText(/Product name/i), { target: { value: 'Bad code product' } });
+  fireEvent.change(within(page).getByLabelText(/^Currency/i), { target: { value: 'NG' } });
+  fireEvent.click(within(page).getByRole('button', { name: 'Submit for approval' }));
+
+  const partialAlert = await within(page).findByRole('alert');
+  expect(partialAlert.textContent).toContain('Product code must be 3–80 characters');
+  expect(partialAlert.textContent).toContain('Currency must be a 3-letter ISO code');
+  expect(partialAlert.textContent).toContain('Domain is required');
+  expect(partialAlert.textContent).toContain('Product scope is required');
+  expect(partialAlert.textContent).toContain('Lifecycle status is required');
+  expect(partialAlert.textContent).toContain('Configuration status is required');
+  expect(ApiClient.post).not.toHaveBeenCalled();
+});
+
+test('P19 create-mode proposal with all required fields retains receipt and honestly reports registry confirmation unavailable when resourceId is null', async () => {
   session(['product.view', 'product.modify']);
   (ApiClient.post as jest.Mock).mockResolvedValue({
     approvalId: 'appr-prod-create-19',
@@ -354,6 +406,21 @@ test('P19 create-mode proposal retains receipt and honestly reports registry con
   fireEvent.change(within(page).getByLabelText(/Product name/i), {
     target: { value: 'Synthetic new product' },
   });
+  fireEvent.change(within(page).getByLabelText(/^Domain/i), {
+    target: { value: 'CUSTOMER' },
+  });
+  fireEvent.change(within(page).getByLabelText(/^Currency/i), {
+    target: { value: 'NGN' },
+  });
+  fireEvent.change(within(page).getByLabelText(/Product scope/i), {
+    target: { value: 'V1' },
+  });
+  fireEvent.change(within(page).getByLabelText(/Lifecycle status/i), {
+    target: { value: 'DISABLED' },
+  });
+  fireEvent.change(within(page).getByLabelText(/Configuration status/i), {
+    target: { value: 'NOT_CONFIGURED' },
+  });
   fireEvent.change(within(page).getByLabelText(/Reason/i), {
     target: { value: 'Synthetic create-mode receipt check' },
   });
@@ -363,6 +430,16 @@ test('P19 create-mode proposal retains receipt and honestly reports registry con
   const receiptSection = page.querySelector('.commercial-authoring__receipt') as HTMLElement;
   expect(within(receiptSection).getByText('appr-prod-create-19')).toBeTruthy();
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
+  expect(ApiClient.post).toHaveBeenCalledWith('/internal/products', {
+    reason: 'Synthetic create-mode receipt check',
+    code: 'SYN_NEW_PROD',
+    name: 'Synthetic new product',
+    domain: 'CUSTOMER',
+    currency: 'NGN',
+    productScope: 'V1',
+    status: 'DISABLED',
+    configurationStatus: 'NOT_CONFIGURED',
+  });
 
   fireEvent.click(within(page).getByRole('button', { name: 'Back to products' }));
   const banner = await screen.findByTestId('last-subpage-proposal');
@@ -484,14 +561,21 @@ test('P17 commission editor page keeps maker receipt open and shows persisted pe
   fireEvent.click(await within(page).findByRole('button', { name: 'Submit for approval' }));
   expect(await within(page).findByText('MAKER RECEIPT')).toBeTruthy();
   expect(within(page).getByRole('link', { name: 'Open proposal for checker' })).toBeTruthy();
+  // F3: verify zero registry GETs fired between submit and Back to rules.
+  const commGetsBeforeBack = (ApiClient.get as jest.Mock).mock.calls.filter(([u]) =>
+    String(u).startsWith('/internal/commission-rules'),
+  ).length;
+  expect(commGetsBeforeBack).toBe(initialGets);
 
   fireEvent.click(within(page).getByRole('button', { name: 'Back to rules' }));
   await waitFor(() => {
     const afterGets = (ApiClient.get as jest.Mock).mock.calls.filter(([u]) =>
       String(u).startsWith('/internal/commission-rules'),
     ).length;
-    expect(afterGets).toBeGreaterThan(initialGets);
+    expect(afterGets).toBeGreaterThan(commGetsBeforeBack);
   });
+  // F3: confirm Back to rules lands on the registry list, not the detail page.
+  expect(screen.queryByRole('region', { name: 'Commission rule details' })).toBeNull();
   const banner = await screen.findByTestId('last-subpage-proposal');
   expect(banner.textContent).toContain('Commission rule change proposal');
   expect(banner.textContent).toContain('Next: an independent Finance Controller');

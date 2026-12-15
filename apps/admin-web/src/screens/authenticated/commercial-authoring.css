@@ -84,6 +84,17 @@
   color: #52655f;
   margin: 0;
 }
+.commercial-authoring__field [aria-invalid="true"] {
+  border-color: #b43c32;
+  background: #fffafa;
+}
+.commercial-authoring__field-error {
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: #8f261e;
+  margin: 0;
+}
 .commercial-authoring__validation,
 .commercial-authoring__error {
   grid-column: 1 / -1;

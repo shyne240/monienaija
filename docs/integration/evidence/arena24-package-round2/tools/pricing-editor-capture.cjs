@@ -1,47 +1,85 @@
-// Pricing editor/detail batch (finance-preparer, normal navigation). Opens editors without submitting.
-// Each frame: navigate -> open trigger -> assert state labels -> align heading to top -> capture.
-// A frame that fails its assertion is rejected individually; others continue. Credentials from env only.
+// Pricing editor/detail & acceptance harness (standalone Playwright; zero dependency on /tmp/ui/lib.cjs).
+// Credentials are read ONLY from environment variables:
+//   MN_PREPARER_PASSWORD (required)
+//   MN_AUDITOR_PASSWORD  (required when --verify-auditor is passed)
+// Default mode opens P15-P21 without submitting and records consoleErrors + writes.
+// Flags:
+//   --verify-refusals       Run zero-write client validation refusals (P18 blank, P19 reason-only & incomplete).
+//   --verify-auditor        Run zero-write read-only gating checks as finance-auditor@monienaija.local.
+//   --verify-product-create Opt-in synthetic complete P19 create proposal (also requires
+//                           --confirm-synthetic-proposal=yes). Never approves or executes.
 const fs = require('fs');
 const path = require('path');
+const { chromium } = require('playwright');
 
-function loadDriver() {
-  if (fs.existsSync('/tmp/ui/lib.cjs')) return require('/tmp/ui/lib.cjs');
-  const { chromium } = require('playwright');
-  const baseUrl = process.env.ADMIN_WEB_URL || 'http://127.0.0.1:4173';
-  const executablePath = process.env.CHROME_PATH || undefined;
-  return {
-    open: async () => {
-      const b = await chromium.launch({
-        executablePath,
-        args: ['--no-sandbox', '--disable-dev-shm-usage'],
-      });
-      const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
-      const p = await ctx.newPage();
-      const writes = [];
-      p.on('request', (req) => {
-        if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method()) && !req.url().includes('/auth/')) {
-          writes.push({ method: req.method(), url: req.url() });
-        }
-      });
-      await p.goto(baseUrl, { waitUntil: 'networkidle' });
-      return { b, p, writes };
-    },
-    login: async (p, email, password) => {
-      await p.getByLabel(/Email/i).fill(email);
-      await p.locator('#admin-login-password').fill(password);
-      await p.getByRole('button', { name: /Sign in/i }).click();
-      await p.locator('[data-testid="desktop-nav"]').waitFor({ timeout: 20000 });
-    },
-  };
+const args = new Set(process.argv.slice(2));
+const positional = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const tag = positional[0] || 'after';
+const verifyRefusals = args.has('--verify-refusals');
+const verifyAuditor = args.has('--verify-auditor');
+const verifyProductCreate =
+  args.has('--verify-product-create') && args.has('--confirm-synthetic-proposal=yes');
+const skipDefaultWalk = args.has('--skip-walk');
+
+const baseUrl = process.env.ADMIN_WEB_URL || 'http://127.0.0.1:5173';
+const outDir = process.env.OUT_DIR || path.join('/tmp/vis3', 'pricing-' + tag);
+const preparerPassword = process.env.MN_PREPARER_PASSWORD || '';
+const auditorPassword = process.env.MN_AUDITOR_PASSWORD || '';
+if (!preparerPassword) throw new Error('set MN_PREPARER_PASSWORD');
+if (verifyAuditor && !auditorPassword) throw new Error('set MN_AUDITOR_PASSWORD for --verify-auditor');
+fs.mkdirSync(outDir, { recursive: true });
+
+async function resolveExecutablePath() {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  try {
+    const sparticuz = require('@sparticuz/chromium');
+    const mod = sparticuz.default || sparticuz;
+    if (typeof mod.executablePath === 'function') return await mod.executablePath();
+  } catch {
+    // Fall back to Playwright's bundled browser.
+  }
+  return undefined;
 }
 
-const { open, login } = loadDriver();
-
-const pw = process.env.MN_PREPARER_PASSWORD || '';
-if (!pw) throw new Error('set MN_PREPARER_PASSWORD');
-const tag = process.argv[2] || 'after';
-const outDir = process.env.OUT_DIR || path.join('/tmp/vis3', 'pricing-' + tag);
-fs.mkdirSync(outDir, { recursive: true });
+async function openSession(email, password) {
+  const executablePath = await resolveExecutablePath();
+  const browser = await chromium.launch({
+    executablePath,
+    headless: true,
+    args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+  });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const page = await ctx.newPage();
+  const consoleErrors = [];
+  const writes = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text());
+  });
+  page.on('pageerror', (err) => consoleErrors.push(String(err)));
+  page.on('response', async (res) => {
+    const req = res.request();
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method()) && !req.url().includes('local-admin-sessions') && !req.url().includes('/auth/')) {
+      let body = null;
+      try { body = await res.json(); } catch { body = await res.text().catch(() => null); }
+      let reqBody = null;
+      try { reqBody = JSON.parse(req.postData() || 'null'); } catch { reqBody = req.postData(); }
+      writes.push({
+        method: req.method(),
+        url: req.url().replace(baseUrl, ''),
+        status: res.status(),
+        requestBody: reqBody,
+        responseBody: body,
+      });
+    }
+  });
+  await page.goto(baseUrl, { waitUntil: 'networkidle' });
+  await page.getByLabel(/Email/i).fill(email);
+  await page.locator('#admin-login-password').fill(password);
+  await page.getByRole('button', { name: /Sign in/i }).click();
+  await page.locator('[data-testid="desktop-nav"]').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(1000);
+  return { browser, page, consoleErrors, writes };
+}
 
 const TARGETS = [
   {
@@ -91,11 +129,10 @@ const TARGETS = [
   },
 ];
 
-async function gotoPricing(p, leafName) {
-  // Click the first VISIBLE nav match with exact label; expand the Pricing group only when no leaf is visible.
+async function gotoPricing(page, leafName) {
   const exact = new RegExp('^\\s*' + leafName.replace(/[&]/g, '\\&') + '\\s*$');
   const clickVisibleLeaf = async () => {
-    const cands = p.locator('[data-testid="desktop-nav"] button', { hasText: exact });
+    const cands = page.locator('[data-testid="desktop-nav"] button', { hasText: exact });
     const n = await cands.count();
     for (let i = 0; i < n; i++) {
       const c = cands.nth(i);
@@ -107,79 +144,213 @@ async function gotoPricing(p, leafName) {
     return false;
   };
   if (!(await clickVisibleLeaf())) {
-    await p.locator('[data-testid="desktop-nav"] button', { hasText: /^\s*Products & pricing\s*$/ }).first().click();
-    await p.waitForTimeout(500);
+    await page.locator('[data-testid="desktop-nav"] button', { hasText: /^\s*Products & pricing\s*$/ }).first().click();
+    await page.waitForTimeout(500);
     if (!(await clickVisibleLeaf())) throw new Error('nav leaf not visible: ' + leafName);
   }
-  await p.waitForTimeout(1200);
+  await page.waitForTimeout(1200);
+}
+
+async function closeActiveSurface(page) {
+  const closeBtn = page.getByRole('button', { name: /^(Close|Back to fee rules|Back to products|Back to rules)$/ }).first();
+  if (await closeBtn.isVisible().catch(() => false)) await closeBtn.click();
+  else await page.keyboard.press('Escape').catch(() => {});
+  await page.waitForTimeout(600);
 }
 
 (async () => {
-  const s = await open();
-  const p = s.p;
-  await login(p, 'finance-preparer@monienaija.local', pw);
-  await p.waitForTimeout(1200);
-  const results = [];
-  for (const t of TARGETS) {
-    const rec = { id: t.id, tag, status: 'pending' };
-    try {
-      await gotoPricing(p, t.nav);
-      if (t.detail) {
-        await p.getByRole('button', { name: 'View details' }).first().click();
-        await p.waitForTimeout(1000);
-      } else {
-        const btn = p.getByRole('button', { name: t.trigger }).first();
-        if ((await btn.count()) === 0) throw new Error('trigger not found: ' + t.trigger);
-        if (!(await btn.isEnabled())) throw new Error('trigger disabled for this role');
-        await btn.click();
-        await p.waitForTimeout(1300);
+  const manifest = { tag, baseUrl, walk: [], refusals: null, auditor: null, productCreate: null, consoleErrors: [], writes: [] };
+
+  const prep = await openSession('finance-preparer@monienaija.local', preparerPassword);
+  const p = prep.page;
+
+  if (!skipDefaultWalk) {
+    for (const t of TARGETS) {
+      const rec = { id: t.id, tag, status: 'pending' };
+      try {
+        await gotoPricing(p, t.nav);
+        if (t.detail) {
+          await p.getByRole('button', { name: 'View details' }).first().click();
+          await p.waitForTimeout(1000);
+        } else {
+          const btn = p.getByRole('button', { name: t.trigger }).first();
+          if ((await btn.count()) === 0) throw new Error('trigger not found: ' + t.trigger);
+          if (!(await btn.isEnabled())) throw new Error('trigger disabled for this role');
+          await btn.click();
+          await p.waitForTimeout(1300);
+        }
+        const surface = t.regionName
+          ? p.getByRole('region', { name: t.regionName })
+          : p.locator('h1, h2, h3').filter({ hasText: t.headingRe });
+        if (!(await surface.first().isVisible().catch(() => false))) throw new Error('surface not open: ' + (t.regionName || 'dialog'));
+        const body = (await p.locator('body').innerText()).replace(/\s+/g, ' ');
+        const domText = (await p.locator('body').evaluate((el) => el.textContent || '')).replace(/\s+/g, ' ');
+        const labels = (await p.locator('label, legend, dt').allInnerTexts()).map((x) => x.trim());
+        const h1 = (await p.locator('h1, h2, h3').allInnerTexts()).map((x) => x.trim());
+        rec.h1 = h1.slice(0, 6);
+        const missingLabels = (t.mustLabels || []).filter((re) => !labels.some((l) => re.test(l)));
+        const missingText = (t.mustText || []).filter((re) => !re.test(body));
+        const missingDomText = (t.mustDomText || []).filter((re) => !re.test(domText));
+        const forbiddenPresent = (t.forbidText || []).filter((re) => re.test(body));
+        rec.missing = {
+          labels: missingLabels.map(String),
+          text: missingText.map(String),
+          domText: missingDomText.map(String),
+          forbidden: forbiddenPresent.map(String),
+        };
+        if (!h1.some((x) => t.headingRe.test(x))) throw new Error('heading state failed: ' + JSON.stringify(h1.slice(0, 4)));
+        if (missingLabels.length || missingText.length || missingDomText.length || forbiddenPresent.length) {
+          throw new Error('content state failed: ' + JSON.stringify(rec.missing));
+        }
+        await p.evaluate(() => window.scrollTo(0, 0));
+        await p.waitForTimeout(400);
+        const file = `${outDir}/${t.id}-${tag}-1440x1000.png`;
+        await p.screenshot({ path: file });
+        rec.status = 'captured';
+        rec.file = file;
+        await closeActiveSurface(p);
+      } catch (e) {
+        rec.status = 'rejected-or-failed';
+        rec.error = String(e.message || e).slice(0, 220);
       }
-      // Surface gate: the page region or dialog for THIS frame must be open. List text alone must not pass.
-      const surface = t.regionName
-        ? p.getByRole('region', { name: t.regionName })
-        : p.locator('h1, h2, h3').filter({ hasText: t.headingRe });
-      if (!(await surface.first().isVisible().catch(() => false))) throw new Error('surface not open: ' + (t.regionName || 'dialog'));
-      const body = (await p.locator('body').innerText()).replace(/\s+/g, ' ');
-      const domText = (await p.locator('body').evaluate((el) => el.textContent || '')).replace(/\s+/g, ' ');
-      const labels = (await p.locator('label, legend, dt').allInnerTexts()).map((x) => x.trim());
-      const h1 = (await p.locator('h1, h2, h3').allInnerTexts()).map((x) => x.trim());
-      rec.h1 = h1.slice(0, 6);
-      const missingLabels = (t.mustLabels || []).filter((re) => !labels.some((l) => re.test(l)));
-      const missingText = (t.mustText || []).filter((re) => !re.test(body));
-      const missingDomText = (t.mustDomText || []).filter((re) => !re.test(domText));
-      const forbiddenPresent = (t.forbidText || []).filter((re) => re.test(body));
-      rec.missing = {
-        labels: missingLabels.map(String),
-        text: missingText.map(String),
-        domText: missingDomText.map(String),
-        forbidden: forbiddenPresent.map(String),
-      };
-      if (!h1.some((x) => t.headingRe.test(x))) throw new Error('heading state failed: ' + JSON.stringify(h1.slice(0, 4)));
-      if (missingLabels.length || missingText.length || missingDomText.length || forbiddenPresent.length) {
-        throw new Error('content state failed: ' + JSON.stringify(rec.missing));
-      }
-      await p.evaluate(() => window.scrollTo(0, 0));
-      await p.waitForTimeout(400);
-      const file = `${outDir}/${t.id}-${tag}-1440x1000.png`;
-      await p.screenshot({ path: file });
-      rec.status = 'captured';
-      rec.file = file;
-      // Close without submitting: use the page Back/Close button if present, else Escape.
-      const closeBtn = p.getByRole('button', { name: /^(Close|Back to fee rules|Back to products|Back to rules)$/ }).first();
-      if (await closeBtn.isVisible().catch(() => false)) await closeBtn.click();
-      else await p.keyboard.press('Escape').catch(() => {});
-      await p.waitForTimeout(600);
-    } catch (e) {
-      rec.status = 'rejected-or-failed';
-      rec.error = String(e.message || e).slice(0, 220);
+      manifest.walk.push(rec);
     }
-    results.push(rec);
   }
-  fs.writeFileSync(`${outDir}/manifest.json`, JSON.stringify({ tag, results, writes: s.writes }, null, 1));
-  console.log(JSON.stringify(results, null, 1));
-  console.log('writes', JSON.stringify(s.writes));
-  await s.b.close();
+
+  if (verifyRefusals) {
+    const refusals = {};
+
+    // P18 blank review refusal
+    await gotoPricing(p, 'Reward rules');
+    await p.getByRole('button', { name: /Propose a new reward rule|New reward rule/i }).first().click();
+    const rewPage = p.getByRole('region', { name: 'Reward rule editor' });
+    await rewPage.waitFor({ timeout: 10000 });
+    const wRew = prep.writes.length;
+    await rewPage.getByRole('button', { name: /Review reward proposal/i }).click();
+    await p.waitForTimeout(500);
+    const rewAlerts = await rewPage.locator('[role="alert"]').allInnerTexts();
+    await rewPage.locator('[role="alert"]').first().scrollIntoViewIfNeeded().catch(() => {});
+    await p.waitForTimeout(200);
+    await p.screenshot({ path: `${outDir}/P18-${tag}-refusal-1440x1000.png` });
+    refusals.p18Blank = { alerts: rewAlerts, writes: prep.writes.slice(wRew) };
+    await closeActiveSurface(p);
+
+    // P19 blank (reason-only) create refusal — Arena21 F1 regression gate
+    await gotoPricing(p, 'Products');
+    await p.getByRole('button', { name: /Propose a new product|New product/i }).first().click();
+    const prodPage = p.getByRole('region', { name: 'Product configuration editor' });
+    await prodPage.waitFor({ timeout: 10000 });
+    await prodPage.getByLabel(/Reason/i).fill('SYN F1 VERIFY reason-only blank create attempt');
+    const wProd1 = prep.writes.length;
+    await prodPage.getByRole('button', { name: 'Submit for approval' }).click();
+    await p.waitForTimeout(500);
+    const prodBlankAlerts = await prodPage.locator('[role="alert"]').allInnerTexts();
+    const invalidFields = await prodPage.locator('[aria-invalid="true"]').evaluateAll((els) =>
+      els.map((el) => el.getAttribute('name') || el.id),
+    );
+    await prodPage.locator('[role="alert"]').first().scrollIntoViewIfNeeded().catch(() => {});
+    await p.waitForTimeout(200);
+    await p.screenshot({ path: `${outDir}/P19-${tag}-blank-refusal-1440x1000.png` });
+    refusals.p19ReasonOnly = {
+      alerts: prodBlankAlerts,
+      invalidFields,
+      receiptVisible: await prodPage.getByRole('heading', { name: 'Proposal recorded' }).isVisible().catch(() => false),
+      writes: prep.writes.slice(wProd1),
+    };
+
+    // P19 incomplete/invalid create refusal
+    await prodPage.getByLabel(/Product code/i).fill('ab-1');
+    await prodPage.getByLabel(/Product name/i).fill('Incomplete check');
+    await prodPage.getByLabel(/^Currency/i).fill('NG');
+    const wProd2 = prep.writes.length;
+    await prodPage.getByRole('button', { name: 'Submit for approval' }).click();
+    await p.waitForTimeout(500);
+    const prodPartialAlerts = await prodPage.locator('[role="alert"]').allInnerTexts();
+    refusals.p19Incomplete = {
+      alerts: prodPartialAlerts,
+      invalidFields: await prodPage.locator('[aria-invalid="true"]').evaluateAll((els) =>
+        els.map((el) => el.getAttribute('name') || el.id),
+      ),
+      writes: prep.writes.slice(wProd2),
+    };
+    await closeActiveSurface(p);
+    manifest.refusals = refusals;
+  }
+
+  if (verifyProductCreate) {
+    const code = process.env.SYN_PRODUCT_CODE || 'SYN_F1_COMPLETE_CHECK';
+    await gotoPricing(p, 'Products');
+    await p.getByRole('button', { name: /Propose a new product|New product/i }).first().click();
+    const prodPage = p.getByRole('region', { name: 'Product configuration editor' });
+    await prodPage.waitFor({ timeout: 10000 });
+    await prodPage.getByLabel(/Product code/i).fill(code);
+    await prodPage.getByLabel(/Product name/i).fill('Synthetic F1 Complete Check');
+    await prodPage.getByLabel(/^Description/i).fill('Complete synthetic proposal; do not approve or execute.');
+    await prodPage.getByLabel(/^Domain/i).selectOption('CUSTOMER');
+    await prodPage.getByLabel(/^Currency/i).fill('NGN');
+    await prodPage.getByLabel(/Product scope/i).selectOption('V1');
+    await prodPage.getByLabel(/Lifecycle status/i).selectOption('DISABLED');
+    await prodPage.getByLabel(/Configuration status/i).selectOption('NOT_CONFIGURED');
+    await prodPage.getByLabel(/Reason/i).fill('SYN F1 COMPLETE CHECK: verify valid create proposal still submits (do not approve)');
+    const wCreate = prep.writes.length;
+    await prodPage.getByRole('button', { name: 'Submit for approval' }).click();
+    await p.waitForTimeout(1500);
+    const receiptVisible = await prodPage.getByRole('heading', { name: 'Proposal recorded' }).isVisible().catch(() => false);
+    await p.screenshot({ path: `${outDir}/P19-${tag}-complete-create-receipt-1440x1000.png` });
+    await prodPage.getByRole('button', { name: 'Back to products' }).click();
+    await p.waitForTimeout(1000);
+    const banner = p.getByTestId('last-subpage-proposal');
+    const bannerText = (await banner.innerText().catch(() => '')).replace(/\s+/g, ' ');
+    await p.screenshot({ path: `${outDir}/P19-${tag}-complete-create-after-back-1440x1000.png` });
+    manifest.productCreate = {
+      code,
+      receiptVisible,
+      bannerText,
+      containsUnavailableNotice: /Registry confirmation is unavailable/i.test(bannerText),
+      containsConfirmedInHistory: /Confirmed in change history/i.test(bannerText),
+      writes: prep.writes.slice(wCreate),
+    };
+  }
+
+  manifest.consoleErrors.push(...prep.consoleErrors);
+  manifest.writes.push(...prep.writes);
+  await prep.browser.close();
+
+  if (verifyAuditor) {
+    const aud = await openSession('finance-auditor@monienaija.local', auditorPassword);
+    const ap = aud.page;
+    const auditor = {};
+
+    for (const [key, leaf, createRe] of [
+      ['P15', 'Fee rules', /^Create fee rule$/i],
+      ['P20', 'Commission rules', /^Propose a new commission rule$/i],
+      ['P21', 'Reward rules', /^Propose a new reward rule$/i],
+      ['P19', 'Products', /^Propose a new product$/i],
+    ]) {
+      await gotoPricing(ap, leaf);
+      const createBtn = ap.getByRole('button', { name: createRe }).first();
+      const createDisabled = (await createBtn.count()) > 0 ? await createBtn.isDisabled() : null;
+      await ap.getByRole('button', { name: 'View details' }).first().click();
+      await ap.waitForTimeout(800);
+      const proposeBtn = ap.getByRole('button', { name: 'Propose a governed change' }).first();
+      const proposeDisabled = (await proposeBtn.count()) > 0 ? await proposeBtn.isDisabled() : null;
+      auditor[key] = { createDisabled, proposeDisabled };
+      await closeActiveSurface(ap);
+    }
+    await gotoPricing(ap, 'Limit catalogue');
+    const createProfileCount = await ap.getByRole('button', { name: /Create limit profile|New limit profile/i }).count();
+    auditor.P16 = { createProfileCount };
+    auditor.writes = aud.writes;
+    auditor.consoleErrors = aud.consoleErrors;
+    manifest.auditor = auditor;
+    manifest.consoleErrors.push(...aud.consoleErrors);
+    manifest.writes.push(...aud.writes);
+    await aud.browser.close();
+  }
+
+  fs.writeFileSync(`${outDir}/manifest.json`, JSON.stringify(manifest, null, 2));
+  console.log(JSON.stringify(manifest, null, 2));
 })().catch((e) => {
-  console.error('ERR', e.message.slice(0, 300));
+  console.error('ERR', String(e.message || e).slice(0, 400));
   process.exit(1);
 });
