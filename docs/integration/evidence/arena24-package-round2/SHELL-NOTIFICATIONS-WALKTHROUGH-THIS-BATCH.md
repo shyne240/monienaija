@@ -1,44 +1,55 @@
-# Shared shell and Notifications walkthrough: this batch (sanitised)
+# Shared shell and Notifications walkthrough (v3, sanitised)
 
-Baseline: branch `arena/2e7ff539-monienaija`. Local HEAD `91d6393` (index); shell CSS commit `1e8f2be`. Published baseline `2259c262be2f8a026d18a5edf35ee63d8dbc0cee` is unchanged. No push.
+Branch `arena/2e7ff539-monienaija`. Local revisions covered: `4ac4ea5` (provider and approval attribution), `f14ceaa` (overview composition), `60c303c` (PUSH wording, Diagnostics for principals, N11 separation), `a2fccaf` (precise redaction of captures), `804ba81` (Arena 21 reconciliation), and the commit that adds this v3. Published baseline `2259c262` is unchanged. Nothing pushed.
 
-Environment: disposable local stack, synthetic fixture data, headless Chromium 153 at 1440x1000. Sign-in used the normal admin form with the existing synthetic accounts. No provisioning, seeding or grant changes. Credentials are not recorded.
+Environment: disposable local stack, synthetic fixture data, headless Chromium at 1440x1000. Sign-in used the normal admin form with the existing synthetic accounts. No provisioning, seeding or grant changes. Credentials are not recorded.
 
-## Authenticated capture (actual screenshot)
+## Captures (sanitised, viewport only, identifiers redacted precisely)
 
-- `assets/n01-live-authenticated-super-admin-1440.png`: SUPER_ADMIN, Notification administration, reached by normal navigation. Shows the shell top bar, sidebar, breadcrumb, title and ten tabs.
-- `assets/n11-test-send-refusal-finance-auditor-1440.png`: FINANCE_AUDITOR, Controlled Test-Send tab, submit control disabled with the permission text.
+- N01 overview, SUPER_ADMIN, after the PUSH wording fix: `assets/n01-overview-super-admin-1440-v2.png`
+- N01 overview, FINANCE_AUDITOR: `assets/n01-overview-finance-auditor-1440-v2.png`
+- N01 Approvals, SUPER_ADMIN (requester shown as "Recorded actor: current session"; principal in Diagnostics): `assets/n01-approvals-super-admin-1440-redacted.png`
+- N09 Deliveries, SUPER_ADMIN (no identifiers in the viewport): `assets/n09-deliveries-super-admin-1440-redacted.png`
+- N25 delivery inspector, SUPER_ADMIN (drawer; identifiers covered only where they appear): `assets/n25-inspector-super-admin-1440-redacted.png`
+- N11 Controlled test-send, FINANCE_AUDITOR (submit disabled with permission text): `assets/n11-controlled-test-send-finance-auditor-1440-ui-disabled.png`
 
-## Shell geometry (measured)
+Redaction method: boxes cover only the character ranges that match identifier patterns. Replaced captures from the earlier whole-element method were withdrawn because those boxes covered legitimate text. Visual inspection at 1:1 is the acceptance method. OCR was not available in the sandbox and was not used.
 
-Approved N01 render and live authenticated capture match on: top-bar border at row 61 (`#dee7e0`); sidebar border at x=267 (`#dee7e0`); icon rail edge at x=64.
-
-## Walkthrough results (this batch, browser)
+## Browser checks, this batch (read-only, normal navigation)
 
 | Step | Role | Result | Writes |
 | --- | --- | --- | --- |
-| Sign in, shell rendered | SUPER_ADMIN | ok | 0 |
-| Open Notifications by normal navigation; read all 10 tabs | SUPER_ADMIN | loaded; Event catalogue 33 of 33 | 0 |
-| Leave to Dashboard and return (reopen) | SUPER_ADMIN | heading and 10 tabs restored | 0 |
-| Open Notifications; test-send, template, delivery and provider tabs | SUPER_ADMIN | submit, propose-rollback and send-test controls enabled as designed | 0 |
-| Sign in, open Notifications; same tabs | FINANCE_AUDITOR | test-send submit disabled with the notification.test_send permission text; no template or provider actions | 0 |
-| Same checks | FINANCE_CONTROLLER | same as FINANCE_AUDITOR | 0 |
-| Reopen (both roles) | FINANCE_AUDITOR, FINANCE_CONTROLLER | restored | 0 |
+| Notifications opened; overview read | SUPER_ADMIN | channel cards: SMS CONSOLE_ONLY, EMAIL CONSOLE_ONLY, PUSH "Not supported" (Unavailable); Manage messages and Operational work actions present | 0 |
+| Navigate to System health, then reopen Notifications | SUPER_ADMIN | heading and overview restored; matches first open | 0 |
+| Same checks | FINANCE_AUDITOR | same content; navigate-away to System health and reopen restored the overview | 0 |
+| Send message tab | SUPER_ADMIN, FINANCE_AUDITOR | customer flow open; agent, staff and groups/bulk "Not enabled" | 0 |
+| Controlled test-send tab | FINANCE_AUDITOR | submit disabled, permission text shown (UI refusal only) | 0 |
+| Controlled test-send tab | SUPER_ADMIN | submit enabled (not clicked) | 0 |
+| Deliveries and inspector | SUPER_ADMIN | recipient shown as type; identifiers under Diagnostics | 0 |
+| Approvals queue | SUPER_ADMIN | requester as recorded-actor label; principal under Diagnostics; visible raw principal count 0 | 0 |
 
-All notification GET requests returned 200 for all three roles. No server refusal for a write was exercised in this batch (see `NOTIFICATIONS-ACCESS-REOPEN-THIS-BATCH.md`).
+## Historical results (earlier batch, not re-run)
 
-## Historical evidence (not re-run)
+- Walkthrough v2 steps for SUPER_ADMIN, FINANCE_AUDITOR and FINANCE_CONTROLLER: sign-in, tab reading, reopen; zero writes.
+- FINANCE_CONTROLLER: same permission refusal as FINANCE_AUDITOR for test-send.
 
-- Arena 21 customer SMS journey (preview, confirm, repeat confirm, history, fresh sign-in): `docs/integration/arena-21-customer-notifications-acceptance.md` and `assets/n13-customer-c1` to `c6`. Simulated console provider only. Customer 360 is owned by Arena 35 and was not repeated.
+## Historical server refusal versus current UI control (N11)
+
+The earlier server refusal (EMAIL test while the provider was disabled, HTTP 400 `EMAIL_PROVIDER_DISABLED`, nothing dispatched) is recorded in `PROVIDER-AND-TESTSEND-CHAIN.md`. The current FINANCE_AUDITOR result is a UI-disabled control only. It is not a backend refusal test. See `N11-EVIDENCE-SEPARATION.md`.
+
+## Arena 21 reconciliation (current source)
+
+`ARENA21-RECONCILIATION-AT-CURRENT.md` (commit `804ba81`): 15 historical findings with dispositions. Fixed and verified in this batch: single-customer scope, PUSH and inbox unavailable, outcome wording, customer_send permission split (route-policy suite 5/5 run), and the registry SMS-only correction. PostgreSQL integration checks were not reproduced in this sandbox. Customer 360 panel decisions A and B remain with Arena 35.
 
 ## Open
 
-- Server refusal for an unauthorised write for auditor and controller: not exercised.
-- Provider Configuration: an activation attribution line shows a raw principal-style identifier inline. Owner review needed against the diagnostics-disclosure rule. Value not reproduced.
-- Arena 35 dependency for the Customer 360 panel: see `ARENA35-DEPENDENCY-PASTE-READY.md`. Delivery to Arena 35 still needs to be made by a person pasting the text.
+- Server refusal for an unauthorised write, for FINANCE_AUDITOR or FINANCE_CONTROLLER: not exercised. Only UI disabled controls were observed.
+- Provider Configuration activation attribution: the inline raw principal was moved to a labelled Diagnostics disclosure at `4ac4ea5` (recorded-actor label). Browser-verified read-only at `4ac4ea5`. Not re-run in this batch.
+- Customer 360 notification panel: owned by Arena 35. Decisions A and B are open. Delivery of `ARENA35-DEPENDENCY-PASTE-READY.md` to Arena 35 is not confirmed.
+- P19 receipt: assigned to Arena 33. Not executed here.
 
 ## Visual versus functional status
 
-- Visual: shell geometry matches measured approved lines. N01 is `partial` (structural deviation, all functions retained). Other notification frames are unchanged.
-- Functional: read-only navigation, reopen and permission display for the three roles above. No write, send, enablement or grant was made.
+- Visual: shell geometry matches measured approved lines (top-bar row 61, sidebar x=267). N01 is `partial`: structural deviation, and the overview hierarchy is now approved-order with existing functions retained. Other notification frames are unchanged.
+- Functional: read-only navigation, reopen, permission display and attribution handling for the roles above. No write, send, enablement or grant was made.
 - Font loading and production build are not counted as authenticated visual acceptance.
