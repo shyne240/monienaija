@@ -34,10 +34,18 @@ test('the originating-record card leads with the callout and routes to permitted
   const onNavigate = jest.fn();
   render(<TransactionObservabilityScreen onNavigate={onNavigate} />);
   const origin = screen.getByRole('region', { name: 'Find the originating record' });
-  expect(within(origin).getByText('No global listing promised')).toBeTruthy();
+  expect(within(origin).getByText('This trace does not browse')).toBeTruthy();
   fireEvent.click(within(origin).getByRole('button', { name: 'Customer directory' }));
   fireEvent.click(within(origin).getByRole('button', { name: 'Agent directory' }));
   expect(onNavigate.mock.calls).toEqual([['customers'], ['agents']]);
+});
+
+test('the origin card offers Transaction History as the list path and switches the same workspace', () => {
+  const onOpenHistory = jest.fn();
+  render(<TransactionObservabilityScreen onNavigate={jest.fn()} onOpenHistory={onOpenHistory} />);
+  const origin = screen.getByRole('region', { name: 'Find the originating record' });
+  fireEvent.click(within(origin).getByRole('button', { name: 'Open Transaction History' }));
+  expect(onOpenHistory).toHaveBeenCalledTimes(1);
 });
 
 test('directory entries are hidden without the matching read scope, and without a handler', () => {
@@ -64,7 +72,8 @@ test('the exact lookup is its own region; the fee simulator is a separate, label
   expect(within(lookup).queryByText('Pricing Fee Simulator Tool')).toBeNull();
 
   const fee = screen.getByRole('region', { name: 'Fee simulation' });
-  expect(within(fee).getByText('Pricing Fee Simulator Tool')).toBeTruthy();
+  expect(within(fee).getByText(/Pricing Fee Simulator Tool/)).toBeTruthy();
+  expect(fee.querySelector('details')?.open).toBe(false);
   expect(within(fee).getByRole('button', { name: 'Run Simulation' })).toBeTruthy();
   expect(within(fee).queryByRole('button', { name: 'Inspect known transaction' })).toBeNull();
 });

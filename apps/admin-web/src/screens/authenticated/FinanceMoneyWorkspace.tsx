@@ -93,6 +93,7 @@ export const FinanceMoneyWorkspace: React.FC<FinanceMoneyWorkspaceProps> = ({
           <TransactionObservabilityScreen
             initialType={initialTransactionType || 'TRANSFER'}
             onNavigate={onNavigate}
+            onOpenHistory={() => setTab('history')}
             initialTransactionId={initialTransactionId}
             onOpenJournal={onOpenJournal}
             onOpenSupport={onOpenSupport}

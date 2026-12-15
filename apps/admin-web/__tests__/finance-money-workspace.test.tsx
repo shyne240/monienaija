@@ -55,7 +55,7 @@ test('Finance money workspace exposes History, Trace and Cash-to-Cash as one gua
 
   fireEvent.click(screen.getByRole('tab', { name: 'Transaction trace' }));
   expect(await screen.findByRole('heading', { name: 'Transaction investigation' })).toBeTruthy();
-  expect(screen.getByText('No global listing promised')).toBeTruthy();
+  expect(screen.getByText('This trace does not browse')).toBeTruthy();
 
   fireEvent.click(screen.getByRole('tab', { name: 'Cash-to-Cash' }));
   expect(await screen.findByText('Cash-to-Cash Operations')).toBeTruthy();
