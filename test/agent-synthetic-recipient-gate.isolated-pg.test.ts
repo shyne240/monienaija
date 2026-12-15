@@ -106,15 +106,18 @@ test('supported synthetic customer provisioning fails closed without fabricated 
     app
       .get(CustomerService)
       .updateStatus(id, { status: CustomerStatus.ACTIVE, actor: 'synthetic-test' }),
-  ).rejects.toThrow('Synthetic customers cannot be activated');
+  ).rejects.toMatchObject({ status: 409, message: 'Synthetic customers cannot be activated' });
   await expect(
     app
       .get(WalletService)
       .createWallet({ customerId: id, currency: 'NGN', idempotencyKey: randomUUID() }),
-  ).rejects.toThrow();
+  ).rejects.toMatchObject({
+    status: 409,
+    message: 'Customer is not eligible for financial access',
+  });
   await expect(
     app.get(RecipientResolutionService).resolveForWalletTransfer(phone, 'NGN'),
-  ).rejects.toThrow();
+  ).rejects.toMatchObject({ status: 404 });
   expect(await db.query('SELECT status,is_synthetic FROM customers WHERE id=$1', [id])).toEqual([
     { status: 'DRAFT', is_synthetic: true },
   ]);
