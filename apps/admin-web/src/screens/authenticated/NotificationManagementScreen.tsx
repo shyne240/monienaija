@@ -1398,8 +1398,14 @@ const NotificationManagementWorkspace: React.FC<{
         setTestError(
           `Access denied (403): ${err.message || 'Workforce principal lacks dual-control permission for test-send.'}`,
         );
+      } else if (err?.status === 400 || err?.status === 422) {
+        // Server refused before dispatch (e.g. provider disabled). Nothing was sent.
+        uncertain = false;
+        setTestError(
+          `Test-send refused before dispatch; nothing was sent. ${err?.message || 'Request rejected.'}`,
+        );
       } else {
-        uncertain = err?.status !== 400 && err?.status !== 422;
+        uncertain = true;
         setTestError(
           `Test-send outcome not confirmed. Check authorized audit and provider records before retrying. ${err?.message || 'Service unavailable.'}`,
         );
