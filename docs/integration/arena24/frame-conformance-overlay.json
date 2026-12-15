@@ -823,7 +823,7 @@
     "browser_acceptance": "driven-browser-maker-proposal",
     "evidence_type": "real-backend",
     "remaining_dependency": "Layout comparison of the trigger drawer not done. Positive enable is not authorized in this round (refused).",
-    "notes": "Browser maker proposal 201 and separate-proposal feedback; API proposal, stale-version 409, validation 400, role 403 (EVENT-130 chain in EVENT-CONFIGURATION-CHAIN.md)."
+    "notes": "Browser maker proposal 201 and separate-proposal feedback; API proposal, stale-version 409, validation 400, role 403 (see EVENT-CONFIGURATION-CHAIN.md)."
   },
   "N18": {
     "layout_interaction": "not-assessed",
