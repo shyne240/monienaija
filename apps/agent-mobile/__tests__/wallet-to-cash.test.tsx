@@ -124,6 +124,35 @@ describe('Wallet→Cash — Step 1: Customer Identification Screen', () => {
     expect(queryByText('cust-uuid-12345')).toBeNull();
   });
 
+  test('a delayed lookup cannot restore an identity after the number changes', async () => {
+    let complete!: (customer: ResolvedCustomerRecipientView) => void;
+    mockApi.resolveCustomerRecipient.mockReturnValueOnce(
+      new Promise<ResolvedCustomerRecipientView>((resolve) => { complete = resolve; }),
+    );
+    const { getByTestId, queryByTestId } = wrap(<WalletToCashRecipientScreen />);
+    fireEvent.changeText(getByTestId('w2c-recipient-input'), '8000000001');
+    fireEvent.press(getByTestId('w2c-recipient-verify-button'));
+    await waitFor(() => expect(mockApi.resolveCustomerRecipient).toHaveBeenCalledTimes(1));
+    fireEvent.changeText(getByTestId('w2c-recipient-input'), '8000000002');
+    await act(async () => { complete(customerRecipient); });
+    expect(queryByTestId('w2c-customer-identity-card')).toBeNull();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  test('a delayed lookup error does not overwrite a changed number', async () => {
+    let fail!: (error: Error) => void;
+    mockApi.resolveCustomerRecipient.mockReturnValueOnce(
+      new Promise<ResolvedCustomerRecipientView>((_resolve, reject) => { fail = reject; }),
+    );
+    const { getByTestId, queryByText } = wrap(<WalletToCashRecipientScreen />);
+    fireEvent.changeText(getByTestId('w2c-recipient-input'), '8000000001');
+    fireEvent.press(getByTestId('w2c-recipient-verify-button'));
+    await waitFor(() => expect(mockApi.resolveCustomerRecipient).toHaveBeenCalledTimes(1));
+    fireEvent.changeText(getByTestId('w2c-recipient-input'), '8000000002');
+    await act(async () => { fail(apiError('Not found', 404)); });
+    expect(queryByText('Customer not found. Wallet→Cash requires an active customer wallet.')).toBeNull();
+  });
+
   test('not found customer (404) shows sanitized user-friendly error', async () => {
     mockApi.resolveCustomerRecipient.mockRejectedValue(apiError('Not found', 404));
     const { getByTestId, getByText, queryByTestId } = wrap(<WalletToCashRecipientScreen />);

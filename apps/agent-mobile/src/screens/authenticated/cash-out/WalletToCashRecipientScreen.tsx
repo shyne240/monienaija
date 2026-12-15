@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -31,13 +31,17 @@ export const WalletToCashRecipientScreen: React.FC = () => {
   const [clientError, setClientError] = useState('');
   const [customer, setCustomer] = useState<ResolvedCustomerRecipientView | null>(null);
 
+  // Ignore both successful and failed lookups once the field or request has changed.
+  const lookupGeneration = useRef(0);
   const resolveMutation = useMutation({
-    mutationFn: () => resolveCustomerRecipient(identifier),
-    onSuccess: (view) => {
+    mutationFn: ({ value }: { value: string; generation: number }) => resolveCustomerRecipient(value),
+    onSuccess: (view, { generation }) => {
+      if (generation !== lookupGeneration.current) return;
       setCustomer(view);
       setClientError('');
     },
-    onError: (err) => {
+    onError: (err, { generation }) => {
+      if (generation !== lookupGeneration.current) return;
       setCustomer(null);
       setClientError(describeCustomerLookupError(err));
     },
@@ -53,7 +57,7 @@ export const WalletToCashRecipientScreen: React.FC = () => {
       return;
     }
     setClientError('');
-    resolveMutation.mutate();
+    resolveMutation.mutate({ value: cleaned, generation: ++lookupGeneration.current });
   };
 
   const handleProceed = () => {
@@ -94,6 +98,7 @@ export const WalletToCashRecipientScreen: React.FC = () => {
             maxLength={15}
             testID="w2c-recipient-input"
             onChangeText={(text) => {
+              lookupGeneration.current += 1;
               setIdentifier(text);
               setClientError('');
               setCustomer(null);
