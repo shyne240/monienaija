@@ -42,7 +42,7 @@ import {
   commissionRef,
   type CommissionNames,
 } from './commission-operator-form';
-import { FeeClocks, FeeTerms, feeRef } from '../../components/FeeTerms';
+import { FeeClocks, FeeTerms, feeRef, type FeeNames } from '../../components/FeeTerms';
 import { RewardTerms, RewardBoundary, RewardWindowTerms } from '../../components/RewardTerms';
 import { feeWallTimeToInstant } from '../../utils/fee-operator-time';
 import './operational-surfaces.css';
@@ -50,6 +50,7 @@ import './commercial-catalogue.css';
 import './commercial-config.css';
 import { CommercialStageStrip, minorToNaira, basisPointsToPercent } from './CommercialConfigChrome';
 import './commercial-authoring.css';
+import './fee-rule-detail.css';
 
 type Tab = 'preview' | 'fees' | 'commissions' | 'rewards' | 'products' | 'limits' | 'assignments';
 type CommercialTab = Exclude<Tab, 'limits' | 'assignments' | 'preview'>;
@@ -422,6 +423,7 @@ const RegistrySection: React.FC<{
   profileProposal?: boolean;
   /** Limit profiles only: navigate to limit assignments filtered to this profile code. */
   onOpenProfileAssignments?: (code: string) => void;
+  onRuleDetailChange?: (open: boolean) => void;
 }> = ({
   title,
   endpoint,
@@ -433,6 +435,7 @@ const RegistrySection: React.FC<{
   refreshToken,
   profileProposal,
   onOpenProfileAssignments,
+  onRuleDetailChange,
 }) => {
   const isProfiles = endpoint === '/internal/limit-profiles';
   const drawerDomain: AuthoringDomain | undefined =
@@ -449,6 +452,12 @@ const RegistrySection: React.FC<{
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<DataRecord | null>(null);
+  const ruleDetailOpen = authoringDomain === 'fees' && selected !== null;
+  useEffect(() => {
+    onRuleDetailChange?.(ruleDetailOpen);
+    return () => onRuleDetailChange?.(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ruleDetailOpen]);
   const [authoring, setAuthoring] = useState<{
     mode: 'create' | 'modify';
     record: DataRecord | null;
@@ -590,6 +599,36 @@ const RegistrySection: React.FC<{
           void load();
         }}
       />
+    );
+  }
+  if (authoringDomain === 'fees' && selected) {
+    const canPropose =
+      authoringActions({
+        domain: 'fees',
+        mode: 'modify',
+        scopes: principal?.scopes ?? [],
+        readOnlyPrincipal: principal?.readOnlyPrincipal === true,
+      })[0]?.entitled === true;
+    return (
+      <>
+        <FeeRuleDetailPage
+          record={selected}
+          loadedAt={loadedAt}
+          canPropose={canPropose}
+          lastProposalId={lastFeeProposal}
+          onBack={() => setSelected(null)}
+          onPropose={() => setAuthoring({ mode: 'modify', record: selected })}
+        />
+        {authoring && drawerDomain && (
+          <CommercialAuthoringDrawer
+            domain={drawerDomain}
+            mode={authoring.mode}
+            record={authoring.record}
+            onClose={() => setAuthoring(null)}
+            onRequested={(receipt) => setLastFeeProposal(receipt.approvalId ?? null)}
+          />
+        )}
+      </>
     );
   }
   return (
@@ -1112,6 +1151,141 @@ const FeeConversionNote: React.FC<{ terms: Record<string, unknown> }> = ({ terms
       <h3>Exact API conversion</h3>
       <p>Boundary conversion only. {parts.join(' ')}</p>
     </aside>
+  );
+};
+
+/**
+ * Rule-detail page for a saved fee rule (approved P15 composition). Reached from the Fees
+ * registry row action; the registry stays the entry point. Reads only the stored record.
+ * Effective-window status and the active flag are shown separately, never merged.
+ */
+const FeeRuleDetailPage: React.FC<{
+  record: DataRecord;
+  loadedAt: number;
+  canPropose: boolean;
+  lastProposalId: string | null;
+  onBack: () => void;
+  onPropose: () => void;
+}> = ({ record, loadedAt, canPropose, lastProposalId, onBack, onPropose }) => {
+  const currency = typeof record.currency === 'string' ? record.currency : 'NGN';
+  const flat = record.flatFeeMinor ?? record.flat_fee_minor;
+  const bps = record.percentageBps ?? record.percentage_bps;
+  const vat = record.vatBps ?? record.vat_bps;
+  const names = (record.names ?? {}) as FeeNames;
+  const productLabel =
+    typeof names.product === 'string' && names.product.trim()
+      ? names.product
+      : typeof record.productCode === 'string' && record.productCode
+        ? 'Name unavailable with your current access'
+        : 'Not supplied';
+  const money = (v: unknown) =>
+    v == null || v === '' ? 'Not configured' : (minorToNaira(v as string | number, currency) ?? 'Invalid amount');
+  const rate = (v: unknown) =>
+    v == null || v === '' ? 'Not configured' : (basisPointsToPercent(v as string | number) ?? 'Invalid rate');
+  const windowLabel = windowState(record, loadedAt);
+  const version = record.version == null ? '?' : String(record.version);
+  return (
+    <section className="fee-rule-detail" aria-label="Commercial rule details">
+      <p className="fee-rule-detail__crumb">Pricing / Commercial rule details</p>
+      <div className="commercial-registry__heading">
+        <div>
+          <h2>Commercial rule details</h2>
+          <p className="fee-rule-detail__lede">
+            Read configuration in familiar units and keep technical values in diagnostics.
+          </p>
+        </div>
+        <Button size="sm" onClick={onBack}>
+          Back to fee rules
+        </Button>
+      </div>
+      {lastProposalId && (
+        <p>
+          Last submitted fee proposal:{' '}
+          <a href={feeRef('proposal', lastProposalId)} target="_blank" rel="noreferrer">
+            Open checker reference
+          </a>
+        </p>
+      )}
+      <div className="fee-rule-detail__columns">
+        <article className="fee-rule-detail__card" aria-label="Fee rule summary">
+          <h3>Fee rule · version {version}</h3>
+          <dl className="fee-rule-detail__facts">
+            <div>
+              <dt>Product</dt>
+              <dd>{productLabel}</dd>
+            </div>
+            <div>
+              <dt>Currency</dt>
+              <dd>{currency}</dd>
+            </div>
+            <div>
+              <dt>Flat component</dt>
+              <dd>{money(flat)}</dd>
+            </div>
+            <div>
+              <dt>Rate</dt>
+              <dd>{rate(bps)}</dd>
+            </div>
+            <div>
+              <dt>Tax component</dt>
+              <dd>{vat == null || vat === '' ? 'Not configured' : rate(vat)}</dd>
+            </div>
+            <div>
+              <dt>Effective from</dt>
+              <dd>
+                {typeof record.effectiveFrom === 'string' ? (
+                  <FeeClocks instant={record.effectiveFrom} />
+                ) : (
+                  'Not supplied'
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>Active flag</dt>
+              <dd>
+                {typeof record.isActive === 'boolean'
+                  ? record.isActive
+                    ? 'Active'
+                    : 'Not active'
+                  : 'Not supplied'}
+              </dd>
+            </div>
+            <div>
+              <dt>Effective window</dt>
+              <dd>{windowLabel}</dd>
+            </div>
+          </dl>
+          <details>
+            <summary>Technical identifiers &amp; request context</summary>
+            <p>
+              Rule ID <code>{String(record.id)}</code> · Version {version}
+            </p>
+            <p>
+              <a href={feeRef('rule', String(record.id))} target="_blank" rel="noreferrer">
+                Open saved fee rule
+              </a>
+            </p>
+            <StructuredKeyValueList data={record} />
+          </details>
+          <div className="fee-rule-detail__footer">
+            <span>Read from the saved record · no request is sent until a proposal is submitted</span>
+            <Button size="sm" disabled={!canPropose} onClick={onPropose}>
+              Propose a governed change
+            </Button>
+          </div>
+        </article>
+        <aside className="fee-rule-detail__side" aria-label="Conversion and policy">
+          <FeeConversionNote terms={record} />
+          <aside aria-label="No policy invented" className="commercial-state">
+            <h3>No policy invented</h3>
+            <p>
+              Amounts and rates are read from the returned record. No default, sample or illustrative
+              price is supplied by this screen, and an unconfigured value is not zero.
+            </p>
+          </aside>
+        </aside>
+      </div>
+    </section>
   );
 };
 
@@ -1663,6 +1837,7 @@ const CommercialRulesWorkspace: React.FC<{
   );
   // Arena 15: kept at workspace level so the tracking panel and the authoring drawer can both use
   // it. A proposal is only a request; the registry below still shows only applied rules.
+  const [ruleDetailOpen, setRuleDetailOpen] = useState(false);
   const [lastRewardProposal, setLastRewardProposal] = useState<{
     approvalId: string;
     status: string;
@@ -1684,7 +1859,7 @@ const CommercialRulesWorkspace: React.FC<{
     );
   return (
     <div className="mn-operational commercial-workspace">
-      <div className="mn-cfg">
+      <div className={ruleDetailOpen ? 'mn-cfg mn-cfg--rule-detail' : 'mn-cfg'}>
         <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
           <span>Pricing</span>
           <span className="mn-cfg__crumb-sep" aria-hidden="true">
@@ -1739,7 +1914,7 @@ const CommercialRulesWorkspace: React.FC<{
           </button>
         ))}
       </div>
-      <div className="mn-cfg__columns">
+      <div className={ruleDetailOpen ? 'mn-cfg__columns mn-cfg--rule-detail' : 'mn-cfg__columns'}>
         <div className="mn-cfg__main">
       <div
         id="commercial-panel"
@@ -1793,6 +1968,7 @@ const CommercialRulesWorkspace: React.FC<{
               description={TAB_DESCRIPTION[tab]}
               precedence={PRECEDENCE[tab]}
               onRewardRequested={setLastRewardProposal}
+              onRuleDetailChange={setRuleDetailOpen}
               refreshToken={tab === 'rewards' ? rewardRegistryToken : undefined}
               authoringDomain={
                 tab === 'fees' || tab === 'commissions' || tab === 'rewards' || tab === 'products'

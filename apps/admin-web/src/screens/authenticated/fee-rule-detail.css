@@ -1,0 +1,102 @@
+/* P15 rule-detail composition (approved frame: two columns, detail card + exact conversion card). */
+.fee-rule-detail {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+.fee-rule-detail__crumb {
+  margin: 0;
+  font-size: 13px;
+  color: #5b6b64;
+}
+.fee-rule-detail__lede {
+  margin: 4px 0 0;
+  color: #3e4c46;
+}
+.fee-rule-detail__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+  align-items: start;
+}
+.fee-rule-detail__card {
+  background: #ffffff;
+  border: 1px solid #d9e2dd;
+  border-radius: 12px;
+  padding: 20px 22px;
+}
+.fee-rule-detail__card h3 {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+.fee-rule-detail__facts {
+  margin: 0;
+}
+.fee-rule-detail__facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e8eee9;
+}
+.fee-rule-detail__facts dt {
+  color: #3e4c46;
+}
+.fee-rule-detail__facts dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+.fee-rule-detail__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #e8eee9;
+  font-size: 13px;
+  color: #3e4c46;
+}
+.fee-rule-detail__side {
+  display: grid;
+  gap: 16px;
+}
+@media (max-width: 960px) {
+  .fee-rule-detail__columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* While a saved fee rule is open, the approved P15 frame has no registry header or workflow aside. */
+.mn-cfg--rule-detail .mn-cfg__aside {
+  display: none !important;
+}
+.mn-cfg.mn-cfg--rule-detail .mn-cfg__crumbs,
+.mn-cfg.mn-cfg--rule-detail .mn-cfg__title,
+.mn-cfg.mn-cfg--rule-detail .mn-cfg__lede {
+  display: none;
+}
+.mn-cfg--rule-detail .mn-cfg__main {
+  width: 100%;
+}
+.fee-rule-detail__side .commercial-state {
+  border-style: solid;
+  border-radius: 10px;
+  padding: 16px 18px;
+  color: #1f2d27;
+}
+.fee-rule-detail__side aside[aria-label='Exact API conversion'] {
+  background: #f0f5fa;
+  border: 1px solid #9fb5c9;
+  border-left: 4px solid #5b7fa3;
+}
+.fee-rule-detail__side aside[aria-label='No policy invented'] {
+  background: #fdf7e6;
+  border: 1px solid #d9b65c;
+  border-left: 4px solid #c99a2e;
+}
+.fee-rule-detail__side aside h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}

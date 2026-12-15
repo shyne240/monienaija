@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { CommercialRulesScreen } from '../src/screens/authenticated/CommercialRulesScreen';
 import { ApiClient } from '../src/services/api-client';
 import { useAuthStore } from '../src/store/auth-store';
@@ -299,12 +299,13 @@ test('registry refresh accessible name matches the visible loading label', async
   expect(screen.getByRole('button', { name: 'Refresh Limit rules' }).textContent).toBe('Refresh');
 });
 
-test('record details open in a read-only drawer and Escape restores focus without mutation', async () => {
+test('fee record details open the read-only rule page and Back returns to the registry without mutation', async () => {
   session(['fee_rule.view']);
   (ApiClient.get as jest.Mock).mockResolvedValue(
     page([
       {
         id: 'fee-one',
+        version: 4,
         productCode: 'TRANSFER',
         currency: 'NGN',
         flatFeeMinor: '100',
@@ -315,14 +316,40 @@ test('record details open in a read-only drawer and Escape restores focus withou
   );
   render(<CommercialRulesScreen initialTab="fees" />);
   const trigger = await screen.findByRole('button', { name: 'View details' });
-  trigger.focus();
   fireEvent.click(trigger);
-  const dialog = screen.getByRole('dialog', { name: 'Fees record details' });
-  expect(dialog.textContent).toContain('97');
-  fireEvent.keyDown(document, { key: 'Escape' });
+  // Approved P15 composition: rule page, not a drawer. Registry is the entry point; Back returns to it.
+  const ruleSection = screen.getByRole('region', { name: 'Commercial rule details' });
+  expect(within(ruleSection).getByRole('heading', { name: 'Commercial rule details' })).toBeTruthy();
+  expect(within(ruleSection).getByRole('heading', { name: 'Fee rule · version 4' })).toBeTruthy();
+  expect(ruleSection.textContent).toContain('97');
   expect(screen.queryByRole('dialog', { name: 'Fees record details' })).toBeNull();
-  expect(document.activeElement).toBe(trigger);
+  fireEvent.click(within(ruleSection).getByRole('button', { name: 'Back to fee rules' }));
+  expect(await screen.findByRole('button', { name: 'View details' })).toBeTruthy();
+  expect(screen.queryByRole('region', { name: 'Commercial rule details' })).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
+});
+
+test('fee rule page keeps the active flag separate from the effective window', async () => {
+  session(['fee_rule.view']);
+  (ApiClient.get as jest.Mock).mockResolvedValue(
+    page([
+      {
+        id: 'fee-dated-off',
+        version: 2,
+        productCode: 'TRANSFER',
+        currency: 'NGN',
+        flatFeeMinor: '100',
+        isActive: false,
+        effectiveFrom: '2020-01-01T00:00:00.000Z',
+      },
+    ]),
+  );
+  render(<CommercialRulesScreen initialTab="fees" />);
+  fireEvent.click(await screen.findByRole('button', { name: 'View details' }));
+  const ruleSection = screen.getByRole('region', { name: 'Commercial rule details' });
+  const activeRow = within(ruleSection).getByText('Active flag').parentElement as HTMLElement;
+  expect(activeRow.textContent).toContain('Not active');
+  expect(ruleSection.textContent).not.toMatch(/Active flag\s*Active\b/);
 });
 
 test('catalogue filters reset pagination, persist to later pages and clear without a mutation', async () => {
