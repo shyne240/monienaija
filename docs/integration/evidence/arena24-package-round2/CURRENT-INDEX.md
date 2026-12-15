@@ -40,6 +40,8 @@ https://docs.google.com/document/d/1jA7K79lHUspIZO7r-gdarQ1GffCh1guT5lWgOMYYvqA/
 | N13 customer composer | Implemented deviation, pending owner review (in-panel composer, fixed SMS). Not approved | `CUSTOMER-SEND-BROWSER-RUN.md` |
 | Agents G05 onboarding | Live refusals, save/reopen, single submit. Frame comparison done with deviations recorded | `G05-G06-G07-FRAME-COMPARISON.md` |
 | Agents G06 review / G07 activation | Browser accepted in runs 18466 and 74618. Activation is PENDING creation by approval, then transition of that same Agent to ACTIVE. Implemented deviation, pending owner review | `G06-G07-WALKTHROUGH.md`, `LIFECYCLE-APPROVAL-ACTIVATION.md` |
+| Agents G01 directory | Implemented variation, partial (`20d0217`, `865b0c0`). Directory leads the page; capture `assets/g01-agent-directory-live-1440x1000.png`. Current-scope control not implemented; no owner-approved conformance | `SOURCE-CONTINUITY-AND-G01.md`, `CFG-VISUAL-COMPARISON-BATCH1.md` |
+| Customers C15 classes | Partial (`20d0217`): dependency checklist wording and Manage-class disclosure aligned to the approved frame; 'Class editor proposal' footer is a design limitation (no supported endpoint) | `CFG-VISUAL-COMPARISON-BATCH1.md` |
 | Finance | F01–F06, F17, F19 conform. F11 governed reversal is API evidence; UI not driven. F07–F10, F12–F15 partial | `FRAME-CONFORMANCE.csv` |
 | Pricing P06/P07 | Browser live run. Approval consumed, rule row with exact values, scheduled not yet effective, retry refused, reopened. Identity-level separation NOT proven (role refusal only) | `P06-APPLY-WALKTHROUGH.md` |
 | Notification: SMS template N03 | Maker in browser; checker and executor API-only; executor is the approving checker by contract (`42fde15`). Layout deviation pending owner review | `SMS-TEMPLATE-PROPOSAL-CHAIN.md` |
@@ -256,7 +258,7 @@ Earlier long-form tables (af1ab86-era revision lists and per-frame Drive IDs) ar
 ## 168-frame totals (`FRAME-CONFORMANCE.csv`, regenerated after P16 create/edit, `5a21ada`)
 
 Frames: 168
-Layout: verified conforming 0; claimed but visually unverified 48 (the earlier 'conform' label is withdrawn for these rows; see `docs/integration/arena24/UAT-RECORD.md`); partial 52; not assessed 68.
+Layout (regenerated after 20d0217, G01 and C15 moved to partial): verified conforming 0; partial 54 (includes G01 and C15 as implemented variations, not owner-approved); visually unverified 46 (the earlier 'conform' label is withdrawn for these rows; see `docs/integration/arena24/UAT-RECORD.md`); not assessed 68. Total 168.
 API wiring: 65 wired-read, 50 wired-write, 1 not wired by design, 52 not assessed.
 
 Evidence type (each frame counted once): real-backend 109; simulated-provider 4; jest 2; design-contract 1; none 52.

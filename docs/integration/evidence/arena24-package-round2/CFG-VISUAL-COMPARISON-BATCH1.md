@@ -1,26 +1,19 @@
-# C/F/G visual comparison: batch 1 (partial)
+# C/F/G visual comparison: batch 1 (updated after 20d0217)
 
-Status: partial. Not a conformance claim. Viewport 1440x1000.
+Viewport 1440x1000. Reference: approved renders extracted from `google_drive/MonieNaija-Full-Size-Design-Screens.zip` (`proposed/C01..G01`), kept local in `approved-renders/cfg/` (untracked, 9.1 MB; not committed). No checksums were recorded for this extraction.
 
-Reference: approved renders extracted from `google_drive/MonieNaija-Full-Size-Design-Screens.zip` (`proposed/C01..G01`, 74 frames), kept local in `approved-renders/cfg/` (not committed, 9.1 MB). Checksums are the zip member CRCs.
+Live captures are read-only (navigation only, zero writes recorded). Fixture roles used: agent-network-manager, customer-service, operations, finance-preparer.
 
-Live captures: read-only, navigation clicks only, zero writes recorded. Fixture roles logged in successfully (customer-service, agent-network-manager, operations, finance-preparer).
+## Results
 
-## G01 Agent directory vs live Agent network
+| Frame | Live capture | Result | Layout status | Action |
+|---|---|---|---|---|
+| G01 Agent directory | `assets/g01-agent-directory-live-1440x1000.png` (sanitized, synthetic data) | Directory leads; Agent/business with reference; class names from catalogue; "Open Agent"; onboarding entry. Differences: accessible status tabs kept (implemented variation); "Current scope" not implemented; design footer markers not reproduced | partial | Fixed in 865b0c0, 20d0217 |
+| C15 Customer classes | `/tmp/vis2/cs-customer-classes-1440.png` (not yet published as an asset) | Two-column layout present. Heading was "Commercial dependencies" and is now "Dependency checklist". Lifecycle and rename controls moved into a closed "Manage class" disclosure. Eligibility callout is present below the rows. "Class editor proposal" footer not implemented (no supported endpoint; design limitation) | partial | Fixed in 20d0217 |
+| C01 Customer directory | Not valid. The earlier `cs-customers-1440.png` captured the dashboard, not the directory | Not compared | visual-unverified | Re-capture the customer directory via the Customers group before comparing |
+| F01 Trace screen | Not valid. The earlier `ops-transaction-history-1440.png` is operations Transaction History, not the F01 trace screen | Not compared. F01 lives in the Finance money-workspace Transaction trace tab (FINANCE_AUDITOR) | visual-unverified | Re-capture from the correct role and route |
+| F02 Trace detail | Same as F01 | Not compared | visual-unverified | As F01 |
 
-| Element | G01 approved | Live (agent-network-manager) | Result |
-|---|---|---|---|
-| Shell | dark icon rail, side nav with "AGENTS" group, "CONFIGURED ACCESS" footer | different sidebar grouping, "MonieNaija One" header, no configured-access footer | differs |
-| Page | "Agent network" with directory search, status and scope filters, agent table with Open Agent | "Who are you funding?" funding and defunding view under the same heading | differs |
-| Top actions | "New onboarding application" button | not present on this view | differs |
-| Footer banner | "COMPLETE ADMIN DESIGN · G01 · NOT IMPLEMENTED" | none | expected (design marker) |
-
-Conclusion: G01 is not conforming. The live Agent directory tab did not render the G01 table in this capture; the live tab shows the funding view. Recorded as a layout gap, not a permission issue. No endpoint or permission was added.
-
-Screenshots: `/tmp/vis2/anm-agents-network-1440.png`, `/tmp/vis2/anm-agent-directory-1440.png` (outside the repo).
-
-## Remaining in batch 1
-
-- C01 and C15 (customer-service directory and classes): live captures exist at `/tmp/vis2/cs-*.png`. Not compared yet.
-- F01 and F02 (operations transaction history): capture at `/tmp/vis2/ops-transaction-history-1440.png`. Not compared yet.
-- P20 and P21 are approved renders for pricing; not in this batch.
+## Notes on what this batch does not show
+- No C01, F01 or F02 comparison was made, because the captures taken earlier were of the wrong screens. They were not treated as evidence.
+- Statuses stay honest: no frame here is "conforming". G01 and C15 are "partial", not owner-approved conformance.
