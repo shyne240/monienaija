@@ -398,7 +398,9 @@ describe('M1 Customer Directory — table semantics, keyboard and narrow-screen 
     expect(table.querySelector('caption')?.textContent).toContain('Customer directory results');
 
     const headers = Array.from(table.querySelectorAll('thead th'));
-    expect(headers.map((header) => header.getAttribute('scope'))).toEqual(Array(8).fill('col'));
+    // Status and KYC share one "Account / KYC" column (approved frame C01); 7 headers in total.
+    expect(headers.map((header) => header.getAttribute('scope'))).toEqual(Array(7).fill('col'));
+    expect(headers[3].textContent).toBe('Account / KYC');
     expect(headers[0].textContent).toBe('Customer');
     expect(headers[0].className).toContain('mn-dir-table__sticky');
 

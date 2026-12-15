@@ -699,10 +699,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                     Type
                   </th>
                   <th scope="col" className="mn-dir-table__head-cell">
-                    Status
-                  </th>
-                  <th scope="col" className="mn-dir-table__head-cell">
-                    KYC
+                    Account / KYC
                   </th>
                   <th scope="col" className="mn-dir-table__head-cell">
                     Primary contact
@@ -718,7 +715,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
               <tbody>
                 {error && !hasRows && (
                   <tr>
-                    <td colSpan={8} className="mn-dir-table__empty">
+                    <td colSpan={7} className="mn-dir-table__empty">
                       <ErrorState
                         title="Customer records unavailable"
                         description={
@@ -733,7 +730,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                 )}
                 {!isLoading && !error && directory?.data?.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="mn-dir-table__empty">
+                    <td colSpan={7} className="mn-dir-table__empty">
                       <EmptyState
                         title="No customer records match these search criteria."
                         description="The search completed successfully and returned no customers."
@@ -786,9 +783,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                       <td className="mn-dir-table__cell">
                         <StatusBadge tone={customerStatus.tone} shape={customerStatus.shape}>
                           {customer.status}
-                        </StatusBadge>
-                      </td>
-                      <td className="mn-dir-table__cell">
+                        </StatusBadge>{' '}
                         <span className="mn-dir-table__kyc">
                           <span className="mn-dir-chip">{customer.kycLevel}</span>
                           <StatusBadge tone={customerKyc.tone} shape={customerKyc.shape}>
@@ -837,7 +832,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                 })}
                 {isLoading && !directory && (
                   <tr>
-                    <td colSpan={8} className="mn-dir-table__empty">
+                    <td colSpan={7} className="mn-dir-table__empty">
                       <span className="mn-dir-loading">
                         <span className="mn-dir-loading__dot" aria-hidden="true" />
                         <span>Loading customer records…</span>
