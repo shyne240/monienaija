@@ -4,6 +4,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NotificationTemplateWorkspace } from '../../components/NotificationTemplateWorkspace';
 import { classifyTestSendError, classifyTestSendResponse } from './notification-test-send-outcome';
 import { describeDeliveryOutcome } from './notification-delivery-outcome';
+import {
+  CHANGE_REVIEW_NOTE,
+  changeStages,
+  gateComparisonRows,
+  templateComparisonRows,
+} from './notification-change-review';
 import type { NotificationDeliveryDetailView } from '../../services/notification-delivery-detail';
 import { NotificationAudienceStatus } from './NotificationAudienceStatus';
 import { ProviderConfigurationWorkspace } from '../../components/ProviderConfigurationWorkspace';
@@ -1555,8 +1561,24 @@ const NotificationManagementWorkspace: React.FC<{
             /
           </span>
           <span>Notification administration</span>
+          {activeTab !== 'overview' && (
+            <>
+              <span className="mn-cfg__crumb-sep" aria-hidden="true">
+                /
+              </span>
+              <span data-testid="notif-breadcrumb-tab">
+                {TABS.find((tab) => tab.key === activeTab)?.label.replace(/^\d+\.\s*/, '') ??
+                  activeTab}
+              </span>
+            </>
+          )}
         </nav>
-        <h1 className="mn-cfg__title">Notification administration</h1>
+        <h1 className="mn-cfg__title" data-testid="notif-page-title">
+          {activeTab === 'overview'
+            ? 'Notification administration'
+            : (TABS.find((tab) => tab.key === activeTab)?.label.replace(/^\d+\.\s*/, '') ??
+              'Notification administration')}
+        </h1>
         <p className="mn-cfg__lede">
           Templates, configuration, consent and delivery are different operational tasks.
         </p>
@@ -1768,6 +1790,37 @@ const NotificationManagementWorkspace: React.FC<{
         >
           {(visitedProvider || activeTab === 'providerConfig') && (
             <div style={styles.sectionStack} data-testid="notif-panel-providerConfig">
+              <aside
+                aria-label="Configuration stages"
+                data-testid="provider-stage-card"
+                style={styles.card}
+              >
+                <h3 style={styles.cardTitle}>Configuration stages</h3>
+                <ol style={styles.cardDesc}>
+                  <li>
+                    <strong>Propose:</strong> a maker records a configuration proposal. Nothing is
+                    applied yet.
+                  </li>
+                  <li>
+                    <strong>Approve:</strong> an independent checker decides. Approval does not
+                    activate the provider.
+                  </li>
+                  <li>
+                    <strong>Activate:</strong> a separate execute step applies the approved
+                    configuration.
+                  </li>
+                  <li>
+                    <strong>Verify:</strong> confirm the server-returned state below.
+                  </li>
+                </ol>
+                <div data-testid="provider-saved-result-contract">
+                  <h4 style={styles.cardTitle}>Saved result</h4>
+                  <p style={styles.cardDesc}>
+                    The state shown is the server-returned state. Activation is not delivery proof,
+                    and activation sends no message.
+                  </p>
+                </div>
+              </aside>
               <ProviderConfigurationWorkspace
                 principalId={currentPrincipalId || null}
                 principalRoles={principal?.roles ?? []}
@@ -3568,6 +3621,55 @@ const NotificationManagementWorkspace: React.FC<{
                         </div>
                       ) : null,
                     )}
+                    {(() => {
+                      const rows = [
+                        ...gateComparisonRows(reviewedChange, events, eventsSource === 'LIVE'),
+                        ...templateComparisonRows(
+                          reviewedChange,
+                          templates,
+                          reviewedChange.channel === 'SMS' || reviewedChange.channel === 'EMAIL'
+                            ? loadedTemplateChannels[reviewedChange.channel]
+                            : false,
+                        ),
+                      ];
+                      return rows.length > 0 ? (
+                        <div data-testid="change-current-proposed" style={{ marginTop: 12 }}>
+                          <h4 style={styles.cardTitle}>Current | Proposed</h4>
+                          <p style={styles.cardDesc}>{CHANGE_REVIEW_NOTE}</p>
+                          <table style={styles.table} aria-label="Current and proposed values">
+                            <thead>
+                              <tr>
+                                <th style={styles.th}>Item</th>
+                                <th style={styles.th}>Current</th>
+                                <th style={styles.th}>Proposed</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {rows.map((row) => (
+                                <tr key={row.label} data-testid={`change-compare-${row.label.replace(/\s+/g, '-').toLowerCase()}`}>
+                                  <td style={styles.td}>{row.label}</td>
+                                  <td style={styles.td}>
+                                    {row.current}
+                                    {row.changed === true ? ' · differs' : ''}
+                                  </td>
+                                  <td style={styles.td}>{row.proposed}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : null;
+                    })()}
+                    <div data-testid="change-stage-card" role="note" style={{ marginTop: 12 }}>
+                      <h4 style={styles.cardTitle}>Stages</h4>
+                      <ol style={styles.cardDesc}>
+                        {changeStages(reviewedChange).map((stage) => (
+                          <li key={stage.stage} data-testid={`change-stage-${stage.stage.toLowerCase()}`}>
+                            <strong>{stage.stage}:</strong> {stage.state}. {stage.detail}
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
                   </section>
                 )}
 
@@ -5057,6 +5159,27 @@ const NotificationManagementWorkspace: React.FC<{
                       </p>
                     </div>
                   </div>
+                  <aside
+                    aria-label="Result rules"
+                    data-testid="test-send-result-rules"
+                    style={{ ...styles.card, margin: '12px 0' }}
+                  >
+                    <h3 style={styles.cardTitle}>Result rules</h3>
+                    <dl style={{ display: 'grid', gap: 8, margin: 0 }}>
+                      <div>
+                        <dt>Provider acceptance</dt>
+                        <dd>Not proof of handset receipt</dd>
+                      </div>
+                      <div>
+                        <dt>Simulation</dt>
+                        <dd>Labelled simulated when the provider is the console</dd>
+                      </div>
+                      <div>
+                        <dt>Refused before dispatch</dt>
+                        <dd>Nothing was sent</dd>
+                      </div>
+                    </dl>
+                  </aside>
                   <form onSubmit={handleTestSendSubmit} noValidate>
                     <div style={styles.filterGrid}>
                       <div>

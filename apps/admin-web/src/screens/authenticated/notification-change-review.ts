@@ -1,0 +1,198 @@
+/**
+ * Pure helpers for the notification change inspector (Arena 21 matrix N05, N06, N15, N18,
+ * N19, N21, N22, N23).
+ *
+ * Every value here comes from recorded fields only:
+ *  - proposed values from the change request record (proposedSubject, proposedBody, proposed*Enabled);
+ *  - current values from the loaded live event catalogue (saved gate) and the loaded template
+ *    versions (the ACTIVE version). When a source was not loaded live, the value is reported as
+ *    "Not loaded", never guessed.
+ *
+ * Stage language separates three facts that the matrix requires to stay distinct:
+ *  approval (decision), application (saved configuration changed) and delivery (a message sent).
+ * A configuration change never sends a message, so the delivery stage is always "No message sent
+ * by this change". No backend action (for example revalidation or reopen) is implied.
+ */
+
+import type {
+  NotificationChangeRequestRecord,
+  NotificationEventCatalogueItem,
+  NotificationTemplateVersion,
+} from '../../services/notification-domain';
+import { getNotificationConfigurationSnapshot } from '../../services/notification-domain';
+
+export type ReviewChannel = 'EVENT' | 'SMS' | 'EMAIL';
+
+export interface CurrentProposedRow {
+  label: string;
+  current: string;
+  proposed: string;
+  /** True when the proposed value differs from a loaded current value. */
+  changed: boolean | null;
+}
+
+const NOT_LOADED = 'Not loaded';
+const NOT_PROPOSED = 'Not in this proposal';
+
+function gateText(value: boolean | null | undefined): string {
+  if (typeof value !== 'boolean') return NOT_LOADED;
+  return value ? 'Enabled' : 'Disabled';
+}
+
+function channelOf(record: NotificationChangeRequestRecord): ReviewChannel | null {
+  if (record.channel === 'EVENT' || record.channel === 'SMS' || record.channel === 'EMAIL') {
+    return record.channel;
+  }
+  return null;
+}
+
+/** Current saved gate for one channel, from the loaded live catalogue only. */
+export function currentSavedGate(
+  record: NotificationChangeRequestRecord,
+  events: NotificationEventCatalogueItem[],
+  eventsLive: boolean,
+  channel: ReviewChannel,
+): boolean | null {
+  if (!eventsLive) return null;
+  const event = events.find((item) => item.eventType === record.eventType);
+  if (!event) return null;
+  const snapshot = getNotificationConfigurationSnapshot(event, channel);
+  return snapshot ? snapshot.enabled : null;
+}
+
+function proposedGate(record: NotificationChangeRequestRecord, channel: ReviewChannel): boolean | undefined {
+  if (channel === 'EVENT') return record.proposedEventEnabled;
+  if (channel === 'SMS') return record.proposedSmsEnabled;
+  return record.proposedEmailEnabled;
+}
+
+/** Rows for CURRENT | PROPOSED on a gate change. Empty when the proposal is not a gate change. */
+export function gateComparisonRows(
+  record: NotificationChangeRequestRecord,
+  events: NotificationEventCatalogueItem[],
+  eventsLive: boolean,
+): CurrentProposedRow[] {
+  if (record.changeType !== 'EVENT_TRIGGER_CONFIG') return [];
+  const channels: ReviewChannel[] =
+    record.channel === 'MULTI' ? ['EVENT', 'SMS', 'EMAIL'] : [channelOf(record)].filter(Boolean) as ReviewChannel[];
+  return channels.map((channel) => {
+    const proposed = proposedGate(record, channel);
+    const current = currentSavedGate(record, events, eventsLive, channel);
+    const label = channel === 'EVENT' ? 'Event gate' : `${channel} gate`;
+    return {
+      label,
+      current: gateText(current),
+      proposed: typeof proposed === 'boolean' ? gateText(proposed) : NOT_PROPOSED,
+      changed: typeof proposed === 'boolean' && typeof current === 'boolean' ? proposed !== current : null,
+    };
+  });
+}
+
+/** Active template version for the record's event and channel, when its channel is loaded. */
+export function currentActiveTemplate(
+  record: NotificationChangeRequestRecord,
+  templates: NotificationTemplateVersion[],
+  loadedChannel: boolean,
+): NotificationTemplateVersion | null {
+  if (!loadedChannel) return null;
+  const channel = channelOf(record);
+  if (!channel || channel === 'EVENT') return null;
+  return (
+    templates.find(
+      (t) => t.eventType === record.eventType && t.channel === channel && t.isActive,
+    ) ?? null
+  );
+}
+
+/** Rows for CURRENT | PROPOSED on a template change (subject and body). */
+export function templateComparisonRows(
+  record: NotificationChangeRequestRecord,
+  templates: NotificationTemplateVersion[],
+  loadedChannel: boolean,
+): CurrentProposedRow[] {
+  if (record.changeType !== 'TEMPLATE_CREATE' && record.changeType !== 'TEMPLATE_ACTIVATE') return [];
+  const active = currentActiveTemplate(record, templates, loadedChannel);
+  const rows: CurrentProposedRow[] = [];
+  const subjectProposed = record.proposedSubject ?? null;
+  const bodyProposed = record.proposedBody ?? null;
+  if (subjectProposed !== null) {
+    rows.push({
+      label: 'Subject',
+      current: active ? (active.subject ?? 'No subject') : NOT_LOADED,
+      proposed: subjectProposed,
+      changed: active ? (active.subject ?? null) !== subjectProposed : null,
+    });
+  }
+  if (bodyProposed !== null) {
+    rows.push({
+      label: 'Body',
+      current: active ? active.body : NOT_LOADED,
+      proposed: bodyProposed,
+      changed: active ? active.body !== bodyProposed : null,
+    });
+  }
+  return rows;
+}
+
+export interface ChangeStage {
+  stage: 'Approval' | 'Application' | 'Delivery';
+  state: string;
+  detail: string;
+}
+
+/** Three distinct stages, from the recorded status only. Delivery is never implied by approval. */
+export function changeStages(record: NotificationChangeRequestRecord): ChangeStage[] {
+  const status = record.status;
+  const approval: ChangeStage = (() => {
+    switch (status) {
+      case 'PENDING_APPROVAL':
+        return { stage: 'Approval', state: 'Awaiting checker decision', detail: 'No decision recorded yet.' };
+      case 'APPROVED':
+        return {
+          stage: 'Approval',
+          state: 'Approved',
+          detail: record.decidedAt ? `Decided ${record.decidedAt}.` : 'Decision recorded.',
+        };
+      case 'APPLIED':
+        return {
+          stage: 'Approval',
+          state: 'Approved',
+          detail: record.decidedAt ? `Decided ${record.decidedAt}.` : 'Decision recorded.',
+        };
+      case 'REJECTED':
+        return { stage: 'Approval', state: 'Rejected', detail: 'Nothing was applied.' };
+      case 'CANCELLED':
+      case 'EXPIRED':
+        return { stage: 'Approval', state: status === 'CANCELLED' ? 'Cancelled' : 'Expired', detail: 'Nothing was applied.' };
+      default:
+        return { stage: 'Approval', state: 'Not confirmed', detail: 'Status could not be confirmed. Refresh the queue.' };
+    }
+  })();
+  const application: ChangeStage =
+    status === 'APPLIED'
+      ? {
+          stage: 'Application',
+          state: 'Applied to saved configuration',
+          detail: 'The server reports this change as applied.',
+        }
+      : status === 'APPROVED'
+        ? {
+            stage: 'Application',
+            state: 'Not applied',
+            detail: 'Execute is a separate step. Approval alone does not change the saved configuration.',
+          }
+        : {
+            stage: 'Application',
+            state: 'Not applied',
+            detail: 'The saved configuration is unchanged by this proposal.',
+          };
+  const delivery: ChangeStage = {
+    stage: 'Delivery',
+    state: 'No message sent by this change',
+    detail: 'Message sent: No. Approval, application and activation do not send messages.',
+  };
+  return [approval, application, delivery];
+}
+
+export const CHANGE_REVIEW_NOTE =
+  'Current values come from the loaded live registry. A value that was not loaded is shown as Not loaded, not guessed.';
