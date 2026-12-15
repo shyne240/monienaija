@@ -2521,14 +2521,14 @@ const NotificationManagementWorkspace: React.FC<{
                     aria-label="Event catalogue table"
                     tabIndex={0}
                   >
-                    <table style={styles.table} data-testid="notification-events-table">
+                    <table style={{ ...styles.table, tableLayout: 'fixed', overflowWrap: 'anywhere' }} data-testid="notification-events-table">
                       <thead>
                         <tr>
-                          <th style={styles.th}>Event</th>
-                          <th style={styles.th}>Recipient</th>
-                          <th style={styles.th}>Saved gate</th>
-                          <th style={styles.th}>Effective state</th>
-                          <th style={styles.th}>Actions</th>
+                          <th style={{ ...styles.th, width: '28%' }}>Event</th>
+                          <th style={{ ...styles.th, width: '14%' }}>Recipient</th>
+                          <th style={{ ...styles.th, width: '18%' }}>Saved gate</th>
+                          <th style={{ ...styles.th, width: '18%' }}>Effective state</th>
+                          <th style={{ ...styles.th, width: '22%' }}>Actions</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2621,8 +2621,8 @@ const NotificationManagementWorkspace: React.FC<{
                                   not evaluated here, so this is not a delivery guarantee.
                                 </div>
                               </td>
-                              <td style={styles.td}>
-                                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                              <td style={{ ...styles.td, whiteSpace: 'normal' }}>
+                                <div style={{ display: 'flex', gap: 6, flexDirection: 'column', alignItems: 'flex-start' }}>
                                   <Button
                                     size="sm"
                                     disabled={loadingInitial || eventsSource === 'LOADING'}
