@@ -394,17 +394,25 @@ export const CommercialAuthoringDrawer: React.FC<{
     commission || reward || domain === 'products' ? (
               <aside aria-label="After application" className="commercial-authoring__after">
                 <h3>After application</h3>
-                <dl>
-                  <dt>Result</dt>
-                  <dd>
-                    A new saved {domain === 'products' ? 'product' : 'rule'} version, only after the
-                    independent checker approves and the change is executed.
-                  </dd>
-                  <dt>Effective state</dt>
-                  <dd>From server policy. The date and flag saved on the record decide it.</dd>
-                  <dt>Registry</dt>
-                  <dd>Reload the corresponding {domain === 'products' ? 'product' : 'rule type'} after execution.</dd>
+                <dl className="commercial-authoring__after-rows">
+                  <div>
+                    <dt>Result</dt>
+                    <dd>New saved {domain === 'products' ? 'product' : 'rule'} version</dd>
+                  </div>
+                  <div>
+                    <dt>Effective state</dt>
+                    <dd>From server policy</dd>
+                  </div>
+                  <div>
+                    <dt>Registry</dt>
+                    <dd>Reload the {domain === 'products' ? 'product' : 'rule type'}</dd>
+                  </div>
                 </dl>
+                <p className="commercial-authoring__after-note">
+                  A new saved version exists only after the independent checker approves and the change
+                  is executed. The date and flag saved on the record decide the effective state.
+                  Reload the corresponding {domain === 'products' ? 'product' : 'rule type'} after execution.
+                </p>
                 <p>
                   <strong>Exact payload before approval.</strong> The reviewer sees the exact DTO
                   fields, bounds, version and governance. No defaults or policy values are invented.
