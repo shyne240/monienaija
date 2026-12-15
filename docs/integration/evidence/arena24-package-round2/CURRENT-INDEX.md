@@ -281,3 +281,4 @@ Pricing P12 has a read-only browser run (frame not assessed); P15, P17–P21 are
 - Module reconciliation: `MODULE-RECONCILIATION-R4.md`. Administration, Support, Institutions, Risk and shared states are implemented in source and not "not started". The frame-level remaining work is listed by ID.
 - Pricing and notification visual batch: not complete. Element-level comparisons exist for P15–P21 (`APPROVED-VS-IMPLEMENTED-P15-P21.md`). No pixel-level renders for N01–N25 are documented.
 
+- F02 detail v3 (current wording: Recorded maker / Recorded checker; code `040a491`): `https://drive.google.com/file/d/1-aDwl8nVqh2fl4g3sN38h5Seawh61-ux/view?usp=drivesdk`. Supersedes the v2 capture for wording; v2 remains in history.

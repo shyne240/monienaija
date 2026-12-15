@@ -81,3 +81,11 @@ Remaining differences, recorded, not implemented:
 - Layout status remains `partial`. Visual conformance is not claimed; functional acceptance is separate.
 
 Live verification (code 86f5c4e, read-only auditor): list → detail (200) → Close → reopen (200) → mismatched-type refusal (404, shown as "Transaction not found"). No non-GET requests.
+
+## Round 5 addendum: F02 wording v3 (code 040a491)
+
+Primary rows now read "Recorded maker" and "Recorded checker", because the contract records who acted and does not establish authority. Current capture:
+```
+https://drive.google.com/file/d/1-aDwl8nVqh2fl4g3sN38h5Seawh61-ux/view?usp=drivesdk
+```
+Standalone trace page capture (Round 5): `https://drive.google.com/file/d/1pW8elQkHBeMnDhUw9tj-0nwCB23gM7q5/view?usp=drivesdk`
