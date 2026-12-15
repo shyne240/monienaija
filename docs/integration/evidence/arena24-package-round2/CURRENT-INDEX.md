@@ -234,6 +234,7 @@ https://docs.google.com/document/d/1sMNEJPMxDMR5XBtjU-KdSR5vb4QixZIs/edit?usp=dr
 - P19 product: edit path is Products → row details → Propose a governed change. Apply is the Products tab "Approved change · apply" panel. Page run applied (execute-modify 200, version 4). Stale request refused at application (execute-modify 409, approval still open).
 - Conformance correction (`c1a3e45` and the following commit): the 48 former `conforms` rows are relabelled `visual-unverified`. Verified conforming: 0. API and browser evidence retained.
 - Consolidated UAT record: `docs/integration/arena24/UAT-RECORD.md` (new). Live index remains this file.
+  Drive copy (anyone-with-link reader, not discoverable): `https://docs.google.com/document/d/11--OZ-hqy6Hvdnj10D5AfjvOXnYvvBnA/edit?usp=drivesdk`
 - Open P19 approvals `055804de…` (stale, expires 12:04:13Z) and `b4302554…` (expired, stored status APPROVED) are labelled, not replayed. No supported cancel path exists for APPROVED approvals.
 - 168-frame totals unchanged: layout 48 conform / 52 partial / 68 not assessed; wiring 65 wired-read / 50 wired-write / 1 not wired by design / 52 not assessed.
 - Notification management remains tracked across customers, agents and staff. Not started this round.
