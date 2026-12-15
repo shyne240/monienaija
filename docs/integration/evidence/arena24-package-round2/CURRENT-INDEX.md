@@ -211,6 +211,17 @@ https://docs.google.com/document/d/1tks42x16gKN11WcRn5OYcNk6OVEHne1i/edit?usp=dr
 
 P15 operational-status combinations and P16 rule summary are recorded in the repository evidence (`PRICING-P15-P21-EDITORS.md`, `P16-LIMIT-PROFILE.md`); the P15 browser screenshot is not yet on Drive.
 
+## Approved P15–P21 render correction and comparison: Drive publication (`a500bfb`)
+
+Correction: the approved package does contain rendered P15–P21 screens (`MonieNaija-Full-Size-Design-Screens.zip`, members `proposed/P15.png`–`P21.png`). Earlier "no rendered reference" notes are superseded. Anyone with link, reader, not discoverable.
+
+APPROVED-VS-IMPLEMENTED-P15-P21 (`a500bfb`)
+```
+https://docs.google.com/document/d/1vh0-Tg-4VQ8TuWt2cHdd0LuKkd8ltJqN/edit?usp=drivesdk
+```
+
+Correction note in repository: `APPROVED-RENDER-CORRECTION.md`.
+
 ## Repository source for this index
 
 - Evidence folder: `docs/integration/evidence/arena24-package-round2/`
