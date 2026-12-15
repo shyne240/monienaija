@@ -36,6 +36,7 @@ import { NotificationOperationsScreen } from './NotificationOperationsScreen';
 import { WorkforceDirectoryScreen } from './WorkforceDirectoryScreen';
 import { AuditInspectionScreen } from './AuditInspectionScreen';
 import { LimitAssignmentScreen } from './LimitAssignmentScreen';
+import { AgentLimitAssignmentFlow } from './AgentLimitAssignmentFlow';
 import { InstitutionDirectoryScreen } from './InstitutionDirectoryScreen';
 import { InstitutionWorkspaceScreen } from './InstitutionWorkspaceScreen';
 import { canonicalAdminView, canAccessAdminView, type AdminView } from './navigation-access';
@@ -917,6 +918,12 @@ export const Layout: React.FC = () => {
         );
       case 'limitAssignments':
         return (
+          <>
+            {!navContext.customerId && (
+              <div style={{ padding: 'clamp(16px, 3vw, 32px) clamp(16px, 3vw, 32px) 0', maxWidth: 1440 }}>
+                <AgentLimitAssignmentFlow initialAgentId={navContext.agentId} />
+              </div>
+            )}
           <LimitAssignmentScreen
             onLimitGuardChange={reportLimitGuard}
             initialCustomerId={navContext.customerId}
@@ -927,6 +934,7 @@ export const Layout: React.FC = () => {
                 : undefined
             }
           />
+          </>
         );
       case 'kycQueue':
         return (

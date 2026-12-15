@@ -9,7 +9,7 @@ Tested code: `5a6dedb` (on top of `efa7da9`). Synthetic data only. No writes wer
 | Profile table, Status column clipped at 1440px | Registry table fits its container (`fitWidth`). Scroll width 748 equals client width 748. Details actions stacked. Codes wrap at underscores only where unavoidable. | implemented; visual deviation remains (see below) |
 | "Search active profile names" | Page-scoped search on profile **code and name** only. The backend `GET /internal/limit-profiles` has no free-text parameter, so server-side name search is not offered. | implemented as page search, pending owner review |
 | Per-row "Assignments" | Opens Limit assignments with the profile filter seeded (`limitProfileCode`) through navigation context. | implemented, browser-verified |
-| "Limit configuration proposal" | Opens the existing governed limit-rule drawer (`POST /internal/limit-profiles/:code/rules`, `LIMIT_RULE_CREATE`, `limit.modify`). The drawer requires an existing profile code; profiles are not created there. | implemented, enabled only where `limit.modify` is held |
+| "Propose limit rule" (renamed; see P11-P14-CONNECTED-LIMIT-JOURNEY.md) | Opens the existing governed limit-rule drawer (`POST /internal/limit-profiles/:code/rules`, `LIMIT_RULE_CREATE`, `limit.modify`). The drawer requires an existing profile code; profiles are not created there. | implemented, enabled only where `limit.modify` is held |
 
 ## Browser evidence (1440px, local admin, real backend)
 
@@ -27,7 +27,7 @@ Tested code: `5a6dedb` (on top of `efa7da9`). Synthetic data only. No writes wer
 
 ## Remaining P10 deviations (pending owner review)
 
-- The frame's page-level "Limit configuration proposal" button sits in the profile section header, and the live layout keeps the Configuration workflow side card and rule table below. These are implemented deviations, not approvals.
+- The frame's page-level "Propose limit rule" (renamed; see P11-P14-CONNECTED-LIMIT-JOURNEY.md) button sits in the profile section header, and the live layout keeps the Configuration workflow side card and rule table below. These are implemented deviations, not approvals.
 - The frame shows "Standard Agent" and "Thresholds not supplied". The seeded registry has one SYSTEM profile (`CUSTOMER_SHARED_OUTBOUND`), so the sample data differs.
 - Server-side profile-name search needs a backend query parameter that does not exist yet. Dependency: a `name` or `search` filter on `GET /internal/limit-profiles`.
 

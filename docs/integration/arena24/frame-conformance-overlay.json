@@ -156,16 +156,16 @@
     "api_wiring": "wired-read",
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Server-side profile-name search needs a backend name/search query parameter on GET /internal/limit-profiles. Layout deviations pending owner review.",
-    "notes": "Limit catalogue. Browser-driven at 1440px with SUPER_ADMIN (proposal disabled, reason shown) and FINANCE_PREPARER (proposal enabled, drawer opens, no submit). Fit table, page search on code/name, per-row Assignments deep link (seeded filter), governed proposal entry. Evidence: docs/integration/evidence/arena24-package-round2/P10-LIMIT-CATALOGUE-IMPLEMENTATION.md (5a6dedb)."
+    "remaining_dependency": "Server-side profile name search (GET /internal/limit-profiles has no name/search parameter). Layout deviations pending owner review.",
+    "notes": "Limit catalogue. Browser-driven at 1440px. Labels: Search this page (code and name, page-scoped disclosure); governed rule entry \"Propose limit rule\". SUPER_ADMIN disabled with reason; FINANCE_PREPARER enabled, drawer opened, no submit. Evidence: P11-P14-CONNECTED-LIMIT-JOURNEY.md, P10-LIMIT-CATALOGUE-IMPLEMENTATION.md."
   },
   "P11": {
     "layout_interaction": "partial",
-    "api_wiring": "wired-read",
+    "api_wiring": "wired-write",
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
-    "remaining_dependency": "none",
-    "notes": "Exists; shares the P01 presentation gap."
+    "remaining_dependency": "Display-name search not supported by the contract; usage/reservations link not wired in this flow; no AGENT profile in the seeded catalogue.",
+    "notes": "Agent selection, authorised profile dropdown, denial for FINANCE_PREPARER (no write), SUPER_ADMIN save (201) and reopened state. Evidence: P11-P14-CONNECTED-LIMIT-JOURNEY.md."
   },
   "F01": {
     "layout_interaction": "conforms",
@@ -840,5 +840,21 @@
     "evidence_type": "real-backend",
     "remaining_dependency": "Applied-result layout not compared. Execute 200 is API-only; rejected execute 409 is API-only.",
     "notes": "EMAIL configuration version 2 with enabled false after no-op execute; rejected proposal not executable (409)."
+  },
+  "P13": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Persisted assignment-reason contract (DTO has no reason). Preview replaced by real save: implemented deviation pending owner review.",
+    "notes": "Review step reads subject, current and requested profile; reason labelled review-only and not sent."
+  },
+  "P14": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Usage/diagnostics link from the recorded state (P12 not browser-verified).",
+    "notes": "Recorded notice and server re-read after full reload show SYN_AGENT_LIMIT_P11 version 1. Refusal by API 403 FUNCTION_MISSING for FINANCE_PREPARER."
   }
 }

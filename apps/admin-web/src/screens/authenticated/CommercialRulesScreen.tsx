@@ -622,7 +622,7 @@ const RegistrySection: React.FC<{
                   readOnlyPrincipal: principal?.readOnlyPrincipal === true,
                 })[0]?.entitled
               }
-              aria-label="Limit configuration proposal"
+              aria-label="Propose a limit rule for an existing profile"
               title={
                 authoringActions({
                   domain: 'limits',
@@ -633,7 +633,7 @@ const RegistrySection: React.FC<{
               }
               onClick={() => setAuthoring({ mode: 'create', record: null })}
             >
-              Limit configuration proposal
+              Propose limit rule
             </Button>
           )}
           {canModifyLimitProfiles && (
@@ -752,8 +752,8 @@ const RegistrySection: React.FC<{
               setQuery(event.target.value);
               setSelected(null);
             }}
-            aria-label={isProfiles ? 'Search profile names on this page' : `Search ${title} on this page`}
-            placeholder={isProfiles ? 'Search profile names' : 'Search visible columns'}
+            aria-label={isProfiles ? 'Search this page (profile code and name)' : `Search ${title} on this page`}
+            placeholder={isProfiles ? 'Code or name' : 'Search visible columns'}
           />
         </label>
         {hasWindow && (
@@ -774,7 +774,11 @@ const RegistrySection: React.FC<{
             </select>
           </label>
         )}
-        <p>Search applies only to the current page and visible columns.</p>
+        <p>
+          {isProfiles
+            ? `Searches code and name on the rows loaded for page ${page} only. Other pages are not searched.`
+            : 'Search applies only to the current page and visible columns.'}
+        </p>
       </div>
       {error && (
         <div className="commercial-state commercial-state--error" role="alert">
@@ -821,7 +825,9 @@ const RegistrySection: React.FC<{
                 windowFilter
                   ? 'No records match the page search and effective-window filters.'
                   : search
-                    ? 'No records match this search on the current page.'
+                    ? isProfiles
+                      ? 'No profile on this page matches. Other pages are not searched.'
+                      : 'No records match this search on the current page.'
                     : filterQuery
                       ? 'No records match the applied catalogue filters.'
                       : `No ${title.toLowerCase()} were returned by the API.`
