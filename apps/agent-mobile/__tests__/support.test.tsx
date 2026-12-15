@@ -186,7 +186,7 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
       const { getByText, getByTestId } = wrap(<SupportScreen />);
 
       await waitFor(() => expect(getByTestId('support-intro-card')).toBeTruthy());
-      expect(getByText('Agent Support')).toBeTruthy();
+      expect(getByText('How can we help?')).toBeTruthy();
       expect(getByText('POS Terminal printer failure')).toBeTruthy();
       expect(getByText('SUP-ticket-uuid-1')).toBeTruthy();
       expect(getByText('Cash-in authorization question')).toBeTruthy();
@@ -433,7 +433,7 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
       const { getByText, getByTestId } = wrap(<SupportScreen />);
 
       await waitFor(() => expect(getByTestId('support-intro-card')).toBeTruthy());
-      expect(getByText('Agent Support')).toBeTruthy();
+      expect(getByText('How can we help?')).toBeTruthy();
       expect(getByText('POS Terminal printer failure')).toBeTruthy();
     });
 

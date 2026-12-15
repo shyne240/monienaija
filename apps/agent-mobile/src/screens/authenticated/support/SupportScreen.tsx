@@ -3,6 +3,7 @@ import { FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } fr
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { theme } from '../../../theme';
 
@@ -104,7 +105,7 @@ export const SupportScreen: React.FC = () => {
   const renderHeader = () => (
     <View style={styles.headerContainer}>
       <Card style={styles.introCard} testID="support-intro-card">
-        <Text style={styles.title}>Agent Support</Text>
+        <Text style={styles.title}>How can we help?</Text>
         <Text style={styles.description}>
           Need help with your account, transaction authorizations, terminal devices, or wallet
           funding? Create a support request below and our operations team will assist you.
@@ -159,7 +160,7 @@ export const SupportScreen: React.FC = () => {
 
     return (
       <Card style={styles.emptyCard} testID="support-empty-card">
-        <Text style={styles.emptyIcon}>💬</Text>
+        <MaterialCommunityIcons name="message-text-outline" size={36} color={brand.ink.muted} />
         <Text style={styles.emptyTitle}>No Support Requests</Text>
         <Text style={styles.emptyText}>
           You have not submitted any support requests yet. If you encounter any issues, tap
@@ -170,17 +171,25 @@ export const SupportScreen: React.FC = () => {
   };
 
   if (ticketsQuery.isLoading && !ticketsQuery.isRefetching) {
-    return <LoadingState message="Loading support requests…" testID="support-loading" />;
+    return (
+      <View style={styles.screen}>
+        <LoadingState message="Loading support requests…" testID="support-loading" />
+        <AgentTabBar active="Support" onNavigate={(key) => navigation.navigate(key)} />
+      </View>
+    );
   }
 
   if (ticketsQuery.isError && !tickets.length) {
     return (
-      <ErrorState
-        title="Could Not Load Support"
-        message={describeSupportError(ticketsQuery.error)}
-        onRetry={handleRefresh}
-        retryLabel="Retry"
-      />
+      <View style={styles.screen}>
+        <ErrorState
+          title="Could Not Load Support"
+          message={describeSupportError(ticketsQuery.error)}
+          onRetry={handleRefresh}
+          retryLabel="Retry"
+        />
+        <AgentTabBar active="Support" onNavigate={(key) => navigation.navigate(key)} />
+      </View>
     );
   }
 
@@ -377,10 +386,6 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.xl,
     gap: theme.spacing.xs,
     backgroundColor: brand.surface.page,
-  },
-  emptyIcon: {
-    fontSize: 36,
-    marginBottom: theme.spacing.xs,
   },
   emptyTitle: {
     fontSize: theme.typography.sizes.base,
