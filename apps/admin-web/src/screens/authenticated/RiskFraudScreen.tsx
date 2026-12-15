@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import './compliance-workspace.css';
 import './compliance-redesign.css';
 import { Button, PageHeader, ScrollRegion } from '../../design-system/primitives';
+import { EmptyState, ErrorState, LoadingState } from '../../design-system/workflow-states';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import {
@@ -143,6 +144,7 @@ const FraudWorkspace: React.FC<
     const req = ++queueGen.current;
     setQueueLoading(true);
     setQueueError('');
+    setQueueCases([]);
     setQueueCounts(null);
     const st = overrides?.status ?? queueStatus;
     const sev = overrides?.severity ?? queueSeverity;
@@ -534,18 +536,32 @@ const FraudWorkspace: React.FC<
           </button>
         </div>
 
-        {queueError && (
-          <div
-            className="compliance-workspace__state compliance-workspace__state--error"
-            role="alert"
-          >
-            {queueError}
-          </div>
+        {queueLoading && (
+          <LoadingState
+            label="Loading the authorized FRAUD queue…"
+            retainedContext={<span>Category scope: FRAUD. Active filters are not cleared.</span>}
+            rows={4}
+          />
         )}
-        {queueLoaded && !queueError && queueCases.length === 0 && (
-          <div className="compliance-workspace__state">
-            No FRAUD cases match the active queue filters.
-          </div>
+        {!queueLoading && queueError && (
+          <ErrorState
+            title="FRAUD queue could not be loaded"
+            description={queueError}
+            onRetry={() => void loadFraudQueue({ page: 1 })}
+            retryLabel="Reload FRAUD queue"
+          />
+        )}
+        {!queueLoading && queueLoaded && !queueError && queueCases.length === 0 && (
+          <EmptyState
+            title="No FRAUD cases match"
+            description="The successful, institution-scoped FRAUD queue read returned no cases for the current filters."
+            appliedFilters={[
+              ...(queueStatus !== 'ALL' ? [`Status: ${queueStatus}`] : []),
+              ...(queueSeverity !== 'ALL' ? [`Severity: ${queueSeverity}`] : []),
+              ...(queueAssigned !== 'ALL' ? [`Assignment: ${queueAssigned}`] : []),
+              ...(queueSearch.trim() ? ['Search term applied'] : []),
+            ]}
+          />
         )}
         {queueCases.length > 0 && !queueError && (
           <>

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { PageHeader } from '../../design-system/primitives';
+import { EmptyState, ErrorState, LoadingState } from '../../design-system/workflow-states';
 import { WorkspaceDrawer } from '../../design-system/WorkspaceDrawer';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
@@ -600,21 +601,42 @@ function History({
           <span className="th-muted">Page {cursors.length} · newest first</span>
         </header>
         {loading ? (
-          <p role="status">Loading transaction history…</p>
+          <LoadingState
+            label="Loading scoped transaction history…"
+            retainedContext={<span>The applied filters and institution scope remain in effect.</span>}
+            rows={4}
+          />
         ) : error ? (
-          <div role="alert">
-            <h3>History could not be loaded</h3>
-            <p>{error}</p>
-            <button onClick={() => setRevision((x) => x + 1)}>Try again</button>
-          </div>
+          <ErrorState
+            title="Transaction history could not be loaded"
+            description={error}
+            onRetry={() => setRevision((x) => x + 1)}
+            retryLabel="Reload history"
+          />
         ) : !result?.items.length ? (
-          <div className="th-empty">
-            <h3>No matching transactions</h3>
-            <p>
-              Try a wider date range or reset filters. Institution assignments may limit your
-              results.
-            </p>
-          </div>
+          <EmptyState
+            title="No matching transactions"
+            description="The scoped history read succeeded and returned no records for the applied filters."
+            appliedFilters={[
+              ...(query.type ? [`Type: ${types[query.type as keyof typeof types] || 'selected'}`] : []),
+              ...(query.status ? [`Status: ${query.status}`] : []),
+              ...(query.reference ? ['Exact reference filter applied'] : []),
+              ...(query.from || query.to ? ['Date range applied'] : []),
+            ]}
+            action={
+              <button
+                className="th-primary"
+                type="button"
+                onClick={() => {
+                  setDraft(empty);
+                  setQuery(empty);
+                  setCursors(['']);
+                }}
+              >
+                Reset filters
+              </button>
+            }
+          />
         ) : (
           <div className="th-table" tabIndex={0} role="region" aria-label="Transaction results">
             <table>

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PageHeader, ScrollRegion } from '../../design-system/primitives';
+import { EmptyState, ErrorState, LoadingState } from '../../design-system/workflow-states';
 import './commercial-config.css';
 import { WorkspaceDrawer, WorkspaceFilterTabs } from '../../design-system/WorkspaceDrawer';
 import './operational-surfaces.css';
@@ -1168,19 +1169,35 @@ const SupportWorkspace: React.FC<SupportProps> = ({
             Refresh
           </button>
         </div>
-        {error && (
-          <div style={errBox} role="alert">
-            {error}
-          </div>
-        )}
         {loading ? (
-          <div role="status" style={loadingBox}>
-            Loading tickets…
-          </div>
-        ) : error ? null : tickets.length === 0 ? (
-          <div style={empty}>
-            No tickets for this filter. Tickets are created from customer/agent support flows.
-          </div>
+          <LoadingState
+            label="Loading the authorized support queue…"
+            retainedContext={
+              <span>
+                Current filters are retained while this scoped queue refreshes.
+              </span>
+            }
+            rows={4}
+          />
+        ) : error ? (
+          <ErrorState
+            title="Support queue could not be loaded"
+            description={error}
+            onRetry={() => void fetchList()}
+            retryLabel="Reload support queue"
+          />
+        ) : tickets.length === 0 ? (
+          <EmptyState
+            title="No support tickets match"
+            description="The scoped queue read succeeded and returned no tickets for the current filters."
+            appliedFilters={[
+              ...(status ? [`Status: ${status}`] : []),
+              ...(priorityFilter ? [`Priority: ${priorityFilter}`] : []),
+              ...(categoryFilter ? [`Category: ${categoryFilter}`] : []),
+              ...(assignedFilter ? [`Assignment: ${assignedFilter}`] : []),
+              ...(appliedSearch ? ['Search term applied'] : []),
+            ]}
+          />
         ) : (
           <ScrollRegion
             label="Support tickets"
