@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CommercialApplyPanel } from './CommercialApplyPanel';
-import { Button, PageHeader } from '../../design-system/primitives';
+import { Button, PageHeader, StatusBadge } from '../../design-system/primitives';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import {
@@ -25,6 +25,7 @@ import { WorkspaceDrawer } from '../../design-system/WorkspaceDrawer';
 import {
   AUTHORING_CONTRACTS,
   authoringActions,
+  historyQuery,
   type AuthoringDomain,
 } from './commercial-authoring-contract';
 import { CommercialAuthoringDrawer } from './CommercialAuthoringDrawer';
@@ -459,12 +460,85 @@ const RegistrySection: React.FC<{
     record: DataRecord | null;
   } | null>(null);
   const [lastFeeProposal, setLastFeeProposal] = useState<string | null>(null);
+  const [lastSubpageProposal, setLastSubpageProposal] = useState<{
+    approvalId: string;
+    actionType: string;
+    resourceType: string;
+    resourceId: string | null;
+    status: string;
+    verifiedStatus?: string;
+    reason?: string;
+    requestedAt?: string;
+    verifying?: boolean;
+    verifyError?: string;
+  } | null>(null);
   const [profileResult, setProfileResult] = useState<LimitProfileSaveResult | null>(null);
   const [profileEditor, setProfileEditor] = useState<{
     mode: 'create' | 'modify';
     record: DataRecord | null;
   } | null>(null);
   const pendingPageReloadRef = useRef(false);
+  const pendingSubpageProposalRef = useRef<{
+    approvalId: string;
+    actionType: string;
+    resourceType: string;
+    resourceId: string | null;
+    status: string;
+  } | null>(null);
+  const subpageVerifySeqRef = useRef(0);
+  const refreshSubpageProposal = async (proposal: {
+    approvalId: string;
+    actionType: string;
+    resourceType: string;
+    resourceId: string | null;
+    status: string;
+  }) => {
+    if (!proposal.resourceId) {
+      setLastSubpageProposal({ ...proposal, verifying: false });
+      return;
+    }
+    const seq = ++subpageVerifySeqRef.current;
+    setLastSubpageProposal((prev) => ({
+      ...(prev && prev.approvalId === proposal.approvalId ? prev : proposal),
+      verifying: true,
+      verifyError: undefined,
+    }));
+    try {
+      const history = await ApiClient.get<{
+        entries?: Array<{
+          approvalId: string;
+          status: string;
+          reason?: string;
+          requestedAt?: string;
+        }>;
+      }>(historyQuery(proposal.actionType, proposal.resourceId));
+      if (seq !== subpageVerifySeqRef.current) return;
+      const match = (history.entries ?? []).find((entry) => entry.approvalId === proposal.approvalId);
+      if (!match) {
+        setLastSubpageProposal({
+          ...proposal,
+          verifying: false,
+          verifyError: 'This proposal was not returned in change history for this resource.',
+        });
+        return;
+      }
+      setLastSubpageProposal({
+        ...proposal,
+        verifiedStatus: match.status,
+        reason: match.reason,
+        requestedAt: match.requestedAt,
+        verifying: false,
+        verifyError: undefined,
+      });
+    } catch {
+      if (seq !== subpageVerifySeqRef.current) return;
+      setLastSubpageProposal({
+        ...proposal,
+        verifying: false,
+        verifyError: 'Pending proposal status could not be re-verified from change history.',
+      });
+    }
+  };
   const principal = useAuthStore((state) => state.principal);
   const canModifyLimitProfiles =
     endpoint === '/internal/limit-profiles' &&
@@ -611,7 +685,10 @@ const RegistrySection: React.FC<{
           setAuthoring(null);
           if (pendingPageReloadRef.current) {
             pendingPageReloadRef.current = false;
+            const proposal = pendingSubpageProposalRef.current;
+            pendingSubpageProposalRef.current = null;
             void load();
+            if (proposal) void refreshSubpageProposal(proposal);
           }
         }}
         onRequested={(receipt) => {
@@ -619,6 +696,17 @@ const RegistrySection: React.FC<{
           // so the approval reference and status can be inspected before returning to the registry.
           if (authoringDomain === 'commissions' || authoringDomain === 'products') {
             pendingPageReloadRef.current = true;
+            if (receipt.approvalId) {
+              const summary = {
+                approvalId: receipt.approvalId,
+                actionType: receipt.actionType,
+                resourceType: receipt.resourceType,
+                resourceId: receipt.resourceId,
+                status: receipt.status,
+              };
+              pendingSubpageProposalRef.current = summary;
+              setLastSubpageProposal(summary);
+            }
             return;
           }
           setAuthoring(null);
@@ -902,7 +990,10 @@ const RegistrySection: React.FC<{
           )}
           <Button
             size="sm"
-            onClick={() => void load()}
+            onClick={() => {
+              void load();
+              if (lastSubpageProposal?.resourceId) void refreshSubpageProposal(lastSubpageProposal);
+            }}
             disabled={loading}
             aria-label={`${loading ? 'Loading' : 'Refresh'} ${title}`}
           >
@@ -948,6 +1039,66 @@ const RegistrySection: React.FC<{
             Open checker reference
           </a>
         </p>
+      )}
+      {lastSubpageProposal && (
+        <div
+          className="commercial-state"
+          role="status"
+          aria-label="Pending proposal status"
+          data-testid="last-subpage-proposal"
+        >
+          <p>
+            <strong>
+              {(lastSubpageProposal.verifiedStatus ?? lastSubpageProposal.status) === 'REQUESTED'
+                ? 'Pending proposal'
+                : 'Last submitted proposal'}
+            </strong>{' '}
+            ·{' '}
+            <StatusBadge
+              tone={
+                (lastSubpageProposal.verifiedStatus ?? lastSubpageProposal.status) === 'CONSUMED'
+                  ? 'success'
+                  : (lastSubpageProposal.verifiedStatus ?? lastSubpageProposal.status) === 'REJECTED'
+                    ? 'danger'
+                    : 'warning'
+              }
+              shape="hollow"
+            >
+              {lastSubpageProposal.verifiedStatus ?? lastSubpageProposal.status}
+            </StatusBadge>{' '}
+            · <code>{lastSubpageProposal.approvalId}</code> ({lastSubpageProposal.resourceType} ·{' '}
+            {lastSubpageProposal.resourceId ?? 'new'})
+          </p>
+          <p>
+            {lastSubpageProposal.verifying
+              ? 'Checking change history for the persisted proposal…'
+              : lastSubpageProposal.verifyError
+                ? lastSubpageProposal.verifyError
+                : lastSubpageProposal.verifiedStatus
+                  ? `Confirmed in change history (${lastSubpageProposal.verifiedStatus})${lastSubpageProposal.requestedAt ? ` · requested ${lastSubpageProposal.requestedAt}` : ''}. Live configuration has not changed until an independent reviewer approves and executes this proposal.`
+                  : 'Submitted as a new-resource proposal; change history lookup requires a resource ID assigned at execution.'}
+          </p>
+          {authoringDomain === 'commissions' && (
+            <>
+              <a
+                href={commissionRef('proposal', lastSubpageProposal.approvalId)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open checker reference
+              </a>{' '}
+            </>
+          )}
+          <Button
+            size="sm"
+            onClick={() => {
+              subpageVerifySeqRef.current += 1;
+              setLastSubpageProposal(null);
+            }}
+          >
+            Dismiss
+          </Button>
+        </div>
       )}
       <form
         className="commercial-filters"
