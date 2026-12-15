@@ -345,8 +345,23 @@ test('disposable trusted evidence recipient lookup and safe navigation', async (
     });
     await page.getByTestId('amount-continue').click();
     await page.getByTestId('amount-error').waitFor();
+    await page.screenshot({
+      path: '.handoff/agent-audit-resumption/current/recipient-b6.png',
+      mask: [page.getByText(/Crediting wallet of/)],
+    });
     await page.getByTestId('amount-input').fill('2500');
-    await page.getByTestId('amount-preview').waitFor();
+    expect(await page.getByTestId('amount-preview').innerText()).toContain('2,500.00');
+    await page.screenshot({
+      path: '.handoff/agent-audit-resumption/current/recipient-b7.png',
+      mask: [page.getByText(/Crediting wallet of/)],
+    });
+    await page.getByTestId('amount-input').fill('999999');
+    expect(await page.getByTestId('amount-preview').innerText()).toContain('999,999.00');
+    await page.screenshot({
+      path: '.handoff/agent-audit-resumption/current/recipient-b8-preview.png',
+      mask: [page.getByText(/Crediting wallet of/)],
+    });
+    await page.getByTestId('amount-input').fill('2500');
     await page.getByTestId('amount-continue').click();
     await page.getByTestId('confirm-summary-card').waitFor();
     await page.screenshot({
@@ -359,6 +374,14 @@ test('disposable trusted evidence recipient lookup and safe navigation', async (
     });
     await page.getByTestId('pin-input').fill('1234');
     expect(await page.getByTestId('pin-input').getAttribute('type')).toBe('password');
+    await page.screenshot({
+      path: '.handoff/agent-audit-resumption/current/recipient-b10.png',
+      mask: [
+        page.getByTestId('confirm-recipient'),
+        page.getByTestId('confirm-number'),
+        page.getByTestId('pin-input'),
+      ],
+    });
     // No financial submission. Return using the application back control.
     await page.getByRole('button', { name: /back/i }).first().click();
     await page.getByTestId('amount-input').waitFor();
@@ -379,10 +402,28 @@ test('disposable trusted evidence recipient lookup and safe navigation', async (
     });
     await page.getByTestId('w2c-recipient-continue').click();
     await page.getByTestId('w2c-amount-input').waitFor();
+    await page.screenshot({
+      path: '.handoff/agent-audit-resumption/current/recipient-c5.png',
+      mask: [page.getByText(/Debiting customer wallet of/)],
+    });
     await page.getByTestId('w2c-amount-continue').click();
     await page.getByTestId('w2c-amount-error').waitFor();
+    await page.screenshot({
+      path: '.handoff/agent-audit-resumption/current/recipient-c6.png',
+      mask: [page.getByText(/Debiting customer wallet of/)],
+    });
     await page.getByTestId('w2c-amount-input').fill('1500');
-    await page.getByTestId('w2c-amount-preview').waitFor();
+    expect(await page.getByTestId('w2c-amount-preview').innerText()).toContain('1,500.00');
+    await page.screenshot({
+      path: '.handoff/agent-audit-resumption/current/recipient-c7.png',
+      mask: [page.getByText(/Debiting customer wallet of/)],
+    });
+    await page.getByTestId('w2c-amount-input').fill('999999');
+    expect(await page.getByTestId('w2c-amount-preview').innerText()).toContain('999,999.00');
+    await page.screenshot({
+      path: '.handoff/agent-audit-resumption/current/recipient-c8-preview.png',
+      mask: [page.getByText(/Debiting customer wallet of/)],
+    });
     await page.getByRole('button', { name: /back/i }).first().click();
     await page.getByTestId('w2c-recipient-input').waitFor();
     await page.getByRole('button', { name: /back/i }).first().click();
