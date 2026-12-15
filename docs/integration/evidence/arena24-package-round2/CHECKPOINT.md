@@ -337,3 +337,11 @@ Untracked and not to be committed: `google_drive/`, `pg-*.cjs`.
 - Browser (SUPER_ADMIN, real backend): detail GET 200; one ACCEPTED attempt; provider `console`; manual retry "Not supported by this API"; no writes. Screenshot `assets/n25-attempt-history-live.png`.
 - Not done: FINANCE_CONTROLLER path for this card (the list is refused before a detail request is made).
 - Open: N02 and N09 rendered comparisons not yet implemented in this turn.
+
+## Continuation note (after 1572667 / badd13b)
+
+- `4118436`: N02 events table overflow fixed. Legacy `min-width:1250px` in `notification-redesign.css` lowered to 880px; fixed column widths. Browser at 1440px: scrollWidth 1058 = clientWidth 1058.
+- `1572667`: N02 filter round trip. Filter "funding" survives Inspect → Close (3 of 33). Inspect is a read-only drawer.
+- `badd13b`: P10 recorded as partial, browser-driven read-only on the real backend. Deviations: per-row Assignments action, limit configuration proposal button, search by profile name, Status column clipped at 1440px, single SYSTEM profile seeded.
+- Next: P11 (Limit assignments), P12 (usage & reservations), P13 (review), P14 (recorded). Browser-run each against `LimitAssignmentScreen.tsx`; record mutations or missing lookup contracts. Then Drive index update to the latest HEAD, plus the still-missing provider link in the repository index.
+- Pending: Drive live index `1jA7K79…` needs in-place update to HEAD; `1eZU5…` stays superseded.
