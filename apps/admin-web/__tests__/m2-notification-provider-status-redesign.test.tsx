@@ -177,7 +177,7 @@ test('overview shortcuts move focus to the existing section tabs without sending
   render(<NotificationManagementScreen initialTab="overview" />);
   await screen.findByRole('button', { name: /Explore event catalogue/ });
   fireEvent.click(screen.getByRole('button', { name: /Explore event catalogue/ }));
-  const tab = screen.getByRole('tab', { name: '2. Event Catalogue & Triggers' });
+  const tab = screen.getByRole('tab', { name: 'Events' });
   expect(tab.getAttribute('aria-selected')).toBe('true');
   expect(document.activeElement).toBe(tab);
   expect(ApiClient.post).not.toHaveBeenCalled();

@@ -63,8 +63,8 @@ test('restricted catalogue is not advertised as live and manual tab navigation p
     ),
   ).toBeTruthy();
   expect(screen.queryByText('DB REGISTRY READ')).toBeNull();
-  const overview = screen.getByRole('tab', { name: '1. Overview' }),
-    events = screen.getByRole('tab', { name: '2. Event Catalogue & Triggers' });
+  const overview = screen.getByRole('tab', { name: 'Overview' }),
+    events = screen.getByRole('tab', { name: 'Events' });
   overview.focus();
   fireEvent.keyDown(overview, { key: 'ArrowRight' });
   expect(document.activeElement).toBe(events);

@@ -51,7 +51,7 @@ test('registry errors remain isolated to the failed template channel', async () 
   expect(
     await screen.findByText(/Template registry unavailable: Synthetic SMS failure/),
   ).toBeTruthy();
-  fireEvent.click(screen.getByRole('tab', { name: '4. Email Templates' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Email' }));
   const email = await screen.findByTestId('template-workspace-email');
   expect(
     within(email).queryByText(/Template registry unavailable: Synthetic SMS failure/),
@@ -59,7 +59,7 @@ test('registry errors remain isolated to the failed template channel', async () 
   expect(
     screen.getByTestId('template-workspace-sms').closest('[role=tabpanel]')?.hasAttribute('hidden'),
   ).toBe(true);
-  fireEvent.click(screen.getByRole('tab', { name: '3. SMS Templates' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'SMS' }));
   expect(
     await screen.findByText(/Template registry unavailable: Synthetic SMS failure/),
   ).toBeTruthy();

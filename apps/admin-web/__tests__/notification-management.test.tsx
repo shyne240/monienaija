@@ -1356,7 +1356,7 @@ describe('ARENA 2 — SMS & Email Notification Management Console', () => {
     expect(events.getAttribute('aria-selected')).toBe('true');
     expect(view.getByRole('tabpanel').id).toBe(events.getAttribute('aria-controls'));
     fireEvent.keyDown(events, { key: 'End' });
-    const lastTab = view.getByTestId('notif-tab-testSend');
+    const lastTab = view.getByTestId('notif-tab-sendMessage');
     expect(document.activeElement).toBe(lastTab);
     fireEvent.keyDown(lastTab, { key: 'ArrowRight' });
     expect(document.activeElement).toBe(overview);

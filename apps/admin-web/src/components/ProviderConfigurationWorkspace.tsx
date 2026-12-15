@@ -171,6 +171,32 @@ const GATE_LABELS: Array<{ key: keyof ProviderChannelSnapshot['gates']; label: s
   { key: 'productionReady', label: 'PRODUCTION_READY' },
 ];
 
+/**
+ * Neutral recorded-actor attribution. The raw principal identifier is kept for audit traceability
+ * but only inside a labelled Diagnostics disclosure. No display name is invented and no verified
+ * authority is implied: the label states only whether the record matches the current session.
+ */
+const RecordedActor: React.FC<{
+  role: 'Requested' | 'Decided';
+  principalId: string;
+  currentPrincipalId: string | null;
+}> = ({ role, principalId, currentPrincipalId }) => {
+  const isCurrent = Boolean(currentPrincipalId && currentPrincipalId === principalId);
+  return (
+    <div data-testid="recorded-actor" style={{ color: '#475569', fontSize: 11 }}>
+      <span>
+        {role} by: {isCurrent ? 'recorded actor is the current session' : 'recorded actor (other)'}
+      </span>
+      <details data-testid="recorded-actor-diagnostics" style={{ marginTop: 2 }}>
+        <summary style={{ cursor: 'pointer' }}>Diagnostics</summary>
+        <div style={{ fontSize: 11 }}>
+          Recorded principal identifier: <code>{principalId}</code>
+        </div>
+      </details>
+    </div>
+  );
+};
+
 export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorkspaceProps> = ({
   principalId,
   permissions,
@@ -2577,9 +2603,11 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                             : '—'}
                       </td>
                       <td style={{ padding: 8 }}>
-                        <div>
-                          <strong>{prop.proposerPrincipalId}</strong>
-                        </div>
+                        <RecordedActor
+                          role="Requested"
+                          principalId={prop.proposerPrincipalId}
+                          currentPrincipalId={principalId}
+                        />
                         <div style={{ color: 'var(--mn-text-secondary, #52655f)' }}>
                           {prop.reason}
                         </div>
@@ -2587,7 +2615,11 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
                       <td style={{ padding: 8 }}>
                         <span style={{ fontWeight: 700 }}>{prop.status}</span>
                         {prop.decidedBy && (
-                          <div style={{ color: '#64748b', fontSize: 11 }}>by {prop.decidedBy}</div>
+                          <RecordedActor
+                            role="Decided"
+                            principalId={prop.decidedBy}
+                            currentPrincipalId={principalId}
+                          />
                         )}
                         {prop.resultingVersion && (
                           <div style={{ color: '#166534', fontSize: 11 }}>

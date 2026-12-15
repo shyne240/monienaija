@@ -290,6 +290,7 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
     wireStandardBackendMocks(makeOverviewFixture(), []);
     const original = (ApiClient.get as jest.Mock).getMockImplementation()!;
     const view = render(<NotificationManagementScreen />);
+    fireEvent.click(view.getByTestId('notif-tab-providers'));
     fireEvent.click(view.getByTestId('notif-tab-providerConfig'));
     await view.findByTestId('provider-config-workspace');
     (ApiClient.get as jest.Mock).mockImplementation((endpoint: string) =>
@@ -330,6 +331,7 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
         : original(endpoint),
     );
     const view = render(<NotificationManagementScreen />);
+    fireEvent.click(view.getByTestId('notif-tab-providers'));
     fireEvent.click(view.getByTestId('notif-tab-providerConfig'));
     await view.findByText(/Provider proposals unavailable/);
     expect(view.queryByText('No provider configuration proposals submitted yet.')).toBeNull();
@@ -350,7 +352,8 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
 
     const view = render(<NotificationManagementScreen />);
 
-    // All 8 original tabs + Tab 9 exist intact
+    // Approved N01 top-level hierarchy (8 sections); Provider configuration and the test-send
+    // are reached through the Providers and Send message sub-navigation.
     for (const tabKey of [
       'overview',
       'events',
@@ -359,11 +362,16 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
       'approvals',
       'providers',
       'deliveries',
-      'testSend',
-      'providerConfig',
+      'sendMessage',
     ]) {
       expect(view.getByTestId(`notif-tab-${tabKey}`)).toBeTruthy();
     }
+    fireEvent.click(view.getByTestId('notif-tab-providers'));
+    expect(view.getByTestId('notif-tab-providerConfig')).toBeTruthy();
+    fireEvent.click(view.getByTestId('notif-tab-sendMessage'));
+    expect(view.getByTestId('notif-tab-testSend')).toBeTruthy();
+    expect(view.getByTestId('notif-tab-audiences')).toBeTruthy();
+    fireEvent.click(view.getByTestId('notif-tab-overview'));
 
     // Open Tab 6 -> click quick jump to Tab 9
     fireEvent.click(view.getByTestId('notif-tab-providers'));
@@ -954,6 +962,7 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
       true,
     );
     fireEvent.click(view.getByTestId('notif-tab-overview'));
+    fireEvent.click(view.getByTestId('notif-tab-providers'));
     fireEvent.click(view.getByTestId('notif-tab-providerConfig'));
     expect(view.getByTestId('provider-review-lock')).toBeTruthy();
     const event = new Event('beforeunload', { cancelable: true });
@@ -1042,6 +1051,7 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
     fireEvent.click(view.getByTestId('sms-quick-test-send-btn'));
     expect(await view.findByTestId('notification-probe-review-lock')).toBeTruthy();
     expect((view.getByTestId('sms-quick-test-send-btn') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(view.getByTestId('notif-tab-sendMessage'));
     fireEvent.click(view.getByTestId('notif-tab-testSend'));
     expect((view.getByTestId('submit-test-send-btn') as HTMLButtonElement).disabled).toBe(true);
     expect(view.getByTestId('notification-probe-review-lock')).toBeTruthy();
@@ -1067,6 +1077,7 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
     });
     await waitFor(() => expect(guard).toHaveBeenLastCalledWith(true, false));
     fireEvent.click(view.getByTestId('notif-tab-overview'));
+    fireEvent.click(view.getByTestId('notif-tab-providers'));
     fireEvent.click(view.getByTestId('notif-tab-providerConfig'));
     expect((view.getByTestId('sms-reason-input') as HTMLInputElement).value).toBe(
       'Unsubmitted synthetic reason',
@@ -1109,6 +1120,7 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
     fireEvent.click(await view.findByTestId('approve-provider-proposal-prop-pending'));
     await waitFor(() => expect(guard).toHaveBeenLastCalledWith(true, true));
     fireEvent.click(view.getByTestId('notif-tab-overview'));
+    fireEvent.click(view.getByTestId('notif-tab-providers'));
     fireEvent.click(view.getByTestId('notif-tab-providerConfig'));
     expect(
       (view.getByTestId('approve-provider-proposal-prop-pending') as HTMLButtonElement).disabled,

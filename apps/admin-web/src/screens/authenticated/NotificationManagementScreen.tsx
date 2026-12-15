@@ -95,6 +95,32 @@ const TABS: readonly TabDefinition[] = [
   { key: 'providerConfig', label: '9. Provider Configuration' },
 ];
 
+/**
+ * Top-level navigation follows the approved N01 hierarchy (8 sections). Grouped sections keep
+ * every existing internal tab key, panel and permission gate; they open through a sub-navigation.
+ */
+interface TopTabDefinition {
+  key: string;
+  label: string;
+  members: readonly NotificationAdminTab[];
+}
+const TOP_TABS: readonly TopTabDefinition[] = [
+  { key: 'overview', label: 'Overview', members: ['overview'] },
+  { key: 'events', label: 'Events', members: ['events'] },
+  { key: 'smsTemplates', label: 'SMS', members: ['smsTemplates'] },
+  { key: 'emailTemplates', label: 'Email', members: ['emailTemplates'] },
+  { key: 'approvals', label: 'Approvals', members: ['approvals'] },
+  { key: 'providers', label: 'Providers', members: ['providers', 'providerConfig'] },
+  { key: 'deliveries', label: 'Deliveries', members: ['deliveries'] },
+  { key: 'sendMessage', label: 'Send message', members: ['audiences', 'testSend'] },
+];
+const SUB_TAB_LABELS: Partial<Record<NotificationAdminTab, string>> = {
+  providers: 'Provider status',
+  providerConfig: 'Provider configuration',
+  audiences: 'Customer, Agent & staff messaging',
+  testSend: 'Controlled test-send',
+};
+
 export const NotificationManagementScreen: React.FC<{
   initialTab?: NotificationAdminTab;
   onNotificationGuardChange?: (guarded: boolean, busy: boolean) => void;
@@ -146,6 +172,14 @@ const NotificationManagementWorkspace: React.FC<{
     [permissions.canViewProviderConfig],
   );
 
+  const topTabs = useMemo(() => {
+    const visibleKeys = new Set<NotificationAdminTab>(visibleTabs.map((tab) => tab.key));
+    return TOP_TABS.map((top) => ({
+      ...top,
+      members: top.members.filter((key) => visibleKeys.has(key)),
+    })).filter((top) => top.members.length > 0);
+  }, [visibleTabs]);
+
   const [templateGuards, setTemplateGuards] = useState({
     SMS: { guarded: false, busy: false },
     EMAIL: { guarded: false, busy: false },
@@ -179,6 +213,8 @@ const NotificationManagementWorkspace: React.FC<{
   );
   const activeTabRef = useRef<NotificationAdminTab>(activeTab);
   activeTabRef.current = activeTab;
+  const activeTopTab = topTabs.find((top) => top.members.includes(activeTab)) ?? topTabs[0];
+  const activeSubTabs = activeTopTab && activeTopTab.members.length > 1 ? activeTopTab.members : [];
   const [templateJump, setTemplateJump] = useState<{
     channel: ManagedNotificationChannel;
     eventType: string;
@@ -1556,34 +1592,63 @@ const NotificationManagementWorkspace: React.FC<{
           role="tablist"
           aria-label="Notification management sections"
         >
-          {visibleTabs.map((tabItem, index) => (
+          {topTabs.map((tabItem, index) => {
+            const selected = activeTopTab?.key === tabItem.key;
+            const target = tabItem.members.includes(activeTab) ? activeTab : tabItem.members[0];
+            return (
+              <button
+                key={tabItem.key}
+                id={`notification-tab-${tabItem.key}`}
+                type="button"
+                role="tab"
+                data-testid={`notif-tab-${tabItem.key}`}
+                aria-selected={selected}
+                aria-controls={`notification-panel-${target}`}
+                tabIndex={selected ? 0 : -1}
+                onKeyDown={(event) => {
+                  let next = index;
+                  if (event.key === 'ArrowRight') next = (index + 1) % topTabs.length;
+                  else if (event.key === 'ArrowLeft')
+                    next = (index + topTabs.length - 1) % topTabs.length;
+                  else if (event.key === 'Home') next = 0;
+                  else if (event.key === 'End') next = topTabs.length - 1;
+                  else return;
+                  event.preventDefault();
+                  document.getElementById(`notification-tab-${topTabs[next].key}`)?.focus();
+                }}
+                onClick={() => setActiveTab(target)}
+              >
+                {tabItem.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {activeSubTabs.length > 0 && (
+        <div
+          className="notification-redesign__tabs notification-redesign__subtabs"
+          role="tablist"
+          aria-label={`${activeTopTab?.label ?? ''} sections`}
+          data-testid="notif-subtabs"
+          style={{ marginTop: 8 }}
+        >
+          {activeSubTabs.map((key) => (
             <button
-              key={tabItem.key}
-              id={`notification-tab-${tabItem.key}`}
+              key={key}
+              id={`notification-tab-${key}`}
               type="button"
               role="tab"
-              data-testid={`notif-tab-${tabItem.key}`}
-              aria-selected={activeTab === tabItem.key}
-              aria-controls={`notification-panel-${tabItem.key}`}
-              tabIndex={activeTab === tabItem.key ? 0 : -1}
-              onKeyDown={(event) => {
-                let next = index;
-                if (event.key === 'ArrowRight') next = (index + 1) % visibleTabs.length;
-                else if (event.key === 'ArrowLeft')
-                  next = (index + visibleTabs.length - 1) % visibleTabs.length;
-                else if (event.key === 'Home') next = 0;
-                else if (event.key === 'End') next = visibleTabs.length - 1;
-                else return;
-                event.preventDefault();
-                document.getElementById(`notification-tab-${visibleTabs[next].key}`)?.focus();
-              }}
-              onClick={() => setActiveTab(tabItem.key)}
+              data-testid={`notif-tab-${key}`}
+              aria-selected={activeTab === key}
+              aria-controls={`notification-panel-${key}`}
+              tabIndex={activeTab === key ? 0 : -1}
+              onClick={() => setActiveTab(key)}
             >
-              {tabItem.label}
+              {SUB_TAB_LABELS[key] ?? key}
             </button>
           ))}
         </div>
-      </div>
+      )}
       {probeReview && (
         <div role="alert" data-testid="notification-probe-review-lock">
           {probeReview} test-send outcome is unconfirmed. Independently review authorized test-send
