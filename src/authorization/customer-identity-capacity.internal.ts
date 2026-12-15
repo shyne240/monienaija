@@ -46,14 +46,18 @@ export async function evaluateCustomerIdentityCapacityInternal(
   }
   const codes = [...new Set(functionCodes)];
   const functions = await manager.query<Array<{ function_code: string }>>(
-    'SELECT function_code FROM authorization_functions WHERE function_code = ANY($1::varchar[]) ORDER BY function_code FOR SHARE',
+    `SELECT function_code FROM authorization_functions
+      WHERE function_code = ANY($1::varchar[]) AND assignable
+        AND v1_status IN ('IMPLEMENTED','PARTIALLY_IMPLEMENTED','BACKEND_ONLY')
+      ORDER BY function_code FOR SHARE`,
     [codes],
   );
   if (functions.length !== codes.length) return { recognized: false, allowed: false };
   const roles = await manager.query<Array<{ id: string; read_only: boolean }>>(
     `SELECT r.id, r.read_only FROM a2_finance_role_assignments a
        JOIN authorization_roles r ON r.role_key=a.role_key
-      WHERE a.principal_id=$1 AND a.status='ACTIVE' AND a.effective_from<=CURRENT_TIMESTAMP
+      WHERE a.principal_id=$1 AND a.status='ACTIVE' AND a.revoked_at IS NULL
+        AND a.effective_from<=CURRENT_TIMESTAMP
         AND a.effective_to>CURRENT_TIMESTAMP AND r.is_active
       ORDER BY r.id, a.id FOR SHARE OF a, r`,
     [principalId],

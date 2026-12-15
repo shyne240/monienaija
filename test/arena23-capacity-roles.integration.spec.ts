@@ -1,5 +1,14 @@
 /* eslint-disable @typescript-eslint/require-await */
 import { AuditEvent } from '../src/operations/audit-event.entity';
+import { A2FinanceRoleAssignment, A2WorkforceSession } from '../src/authorization/workforce-authentication.entity';
+import { AuthorizationRole } from '../src/authorization-catalogue/authorization-role.entity';
+import { AuthorizationFunction } from '../src/authorization-catalogue/authorization-function.entity';
+import { AuthorizationRoleFunction } from '../src/authorization-catalogue/authorization-role-function.entity';
+import { AuthorizationCatalogueRuntimeService } from '../src/authorization-catalogue/authorization-catalogue-runtime.service';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { createHash } from 'node:crypto';
+import { A2WorkforceSessionService } from '../src/authorization/workforce-session.service';
 import { reviewCustomerIdentityReasonsInternal } from '../src/authorization/customer-identity-reason-review.internal';
 import { randomUUID } from 'node:crypto';
 import type { DataSource } from 'typeorm';
@@ -19,7 +28,7 @@ describe('unregistered capacity reader on provisioned separate roles', () => {
     await provisionMigratedDatabase(owner, roles);
     runtime = roleConnection(owner, { user: roles.runtimeRole, password: roles.runtimePassword });
     authority = roleConnection(owner, { user: roles.authorityRole, password: roles.authorityPassword });
-    authority.setOptions({ entities: [AuditEvent] });
+    authority.setOptions({ entities: [AuditEvent, A2WorkforceSession, A2FinanceRoleAssignment, AuthorizationRole, AuthorizationRoleFunction, AuthorizationFunction] });
     await runtime.initialize(); await authority.initialize();
     subject = `test-${randomUUID()}`;
     sessionId = randomUUID();
@@ -89,23 +98,70 @@ describe('unregistered capacity reader on provisioned separate roles', () => {
     const events: Array<{actor: string; new_values: unknown; previous_values: unknown}> = await owner.query(`SELECT actor,new_values,previous_values FROM audit_events WHERE entity_id=$1 AND action='CUSTOMER_IDENTITY_REASON_REVIEWED'`, [id]);
     expect(events).toHaveLength(1);
     expect(events[0]).toEqual({ actor: subject, new_values: null, previous_values: null });
+    // This test-only HTTP bridge is not registered with the application. It uses
+    // the real token validator and real catalogue, and a synthetic scope rule.
+    const token = `synthetic-${randomUUID()}-${randomUUID()}`;
+    await owner.query('UPDATE a2_workforce_sessions SET token_hash=$2 WHERE id=$1', [sessionId, createHash('sha256').update(token).digest('hex')]);
+    const catalogue = new AuthorizationCatalogueRuntimeService(authority.getRepository(AuthorizationRole), authority.getRepository(AuthorizationRoleFunction));
+    const realSessions = new A2WorkforceSessionService(authority, undefined as never, catalogue, { roles: [] } as never);
+    const server = createServer((req, res) => {
+      void (async () => {
+        try {
+          const header = req.headers.authorization;
+          if (!header?.startsWith('Bearer ')) throw new Error('unauthenticated');
+          const authenticated = await realSessions.validate(header.slice(7), 'internal');
+          const result = await reviewCustomerIdentityReasonsInternal({ ...input, principal: authenticated });
+          res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(result));
+        } catch {
+          res.writeHead(403, { 'cache-control': 'no-store' }); res.end('denied');
+        }
+      })();
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address() as AddressInfo;
+    const url = `http://127.0.0.1:${address.port}/test-only/reason-review`;
+    try {
+      const good = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
+      expect(good.status).toBe(200);
+      expect(await good.json()).toEqual({ grantReason: 'synthetic private reason', revocationReason: null });
+      expect((await fetch(url)).status).toBe(403);
+      expect((await fetch(url, { headers: { authorization: 'Bearer synthetic-invalid' } })).status).toBe(403);
+      await owner.query("UPDATE a2_workforce_sessions SET status='REVOKED', revoked_at=now() WHERE id=$1", [sessionId]);
+      const replay = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
+      expect(replay.status).toBe(403);
+      expect(await replay.text()).not.toContain('synthetic private reason');
+      await owner.query("UPDATE a2_workforce_sessions SET status='ACTIVE', revoked_at=NULL WHERE id=$1", [sessionId]);
+    } finally { await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve())); }
     // Pause the real reader after its session and capacity locks, and attempt a
     // revocation from a different connection using the shipped authority role.
     let entered!: () => void, release!: () => void;
     const inside = new Promise<void>((resolve) => { entered = resolve; });
     const gate = new Promise<void>((resolve) => { release = resolve; });
     const pending = reviewCustomerIdentityReasonsInternal({ ...input, authorizeReasonScope: async () => { entered(); await gate; return false; } });
-    const writer = authority.createQueryRunner();
+    const sessions = new A2WorkforceSessionService(authority, undefined as never, undefined as never, undefined as never);
+    let revokePromise: Promise<void> | undefined;
     try {
       await inside;
-      await writer.connect(); await writer.startTransaction();
-      await writer.query("SET LOCAL lock_timeout = '200ms'");
-      await expect(writer.query("UPDATE a2_workforce_sessions SET status='REVOKED', revoked_at=now() WHERE id=$1", [sessionId])).rejects.toThrow(/lock timeout/i);
+      revokePromise = sessions.revoke(sessionId, principal, 'synthetic revocation');
+      // Observe the real writer's backend waiting on the reader, rather than
+      // assuming a timer or replacing the service with direct SQL.
+      let waiting = false;
+      for (let i = 0; i < 40 && !waiting; i += 1) {
+        const rows: Array<{ waiting: boolean }> = await owner.query(`SELECT EXISTS (
+          SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
+          AND wait_event_type='Lock' AND query ILIKE '%UPDATE%a2_workforce_sessions%'
+        ) AS waiting`);
+        waiting = rows[0]?.waiting === true;
+        if (!waiting) await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      expect(waiting).toBe(true);
     } finally {
-      if (writer.isTransactionActive) await writer.rollbackTransaction();
-      await writer.release(); release();
+      release();
+      await expect(pending).rejects.toThrow('Reason review unavailable');
+      if (revokePromise) await revokePromise;
     }
-    await expect(pending).rejects.toThrow('Reason review unavailable');
+    await expect(reviewCustomerIdentityReasonsInternal(input)).rejects.toThrow('Reason review unavailable');
+    await owner.query("UPDATE a2_workforce_sessions SET status='ACTIVE', revoked_at=NULL, revoke_reason=NULL WHERE id=$1", [sessionId]);
     await expect(reviewCustomerIdentityReasonsInternal({ ...input, authorizeReasonScope: async () => false })).rejects.toThrow('Reason review unavailable');
     await owner.query(`CREATE FUNCTION public.arena23_reject_reason_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action='CUSTOMER_IDENTITY_REASON_REVIEWED' THEN RAISE EXCEPTION 'synthetic audit failure'; END IF; RETURN NEW; END $$`);
     await owner.query(`CREATE TRIGGER arena23_reject_reason_audit BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION public.arena23_reject_reason_audit()`);
@@ -114,6 +170,15 @@ describe('unregistered capacity reader on provisioned separate roles', () => {
     } finally {
       await owner.query('DROP TRIGGER arena23_reject_reason_audit ON audit_events');
       await owner.query('DROP FUNCTION public.arena23_reject_reason_audit()');
+    }
+    // Deferred constraint failure happens at COMMIT, after the audit INSERT succeeds.
+    await owner.query(`CREATE FUNCTION public.arena23_reject_audit_commit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action='CUSTOMER_IDENTITY_REASON_REVIEWED' THEN RAISE EXCEPTION 'synthetic commit failure'; END IF; RETURN NEW; END $$`);
+    await owner.query(`CREATE CONSTRAINT TRIGGER arena23_reject_audit_commit AFTER INSERT ON audit_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.arena23_reject_audit_commit()`);
+    try {
+      await expect(reviewCustomerIdentityReasonsInternal(input)).rejects.toThrow('synthetic commit failure');
+    } finally {
+      await owner.query('DROP TRIGGER arena23_reject_audit_commit ON audit_events');
+      await owner.query('DROP FUNCTION public.arena23_reject_audit_commit()');
     }
     await expect(reviewCustomerIdentityReasonsInternal({ ...input, principal: { ...principal, sessionId: randomUUID() } })).rejects.toThrow('Reason review unavailable');
     await expect(reviewCustomerIdentityReasonsInternal({ ...input, principal: { ...principal, audience: 'wrong' } })).rejects.toThrow('Reason review unavailable');
@@ -128,7 +193,7 @@ describe('unregistered capacity reader on provisioned separate roles', () => {
     await owner.query("UPDATE a2_workforce_sessions SET status='ACTIVE', revoked_at=NULL, expires_at=now()-interval '1 second' WHERE id=$1", [sessionId]);
     await expect(reviewCustomerIdentityReasonsInternal(input)).rejects.toThrow('Reason review unavailable');
     const count: Array<{count: string}> = await owner.query(`SELECT count(*)::text AS count FROM audit_events WHERE entity_id=$1 AND action='CUSTOMER_IDENTITY_REASON_REVIEWED'`, [id]);
-    expect(count[0]?.count).toBe('1');
+    expect(count[0]?.count).toBe('2');
   }, 30000);
 
 });

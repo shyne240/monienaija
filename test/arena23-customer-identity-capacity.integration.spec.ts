@@ -44,6 +44,38 @@ describe('closed customer identity capacity SQL (disposable PostgreSQL)', () => 
       ).resolves.toEqual({ recognized: false, allowed: false });
     });
   });
+  it('honors catalogue function and assignment lifecycle even with stale grants', async () => {
+    const runner = ds.createQueryRunner();
+    await runner.connect(); await runner.startTransaction('SERIALIZABLE');
+    try {
+      const m = runner.manager;
+      const codes: Array<{function_code: string; assignable: boolean; v1_status: string}> = await m.query(
+        "SELECT function_code,assignable,v1_status FROM authorization_functions WHERE function_code=ANY($1::text[]) ORDER BY function_code",
+        [['audit.export', 'customer.credentials.issue']],
+      );
+      expect(codes).toEqual([
+        { function_code: 'audit.export', assignable: false, v1_status: 'FUTURE' },
+        { function_code: 'customer.credentials.issue', assignable: true, v1_status: 'PARTIALLY_IMPLEMENTED' },
+      ]);
+      await m.query(`INSERT INTO authorization_role_functions (role_id,function_code,access_type,is_active,assigned_at)
+        SELECT id,'audit.export','VIEW',true,now() FROM authorization_roles WHERE role_key='SUPER_ADMIN'`);
+      await expect(evaluate(m, principal, ['audit.export'], [Access.VIEW])).resolves.toEqual({ recognized: false, allowed: false });
+      await m.query("UPDATE authorization_functions SET assignable=true WHERE function_code='audit.export'");
+      await expect(evaluate(m, principal, ['audit.export'], [Access.VIEW])).resolves.toEqual({ recognized: false, allowed: false });
+      await m.query("UPDATE authorization_functions SET assignable=false WHERE function_code='customer.credentials.issue'");
+      await expect(evaluate(m, principal, ['customer.credentials.issue'], [Access.EXECUTE])).resolves.toEqual({ recognized: false, allowed: false });
+      await m.query("UPDATE authorization_functions SET assignable=true, v1_status='BACKEND_ONLY' WHERE function_code='customer.credentials.issue'");
+      await expect(evaluate(m, principal, ['customer.credentials.issue'], [Access.EXECUTE])).resolves.toEqual({ recognized: true, allowed: true });
+      await m.query("UPDATE authorization_role_functions SET is_active=false WHERE function_code='customer.credentials.issue' AND role_id=(SELECT id FROM authorization_roles WHERE role_key='SUPER_ADMIN')");
+      await expect(evaluate(m, principal, ['customer.credentials.issue'], [Access.EXECUTE])).resolves.toEqual({ recognized: true, allowed: false });
+      await m.query("UPDATE authorization_role_functions SET is_active=true WHERE function_code='customer.credentials.issue' AND role_id=(SELECT id FROM authorization_roles WHERE role_key='SUPER_ADMIN')");
+      await m.query('UPDATE a2_finance_role_assignments SET revoked_at=now() WHERE id=$1', [assignment]);
+      await expect(evaluate(m, principal, ['customer.credentials.issue'], [Access.EXECUTE])).resolves.toEqual({ recognized: false, allowed: false });
+    } finally {
+      if (runner.isTransactionActive) await runner.rollbackTransaction();
+      await runner.release();
+    }
+  });
   it('holds a share lock against concurrent role revocation until the decision transaction ends', async () => {
     const first = ds.createQueryRunner(),
       second = ds.createQueryRunner();

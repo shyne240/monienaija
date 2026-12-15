@@ -1,7 +1,9 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call */
 import { randomUUID } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { parse as parseEnv } from 'dotenv';
 import { join, resolve } from 'node:path';
 import type { DataSource } from 'typeorm';
 import {
@@ -22,14 +24,46 @@ import {
 /** Disposable-only, synthetic owner-written history; NOT a working governance journey. */
 describe('Arena 23 contained application forward transition rehearsal', () => {
   it('retains ledger, protected roles, synthetic history and HTTP denials across pinned app processes', async () => {
-    const parent = resolve(process.env.A23_REVIEWED_PARENT_WORKTREE ?? '');
-    const current = resolve('.');
-    expect(parent).not.toBe(current);
-    expect(
-      execFileSync('git', ['-C', parent, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
-    ).toBe('7921721e7322959bf792b1a0b0881d469304751d');
+    const repository = resolve('.');
+    const reviewedSha = '017996f9b248daec11cf3ee518d17b4725d76e23';
+    const forwardSha = process.env.A23_FORWARD_SHA;
+    expect(forwardSha).toMatch(/^[a-f0-9]{40}$/);
+    expect(execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()).toBe(forwardSha);
+    execFileSync('git', ['diff', '--quiet', 'HEAD', '--']);
+    const scratch = mkdtempSync(join(tmpdir(), 'a23-forward-'));
+    const parent = join(scratch, 'reviewed');
+    const current = join(scratch, 'forward');
     const phase = 'test/support/arena23-rehearsal-phase.ts';
-    expect(readFileSync(join(parent, phase))).toEqual(readFileSync(join(current, phase)));
+    let parentAdded = false, currentAdded = false;
+    try {
+      execFileSync('git', ['worktree', 'add', '--detach', parent, reviewedSha], { stdio: 'pipe' });
+      parentAdded = true;
+      execFileSync('git', ['worktree', 'add', '--detach', current, forwardSha!], { stdio: 'pipe' });
+      currentAdded = true;
+      expect(readFileSync(join(parent, phase))).toEqual(readFileSync(join(current, phase)));
+      const dependencies = realpathSync(join(repository, 'node_modules'));
+      for (const root of [parent, current]) {
+        symlinkSync(dependencies, join(root, 'node_modules'), 'dir');
+        // Block accidental dotenv loading from any user's checkout or parent directory.
+        writeFileSync(join(root, '.env'), '# isolated synthetic rehearsal\n', { flag: 'wx', mode: 0o600 });
+      }
+      const synthetic = parseEnv(readFileSync(join(current, '.env.example')));
+      const template = parseEnv(readFileSync(join(current, 'docs/deployment/config/v1-workforce-bootstrap.env.template')));
+      for (const key of ['A2_WORKFORCE_ENABLED', 'A2_WORKFORCE_OIDC_ISSUER', 'A2_WORKFORCE_OIDC_JWKS_URI',
+        'A2_WORKFORCE_OIDC_AUDIENCE', 'A2_WORKFORCE_OIDC_CLIENT_ID', 'A2_FINANCE_ROLES_JSON',
+        'A2_MAKER_CHECKER_RULES_JSON', 'A2_WORKFORCE_RATE_LIMITS_JSON']) {
+        if (!template[key]) throw new Error(`Missing synthetic template configuration ${key}`);
+        synthetic[key] = template[key]!;
+      }
+      synthetic.HTTP_CORS_ORIGINS_JSON = '["https://admin.example.test"]';
+      synthetic.NODE_ENV = 'test';
+      synthetic.DB_HOST = '127.0.0.1';
+      synthetic.DB_PORT = process.env.DB_PORT!;
+      synthetic.DB_SSL = 'false';
+      synthetic.PG_TEST_CONFIRM_DISPOSABLE_CLUSTER = 'yes';
+      synthetic.PG_TEST_RUN_ID = process.env.PG_TEST_RUN_ID!;
+      synthetic.PROTECTED_AUTHORITY_DB_HOST = '127.0.0.1';
+      synthetic.PROTECTED_AUTHORITY_DB_PORT = process.env.DB_PORT!;
     const admin = await createIntegrationDataSource('a23rehadmin');
     const roles = provisionedRoleSet('a23rehearsal');
     const database = integrationDatabaseName('a23rehearsal');
@@ -135,7 +169,8 @@ describe('Arena 23 contained application forward transition rehearsal', () => {
             timeout: 120000,
             maxBuffer: 10 * 1024 * 1024,
             env: {
-              ...process.env,
+              ...synthetic,
+              PATH: process.env.PATH,
               DB_NAME: database,
               DB_USER: roles.runtimeRole,
               DB_PASSWORD: roles.runtimePassword,
@@ -147,11 +182,20 @@ describe('Arena 23 contained application forward transition rehearsal', () => {
             },
           },
         );
-        // Never print child stdout/stderr: it may contain request metadata. Only a fixed marker and statuses leave the child.
-        expect({ label, status: result.status, error: result.error?.message }).toEqual({
-          label,
-          status: 0,
-          error: undefined,
+        // The child can print request metadata. Expose an allowlisted diagnostic summary,
+        // never raw output or credentials. Native exit and signal remain visible on failure.
+        const stderr = result.stderr ?? '';
+        const diagnostic = {
+          phaseFailureMarker: stderr.includes('A23_REHEARSAL_PHASE_FAILED'),
+          configuration: /Invalid environment|environment validation|ZodError/i.test(stderr),
+          database: /ECONNREFUSED|permission denied|password authentication failed/i.test(stderr),
+          assertion: /AssertionError|ERR_ASSERTION/i.test(stderr),
+          stderrBytes: Buffer.byteLength(stderr),
+        };
+        console.info('A23_CHILD', JSON.stringify({ label, status: result.status, signal: result.signal,
+          spawnError: result.error?.name ?? null, sanitizedStderr: diagnostic }));
+        expect({ label, status: result.status, error: result.error?.name }).toEqual({
+          label, status: 0, error: undefined,
         });
         expect(result.stdout).toContain('A23_REHEARSAL_PHASE_OK');
         expect(await history()).toEqual(before);
@@ -166,6 +210,11 @@ describe('Arena 23 contained application forward transition rehearsal', () => {
       if (target?.isInitialized) await target.destroy();
       await admin.query(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
       await destroyIntegrationDataSource(admin);
+    }
+    } finally {
+      if (currentAdded) execFileSync('git', ['worktree', 'remove', '--force', current], { cwd: repository });
+      if (parentAdded) execFileSync('git', ['worktree', 'remove', '--force', parent], { cwd: repository });
+      rmSync(scratch, { recursive: true, force: true });
     }
   }, 300000);
 });
