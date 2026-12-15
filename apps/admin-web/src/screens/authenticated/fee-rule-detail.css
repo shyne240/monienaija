@@ -68,15 +68,11 @@
   }
 }
 
-/* While a saved fee rule is open, the approved P15 frame has no registry header or workflow aside. */
-.mn-cfg--rule-detail .mn-cfg__aside {
-  display: none !important;
+/* A saved rule page has no registry header or workflow aside (omitted in the component), so its column is full width. */
+.mn-cfg__columns--single {
+  display: block;
 }
-/* The root only holds the registry crumb, title and lede; the rule page supplies its own. */
-.mn-cfg.mn-cfg--rule-detail {
-  display: none;
-}
-.mn-cfg--rule-detail .mn-cfg__main {
+.mn-cfg__columns--single .mn-cfg__main {
   width: 100%;
 }
 .fee-rule-detail__side .commercial-state {
@@ -112,3 +108,8 @@
 
 /* Single-column rule page (commission and reward details). */
 .fee-rule-detail--single .fee-rule-detail__card { max-width: 900px; }
+
+/* Inline limit profile page (approved P16): full-width composition on the Limit catalogue. */
+.limit-profile-page {
+  max-width: 980px;
+}

@@ -684,6 +684,24 @@ const RegistrySection: React.FC<{
               <StructuredKeyValueList data={selected} />
             )}</>
     ) : null;
+  if (endpoint === '/internal/limit-profiles' && profileEditor && canModifyLimitProfiles) {
+    // Approved P16: the limit profile editor is an inline page on the Limit catalogue, not a drawer.
+    // Same state, validation and save path as the drawer mount it replaces.
+    return (
+      <LimitProfileEditorDrawer
+        presentation="page"
+        mode={profileEditor.mode}
+        record={profileEditor.record}
+        onClose={() => setProfileEditor(null)}
+        onSaved={(result) => {
+          setProfileEditor(null);
+          setSelected(null);
+          setProfileResult(result);
+          void load();
+        }}
+      />
+    );
+  }
   if ((authoringDomain === 'fees' || authoringDomain === 'commissions' || authoringDomain === 'rewards') && selected) {
     const canPropose =
       authoringActions({
@@ -1430,7 +1448,9 @@ const LimitProfileEditorDrawer: React.FC<{
   record: DataRecord | null;
   onClose: () => void;
   onSaved: (result: LimitProfileSaveResult) => void;
-}> = ({ mode, record, onClose, onSaved }) => {
+  /** 'page' renders the approved inline composition (P16); 'drawer' is the record-level surface. */
+  presentation?: 'drawer' | 'page';
+}> = ({ mode, record, onClose, onSaved, presentation = 'drawer' }) => {
   // The baseline is what the server last confirmed. The draft is what the operator is typing.
   // Changes are the fields where the draft differs from the baseline.
   const [baseline, setBaseline] = useState<ProfileDraft>(() => profileDraftOf(record));
@@ -1527,13 +1547,10 @@ const LimitProfileEditorDrawer: React.FC<{
   };
 
   const title = mode === 'create' ? 'New limit profile' : `Edit ${baseline.code}`;
+  const label = mode === 'create' ? 'Create limit profile' : 'Edit limit profile';
 
-  return (
-    <WorkspaceDrawer
-      label={mode === 'create' ? 'Create limit profile' : 'Edit limit profile'}
-      className="commercial-detail"
-      onDismiss={requestClose}
-    >
+  const content = (
+    <>
       <header className="commercial-detail__header">
         <div>
           <p className="commercial-kicker">LIMIT CATALOGUE</p>
@@ -1719,6 +1736,18 @@ const LimitProfileEditorDrawer: React.FC<{
           </Button>
         </footer>
       </form>
+    </>
+  );
+  if (presentation === 'page') {
+    return (
+      <section className="commercial-detail-page limit-profile-page" aria-label={label}>
+        {content}
+      </section>
+    );
+  }
+  return (
+    <WorkspaceDrawer label={label} className="commercial-detail" onDismiss={requestClose}>
+      {content}
     </WorkspaceDrawer>
   );
 };
@@ -1902,7 +1931,9 @@ const CommercialRulesWorkspace: React.FC<{
     );
   return (
     <div className="mn-operational commercial-workspace">
-      <div className={ruleDetailOpen ? 'mn-cfg mn-cfg--rule-detail' : 'mn-cfg'}>
+      {/* Saved commission, reward and fee rule pages render their own heading; the registry header is omitted, not hidden. */}
+      {!ruleDetailOpen && (
+      <div className="mn-cfg">
         <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
           <span>Pricing</span>
           <span className="mn-cfg__crumb-sep" aria-hidden="true">
@@ -1915,6 +1946,7 @@ const CommercialRulesWorkspace: React.FC<{
           <p className="mn-cfg__lede">{TAB_LEDE[tab]}</p>
         </div>
       </div>
+      )}
       {(principal?.scopes ?? []).some((scope) =>
         ['fee_rule.modify', 'fee_rule.create', 'commission_rule.modify', 'commission_rule.create', 'reward_rule.modify', 'reward_rule.create', 'product.modify', 'limit.modify'].includes(scope),
       ) && (
@@ -1957,7 +1989,7 @@ const CommercialRulesWorkspace: React.FC<{
           </button>
         ))}
       </div>
-      <div className={ruleDetailOpen ? 'mn-cfg__columns mn-cfg--rule-detail' : 'mn-cfg__columns'}>
+      <div className={ruleDetailOpen ? 'mn-cfg__columns mn-cfg__columns--single' : 'mn-cfg__columns'}>
         <div className="mn-cfg__main">
       <div
         id="commercial-panel"
@@ -2028,6 +2060,7 @@ const CommercialRulesWorkspace: React.FC<{
           cannot: if I change something, what actually happens, and how long does it take? The three
           facts are identical in every frame because the governance is identical in every domain.
         */}
+        {!ruleDetailOpen && (
         <aside className="mn-cfg__aside" aria-label="Configuration workflow">
           <section className="mn-cfg__aside-card">
             <h3 className="mn-cfg__aside-title">Configuration workflow</h3>
@@ -2056,6 +2089,7 @@ const CommercialRulesWorkspace: React.FC<{
             </div>
           </section>
         </aside>
+        )}
       </div>
       <p className="commercial-footnote">
         Amounts are displayed in the returned currency's minor units; rates remain in basis points.
