@@ -44,7 +44,8 @@ https://docs.google.com/document/d/1jA7K79lHUspIZO7r-gdarQ1GffCh1guT5lWgOMYYvqA/
 | Notification: Email template N04, N21–N24 | Round 1 API chain; round 2 browser maker, checker queue, sign and execute. Reopened browser state v3 active. EMAIL channel stays disabled | `EMAIL-TEMPLATE-PROPOSAL-CHAIN.md` |
 | Notification: provider N08, N20 | EMAIL `console` (simulated) proposal, approve, activate; replay 409. Result CONSOLE_ONLY, `enabled: false`. Propose step API-only | `PROVIDER-AND-TESTSEND-CHAIN.md` |
 | Notification: test-send N11 | EMAIL refused 400 `EMAIL_PROVIDER_DISABLED` (copy fixed to "nothing was sent"); SMS console 201 SENT (simulated); non-tester 403 | `PROVIDER-AND-TESTSEND-CHAIN.md` |
-| Notification: N02, N05–N07, N09, N10, N15, N16, N25 | Browser read-only or API only; layout not compared | `FRAME-CONFORMANCE.csv` |
+| Notification: N02, N09, N25 | Frame-aligned layout implemented (`ce289a7`, `f4d9ca1`); browser read-only on the real backend. Deviations pending owner review (filter set, Propose button, horizontal scroll, simulated wording) | `N02-N09-N25-EVIDENCE.md` |
+| Notification: N05–N07, N10, N15, N16 | Browser read-only or API only; layout not compared | `FRAME-CONFORMANCE.csv` |
 | Not yet implemented or not assessed | Pricing P10–P21 (P10–P11 partial, wired read only); Administration remaining rows; Support, Risk, Institution and shared-state frames; staff WebAuthn, groups/bulk, provider activation (kept unavailable) | — |
 
 **Frame crosswalk (168 frames; `FRAME-CONFORMANCE.csv`; `--check` exit 0, regenerated at `53421c5`):**
@@ -132,6 +133,26 @@ https://drive.google.com/file/d/1S4QsZFn-tQ-LzqB8xsZB-mEJl_uF7_jB/view?usp=drive
 N11 EMAIL refused before dispatch
 ```
 https://drive.google.com/file/d/1Iyf-qMd0Tp9JU-9A13YzbSccI57LiuSL/view?usp=drivesdk
+```
+
+N02 / N09 / N25 evidence (`ce289a7`, `f4d9ca1`; standing sharing)
+```
+https://drive.google.com/file/d/1O0ysKQGskZMW6jHs1QAmZEY2NzZn9Xl1/view?usp=drivesdk
+```
+
+N02 events table live
+```
+https://drive.google.com/file/d/1FV6y9pXq0IX1Gr59xxYHjH9PRxNo8vgG/view?usp=drivesdk
+```
+
+N09 deliveries table live
+```
+https://drive.google.com/file/d/1lTabjJ7OKkb-Y1xd0aylNiievm_sw9U3/view?usp=drivesdk
+```
+
+N25 attempt history live
+```
+https://drive.google.com/file/d/1YPs1PVZuUXHgTfhsNPkpNjrgF42zi58x/view?usp=drivesdk
 ```
 
 ## Repository source for this index
