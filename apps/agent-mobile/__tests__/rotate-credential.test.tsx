@@ -32,6 +32,11 @@ describe('RotateCredentialScreen (mandatory first-login rotation)', () => {
     expect(getByTestId('confirm-password-input')).toBeTruthy();
   });
 
+  test('navigator owns the title so the body does not repeat it', () => {
+    const { queryByText } = render(<RotateCredentialScreen />);
+    expect(queryByText('Choose your passcode')).toBeNull();
+  });
+
   test('the new passcode label states the six-digit rule', () => {
     const { getByText } = render(<RotateCredentialScreen />);
     expect(getByText('New passcode (6 digits)')).toBeTruthy();

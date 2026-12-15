@@ -81,7 +81,6 @@ export const RotateCredentialScreen: React.FC = () => {
     >
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
-          <Text style={styles.title}>Choose your passcode</Text>
           <Text style={styles.subtitle}>
             Your account still uses the passcode or temporary password you were issued. Set your
             own six-digit passcode to continue. You will need it every time you sign in.
@@ -181,12 +180,6 @@ const styles = StyleSheet.create({
   },
   header: {
     marginBottom: theme.spacing.xl,
-  },
-  title: {
-    fontSize: theme.typography.sizes.xxl,
-    fontWeight: theme.typography.weights.bold,
-    color: brand.ink.strong,
-    marginBottom: theme.spacing.sm,
   },
   subtitle: {
     fontSize: theme.typography.sizes.base,
