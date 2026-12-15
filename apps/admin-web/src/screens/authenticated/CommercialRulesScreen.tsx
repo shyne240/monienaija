@@ -412,6 +412,10 @@ const RegistrySection: React.FC<{
   onRewardRequested?: (receipt: { approvalId: string; status: string }) => void;
   /** Incremented by the proposal panel after a rule is applied, so the registry reloads. */
   refreshToken?: number;
+  /** Limit profiles only: open the existing governed limit-rule drawer from the catalogue header. */
+  profileProposal?: boolean;
+  /** Limit profiles only: navigate to limit assignments filtered to this profile code. */
+  onOpenProfileAssignments?: (code: string) => void;
 }> = ({
   title,
   endpoint,
@@ -421,7 +425,12 @@ const RegistrySection: React.FC<{
   authoringDomain,
   onRewardRequested,
   refreshToken,
+  profileProposal,
+  onOpenProfileAssignments,
 }) => {
+  const isProfiles = endpoint === '/internal/limit-profiles';
+  const drawerDomain: AuthoringDomain | undefined =
+    authoringDomain ?? (profileProposal ? 'limits' : undefined);
   const filters = FILTERS[endpoint];
   const hasWindow = columns.includes(WINDOW_COLUMNS[2]);
   const [draftFilters, setDraftFilters] = useState<Record<string, string>>({});
@@ -533,7 +542,7 @@ const RegistrySection: React.FC<{
       .filter(
         (row) =>
           !search ||
-          columns.some((column) => {
+          (isProfiles ? columns.filter((c) => c.key === 'code' || c.key === 'name') : columns).some((column) => {
             const value = row[column.key];
             if (
               typeof value !== 'string' &&
@@ -602,6 +611,31 @@ const RegistrySection: React.FC<{
                 </>
               );
             })()}
+          {profileProposal && (
+            <Button
+              size="sm"
+              disabled={
+                !authoringActions({
+                  domain: 'limits',
+                  mode: 'create',
+                  scopes: principal?.scopes ?? [],
+                  readOnlyPrincipal: principal?.readOnlyPrincipal === true,
+                })[0]?.entitled
+              }
+              aria-label="Limit configuration proposal"
+              title={
+                authoringActions({
+                  domain: 'limits',
+                  mode: 'create',
+                  scopes: principal?.scopes ?? [],
+                  readOnlyPrincipal: principal?.readOnlyPrincipal === true,
+                })[0]?.unavailableReason ?? undefined
+              }
+              onClick={() => setAuthoring({ mode: 'create', record: null })}
+            >
+              Limit configuration proposal
+            </Button>
+          )}
           {canModifyLimitProfiles && (
             <Button
               size="sm"
@@ -718,8 +752,8 @@ const RegistrySection: React.FC<{
               setQuery(event.target.value);
               setSelected(null);
             }}
-            aria-label={`Search ${title} on this page`}
-            placeholder="Search visible columns"
+            aria-label={isProfiles ? 'Search profile names on this page' : `Search ${title} on this page`}
+            placeholder={isProfiles ? 'Search profile names' : 'Search visible columns'}
           />
         </label>
         {hasWindow && (
@@ -770,6 +804,18 @@ const RegistrySection: React.FC<{
             <StructuredRecordTable
               rows={rows}
               columns={columns}
+              fitWidth={isProfiles}
+              rowActions={
+                isProfiles && onOpenProfileAssignments
+                  ? (row) => [
+                      {
+                        label: 'Assignments',
+                        ariaLabel: `View assignments for ${String(row.code)}`,
+                        onAction: () => onOpenProfileAssignments(String(row.code)),
+                      },
+                    ]
+                  : undefined
+              }
               onViewDetails={setSelected}
               emptyMessage={
                 windowFilter
@@ -911,9 +957,9 @@ const RegistrySection: React.FC<{
           )}
         </WorkspaceDrawer>
       )}
-      {authoring && authoringDomain && (
+      {authoring && drawerDomain && (
         <CommercialAuthoringDrawer
-          domain={authoringDomain}
+          domain={drawerDomain}
           mode={authoring.mode}
           record={authoring.record}
           onClose={() => setAuthoring(null)}
@@ -1248,7 +1294,10 @@ const FeeResolutionPreview: React.FC = () => {
   );
 };
 
-export const CommercialRulesScreen: React.FC<{ initialTab?: Tab }> = (props) => {
+export const CommercialRulesScreen: React.FC<{
+  initialTab?: Tab;
+  onOpenProfileAssignments?: (code: string) => void;
+}> = (props) => {
   const principal = useAuthStore((state) => state.principal);
   const key = JSON.stringify([
     principal?.principalId,
@@ -1263,7 +1312,10 @@ export const CommercialRulesScreen: React.FC<{ initialTab?: Tab }> = (props) => 
   ]);
   return <CommercialRulesWorkspace key={key} {...props} />;
 };
-const CommercialRulesWorkspace: React.FC<{ initialTab?: Tab }> = ({ initialTab }) => {
+const CommercialRulesWorkspace: React.FC<{
+  initialTab?: Tab;
+  onOpenProfileAssignments?: (code: string) => void;
+}> = ({ initialTab, onOpenProfileAssignments }) => {
   const { principal } = useAuthStore();
   // Bumped after the proposal panel applies an approved change so the reward registry reloads and
   // stops contradicting the "rule saved" notice with a pre-application page.
@@ -1368,6 +1420,8 @@ const CommercialRulesWorkspace: React.FC<{ initialTab?: Tab }> = ({ initialTab }
               title="Limit profiles"
               endpoint="/internal/limit-profiles"
               columns={PROFILE_COLUMNS}
+              profileProposal
+              onOpenProfileAssignments={onOpenProfileAssignments}
               description="Profile configuration and availability. Profiles are not assignments. Profile create/edit is a direct limit.modify action (audited); limit rule changes remain governed by maker-checker approval."
             />
             <RegistrySection

@@ -55,6 +55,8 @@ type View = AdminView;
 interface NavContext {
   transactionKey?: string;
   customerId?: string;
+  /** Limit catalogue deep link: open limit assignments filtered to this profile code. */
+  limitProfileCode?: string;
   agentId?: string;
   openAgentApplications?: boolean;
   /** Finance operations deep links: open a ledger journal record by id. */
@@ -905,12 +907,20 @@ export const Layout: React.FC = () => {
       case 'productCatalogue':
         return <CommercialRulesScreen initialTab="products" />;
       case 'limitCatalogue':
-        return <CommercialRulesScreen initialTab="limits" />;
+        return (
+          <CommercialRulesScreen
+            initialTab="limits"
+            onOpenProfileAssignments={(code) =>
+              handleNav('limitAssignments', { limitProfileCode: code })
+            }
+          />
+        );
       case 'limitAssignments':
         return (
           <LimitAssignmentScreen
             onLimitGuardChange={reportLimitGuard}
             initialCustomerId={navContext.customerId}
+            initialProfileCode={navContext.limitProfileCode}
             onBackToCustomer={
               navContext.customerId
                 ? () => handleNav('customers', { customerId: navContext.customerId })

@@ -122,18 +122,30 @@ export function StructuredRecordTable({
   emptyMessage = 'No records returned.',
   showDetails = true,
   onViewDetails,
+  fitWidth = false,
+  rowActions,
 }: {
   rows: DataRecord[];
   columns: StructuredColumn[];
   emptyMessage?: string;
   showDetails?: boolean;
   onViewDetails?: (row: DataRecord) => void;
+  /** Fit the table to its container and wrap long values instead of scrolling horizontally. */
+  fitWidth?: boolean;
+  /** Extra per-row actions rendered beside View details. */
+  rowActions?: (row: DataRecord) => Array<{ label: string; ariaLabel: string; onAction: () => void }>;
 }) {
+  const wrapStyle: React.CSSProperties = fitWidth
+    ? { ...styles.tableWrap, width: '100%' }
+    : styles.tableWrap;
+  const cellStyle: React.CSSProperties = fitWidth
+    ? { ...styles.cell, overflowWrap: 'anywhere', whiteSpace: 'normal' }
+    : styles.cell;
   if (rows.length === 0) return <p style={styles.empty}>{emptyMessage}</p>;
 
   return (
     <ScrollRegion label="Records table" hint="Scroll horizontally to see all columns.">
-      <div style={styles.tableWrap}>
+      <div style={wrapStyle}>
         <table className="mn-data-table" style={styles.table}>
           <thead>
             <tr>
@@ -155,7 +167,7 @@ export function StructuredRecordTable({
               return (
                 <tr key={String(rowId)}>
                   {columns.map((column) => (
-                    <td key={column.key} style={styles.cell}>
+                    <td key={column.key} style={cellStyle}>
                       {column.render ? (
                         column.render(row[column.key], row)
                       ) : (
@@ -164,15 +176,28 @@ export function StructuredRecordTable({
                     </td>
                   ))}
                   {showDetails && (
-                    <td style={styles.cell}>
+                    <td style={cellStyle}>
                       {onViewDetails ? (
-                        <button
-                          type="button"
-                          className="commercial-detail-trigger"
-                          onClick={() => onViewDetails(row)}
-                        >
-                          View details
-                        </button>
+                        <div style={rowActions ? { display: 'grid', gap: 6, justifyItems: 'start' } : undefined}>
+                          <button
+                            type="button"
+                            className="commercial-detail-trigger"
+                            onClick={() => onViewDetails(row)}
+                          >
+                            View details
+                          </button>
+                          {rowActions?.(row).map((action) => (
+                            <button
+                              key={action.ariaLabel}
+                              type="button"
+                              className="commercial-detail-trigger"
+                              aria-label={action.ariaLabel}
+                              onClick={action.onAction}
+                            >
+                              {action.label}
+                            </button>
+                          ))}
+                        </div>
                       ) : (
                         <details>
                           <summary>View details</summary>

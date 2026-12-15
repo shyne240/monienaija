@@ -176,6 +176,8 @@ function validAssignmentPage(response: any, rows: any[], page: number): boolean 
 
 interface LimitScreenProps {
   initialCustomerId?: string;
+  /** Seeds the assignment profile filter when opened from a limit profile row. */
+  initialProfileCode?: string;
   onBackToCustomer?: () => void;
   onLimitGuardChange?: (guarded: boolean, busy: boolean) => void;
 }
@@ -183,6 +185,7 @@ export const LimitAssignmentScreen: React.FC<LimitScreenProps> = (props) => {
   const { principal, sessionId } = useAuthStore();
   const key = JSON.stringify([
     props.initialCustomerId,
+    props.initialProfileCode,
     sessionId,
     principal?.principalId,
     principal?.sessionId,
@@ -197,6 +200,7 @@ export const LimitAssignmentScreen: React.FC<LimitScreenProps> = (props) => {
 };
 const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
   initialCustomerId,
+  initialProfileCode,
   onBackToCustomer,
   onLimitGuardChange,
 }) => {
@@ -252,7 +256,7 @@ const LimitAssignmentWorkspace: React.FC<LimitScreenProps> = ({
   const [assignmentFilters, setAssignmentFilters] = useState({
     subjectType: '',
     subjectId: '',
-    limitProfileCode: '',
+    limitProfileCode: initialProfileCode ?? '',
     isActive: '',
   });
   const [agentId, setAgentId] = useState('');
