@@ -1,11 +1,11 @@
 {
   "C01": {
-    "layout_interaction": "visual-unverified",
+    "layout_interaction": "partial",
     "api_wiring": "wired-read",
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Crumb/title/lede + tabs/filters/table/empty state. Driven live this round as CUSTOMER_SERVICE against 5 seeded synthetic customers (real GET /internal/customers); 0 console errors. Framing from 081d552. Layout status corrected to visual-unverified: the earlier 'conforms' claim has no documented comparison against the approved render. API and browser acceptance evidence is retained unchanged."
+    "notes": "Crumb/title/lede + tabs/filters/table/empty state. Driven live this round as CUSTOMER_SERVICE against 5 seeded synthetic customers (real GET /internal/customers); 0 console errors. Framing from 081d552. Layout status corrected to visual-unverified: the earlier 'conforms' claim has no documented comparison against the approved render. API and browser acceptance evidence is retained unchanged. Correct-route visual comparison (49b621f): Status and KYC merged into one Account / KYC column. Remaining differences recorded, not owner-approved: tab set (All/Active/Pending KYC/Suspended/Closed) and five filters instead of the approved search plus two dropdowns; extra Reference, Type and Registered columns retained for operational use; 'New Customer' header button stands in for the approved 'Register a customer' footer (same existing registration panel). Live capture published: https://drive.google.com/file/d/1s1jdAaIlJBkB2h6GdYOSaY2VUik4NmqQ/view?usp=drivesdk"
   },
   "C02": {
     "layout_interaction": "visual-unverified",
@@ -168,12 +168,12 @@
     "notes": "Agent selection, authorised profile dropdown, denial for FINANCE_PREPARER (no write), SUPER_ADMIN save (201) and reopened state. Evidence: P11-P14-CONNECTED-LIMIT-JOURNEY.md."
   },
   "F01": {
-    "layout_interaction": "visual-unverified",
+    "layout_interaction": "partial",
     "api_wiring": "wired-read",
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "none",
-    "notes": "Trace screen takes F01's framing and the 'no global listing promised' callout (3726bf1). Layout status corrected to visual-unverified: the earlier 'conforms' claim has no documented comparison against the approved render. API and browser acceptance evidence is retained unchanged."
+    "notes": "Trace screen takes F01's framing and the 'no global listing promised' callout (3726bf1). Layout status corrected to visual-unverified: the earlier 'conforms' claim has no documented comparison against the approved render. API and browser acceptance evidence is retained unchanged. Correct-route visual comparison (route Transactions > Transaction History > Transaction trace, FINANCE_AUDITOR): material gap recorded, not fixed this round. The live right-hand card is a 'Pricing Fee Simulator' (POST simulation blocked in read-only session); the approved 'Exact transaction lookup' card and the 'Find the originating record' card with customer/agent directory buttons are not composed this way. Live capture published: https://drive.google.com/file/d/1h_NhP5NwnCuuNzLJp5O8sFpM9oKPL0g6/view?usp=drivesdk. F02 detail not captured (no transaction selected)."
   },
   "F02": {
     "layout_interaction": "visual-unverified",

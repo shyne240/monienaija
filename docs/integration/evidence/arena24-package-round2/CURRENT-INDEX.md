@@ -259,7 +259,7 @@ Earlier long-form tables (af1ab86-era revision lists and per-frame Drive IDs) ar
 ## 168-frame totals (`FRAME-CONFORMANCE.csv`, regenerated after P16 create/edit, `5a21ada`)
 
 Frames: 168
-Layout (regenerated after 20d0217, G01 and C15 moved to partial): verified conforming 0; partial 54 (includes G01 and C15 as implemented variations, not owner-approved); visually unverified 46 (the earlier 'conform' label is withdrawn for these rows; see `docs/integration/arena24/UAT-RECORD.md`); not assessed 68. Total 168.
+Layout (regenerated after the correct-route visual batch, `af43371`): verified conforming 0; partial 56 (includes G01, C15, C01 and F01 as implemented variations or recorded gaps, not owner-approved); visually unverified 44 (the earlier 'conform' label is withdrawn for these rows; see `docs/integration/arena24/UAT-RECORD.md`); not assessed 68. Total 168.
 API wiring: 65 wired-read, 50 wired-write, 1 not wired by design, 52 not assessed.
 
 Evidence type (each frame counted once): real-backend 109; simulated-provider 4; jest 2; design-contract 1; none 52.
