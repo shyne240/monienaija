@@ -113,6 +113,7 @@ test('Home read loading and failure states recover without financial actions', a
     idempotencyKey: `zero-wallet-${randomUUID()}`,
   });
   let failing = true;
+  const activityResponses: number[] = [];
   let releaseReads: () => void = () => undefined;
   const readsHeld = new Promise<void>((resolve) => {
     releaseReads = resolve;
@@ -182,6 +183,9 @@ test('Home read loading and failure states recover without financial actions', a
           headers,
           ...(body ? { payload: body } : {}),
         });
+        if (method === 'GET' && path.startsWith('/api/v1/agents/me/transactions')) {
+          activityResponses.push(result.statusCode);
+        }
         res.writeHead(result.statusCode, { 'content-type': 'application/json' });
         res.end(result.body);
       })().catch(() => {
@@ -213,6 +217,14 @@ test('Home read loading and failure states recover without financial actions', a
       await page.getByTestId('home-screen').waitFor({ timeout: 30000 });
     };
     await page.goto(`http://127.0.0.1:${address.port}/`, { waitUntil: 'domcontentloaded' });
+    await page.locator('input').first().waitFor({ timeout: 120000 });
+    await page.screenshot({ path: '.handoff/agent-audit-resumption/current/signin-empty-47b.png' });
+    await page.locator('input').nth(0).fill(agentId);
+    await page.locator('input').nth(1).fill(password);
+    await page.screenshot({
+      path: '.handoff/agent-audit-resumption/current/signin-filled-redacted.png',
+      mask: [page.locator('input')],
+    });
     await signIn();
     await page.getByTestId('identity-loading').waitFor();
     await page.getByTestId('financial-loading').waitFor();
@@ -224,8 +236,18 @@ test('Home read loading and failure states recover without financial actions', a
     await page.getByTestId('identity-error').waitFor({ timeout: 20000 });
     await page.getByTestId('financial-error').waitFor({ timeout: 20000 });
     await page.getByTestId('activity-unavailable').waitFor({ timeout: 20000 });
-    await page.screenshot({ path: '.handoff/agent-audit-resumption/current/home-read-error.png' });
+    expect(activityResponses).toEqual([]);
+    await page.getByTestId('activity-retry').scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: '.handoff/agent-audit-resumption/current/home-activity-error.png',
+    });
     failing = false;
+    await page.getByTestId('activity-retry').click();
+    await page.getByTestId('activity-empty').waitFor({ timeout: 20000 });
+    expect(activityResponses).toContain(200);
+    await page.screenshot({
+      path: '.handoff/agent-audit-resumption/current/home-activity-retry.png',
+    });
     await page.getByTestId('identity-retry').click();
     await page.getByTestId('financial-retry').click();
     await page.getByTestId('agent-status').waitFor();

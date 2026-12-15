@@ -397,11 +397,19 @@ export const HomeScreen: React.FC = () => {
             Loading recent activity...
           </Text>
         ) : activityQuery.isError ? (
-          /* Silent by design: the dashboard keeps working and the agent can retry from the full
-             history screen. A feed failure is not worth an error banner above the money. */
-          <Text style={styles.muted} testID="activity-unavailable">
-            Recent activity is unavailable right now.
-          </Text>
+          <View>
+            <Text style={styles.muted} testID="activity-unavailable">
+              Recent activity is unavailable right now.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Retry recent activity"
+              testID="activity-retry"
+              onPress={() => void activityQuery.refetch()}
+            >
+              <Text style={styles.activitySeeAll}>Retry</Text>
+            </Pressable>
+          </View>
         ) : (activityQuery.data?.items.length ?? 0) === 0 ? (
           <Text style={styles.muted} testID="activity-empty">
             No transactions yet. Your first cash action will show up here.
