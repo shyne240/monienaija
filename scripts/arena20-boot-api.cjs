@@ -35,7 +35,10 @@ const { createHmac, pbkdf2Sync, randomBytes, randomUUID } = require('node:crypto
 const EmbeddedPostgres = require('embedded-postgres').default;
 
 const API_PORT = Number(process.env.ARENA20_API_PORT || 3000);
-const NOTIFICATIONS_FILE = '/tmp/arena20-notifications.json';
+// Portable temp location (POSIX + WSL-safe). This file mirrors synthetic OTP deliveries for
+// the capture seam: it holds test-only codes/phone numbers, is created mode 600, must never be
+// included in diagnostics, and is removed during shutdown.
+const NOTIFICATIONS_FILE = path.join(os.tmpdir(), 'arena20-notifications.json');
 const ROLE = 'kyc_synthetic';
 const MARKER = '.kyc-isolated-disposable-cluster';
 const MANIFEST = 'cluster.json';
@@ -89,6 +92,46 @@ async function main() {
     ].join('\n'),
   );
   await cluster.start();
+
+  /*
+   * Deterministic teardown (used by the S1 wrapper and manual runs): stop serving, stop the
+   * disposable cluster, remove the run directory and the notification capture file. Registered
+   * here — immediately after the cluster exists — so a later startup failure still cleans up.
+   * The provenance contract and the socket-only cluster flags are untouched.
+   */
+  let appRef = null;
+  let sidecarRef = null;
+  let shuttingDown = false;
+  const shutdown = async (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`ARENA20_SHUTDOWN signal=${signal}`);
+    const forced = setTimeout(() => process.exit(0), 8000);
+    try {
+      if (sidecarRef) {
+        try {
+          sidecarRef.closeAllConnections?.();
+        } catch {}
+        await new Promise((resolve) => sidecarRef.close(() => resolve(undefined)));
+      }
+    } catch {}
+    try {
+      if (appRef) await appRef.close();
+    } catch {}
+    try {
+      await cluster.stop();
+    } catch {}
+    try {
+      fs.rmSync(runDirectory, { recursive: true, force: true });
+    } catch {}
+    try {
+      fs.unlinkSync(NOTIFICATIONS_FILE);
+    } catch {}
+    clearTimeout(forced);
+    process.exit(0);
+  };
+  process.on('SIGINT', () => void shutdown('SIGINT'));
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
   fs.writeFileSync(
     path.join(runDirectory, MANIFEST),
     `${JSON.stringify(
@@ -200,6 +243,7 @@ async function main() {
             null,
             2,
           ),
+          { mode: 0o600 },
         );
       }
       return result;
@@ -281,6 +325,7 @@ async function main() {
     .useValue(smsProvider);
   const mod = await overrideTrustedEvidenceReader(builder, kycEvidence).compile();
   const app = mod.createNestApplication(new FastifyAdapter());
+  appRef = app;
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true }),
@@ -346,8 +391,10 @@ async function main() {
     console.log(`ARENA20_SYNTHETIC_KYC_ROUTES version=${decided.version}`);
   }
 
-  await app.listen({ port: API_PORT, host: '0.0.0.0' });
-  fs.writeFileSync(NOTIFICATIONS_FILE, '[]');
+  // Loopback only: the S1/test API is never exposed beyond this machine.
+  await app.listen({ port: API_PORT, host: '127.0.0.1' });
+  fs.writeFileSync(NOTIFICATIONS_FILE, '[]', { mode: 0o600 });
+  fs.chmodSync(NOTIFICATIONS_FILE, 0o600);
 
   /*
    * Synthetic funding sidecar (loopback only): posts a real balanced journal through the
@@ -879,8 +926,11 @@ async function main() {
       }
     });
   });
+  sidecarRef = sidecar;
   sidecar.listen(55445, '127.0.0.1', () => {
-    console.log(`ARENA20_API_READY on ${API_PORT} (fund sidecar 55445, db ${dbName})`);
+    console.log(
+      `ARENA20_API_READY on ${API_PORT} (fund sidecar 55445, db ${dbName} run=${runDirectory})`,
+    );
   });
 }
 
