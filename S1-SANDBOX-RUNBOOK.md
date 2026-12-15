@@ -14,7 +14,7 @@
 
 **Reused standing results:** R1 = direct-provider sandbox address-lookup acceptance (HTTP 200 / Completed / valid shape; not submission, not e2e). R2 = direct-provider Monnify sandbox authentication acceptance (HTTP 200 + token). Both stand; neither is repeated.
 
-**Pre-existing condition — compromised pending rotation:** the Monnify *banking* sandbox key values were exposed in conversation earlier and are treated as **compromised pending owner rotation** (dashboard rotation → reinstall via the presence-only installer). S1 does not use them (KYC-tier `MONNIFY_*` stays empty; Dojah keys were never exposed). No banking Monnify path may be exercised until rotation completes.
+**Pre-existing condition — compromised pending rotation:** the Monnify _banking_ sandbox key values were exposed in conversation earlier and are treated as **compromised pending owner rotation** (dashboard rotation → reinstall via the presence-only installer). S1 does not use them (KYC-tier `MONNIFY_*` stays empty; Dojah keys were never exposed). No banking Monnify path may be exercised until rotation completes.
 
 ---
 
@@ -27,15 +27,15 @@
 
 ## 2. Contract basis (reconciled against current official Dojah documentation)
 
-| | **Validate BVN (used by S1)** | Lookup BVN (not used) |
-|---|---|---|
-| Endpoint | `GET /api/v1/kyc/bvn` | `GET /api/v1/kyc/bvn/full` |
-| Purpose | Match name/DOB against BVN; per-field `status` + `confidence_value` | Retrieve holder record (name, gender, DOB, phones, base64 image; masked BVN) |
-| Params | `bvn` (required), `first_name`, `last_name`, `dob` (optional, `yyyy-mm-dd`) | `bvn` (required) |
-| Auth | `Authorization: <secret as-is, NOT Bearer>` + `AppId` (both required) | same |
-| Errors | 400 (unknown BVN → `{"error":"BVN not found"}`), 401, 402, 404, 424, 429 | same table |
-| Polling | **None — single synchronous GET** | none |
-| Sandbox | `bvn=22222222222` @ `https://sandbox.dojah.io` | same |
+|          | **Validate BVN (used by S1)**                                               | Lookup BVN (not used)                                                        |
+| -------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Endpoint | `GET /api/v1/kyc/bvn`                                                       | `GET /api/v1/kyc/bvn/full`                                                   |
+| Purpose  | Match name/DOB against BVN; per-field `status` + `confidence_value`         | Retrieve holder record (name, gender, DOB, phones, base64 image; masked BVN) |
+| Params   | `bvn` (required), `first_name`, `last_name`, `dob` (optional, `yyyy-mm-dd`) | `bvn` (required)                                                             |
+| Auth     | `Authorization: <secret as-is, NOT Bearer>` + `AppId` (both required)       | same                                                                         |
+| Errors   | 400 (unknown BVN → `{"error":"BVN not found"}`), 401, 402, 404, 424, 429    | same table                                                                   |
+| Polling  | **None — single synchronous GET**                                           | none                                                                         |
+| Sandbox  | `bvn=22222222222` @ `https://sandbox.dojah.io`                              | same                                                                         |
 
 Notes from the official Lookup page: Dojah **no longer sells BVN Basic/Advance for direct API integrations** — BVN Validate is the API-available product. The application contract is **match** (`{match: boolean}`), so the adapter's existing `GET /api/v1/kyc/bvn` is the correct endpoint; `/full` would change the contract to record retrieval and pull unnecessary PII. The adapter was **not** using POST (the transport hardcodes GET; an earlier plan note misstated it). Error mapping in code: `400 "BVN not found"` → `match:false`; `401/403` → `AUTH_FAILED`; all other non-2xx (incl. 402/404/424/429) → `OUTCOME_UNKNOWN` fail-closed, never retried. NIN endpoint was not re-verified this turn (out of scope).
 
@@ -43,16 +43,16 @@ Notes from the official Lookup page: Dojah **no longer sells BVN Basic/Advance f
 
 Entirely fictitious details — created through the standard registration/onboarding session flow (no direct table inserts):
 
-| Field | Value |
-|---|---|
-| First name | `Nkiru` |
-| Last name | `Fictitious` |
-| Date of birth | `1991-02-01` |
-| Phone | `08000000000` |
-| Email | `s1.fictitious@example.invalid` |
+| Field                  | Value                                                       |
+| ---------------------- | ----------------------------------------------------------- |
+| First name             | `Nkiru`                                                     |
+| Last name              | `Fictitious`                                                |
+| Date of birth          | `1991-02-01`                                                |
+| Phone                  | `08000000000`                                               |
+| Email                  | `s1.fictitious@example.invalid`                             |
 | Address (unused in S1) | `1 Fictitious Close, Fictitious District, Fictitious State` |
-| BVN identifier | `22222222222` (official Dojah sandbox value) |
-| NIN (unused in S1) | `70123456789` (official sandbox value) |
+| BVN identifier         | `22222222222` (official Dojah sandbox value)                |
+| NIN (unused in S1)     | `70123456789` (official sandbox value)                      |
 
 Institution: whatever the normal testbed registration path creates for this customer; two **distinct** institution-scoped workforce principals are used for maker and checker (maker ≠ checker, independent approval preserved).
 
@@ -78,10 +78,10 @@ Proposed configuration (validated offline against `validateProviderConfiguration
 ```json
 {
   "providers": {
-    "MONNIFY":  { "enabled": true,  "capabilities": ["BVN", "NIN"] },
-    "DOJAH":    { "enabled": true,  "capabilities": ["BVN", "NIN"] },
-    "PREMBLY":  { "enabled": false, "capabilities": [] },
-    "SYNTHETIC":{ "enabled": false, "capabilities": [] }
+    "MONNIFY": { "enabled": true, "capabilities": ["BVN", "NIN"] },
+    "DOJAH": { "enabled": true, "capabilities": ["BVN", "NIN"] },
+    "PREMBLY": { "enabled": false, "capabilities": [] },
+    "SYNTHETIC": { "enabled": false, "capabilities": [] }
   },
   "routes": {
     "BVN": { "primary": "MONNIFY", "fallback": "DOJAH" },
@@ -109,13 +109,13 @@ Stop the run if any assertion fails — fix forward only after re-authorization.
 
 ## 7. Execution sequence (only after §12 authorization)
 
-| Step | Action | Expected | Outbound |
-|---|---|---|---|
-| E1 | Register fictitious customer (normal path; console notification only) | customer + session established | 0 |
-| E2 | Readiness checkpoint §6 | all assertions pass | 0 |
-| E3 | `POST .../customer-kyc/consent`, kind `BVN` | consent row bound to provider + routeVersion | 0 |
-| E4 | `POST .../customer-kyc/verification` — `kind=BVN`, `identifier=22222222222`, fresh UUID `requestId`, `consentId` from E3 | attempt recorded; route re-asserted pre-dispatch; **one** `GET https://sandbox.dojah.io/api/v1/kyc/bvn?bvn=22222222222&first_name=…&last_name=…&dob=…` with `Authorization`+`AppId` headers | **1** |
-| E5 | Record sanitized outcome | `match: true` **or** `match: false` are both valid completed sandbox outcomes (the match value is recorded, not mandated — sandbox synthetic semantics); `OUTCOME_UNKNOWN` → §9 stop | — |
+| Step | Action                                                                                                                   | Expected                                                                                                                                                                                    | Outbound |
+| ---- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| E1   | Register fictitious customer (normal path; console notification only)                                                    | customer + session established                                                                                                                                                              | 0        |
+| E2   | Readiness checkpoint §6                                                                                                  | all assertions pass                                                                                                                                                                         | 0        |
+| E3   | `POST .../customer-kyc/consent`, kind `BVN`                                                                              | consent row bound to provider + routeVersion                                                                                                                                                | 0        |
+| E4   | `POST .../customer-kyc/verification` — `kind=BVN`, `identifier=22222222222`, fresh UUID `requestId`, `consentId` from E3 | attempt recorded; route re-asserted pre-dispatch; **one** `GET https://sandbox.dojah.io/api/v1/kyc/bvn?bvn=22222222222&first_name=…&last_name=…&dob=…` with `Authorization`+`AppId` headers | **1**    |
+| E5   | Record sanitized outcome                                                                                                 | `match: true` **or** `match: false` are both valid completed sandbox outcomes (the match value is recorded, not mandated — sandbox synthetic semantics); `OUTCOME_UNKNOWN` → §9 stop        | —        |
 
 ## 8. Outbound request budget
 
@@ -159,4 +159,4 @@ notes: <field names / classifications only>
 - [ ] Outbound budget = 1 to `sandbox.dojah.io` only
 - [ ] Cleanup/restoration executed and verified
 
-*No provider calls, flag changes, credential installation, configuration activation, pushes, merges, or deployment are authorized by this document.*
+_No provider calls, flag changes, credential installation, configuration activation, pushes, merges, or deployment are authorized by this document._
