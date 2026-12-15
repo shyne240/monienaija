@@ -56,6 +56,29 @@ interface TabDefinition {
   label: string;
 }
 
+function RecordedRequester({
+  principalId,
+  currentPrincipalId,
+}: {
+  principalId: string;
+  currentPrincipalId: string;
+}): React.ReactElement {
+  const isCurrent = Boolean(currentPrincipalId && currentPrincipalId === principalId);
+  return (
+    <span data-testid="recorded-requester" style={{ display: 'block', fontSize: 12 }}>
+      {isCurrent ? 'Recorded actor: current session' : 'Recorded actor: another workforce principal'}
+      {principalId && (
+        <details data-testid="recorded-requester-diagnostics" style={{ marginTop: 2 }}>
+          <summary style={{ cursor: 'pointer' }}>Diagnostics</summary>
+          <div style={{ fontSize: 11 }}>
+            Recorded principal identifier: <code>{principalId}</code>
+          </div>
+        </details>
+      )}
+    </span>
+  );
+}
+
 function canEditConfigurationTarget(
   event: NotificationEventCatalogueItem,
   target: NotificationConfigurationTarget,
@@ -1798,8 +1821,8 @@ const NotificationManagementWorkspace: React.FC<{
                     </section>
                     <section style={styles.card} aria-label="Push summary">
                       <p style={{ margin: 0, fontSize: 11, letterSpacing: 0.6, color: '#52655f' }}>PUSH</p>
-                      <h3 style={{ ...styles.cardTitle, margin: '4px 0' }}>Inactive</h3>
-                      <small style={{ color: '#52655f' }}>Integration and device acceptance open. Not supported.</small>
+                      <h3 style={{ ...styles.cardTitle, margin: '4px 0' }}>Not supported</h3>
+                      <small style={{ color: '#52655f' }}>Unavailable. Integration and device acceptance are not open in this release.</small>
                     </section>
                   </div>
                   <div
@@ -3016,7 +3039,12 @@ const NotificationManagementWorkspace: React.FC<{
                   <h3 style={styles.cardTitle}>Maker-Checker Governance Posture</h3>
                   <div style={styles.kvList}>
                     <div>
-                      <strong>Authenticated Principal:</strong> <code>{currentPrincipalId}</code> ·
+                      <strong>Authenticated principal:</strong>{' '}
+                      <RecordedRequester
+                        principalId={currentPrincipalId}
+                        currentPrincipalId={currentPrincipalId}
+                      />{' '}
+                      ·
                       Roles: <code>{principal.roles.join(', ') || 'NONE'}</code> · Session
                       Assurance:{' '}
                       <strong
@@ -3286,7 +3314,10 @@ const NotificationManagementWorkspace: React.FC<{
                                 </td>
                                 <td style={styles.td}>{reqRow.summary}</td>
                                 <td style={styles.td}>
-                                  <code>{reqRow.requestedBy}</code>
+                                  <RecordedRequester
+                                    principalId={reqRow.requestedBy ?? ''}
+                                    currentPrincipalId={currentPrincipalId}
+                                  />
                                 </td>
                                 <td style={styles.td}>
                                   <span
@@ -3474,7 +3505,12 @@ const NotificationManagementWorkspace: React.FC<{
                       </div>
                       <div>
                         <dt>Requested by</dt>
-                        <dd>{reviewedChange.requestedBy}</dd>
+                        <dd>
+                          <RecordedRequester
+                            principalId={reviewedChange.requestedBy ?? ''}
+                            currentPrincipalId={currentPrincipalId}
+                          />
+                        </dd>
                       </div>
                       <div>
                         <dt>Summary</dt>
@@ -3719,9 +3755,23 @@ const NotificationManagementWorkspace: React.FC<{
                                   <code>{String(row.entityId ?? '—')}</code>
                                 </td>
                                 <td style={styles.td}>
-                                  <code data-testid={`governance-audit-actor-${idx}`}>
-                                    {String(row.actor ?? row.actorId ?? 'Unknown')}
-                                  </code>
+                                  {(() => {
+                                    const actorText = String(row.actor ?? row.actorId ?? 'Unknown');
+                                    const isPrincipal =
+                                      actorText.includes(':') || actorText === currentPrincipalId;
+                                    return isPrincipal ? (
+                                      <span data-testid={`governance-audit-actor-${idx}`}>
+                                        <RecordedRequester
+                                          principalId={actorText}
+                                          currentPrincipalId={currentPrincipalId}
+                                        />
+                                      </span>
+                                    ) : (
+                                      <code data-testid={`governance-audit-actor-${idx}`}>
+                                        {actorText}
+                                      </code>
+                                    );
+                                  })()}
                                 </td>
                                 <td style={styles.td}>
                                   {String(row.occurredAt ?? row.createdAt ?? '—')}
