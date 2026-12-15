@@ -816,5 +816,29 @@
     "evidence_type": "simulated-provider",
     "remaining_dependency": "Layout not compared. Real destination attestation and rate-limit refusal were not driven (no real destination).",
     "notes": "EMAIL refused 400 EMAIL_PROVIDER_DISABLED (browser copy fixed in f24bc84); SMS console 201 SENT (simulated, no handset claim); FINANCE_CONTROLLER 403 FUNCTION_MISSING."
+  },
+  "N17": {
+    "layout_interaction": "not-assessed",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven-browser-maker-proposal",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Layout comparison of the trigger drawer not done. Positive enable is not authorized in this round (refused).",
+    "notes": "Browser maker proposal 201 and separate-proposal feedback; API proposal, stale-version 409, validation 400, role 403 (EVENT-130 chain in EVENT-CONFIGURATION-CHAIN.md)."
+  },
+  "N18": {
+    "layout_interaction": "not-assessed",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven-browser-reject",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Layout comparison not done. Checker approval of an event change was API-only (201).",
+    "notes": "Browser checker reject 201 (REJECTED); API approve 201 and self-approve 403 ROLE_MISSING."
+  },
+  "N19": {
+    "layout_interaction": "not-assessed",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven-browser-reopen-read-only",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Applied-result layout not compared. Execute 200 is API-only; rejected execute 409 is API-only.",
+    "notes": "EMAIL configuration version 2 with enabled false after no-op execute; rejected proposal not executable (409)."
   }
 }
