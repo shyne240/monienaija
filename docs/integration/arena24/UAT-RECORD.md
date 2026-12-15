@@ -77,3 +77,13 @@ Revision key: `24e997c` = P17/P18 page composition and tests; `c1a3e45` = P18/P1
 - N25 presentation is a drawer over the list rather than a full page; state vocabulary follows the recorded ACCEPTED classification. Recorded, not changed.
 - Read-only: 0 non-GET requests. Raw delivery and recipient identifiers were not reproduced in documentation.
 - Not done in this batch: N02 Actions overflow fix, N01 overview composition, remaining N-frame comparisons, N11 historical-versus-UI separation section, redacted capture publication, live-index full-text update, and the Arena 33 R6 integration.
+
+## Recipient presentation, N02 Actions, Arena 33 R6 local integration (after 3cc4616)
+
+- Deliveries recipient: the delivery contract has no masked destination, so the table shows the recipient type and the UUID sits in a labelled Diagnostics disclosure (table and inspector). Read-only probe: 1 disclosure, UUID not in the visible type cell, 0 writes.
+- N02 Actions: column widened; Events table scroll width equals client width at 1440px (read-only probe, 0 writes).
+- Notification and provider suites: 12/12 suites, 132/132 tests. tsc exit 0.
+- Arena 33 commit c06fd4461e2c395f79d80501ca08eccbb956a828: fetched by the named branch; `merge-tree` clean; integrated locally as a no-fast-forward merge (local only). Affected suites (commercial, pricing, P15-P21 composition, shell, transaction-history, G01 layout, limit): 26/26 suites, 258/258 tests. tsc exit 0.
+- R6 browser verification: NOT run in this batch. The R6 frame results are not treated as accepted here.
+- P19 changed receipt: browser acceptance OPEN. Not exercised; not accepted.
+- Not done in this batch: N01 overview composition, N11 separated sections (recorded below in outline), redacted captures publication, live-index full-text update, remaining N-frame comparisons.

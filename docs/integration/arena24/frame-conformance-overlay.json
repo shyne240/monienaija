@@ -740,7 +740,7 @@
     "api_wiring": "wired-read",
     "browser_acceptance": "driven-browser-read-only",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Partial. Row-level comparison in N09-N25-ROW-COMPARISON-THIS-BATCH.md. Deviations: table column 'Recipient' shows a customer type and UUID where the frame shows a masked destination (owner decision requested); state cell shows 'Accepted by provider' with recorded SENT rather than a Sent/simulated badge (truthful vocabulary kept); horizontal scroll at 1440px; heading and summary-card framing differ; filter set differs.",
+    "remaining_dependency": "Partial. Recipient column now shows recipient type; the UUID is in a labelled Diagnostics disclosure (no masked destination exists in the delivery contract, none invented). Remaining deviations: state cell shows 'Accepted by provider' with recorded SENT (truthful vocabulary kept); horizontal scroll at 1440px in the receipts table; heading and summary-card framing differ; filter set differs.",
     "notes": "Table columns Event/reference, Channel, Recipient, State, Inspect implemented; state uses describeDeliveryOutcome labels; 'Recorded state, not handset proof' callout added. Inspect opens the inspector; Close Inspector and Return to delivery history both work; list retained after return (1 row). FINANCE_CONTROLLER: permission banner, no delivery requests. Filter-then-return was NOT exercised in the browser run. Browser run /tmp/n10/n0209.cjs."
   },
   "N10": {
@@ -772,7 +772,7 @@
     "api_wiring": "wired-read",
     "browser_acceptance": "driven-browser-read-only",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Partial. Comparison in N02-N09-COMPARISON-THIS-BATCH.md. Deviations: heading and copy framing; filter set (search, delivery class, trigger governance) differs; saved-gate and effective-state wording differs; no page-level 'Propose event change' button (per-row Configure Triggers is the supported entry); Actions column scrolls horizontally at 1440px. No function removed.",
+    "remaining_dependency": "Partial. Actions column widened (scroll width equals client width at 1440px, read-only probe). Remaining deviations: heading and copy framing; filter set (search, delivery class, trigger governance) differs; saved-gate and effective-state wording differs; no page-level 'Propose event change' (no proposal endpoint invented; per-row Configure Triggers is the supported entry).",
     "notes": "Commit f-next (N02/N09 batch). Frame columns Event, Recipient, Saved gate, Effective state, Actions implemented on the live events table. Effective state is the configuration gate label with the 'not a delivery guarantee' qualifier; no effective delivery state inferred. 'Inspect provider' navigates to Provider Status (driven). 33 events loaded. Browser run /tmp/n10/n0209.cjs."
   },
   "N04": {
