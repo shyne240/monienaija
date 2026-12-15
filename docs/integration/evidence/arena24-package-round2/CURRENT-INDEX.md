@@ -236,7 +236,11 @@ https://docs.google.com/document/d/1sMNEJPMxDMR5XBtjU-KdSR5vb4QixZIs/edit?usp=dr
 - 168-frame totals unchanged: layout 48 conform / 52 partial / 68 not assessed; wiring 65 wired-read / 50 wired-write / 1 not wired by design / 52 not assessed.
 - Notification management remains tracked across customers, agents and staff. Not started this round.
 
-Closeout evidence: `P18-P19-CLOSEOUT.md`.
+Closeout evidence: `P18-P19-CLOSEOUT.md`. Drive copy (anyone-with-link reader, not discoverable):
+
+```
+https://docs.google.com/document/d/1gUiVJI3gY3vKjaANQIisHt6bWB3AahVg/edit?usp=drivesdk
+```
 
 ## Repository source for this index
 
