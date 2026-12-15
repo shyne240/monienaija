@@ -240,12 +240,12 @@
     "notes": "Both composer modes verified live on a real ticket: unticked → 'Customer-visible reply — The customer will be able to read this…'; ticked → 'Internal note — Visible to operators only — never sent to the customer, and not a reply.' Message history and status actions present."
   },
   "N01": {
-    "layout_interaction": "visual-unverified",
+    "layout_interaction": "partial",
     "api_wiring": "wired-read",
     "browser_acceptance": "driven",
     "evidence_type": "real-backend",
-    "remaining_dependency": "none",
-    "notes": "Notification administration driven live as SUPER_ADMIN: 7 rows, configuration-stage boundary, 0 console errors (36b7033). Layout status corrected to visual-unverified: the earlier 'conforms' claim has no documented comparison against the approved render. API and browser acceptance evidence is retained unchanged."
+    "remaining_dependency": "Structural deviation recorded from the approved render comparison (N01-COMPARISON-THIS-BATCH.md): approved frame has 8 tabs and three channel cards; implementation has 10 tabs and channel/service signal cards. All live functions are retained. Layout change needs an owner decision.",
+    "notes": "This batch (authenticated, SUPER_ADMIN, 1440x1000, local 91d6393): shell top-bar border row 61 and sidebar border x=267, both #dee7e0, match the approved render; rail edge x=64 matches. Notification administration loads through normal navigation with 10 tabs; reopen restores the screen. Read-only; no writes. Captures: assets/n01-live-authenticated-super-admin-1440.png. Historical (earlier round, not re-run): Notification administration driven live as SUPER_ADMIN: 7 rows, configuration-stage boundary, 0 console errors (36b7033). Layout status corrected to visual-unverified: the earlier 'conforms' claim has no documented comparison against the approved render. API and browser acceptance evidence is retained unchanged."
   },
   "G02": {
     "layout_interaction": "partial",
@@ -837,7 +837,7 @@
     "browser_acceptance": "driven-browser-simulated",
     "evidence_type": "simulated-provider",
     "remaining_dependency": "Layout not compared. Real destination attestation and rate-limit refusal were not driven (no real destination).",
-    "notes": "EMAIL refused 400 EMAIL_PROVIDER_DISABLED (browser copy fixed in f24bc84); SMS console 201 SENT (simulated, no handset claim); FINANCE_CONTROLLER 403 FUNCTION_MISSING."
+    "notes": "This batch (authenticated, read-only, no submission): FINANCE_AUDITOR and FINANCE_CONTROLLER see the Controlled Test-Send tab with the submit control disabled and the text 'Permission Required: Controlled test-send requires the notification.test_send authorization function'. SUPER_ADMIN sees the submit control enabled. No write was issued. Server refusal for a write is not exercised in this batch. Capture: assets/n11-test-send-refusal-finance-auditor-1440.png. Historical (not re-run): EMAIL refused 400 EMAIL_PROVIDER_DISABLED (browser copy fixed in f24bc84); SMS console 201 SENT (simulated, no handset claim); FINANCE_CONTROLLER 403 FUNCTION_MISSING."
   },
   "N17": {
     "layout_interaction": "not-assessed",

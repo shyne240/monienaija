@@ -52,3 +52,11 @@ Revision key: `24e997c` = P17/P18 page composition and tests; `c1a3e45` = P18/P1
 - Capability boundary: customer custom messaging supports SMS only. The Notifications module includes email template and configuration workflows with Email delivery disabled. Push, in-app, agent, staff and group messaging remain closed.
 - Typography: Inter is loaded via `@fontsource/inter` (verified in Chromium on a static build; no page errors). Authenticated shell comparison is not done.
 - Authenticated browser acceptance for this batch: not run (no fixture credentials set in the sandbox).
+
+## Notifications N01 comparison and read-only permission checks (this batch, local `91d6393`)
+
+- N01 layout: moved from `visual-unverified` to `partial`. Rendered comparison in `docs/integration/evidence/arena24-package-round2/N01-COMPARISON-THIS-BATCH.md` identifies a structural deviation (8 approved tabs against 10 implemented; channel cards differ). All live functions are retained. Shell top-bar and sidebar geometry match the measured approved render.
+- Read-only browser checks, normal navigation, no writes: SUPER_ADMIN (test-send enabled; template propose-rollback enabled; send-test controls enabled); FINANCE_AUDITOR and FINANCE_CONTROLLER (test-send disabled with the notification.test_send permission text; no template or provider actions). Reopen restored the screen for all three roles.
+- Server: GET responses 200 for all three roles. A server refusal for an unauthorised write is not exercised in this batch; historical refusals for N11 remain as recorded.
+- Finding: the Provider Configuration tab (SUPER_ADMIN view) shows an inline activation attribution with a raw principal-style identifier. Owner review pending. Value not reproduced.
+- Sends, channel or provider enablement, grants: none.
