@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { parse as parseEnv } from 'dotenv';
 import { join, resolve } from 'node:path';
 import type { DataSource } from 'typeorm';
+import { redactSensitiveText } from '../src/common/sensitive-data-redaction';
 import {
   createIntegrationDataSource,
   destroyIntegrationDataSource,
@@ -21,8 +22,24 @@ import {
   provisionedRoleSet,
 } from './support/protected-authority-provisioning';
 
+function sanitizedChildStderr(stderr: string, credentials: readonly string[]): string {
+  let text = stderr.slice(0, 8192);
+  for (const value of credentials.filter(Boolean)) text = text.split(value).join('[REDACTED]');
+  text = text.replace(/Bearer\s+\S+/gi, 'Bearer [REDACTED]')
+    .replace(/postgres(?:ql)?:\/\/\S+/gi, '[REDACTED-DB-URL]')
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '[REDACTED-ID]');
+  return redactSensitiveText(text).slice(0, 4096);
+}
+
 /** Disposable-only, synthetic owner-written history; NOT a working governance journey. */
 describe('Arena 23 contained application forward transition rehearsal', () => {
+  it('retains useful synthetic diagnostics while redacting credentials and identifiers', () => {
+    const diagnostic = sanitizedChildStderr('Cannot initialize configuration A2_WORKFORCE_ENABLED synthetic-secret Bearer synthetic-token 123e4567-e89b-12d3-a456-426614174000', ['synthetic-secret']);
+    expect(diagnostic).toContain('Cannot initialize configuration A2_WORKFORCE_ENABLED');
+    expect(diagnostic).not.toContain('synthetic-secret');
+    expect(diagnostic).not.toContain('synthetic-token');
+    expect(diagnostic).not.toContain('123e4567-e89b-12d3-a456-426614174000');
+  });
   it('retains ledger, protected roles, synthetic history and HTTP denials across pinned app processes', async () => {
     const repository = resolve('.');
     const reviewedSha = '017996f9b248daec11cf3ee518d17b4725d76e23';
@@ -182,7 +199,7 @@ describe('Arena 23 contained application forward transition rehearsal', () => {
             },
           },
         );
-        // The child can print request metadata. Expose an allowlisted diagnostic summary,
+        // The child can print request metadata. Expose only bounded sanitized diagnostics,
         // never raw output or credentials. Native exit and signal remain visible on failure.
         const stderr = result.stderr ?? '';
         const diagnostic = {
@@ -198,6 +215,7 @@ describe('Arena 23 contained application forward transition rehearsal', () => {
           failureTypes: ['ECONNREFUSED', 'ETIMEDOUT', 'ERR_ASSERTION', 'permission denied',
             'password authentication failed'].filter((type) => stderr.includes(type)),
           stderrBytes: Buffer.byteLength(stderr),
+          excerpt: sanitizedChildStderr(stderr, [roles.runtimePassword, roles.authorityPassword, roles.migratorPassword, process.env.DB_PASSWORD ?? '']),
         };
         console.info('A23_CHILD', JSON.stringify({ label, status: result.status, signal: result.signal,
           spawnError: result.error?.name ?? null, sanitizedStderr: diagnostic }));
