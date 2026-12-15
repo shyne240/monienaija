@@ -273,6 +273,81 @@ describe('payloads match the backend maker bodies', () => {
     });
     expect(payload.flatFeeMinor).toBe('0');
   });
+
+  test('product create refuses blank and incomplete payloads without inventing defaults', () => {
+    // Reason-only payload (Arena21 F1 repro) must fail on all 7 required product fields.
+    expect(() => buildAuthoringPayload('products', { reason: 'Reason only' })).toThrow(
+      /Product code is required.*Product name is required.*Domain is required.*Currency is required.*Product scope is required.*Lifecycle status is required.*Configuration status is required/s,
+    );
+
+    // Invalid shapes and out-of-enum values must fail explicitly.
+    expect(() =>
+      buildAuthoringPayload('products', {
+        code: 'ab-1',
+        name: 'x'.repeat(161),
+        domain: 'UNKNOWN',
+        currency: 'NG',
+        productScope: 'V9',
+        status: 'PENDING',
+        configurationStatus: 'PARTIAL',
+        reason: '',
+      }),
+    ).toThrow(
+      /Product code must be 3–80 characters.*Product name must be 160 characters or fewer.*Domain must be one of.*Currency must be a 3-letter ISO code.*Product scope must be one of.*Lifecycle status must be one of.*Configuration status must be one of.*reason of 1–500 characters/s,
+    );
+
+    // Complete product create emits exact chosen values and never fabricates enabled or description.
+    const payload = buildAuthoringPayload('products', {
+      code: ' syn_new_prod ',
+      name: ' Synthetic Product ',
+      domain: 'customer',
+      currency: 'ngn',
+      productScope: 'v1',
+      status: 'disabled',
+      configurationStatus: 'not_configured',
+      reason: '  Create synthetic catalogue entry  ',
+    });
+    expect(payload).toEqual({
+      reason: 'Create synthetic catalogue entry',
+      code: 'SYN_NEW_PROD',
+      name: 'Synthetic Product',
+      domain: 'CUSTOMER',
+      currency: 'NGN',
+      productScope: 'V1',
+      status: 'DISABLED',
+      configurationStatus: 'NOT_CONFIGURED',
+    });
+    expect('enabled' in payload).toBe(false);
+    expect('description' in payload).toBe(false);
+  });
+
+  test('product modify validates provided mutable fields while allowing partial updates', () => {
+    const partial = buildModifyPayload(
+      'products',
+      {
+        description: 'Updated description only',
+        reason: 'Copy refinement',
+        code: 'TRANSFER',
+        currency: 'NGN',
+        productScope: 'V1',
+      },
+      4,
+    );
+    expect(partial).toEqual({
+      reason: 'Copy refinement',
+      description: 'Updated description only',
+      version: 4,
+    });
+    for (const key of IMMUTABLE_ON_MODIFY.products) expect(key in partial).toBe(false);
+
+    expect(() =>
+      buildModifyPayload(
+        'products',
+        { name: '   ', domain: 'INVALID', reason: 'Bad update' },
+        4,
+      ),
+    ).toThrow(/Product name is required.*Domain must be one of/s);
+  });
 });
 
 describe('modify payloads strip identity and bind the loaded version', () => {

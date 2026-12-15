@@ -782,15 +782,102 @@ const booleanValue = (value: unknown): boolean | undefined => {
   return undefined;
 };
 
+const PRODUCT_CODE_PATTERN = /^[A-Z0-9_]{3,80}$/;
+const CURRENCY_CODE_PATTERN = /^[A-Z]{3}$/;
+
+/**
+ * Explicit client-side validation mirroring `AUTHORING_FIELDS.products` and the backend
+ * `ProductCatalogService` / `product-catalog.enums.ts` rules. Never invents defaults or policy:
+ * on `create`, every required catalogue field must be explicitly provided and well-formed before
+ * a governed proposal is sent; on `modify`, only provided mutable fields are checked.
+ */
+export function validateProductAuthoringValues(
+  values: Record<string, unknown>,
+  mode: 'create' | 'modify',
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+
+  const checkEnum = (
+    key: string,
+    raw: unknown,
+    allowed: readonly string[],
+    label: string,
+    required: boolean,
+  ) => {
+    const text = trimmed(raw)?.toUpperCase();
+    if (!text) {
+      if (required) errors[key] = `${label} is required.`;
+      return;
+    }
+    if (!allowed.includes(text)) {
+      errors[key] = `${label} must be one of: ${allowed.join(', ')}.`;
+    }
+  };
+
+  if (mode === 'create') {
+    const code = trimmed(values.code)?.toUpperCase();
+    if (!code) {
+      errors.code = 'Product code is required (3–80 characters: A–Z, 0–9, underscore).';
+    } else if (!PRODUCT_CODE_PATTERN.test(code)) {
+      errors.code = 'Product code must be 3–80 characters using A–Z, 0–9, or underscore.';
+    }
+  }
+
+  const name = trimmed(values.name);
+  if (mode === 'create' || values.name !== undefined) {
+    if (!name) {
+      errors.name = 'Product name is required (1–160 characters).';
+    } else if (name.length > 160) {
+      errors.name = 'Product name must be 160 characters or fewer.';
+    }
+  }
+
+  checkEnum('domain', values.domain, PRODUCT_DOMAINS, 'Domain', mode === 'create');
+
+  if (mode === 'create') {
+    const currency = trimmed(values.currency)?.toUpperCase();
+    if (!currency) {
+      errors.currency = 'Currency is required (3-letter ISO code).';
+    } else if (!CURRENCY_CODE_PATTERN.test(currency)) {
+      errors.currency = 'Currency must be a 3-letter ISO code.';
+    }
+
+    checkEnum('productScope', values.productScope, PRODUCT_SCOPES, 'Product scope', true);
+  }
+
+  checkEnum('status', values.status, PRODUCT_STATUSES, 'Lifecycle status', mode === 'create');
+  checkEnum(
+    'configurationStatus',
+    values.configurationStatus,
+    PRODUCT_CONFIG_STATUSES,
+    'Configuration status',
+    mode === 'create',
+  );
+
+  const reason = trimmed(values.reason);
+  if (!reason || reason.length > 500) {
+    errors.reason = 'A reason of 1–500 characters is required for a governed change.';
+  }
+
+  return errors;
+}
+
 /**
  * Build the exact request body for a maker phase. Only documented registry fields are emitted:
  * anything the form does not collect is omitted, never defaulted to a business value. The result is
  * then fingerprinted server-side together with `reason`, so the checker approves precisely this.
  */
-export function buildAuthoringPayload(
+function buildAuthoringPayloadForMode(
   domain: AuthoringDomain,
   values: Record<string, unknown>,
+  mode: 'create' | 'modify',
 ): Record<string, unknown> {
+  if (domain === 'products') {
+    const productErrors = validateProductAuthoringValues(values, mode);
+    const messages = Object.values(productErrors);
+    if (messages.length > 0) throw new Error(messages.join(' '));
+  }
+
   const reason = trimmed(values.reason);
   if (!reason || reason.length > 500)
     throw new Error('A reason of 1–500 characters is required for a governed change.');
@@ -906,13 +993,20 @@ function validateLimitDimensionBalance(payload: Record<string, unknown>): void {
     throw new Error(`${dimension} requires a value (an amount limit or a count limit).`);
 }
 
+export function buildAuthoringPayload(
+  domain: AuthoringDomain,
+  values: Record<string, unknown>,
+): Record<string, unknown> {
+  return buildAuthoringPayloadForMode(domain, values, 'create');
+}
+
 /** MODIFY adds the optimistic-concurrency version and must not resend identity fields. */
 export function buildModifyPayload(
   domain: AuthoringDomain,
   values: Record<string, unknown>,
   version: number,
 ): Record<string, unknown> {
-  const payload = buildAuthoringPayload(domain, values);
+  const payload = buildAuthoringPayloadForMode(domain, values, 'modify');
   for (const key of IMMUTABLE_ON_MODIFY[domain]) delete payload[key];
   if (domain !== 'limits') delete payload.productCode;
   payload.version = version;
