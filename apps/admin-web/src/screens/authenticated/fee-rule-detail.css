@@ -72,9 +72,8 @@
 .mn-cfg--rule-detail .mn-cfg__aside {
   display: none !important;
 }
-.mn-cfg.mn-cfg--rule-detail .mn-cfg__crumbs,
-.mn-cfg.mn-cfg--rule-detail .mn-cfg__title,
-.mn-cfg.mn-cfg--rule-detail .mn-cfg__lede {
+/* The root only holds the registry crumb, title and lede; the rule page supplies its own. */
+.mn-cfg.mn-cfg--rule-detail {
   display: none;
 }
 .mn-cfg--rule-detail .mn-cfg__main {

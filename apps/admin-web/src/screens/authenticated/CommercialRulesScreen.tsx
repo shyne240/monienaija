@@ -42,7 +42,7 @@ import {
   commissionRef,
   type CommissionNames,
 } from './commission-operator-form';
-import { FeeClocks, FeeTerms, feeRef, type FeeNames } from '../../components/FeeTerms';
+import { FeeClocks, feeRef, type FeeNames } from '../../components/FeeTerms';
 import { RewardTerms, RewardBoundary, RewardWindowTerms } from '../../components/RewardTerms';
 import { feeWallTimeToInstant } from '../../utils/fee-operator-time';
 import './operational-surfaces.css';
@@ -1025,21 +1025,6 @@ const RegistrySection: React.FC<{
                   <strong>No estimated policy.</strong> Use recorded configuration only. Reward
                   values are not inferred from a fee example or a preview.
                 </aside>
-                <details>
-                  <summary>Stored rule fields</summary>
-                  <StructuredKeyValueList data={selected} />
-                </details>
-              </>
-            ) : authoringDomain === 'fees' ? (
-              <>
-                <p>
-                  <a href={feeRef('rule', String(selected.id))} target="_blank" rel="noreferrer">
-                    Open saved fee rule
-                  </a>{' '}
-                  · v{String(selected.version)}
-                </p>
-                <FeeTerms terms={selected} />
-                <FeeConversionNote terms={selected} />
                 <details>
                   <summary>Stored rule fields</summary>
                   <StructuredKeyValueList data={selected} />

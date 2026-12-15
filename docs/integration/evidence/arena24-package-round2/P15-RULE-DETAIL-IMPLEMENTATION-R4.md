@@ -27,3 +27,16 @@ Structural (remaining): an empty band above the tab strip where the parent heade
 
 ## Capability gap (not implemented)
 - Approved "Prepare governed change" as a separate action: not implemented. The minimum backend contract needed is an approved fee-change draft endpoint that returns a draft ID and a validation result without writing configuration. The current governed proposal path is used instead.
+
+## Checkpoint 2 (P15 cleanup)
+- Empty band above the tabs removed: the registry root (`.mn-cfg`) is hidden while a rule page is open; the rule page supplies its own breadcrumb and title.
+- Legacy fee drawer branch removed (unreachable: the fee early return takes precedence whenever a fee row is selected). `FeeTerms` import removed from `CommercialRulesScreen.tsx`; `FeeTerms` component itself is unchanged and still used elsewhere.
+- Governed proposal action unchanged; entitlement still from `authoringActions`.
+- Role results from normal navigation (no writes sent in any run):
+  - finance-preparer: "Propose a governed change" enabled.
+  - finance-auditor: present, disabled.
+  - super-admin: present, disabled (no fee authoring entitlement for this role in this build).
+- Captures: `assets/p15-rule-detail-after-preparer-1440x1000.png` (entitled), `assets/p15-rule-detail-after-auditor-1440x1000.png` (restricted; not visually reviewed in this checkpoint).
+- Whole-frame comparison (preparer capture): mean abs channel diff 14.197; 11.585% of pixels over threshold 24. Not a conformance measure; the approved frame shows sample values and no apply panel.
+- Structural difference recorded: for the preparer, the existing "Approved change · apply" panel appears above the tabs (parent shell, role-dependent). Not part of the approved P15 frame.
+- Tests: m2-commercial-catalogue, fee-operator-workflow, applied-fee-cards, commercial-apply-refresh, approval-apply-refresh-screen: 49/49. `tsc` exit 0.
