@@ -21,6 +21,7 @@ https://docs.google.com/document/d/1jA7K79lHUspIZO7r-gdarQ1GffCh1guT5lWgOMYYvqA/
 | --- | --- | --- |
 | Tested code, G05–G07 | `b7af0f8` | Browser-accepted G06/G07 code and tests (66/66) |
 | Tested code, notification delivery inspector (N10 layout) | `5017ce8` | Two-card inspector; outcome classifier 8/8; browser-checked on a persisted SENT SMS row |
+| Tested code, N25 attempt history and N02/N09 frame-aligned tables | `ce289a7` (N02/N09 code), `f4d9ca1` (N25 card) | Targeted tests: notification suites 133/133; browser run on the real backend. Evidence `N02-N09-N25-EVIDENCE.md` |
 | Tested code, Pricing P06/P07 | `a02c42f` | Apply panel with requester/approver gate, live run |
 | Activation route reconciliation | `24f14cc` | Route resolved from `src/` |
 | Customer staff-message SMS | `c59f9ff` | Browser run on simulated console |
@@ -46,17 +47,18 @@ https://docs.google.com/document/d/1jA7K79lHUspIZO7r-gdarQ1GffCh1guT5lWgOMYYvqA/
 | Notification: N02, N05–N07, N09, N10, N15, N16, N25 | Browser read-only or API only; layout not compared | `FRAME-CONFORMANCE.csv` |
 | Not yet implemented or not assessed | Pricing P10–P21 (P10–P11 partial, wired read only); Administration remaining rows; Support, Risk, Institution and shared-state frames; staff WebAuthn, groups/bulk, provider activation (kept unavailable) | — |
 
-**Frame crosswalk (168 frames; `FRAME-CONFORMANCE.csv`; `--check` exit 0):**
-- Layout: 48 conforms, 39 partial, 81 not assessed.
-- API wiring: 60 wired-read, 40 wired-write, 1 not wired by design, 67 not assessed.
-- Browser: 79 driven, 75 not driven, and the rest as recorded per row.
-- Evidence: 94 real-backend, 4 simulated-provider, 2 Jest, 1 design-contract, 67 none.
+**Frame crosswalk (168 frames; `FRAME-CONFORMANCE.csv`; `--check` exit 0, regenerated at `53421c5`):**
+- Layout: 48 conforms, 42 partial, 78 not assessed.
+- API wiring: 61 wired-read, 42 wired-write, 1 not wired by design, 64 not assessed.
+- Evidence (each frame counted once): 92 browser-integrated against the real backend; 4 browser-driven on the simulated provider (N08, N11, N20, N25); 5 API-only; 2 Jest only (F10, F14); 1 design-contract only; 64 unverified.
 
 ## Round notes
 
 Event configuration (N17–N19, `06b6f89`): governed no-op EMAIL configuration bump, positive EMAIL enable refused by the checker in API and in the browser, rejected proposal not executable (409). Evidence: `EVENT-CONFIGURATION-CHAIN.md`. No channel enabled.
 
 N17–N19 read-back: the checker's browser reject of `9de46009-…` is recorded on the server (REJECTED, actor FINANCE_CONTROLLER, 04:21:46Z). The earlier "no request sent" reading was a stale list. EMAIL remains disabled. See `EVENT-CONFIGURATION-CHAIN.md`.
+
+N02/N09/N25 (`ce289a7`, `f4d9ca1`): frame-aligned events and deliveries tables; attempt-history card. Permission refusal for FINANCE_CONTROLLER is FUNCTION_MISSING (notification.view_deliveries), not institution scope. See `N02-N09-N25-EVIDENCE.md`.
 
 Delivery inspector (`5017ce8`): browser-checked on the persisted delivery. FINANCE_CONTROLLER (no `notification.view_deliveries` function) sees the permission banner and no delivery reads. API returns 403 `FUNCTION_MISSING` on the list and the detail. This is a function-permission refusal. The institution-scope predicate was NOT exercised.
 
@@ -140,17 +142,19 @@ https://drive.google.com/file/d/1Iyf-qMd0Tp9JU-9A13YzbSccI57LiuSL/view?usp=drive
 
 Earlier long-form tables (af1ab86-era revision lists and per-frame Drive IDs) are in git history at `c6620a9`. They are not repeated here.
 
-## 168-frame totals (this round, `FRAME-CONFORMANCE.csv`, `--check` exit 0)
+## 168-frame totals (`FRAME-CONFORMANCE.csv`, regenerated at `53421c5`)
 
-Layout: 48 conforms, 39 partial, 81 not assessed.
+Layout: 48 conforms, 42 partial, 78 not assessed.
+API wiring: 61 wired-read, 42 wired-write, 1 not wired by design, 64 not assessed.
 
-Evidence category (each frame counted once, by first matching rule):
-- Browser-integrated (browser driven in the disposable environment): 94
-- API-only (API wired, browser not driven): 7
-- Mocked or unit only (Jest): 2 (F10, F14)
-- Simulated provider frames (N08, N11, N20, N25): counted under browser-integrated, because browser acceptance was driven on the simulated provider
-- Unverified (no browser or API acceptance recorded; 2 of these were loaded in the browser only): 65
+Evidence categories (each frame counted once, first matching rule):
+- Browser-integrated, real backend: 92
+- Browser-driven on the simulated provider (N08, N11, N20, N25): 4. Not handset delivery.
+- API-only (API wired, no browser acceptance): 5
+- Jest only: 2 (F10, F14)
+- Design-contract only: 1
+- Unverified: 64
 
-These counts do not treat one passing API chain as acceptance. The frame status is the layout column and the browser column together.
+These totals are not a claim of frame acceptance. Layout, wiring and browser evidence are separate columns in the CSV. Earlier summaries in this index (for example, 94 browser-integrated and 79 browser-driven) predate the overlay corrections and are superseded by these numbers.
 
-Not in this round: layout comparisons for the remaining frames, Pricing P10–P21, and the G05/P07 batch comparison. Those counts are unchanged from the crosswalk.
+Not in this round: Pricing P10–P21, Administration remaining rows (N05, N06, N07, N15, N16), Support, Risk, Institution and shared-state frames, and the G05/P07 rendered comparisons.
