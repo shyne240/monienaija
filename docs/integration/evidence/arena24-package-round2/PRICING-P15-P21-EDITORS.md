@@ -47,9 +47,9 @@ The fee list now shows naira and percentages (`Flat fee ₦25.00`, `Rate 0.50%`)
 The authoring drawers were not exercised in the browser. Each governed chain above ran through the supported API against the real backend. The browser editor remains a dependency for a later round.
 
 ## P19 product configuration
-The product catalogue has two governed contracts. This round exercised `product.modify` (`PATCH /internal/products/:code`), which covers name, description, status, enabled and configuration status. No editor UI is built for it, and the stale-version refusal is recorded above. Product-governance records (`product.governance`, `/internal/product-governance/records`) are a separate contract and were not exercised.
+The product catalogue has two governed contracts. This round exercised `product.modify` (`PATCH /internal/products/:code`), which covers name, description, status, enabled and configuration status. The Products editor drawer ("Propose a governed change", `#authoring-description`, `#authoring-reason`) submits this maker request. Browser run this round: the maker drawer sent `PATCH /internal/products/CUSTOMER_FUNDING` (200) → approval `a27f51ed-5fa3-4622-8638-51e1de307bea` REQUESTED; checker approve (201) → APPROVED; the Approvals inbox under the APPROVED filter then showed the execute action, and the execute was performed in the UI → CONSUMED at 2026-12-15T11:04:44Z; product version 2→3, description changed, status, enabled and configuration unchanged. The earlier missing-from-DOM observation was caused by the inbox list filter, not by the approval: the item is listed only under APPROVED and was consumed by the time of the second check. The stale-version refusal is recorded above. Product-governance records (`product.governance`, `/internal/product-governance/records`) are a separate contract and were not exercised.
 
 ## Dependencies recorded
 - Agent-target commission and reward rules need a FINANCE_PREPARER scope that includes the Agent. Not granted here.
 - Authoring-drawer browser runs for P17, P18, P20 and P21.
-- P19 editor UI for the `product.modify` contract.
+- P19 browser run is complete for the description change; other `product.modify` fields (status, enabled, configuration) are not exercised in the browser.
