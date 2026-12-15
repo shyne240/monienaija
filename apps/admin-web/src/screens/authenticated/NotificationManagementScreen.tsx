@@ -2,6 +2,7 @@ import './operational-surfaces.css';
 import './notification-redesign.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NotificationTemplateWorkspace } from '../../components/NotificationTemplateWorkspace';
+import { classifyTestSendError, classifyTestSendResponse } from './notification-test-send-outcome';
 import { NotificationAudienceStatus } from './NotificationAudienceStatus';
 import { ProviderConfigurationWorkspace } from '../../components/ProviderConfigurationWorkspace';
 import { Alert, Button, Field, PageHeader } from '../../design-system/primitives';
@@ -1387,7 +1388,8 @@ const NotificationManagementWorkspace: React.FC<{
         return;
       }
 
-      if (res.data.status === 'FAILED') uncertain = true; // Provider failure does not prove non-delivery.
+      // Post-dispatch FAILED does not prove non-delivery; only SENT is a confirmed dispatch.
+      if (classifyTestSendResponse(res.data).kind !== 'SENT') uncertain = true;
       setTestOutcome(res.data);
     } catch (err: any) {
       if (err?.status === 429) {
@@ -1398,17 +1400,20 @@ const NotificationManagementWorkspace: React.FC<{
         setTestError(
           `Access denied (403): ${err.message || 'Workforce principal lacks dual-control permission for test-send.'}`,
         );
-      } else if (err?.status === 400 || err?.status === 422) {
-        // Server refused before dispatch (e.g. provider disabled). Nothing was sent.
-        uncertain = false;
-        setTestError(
-          `Test-send refused before dispatch; nothing was sent. ${err?.message || 'Request rejected.'}`,
-        );
       } else {
-        uncertain = true;
-        setTestError(
-          `Test-send outcome not confirmed. Check authorized audit and provider records before retrying. ${err?.message || 'Service unavailable.'}`,
-        );
+        // Structured classification: refusal only when the backend code proves no dispatch.
+        const cls = classifyTestSendError(err);
+        if (cls.kind === 'REFUSED_BEFORE_DISPATCH') {
+          uncertain = false;
+          setTestError(
+            `Test-send refused before dispatch; nothing was sent (${cls.code}). ${err?.message || ''}`.trim(),
+          );
+        } else {
+          uncertain = true;
+          setTestError(
+            `Test-send outcome not confirmed. Check authorized audit and provider records before retrying. ${err?.message || 'Service unavailable.'}`,
+          );
+        }
       }
     } finally {
       finishProbe(testChannel, uncertain);
