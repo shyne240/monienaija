@@ -102,3 +102,13 @@ Revision key: `24e997c` = P17/P18 page composition and tests; `c1a3e45` = P18/P1
 - N11: historical server refusal and current UI-disabled control recorded separately (`N11-EVIDENCE-SEPARATION.md`).
 - Drive uploads (anyone-with-link reader, not discoverable): literal URLs in `NOTIFICATIONS-PUBLICATION-BATCH-60C303C.md`. Signed-out fetch of the N01 overview link returned HTTP 500; not verified signed out.
 - Not done: live index in-place update and totals; Arena 21 reconciliation; remaining N-frame comparisons.
+
+## Arena 21 matrix dispositions, Arena 33 R7 integration and batch 2 (ebcacd1)
+
+- P19 receipt: superseded. Arena 33 completed P19 and P17 maker receipt acceptance at `arena/68f7b849-monienaija` (`d46d9ee`, `fecdab8`; published tip `fecdab826b2c185d60cffa57004174330c2c71e6`). Integrated locally as `4929f71` after review. Arena 33 ran the maker-side receipt, return, refusal and reload checks on disposable local PostgreSQL. No approval or execution was made. This record does not re-run them. The earlier "acceptance remains OPEN" statement above is withdrawn.
+- F1 (EMAIL `customer.staff_message` fan-out 400): verified closed at `fa5dbc6`. Not rerun.
+- Arena 21 matrix dispositions: every item in sections 1–3 classified against current source in `ARENA21-MATRIX-DISPOSITIONS-THIS-BATCH.md`. Classes: fixed (F1), partial, remaining, present in source (browser re-check pending), environmental, contract-dependent.
+- Batch 2 (`ebcacd1`): event drawer shows "Unchanged until application" and "Gate is not delivery … Message sent: No"; approvals panel shows decision checks; APPLIED rows show "Applied to the saved configuration. Message sent: No."
+- Browser check (SUPER_ADMIN, read-only, 0 writes): all three additions present. FINANCE_CONTROLLER normal navigation has no Notifications entry; not widened.
+- Verification: `tsc` 0; 22 Jest suites / 192 tests (notification, arena4, arena6, m1-shell); 9 suites / 126 tests (commercial and composition, after R7 merge).
+- Not done in this batch: CURRENT|PROPOSED diff and focused review pages (N05, N18, N21); activation and receipt cards (N06, N15, N19, N22, N23); N09 masked destination column; N07/N08/N20 provisioning, stage and review cards; N03 layout; N11 Result rules; shared shell S1–S3 (coordinator); N14 saved-send card (Arena 35). Customer 360 "Preview message" and "Confirm and send" preserved; Arena 35 decisions A and B not reopened.
