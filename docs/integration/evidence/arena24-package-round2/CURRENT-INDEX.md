@@ -232,7 +232,7 @@ Browser run on the simulated console provider: navigation, link refusal, preview
 
 ## Notification administration round (HEAD 6a1c7a0)
 
-- N03 SMS template: maker in browser; checker and executor by API; replay refused. Evidence: `SMS-TEMPLATE-PROPOSAL-CHAIN.md`. Separation gap: executor equals approver (second controller password not provided).
+- N03 SMS template: maker in browser; checker and executor by API; replay refused. Evidence: `SMS-TEMPLATE-PROPOSAL-CHAIN.md`. Executor is the approving checker by contract (`42fde15` correction); the earlier "separation gap" note was wrong. Role refusal (`ROLE_MISSING`) is not identity evidence.
 - Fix 91eb1b4: Email tab no longer requests templates for the SMS-only `customer.staff_message` (was a 400).
 - Delivery inspector 69e5ac2: simulated label for console-prefixed references; inferred, stated as such.
 - Crosswalk 6a1c7a0: N02, N07, N09, N10, N25 browser read-only; layout not compared.
@@ -246,3 +246,18 @@ Browser run on the simulated console provider: navigation, link refusal, preview
 | N03 SMS template open | `1x2ROe27VrbaKEf9zovx-7snj8yH1KzeT` | https://drive.google.com/file/d/1x2ROe27VrbaKEf9zovx-7snj8yH1KzeT/view?usp=drivesdk |
 | N03 server preview | `1vdQ9SGveluqfUMWqeCcSWvUxSomYB1zD` | https://drive.google.com/file/d/1vdQ9SGveluqfUMWqeCcSWvUxSomYB1zD/view?usp=drivesdk |
 | N03 submitted | `19Jmq6D5BGmNk98qPsCvDchl67zVozfbD` | https://drive.google.com/file/d/19Jmq6D5BGmNk98qPsCvDchl67zVozfbD/view?usp=drivesdk |
+
+## Email template chain (N04, N21–N22; HEAD d9675bd)
+
+- Round 1 (`7c849cc`): maker in browser; checker, executor and replay refusal by API. Approval `46a7a87c-1390-43a7-aeef-23ee24ded249`; template v2 active; EMAIL channel stays `enabled: false`.
+- Round 2 (`d9675bd`): maker in browser; independent FINANCE_CONTROLLER session in browser opened the queue, signed approval and executed. Approval `14f0cc88-4b58-4d65-a19a-af16fd7d05fb` CONSUMED; template v3 active; v2 and v1 inactive. Per-call status codes for the browser steps were not recorded; no 4xx responses were seen.
+- Evidence: `EMAIL-TEMPLATE-PROPOSAL-CHAIN.md`. Synthetic data, simulated providers, no email sent.
+
+| Artifact | Drive ID | Link |
+| --- | --- | --- |
+| ARENA24-EMAIL-TEMPLATE-PROPOSAL-CHAIN-d9675bd | `1tsSXJQqcWOlpZBLOnTPMQjXwljAfCAxw8pkcC45DQt0` | https://docs.google.com/document/d/1tsSXJQqcWOlpZBLOnTPMQjXwljAfCAxw8pkcC45DQt0/edit?usp=drivesdk |
+
+## Known index gaps
+
+- The "C-N12/N13/N14" label reported earlier does not occur anywhere in `docs/integration`; nothing to correct in the repository.
+- The self-row in the earlier uploaded copy still shows an interim ID. The live index is the URL in the section above.
