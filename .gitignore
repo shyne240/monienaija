@@ -5,6 +5,7 @@ coverage/
 .env.*
 *.env
 *.env.*
+sandbox-credentials*
 !.env.example
 *.log
  HEAD
