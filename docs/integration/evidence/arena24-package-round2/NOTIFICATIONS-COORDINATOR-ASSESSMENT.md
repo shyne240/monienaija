@@ -21,7 +21,7 @@ Approved frames: the N01–N25 PNGs are in the untracked design archive `google_
 
 - Approved N13 is a standalone "Preview customer message" page. The implemented flow is a panel inside Customer 360 (the `CustomerPersonalInformationPanel` / `Customer360Workspace` area). That file is Arena 35's ownership, so it is not edited here.
 - Button wording differs: approved "Preview recorded send outcome" vs implemented "Confirm and send". The approved "Save preview" control is not implemented. Recorded as a design limitation, not implemented.
-- Capability boundary is unchanged: SMS is the only channel; push and in-app are "Unavailable"; agent, staff and group messaging are "Not enabled" (N12). No real messages were sent.
+- Capability boundary is unchanged, and is scoped to customer messaging: customer custom messaging supports SMS only. The wider Notifications module is not SMS-only: email template and configuration workflows exist, with Email delivery disabled. Push and in-app are "Unavailable"; agent, staff and group messaging are "Not enabled" (N12). No real messages were sent.
 
 ## Tally (N01–N25, from FRAME-CONFORMANCE.csv)
 

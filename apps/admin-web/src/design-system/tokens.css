@@ -101,7 +101,7 @@
   --mn-radius-pill: 999px;
 
   /* Typography ------------------------------------------------------------- */
-  --mn-font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mn-font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --mn-font-size-2xs: 11px;
   --mn-font-size-xs: 12px;
   --mn-font-size-sm: 13px;

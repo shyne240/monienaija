@@ -44,3 +44,11 @@ Revision key: `24e997c` = P17/P18 page composition and tests; `c1a3e45` = P18/P1
 - P20/P21 "No estimated policy" callout: browser check still pending (row 14).
 - Module status is no longer "not started". Administration, Support, Institutions, Risk and shared states all have source screens and implementation commits. Their remaining work is listed frame by frame in `MODULE-RECONCILIATION-R4.md`.
 - Live-provider acceptance is not claimed anywhere in this record. Simulated and fixture evidence is labelled as such.
+
+## Notifications N13/N14 and shared typography (coordinator, this batch)
+
+- Functional evidence for N13/N14 is the historical Arena 21 browser run (`docs/integration/arena-21-customer-notifications-acceptance.md`) and the captures in `docs/integration/evidence/arena24-package-round2/assets/n13-customer-c1` to `c6`. Not re-run in this batch.
+- Layout comparison for N13/N14 is not done. The approved N13 is a standalone page; the implementation is the Customer 360 panel (Arena 35 ownership). The request is recorded in `docs/integration/evidence/arena24-package-round2/ARENA35-DEPENDENCY-REQUEST-CUSTOMER-NOTIFICATIONS.md`.
+- Capability boundary: customer custom messaging supports SMS only. The Notifications module includes email template and configuration workflows with Email delivery disabled. Push, in-app, agent, staff and group messaging remain closed.
+- Typography: Inter is loaded via `@fontsource/inter` (verified in Chromium on a static build; no page errors). Authenticated shell comparison is not done.
+- Authenticated browser acceptance for this batch: not run (no fixture credentials set in the sandbox).
