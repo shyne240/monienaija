@@ -60,3 +60,12 @@ Revision key: `24e997c` = P17/P18 page composition and tests; `c1a3e45` = P18/P1
 - Server: GET responses 200 for all three roles. A server refusal for an unauthorised write is not exercised in this batch; historical refusals for N11 remain as recorded.
 - Finding: the Provider Configuration tab (SUPER_ADMIN view) shows an inline activation attribution with a raw principal-style identifier. Owner review pending. Value not reproduced.
 - Sends, channel or provider enablement, grants: none.
+
+## Notification comparisons batch (local, after 4ac4ea5)
+
+- Arena 33 fetch: `git fetch origin refs/heads/arena/68f7b849-monienaija` succeeded; `FETCH_HEAD` resolved to `c06fd4461e2c395f79d80501ca08eccbb956a828`, and `git show --stat` matched the expected commit. R6 is NOT integrated here: the delta has not been reviewed against the current shell, and R6 remains partial acceptance including an unverified changed P19 receipt.
+- N02 and N09: layout comparisons recorded in `N02-N09-COMPARISON-THIS-BATCH.md`. Both remain `partial`. Deviations are recorded in the overlay; no frame conforms.
+- N01: top-level navigation follows the approved eight sections (4ac4ea5). Overview layout deviation remains and is recorded as partial.
+- N25: not compared in this batch. Remaining N-frames: not compared in this batch.
+- N11: UI refusal (disabled controls) is recorded separately from historical server-refusal evidence. This batch did not run a new backend refusal.
+- Read-only browser checks: 0 non-GET requests for every capture in this batch.
