@@ -527,6 +527,15 @@
 
 /* 320–1023: compact top bar + modal drawer, single content column. */
 @media (max-width: 1023px) {
+  /*
+   * Wide tables must stay inside their named ScrollRegion instead of widening the document.
+   * `clip` contains propagated horizontal overflow without creating a scroll container that
+   * would interfere with the sticky compact header.
+   */
+  .mn-shell {
+    overflow-x: clip;
+  }
+
   .mn-shell__content {
     padding-bottom: env(safe-area-inset-bottom, 0);
   }
