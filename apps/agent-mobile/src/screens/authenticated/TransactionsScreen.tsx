@@ -138,7 +138,6 @@ export const TransactionsScreen: React.FC = () => {
 
   const listHeader = (
     <View>
-      <Text style={styles.title}>Transaction History</Text>
       <Text style={styles.helper}>
         Server-recorded entries across all your Agent services. Pull to refresh.
       </Text>
@@ -233,11 +232,6 @@ const styles = StyleSheet.create({
   list: {
     padding: theme.spacing.xl,
     paddingBottom: theme.spacing.xxl,
-  },
-  title: {
-    fontSize: theme.typography.sizes.lg,
-    fontWeight: theme.typography.weights.bold,
-    color: brand.ink.strong,
   },
   helper: {
     fontSize: theme.typography.sizes.sm,

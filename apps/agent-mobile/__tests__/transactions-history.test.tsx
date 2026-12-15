@@ -128,6 +128,13 @@ describe('TransactionsScreen (unified Agent history)', () => {
     useAuthStore.setState({ agentId: 'agent-uuid-1' });
   });
 
+  test('does not repeat the navigator title in the history content', async () => {
+    mockApi.getAgentTransactions.mockResolvedValue(pageOf([]));
+    const { findByTestId, queryByText } = wrap(<TransactionsScreen />);
+    await findByTestId('history-empty');
+    expect(queryByText('Transaction History')).toBeNull();
+  });
+
   test('B.loading state renders while fetching', () => {
     mockApi.getAgentTransactions.mockReturnValue(new Promise(() => {}));
     const { getByText } = wrap(<TransactionsScreen />);

@@ -234,6 +234,12 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
   });
 
   describe('CreateSupportTicketScreen — Submission & Validation', () => {
+    test('does not repeat the navigator title in the form content', () => {
+      const { queryByText, getByTestId } = wrap(<CreateSupportTicketScreen />);
+      expect(queryByText('New Support Request')).toBeNull();
+      expect(getByTestId('support-input-subject')).toBeTruthy();
+    });
+
     test('validates minimum subject and description lengths client-side', async () => {
       const { getByTestId, getByText } = wrap(<CreateSupportTicketScreen />);
 

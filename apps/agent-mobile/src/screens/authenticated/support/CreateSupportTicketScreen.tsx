@@ -186,7 +186,6 @@ export const CreateSupportTicketScreen: React.FC = () => {
       style={styles.flex}
     >
       <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>New Support Request</Text>
         <Text style={styles.helper}>
           Describe the issue you are experiencing. Our support team will investigate and reply
           promptly.
@@ -304,11 +303,6 @@ const styles = StyleSheet.create({
     paddingBottom: theme.spacing.xxl,
     backgroundColor: brand.surface.page,
     gap: theme.spacing.md,
-  },
-  title: {
-    fontSize: theme.typography.sizes.lg,
-    fontWeight: theme.typography.weights.bold,
-    color: brand.ink.strong,
   },
   helper: {
     fontSize: theme.typography.sizes.sm,
