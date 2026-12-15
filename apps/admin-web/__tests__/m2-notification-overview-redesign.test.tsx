@@ -90,7 +90,7 @@ test('refresh does not present an earlier provider observation as current while 
     .mockResolvedValueOnce({ status: 'LIVE', data: status })
     .mockReturnValueOnce(pending.promise);
   render(<NotificationManagementScreen />);
-  await screen.findByText('CONSOLE_ONLY');
+  expect((await screen.findAllByText('CONSOLE_ONLY')).length).toBeGreaterThan(0);
   const refresh = await screen.findByRole('button', { name: 'Refresh Console' });
   fireEvent.click(refresh);
   expect(screen.queryByText('CONSOLE_ONLY')).toBeNull();
@@ -101,5 +101,5 @@ test('refresh does not present an earlier provider observation as current while 
     pending.resolve({ status: 'LIVE', data: status });
     await pending.promise;
   });
-  expect(await screen.findByText('CONSOLE_ONLY')).toBeTruthy();
+  expect((await screen.findAllByText('CONSOLE_ONLY')).length).toBeGreaterThan(0);
 });

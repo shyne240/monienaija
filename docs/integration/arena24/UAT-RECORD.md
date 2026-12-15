@@ -87,3 +87,9 @@ Revision key: `24e997c` = P17/P18 page composition and tests; `c1a3e45` = P18/P1
 - R6 browser verification: NOT run in this batch. The R6 frame results are not treated as accepted here.
 - P19 changed receipt: browser acceptance OPEN. Not exercised; not accepted.
 - Not done in this batch: N01 overview composition, N11 separated sections (recorded below in outline), redacted captures publication, live-index full-text update, remaining N-frame comparisons.
+
+## R6 read-only browser checks and N01 overview composition (after ebfa390)
+
+- R6 read-only probe (`r6_probe.cjs`, normal navigation, View details and Back only, 0 writes): SUPER_ADMIN, FINANCE_AUDITOR, FINANCE_PREPARER. Fee rule, commission rule and reward rule detail pages show no "Configuration workflow" aside and no apply panel; the registry header returns on Back. Propose buttons: preparer enabled; auditor and SUPER_ADMIN present but disabled. Limit rules nav item not found in this navigation; products row landed on reward rule details (known selector issue). P16-P19 editor pages not opened in this probe.
+- P19 changed receipt: NOT exercised. Acceptance remains OPEN. Exercising it needs a governed maker submission; none was executed.
+- N01 overview: approved composition implemented (channel summary row, Manage messages, Operational work), using existing tabs; read-only capture, 0 writes. Jest overview test adjusted to match the duplicate status text (findAllByText; stale-value check unchanged). Notification suites 132/132 after the adjustment.

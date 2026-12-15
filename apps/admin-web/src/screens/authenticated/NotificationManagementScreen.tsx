@@ -215,6 +215,8 @@ const NotificationManagementWorkspace: React.FC<{
   activeTabRef.current = activeTab;
   const activeTopTab = topTabs.find((top) => top.members.includes(activeTab)) ?? topTabs[0];
   const activeSubTabs = activeTopTab && activeTopTab.members.length > 1 ? activeTopTab.members : [];
+  const activeSendMessageTarget: NotificationAdminTab =
+    (topTabs.find((t) => t.key === 'sendMessage')?.members[0] as NotificationAdminTab | undefined) ?? 'audiences';
   const [templateJump, setTemplateJump] = useState<{
     channel: ManagedNotificationChannel;
     eventType: string;
@@ -1771,6 +1773,85 @@ const NotificationManagementWorkspace: React.FC<{
             {/* TAB 1: OVERVIEW (Capability 1) */}
             {activeTab === 'overview' && (
               <div style={styles.sectionStack} data-testid="notif-panel-overview">
+                {/* Approved N01 overview composition: channel summary row, then Manage messages and Operational work. Navigation only; no new functions. */}
+                <div data-testid="notif-overview-composition" style={{ display: 'grid', gap: 12 }}>
+                  <div
+                    data-testid="notif-overview-channel-row"
+                    style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}
+                  >
+                    <section style={styles.card} aria-label="SMS summary">
+                      <p style={{ margin: 0, fontSize: 11, letterSpacing: 0.6, color: '#52655f' }}>SMS</p>
+                      <h3 style={{ ...styles.cardTitle, margin: '4px 0' }}>
+                        {providerStatus?.sms?.operationalStatus ?? 'Status unavailable'}
+                      </h3>
+                      <small style={{ color: '#52655f' }}>No live receipt</small>
+                    </section>
+                    <section style={styles.card} aria-label="Email summary">
+                      <p style={{ margin: 0, fontSize: 11, letterSpacing: 0.6, color: '#52655f' }}>EMAIL</p>
+                      <h3 style={{ ...styles.cardTitle, margin: '4px 0' }}>
+                        {emailChannelBlocked
+                          ? 'Channel support unavailable'
+                          : ((providerStatus?.email as { operationalStatus?: string } | undefined)
+                              ?.operationalStatus ?? 'Status unavailable')}
+                      </h3>
+                      <small style={{ color: '#52655f' }}>Dark / fail closed until enabled and verified</small>
+                    </section>
+                    <section style={styles.card} aria-label="Push summary">
+                      <p style={{ margin: 0, fontSize: 11, letterSpacing: 0.6, color: '#52655f' }}>PUSH</p>
+                      <h3 style={{ ...styles.cardTitle, margin: '4px 0' }}>Inactive</h3>
+                      <small style={{ color: '#52655f' }}>Integration and device acceptance open. Not supported.</small>
+                    </section>
+                  </div>
+                  <div
+                    data-testid="notif-overview-work-row"
+                    style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: 12 }}
+                  >
+                    <section style={styles.card} aria-labelledby="notif-manage-messages-heading">
+                      <h3 id="notif-manage-messages-heading" style={styles.cardTitle}>Manage messages</h3>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '10px 0' }}>
+                        {visibleTabs.some((t) => t.key === 'events') && (
+                          <button type="button" style={styles.secondarySmallBtn} onClick={() => setActiveTab('events')}>
+                            Event catalogue
+                          </button>
+                        )}
+                        {visibleTabs.some((t) => t.key === 'smsTemplates') && (
+                          <button type="button" style={styles.secondarySmallBtn} onClick={() => setActiveTab('smsTemplates')}>
+                            SMS templates
+                          </button>
+                        )}
+                        {visibleTabs.some((t) => t.key === 'emailTemplates') && (
+                          <button type="button" style={styles.secondarySmallBtn} onClick={() => setActiveTab('emailTemplates')}>
+                            Email templates
+                          </button>
+                        )}
+                      </div>
+                      <div style={{ borderLeft: '3px solid #6c9881', padding: '8px 12px', background: '#f0f6f2', fontSize: 12 }}>
+                        <strong>Configuration stages</strong>
+                        <div>Proposal, independent decision, then activation. No message is sent by editing or previewing a template.</div>
+                      </div>
+                    </section>
+                    <section style={styles.card} aria-labelledby="notif-operational-work-heading">
+                      <h3 id="notif-operational-work-heading" style={styles.cardTitle}>Operational work</h3>
+                      <div style={{ display: 'grid', gap: 8, margin: '10px 0' }}>
+                        {visibleTabs.some((t) => t.key === 'deliveries') && (
+                          <button type="button" style={styles.secondarySmallBtn} onClick={() => setActiveTab('deliveries')}>
+                            Delivery history
+                          </button>
+                        )}
+                        {visibleTabs.some((t) => t.key === 'providers') && (
+                          <button type="button" style={styles.secondarySmallBtn} onClick={() => setActiveTab('providers')}>
+                            Governed providers
+                          </button>
+                        )}
+                        {topTabs.some((t) => t.key === 'sendMessage') && (
+                          <button type="button" style={styles.secondarySmallBtn} onClick={() => setActiveTab(activeSendMessageTarget)}>
+                            Custom messaging scope
+                          </button>
+                        )}
+                      </div>
+                    </section>
+                  </div>
+                </div>
                 <div className="notification-redesign__section-heading">
                   <p>WORKSPACE OVERVIEW</p>
                   <h2>Channel and service signals</h2>
