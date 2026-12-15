@@ -1,0 +1,20 @@
+{
+ "approved_size": [
+  1440,
+  1000
+ ],
+ "actual_size": [
+  1440,
+  1000
+ ],
+ "threshold": 24,
+ "comparable": true,
+ "mean_abs_channel_diff": 12.411,
+ "pixels_over_threshold_pct": 8.808,
+ "changed_bbox": [
+  9,
+  0,
+  1439,
+  999
+ ]
+}
