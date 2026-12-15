@@ -240,20 +240,22 @@ export const HomeScreen: React.FC = () => {
       <View style={styles.floatPanel} testID="financial-position-card">
         <View style={styles.floatHeaderRow}>
           <Text style={styles.floatLabel}>Available float</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={floatHidden ? 'Show float balance' : 'Hide float balance'}
-            onPress={() => setFloatHidden((v) => !v)}
-            testID="float-visibility-toggle"
-            style={styles.floatToggle}
-          >
-            <MaterialCommunityIcons
-              name={floatHidden ? 'eye-outline' : 'eye-off-outline'}
-              size={16}
-              color={brand.ink.body}
-            />
-            <Text style={styles.floatToggleText}>{floatHidden ? 'Show' : 'Hide'}</Text>
-          </Pressable>
+          {!financialQuery.isLoading && !financialQuery.isError && financial?.walletExists && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={floatHidden ? 'Show float balance' : 'Hide float balance'}
+              onPress={() => setFloatHidden((v) => !v)}
+              testID="float-visibility-toggle"
+              style={styles.floatToggle}
+            >
+              <MaterialCommunityIcons
+                name={floatHidden ? 'eye-outline' : 'eye-off-outline'}
+                size={16}
+                color={brand.ink.body}
+              />
+              <Text style={styles.floatToggleText}>{floatHidden ? 'Show' : 'Hide'}</Text>
+            </Pressable>
+          )}
         </View>
 
         {financialQuery.isLoading ? (

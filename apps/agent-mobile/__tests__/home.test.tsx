@@ -204,6 +204,7 @@ describe('HomeScreen (real Agent operating context)', () => {
 
     const { getByTestId, getByText } = wrap(<HomeScreen />);
     await waitFor(() => expect(getByTestId('financial-retry')).toBeTruthy());
+    expect(() => getByTestId('float-visibility-toggle')).toThrow();
     fireEvent.press(getByTestId('financial-retry'));
     await waitFor(() => expect(getByText('₦2,500.00')).toBeTruthy());
     expect(mockApi.getAgentFinancialPosition).toHaveBeenCalledTimes(2);
@@ -221,8 +222,9 @@ describe('HomeScreen (real Agent operating context)', () => {
     mockApi.getAgentCapabilities.mockResolvedValue(capabilitiesFixture);
     mockApi.getAgentReceivingNumber.mockResolvedValue(receivingFixture);
 
-    const { getByTestId } = wrap(<HomeScreen />);
+    const { getByTestId, queryByTestId } = wrap(<HomeScreen />);
     await waitFor(() => expect(getByTestId('financial-no-wallet')).toBeTruthy());
+    expect(queryByTestId('float-visibility-toggle')).toBeNull();
   });
 
   test('capability-driven visibility is fail-closed: denied services show reason, never enabled', async () => {
