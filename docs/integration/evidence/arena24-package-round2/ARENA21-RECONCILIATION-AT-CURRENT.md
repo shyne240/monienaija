@@ -35,3 +35,14 @@ Environment for this reconciliation: sandbox without PostgreSQL. The `test:pg` i
 ## Duplicate-fix check
 
 No historical defect was re-implemented in this batch. The registry correction (row 10) is already in source; the only change touched by this batch in the notification area was the N01 presentation and attribution work (`60c303c`).
+
+## F1 verification at current HEAD (this batch)
+
+- Matrix item F1 (EMAIL registry fan-out returned HTTP 400 for `customer.staff_message`, which is SMS-only) is **fixed**.
+- Fix commit: `10e22a6` ("request a channel's templates only for events that carry that channel"), an ancestor of the current branch HEAD. The EMAIL request filters on `emailEnabled !== undefined`.
+- Server guard retained: `notification-registry.service.ts` (refusal of EMAIL for SMS-only events) is unchanged.
+- Live read-only check, SUPER_ADMIN, Notifications > Email tab (`/tmp/vis3/email_tab_probe.cjs`, `writes []`): no "Template registry unavailable" banner, no "channel EMAIL is not available" text, zero HTTP 400 responses during navigation.
+- PostgreSQL suites run against the local loopback cluster (`DB_HOST=127.0.0.1`, `PG_TEST_CONFIRM_DISPOSABLE_CLUSTER=yes`):
+  - `test/arena21-customer-notification.integration.spec.ts`: 4/4 passed.
+  - `test/notification-registry.integration.spec.ts`: 10/10 passed.
+- Not yet reconciled in this batch: the remaining matrix items (P1 A–E, P2 typography and overflow, and the per-frame table). These are unchanged in status and require their own source and browser checks.
