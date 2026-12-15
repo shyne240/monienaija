@@ -191,6 +191,15 @@ https://drive.google.com/file/d/1T56RfMu6mnYQ83AtCePbhUt4l-9HncLD/view?usp=drive
 
 Status recorded in this batch: P10 partial, P11 partial, P13 partial, P14 partial, P12 not browser-verified. Details and dependencies are in `P11-P14-CONNECTED-LIMIT-JOURNEY.md`.
 
+## Pricing editors evidence: Drive publication (`f2c34b2`)
+
+Pricing P15–P21 editors evidence, including the P19 product-description chain completed in the browser (`f2c34b2`). Anyone with link, reader, not discoverable. Folder: `ARENA24-round2-corrected-package`.
+
+PRICING-P15-P21-EDITORS (`f2c34b2`)
+```
+https://docs.google.com/document/d/1vyj0IKx5sAydbonCCmdPT4ebGtdowA-L/edit?usp=drivesdk
+```
+
 ## Repository source for this index
 
 - Evidence folder: `docs/integration/evidence/arena24-package-round2/`
