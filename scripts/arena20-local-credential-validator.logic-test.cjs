@@ -1,96 +1,156 @@
 #!/usr/bin/env node
 /**
- * ARENA 20 — logic-mirror test for scripts/arena20-local-credential-validator.ps1
+ * ARENA 20 — JAVASCRIPT MIRROR test for scripts/arena20-local-credential-validator.ps1
  *
- * The .ps1 is AUTHORITATIVE for the owner's Windows machine. This harness mirrors the
- * exact same rules so they can be verified in environments without PowerShell, using
- * FAKE credentials only:
- *   - fixed official sandbox endpoints, verified TLS, redirects disabled
- *   - exactly ONE attempt per provider, NO credential swapping
- *   - authentication success requires documented POSITIVE success semantics;
- *     a generic non-401 (incl. 404/403/422) is NEVER treated as success
- *   - sanitized output; redaction self-test (exit 3 on leak in the .ps1)
+ * THIS IS A MIRROR, NOT NATIVE POWERSHELL.
+ * The .ps1 is AUTHORITATIVE; native offline behaviour is covered by
+ * scripts/arena20-local-credential-validator.native-test.ps1 (run on Windows).
+ * This harness mirrors the same rules for environments without PowerShell,
+ * using FAKE values only and NO network requests by default:
+ *   - explicit whitelisted LABELLED-file parsing (no shape/order guessing, no swap)
+ *   - missing / duplicate / unknown assignments reported without values
+ *   - one attempt per provider; fixed official sandbox endpoints (checked textually)
+ *   - success = documented positive semantics only:
+ *       Monnify 200 + requestSuccessful + accessToken; Dojah 200 + boolean "valid"
+ *     generic non-401 (404/403/422/...) is NEVER success
+ *   - redaction failure prints ONLY the fixed message "REDACTION_TEST=FAIL"
  *
- * Run:  node scripts/arena20-local-credential-validator.logic-test.cjs
- *       node scripts/arena20-local-credential-validator.logic-test.cjs --live
- *   --live also exercises the real fixed endpoints; in this egress-restricted
- *   sandbox the expected classification is NETWORK_BLOCKED (observed TLS failure).
- *
- * Output: test names + PASS/FAIL + summary only. Fake values never appear in output.
+ * Run:  node scripts/arena20-local-credential-validator.logic-test.cjs          (offline)
+ *       node scripts/arena20-local-credential-validator.logic-test.cjs --live   (opt-in transport probe)
  */
 'use strict';
 
 // ---------------------------------------------------------------------------
-// FAKE fixture — structurally identical to the owner's file, zero real values.
+// FAKE labelled fixture — mirrors the owner's file structure, zero real values.
+// Line plan: 1 For Monify | 3 Api Key | 5 secret Key | 7 base URL | 9 wallet |
+// 11 Contract Code | 14 For DOjah | 16 public header | 18 app id | 21 private
+// header | 23 secret | 25 api token | 27 key: | 29 token name:
 // ---------------------------------------------------------------------------
+const FAKE_API_KEY = 'MK_TEST_MIRRORFAKE01';                    // 20, underscore, caps+digits
+const FAKE_SECRET = 'MIRRORSecretABCDEFGH1234567890XY';         // 32 alnum
+const FAKE_WALLET = '1234567890';                               // 10 digits
+const FAKE_CONTRACT = '9876543210';                             // 10 digits
+const FAKE_APP_ID = ('Aa1_MirrorAppId_Xyz123456789012345678').slice(0, 33);   // 33, 2 underscores
+const FAKE_DJOAH_SECRET = ('Bb2_MirrorSecret_9876543210Abcdefghijk').slice(0, 33);
+
 const FAKE_FILE = [
-  'Sandbox keys:', // 1
-  '', // 2
-  'MK_TEST_FAKE123456', // 3  (18, two underscores, caps+digits — apiKey shape)
-  '', // 4
-  'FAKESECRET' + 'SSSSSSSSSSSSSSS' + '1234567', // 5  (32 alnum caps+digits — secret shape)
-  '', // 6
-  'https://sandbox.monnify.com', // 7  (URL reference — marker)
-  '', // 8
-  '1234567890', // 9  (10 digits — contract/account ambiguity)
-  '', // 10
-  '', // 11
-  'Dojah keys:', // 12 (section marker)
-  '', // 13
-  'server side only', // 14 (prose)
-  '', // 15
-  '', // 16 (placeholder — set below to exactly 33 chars)
-  '', // 17
-  '', // 18
-  'raw authorization', // 19 (prose)
-  '', // 20
-  '', // 21 (placeholder — set below to exactly 33 chars)
-  '', // 22
-  'not bearer', // 23 (prose)
-  '', // 24
-  'key: FakePublicKey123', // 25 (labelled — excluded by colon rule)
-  '', // 26
-  'env: SandboxMeta01', // 27 (labelled — excluded by colon rule)
+  'For Monify',                                   // 1  section
+  '',                                             // 2
+  `Api Key: ${FAKE_API_KEY}`,                     // 3  -> BANKING_MONNIFY_API_KEY
+  '',                                             // 4
+  `secret Key: ${FAKE_SECRET}`,                   // 5  -> BANKING_MONNIFY_SECRET_KEY
+  '',                                             // 6
+  'base URL: https://sandbox.monnify.com',        // 7  -> unknown assignment
+  '',                                             // 8
+  `wallet account number: ${FAKE_WALLET}`,        // 9  -> BANKING_MONNIFY_DISBURSEMENT_SOURCE_ACCOUNT_NUMBER
+  '',                                             // 10
+  `Contract Code: ${FAKE_CONTRACT}`,              // 11 -> BANKING_MONNIFY_CONTRACT_CODE
+  '',                                             // 12
+  '',                                             // 13
+  'For DOjah',                                    // 14 section
+  '',                                             // 15
+  'Sandbox public keys',                          // 16 header (structural)
+  '',                                             // 17
+  FAKE_APP_ID,                                    // 18 bare value -> DOJAH_APP_ID
+  '',                                             // 19
+  '',                                             // 20
+  'Sandbox private keys',                         // 21 header (structural)
+  '',                                             // 22
+  FAKE_DJOAH_SECRET,                              // 23 bare value -> DOJAH_SECRET_KEY
+  '',                                             // 24
+  'api token',                                    // 25 header (structural)
+  '',                                             // 26
+  'key: MirrorPubKey12345',                       // 27 -> unknown assignment
+  '',                                             // 28
+  'token name: MirrorTok01',                      // 29 -> unknown assignment
 ];
-FAKE_FILE[15] = ('Aa1_FakeApp_Id' + 'Xyz1234567890123456').slice(0, 33);
-FAKE_FILE[20] = ('Bb2_SecretKey_' + '9876543210Abcdefghij').slice(0, 33);
 
 // ---------------------------------------------------------------------------
 // Mirrored rules (kept 1:1 with the .ps1)
 // ---------------------------------------------------------------------------
-const MAX_PER_PROVIDER = 1; // exactly one attempt per provider (owner rule)
+const MAX_PER_PROVIDER = 1;
 const STOP_STATUSES = [419, 423, 425, 429];
 const STOP_BODY_PATTERN = /(rate.?limit|too many requests|lock.?out|account locked)/i;
+const WHITELIST = [
+  'BANKING_MONNIFY_API_KEY',
+  'BANKING_MONNIFY_SECRET_KEY',
+  'BANKING_MONNIFY_CLIENT_SECRET',
+  'BANKING_MONNIFY_CONTRACT_CODE',
+  'BANKING_MONNIFY_DISBURSEMENT_SOURCE_ACCOUNT_NUMBER',
+  'DOJAH_APP_ID',
+  'DOJAH_SECRET_KEY',
+];
 
-function parseFile(text) {
+function fieldForLabel(section, label) {
+  const l = label.replace(/[^a-z0-9]/gi, '').toLowerCase();
+  if (section === 'Monnify') {
+    if (l === 'apikey') return 'BANKING_MONNIFY_API_KEY';
+    if (l === 'clientsecret' || l === 'webhooksecret' || l === 'webhookkey') return 'BANKING_MONNIFY_CLIENT_SECRET';
+    if (l === 'secretkey' || l === 'secret') return 'BANKING_MONNIFY_SECRET_KEY';
+    if (l === 'contractcode') return 'BANKING_MONNIFY_CONTRACT_CODE';
+    if (['walletaccountnumber', 'disbursementaccount', 'disbursementsourceaccountnumber', 'sourceaccountnumber'].includes(l)) return 'BANKING_MONNIFY_DISBURSEMENT_SOURCE_ACCOUNT_NUMBER';
+    return null;
+  }
+  if (section === 'Dojah') {
+    if (l === 'appid' || l === 'applicationid') return 'DOJAH_APP_ID';
+    if (l === 'secretkey' || l === 'secret') return 'DOJAH_SECRET_KEY';
+    return null;
+  }
+  return null;
+}
+
+function parseLabelledFile(text) {
   const rawLines = text.split(/\r?\n/);
-  const monnify = [];
-  const dojah = [];
-  const unused = [];
-  let group = 'Monnify';
+  const assigned = {};      // field -> { line, value }
+  const duplicateLines = {}; // field -> [lines]
+  const unknown = [];
+  const structural = [];
+  const secrets = [];
+  let section = '';
+  let header = '';
+
+  const addAssigned = (field, lineNo, val) => {
+    secrets.push(val);
+    if (assigned[field]) {
+      if (!duplicateLines[field]) duplicateLines[field] = [assigned[field].line];
+      duplicateLines[field].push(lineNo);
+    } else {
+      assigned[field] = { line: lineNo, value: val };
+    }
+  };
+
   for (let i = 0; i < rawLines.length; i++) {
     const lineNo = i + 1;
     const v = (rawLines[i] || '').trim();
     if (v === '') continue;
     const low = v.toLowerCase();
-    if (low.includes('dojah')) { group = 'Dojah'; unused.push(lineNo); continue; }
-    if (low.includes('monnify')) { group = 'Monnify'; unused.push(lineNo); continue; }
-    if (/^\s*#/.test(v)) { unused.push(lineNo); continue; }
-    if (/\s/.test(v) || v.includes(':') || v.length < 8) { unused.push(lineNo); continue; }
-    (group === 'Monnify' ? monnify : dojah).push({ line: lineNo, value: v });
-  }
-  return { rawLines, monnify, dojah, unused };
-}
 
-function assignShapes(monnify) {
-  const apiKeyHits = monnify.filter((e) => /^[A-Za-z0-9_]{16,20}$/.test(e.value) && e.value.includes('_'));
-  const secretHits = monnify.filter((e) => /^[A-Za-z0-9]{32}$/.test(e.value));
-  const ambiguousHits = monnify.filter((e) => /^[0-9]{10}$/.test(e.value));
-  return {
-    apiKey: apiKeyHits.length === 1 ? apiKeyHits[0] : null,
-    secret: secretHits.length === 1 ? secretHits[0] : null,
-    ambiguous: ambiguousHits.length === 1 ? ambiguousHits[0] : null,
-  };
+    if (/^for\b/.test(low) && /mon/.test(low)) { section = 'Monnify'; header = ''; structural.push(lineNo); continue; }
+    if (/^for\b/.test(low) && /dojah/.test(low)) { section = 'Dojah'; header = ''; structural.push(lineNo); continue; }
+
+    const m = v.match(/^([^:=]{1,60})[:=]\s*(.*)$/);
+    if (m) {
+      const label = m[1].trim();
+      const val = m[2].trim();
+      if (val === '') { unknown.push(lineNo); continue; }
+      const field = fieldForLabel(section, label);
+      if (field) addAssigned(field, lineNo, val);
+      else unknown.push(lineNo);
+      continue;
+    }
+
+    if (/\s/.test(v)) { header = low; structural.push(lineNo); continue; }
+
+    let field = null;
+    if (section === 'Dojah' && /public/.test(header)) field = 'DOJAH_APP_ID';
+    else if (section === 'Dojah' && /private/.test(header)) field = 'DOJAH_SECRET_KEY';
+    if (!field) { unknown.push(lineNo); continue; }
+    addAssigned(field, lineNo, v);
+  }
+
+  const missing = WHITELIST.filter((f) => !assigned[f]);
+  const duplicates = Object.keys(duplicateLines).sort();
+  return { rawLines, assigned, missing, duplicates, duplicateLines, unknown, structural, secrets };
 }
 
 function isStopSignal(r) {
@@ -100,7 +160,6 @@ function isStopSignal(r) {
   return false;
 }
 
-// Monnify: PASS only on documented positive success (200 + requestSuccessful + token).
 function classifyMonnify(r) {
   if (isStopSignal(r)) return { result: 'STOP', status: r.status };
   if (r.stage === 'transport') return { result: 'NETWORK_BLOCKED', status: 0 };
@@ -118,73 +177,101 @@ function classifyMonnify(r) {
   return { result: 'INCONCLUSIVE', status: r.status, reason: 'non-401-without-documented-success' };
 }
 
-// Dojah: PASS only on documented positive success (HTTP 200 with valid flag).
-// Every generic non-401 (422/403/400/404/5xx...) is INCONCLUSIVE — never success.
+// Dojah: HTTP 200 ALONE IS NOT ENOUGH — documented shape (boolean "valid") required.
 function classifyDojah(r) {
   if (isStopSignal(r)) return { result: 'STOP', status: r.status };
   if (r.stage === 'transport') return { result: 'NETWORK_BLOCKED', status: 0 };
   if (r.redirect) return { result: 'INCONCLUSIVE', status: 0, reason: 'unexpected-redirect' };
-  switch (r.status) {
-    case 200: return { result: 'PASS', status: 200 };
-    case 401: return { result: 'REJECTED', status: 401 };
-    case 404: return { result: 'INCONCLUSIVE', status: 404, reason: 'generic-404-never-proof' };
-    case 422: return { result: 'INCONCLUSIVE', status: 422, reason: 'non-401-without-documented-success' };
-    case 403: return { result: 'INCONCLUSIVE', status: 403, reason: 'non-401-without-documented-success' };
-    default: return { result: 'INCONCLUSIVE', status: r.status, reason: 'non-401-without-documented-success' };
+  if (r.status === 200) {
+    let parsed = null;
+    try { parsed = JSON.parse(r.body); } catch { parsed = null; }
+    if (parsed && typeof parsed === 'object' && typeof parsed.valid === 'boolean') {
+      return { result: 'PASS', status: 200, reason: 'documented-shape-valid-flag' };
+    }
+    return { result: 'INCONCLUSIVE', status: 200, reason: 'unexpected-200-shape' };
   }
+  if (r.status === 401) return { result: 'REJECTED', status: 401 };
+  if (r.status === 404) return { result: 'INCONCLUSIVE', status: 404, reason: 'generic-404-never-proof' };
+  return { result: 'INCONCLUSIVE', status: r.status, reason: 'non-401-without-documented-success' };
 }
 
-// Plan simulator: same emission strings and control flow as the .ps1 —
-// exactly one attempt per provider, no swapping.
-function runPlan(parsed, assign, httpStub) {
+// Plan simulator: same emission strings and control flow as the .ps1.
+// opts.parseOnly  -> never calls httpStub (offline guarantee)
+// opts.injectLeak -> test-only redaction failure path
+function runPlan(parsed, httpStub, opts = {}) {
   const lines = [];
-  const secrets = [...parsed.monnify, ...parsed.dojah].map((e) => e.value);
+  const secrets = [...parsed.secrets];
   let stopped = false;
   let monAttempts = 0;
   let dojAttempts = 0;
+  let stubCalls = 0;
+
   lines.push('ARENA20-VALIDATOR-OUTPUT v1');
   lines.push(`FILE_LINES_TOTAL=${parsed.rawLines.length}`);
 
+  const parsedList = WHITELIST.filter((f) => parsed.assigned[f]).map((f) => `${f}@${parsed.assigned[f].line}`);
+  lines.push(`PARSED_FIELDS=${parsedList.length ? parsedList.join(',') : 'NONE'}`);
+  lines.push(`MISSING_FIELDS=${parsed.missing.length ? parsed.missing.join(',') : 'NONE'}`);
+  lines.push(`DUPLICATE_FIELDS=${parsed.duplicates.length
+    ? parsed.duplicates.map((f) => `${f}@${parsed.duplicateLines[f].join('/')}`).join(',')
+    : 'NONE'}`);
+  lines.push(`UNKNOWN_LINES=${parsed.unknown.length ? [...parsed.unknown].sort((a, b) => a - b).join(',') : 'NONE'}`);
+  lines.push(`UNUSED_LINES=${[...parsed.structural].sort((a, b) => a - b).join(',')}`);
+
+  const duplicateFor = (fields) => fields.find((f) => parsed.duplicateLines[f]) || null;
+  const missingFor = (fields) => {
+    const m = fields.filter((f) => !parsed.assigned[f]);
+    return m.length ? m.join(',') : null;
+  };
+
   if (!stopped) {
-    if (!assign.apiKey || !assign.secret) {
-      lines.push('MAP Monnify RESULT=INCONCLUSIVE reason=shape-assignment-failed');
-    } else {
+    const need = ['BANKING_MONNIFY_API_KEY', 'BANKING_MONNIFY_SECRET_KEY'];
+    const dup = duplicateFor(need);
+    const miss = missingFor(need);
+    if (dup) lines.push(`MAP Monnify RESULT=INCONCLUSIVE reason=duplicate-field:${dup} ATTEMPT=0/${MAX_PER_PROVIDER}`);
+    else if (miss) lines.push(`MAP Monnify RESULT=INCONCLUSIVE reason=missing-field:${miss} ATTEMPT=0/${MAX_PER_PROVIDER}`);
+    else if (opts.parseOnly) lines.push(`MAP Monnify RESULT=INCONCLUSIVE reason=parse-only ATTEMPT=0/${MAX_PER_PROVIDER}`);
+    else {
       monAttempts = 1;
+      stubCalls++;
+      // mirror .ps1: the derived base64 joins the redaction set unconditionally
+      secrets.push(Buffer.from(`${parsed.assigned.BANKING_MONNIFY_API_KEY.value}:${parsed.assigned.BANKING_MONNIFY_SECRET_KEY.value}`).toString('base64'));
       const res = classifyMonnify(httpStub('monnify'));
-      const mapLine = `MAP Monnify LINE=${assign.apiKey.line}->BANKING_MONNIFY_API_KEY LINE=${assign.secret.line}->BANKING_MONNIFY_SECRET_KEY ORDER=as-listed`;
+      const mapLine = `MAP Monnify LINE=${parsed.assigned.BANKING_MONNIFY_API_KEY.line}->BANKING_MONNIFY_API_KEY LINE=${parsed.assigned.BANKING_MONNIFY_SECRET_KEY.line}->BANKING_MONNIFY_SECRET_KEY`;
       if (res.result === 'STOP') {
         stopped = true;
         lines.push(`${mapLine} RESULT=INCONCLUSIVE HTTP=${res.status} ATTEMPT=1/${MAX_PER_PROVIDER} STOP=rate-limit-or-lockout-signal`);
       } else if (res.result === 'PASS') {
         lines.push(`${mapLine} RESULT=PASS HTTP=${res.status} ATTEMPT=1/${MAX_PER_PROVIDER}`);
       } else {
-        lines.push(`ATTEMPT Monnify ORDER=as-listed RESULT=${res.result} HTTP=${res.status} ATTEMPT=1/${MAX_PER_PROVIDER}`);
+        lines.push(`ATTEMPT Monnify RESULT=${res.result} HTTP=${res.status} ATTEMPT=1/${MAX_PER_PROVIDER}`);
         if (res.result === 'REJECTED') {
           lines.push(`${mapLine} RESULT=REJECTED ATTEMPT=1/${MAX_PER_PROVIDER} note=auth-failure-not-proof-of-swap-no-swap-performed`);
         }
       }
     }
-    if (assign.ambiguous) {
-      lines.push(`MAP Monnify LINE=${assign.ambiguous.line} RESULT=UNVERIFIED_AMBIGUOUS reason=contract-code-vs-account-number-auth-cannot-establish`);
-    }
   }
 
   if (!stopped) {
-    const d = [...parsed.dojah].sort((a, b) => a.line - b.line);
-    if (d.length !== 2) {
-      lines.push(`MAP Dojah RESULT=INCONCLUSIVE reason=expected-two-value-lines-found-${d.length}`);
-    } else {
+    const need = ['DOJAH_APP_ID', 'DOJAH_SECRET_KEY'];
+    const dup = duplicateFor(need);
+    const miss = missingFor(need);
+    if (dup) lines.push(`MAP Dojah RESULT=INCONCLUSIVE reason=duplicate-field:${dup} ATTEMPT=0/${MAX_PER_PROVIDER}`);
+    else if (miss) lines.push(`MAP Dojah RESULT=INCONCLUSIVE reason=missing-field:${miss} ATTEMPT=0/${MAX_PER_PROVIDER}`);
+    else if (opts.parseOnly) lines.push(`MAP Dojah RESULT=INCONCLUSIVE reason=parse-only ATTEMPT=0/${MAX_PER_PROVIDER}`);
+    else {
       dojAttempts = 1;
+      stubCalls++;
       const res = classifyDojah(httpStub('dojah'));
-      const mapLine = `MAP Dojah LINE=${d[0].line}->DOJAH_APP_ID LINE=${d[1].line}->DOJAH_SECRET_KEY ORDER=as-listed`;
-      let reason = res.reason ? ` reason=${res.reason}` : '';
+      const mapLine = `MAP Dojah LINE=${parsed.assigned.DOJAH_APP_ID.line}->DOJAH_APP_ID LINE=${parsed.assigned.DOJAH_SECRET_KEY.line}->DOJAH_SECRET_KEY`;
+      const reason = res.reason ? ` reason=${res.reason}` : '';
       if (res.result === 'STOP') {
         stopped = true;
         lines.push(`${mapLine} RESULT=INCONCLUSIVE HTTP=${res.status} ATTEMPT=1/${MAX_PER_PROVIDER} STOP=rate-limit-or-lockout-signal`);
       } else if (res.result === 'PASS') {
         lines.push(`${mapLine} RESULT=PASS HTTP=${res.status} ATTEMPT=1/${MAX_PER_PROVIDER}${reason}`);
       } else {
-        lines.push(`ATTEMPT Dojah ORDER=as-listed RESULT=${res.result} HTTP=${res.status} ATTEMPT=1/${MAX_PER_PROVIDER}${reason}`);
+        lines.push(`ATTEMPT Dojah RESULT=${res.result} HTTP=${res.status} ATTEMPT=1/${MAX_PER_PROVIDER}${reason}`);
         if (res.result === 'REJECTED') {
           lines.push(`${mapLine} RESULT=REJECTED ATTEMPT=1/${MAX_PER_PROVIDER} note=auth-failure-not-proof-of-swap-no-swap-performed`);
         }
@@ -192,137 +279,200 @@ function runPlan(parsed, assign, httpStub) {
     }
   }
 
-  if (stopped) lines.push('RUN_STOPPED reason=rate-limit-or-lockout-signal');
+  if (stopped) lines.push(`RUN_STOPPED reason=rate-limit-or-lockout-signal`);
   lines.push(`REQUESTS Monnify=${monAttempts}/${MAX_PER_PROVIDER} Dojah=${dojAttempts}/${MAX_PER_PROVIDER}`);
-  lines.push(`UNUSED_LINES=${[...parsed.unused].sort((a, b) => a - b).join(',')}`);
+
+  // Redaction self-test (same semantics as the .ps1)
   const outputText = lines.join('\n');
-  const leak = secrets.find((s) => s.length >= 4 && outputText.includes(s));
-  lines.push(leak ? 'REDACTION_TEST=FAIL' : 'REDACTION_TEST=PASS');
-  return { lines, leak: Boolean(leak), stopped, monAttempts, dojAttempts };
+  let checkText = outputText;
+  if (opts.injectLeak && secrets.length > 0) checkText = outputText + secrets[0];
+  const leak = secrets.some((s) => s.length >= 4 && checkText.includes(s));
+  if (leak) {
+    return { lines: ['REDACTION_TEST=FAIL'], leak: true, exitCode: 3, stubCalls, stopped, monAttempts, dojAttempts };
+  }
+  lines.push('REDACTION_TEST=PASS');
+  lines.push('DONE no-values-printed');
+  return { lines, leak: false, exitCode: 0, stubCalls, stopped, monAttempts, dojAttempts };
 }
 
 // ---------------------------------------------------------------------------
-// Tests
+// Tests (offline — no network requests; fake values only)
 // ---------------------------------------------------------------------------
 let failures = 0;
-const allFakeSecrets = [];
 function check(name, ok) {
   console.log(`${name}: ${ok ? 'PASS' : 'FAIL'}`);
   if (!ok) failures++;
 }
 
-const parsed = parseFile(FAKE_FILE.join('\n'));
-allFakeSecrets.push(...parsed.monnify.map((e) => e.value), ...parsed.dojah.map((e) => e.value));
+const parsed = parseLabelledFile(FAKE_FILE.join('\n'));
+const allFakeValues = [FAKE_API_KEY, FAKE_SECRET, FAKE_WALLET, FAKE_CONTRACT, FAKE_APP_ID, FAKE_DJOAH_SECRET];
 
-check('T01 parse: Monnify value lines are 3,5,9', JSON.stringify(parsed.monnify.map((e) => e.line)) === '[3,5,9]');
-check('T02 parse: Dojah value lines are 16,21', JSON.stringify(parsed.dojah.map((e) => e.line)) === '[16,21]');
-check('T03 parse: unused includes header/url/markers/prose/labelled', [1, 7, 12, 14, 19, 23, 25, 27].every((n) => parsed.unused.includes(n)));
+// --- labelled-file parsing (no shape/order guessing) ---
+check('P01 parse: explicit field@line assignment (API@3, SECRET@5, WALLET@9, CONTRACT@11, APP@18, DSECRET@23)',
+  parsed.assigned.BANKING_MONNIFY_API_KEY?.line === 3
+  && parsed.assigned.BANKING_MONNIFY_SECRET_KEY?.line === 5
+  && parsed.assigned.BANKING_MONNIFY_DISBURSEMENT_SOURCE_ACCOUNT_NUMBER?.line === 9
+  && parsed.assigned.BANKING_MONNIFY_CONTRACT_CODE?.line === 11
+  && parsed.assigned.DOJAH_APP_ID?.line === 18
+  && parsed.assigned.DOJAH_SECRET_KEY?.line === 23);
+check('P02 parse: missing whitelist field reported (CLIENT_SECRET only), without values',
+  JSON.stringify(parsed.missing) === JSON.stringify(['BANKING_MONNIFY_CLIENT_SECRET']));
+check('P03 parse: unknown assignments reported by line only (7, 27, 29)',
+  JSON.stringify([...parsed.unknown].sort((a, b) => a - b)) === JSON.stringify([7, 27, 29]));
+check('P04 parse: structural lines are section/headers (1,14,16,21,25)',
+  JSON.stringify([...parsed.structural].sort((a, b) => a - b)) === JSON.stringify([1, 14, 16, 21, 25]));
+check('P05 parse: no duplicates in the clean fixture',
+  parsed.duplicates.length === 0);
 
-const assign = assignShapes(parsed.monnify);
-check('T04 shapes: apiKey=line3, secret=line5, ambiguous=line9',
-  assign.apiKey && assign.apiKey.line === 3 && assign.secret && assign.secret.line === 5 && assign.ambiguous && assign.ambiguous.line === 9);
-
-check('T05 Monnify: transport error -> NETWORK_BLOCKED',
-  classifyMonnify({ stage: 'transport', status: 0, body: '' }).result === 'NETWORK_BLOCKED');
-check('T06 Monnify: 200 + requestSuccessful + token -> PASS (documented positive)',
-  classifyMonnify({ stage: 'http', status: 200, body: JSON.stringify({ requestSuccessful: true, responseBody: { accessToken: 'tok' } }) }).result === 'PASS');
-check('T07 Monnify: 200 + requestSuccessful=false -> REJECTED',
-  classifyMonnify({ stage: 'http', status: 200, body: JSON.stringify({ requestSuccessful: false }) }).result === 'REJECTED');
-check('T08 Monnify: 401 -> REJECTED',
-  classifyMonnify({ stage: 'http', status: 401, body: '' }).result === 'REJECTED');
-check('T09 Monnify: 429 -> STOP',
-  classifyMonnify({ stage: 'http', status: 429, body: '' }).result === 'STOP');
-check('T10 Monnify: rate-limit body text -> STOP (never printed)',
-  classifyMonnify({ stage: 'http', status: 500, body: 'Too many requests, slow down' }).result === 'STOP');
-check('T11 Monnify: 500 -> INCONCLUSIVE',
-  classifyMonnify({ stage: 'http', status: 500, body: 'oops' }).result === 'INCONCLUSIVE');
-
-check('T12 Dojah: HTTP200 (documented success, valid flag) -> PASS',
-  classifyDojah({ stage: 'http', status: 200, body: '' }).result === 'PASS');
-check('T13 Dojah: 401 -> REJECTED',
-  classifyDojah({ stage: 'http', status: 401, body: '' }).result === 'REJECTED');
-check('T14 Dojah: generic 404 -> INCONCLUSIVE (never PASS — owner rule)',
-  classifyDojah({ stage: 'http', status: 404, body: '' }).result === 'INCONCLUSIVE');
-check('T15 Dojah: 422 (unknown reference) -> INCONCLUSIVE, NOT success',
-  classifyDojah({ stage: 'http', status: 422, body: '' }).result === 'INCONCLUSIVE');
-check('T16 Dojah: 400 -> INCONCLUSIVE',
-  classifyDojah({ stage: 'http', status: 400, body: '' }).result === 'INCONCLUSIVE');
-check('T17 Dojah: 429 -> STOP',
-  classifyDojah({ stage: 'http', status: 429, body: '' }).result === 'STOP');
-check('T18 rule sweep: NO generic non-401 is ever classified PASS',
-  [400, 402, 403, 404, 410, 422, 500, 502, 503].every((s) => classifyDojah({ stage: 'http', status: s, body: '' }).result !== 'PASS')
-    && [400, 402, 403, 404, 410, 422, 500, 502, 503].every((s) => classifyMonnify({ stage: 'http', status: s, body: '' }).result !== 'PASS'));
-check('T19 Dojah: 403 -> INCONCLUSIVE (no documented-positive proof)',
-  classifyDojah({ stage: 'http', status: 403, body: '' }).result === 'INCONCLUSIVE');
-
-// Plan: both providers pass their single documented-success attempt; no swap exists
+// duplicate fixture: second Api Key line inside Monnify section
 {
-  const plan = runPlan(parsed, assign, (prov) =>
-    prov === 'monnify'
-      ? { stage: 'http', status: 200, body: JSON.stringify({ requestSuccessful: true, responseBody: { accessToken: 'x' } }) }
-      : { stage: 'http', status: 200, body: JSON.stringify({ valid: false }) });
-  const text = plan.lines.join('\n');
-  check('T20 plan: Monnify PASS as-listed at ATTEMPT=1/1 (no swap logic)',
-    /LINE=3->BANKING_MONNIFY_API_KEY LINE=5->BANKING_MONNIFY_SECRET_KEY ORDER=as-listed RESULT=PASS HTTP=200 ATTEMPT=1\/1/.test(text)
-    && !text.includes('swapped'));
-  check('T21 plan: line9 reported UNVERIFIED_AMBIGUOUS (auth cannot establish)',
-    text.includes('LINE=9 RESULT=UNVERIFIED_AMBIGUOUS'));
-  check('T22 plan: Dojah PASS as-listed at ATTEMPT=1/1 on HTTP200',
-    /LINE=16->DOJAH_APP_ID LINE=21->DOJAH_SECRET_KEY ORDER=as-listed RESULT=PASS HTTP=200 ATTEMPT=1\/1/.test(text));
-  check('T23 plan: budgets are 1/1 per provider and redaction passes',
-    text.includes('REQUESTS Monnify=1/1 Dojah=1/1') && text.includes('REDACTION_TEST=PASS') && !plan.leak);
+  const dupFile = [...FAKE_FILE];
+  dupFile.splice(3, 0, 'Api Key: MK_TEST_MIRRORFAKE02');   // becomes line 4
+  const dp = parseLabelledFile(dupFile.join('\n'));
+  check('P06 parse: duplicate assignment detected (BANKING_MONNIFY_API_KEY@3/4)',
+    dp.duplicates.length === 1 && dp.duplicates[0] === 'BANKING_MONNIFY_API_KEY'
+    && JSON.stringify(dp.duplicateLines.BANKING_MONNIFY_API_KEY) === JSON.stringify([3, 4]));
 }
 
-// Plan: rejection -> exactly one attempt, no swap retry, final MAP REJECTED note
+// missing-Djah fixture
 {
-  let monCalls = 0;
-  let dojCalls = 0;
-  const plan = runPlan(parsed, assign, (prov) => {
-    if (prov === 'monnify') { monCalls++; return { stage: 'http', status: 401, body: '' }; }
-    dojCalls++;
-    return { stage: 'http', status: 401, body: '' };
+  const noDojah = FAKE_FILE.slice(0, 11); // Monnify section only
+  const mp = parseLabelledFile(noDojah.join('\n'));
+  check('P07 parse: missing Dojah fields reported by name',
+    mp.missing.includes('DOJAH_APP_ID') && mp.missing.includes('DOJAH_SECRET_KEY'));
+}
+
+// --- classification: documented positive semantics only ---
+check('C01 Monnify: transport -> NETWORK_BLOCKED',
+  classifyMonnify({ stage: 'transport', status: 0, body: '' }).result === 'NETWORK_BLOCKED');
+check('C02 Monnify: 200 + requestSuccessful + token -> PASS',
+  classifyMonnify({ stage: 'http', status: 200, body: JSON.stringify({ requestSuccessful: true, responseBody: { accessToken: 'tok' } }) }).result === 'PASS');
+check('C03 Monnify: 200 + requestSuccessful=false -> REJECTED',
+  classifyMonnify({ stage: 'http', status: 200, body: JSON.stringify({ requestSuccessful: false }) }).result === 'REJECTED');
+check('C04 Monnify: 401 -> REJECTED',
+  classifyMonnify({ stage: 'http', status: 401, body: '' }).result === 'REJECTED');
+check('C05 Monnify: 429 -> STOP',
+  classifyMonnify({ stage: 'http', status: 429, body: '' }).result === 'STOP');
+check('C06 Dojah: 200 + documented shape (boolean valid) -> PASS',
+  classifyDojah({ stage: 'http', status: 200, body: JSON.stringify({ valid: false }) }).result === 'PASS');
+check('C07 Dojah: 200 WITHOUT valid flag -> INCONCLUSIVE (200 alone insufficient)',
+  classifyDojah({ stage: 'http', status: 200, body: JSON.stringify({ message: 'ok' }) }).result === 'INCONCLUSIVE'
+  && classifyDojah({ stage: 'http', status: 200, body: JSON.stringify({ message: 'ok' }) }).reason === 'unexpected-200-shape');
+check('C08 Dojah: 200 with non-boolean valid -> INCONCLUSIVE',
+  classifyDojah({ stage: 'http', status: 200, body: JSON.stringify({ valid: 'yes' }) }).result === 'INCONCLUSIVE');
+check('C09 Dojah: 200 with unparseable body -> INCONCLUSIVE',
+  classifyDojah({ stage: 'http', status: 200, body: 'not-json' }).result === 'INCONCLUSIVE');
+check('C10 Dojah: 401 -> REJECTED',
+  classifyDojah({ stage: 'http', status: 401, body: '' }).result === 'REJECTED');
+check('C11 Dojah: generic 404 -> INCONCLUSIVE (never proof)',
+  classifyDojah({ stage: 'http', status: 404, body: '' }).result === 'INCONCLUSIVE');
+check('C12 rule sweep: NO generic non-401 is ever PASS',
+  [400, 402, 403, 404, 410, 422, 500, 502, 503].every((s) => classifyDojah({ stage: 'http', status: s, body: '' }).result !== 'PASS'
+    && classifyMonnify({ stage: 'http', status: s, body: '' }).result !== 'PASS'));
+check('C13 Dojah: 422 -> INCONCLUSIVE with non-401 reason',
+  classifyDojah({ stage: 'http', status: 422, body: '' }).result === 'INCONCLUSIVE');
+
+// --- plan: offline guarantees, one attempt, skip reasons ---
+{
+  let stubCalls = 0;
+  const plan = runPlan(parsed, () => { stubCalls++; return { stage: 'http', status: 200, body: JSON.stringify({ valid: true }) }; }, { parseOnly: true });
+  const text = plan.lines.join('\n');
+  check('T01 plan (parse-only): ZERO stub/network calls, both providers reason=parse-only',
+    stubCalls === 0 && plan.stubCalls === 0
+    && text.includes('MAP Monnify RESULT=INCONCLUSIVE reason=parse-only ATTEMPT=0/1')
+    && text.includes('MAP Dojah RESULT=INCONCLUSIVE reason=parse-only ATTEMPT=0/1')
+    && text.includes('REQUESTS Monnify=0/1 Dojah=0/1'));
+  check('T02 plan (parse-only): report carries names/lines only and passes redaction',
+    text.includes('PARSED_FIELDS=BANKING_MONNIFY_API_KEY@3,BANKING_MONNIFY_SECRET_KEY@5,BANKING_MONNIFY_CONTRACT_CODE@11,BANKING_MONNIFY_DISBURSEMENT_SOURCE_ACCOUNT_NUMBER@9,DOJAH_APP_ID@18,DOJAH_SECRET_KEY@23')
+    && text.includes('MISSING_FIELDS=BANKING_MONNIFY_CLIENT_SECRET')
+    && text.includes('UNKNOWN_LINES=7,27,29')
+    && text.includes('DUPLICATE_FIELDS=NONE')
+    && text.includes('REDACTION_TEST=PASS')
+    && !plan.leak
+    && !allFakeValues.some((v) => text.includes(v)));
+}
+{
+  let stubCalls = 0;
+  const plan = runPlan(parsed, (prov) => {
+    stubCalls++;
+    return prov === 'monnify'
+      ? { stage: 'http', status: 200, body: JSON.stringify({ requestSuccessful: true, responseBody: { accessToken: 'x' } }) }
+      : { stage: 'http', status: 200, body: JSON.stringify({ valid: true }) };
   });
   const text = plan.lines.join('\n');
-  check('T24 plan: REJECTED -> single attempt only (no credential swap performed)',
-    monCalls === 1 && dojCalls === 1 && plan.monAttempts === 1 && plan.dojAttempts === 1
-    && text.includes('ATTEMPT Monnify ORDER=as-listed RESULT=REJECTED HTTP=401 ATTEMPT=1/1')
-    && text.includes('MAP Monnify LINE=3->BANKING_MONNIFY_API_KEY LINE=5->BANKING_MONNIFY_SECRET_KEY ORDER=as-listed RESULT=REJECTED ATTEMPT=1/1 note=auth-failure-not-proof-of-swap-no-swap-performed')
-    && text.includes('MAP Dojah LINE=16->DOJAH_APP_ID LINE=21->DOJAH_SECRET_KEY ORDER=as-listed RESULT=REJECTED ATTEMPT=1/1 note=auth-failure-not-proof-of-swap-no-swap-performed')
-    && !text.includes('swapped'));
+  check('T03 plan: exactly one attempt per provider, PASS lines with documented reasons',
+    stubCalls === 2 && plan.monAttempts === 1 && plan.dojAttempts === 1
+    && /MAP Monnify LINE=3->BANKING_MONNIFY_API_KEY LINE=5->BANKING_MONNIFY_SECRET_KEY RESULT=PASS HTTP=200 ATTEMPT=1\/1/.test(text)
+    && /MAP Dojah LINE=18->DOJAH_APP_ID LINE=23->DOJAH_SECRET_KEY RESULT=PASS HTTP=200 ATTEMPT=1\/1 reason=documented-shape-valid-flag/.test(text)
+    && text.includes('REQUESTS Monnify=1/1 Dojah=1/1')
+    && !allFakeValues.some((v) => text.includes(v)));
 }
-
-// Plan: stop on first rate-limit signal — Dojah never attempted
 {
-  const plan = runPlan(parsed, assign, () => ({ stage: 'http', status: 429, body: '' }));
+  const dp = parseLabelledFile([...FAKE_FILE.slice(0, 11)].join('\n')); // missing Dojah
+  let stubCalls = 0;
+  const plan = runPlan(dp, () => { stubCalls++; return { stage: 'http', status: 200, body: '{}' }; }, { parseOnly: false });
   const text = plan.lines.join('\n');
-  check('T25 plan: 429 stops the whole run (Dojah attempts=0)',
-    plan.stopped && plan.dojAttempts === 0 && text.includes('RUN_STOPPED reason=rate-limit-or-lockout-signal')
+  check('T04 plan: missing Dojah pair -> skip with missing-field reason, no call for Dojah',
+    stubCalls === 1 // only Monnify attempted (would be), Dojah skipped
+    && text.includes('MAP Dojah RESULT=INCONCLUSIVE reason=missing-field:DOJAH_APP_ID,DOJAH_SECRET_KEY ATTEMPT=0/1'));
+}
+{
+  const dupFile = [...FAKE_FILE];
+  dupFile.splice(3, 0, 'Api Key: MK_TEST_MIRRORFAKE02');
+  const dp = parseLabelledFile(dupFile.join('\n'));
+  let stubCalls = 0;
+  const plan = runPlan(dp, () => { stubCalls++; return { stage: 'http', status: 200, body: '{}' }; }, {});
+  const text = plan.lines.join('\n');
+  check('T05 plan: duplicate field -> Monnify skipped (duplicate-field), Dojah still attempted',
+    text.includes('MAP Monnify RESULT=INCONCLUSIVE reason=duplicate-field:BANKING_MONNIFY_API_KEY ATTEMPT=0/1')
+    && stubCalls === 1 && !text.includes('swapped'));
+}
+{
+  let stubCalls = 0;
+  const plan = runPlan(parsed, () => { stubCalls++; return { stage: 'http', status: 429, body: '' }; });
+  const text = plan.lines.join('\n');
+  check('T06 plan: 429 stop signal halts the run (Dojah not attempted)',
+    plan.stopped && stubCalls === 1 && text.includes('RUN_STOPPED reason=rate-limit-or-lockout-signal')
     && text.includes('REQUESTS Monnify=1/1 Dojah=0/1'));
 }
-
-// Plan: Dojah generic non-401 never becomes success
 {
-  const plan = runPlan(parsed, assign, (prov) =>
-    prov === 'monnify'
-      ? { stage: 'http', status: 200, body: JSON.stringify({ requestSuccessful: true, responseBody: { accessToken: 'x' } }) }
-      : { stage: 'http', status: 422, body: '' });
-  const text = plan.lines.join('\n');
-  check('T26 plan: Dojah 422 stays INCONCLUSIVE (non-401 never success) with reason code',
-    text.includes('ATTEMPT Dojah ORDER=as-listed RESULT=INCONCLUSIVE HTTP=422 ATTEMPT=1/1 reason=non-401-without-documented-success')
-    && !text.includes('Dojah LINE=16->DOJAH_APP_ID LINE=21->DOJAH_SECRET_KEY ORDER=as-listed RESULT=PASS'));
+  const plan = runPlan(parsed, () => { throw new Error('must not be called'); }, { injectLeak: true, parseOnly: true });
+  check('R01 redaction failure: output is ONLY the fixed generic message, exit 3',
+    plan.exitCode === 3 && plan.lines.length === 1 && plan.lines[0] === 'REDACTION_TEST=FAIL'
+    && !plan.lines.join('\n').includes('PARSED_FIELDS'));
+  check('R02 redaction failure: no fake value present in that fixed output',
+    !allFakeValues.some((v) => plan.lines.join('\n').includes(v)));
+}
+{
+  const plan = runPlan(parsed, () => { throw new Error('must not be called'); }, { parseOnly: true });
+  check('R03 clean run prints REDACTION_TEST=PASS and DONE (never a value)',
+    plan.lines.includes('REDACTION_TEST=PASS') && plan.lines.includes('DONE no-values-printed'));
 }
 
-// Redaction detector: a deliberate leak must be caught
+// --- textual property checks against the ACTUAL committed .ps1 source ---
 {
-  const fake = parsed.monnify[0].value;
-  const leakedText = `something ${fake} something`;
-  const caught = [...allFakeSecrets].some((s) => s.length >= 4 && leakedText.includes(s));
-  check('T27 redaction detector catches a deliberate leak', caught);
+  const fs = require('fs');
+  const path = require('path');
+  const ps1 = fs.readFileSync(path.join(__dirname, 'arena20-local-credential-validator.ps1'), 'utf8');
+  check('S01 script: fixed official sandbox endpoints only (URL literals confined to the two hosts)',
+    (ps1.match(/https?:\/\/[^'"\s)]+/g) || []).every((u) => u.startsWith('https://sandbox.monnify.com/') || u.startsWith('https://sandbox.dojah.io/')));
+  check('S02 script: verified TLS (no certificate-validation bypass) + MaximumRedirection = 0',
+    !/SkipCertificateCheck|ServerCertificateValidationCallback|DangerousAllowAny/.test(ps1)
+    && ps1.includes('MaximumRedirection = 0'));
+  check('S03 script: one attempt per provider, no swap, fixed redaction failure message',
+    ps1.includes('$MAX_PER_PROVIDER = 1') && !ps1.includes('swapped')
+    && ps1.includes("Write-Output 'REDACTION_TEST=FAIL'"));
+  check('S04 script: whitelist parsing present; Dojah 200 requires boolean valid shape',
+    ps1.includes('$WHITELIST') && ps1.includes("'valid'") && ps1.includes('[bool]'));
 }
 
+// --- opt-in live transport probe (OFF unless --live; not run by default) ---
 (async () => {
-  // Live transport check against the FIXED official sandbox endpoints (fake credentials).
-  // Expected in this sandbox: NETWORK_BLOCKED (observed TLS failure — no HTTP response).
+  if (!process.argv.includes('--live')) {
+    console.log('LIVE: skipped (opt-in only — no provider probes by default)');
+    console.log(`SUMMARY failures=${failures}`);
+    process.exit(failures === 0 ? 0 : 1);
+  }
   const liveAttempt = async (url, opts) => {
     try {
       const res = await fetch(url, { ...opts, signal: AbortSignal.timeout(8000), redirect: 'manual' });
@@ -331,22 +481,15 @@ check('T19 Dojah: 403 -> INCONCLUSIVE (no documented-positive proof)',
       return { stage: 'transport', status: 0, body: '' };
     }
   };
-  const fakeKey = parsed.monnify[0].value;
-  const fakeSec = parsed.monnify[1].value;
-  const basic = Buffer.from(`${fakeKey}:${fakeSec}`, 'utf8').toString('base64');
+  const basic = Buffer.from(`${FAKE_API_KEY}:${FAKE_SECRET}`, 'utf8').toString('base64');
   const m = await liveAttempt('https://sandbox.monnify.com/api/v1/auth/login', {
-    method: 'POST',
-    headers: { Authorization: `Basic ${basic}`, Accept: 'application/json' },
+    method: 'POST', headers: { Authorization: `Basic ${basic}`, Accept: 'application/json' },
   });
   const d = await liveAttempt('https://sandbox.dojah.io/api/v1/messaging/otp/validate?code=1234&reference_id=00000000-0000-0000-0000-000000000000', {
-    method: 'GET',
-    headers: { AppId: parsed.dojah[0].value, Authorization: parsed.dojah[1].value, Accept: 'application/json' },
+    method: 'GET', headers: { AppId: FAKE_APP_ID, Authorization: FAKE_DJOAH_SECRET, Accept: 'application/json' },
   });
-  const mClass = classifyMonnify(m).result;
-  const dClass = classifyDojah(d).result;
-  console.log(`T28 live Monnify transport classification: ${mClass}${mClass === 'NETWORK_BLOCKED' ? ' (expected in this sandbox)' : ''}`);
-  console.log(`T29 live Dojah transport classification: ${dClass}${dClass === 'NETWORK_BLOCKED' ? ' (expected in this sandbox)' : ''}`);
-
+  console.log(`LIVE Monnify: ${classifyMonnify(m).result}`);
+  console.log(`LIVE Dojah: ${classifyDojah(d).result}`);
   console.log(`SUMMARY failures=${failures}`);
   process.exit(failures === 0 ? 0 : 1);
 })();

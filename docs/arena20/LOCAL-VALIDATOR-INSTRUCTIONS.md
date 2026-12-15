@@ -28,19 +28,28 @@ instructions. The exact commit SHA and file path are provided in the conversatio
    output is safe to paste: it contains no values, fragments, encoded credentials, or
    provider response bodies — only line numbers, classifications, and status codes.
 
+The parser uses **explicit whitelisted field names** from your labels (no shape guessing,
+no order guessing, no credential swapping). Missing, duplicate and unknown assignments are
+reported by field name / line number only.
+
+Optional offline regression test on your machine (no network):
+`powershell -ExecutionPolicy Bypass -File .\arena20-local-credential-validator.native-test.ps1`
+
 ## Reading the output
 
 | Field | Meaning |
 |---|---|
-| `RESULT=PASS` | **Documented positive success semantics only** — Monnify: HTTP 200 + `requestSuccessful` + access token present; Dojah: HTTP 200 (documented success response). A generic non-401 (incl. 422/403/404) is **never** treated as success |
+| `PARSED_FIELDS` | Whitelisted fields found in your labelled file, as `FIELD@line` (names and line numbers only) |
+| `MISSING_FIELDS` | Whitelisted fields not present in the file (names only) |
+| `DUPLICATE_FIELDS` | Fields assigned more than once (`FIELD@lines`) — that provider is skipped, never swapped |
+| `UNKNOWN_LINES` | Lines that look like assignments but match no whitelisted field (line numbers only) |
+| `RESULT=PASS` | **Documented positive success semantics only** — Monnify: HTTP 200 + `requestSuccessful` + access token present; Dojah: HTTP 200 **plus the documented response shape** (boolean `valid` flag); unexpected 200 bodies stay INCONCLUSIVE. A generic non-401 (incl. 422/403/404) is **never** treated as success |
 | `RESULT=REJECTED` | Documented credential rejection (HTTP 401, or Monnify `requestSuccessful=false`). **Not** treated as proof values are swapped — expiry, revocation, or wrong environment are equally possible |
-| `RESULT=INCONCLUSIVE` | Any non-401 without documented positive success (422 unknown reference, 403, 400, generic 404, 5xx), unparseable body, or shape-assignment failure — **never counted as accepted credentials** |
+| `RESULT=INCONCLUSIVE` | Any non-401 without documented positive success (422, 403, 400, generic 404, 5xx), HTTP 200 without the documented shape, missing/duplicate required fields, or parse-only mode — **never counted as accepted credentials** |
 | `RESULT=NETWORK_BLOCKED` | DNS/TLS/connection failed before any HTTP request reached the provider (typical inside restricted sandboxes) |
-| `RESULT=UNVERIFIED_AMBIGUOUS` | The 10-digit line: contract-code vs account-number cannot be established by authentication — stays unverified |
-| `ORDER=as-listed` | The single attempt uses the labelled roles exactly as listed — **no credential swapping is ever performed** |
 | `ATTEMPT=1/1` | Exactly one attempt per provider (hard cap — no retries, no swaps) |
 | `STOP=rate-limit-or-lockout-signal` | HTTP 419/423/425/429 or rate-limit/lockout body text — the whole run stops immediately |
-| `REDACTION_TEST=PASS` | Built-in self-check: no input value (or base64 form) appears in the output. `FAIL` exits with code 3 — do not paste that run |
+| `REDACTION_TEST=PASS` | Built-in self-check: no input value (or base64 form) appears in the output. On failure the script prints **only** the fixed message `REDACTION_TEST=FAIL` and exits 3 — the contaminated output is never shown |
 
 Exit codes: `0` completed · `2` usage/parse error · `3` redaction self-test failure.
 
