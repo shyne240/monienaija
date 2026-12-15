@@ -88,15 +88,16 @@ export const FILTERS: Readonly<Record<string, readonly Filter[]>> = {
 
 export const WINDOW_STATES = ['In window', 'Scheduled', 'Ended', 'Window unavailable'] as const;
 /**
- * Combined operational meaning. The stored active flag and the date window are separate facts:
- * a rule is applied only when the flag is on AND its date window contains the instant. The
- * window label alone never says the rule is applied.
+ * Combined eligibility meaning. The stored active flag and the date window are separate facts.
+ * Flag and dates establish only that a rule is eligible in time. They do not show that it was
+ * selected for a transaction: that needs resolver or transaction evidence, which this list does
+ * not read.
  */
 export function operationalStatus(row: DataRecord, at: number): string {
   if (row.isActive !== true) return 'Not applied: flag off';
   switch (windowState(row, at)) {
     case 'In window':
-      return 'Applied now';
+      return 'Active and in date window';
     case 'Scheduled':
       return 'Not applied yet: starts later';
     case 'Ended':

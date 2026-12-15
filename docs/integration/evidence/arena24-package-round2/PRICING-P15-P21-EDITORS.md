@@ -60,7 +60,7 @@ The date window and the active flag are separate facts. The fee list shows "Date
 Browser read (`/tmp/p15/combos-browser.cjs`, read-only, WRITES []), with four rows on the disposable DB:
 | Row | Flag | Date window | Operational status |
 |---|---|---|---|
-| Real WALLET_TRANSFER rule `b7e11b94-…` | Yes | In window | Applied now |
+| Real WALLET_TRANSFER rule `b7e11b94-…` | Yes | In window | Active and in date window |
 | SYNTHETIC-P15-FIXTURE scheduled | Yes | Scheduled | Not applied yet: starts later |
 | SYNTHETIC-P15-FIXTURE in window, flag off | No | In window | Not applied: flag off |
 | SYNTHETIC-P15-FIXTURE ended | Yes | Ended | Not applied: window ended |

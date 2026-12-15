@@ -10,7 +10,7 @@ const row = (over: Record<string, unknown>) => ({
 
 describe('P15 combined operational meaning', () => {
   it('applies only when the flag is on and the window contains the instant', () => {
-    expect(operationalStatus(row({}), at)).toBe('Applied now');
+    expect(operationalStatus(row({}), at)).toBe('Active and in date window');
   });
   it('a date-effective rule with the flag off is never applied', () => {
     expect(operationalStatus(row({ isActive: false }), at)).toBe('Not applied: flag off');

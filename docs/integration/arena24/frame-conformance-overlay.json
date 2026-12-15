@@ -876,8 +876,8 @@
     "api_wiring": "wired-read",
     "browser_acceptance": "driven-browser-combinations-read-only",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Date window and active flag are shown separately, with an Operational status column (Applied now / Not applied: flag off / Not applied yet: starts later / Not applied: window ended). Browser-verified on seeded synthetic fixtures plus the real rule (read-only, WRITES []). Rendered comparison to the approved P15 frame not done.",
-    "notes": "Reopened after fresh login: rule b7e11b94-eb96-4bc6-b0aa-175416d29f61, version 1, from approval 9b315053-10ff-4d86-9a01-048e519ab7f0 (CONSUMED 2026-12-14T21:42:17.631Z = row created_at). Evidence: PRICING-P15-P21-EDITORS.md. Combinations run /tmp/p15/combos-browser.cjs: ENDED flag-on = 'Not applied: window ended'; IN_WINDOW flag-off = 'In window' date state but 'Not applied: flag off'; real WALLET_TRANSFER rule = 'Applied now'; SCHEDULED flag-on = 'Not applied yet: starts later'. Fixtures are direct DB rows labelled SYNTHETIC-P15-FIXTURE on the disposable DB (not governed writes)."
+    "remaining_dependency": "Date window and active flag are shown separately, with an Operational status column (Active and in date window / Not applied: flag off / Not applied yet: starts later / Not applied: window ended). Browser-verified on seeded synthetic fixtures plus the real rule (read-only, WRITES []). Rendered comparison to the approved P15 frame not done.",
+    "notes": "Reopened after fresh login: rule b7e11b94-eb96-4bc6-b0aa-175416d29f61, version 1, from approval 9b315053-10ff-4d86-9a01-048e519ab7f0 (CONSUMED 2026-12-14T21:42:17.631Z = row created_at). Evidence: PRICING-P15-P21-EDITORS.md. Combinations run /tmp/p15/combos-browser.cjs: ENDED flag-on = 'Not applied: window ended'; IN_WINDOW flag-off = 'In window' date state but 'Not applied: flag off'; real WALLET_TRANSFER rule = 'Active and in date window'; SCHEDULED flag-on = 'Not applied yet: starts later'. Fixtures are direct DB rows labelled SYNTHETIC-P15-FIXTURE on the disposable DB (not governed writes)."
   },
   "P19": {
     "layout_interaction": "partial",
