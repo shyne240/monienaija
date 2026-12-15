@@ -1,6 +1,6 @@
 # Agent financial audit: offline execution preparation
 
-Status: **not authorized to execute financial workflows**. This document is a preparation checklist, not proof of isolation or a complete end-to-end runner. Current workspace cannot create a network namespace (`unshare -n` was denied). Do not use the prior local API or shared database for financial testing. No real accounts, production secrets, providers, notifications, banking or dispatch are permitted.
+Status: **synthetic ledger fixture provisioning authorized solely for read-only Home verification; isolation gate not met. Financial workflows remain unauthorized.** This document is a preparation checklist, not proof of isolation or a complete end-to-end runner. Current workspace cannot create a network namespace (`unshare -n` was denied). Do not use the prior local API or shared database for financial testing. No real accounts, production secrets, providers, notifications, banking or dispatch are permitted.
 
 ## Required environment and safety gate
 
@@ -11,13 +11,13 @@ Provision a dedicated synthetic workspace with Node and repository dependencies 
 ## Existing components
 
 - `scripts/run-isolated-kyc-tests.js` creates a marked disposable socket-only cluster, applies provenance checks, launches Jest with the Node egress guard, and normally stops/removes the cluster. Its Node guard is defense in depth, **not** OS-level containment. `--keep` retains sensitive test state and should not be used for routine execution.
-- `test/agent-synthetic-wallet.isolated-pg.test.ts` demonstrates local Agent authentication, wallet creation, balanced synthetic ledger funding and idempotent funding replay. It is **not** a complete Agent UI or transaction workflow and contains a ledger posting: do not run under the current restriction.
+- `test/agent-synthetic-wallet.isolated-pg.test.ts` demonstrates local Agent authentication, wallet creation, balanced synthetic ledger funding and idempotent funding replay. It is **not** a complete Agent UI or transaction workflow and contains a synthetic ledger posting: do not run until the independent OS-level isolation and external-dispatch gates are satisfied.
 - `test/support/governed-financial-fixture.ts` provides governed institution, affiliation, customer enrollment, eligible KYC seam and wallet attribution. Inspect its explicit APIs and current authorization requirements before composing a new test. `test/support/cash-out-lifecycle-fixture.ts` supplies a governed desk and test OTP/notification provider. Fixture seams are test-only; never weaken production eligibility or authorization.
 - `jest.isolated-agent-audit.config.js` is transpile-only to reduce memory; a separate typecheck is required. Target test paths explicitly to avoid unrelated suites and side effects.
 
 ## Prepared command, not permission to execute
 
-Only after isolation verification **and separate user authorization for synthetic financial execution**, the existing wallet fixture can be invoked from the repository root. It does not exercise the UI or customer eligibility. Every flag below is required by the fixture; also independently verify all actual providers, workers, outbound transports and applicable feature flags for the revision being run. The explicit list is not a comprehensive kill switch.
+Only after isolation verification and within the user's authorization for synthetic fixture provisioning (not financial workflow execution), the existing wallet fixture can be invoked from the repository root. It does not exercise the UI or customer eligibility. Every flag below is required by the fixture; also independently verify all actual providers, workers, outbound transports and applicable feature flags for the revision being run. The explicit list is not a comprehensive kill switch.
 
 ```sh
 KYC_ISOLATED_CONFIRM_DISPOSABLE=yes KYC_ISOLATED_JEST_PROFILE=agent-audit \

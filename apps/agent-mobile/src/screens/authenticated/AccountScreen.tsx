@@ -204,11 +204,15 @@ export const AccountScreen: React.FC = () => {
       <Card style={styles.card} testID="account-pin-card">
 
         {pinStatusQuery.isLoading ? (
-          <Text style={styles.muted} testID="account-pin-loading">
-            Loading PIN status...
-          </Text>
+          <View>
+            <Text style={styles.sectionTitle}>Transaction PIN</Text>
+            <Text style={styles.muted} testID="account-pin-loading">
+              Loading PIN status...
+            </Text>
+          </View>
         ) : pinStatusQuery.isError ? (
           <View>
+            <Text style={styles.sectionTitle}>Transaction PIN</Text>
             <Text style={styles.errorText} testID="account-pin-error">
               {describeApiError(pinStatusQuery.error)}
             </Text>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -186,6 +186,14 @@ function wrap(ui: React.ReactElement) {
 }
 
 describe('AccountScreen (real Agent information)', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    jest.useRealTimers();
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     useAuthStore.setState({
@@ -253,7 +261,8 @@ describe('AccountScreen (real Agent information)', () => {
     const logoutMock = jest.fn().mockResolvedValue(undefined);
     useAuthStore.setState({ logout: logoutMock as never, isLoading: false });
     const { getByTestId } = wrap(<AccountScreen />);
-    await waitFor(() => expect(getByTestId('account-logout')).toBeTruthy());
+    await waitFor(() => expect(getByTestId('account-pin-status')).toBeTruthy());
+    expect(getByTestId('account-logout')).toBeTruthy();
     fireEvent.press(getByTestId('account-logout'));
     expect(logoutMock).toHaveBeenCalledTimes(1);
   });
@@ -265,6 +274,7 @@ describe('AccountScreen (real Agent information)', () => {
     mockApi.getAgentProfile.mockRejectedValue(e);
     const { getByTestId, getByText, queryByText } = wrap(<AccountScreen />);
     await waitFor(() => expect(getByTestId('account-profile-retry')).toBeTruthy());
+    await waitFor(() => expect(getByTestId('account-pin-status')).toBeTruthy());
     expect(getByText('The service is temporarily unavailable. Please retry.')).toBeTruthy();
     expect(queryByText('Request failed with status 500')).toBeNull();
   });

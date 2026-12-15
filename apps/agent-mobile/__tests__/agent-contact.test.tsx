@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { AgentContactCard } from '../src/screens/authenticated/AgentContactCard';
 import { ApiClient } from '../src/services/api-client';
 
@@ -14,6 +14,7 @@ const verified = {
 };
 
 beforeEach(() => {
+  jest.useFakeTimers();
   jest.clearAllMocks();
   (ApiClient.get as jest.Mock).mockResolvedValue(unverified);
   (ApiClient.post as jest.Mock).mockImplementation(async (path: string) => {
@@ -22,6 +23,13 @@ beforeEach(() => {
     return { status: 'OTP_REQUEST_ACCEPTED' };
   });
   (ApiClient.patch as jest.Mock).mockResolvedValue({ ...verified, smsEnabled: true });
+});
+
+afterEach(() => {
+  act(() => {
+    jest.runOnlyPendingTimers();
+  });
+  jest.useRealTimers();
 });
 
 test('verifies registered phone via existing OTP and explicitly opts in to SMS', async () => {
