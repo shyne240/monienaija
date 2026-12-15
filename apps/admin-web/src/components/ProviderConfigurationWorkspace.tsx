@@ -1084,7 +1084,7 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
           </div>
           <div style={{ fontSize: 12, color: 'var(--mn-text-primary, #132b25)', marginTop: 4 }}>
             {overview.encryption.available
-              ? 'Provider API keys entered below are encrypted server-side with AES-256-GCM before PostgreSQL persistence. Stored keys are never returned in GET responses, logs, or audit trails.'
+              ? 'Provider API keys entered below are encrypted server-side with AES-256-GCM before PostgreSQL persistence. The key value is not returned in GET responses; the status shows only whether a credential is stored and a key fingerprint.'
               : 'Configure NOTIFICATION_PROVIDER_ENCRYPTION_KEYRING_JSON or NOTIFICATION_PROVIDER_ENCRYPTION_KEY (32-byte base64) in the backend server environment before saving encrypted Robase or Brevo API keys.'}
           </div>
         </div>

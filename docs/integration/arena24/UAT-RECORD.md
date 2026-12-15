@@ -135,3 +135,12 @@ Revision key: `24e997c` = P17/P18 page composition and tests; `c1a3e45` = P18/P1
 - Provider credential wording corrected to returned fields: the key value is not returned; the overview returns a stored flag and a key fingerprint. The shared workspace sentence in `ProviderConfigurationWorkspace.tsx` (line ~1087) still says "Stored keys are never returned" and is recorded for coordinator review.
 - Live index: NOT updated in this batch (see repository index).
 - Still open: N05/N18/N21 separate route; N06/N15/N19/N22/N23 activation pages; N03/N07 composition; N20 provider-proposal review card; N14 (Arena35 handoff pending).
+
+## Notifications batch 6: Based-on browser check and provider wording (this batch)
+
+- Based-on line (N21), read-only SUPER_ADMIN, writes `[]`: not-loaded state (fresh Approvals load) shows "Based on: Not loaded." for all three template rows; loaded state (SMS and Email template tabs visited) shows "Based on active version 3 (loaded)." for the EMAIL rows and "Based on active version 2 (loaded)." for the SMS row, taken from the loaded template list. No version was invented.
+- Captures (redacted): loaded https://drive.google.com/file/d/1T-p60ocOmAmBWzEjMds0TtN0vy080gQu/view?usp=drivesdk ; not-loaded https://drive.google.com/file/d/1cffsJN10kpgRqv-21E9mfQPVudLcEL3r/view?usp=drivesdk
+- Provider credential wording in `ProviderConfigurationWorkspace.tsx` corrected to the returned fields: the key value is not returned in GET responses; status shows a stored flag and a key fingerprint. The unverified "logs or audit trails" claim was removed.
+- Focused review (N05/N18/N21) and activation/result (N06/N15/N19/N22/N23): composition remains the in-tab inspector. Separate routes are NOT built; this is a retained difference, not conformance.
+- Auditor reopen limitation preserved: FINANCE_AUDITOR reopen not exercised. N11 refusal reused.
+- Not done in this batch: N03 layout vs approved renders; N20 provider-proposal review card; live index addendum and index link; N14 (Arena35 handoff pending).
