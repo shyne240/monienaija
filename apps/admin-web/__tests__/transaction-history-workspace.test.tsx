@@ -181,13 +181,13 @@ test.each([true, false])('journal action requires ledger.view (%s)', async (ledg
   const dialog = await screen.findByRole('dialog');
   await within(dialog).findByRole('heading', { name: row.reference });
   if (ledgerAccess) {
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Open journal' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open posted journal' }));
     expect(onOpenJournal).toHaveBeenCalledWith(journalId);
     act(() => useAuthStore.setState({ principal: { ...principal, scopes: ['transaction.view'] } }));
     view.rerender(<TransactionHistoryScreen onOpenJournal={onOpenJournal} />);
     await screen.findByText('Ledger information requires ledger.view.');
   } else {
-    expect(within(dialog).queryByRole('button', { name: 'Open journal' })).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Open posted journal' })).toBeNull();
     expect(within(dialog).queryByText(journalId)).toBeNull();
   }
 });
@@ -392,7 +392,7 @@ describe('Agent Funding return target needs both reads (B03)', () => {
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByRole('heading', { name: funding.reference });
     expect(within(dialog).getByText(funding.journals[0])).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Open journal' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open posted journal' }));
     expect(onOpenJournal).toHaveBeenCalledWith(funding.journals[0]);
   });
 

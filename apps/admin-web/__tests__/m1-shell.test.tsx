@@ -431,7 +431,7 @@ test('unified detail opens the exact journal through the Finance context contrac
     return Promise.resolve([]);
   });
   const view = render(<Layout />);
-  const open = await view.findByRole('button', { name: 'Open journal' });
+  const open = await view.findByRole('button', { name: 'Open posted journal' });
   fireEvent.click(open);
   await waitFor(() => expect(ApiClient.get).toHaveBeenCalledWith(`/ledger/journals/${journalId}`));
   expect((view.getByLabelText('Audit Journal ID (UUID)') as HTMLInputElement).value).toBe(
