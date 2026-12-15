@@ -823,6 +823,7 @@ export const Layout: React.FC = () => {
               genuinely reachable instead of dead code.
             */
             <FinanceMoneyWorkspace
+              onNavigate={(view) => handleNav(view as View)}
               initialTransactionId={navContext.transactionId}
               initialTransactionType={navContext.transactionType}
               onOpenJournal={(journalId) => handleNav('ledgerExplorer', { journalId })}

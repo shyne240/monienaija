@@ -72,7 +72,7 @@ test('a mismatched trace or inconsistent fee response cannot appear as authorita
   fireEvent.change(screen.getByLabelText('Transaction ID (UUID)'), {
     target: { value: 'requested' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Track' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Inspect known transaction' }));
   expect(await screen.findByText(/invalid or mismatched record/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Run Simulation' }));
   expect(await screen.findByText(/invalid or inconsistent result/)).toBeTruthy();
@@ -84,7 +84,7 @@ test('late trace is ignored when the principal changes', async () => {
   (ApiClient.get as jest.Mock).mockReturnValue(pending);
   render(<TransactionObservabilityScreen />);
   fireEvent.change(screen.getByLabelText('Transaction ID (UUID)'), { target: { value: 'old' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Track' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Inspect known transaction' }));
   act(() => principal('other'));
   await act(async () => {
     resolve({
@@ -132,7 +132,7 @@ test('switching sessions with the same principal invalidates an in-flight trace'
   (ApiClient.get as jest.Mock).mockReturnValue(pending);
   render(<TransactionObservabilityScreen />);
   fireEvent.change(screen.getByLabelText('Transaction ID (UUID)'), { target: { value: 'old' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Track' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Inspect known transaction' }));
   act(() =>
     useAuthStore.setState((state) => ({
       principal: state.principal ? { ...state.principal, sessionId: 'new-session' } : null,
@@ -211,7 +211,7 @@ test('category controls route trace to the selected existing endpoint', async ()
   fireEvent.change(screen.getByLabelText('Transaction ID (UUID)'), {
     target: { value: 'requested' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Track' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Inspect known transaction' }));
   expect(await screen.findByText('WITHDRAWAL Detail View')).toBeTruthy();
   expect(ApiClient.get).toHaveBeenCalledWith('/withdrawals/requested');
   expect(ApiClient.post).not.toHaveBeenCalled();

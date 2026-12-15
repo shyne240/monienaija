@@ -22,6 +22,7 @@ import './finance-money-workspace.css';
 export type FinanceMoneyTab = 'history' | 'trace' | 'cashToCash';
 
 export interface FinanceMoneyWorkspaceProps {
+  onNavigate?: (view: 'customers' | 'agents') => void;
   /** Deep link: open the trace tab pre-targeted at this exact transaction. */
   initialTransactionId?: string;
   initialTransactionType?: string;
@@ -36,6 +37,7 @@ export interface FinanceMoneyWorkspaceProps {
 }
 
 export const FinanceMoneyWorkspace: React.FC<FinanceMoneyWorkspaceProps> = ({
+  onNavigate,
   initialTransactionId,
   initialTransactionType,
   onOpenJournal,
@@ -90,6 +92,7 @@ export const FinanceMoneyWorkspace: React.FC<FinanceMoneyWorkspaceProps> = ({
         {tab === 'trace' && (
           <TransactionObservabilityScreen
             initialType={initialTransactionType || 'TRANSFER'}
+            onNavigate={onNavigate}
             initialTransactionId={initialTransactionId}
             onOpenJournal={onOpenJournal}
             onOpenSupport={onOpenSupport}

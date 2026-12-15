@@ -79,6 +79,8 @@ interface TransactionObservabilityProps {
   onOpenCustomerActivity?: (customerId: string) => void;
   /** F19: return from a failed-transfer investigation to the reconciliation desk. */
   onBackToReconciliation?: () => void;
+  /** Navigates to a permitted workspace; supplied by the Finance shell. */
+  onNavigate?: (view: 'customers' | 'agents') => void;
 }
 
 /** Convert naira to kobo exactly, without binary floating-point rounding. */
@@ -99,6 +101,7 @@ export const TransactionObservabilityScreen: React.FC<TransactionObservabilityPr
   onOpenSupport,
   onOpenCustomerActivity,
   onBackToReconciliation,
+  onNavigate,
 }) => {
   const { principal, sessionId } = useAuthStore();
   const canViewGlobalTransactions = principal?.scopes.includes('transaction.view') ?? false;
@@ -119,6 +122,8 @@ export const TransactionObservabilityScreen: React.FC<TransactionObservabilityPr
     initialTransactionId,
   ]);
   const canSimulate = canViewGlobalTransactions && !principal?.readOnlyPrincipal;
+  const canViewCustomerDirectory = principal?.scopes.includes('customer.view') ?? false;
+  const canViewAgentDirectory = principal?.scopes.includes('agent.view') ?? false;
   return (
     <TransactionWorkspace
       key={key}
@@ -130,6 +135,9 @@ export const TransactionObservabilityScreen: React.FC<TransactionObservabilityPr
       onOpenSupport={onOpenSupport}
       onOpenCustomerActivity={onOpenCustomerActivity}
       onBackToReconciliation={onBackToReconciliation}
+      onNavigate={onNavigate}
+      canViewCustomerDirectory={canViewCustomerDirectory}
+      canViewAgentDirectory={canViewAgentDirectory}
       canSimulate={canSimulate}
       canViewGlobalTransactions={canViewGlobalTransactions}
       canViewCustomerTransactions={canViewCustomerTransactions}
@@ -140,6 +148,8 @@ const TransactionWorkspace: React.FC<
   TransactionObservabilityProps & {
     canViewGlobalTransactions: boolean;
     canViewCustomerTransactions: boolean;
+    canViewCustomerDirectory: boolean;
+    canViewAgentDirectory: boolean;
     canSimulate: boolean;
   }
 > = ({
@@ -151,6 +161,9 @@ const TransactionWorkspace: React.FC<
   onOpenSupport,
   onOpenCustomerActivity,
   onBackToReconciliation,
+  onNavigate,
+  canViewCustomerDirectory,
+  canViewAgentDirectory,
   canViewGlobalTransactions,
   canViewCustomerTransactions,
   canSimulate,
@@ -441,23 +454,6 @@ const TransactionWorkspace: React.FC<
         }
       />
 
-      {/*
-        Frame F01's "No global listing promised" callout. The existing copy was accurate but written
-        for whoever maintains the controller — a route name and a required identifier type. An
-        investigator reading it needs to know what they can and cannot do, so the operative sentence
-        leads and the contract detail supports it.
-      */}
-      {canViewGlobalTransactions && (
-        <div style={styles.gapWarning}>
-          <span style={styles.gapTitle}>No global listing promised</span>
-          <p style={styles.gapText}>
-            The historical transfer API exposes exact lookup, not a general transaction directory.
-            Start from a customer or Agent record, or supply the absolute transaction reference —
-            there is no browse-all list behind this screen, and none is being simulated.
-          </p>
-        </div>
-      )}
-
       {isCustomerHistoryView && (
         <section
           className="mn-transactions__history"
@@ -583,15 +579,53 @@ const TransactionWorkspace: React.FC<
 
       {(canViewGlobalTransactions || !isCustomerHistoryView) && (
         <div style={styles.splitLayout}>
-          {/* Transaction Ingress Auditing */}
+        <div style={styles.splitLayout}>
           {canViewGlobalTransactions && (
             <section
               className="mn-transactions__panel"
               style={styles.leftSection}
-              aria-label="Transaction trace"
+              aria-label="Find the originating record"
             >
-              <p className="mn-transactions__eyebrow">TRANSACTION LOOKUP</p>
-              <h2 style={styles.sectionTitle}>Transaction Audit & Traceability</h2>
+              <p className="mn-transactions__eyebrow">FIND THE ORIGINATING RECORD</p>
+              <h2 style={styles.sectionTitle}>Find the originating record</h2>
+              {/*
+                The callout moved here from the page header. The operative sentence still leads.
+                Directory entries appear only for principals with the matching read scope, and only
+                where a navigation handler is supplied. Nothing here widens lookup scope.
+              */}
+              <div style={styles.gapWarning}>
+                <span style={styles.gapTitle}>No global listing promised</span>
+                <p style={styles.gapText}>
+                  The historical transfer API exposes exact lookup, not a general transaction
+                  directory. Start from a customer or Agent record, or supply the absolute
+                  transaction reference — there is no browse-all list behind this screen, and none
+                  is being simulated.
+                </p>
+              </div>
+              <div style={styles.originButtons}>
+                {onNavigate && canViewCustomerDirectory && (
+                  <button type="button" style={styles.searchBtn} onClick={() => onNavigate('customers')}>
+                    Customer directory
+                  </button>
+                )}
+                {onNavigate && canViewAgentDirectory && (
+                  <button type="button" style={styles.searchBtn} onClick={() => onNavigate('agents')}>
+                    Agent directory
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* Exact transaction lookup */}
+          {canViewGlobalTransactions && (
+            <section
+              className="mn-transactions__panel"
+              style={styles.leftSection}
+              aria-label="Exact transaction lookup"
+            >
+              <p className="mn-transactions__eyebrow">EXACT TRANSACTION LOOKUP</p>
+              <h2 style={styles.sectionTitle}>Exact transaction lookup</h2>
 
               <WorkspaceFilterTabs
                 label="Transaction category"
@@ -633,7 +667,7 @@ const TransactionWorkspace: React.FC<
                         disabled={txLoading}
                       />
                       <button type="submit" disabled={txLoading} style={styles.searchBtn}>
-                        {txLoading ? 'Tracking...' : 'Track'}
+                        {txLoading ? 'Inspecting...' : 'Inspect known transaction'}
                       </button>
                     </div>
                   </div>
@@ -978,14 +1012,15 @@ const TransactionWorkspace: React.FC<
             </section>
           )}
 
-          {/* Fee Simulator Panel */}
+        </div>
+          {/* Fee Simulator: a separate hypothetical tool, not part of transaction lookup. */}
           {canViewGlobalTransactions && (
             <section
               className="mn-transactions__panel"
-              style={styles.rightSection}
+              style={styles.feeToolSection}
               aria-label="Fee simulation"
             >
-              <p className="mn-transactions__eyebrow">HYPOTHETICAL SCENARIO</p>
+              <p className="mn-transactions__eyebrow">HYPOTHETICAL SCENARIO · SEPARATE TOOL</p>
               <h2 style={styles.sectionTitle}>Pricing Fee Simulator Tool</h2>
               <p style={styles.infoText}>
                 Calculates an NGN virtual-account scenario using the values entered below. These
@@ -1279,6 +1314,15 @@ const styles = {
     color: '#78350F',
     margin: 0,
     lineHeight: '18px',
+  },
+  feeToolSection: {
+    marginTop: 24,
+  },
+  originButtons: {
+    display: 'flex',
+    gap: 12,
+    flexWrap: 'wrap' as const,
+    marginTop: 12,
   },
   splitLayout: {
     display: 'flex',
