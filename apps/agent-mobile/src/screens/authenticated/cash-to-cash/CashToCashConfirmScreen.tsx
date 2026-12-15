@@ -210,7 +210,7 @@ export const CashToCashConfirmScreen: React.FC = () => {
         <Text style={styles.title}>Review cash transfer</Text>
         <Text style={styles.reviewHelper}>Check the details before authorizing.</Text>
 
-        <Card style={styles.card} testID="c2c-confirm-summary-card">
+        <Card style={styles.summaryCard} testID="c2c-confirm-summary-card">
           <SummaryRow label="Sender phone" value={senderPhone} testID="c2c-confirm-sender-phone" />
           <SummaryRow
             label="Beneficiary phone"
@@ -305,6 +305,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   card: {},
+  summaryCard: { borderColor: brand.green.hairline, backgroundColor: brand.green.wash },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',

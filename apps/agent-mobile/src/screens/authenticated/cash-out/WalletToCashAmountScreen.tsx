@@ -71,6 +71,7 @@ export const WalletToCashAmountScreen: React.FC = () => {
             autoCorrect={false}
             keyboardType="decimal-pad"
             label="Amount (NGN)"
+            style={styles.amountInput}
             placeholder="0.00"
             value={nairaInput}
             testID="w2c-amount-input"
@@ -128,7 +129,16 @@ const styles = StyleSheet.create({
   },
   strong: { fontWeight: theme.typography.weights.bold, color: brand.ink.body },
   card: {},
+  amountInput: {
+    minWidth: 0,
+    fontSize: 26,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.ink.strong,
+  },
   preview: {
+    backgroundColor: brand.wash.cream,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
     color: brand.ink.strong,

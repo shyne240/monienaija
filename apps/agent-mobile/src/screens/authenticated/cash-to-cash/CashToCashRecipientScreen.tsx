@@ -236,7 +236,10 @@ export const CashToCashRecipientScreen: React.FC = () => {
         )}
 
         {resolvedView && (
-          <Card style={styles.card} testID="beneficiary-resolved-card">
+          <Card
+            style={[styles.card, resolvedView.ownerType === 'CUSTOMER' && styles.verifiedCard]}
+            testID="beneficiary-resolved-card"
+          >
             <Text style={styles.sectionTitle}>
               {resolvedView.ownerType === 'CUSTOMER' ? 'Registered Customer' : 'Agent Account'}
             </Text>
@@ -310,6 +313,7 @@ const styles = StyleSheet.create({
   },
   entryForm: { marginTop: theme.spacing.xs },
   card: {},
+  verifiedCard: { backgroundColor: brand.green.wash, borderColor: brand.green.hairline },
   buttonRow: {
     marginTop: theme.spacing.xs,
   },

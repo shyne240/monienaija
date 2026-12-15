@@ -8,6 +8,7 @@ import { theme } from '../../../theme';
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { CashInProgress } from '../../../components/CashInProgress';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import {
@@ -60,6 +61,7 @@ export const CashToWalletAmountScreen: React.FC = () => {
       style={styles.flex}
     >
       <ScrollView contentContainerStyle={styles.container}>
+        <CashInProgress step="amount" />
         <Text style={styles.title}>Enter cash-in amount</Text>
         <Text style={styles.helper}>
           Crediting wallet of <Text style={styles.strong}>{recipient.display}</Text> (
@@ -72,6 +74,7 @@ export const CashToWalletAmountScreen: React.FC = () => {
             autoCorrect={false}
             keyboardType="decimal-pad"
             label="Amount (NGN)"
+            style={styles.amountInput}
             placeholder="0.00"
             value={nairaInput}
             testID="amount-input"
@@ -129,7 +132,16 @@ const styles = StyleSheet.create({
   },
   strong: { fontWeight: theme.typography.weights.bold, color: brand.ink.body },
   card: {},
+  amountInput: {
+    minWidth: 0,
+    fontSize: 26,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.ink.strong,
+  },
   preview: {
+    backgroundColor: brand.wash.cream,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
     color: brand.ink.strong,

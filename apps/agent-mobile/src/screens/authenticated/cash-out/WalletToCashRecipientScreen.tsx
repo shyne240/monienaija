@@ -134,7 +134,10 @@ export const WalletToCashRecipientScreen: React.FC = () => {
         )}
 
         {customer && (
-          <Card style={styles.card} testID="w2c-customer-identity-card">
+          <Card
+            style={[styles.card, eligible && styles.verifiedCard]}
+            testID="w2c-customer-identity-card"
+          >
             <Text style={styles.sectionTitle}>Customer wallet</Text>
             <Text style={styles.displayName} testID="w2c-customer-display">
               {customer.display}
@@ -204,6 +207,7 @@ const styles = StyleSheet.create({
   flowHelper: { color: brand.ink.body, fontSize: theme.typography.sizes.sm, marginTop: 4 },
   entryForm: { marginTop: theme.spacing.md },
   card: {},
+  verifiedCard: { backgroundColor: brand.green.wash, borderColor: brand.green.hairline },
   sectionTitle: {
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.semibold,

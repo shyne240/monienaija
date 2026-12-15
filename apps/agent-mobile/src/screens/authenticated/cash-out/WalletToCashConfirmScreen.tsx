@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { RouteProp} from '@react-navigation/native';
+import type { RouteProp } from '@react-navigation/native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -28,7 +28,10 @@ import {
 } from '../../../services/agent-api';
 import { isChallengeExpired } from '../../../services/mfa-challenge';
 import { formatNairaFromMinor } from '../../../utils/format';
-import { mustPreservePendingOperation, recordSessionExpiryRecovery } from '../../../utils/session-expiry';
+import {
+  mustPreservePendingOperation,
+  recordSessionExpiryRecovery,
+} from '../../../utils/session-expiry';
 import { useAuthStore } from '../../../store/auth-store';
 import {
   clearPendingAgentOperation,
@@ -434,7 +437,7 @@ export const WalletToCashConfirmScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.title}>Confirm Wallet→Cash</Text>
 
-        <Card style={styles.card} testID="w2c-confirm-summary-card">
+        <Card style={styles.summaryCard} testID="w2c-confirm-summary-card">
           <SummaryRow label="Customer" value={customer.display} testID="w2c-confirm-customer" />
           <SummaryRow
             label="Receiving number"
@@ -697,6 +700,7 @@ const styles = StyleSheet.create({
     color: brand.ink.strong,
   },
   card: {},
+  summaryCard: { borderColor: brand.green.hairline, backgroundColor: brand.green.wash },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',

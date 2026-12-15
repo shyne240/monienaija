@@ -124,7 +124,10 @@ export const CashToWalletRecipientScreen: React.FC = () => {
         )}
 
         {recipient && (
-          <Card style={styles.card} testID="recipient-identity-card">
+          <Card
+            style={[styles.card, eligible && styles.verifiedCard]}
+            testID="recipient-identity-card"
+          >
             <Text style={styles.sectionTitle}>
               {recipient.ownerType === 'CUSTOMER' ? 'Customer wallet' : 'Agent wallet'}
             </Text>
@@ -178,6 +181,7 @@ const styles = StyleSheet.create({
   },
   entryForm: { marginTop: theme.spacing.md },
   card: {},
+  verifiedCard: { backgroundColor: brand.green.wash, borderColor: brand.green.hairline },
   sectionTitle: {
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.semibold,

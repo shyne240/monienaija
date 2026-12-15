@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { RouteProp} from '@react-navigation/native';
+import type { RouteProp } from '@react-navigation/native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -14,10 +14,14 @@ import {
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { CashInProgress } from '../../../components/CashInProgress';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import { isBearerSessionExpired401Message } from '../../../services/api-client';
-import { mustPreservePendingOperation, recordSessionExpiryRecovery } from '../../../utils/session-expiry';
+import {
+  mustPreservePendingOperation,
+  recordSessionExpiryRecovery,
+} from '../../../utils/session-expiry';
 import {
   agentCashIn,
   describeApiError,
@@ -171,7 +175,9 @@ export const CashToWalletConfirmScreen: React.FC = () => {
       style={styles.flex}
     >
       <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>Confirm Cash→Wallet</Text>
+        <CashInProgress step="review" />
+        <Text style={styles.title}>Review cash-in</Text>
+        <Text style={styles.reviewHelper}>Check the details before authorizing.</Text>
 
         <Card style={styles.card} testID="confirm-summary-card">
           <SummaryRow
@@ -186,6 +192,7 @@ export const CashToWalletConfirmScreen: React.FC = () => {
           />
           <SummaryRow
             label="Amount"
+            highlighted
             value={`${formatNairaFromMinor(amountMinor)} NGN`}
             testID="confirm-amount"
           />
@@ -241,10 +248,11 @@ interface SummaryRowProps {
   label: string;
   value: string;
   testID?: string;
+  highlighted?: boolean;
 }
 
-const SummaryRow: React.FC<SummaryRowProps> = ({ label, value, testID }) => (
-  <View style={styles.row}>
+const SummaryRow: React.FC<SummaryRowProps> = ({ label, value, testID, highlighted }) => (
+  <View style={[styles.row, highlighted && styles.highlightedRow]}>
     <Text style={styles.rowLabel}>{label}</Text>
     <Text style={styles.rowValue} testID={testID}>
       {value}
@@ -292,7 +300,13 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weights.bold,
     color: brand.ink.strong,
   },
+  reviewHelper: { fontSize: theme.typography.sizes.sm, color: brand.ink.muted, lineHeight: 20 },
   card: {},
+  highlightedRow: {
+    backgroundColor: brand.green.wash,
+    borderRadius: theme.radius.md,
+    paddingHorizontal: theme.spacing.md,
+  },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
