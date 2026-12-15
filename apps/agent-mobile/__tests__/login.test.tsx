@@ -51,6 +51,15 @@ describe('LoginScreen', () => {
     expect(loginMock).toHaveBeenCalledWith(' 9f0c19e4-1111-4abc-9def-111122223333 ', 'secret');
   });
 
+  test('expiry guidance does not invent an operation outcome', () => {
+    useAuthStore.setState({ error: 'Your session has expired. Please log in again.' });
+    const { getByTestId, queryByText } = render(<LoginScreen />);
+    expect(getByTestId('login-expiry-recovery').props.children).toContain(
+      'Session expiry does not establish the outcome.',
+    );
+    expect(queryByText(/Your last money operation was not authorized/)).toBeNull();
+  });
+
   test('shows backend error surfaced by the store', () => {
     useAuthStore.setState({ error: 'Invalid credentials' });
     const { getByText } = render(<LoginScreen />);

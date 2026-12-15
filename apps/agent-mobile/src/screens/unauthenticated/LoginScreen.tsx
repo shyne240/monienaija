@@ -148,24 +148,12 @@ export const LoginScreen: React.FC = () => {
         {(!!validationError || !!error) && (
           <View style={styles.errorBanner} testID="login-error">
             <Text style={styles.errorText}>{validationError || error}</Text>
-            {/*
-              A088. A bearer-expired 401 purges the session inside the API client, so this screen —
-              not the confirmation screen the Agent was on — is where they learn what happened.
-              Without this line, "Your session has expired" reads as though the claim itself failed.
-              It did not: expiry proves nothing was authorized, and the original attempt is kept so
-              the retry reconciles the same key instead of forking a new one.
-            */}
+            {/* A session expiry alone does not establish whether any earlier operation completed. */}
             {/session has expired|log in again/i.test(validationError || error || '') && (
               <Text style={styles.errorText} testID="login-expiry-recovery">
-                Your last money operation was not authorized. If you were in the middle of one,
-                sign in again and check its status before retrying — do not start a replacement.
-                {/*
-                  A088: say WHY a sign-in is required. "Sign in again" on its own reads as a chore;
-                  the point is that only an authenticated session can ask the server what happened
-                  to the interrupted operation, and that signing in will not resubmit it.
-                */}
-                {'\n\n'}Signing in is required to check that operation with the server. It will not
-                resend anything.
+                If you were in the middle of a money operation, sign in again and check its status
+                before retrying — do not start a replacement. Session expiry does not establish the
+                outcome. Signing in will not resend anything.
               </Text>
             )}
           </View>

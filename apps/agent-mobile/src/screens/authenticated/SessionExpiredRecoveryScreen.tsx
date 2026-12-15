@@ -25,8 +25,7 @@ import { formatNairaFromMinor } from '../../utils/format';
  * it comes from the allowlist in `recovery-destination.ts`, never from the route.
  *
  * WHAT IT WILL DO
- *  - Say plainly that the last operation was not authorized, because an expired session cannot
- *    authorize anything.
+ *  - Treat the interrupted operation outcome as unknown until the server confirms it.
  *  - Reconcile against the server for operation types that have a recovery endpoint
  *    (Cash-Out → `cash-out/recover`, Cash-to-Cash → `recover-funding`), and show the real outcome.
  *  - If the outcome is still unsettled, say so and offer a re-check. It does NOT offer a submit.
@@ -163,8 +162,8 @@ export function SessionExpiredRecoveryScreen() {
           Your session expired
         </Text>
         <Text style={styles.body} testID="session-recovery-explanation">
-          An expired session cannot authorize anything, so your last operation was not authorized.
-          Signing in again does not resubmit it.
+          Session expiry does not establish the outcome of an interrupted operation. Check its
+          status before retrying. Signing in again does not resubmit it.
         </Text>
       </Card>
 

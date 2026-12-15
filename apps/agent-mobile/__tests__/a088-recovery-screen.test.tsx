@@ -105,6 +105,9 @@ describe('A088 — recovery screen lifecycle after sign-in', () => {
 
     await waitFor(() => expect(getByTestId('session-recovery-summary')).toBeTruthy());
     expect(textOf(getByTestId('session-recovery-amount'))).toContain('2,000');
+    expect(textOf(getByTestId('session-recovery-explanation'))).toContain(
+      'Session expiry does not establish the outcome',
+    );
     // Idle copy, not a result: nothing has been checked yet.
     expect(getByTestId('session-recovery-idle-copy')).toBeTruthy();
     // The crucial negative: no reconciliation, therefore no submission, on mount.

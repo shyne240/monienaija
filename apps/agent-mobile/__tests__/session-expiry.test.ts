@@ -93,7 +93,7 @@ describe('A088 sign-in recovery notice', () => {
 
   test('LoginScreen recognises the store copy it actually renders', () => {
     // Keep this in step with the condition in LoginScreen. If the store's sentence changes, this
-    // fails rather than silently dropping the "your operation was not authorized" explanation.
+    // fails rather than silently dropping the conditional recovery guidance.
     const noticeCondition = (message: string) => /session has expired|log in again/i.test(message);
     expect(noticeCondition('Your session has expired. Please log in again.')).toBe(true);
   });

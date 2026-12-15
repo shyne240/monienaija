@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
@@ -138,7 +139,12 @@ export const AccountScreen: React.FC = () => {
       {/* Agent profile */}
       <View onLayout={registerSection('overview')} testID="account-overview-section">
       <Card style={[styles.card, styles.profileCard]} testID="account-profile-card">
-        <Text style={styles.sectionTitle}>Agent Profile</Text>
+        <View style={styles.profileHeading}>
+          <View style={styles.profileIcon}>
+            <MaterialCommunityIcons name="account-outline" size={28} color={brand.green.main} />
+          </View>
+          <Text style={styles.profileTitle}>Agent Profile</Text>
+        </View>
         {profileQuery.isLoading ? (
           <Text style={styles.muted} testID="account-profile-loading">
             Loading profile...
@@ -192,12 +198,11 @@ export const AccountScreen: React.FC = () => {
       </Card>
       </View>
 
-      <AgentContactCard key={agentId ?? 'no-agent'} />
 
       {/* Transaction PIN (V1-AGENT-MOBILE-10) */}
       <View onLayout={registerSection('security')} testID="account-security-section">
       <Card style={styles.card} testID="account-pin-card">
-        <Text style={styles.sectionTitle}>Agent Transaction PIN</Text>
+
         {pinStatusQuery.isLoading ? (
           <Text style={styles.muted} testID="account-pin-loading">
             Loading PIN status...
@@ -216,32 +221,30 @@ export const AccountScreen: React.FC = () => {
           </View>
         ) : (
           <>
-            <View style={styles.pinStatusRow}>
-              <Text style={styles.infoLabel}>PIN Status</Text>
-              <View
-                style={[
-                  styles.pinBadge,
-                  pinStatus?.status === 'ACTIVE'
-                    ? styles.pinBadgeActive
-                    : pinStatus?.status === 'LOCKED'
-                      ? styles.pinBadgeLocked
-                      : styles.pinBadgeNotSet,
-                ]}
-              >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Manage Transaction PIN"
+              onPress={() => navigation.navigate('TransactionPinManage')}
+              testID="nav-transaction-pin"
+              style={styles.actionRow}
+            >
+              <MaterialCommunityIcons name="dialpad" size={27} color={brand.green.main} />
+              <View style={styles.actionCopy}>
+                <Text style={styles.actionTitle}>Transaction PIN</Text>
+                <Text style={styles.helper}>Manage your transaction PIN</Text>
+                <Text style={styles.helper}>Required to authorize Cash→Wallet and Cash→Cash transactions.</Text>
+              </View>
+              <View style={[
+                styles.pinBadge,
+                pinStatus?.status === 'ACTIVE' ? styles.pinBadgeActive :
+                  pinStatus?.status === 'LOCKED' ? styles.pinBadgeLocked : styles.pinBadgeNotSet,
+              ]}>
                 <Text style={styles.pinBadgeText} testID="account-pin-status">
                   {pinStatus?.status ?? 'NOT_SET'}
                 </Text>
               </View>
-            </View>
-            <Text style={styles.helper}>
-              Required to authorize Cash→Wallet and Cash→Cash transactions.
-            </Text>
-            <Button
-              label="Manage Transaction PIN"
-              variant="outline"
-              onPress={() => navigation.navigate('TransactionPinManage')}
-              testID="nav-transaction-pin"
-            />
+              <MaterialCommunityIcons name="chevron-right" size={24} color={brand.green.main} />
+            </Pressable>
           </>
         )}
       </Card>
@@ -250,18 +253,23 @@ export const AccountScreen: React.FC = () => {
 
       {/* Help & Support (V1-AGENT-MOBILE-11) */}
       <Card style={styles.card} testID="account-support-card">
-        <Text style={styles.sectionTitle}>Help & Support</Text>
-        <Text style={styles.helper}>
-          Have an issue with your account, terminals, or transactions? Contact MonieNaija operations
-          support.
-        </Text>
-        <Button
-          label="Contact Support"
-          variant="outline"
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Contact Support"
           onPress={() => navigation.navigate('Support')}
           testID="nav-support"
-        />
+          style={styles.actionRow}
+        >
+          <MaterialCommunityIcons name="lifebuoy" size={27} color={brand.green.main} />
+          <View style={styles.actionCopy}>
+            <Text style={styles.actionTitle}>Contact Support</Text>
+            <Text style={styles.helper}>Get help with your account, terminals, or transactions.</Text>
+          </View>
+          <MaterialCommunityIcons name="chevron-right" size={24} color={brand.green.main} />
+        </Pressable>
       </Card>
+
+      <AgentContactCard key={agentId ?? 'no-agent'} />
       <View onLayout={registerSection('help')}>
 
       <Button
@@ -325,6 +333,12 @@ const styles = StyleSheet.create({
     backgroundColor: brand.green.wash,
     borderColor: brand.green.hairline,
   },
+  profileHeading: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md, marginBottom: theme.spacing.sm },
+  profileIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: brand.surface.page, alignItems: 'center', justifyContent: 'center' },
+  profileTitle: { fontSize: theme.typography.sizes.md, fontWeight: theme.typography.weights.semibold, color: brand.ink.strong },
+  actionRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, minHeight: 48 },
+  actionCopy: { flex: 1 },
+  actionTitle: { fontSize: theme.typography.sizes.md, fontWeight: theme.typography.weights.semibold, color: brand.ink.strong },
   sectionTitle: {
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.semibold,
