@@ -1,0 +1,206 @@
+{
+  "schema": "monienaija.arena34.read-only-acceptance/v1",
+  "classification": "sanitized local acceptance evidence",
+  "recordedAt": "2026-12-15T23:47:14Z",
+  "scope": "Guarded Admin Web browser acceptance for Support, Compliance, Risk/Fraud, Institutions, and responsive navigation.",
+  "revision": {
+    "branch": "arena/dcf6c215-monienaija",
+    "publishedCommit": "41b049ca4b62d8eef7475d67e1f6cd2a53d05935",
+    "originBranchRefAtCheck": "41b049ca4b62d8eef7475d67e1f6cd2a53d05935",
+    "localCheckoutCommitTested": "cc01d3d1226da30902efb0beaccd5aac1c46abaa",
+    "localCodeCommitsNotPushed": [
+      "7f3142fdc0d1454ca4355ce21648af84c811a9bf",
+      "cc01d3d1226da30902efb0beaccd5aac1c46abaa"
+    ],
+    "servedShaAttested": false,
+    "servedSha": null,
+    "servedRuntime": {
+      "kind": "Vite development server",
+      "loopbackPort": 5185,
+      "applicationRoot": "apps/admin-web",
+      "immutableBuildShaExposed": false,
+      "currentCheckoutMarkersObserved": [
+        "principal-scoped in-memory institution-directory filter WeakMap",
+        "compact-shell overflow-x: clip rule"
+      ],
+      "publishedSourceContainsThoseMarkers": false,
+      "conclusion": "The server was serving current checkout source after the local fixes; it was not a SHA-pinned copy of the published commit."
+    }
+  },
+  "readOnlyGuard": {
+    "allowedOrigins": ["http://127.0.0.1:5185", "http://127.0.0.1:3100"],
+    "allowedNonReadRequest": "POST to the local-admin-session login endpoint only",
+    "nonLoginApiWriteAttempts": 0,
+    "unexpectedOriginAttempts": 0,
+    "businessMutationsSubmitted": false,
+    "fixtureSeedCommandsRun": 0,
+    "supportDraftSubmitted": false,
+    "providerActivationOrExternalProviderCall": false,
+    "databaseWriteCountClaimed": false,
+    "notes": [
+      "The local-admin-session login POST was allowed for authentication.",
+      "Support loading delay and HTTP 503 were injected into GET responses in the browser route only; they did not write to the API or database.",
+      "The support message draft was retained through the discard confirmation, then cleared before the detail drawer closed. No message was sent."
+    ]
+  },
+  "browserJourneys": {
+    "customerServiceSupport": {
+      "role": "CUSTOMER_SERVICE",
+      "desktop": {
+        "viewportWidth": 1440,
+        "initialQueueRows": 6,
+        "statusFilteredRows": 3,
+        "searchResultRows": 3,
+        "detailDrawerFocusInside": true,
+        "discardPromptPreservedDraft": true,
+        "clearedDraftClosedWithoutSubmit": true,
+        "focusReturnedToTrigger": true,
+        "successfulEmptyState": true,
+        "loadingStateObserved": true,
+        "activeFilterRetainedDuringLoading": true,
+        "locallyInjectedReadErrorStatus": 503,
+        "errorStateObserved": true,
+        "retryRecoveredRows": true
+      },
+      "mobile": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "bodyWidth": 390,
+        "menuFocusContained": true,
+        "escapeReturnedFocusToToggle": true
+      }
+    },
+    "compliance": {
+      "role": "COMPLIANCE",
+      "desktop": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "providerPublishedRoutingVersion": 0,
+        "tierPolicyHeadVersion": 0,
+        "tierPolicyProposals": 0,
+        "complianceQueueRows": 3,
+        "caseDrawerFocusContained": true,
+        "escapeReturnedFocusToTrigger": true
+      },
+      "mobile": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "complianceQueueRows": 3,
+        "menuFocusContained": true,
+        "escapeReturnedFocusToToggle": true
+      },
+      "institutionDirectoryRoundTrip": {
+        "viewportsTested": [1440, 390],
+        "registeredStatusFilterRestored": true,
+        "searchFilterRestored": true,
+        "matchingRowsAfterReturn": 1,
+        "noIdentifierOrSearchTermStoredInThisReport": true
+      }
+    },
+    "riskFraud": {
+      "role": "RISK_FRAUD",
+      "desktop": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "fraudQueueRows": 2,
+        "caseDrawerFocusContained": true,
+        "escapeClosedDrawer": true,
+        "focusReturnedToTrigger": true
+      },
+      "mobile": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "fraudQueueRows": 2,
+        "menuFocusContained": true,
+        "escapeReturnedFocusToToggle": true
+      }
+    },
+    "desktopNavigationGrantsAt1440": {
+      "CUSTOMER_SERVICE": {
+        "visible": ["support"],
+        "absent": ["fraudCases", "complianceCases", "kycProviders", "institutions"]
+      },
+      "COMPLIANCE": {
+        "visible": ["complianceCases", "kycProviders", "institutions"],
+        "absent": ["fraudCases", "support"]
+      },
+      "RISK_FRAUD": {
+        "visible": ["fraudCases"],
+        "absent": ["complianceCases", "kycProviders", "institutions", "support"]
+      }
+    },
+    "mobileNavigation": {
+      "viewportWidth": 390,
+      "allThreeRoles": {
+        "drawerFocusContained": true,
+        "escapeReturnedFocusToToggle": true,
+        "navigationClosedDrawer": true,
+        "unauthorizedItemsAbsent": true
+      },
+      "allThreeRoleScreenDocumentWidths": [390, 390, 390]
+    },
+    "supportViewportMatrix": {
+      "role": "CUSTOMER_SERVICE",
+      "screen": "Support Inbox",
+      "widths": [320, 390, 768, 1023, 1024, 1440],
+      "documentWidthEqualsViewportAtAllWidths": true,
+      "bodyWidthEqualsViewportAtAllWidths": true,
+      "wideTableRemainsInsideLocalHorizontalScrollRegion": true,
+      "compactTopbarBreakpointAt1024": true
+    }
+  },
+  "automatedChecks": {
+    "prettierCheck": "passed",
+    "gitDiffCheck": "passed",
+    "adminWebTypeCheck": "passed",
+    "adminWebProductionBuild": {
+      "result": "passed",
+      "warnings": ["Vite Node API CJS deprecation", "One minified bundle exceeds 500 kB"]
+    },
+    "adminWebJestFullSuite": {
+      "result": "failed",
+      "exitCode": 1,
+      "suites": {
+        "total": 171,
+        "passed": 166,
+        "failed": 4,
+        "skipped": 1
+      },
+      "tests": {
+        "total": 1754,
+        "passed": 1742,
+        "failed": 5,
+        "pending": 7
+      },
+      "failingSuites": [
+        {
+          "file": "apps/admin-web/__tests__/ordinary-agent-v1-mission15b.test.tsx",
+          "failure": "Expected one mocked call; observed call-count mismatch."
+        },
+        {
+          "file": "apps/admin-web/__tests__/menu-visibility-11-roles.test.tsx",
+          "failure": "Expected visible text View was not found."
+        },
+        {
+          "file": "apps/admin-web/__tests__/sprint2-ordinary-agent-operations.test.tsx",
+          "failures": [
+            "Expected one mocked call; observed call-count mismatch.",
+            "Expected accessible button Open Agent was not found."
+          ]
+        },
+        {
+          "file": "apps/admin-web/__tests__/customer-360.test.tsx",
+          "failure": "A text query for WALLET TRANSFER matched multiple elements."
+        }
+      ],
+      "attribution": "Not determined in this acceptance run."
+    }
+  },
+  "limitations": [
+    "The browser run verified the local development checkout, not an immutable artifact built from the published SHA.",
+    "The running Vite server did not expose a build commit identifier; exact served SHA certification is unavailable.",
+    "The repository-wide Jest suite has five failing tests across four suites; it is not a clean full-suite pass.",
+    "This read-only workflow run does not promote Arena24 visual frame-conformance statuses or validate prohibited institution grants, KYC assessment submission, provider activation, lifecycle changes, messages, or financial transactions.",
+    "No screenshot was saved; the structured evidence intentionally excludes record IDs, customer or institution names, ticket subjects, credentials, tokens, and raw response payloads."
+  ]
+}
