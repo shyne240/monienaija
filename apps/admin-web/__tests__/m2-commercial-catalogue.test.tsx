@@ -565,7 +565,7 @@ test('limit.modify allows creating a new limit profile from the Limit profiles r
       kind: 'CUSTOMER',
       status: 'ACTIVE',
       enabled: true,
-      configurationStatus: 'CONFIGURED',
+      configurationStatus: 'NOT_CONFIGURED',
     }),
   );
 });

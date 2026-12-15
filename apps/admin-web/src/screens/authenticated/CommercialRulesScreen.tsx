@@ -452,6 +452,7 @@ const RegistrySection: React.FC<{
     record: DataRecord | null;
   } | null>(null);
   const [lastFeeProposal, setLastFeeProposal] = useState<string | null>(null);
+  const [profileResult, setProfileResult] = useState<LimitProfileSaveResult | null>(null);
   const [profileEditor, setProfileEditor] = useState<{
     mode: 'create' | 'modify';
     record: DataRecord | null;
@@ -659,6 +660,37 @@ const RegistrySection: React.FC<{
           </Button>
         </div>
       </div>
+      {profileResult && (
+        <div className="commercial-state" role="status" aria-label="Limit profile saved">
+          <p>
+            {profileResult.mode === 'create' ? 'Created' : 'Saved'} limit profile{' '}
+            {profileResult.code} (version {profileResult.version}). Configuration status:{' '}
+            {profileResult.configurationStatus}. Threshold rules are unchanged by this save.
+          </p>
+          <Button
+            size="sm"
+            onClick={async () => {
+              try {
+                const fresh = await ApiClient.get(
+                  `/internal/limit-profiles/${encodeURIComponent(profileResult.code)}`,
+                );
+                setSelected(fresh as DataRecord);
+              } catch (error) {
+                setError(
+                  error instanceof Error
+                    ? error.message
+                    : 'Could not reopen the saved limit profile.',
+                );
+              }
+            }}
+          >
+            Open saved profile
+          </Button>{' '}
+          <Button size="sm" onClick={() => setProfileResult(null)}>
+            Dismiss
+          </Button>
+        </div>
+      )}
       {lastFeeProposal && (
         <p>
           Last submitted fee proposal:{' '}
@@ -1002,9 +1034,10 @@ const RegistrySection: React.FC<{
           mode={profileEditor.mode}
           record={profileEditor.record}
           onClose={() => setProfileEditor(null)}
-          onSaved={() => {
+          onSaved={(result) => {
             setProfileEditor(null);
             setSelected(null);
+            setProfileResult(result);
             void load();
           }}
         />
@@ -1013,80 +1046,172 @@ const RegistrySection: React.FC<{
   );
 };
 
+type ProfileDraft = {
+  code: string;
+  name: string;
+  description: string;
+  kind: string;
+  status: string;
+  configurationStatus: string;
+  enabled: boolean;
+};
+
+const PROFILE_CODE_FORMAT = /^[A-Z0-9_]{3,80}$/;
+
+const profileDraftOf = (record: DataRecord | null): ProfileDraft => ({
+  code: typeof record?.code === 'string' ? record.code : '',
+  name: typeof record?.name === 'string' ? record.name : '',
+  description: typeof record?.description === 'string' ? record.description : '',
+  kind: typeof record?.kind === 'string' ? record.kind : 'CUSTOMER',
+  status: typeof record?.status === 'string' ? record.status : 'ACTIVE',
+  // A new profile has no approved rules yet, so it starts NOT_CONFIGURED (the backend default).
+  configurationStatus:
+    typeof record?.configurationStatus === 'string'
+      ? record.configurationStatus
+      : 'NOT_CONFIGURED',
+  enabled: typeof record?.enabled === 'boolean' ? record.enabled : true,
+});
+
+const PROFILE_FIELD_LABELS: Record<keyof ProfileDraft, string> = {
+  code: 'Profile code',
+  name: 'Profile name',
+  description: 'Description',
+  kind: 'Profile kind',
+  status: 'Profile status',
+  configurationStatus: 'Configuration status',
+  enabled: 'Enabled',
+};
+
+const profileFieldText = (key: keyof ProfileDraft, value: ProfileDraft[keyof ProfileDraft]) => {
+  if (key === 'enabled') return value ? 'Enabled' : 'Disabled';
+  if (key === 'description') return value ? String(value) : 'None';
+  // The backend stores codes upper-cased; show the value that will be saved.
+  if (key === 'code') return String(value).trim().toUpperCase();
+  return String(value);
+};
+
+export type LimitProfileSaveResult = {
+  code: string;
+  version: number;
+  configurationStatus: string;
+  mode: 'create' | 'modify';
+};
+
 const LimitProfileEditorDrawer: React.FC<{
   mode: 'create' | 'modify';
   record: DataRecord | null;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (result: LimitProfileSaveResult) => void;
 }> = ({ mode, record, onClose, onSaved }) => {
-  const [code, setCode] = useState(typeof record?.code === 'string' ? record.code : '');
-  const [name, setName] = useState(typeof record?.name === 'string' ? record.name : '');
-  const [description, setDescription] = useState(
-    typeof record?.description === 'string' ? record.description : '',
+  // The baseline is what the server last confirmed. The draft is what the operator is typing.
+  // Changes are the fields where the draft differs from the baseline.
+  const [baseline, setBaseline] = useState<ProfileDraft>(() => profileDraftOf(record));
+  const [baselineVersion, setBaselineVersion] = useState<number>(
+    Number(record?.version ?? 1),
   );
-  const [kind, setKind] = useState(typeof record?.kind === 'string' ? record.kind : 'CUSTOMER');
-  const [status, setStatus] = useState(
-    typeof record?.status === 'string' ? record.status : 'ACTIVE',
-  );
-  const [enabled, setEnabled] = useState(
-    typeof record?.enabled === 'boolean' ? record.enabled : true,
-  );
-  const [configurationStatus, setConfigurationStatus] = useState(
-    typeof record?.configurationStatus === 'string' ? record.configurationStatus : 'CONFIGURED',
-  );
+  const [draft, setDraft] = useState<ProfileDraft>(() => profileDraftOf(record));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [notice, setNotice] = useState('');
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const set = <K extends keyof ProfileDraft>(key: K, value: ProfileDraft[K]) => {
+    setDraft((current) => ({ ...current, [key]: value }));
+    setConfirmDiscard(false);
+  };
+
+  const changed = (Object.keys(PROFILE_FIELD_LABELS) as (keyof ProfileDraft)[]).filter(
+    (key) => draft[key] !== baseline[key],
+  );
+  const dirty = changed.length > 0;
+  const codeError =
+    mode === 'create' && draft.code && !PROFILE_CODE_FORMAT.test(draft.code.trim().toUpperCase())
+      ? 'Use 3–80 capital letters, digits or underscores (A–Z, 0–9, _).'
+      : '';
+  const nameError = draft.name.trim() ? '' : 'Enter a profile name.';
+
+  const requestClose = () => {
+    if (dirty && !confirmDiscard) {
+      setConfirmDiscard(true);
+      return;
+    }
+    onClose();
+  };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy) return;
+    if (codeError || nameError) return;
     setBusy(true);
     setErr('');
+    setNotice('');
+    const targetCode = (mode === 'create' ? draft.code : baseline.code).trim().toUpperCase();
     try {
-      if (mode === 'create') {
-        await ApiClient.post('/internal/limit-profiles', {
-          code: code.trim().toUpperCase(),
-          name: name.trim(),
-          description: description.trim() || null,
-          kind,
-          status,
-          enabled,
-          configurationStatus,
-        });
-      } else {
-        const targetCode = String(record?.code ?? '')
-          .trim()
-          .toUpperCase();
-        await ApiClient.patch(`/internal/limit-profiles/${encodeURIComponent(targetCode)}`, {
-          name: name.trim(),
-          description: description.trim() || null,
-          kind,
-          status,
-          enabled,
-          configurationStatus,
-          version: Number(record?.version ?? 1),
-        });
-      }
-      onSaved();
+      const body = {
+        name: draft.name.trim(),
+        description: draft.description.trim() || null,
+        kind: draft.kind,
+        status: draft.status,
+        enabled: draft.enabled,
+        configurationStatus: draft.configurationStatus,
+      };
+      const saved = (
+        mode === 'create'
+          ? await ApiClient.post('/internal/limit-profiles', { code: targetCode, ...body })
+          : await ApiClient.patch(
+              `/internal/limit-profiles/${encodeURIComponent(targetCode)}`,
+              { ...body, version: baselineVersion },
+            )
+      ) as DataRecord;
+      onSaved({
+        code: String(saved?.code ?? targetCode),
+        version: Number(saved?.version ?? baselineVersion + (mode === 'create' ? 0 : 1)),
+        configurationStatus: String(saved?.configurationStatus ?? draft.configurationStatus),
+        mode,
+      });
     } catch (error) {
-      setErr(error instanceof Error ? error.message : 'Could not save limit profile.');
+      const status = (error as { status?: unknown } | null)?.status;
+      if (status === 409 && mode === 'modify') {
+        // Stale version: keep the draft, reload the server version, and ask for a fresh save.
+        try {
+          const fresh = (await ApiClient.get(
+            `/internal/limit-profiles/${encodeURIComponent(targetCode)}`,
+          )) as DataRecord;
+          const freshDraft = profileDraftOf(fresh);
+          setBaseline(freshDraft);
+          setBaselineVersion(Number(fresh?.version ?? baselineVersion));
+          setErr(
+            `This profile changed after you opened it (now version ${String(
+              fresh?.version ?? '?',
+            )}). Your edits are kept below. Review the changes and save again.`,
+          );
+        } catch {
+          setErr(
+            'This profile changed after you opened it, and the current version could not be loaded. Your edits are kept. Close and reopen the profile before saving.',
+          );
+        }
+      } else {
+        setErr(error instanceof Error ? error.message : 'Could not save limit profile.');
+      }
     } finally {
       setBusy(false);
     }
   };
 
+  const title = mode === 'create' ? 'New limit profile' : `Edit ${baseline.code}`;
+
   return (
     <WorkspaceDrawer
       label={mode === 'create' ? 'Create limit profile' : 'Edit limit profile'}
       className="commercial-detail"
-      onDismiss={onClose}
+      onDismiss={requestClose}
     >
       <header className="commercial-detail__header">
         <div>
           <p className="commercial-kicker">LIMIT CATALOGUE</p>
-          <h2>{mode === 'create' ? 'New limit profile' : `Edit ${String(record?.code ?? '')}`}</h2>
+          <h2>{title}</h2>
         </div>
-        <Button size="sm" onClick={onClose}>
+        <Button size="sm" onClick={requestClose}>
           Close
         </Button>
       </header>
@@ -1096,33 +1221,49 @@ const LimitProfileEditorDrawer: React.FC<{
             {err}
           </div>
         )}
+        {notice && (
+          <div className="commercial-state" role="status">
+            {notice}
+          </div>
+        )}
+        <p>
+          Profile values save directly. Threshold rules are not changed here; propose them with
+          "Propose limit rule" so they go through maker and checker.
+        </p>
         <label className="commercial-filter-field">
           Profile code
           <input
             aria-label="Limit profile code"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
+            value={draft.code}
+            onChange={(e) => set('code', e.target.value)}
             disabled={mode === 'modify' || busy}
-            pattern="[A-Za-z0-9_]{3,80}"
             required
+            aria-invalid={codeError ? true : undefined}
           />
+          {mode === 'modify' ? (
+            <small>The code is fixed after creation.</small>
+          ) : codeError ? (
+            <small role="alert">{codeError}</small>
+          ) : null}
         </label>
         <label className="commercial-filter-field">
           Profile name
           <input
             aria-label="Limit profile name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
+            value={draft.name}
+            onChange={(e) => set('name', e.target.value)}
             disabled={busy}
             required
+            aria-invalid={nameError && draft.name !== '' ? true : undefined}
           />
+          {nameError && draft.name === '' && <small>{nameError}</small>}
         </label>
         <label className="commercial-filter-field">
           Description
           <input
             aria-label="Limit profile description"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            value={draft.description}
+            onChange={(e) => set('description', e.target.value)}
             disabled={busy}
           />
         </label>
@@ -1130,8 +1271,8 @@ const LimitProfileEditorDrawer: React.FC<{
           Profile kind
           <select
             aria-label="Limit profile kind"
-            value={kind}
-            onChange={(e) => setKind(e.target.value)}
+            value={draft.kind}
+            onChange={(e) => set('kind', e.target.value)}
             disabled={busy}
           >
             <option value="CUSTOMER">CUSTOMER</option>
@@ -1144,8 +1285,8 @@ const LimitProfileEditorDrawer: React.FC<{
           Profile status
           <select
             aria-label="Limit profile status"
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
+            value={draft.status}
+            onChange={(e) => set('status', e.target.value)}
             disabled={busy}
           >
             <option value="ACTIVE">ACTIVE</option>
@@ -1157,29 +1298,81 @@ const LimitProfileEditorDrawer: React.FC<{
           Configuration status
           <select
             aria-label="Limit profile configuration status"
-            value={configurationStatus}
-            onChange={(e) => setConfigurationStatus(e.target.value)}
+            value={draft.configurationStatus}
+            onChange={(e) => set('configurationStatus', e.target.value)}
             disabled={busy}
           >
-            <option value="CONFIGURED">CONFIGURED</option>
             <option value="NOT_CONFIGURED">NOT_CONFIGURED</option>
+            <option value="CONFIGURED">CONFIGURED</option>
             <option value="DISABLED">DISABLED</option>
           </select>
+          <small>
+            Set CONFIGURED only when the profile's approved rules are complete. A new profile is
+            NOT_CONFIGURED until then.
+          </small>
         </label>
         <label className="commercial-filter-field">
           Enabled
           <select
             aria-label="Limit profile enabled"
-            value={enabled ? 'true' : 'false'}
-            onChange={(e) => setEnabled(e.target.value === 'true')}
+            value={draft.enabled ? 'true' : 'false'}
+            onChange={(e) => set('enabled', e.target.value === 'true')}
             disabled={busy}
           >
             <option value="true">Enabled</option>
             <option value="false">Disabled</option>
           </select>
         </label>
+        <section aria-label="Changes to save">
+          <h3>{mode === 'create' ? 'Profile to create' : 'Changes to save'}</h3>
+          {mode === 'create' && !draft.code && !draft.name ? (
+            <p>Enter a code and name to review the new profile.</p>
+          ) : mode === 'modify' && !dirty ? (
+            <p>No unsaved changes. Version {baselineVersion}.</p>
+          ) : (
+            <ul>
+              {(mode === 'create'
+                ? (Object.keys(PROFILE_FIELD_LABELS) as (keyof ProfileDraft)[]).filter(
+                    (key) => draft[key] !== '' && draft[key] !== profileDraftOf(null)[key],
+                  )
+                : changed
+              ).map((key) => (
+                <li key={key}>
+                  {mode === 'create' ? (
+                    <>
+                      {PROFILE_FIELD_LABELS[key]}: {profileFieldText(key, draft[key])}
+                    </>
+                  ) : (
+                    <>
+                      {PROFILE_FIELD_LABELS[key]}: {profileFieldText(key, baseline[key])} →{' '}
+                      {profileFieldText(key, draft[key])}
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {mode === 'modify' && dirty && (
+            <p>Saving changes the profile from version {baselineVersion} to version {baselineVersion + 1}.</p>
+          )}
+          {confirmDiscard && (
+            <div role="alert">
+              <p>You have unsaved changes. Discard them?</p>
+              <Button size="sm" onClick={onClose}>
+                Discard changes
+              </Button>{' '}
+              <Button size="sm" onClick={() => setConfirmDiscard(false)}>
+                Keep editing
+              </Button>
+            </div>
+          )}
+        </section>
         <footer className="commercial-detail__footer">
-          <Button type="submit" size="sm" disabled={busy}>
+          <Button
+            type="submit"
+            size="sm"
+            disabled={busy || Boolean(codeError) || Boolean(nameError) || (mode === 'modify' && !dirty)}
+          >
             {busy ? 'Saving…' : mode === 'create' ? 'Create profile' : 'Save profile'}
           </Button>
         </footer>

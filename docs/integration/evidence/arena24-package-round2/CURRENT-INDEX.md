@@ -208,13 +208,13 @@ https://docs.google.com/document/d/1vyj0IKx5sAydbonCCmdPT4ebGtdowA-L/edit?usp=dr
 
 Earlier long-form tables (af1ab86-era revision lists and per-frame Drive IDs) are in git history at `c6620a9`. They are not repeated here.
 
-## 168-frame totals (`FRAME-CONFORMANCE.csv`, regenerated after G06/G07 correction)
+## 168-frame totals (`FRAME-CONFORMANCE.csv`, regenerated after P16 create/edit, `$SHA`)
 
 Frames: 168
-Layout: 48 conform, 51 partial, 69 not assessed.
-API wiring: 65 wired-read, 49 wired-write, 1 not wired by design, 53 not assessed.
+Layout: 48 conform, 52 partial, 68 not assessed.
+API wiring: 65 wired-read, 50 wired-write, 1 not wired by design, 52 not assessed.
 
-Evidence type (each frame counted once): real-backend 108; simulated-provider 4; jest 2; design-contract 1; none 53.
+Evidence type (each frame counted once): real-backend 109; simulated-provider 4; jest 2; design-contract 1; none 52.
 
 These totals are not a claim of frame acceptance. Layout, wiring and browser evidence are separate columns in the CSV. Earlier summaries in this index (for example, 94 browser-integrated and 79 browser-driven) predate the overlay corrections and are superseded by these numbers.
 

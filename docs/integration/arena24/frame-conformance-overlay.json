@@ -918,5 +918,13 @@
     "evidence_type": "real-backend",
     "remaining_dependency": "Reward editor UI not driven in the browser. Governed reward create chain ran through the supported API: maker, self-approval 403, checker approval, execute 201, replay 409.",
     "notes": "Synthetic reward rule 275cadf0-d509-4ca7-bc59-50d8abc6a3ca (CUSTOMER beneficiary, cashback, 10 bps, effective 2026-12-16T00:00Z), approval 9e9b59df-0b53-4c10-9918-eb6028940f2a. Configuration only; no earn, accrual or payment."
+  },
+  "P16": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven-browser-create-edit-reopen",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Profile create/edit is a direct audited action (limit.modify). Threshold rules stay on the governed Propose-limit-rule path (maker-checker) and are not shown on the profile detail. Rendered comparison to the approved P16 frame not done. Authority for policy values comes from owner-approved configuration; the UI does not invent values.",
+    "notes": "Browser run /tmp/p16/run.cjs (FINANCE_PREPARER, limit.modify): POST /internal/limit-profiles 201 (SYN_P16_MXOLV4EU v1, NOT_CONFIGURED default), PATCH 200 (v2), saved banner with Open saved profile, reopen after full reload shows edited name. Jest: arena24-p16-limit-profile-editor.test.tsx (review, code validation, discard guard, stale 409 keeps draft, saved result)."
   }
 }
