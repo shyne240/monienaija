@@ -17,3 +17,15 @@ Live captures are read-only (navigation only, zero writes recorded). Fixture rol
 ## Notes on what this batch does not show
 - No C01, F01 or F02 comparison was made, because the captures taken earlier were of the wrong screens. They were not treated as evidence.
 - Statuses stay honest: no frame here is "conforming". G01 and C15 are "partial", not owner-approved conformance.
+
+## Drive publication (anyone-with-link reader, not discoverable)
+
+| File | Literal URL |
+|---|---|
+| G01 live capture | https://drive.google.com/file/d/1llxbTi_9g_IqNBnyj4nn4AdqZVSmDkX3/view?usp=drivesdk |
+| C15 live capture | https://drive.google.com/file/d/1CGamAipS6dkAaj7VACvg6luGQ_gI9-0i/view?usp=drivesdk |
+| C01 live capture | https://drive.google.com/file/d/1s1jdAaIlJBkB2h6GdYOSaY2VUik4NmqQ/view?usp=drivesdk |
+| F01 live capture | https://drive.google.com/file/d/1h_NhP5NwnCuuNzLJp5O8sFpM9oKPL0g6/view?usp=drivesdk |
+| This batch record | https://docs.google.com/document/d/1QpOb4gFrVI5btke5xA8HqqKicO8Pgv_8/edit?usp=drivesdk |
+
+Sharing confirmed on each file: permission `anyoneWithLink`, role reader, allow_file_discovery false.
