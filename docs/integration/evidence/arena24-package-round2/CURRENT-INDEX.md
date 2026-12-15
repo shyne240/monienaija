@@ -157,6 +157,43 @@ N25 attempt history live
 https://drive.google.com/file/d/1YPs1PVZuUXHgTfhsNPkpNjrgF42zi58x/view?usp=drivesdk
 ```
 
+## Connected limit batch: Drive publication (`ed8f8b1`)
+
+Full SHA of the code and evidence commit: `ed8f8b169073f50f17520a02e90d44acaf38f622`
+Full SHA of the index commit that records this section: `b43fa99ef1dbc1d044f5efafe050155d4eda9772`
+
+Evidence document (anyone with link, reader, not discoverable)
+
+```
+https://docs.google.com/document/d/1BSNBX2yGJFNN271HS2GoUi24-Ar2I-ez0dcn6w--Rfw/edit?usp=drivesdk
+```
+
+P10 labels and disclosure capture (1440px)
+
+```
+https://drive.google.com/file/d/1ao39SNS7ssoF1CToH23dxbQC3hwNPuNN/view?usp=drivesdk
+```
+
+P13 Agent limit assignment review capture
+
+```
+https://drive.google.com/file/d/1jbe5jZ7yyEhhs8cHHpuok2SLlkiJpXkl/view?usp=drivesdk
+```
+
+P14 Agent limit assignment reopened state capture
+
+```
+https://drive.google.com/file/d/1eFdWDRkD1_T-UblvNCsh2cEEomB-3s2V/view?usp=drivesdk
+```
+
+N09 delivery filter return capture (separate from N02)
+
+```
+https://drive.google.com/file/d/1T56RfMu6mnYQ83AtCePbhUt4l-9HncLD/view?usp=drivesdk
+```
+
+Status recorded in this batch: P10 partial, P11 partial, P13 partial, P14 partial, P12 not browser-verified. Details and dependencies are in `P11-P14-CONNECTED-LIMIT-JOURNEY.md`.
+
 ## Repository source for this index
 
 - Evidence folder: `docs/integration/evidence/arena24-package-round2/`
