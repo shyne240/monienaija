@@ -190,6 +190,13 @@ describe('Arena 23 contained application forward transition rehearsal', () => {
           configuration: /Invalid environment|environment validation|ZodError/i.test(stderr),
           database: /ECONNREFUSED|permission denied|password authentication failed/i.test(stderr),
           assertion: /AssertionError|ERR_ASSERTION/i.test(stderr),
+          // Fixed vocabulary only: actionable configuration fields without copying
+          // arbitrary stderr, request metadata, connection strings or credentials.
+          configurationFields: ['HTTP_CORS_ORIGINS_JSON', 'A2_FINANCE_ROLES_JSON',
+            'A2_MAKER_CHECKER_RULES_JSON', 'A2_WORKFORCE_ENABLED', 'DB_HOST', 'DB_PORT',
+            'DB_NAME', 'PROTECTED_AUTHORITY_DB_USER'].filter((key) => stderr.includes(key)),
+          failureTypes: ['ECONNREFUSED', 'ETIMEDOUT', 'ERR_ASSERTION', 'permission denied',
+            'password authentication failed'].filter((type) => stderr.includes(type)),
           stderrBytes: Buffer.byteLength(stderr),
         };
         console.info('A23_CHILD', JSON.stringify({ label, status: result.status, signal: result.signal,
