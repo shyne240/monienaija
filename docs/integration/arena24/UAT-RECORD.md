@@ -93,3 +93,12 @@ Revision key: `24e997c` = P17/P18 page composition and tests; `c1a3e45` = P18/P1
 - R6 read-only probe (`r6_probe.cjs`, normal navigation, View details and Back only, 0 writes): SUPER_ADMIN, FINANCE_AUDITOR, FINANCE_PREPARER. Fee rule, commission rule and reward rule detail pages show no "Configuration workflow" aside and no apply panel; the registry header returns on Back. Propose buttons: enabled for FINANCE_PREPARER only (per the earlier summary; per-button state for other roles not re-recorded here). Limit rules nav item not found in this navigation; products row landed on reward rule details (known selector issue). P16-P19 editor pages not opened in this probe.
 - P19 changed receipt: NOT exercised. Acceptance remains OPEN. Exercising it needs a governed maker submission; none was executed.
 - N01 overview: approved composition implemented (channel summary row, Manage messages, Operational work), using existing tabs; read-only capture, 0 writes. Jest overview test adjusted to match the duplicate status text (findAllByText; stale-value check unchanged). Re-run: 16 suites, 152 tests passed (notification and m1-shell selection, log /tmp/vis3/notif-full.log); tsc 0.
+
+## N01 acceptance, PUSH wording, N11 separation and publication (60c303c)
+
+- PUSH card reads "Not supported / Unavailable" (no longer "Inactive").
+- Read-only browser checks, SUPER_ADMIN and FINANCE_AUDITOR: overview, navigate-away (System health) and reopen, role-gated tabs; zero writes. Record: `NOTIFICATIONS-PUBLICATION-BATCH-60C303C.md`.
+- Maker-checker attribution: raw principals moved to labelled Diagnostics (approvals queue, inspector, governance panel, audit actor). Visible raw principal count 0.
+- N11: historical server refusal and current UI-disabled control recorded separately (`N11-EVIDENCE-SEPARATION.md`).
+- Drive uploads (anyone-with-link reader, not discoverable): literal URLs in `NOTIFICATIONS-PUBLICATION-BATCH-60C303C.md`. Signed-out fetch of the N01 overview link returned HTTP 500; not verified signed out.
+- Not done: live index in-place update and totals; Arena 21 reconciliation; remaining N-frame comparisons.
