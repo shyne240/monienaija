@@ -131,12 +131,13 @@ export const AccountScreen: React.FC = () => {
     <AccountSectionNav sections={accountSections} onJump={onSectionPress} />
     <ScrollView
       ref={scrollRef}
+      testID="account-scroll"
       contentContainerStyle={styles.container}
       refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refreshAll} />}
     >
       {/* Agent profile */}
-      <View onLayout={registerSection('contact')}>
-      <Card style={styles.card} testID="account-profile-card">
+      <View onLayout={registerSection('overview')} testID="account-overview-section">
+      <Card style={[styles.card, styles.profileCard]} testID="account-profile-card">
         <Text style={styles.sectionTitle}>Agent Profile</Text>
         {profileQuery.isLoading ? (
           <Text style={styles.muted} testID="account-profile-loading">
@@ -189,10 +190,12 @@ export const AccountScreen: React.FC = () => {
           </>
         )}
       </Card>
+      </View>
 
       <AgentContactCard key={agentId ?? 'no-agent'} />
 
       {/* Transaction PIN (V1-AGENT-MOBILE-10) */}
+      <View onLayout={registerSection('security')} testID="account-security-section">
       <Card style={styles.card} testID="account-pin-card">
         <Text style={styles.sectionTitle}>Agent Transaction PIN</Text>
         {pinStatusQuery.isLoading ? (
@@ -243,6 +246,8 @@ export const AccountScreen: React.FC = () => {
         )}
       </Card>
 
+      </View>
+
       {/* Help & Support (V1-AGENT-MOBILE-11) */}
       <Card style={styles.card} testID="account-support-card">
         <Text style={styles.sectionTitle}>Help & Support</Text>
@@ -257,7 +262,6 @@ export const AccountScreen: React.FC = () => {
           testID="nav-support"
         />
       </Card>
-      </View>
       <View onLayout={registerSection('help')}>
 
       <Button
@@ -316,6 +320,10 @@ const styles = StyleSheet.create({
   },
   card: {
     marginBottom: theme.spacing.xs,
+  },
+  profileCard: {
+    backgroundColor: brand.green.wash,
+    borderColor: brand.green.hairline,
   },
   sectionTitle: {
     fontSize: theme.typography.sizes.md,
