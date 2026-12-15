@@ -361,3 +361,13 @@ Drive (anyone-with-link reader, not discoverable), this batch:
 - N11 test-send refusal, FINANCE_AUDITOR: `https://drive.google.com/file/d/1xT1bx-DV2TMMdG4zjMvtZnap3KQf-N-x/view?usp=drivesdk`
 
 Live Google Doc note: the live index (`ARENA24-CURRENT-INDEX-live`) carried a totals block of "48 conforms, 44 partial, 76 not assessed" from an earlier round. That does not match the generated CSV (conforming 0). The live copy is updated in place to the figures above, and the earlier figure is withdrawn.
+
+## Arena 24 reconciliation batch (f27846a; code ebcacd1; R7 integration 4929f71; local, not pushed)
+
+- Arena 33 P19 receipt acceptance: complete at `fecdab8` (branch `arena/68f7b849-monienaija`, fetched explicitly) and integrated locally at `4929f71`. Not re-run here.
+- F1 (EMAIL `customer.staff_message` fan-out 400): verified closed at `fa5dbc6`. Not rerun.
+- Arena 21 matrix dispositions for every section 1–3 item: `ARENA21-MATRIX-DISPOSITIONS-THIS-BATCH.md`. Drive record (anyone with link, reader, not discoverable): `https://docs.google.com/document/d/1s4CNC47nVLai-CQ-Nz0QoeI6ZoZHBDR_DPPeOOnjlBg/edit?usp=drivesdk`.
+- Batch 2 (`ebcacd1`): event drawer shows "Unchanged until application" and "Gate is not delivery … Message sent: No"; approvals panel shows decision checks; APPLIED rows show "Message sent: No". Browser read-only (SUPER_ADMIN): all three present, zero writes.
+- Frame totals (`FRAME-CONFORMANCE.csv`, regenerated at `f27846a`): layout 67 partial, 42 visual-unverified, 59 not assessed, 0 conforming. API wiring unchanged.
+- Live index (Drive, updated in place, version 45): `https://docs.google.com/document/d/1jA7K79lHUspIZO7r-gdarQ1GffCh1guT5lWgOMYYvqA/edit?usp=drivesdk`. Read-back equal to the intended text, ignoring blank lines.
+- Not done: CURRENT|PROPOSED and focused review pages; activation and receipt cards; N09 masked destination; N07/N08/N20 cards; N03 layout; N11 Result rules; shell S1–S3 (coordinator); N14 saved-send card (Arena 35 dependent).
