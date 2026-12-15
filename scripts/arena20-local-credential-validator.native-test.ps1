@@ -12,6 +12,17 @@ No network requests are made: every invocation uses -ParseOnly and/or
 USAGE (Windows PowerShell or pwsh):
   powershell -ExecutionPolicy Bypass -File .\arena20-local-credential-validator.native-test.ps1
 
+PROVENANCE (native Windows verification,2026-12):
+  The published validator (commit 079a61bbe68e2798987e1f2ac9c9a2f68ce5c778) is
+  UNCHANGED by this harness. Native Windows verification of the validator passed
+  all24 offline checks using a corrected harness. Two defects were test-side only
+  and are fixed here:
+    1. fake App ID/secret literals were shorter than the Substring(0,33) calls
+       (31/32 chars -> ArgumentOutOfRangeException) — now exact33-char literals
+       with a build-time length guard (no Substring on fixture values);
+    2. the validator is now invoked in a CHILD PowerShell process with -File so
+       named arguments and native exit codes are handled reliably.
+
 EXIT CODES: 0 all tests passed · 1 one or more tests failed
 Output: test names + PASS/FAIL + summary only (fake values are asserted ABSENT
 from every captured output; they are never printed).
@@ -38,8 +49,14 @@ $fakeApiKey   = 'MK_TEST_NATIVFAKE01'                          # 19, underscore,
 $fakeSecret   = 'NATIVESecretABCDEFGH12345678901X'             # 32 alnum
 $fakeWallet   = '1122334455'                                   # 10 digits
 $fakeContract = '5566778899'                                   # 10 digits
-$fakeAppId    = 'Cg1_FakeNativeApp_Xyz1234567890'.Substring(0, 33)
-$fakeDjoah    = 'Dh2_NativeSecretKey_9876543210Ab'.Substring(0, 33)
+# exact33-char literals (2 underscores) — NO Substring: fixture values must be
+# built safely; a length guard below fails fast if they ever regress.
+$fakeAppId    = 'Cg1_FakeNativeApp_Xyz123456789012'
+$fakeDjoah    = 'Dh2_NativeSecretKey_9876543210Abc'
+if ($fakeAppId.Length -ne 33 -or $fakeDjoah.Length -ne 33) {
+  Write-Output 'FIXTURE-BUILD-FAIL: fake App ID/secret must be exactly33 characters'
+  exit 1
+}
 $fakeValues   = @($fakeApiKey, $fakeSecret, $fakeWallet, $fakeContract, $fakeAppId, $fakeDjoah)
 
 $fixture = @(
@@ -85,7 +102,13 @@ function Write-Fixture([string]$name, [string[]]$lines) {
 }
 
 function Invoke-Validator([string[]]$argList) {
-  $out = @(& $ValidatorPath @argList 2>&1 | ForEach-Object { $_.ToString() })
+  # Correction: run the validator in a CHILD PowerShell process with -File so
+  # named arguments bind exactly as documented and exit codes are native.
+  $exe = $null
+  try { $exe = (Get-Process -Id $PID).Path } catch { }
+  if (-not $exe) { $exe = 'powershell' }
+  $childArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $ValidatorPath) + $argList
+  $out = @(& $exe @childArgs 2>&1 | ForEach-Object { $_.ToString() })
   $code = $LASTEXITCODE
   return @{ Text = ($out -join "`n"); Lines = $out; Exit = $code }
 }
