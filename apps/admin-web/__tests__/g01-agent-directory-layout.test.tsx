@@ -104,6 +104,25 @@ test('the directory offers a new onboarding entry only where applications can ch
   expect(screen.queryByRole('button', { name: 'New onboarding application' })).toBeNull();
 });
 
+test('an unresolved class shows "Class details unavailable" and keeps the technical id in diagnostics only', async () => {
+  session(['AGENT_NETWORK_MANAGER'], ['agent.view']);
+  render(<AgentNetworkScreen />);
+  const row = (await screen.findByTestId(`agent-business-name-${agentRow.id}`)).closest('tr')!;
+  expect(within(row).getByText('Class details unavailable')).toBeTruthy();
+  // The raw id is present only inside the diagnostics disclosure, not as the class name.
+  const diag = within(row).getByTestId(`agent-class-id-${agentRow.id}`);
+  expect(diag.closest('details')).not.toBeNull();
+  expect(within(row).getByRole('button', { name: 'Open Agent' })).toBeTruthy();
+});
+
+test('the directory reads the class catalogue on mount for agent.view, not only when a drawer opens', async () => {
+  session(['AGENT_NETWORK_MANAGER'], ['agent.view']);
+  render(<AgentNetworkScreen />);
+  await screen.findByText(agentRow.reference);
+  const calls = get.mock.calls.map((c) => String(c[0]));
+  expect(calls.some((u) => u.includes('/internal/agents/classes'))).toBe(true);
+});
+
 test('an empty directory read states that no agents match, not a load failure', async () => {
   session(['AGENT_NETWORK_MANAGER'], ['agent.view']);
   get.mockImplementation(() => Promise.resolve(emptyPage()));

@@ -358,7 +358,7 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
     });
 
     const view = render(<AgentNetworkScreen />);
-    fireEvent.click(await view.findByRole('button', { name: 'View' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Open Agent' }));
     fireEvent.click(await view.findByRole('button', { name: 'Load outlets & terminals' }));
     expect(await view.findByText(/12 Tafawa Balewa Way/)).toBeTruthy();
 
@@ -618,7 +618,7 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
     (ApiClient.post as jest.Mock).mockResolvedValue({});
 
     const netView = render(<AgentNetworkScreen />);
-    fireEvent.click(await netView.findByRole('button', { name: 'View' }));
+    fireEvent.click(await netView.findByRole('button', { name: 'Open Agent' }));
     expect(await netView.findByTestId('agent-limits-view-required')).toBeTruthy();
     expect(netView.queryByRole('button', { name: 'Load agent limits' })).toBeNull();
 
@@ -792,7 +792,7 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
     expect(await appShell.findByText('AGT-NAV-01')).toBeTruthy();
 
     // Open Agent drawer -> jump to Agent-filtered Support Tickets -> return to Agent Network drawer
-    fireEvent.click(appShell.getByRole('button', { name: 'View' }));
+    fireEvent.click(appShell.getByRole('button', { name: 'Open Agent' }));
     fireEvent.click(await appShell.findByTestId('open-agent-support-tickets'));
 
     expect(await appShell.findByTestId('support-agent-filter-banner')).toBeTruthy();
@@ -968,7 +968,7 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
 
     // Open Agent drawer. Reclassification is now a governed capability: this principal holds
     // `agent.manage_classes`, so the switch form is available instead of a blocked button.
-    fireEvent.click(shell.getByRole('button', { name: 'View' }));
+    fireEvent.click(shell.getByRole('button', { name: 'Open Agent' }));
     expect(await shell.findByLabelText('Target Agent class')).toBeTruthy();
     expect(shell.queryByRole('button', { name: 'Reclassify Agent (Policy blocked)' })).toBeNull();
     // The submit button stays disabled until a DIFFERENT class and a reason are supplied.

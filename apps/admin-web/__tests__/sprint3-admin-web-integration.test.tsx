@@ -423,7 +423,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
 
     const view = render(<AgentNetworkScreen />);
     expect(await view.findByText('AG-RECV-001')).toBeTruthy();
-    fireEvent.click(view.getByRole('button', { name: 'View' }));
+    fireEvent.click(view.getByRole('button', { name: 'Open Agent' }));
     await view.findByText('wallet-recv-1');
 
     fireEvent.click(view.getByRole('button', { name: 'Load receiving number' }));
@@ -463,7 +463,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
 
     const supportView = render(<AgentNetworkScreen />);
     expect(await supportView.findByText('AG-RECV-001')).toBeTruthy();
-    fireEvent.click(supportView.getByRole('button', { name: 'View' }));
+    fireEvent.click(supportView.getByRole('button', { name: 'Open Agent' }));
     expect(await supportView.findByTestId('receiving-number-not-entitled')).toBeTruthy();
     expect(ApiClient.get).not.toHaveBeenCalledWith(
       `/internal/agents/${agentRecord.id}/receiving-number`,
@@ -571,7 +571,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
 
     const netView = render(<AgentNetworkScreen />);
     expect(await netView.findByText('AG-OPS-01')).toBeTruthy();
-    fireEvent.click(netView.getByRole('button', { name: 'View' }));
+    fireEvent.click(netView.getByRole('button', { name: 'Open Agent' }));
     await netView.findByText('wallet-ops-1');
 
     // Governed reclassification is live for a holder of `agent.manage_classes`; the PIN unlock
@@ -727,7 +727,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
 
     const view = render(<AgentNetworkScreen />);
     expect(await view.findByText('AG-UH-01')).toBeTruthy();
-    fireEvent.click(view.getByRole('button', { name: 'View' }));
+    fireEvent.click(view.getByRole('button', { name: 'Open Agent' }));
     await view.findByText('wallet-uh-1');
 
     // transaction.view section is hidden for role without transaction.view, while unified history is accessible via agent.view
@@ -817,7 +817,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
 
     const errView = render(<AgentNetworkScreen />);
     expect(await errView.findByText('AG-UH-403')).toBeTruthy();
-    fireEvent.click(errView.getByRole('button', { name: 'View' }));
+    fireEvent.click(errView.getByRole('button', { name: 'Open Agent' }));
     await waitFor(() =>
       expect(ApiClient.get).toHaveBeenCalledWith(
         '/internal/agents/agent-uh-403/financial-position',
@@ -856,7 +856,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     });
     const supView = render(<AgentNetworkScreen />);
     expect(await supView.findByText('AG-SUP-01')).toBeTruthy();
-    fireEvent.click(supView.getByRole('button', { name: 'View' }));
+    fireEvent.click(supView.getByRole('button', { name: 'Open Agent' }));
     expect(supView.queryByRole('button', { name: 'Load unified stream' })).toBeNull();
     supView.unmount();
   });

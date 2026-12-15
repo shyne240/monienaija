@@ -51,7 +51,7 @@ beforeEach(() => {
   session('one');
 });
 function views() {
-  return screen.getAllByRole('button', { name: 'View' });
+  return screen.getAllByRole('button', { name: 'Open Agent' });
 }
 
 test('out-of-order detail and messages never cross ticket selection; draft clears', async () => {
@@ -440,7 +440,7 @@ test('shell navigation protects support message drafts', async () => {
   const view = render(<Layout />);
   fireEvent.click(view.getByTestId('nav-support'));
   await view.findByText('T-A');
-  fireEvent.click(view.getAllByRole('button', { name: 'View' })[0]);
+  fireEvent.click(view.getAllByRole('button', { name: 'Open Agent' })[0]);
   await view.findByText('No messages on this ticket.');
   fireEvent.change(view.getByLabelText('Message'), { target: { value: 'Draft message' } });
   fireEvent.click(view.getByTestId('nav-dashboard'));

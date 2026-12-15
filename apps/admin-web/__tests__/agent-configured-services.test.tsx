@@ -67,7 +67,7 @@ async function openRecord() {
   principal();
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-agent');
-  fireEvent.click(screen.getByRole('button', { name: 'View' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
   return screen.getByLabelText('Agent configured services');
 }
 
@@ -109,7 +109,7 @@ test('G03 six-tab Agent workspace: approved tab order, each block in its panel, 
   principal();
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-agent');
-  fireEvent.click(screen.getByRole('button', { name: 'View' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
   const tablist = await screen.findByRole('tablist', { name: 'Agent record sections' });
   const tabs = within(tablist).getAllByRole('tab');
   expect(tabs.map((t) => t.textContent)).toEqual([
@@ -139,7 +139,7 @@ test('G03 tabs follow the WAI-ARIA keyboard pattern: Arrow keys, Home and End mo
   principal();
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-agent');
-  fireEvent.click(screen.getByRole('button', { name: 'View' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
   const tablist = await screen.findByRole('tablist', { name: 'Agent record sections' });
   const overview = screen.getByTestId('agent-record-tab-overview');
   expect(overview.getAttribute('tabindex')).toBe('0');

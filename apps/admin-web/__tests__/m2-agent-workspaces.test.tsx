@@ -286,7 +286,7 @@ test('late financial position from another Agent never replaces the selected Age
   });
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-old');
-  const views = screen.getAllByRole('button', { name: 'View' });
+  const views = screen.getAllByRole('button', { name: 'Open Agent' });
   fireEvent.click(views[0]);
   fireEvent.click(views[1]);
   expect((await screen.findAllByText('USD 12,345 minor units')).length).toBeGreaterThan(0);
@@ -491,7 +491,7 @@ test('read-only Agent detail keeps permitted reads and hides lifecycle and crede
   );
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-READ');
-  fireEvent.click(screen.getByRole('button', { name: 'View' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
   expect(screen.queryByRole('button', { name: 'Suspend' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Terminate' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Issue initial credential' })).toBeNull();
@@ -621,10 +621,10 @@ test('uncertain Agent access action warns before changing the selected Agent or 
   (ApiClient.post as jest.Mock).mockRejectedValue(new Error('network lost'));
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-one');
-  fireEvent.click(screen.getAllByRole('button', { name: 'View' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[0]);
   fireEvent.click(screen.getByRole('button', { name: 'Issue initial credential' }));
   await screen.findByText(/Credential request outcome may be uncertain/);
-  fireEvent.click(screen.getAllByRole('button', { name: 'View' })[1]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
   expect(confirm).toHaveBeenCalledTimes(1);
   expect(screen.getByText(/Credential request outcome may be uncertain/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
@@ -669,7 +669,7 @@ test('unconfirmed Agent lifecycle receipt locks actions until a matching fresh s
   const report = jest.fn();
   render(<AgentNetworkScreen onAgentGuardChange={report} />);
   await screen.findByText('AG-life');
-  fireEvent.click(screen.getByRole('button', { name: 'View' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
   fireEvent.click(screen.getByRole('button', { name: 'Suspend' }));
   await screen.findByText(/Agent lifecycle outcome is unconfirmed/);
   expect((screen.getByRole('button', { name: 'Suspend' }) as HTMLButtonElement).disabled).toBe(
@@ -729,7 +729,7 @@ test('Agent lifecycle conflict locks until review; rejected termination confirma
   );
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-conflict');
-  fireEvent.click(screen.getByRole('button', { name: 'View' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
   fireEvent.click(screen.getByRole('button', { name: 'Terminate' }));
   expect(ApiClient.post).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Suspend' }));
@@ -771,7 +771,7 @@ test('Agent detail drawer closes with Escape and restores focus without a write'
   );
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-DRAWER');
-  const trigger = screen.getByRole('button', { name: 'View' });
+  const trigger = screen.getByRole('button', { name: 'Open Agent' });
   trigger.focus();
   fireEvent.click(trigger);
   expect(screen.getByRole('dialog', { name: 'Agent details' })).toBeTruthy();

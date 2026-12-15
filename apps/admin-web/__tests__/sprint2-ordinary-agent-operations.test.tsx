@@ -369,7 +369,7 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
     );
 
     // Open Agent drawer -> resolve class catalog -> load limit catalog -> load wallet & C2C transactions
-    fireEvent.click(view.getByRole('button', { name: 'View' }));
+    fireEvent.click(view.getByRole('button', { name: 'Open Agent' }));
     await waitFor(() =>
       expect(ApiClient.get).toHaveBeenCalledWith('/internal/agents/agent-100/financial-position'),
     );
@@ -656,7 +656,7 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
       ),
     );
 
-    fireEvent.click(view.getByRole('button', { name: 'View' }));
+    fireEvent.click(view.getByRole('button', { name: 'Open Agent' }));
     expect(await view.findByTestId('agent-pin-support-dependency')).toBeTruthy();
 
     // Internal note submission

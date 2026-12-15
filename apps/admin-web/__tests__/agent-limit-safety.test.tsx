@@ -59,7 +59,7 @@ async function open(view = true) {
   principal(view);
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-agent');
-  fireEvent.click(screen.getByRole('button', { name: 'View' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
   const section = screen.getByLabelText('Agent limit assignments');
   if (view) {
     fireEvent.click(within(section).getByRole('button', { name: 'Load agent limits' }));
@@ -349,11 +349,11 @@ test('late catalogue response from another Agent cannot replace the current work
   principal();
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-one');
-  fireEvent.click(screen.getAllByRole('button', { name: 'View' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[0]);
   fireEvent.click(screen.getByRole('button', { name: 'Load agent limits' }));
   await screen.findByText('AGENT_STD');
   fireEvent.click(screen.getByRole('button', { name: 'Load limit catalog' }));
-  fireEvent.click(screen.getAllByRole('button', { name: 'View' })[1]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
   fireEvent.click(screen.getByRole('button', { name: 'Load agent limits' }));
   await screen.findByText('AGENT_STD');
   fireEvent.click(screen.getByRole('button', { name: 'Load limit catalog' }));

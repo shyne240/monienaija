@@ -302,7 +302,7 @@ describe('Ordinary Agent V1 Admin Network, Onboarding, Outlets/Terminals, and Li
     });
 
     const view = render(<AgentNetworkScreen />);
-    fireEvent.click(await view.findByRole('button', { name: 'View' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Open Agent' }));
     expect((await view.findAllByText('NGN 1,234,567.89')).length).toBeGreaterThan(0);
 
     // Receiving number lookup

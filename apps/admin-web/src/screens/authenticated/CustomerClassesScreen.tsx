@@ -461,67 +461,70 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
                   )}
                 </div>
               </div>
-              {canManage && (
-                <span>
-                  {' '}
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      update(item, {
-                        enabled: !item.enabled,
-                        configurationStatus: item.enabled ? item.configurationStatus : 'CONFIGURED',
-                      })
-                    }
-                  >
-                    {item.enabled ? 'Disable' : 'Configure and enable'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy || item.isDefault}
-                    onClick={() => update(item, { isDefault: true })}
-                  >
-                    Make default
-                  </button>
-                  {item.status !== 'DEPRECATED' && !item.isDefault && (
+              <details className="cm-class-manage">
+                <summary>Manage class</summary>
+                {canManage && (
+                  <span>
+                    {' '}
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() =>
                         update(item, {
-                          status: 'DEPRECATED',
-                          enabled: false,
-                          configurationStatus: 'DISABLED',
+                          enabled: !item.enabled,
+                          configurationStatus: item.enabled ? item.configurationStatus : 'CONFIGURED',
                         })
                       }
                     >
-                      Deprecate
+                      {item.enabled ? 'Disable' : 'Configure and enable'}
                     </button>
-                  )}
-                </span>
-              )}
-              {(canViewLimits || canModifyLimits || canViewFees) && (
-                <span>
-                  {' '}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setExpandedCode((current) => (current === item.code ? null : item.code))
-                    }
-                  >
-                    {expandedCode === item.code
-                      ? `Hide limits & policy for ${item.code}`
-                      : `Inspect limits & policy for ${item.code}`}
-                  </button>
-                </span>
-              )}
-              {canManage && (
-                <CustomerClassNameEditor
-                  item={item}
-                  busy={busy}
-                  onSave={(name) => update(item, { name })}
-                />
-              )}
+                    <button
+                      type="button"
+                      disabled={busy || item.isDefault}
+                      onClick={() => update(item, { isDefault: true })}
+                    >
+                      Make default
+                    </button>
+                    {item.status !== 'DEPRECATED' && !item.isDefault && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          update(item, {
+                            status: 'DEPRECATED',
+                            enabled: false,
+                            configurationStatus: 'DISABLED',
+                          })
+                        }
+                      >
+                        Deprecate
+                      </button>
+                    )}
+                  </span>
+                )}
+                {(canViewLimits || canModifyLimits || canViewFees) && (
+                  <span>
+                    {' '}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedCode((current) => (current === item.code ? null : item.code))
+                      }
+                    >
+                      {expandedCode === item.code
+                        ? `Hide limits & policy for ${item.code}`
+                        : `Inspect limits & policy for ${item.code}`}
+                    </button>
+                  </span>
+                )}
+                {canManage && (
+                  <CustomerClassNameEditor
+                    item={item}
+                    busy={busy}
+                    onSave={(name) => update(item, { name })}
+                  />
+                )}
+              </details>
               {expandedCode === item.code && (
                 <CustomerClassPolicyPanel
                   classCode={item.code}
@@ -540,8 +543,8 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
         </section>
       )}
       <section className="cm-card" aria-label="Dependency checklist">
-        <p className="cm-eyebrow">DEPENDENCY CHECKLIST</p>
-        <h2>Commercial dependencies</h2>
+        <p className="cm-eyebrow">COMMERCIAL DEPENDENCIES</p>
+        <h2>Dependency checklist</h2>
         <dl className="cm-detail-grid">
           <div>
             <dt>Products / services</dt>

@@ -59,7 +59,7 @@ beforeEach(() => {
 async function open() {
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-one');
-  fireEvent.click(screen.getAllByRole('button', { name: 'View' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[0]);
   return screen.getByLabelText('Agent transaction and Cash-to-Cash visibility');
 }
 
@@ -152,7 +152,7 @@ test('late reads for one Agent cannot populate or lock another Agent workspace',
   const section = await open();
   await screen.findByText('wallet-one');
   fireEvent.click(within(section).getByRole('button', { name: 'Load Agent transactions' }));
-  fireEvent.click(screen.getAllByRole('button', { name: 'View' })[1]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
   await screen.findByText('wallet-two');
   fireEvent.click(screen.getByRole('button', { name: 'Load Agent transactions' }));
   await screen.findByText('C2C-ONE');

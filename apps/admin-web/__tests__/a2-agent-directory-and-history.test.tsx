@@ -206,7 +206,7 @@ test('a later selection supersedes an in-flight direct lookup', async () => {
     return Promise.reject(new Error(path));
   });
   render(<AgentNetworkScreen initialAgentId={offPage.id} />);
-  fireEvent.click(await screen.findByRole('button', { name: 'View' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Open Agent' }));
   await act(async () => older.resolve(offPage));
   const dialog = within(screen.getByRole('dialog', { name: 'Agent details' }));
   expect(dialog.getByText(onPage.reference)).toBeTruthy();
@@ -242,7 +242,7 @@ test('outlet drill-down reads assigned terminals and rejects a mismatched parent
     throw new Error(path);
   });
   render(<AgentNetworkScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'View' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Open Agent' }));
   fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
   fireEvent.click(
     await screen.findByRole('button', { name: `Inspect outlet ${outlet.reference}` }),
@@ -317,7 +317,7 @@ test('suspended outlets are not offered for creation or terminal reactivation', 
     throw new Error(path);
   });
   render(<AgentNetworkScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'View' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Open Agent' }));
   fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
   const reactivate = await screen.findByRole('button', { name: 'Reactivate terminal' });
   expect((reactivate as HTMLButtonElement).disabled).toBe(true);
@@ -344,7 +344,7 @@ test('an explicit aggregator context selects the relationship-gated outlet creat
     addressLine: null,
   });
   render(<AgentNetworkScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'View' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Open Agent' }));
   fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
   const form = within(await screen.findByRole('form', { name: 'Create outlet form' }));
   fireEvent.change(form.getByLabelText('Outlet reference'), {
@@ -381,7 +381,7 @@ test('late receiving-number data cannot appear in another Agent drawer', async (
   });
   render(<AgentNetworkScreen />);
   const view = (reference: string) =>
-    within(screen.getByText(reference).closest('tr')!).getByRole('button', { name: 'View' });
+    within(screen.getByText(reference).closest('tr')!).getByRole('button', { name: 'Open Agent' });
   await screen.findByText(onPage.reference);
   fireEvent.click(view(onPage.reference));
   fireEvent.click(screen.getByRole('button', { name: 'Load receiving number' }));
@@ -405,7 +405,7 @@ test('an estate response with a terminal outside the Agent’s listed outlets fa
     throw new Error(path);
   });
   render(<AgentNetworkScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'View' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Open Agent' }));
   fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
   await screen.findByText(/outside the selected Agent’s estate/);
   expect(screen.queryByRole('button', { name: 'Create terminal' })).toBeNull();
@@ -424,7 +424,7 @@ test('refreshing an ineligible parent does not silently reassign a terminal draf
     throw new Error(path);
   });
   render(<AgentNetworkScreen />);
-  fireEvent.click(await screen.findByRole('button', { name: 'View' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Open Agent' }));
   fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
   fireEvent.change(await screen.findByLabelText('Terminal reference'), {
     target: { value: 'DRAFT-TERMINAL' },

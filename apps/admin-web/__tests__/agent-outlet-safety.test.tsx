@@ -70,7 +70,7 @@ beforeEach(() => {
 async function open() {
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-agent');
-  fireEvent.click(screen.getByRole('button', { name: 'View' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
   fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
   await screen.findByRole('button', { name: 'Edit outlet' });
   return screen.getByLabelText('Agent outlets and terminals');
@@ -189,9 +189,9 @@ test('a late prior-Agent outlet read cannot populate a new Agent workspace', asy
   );
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-one');
-  fireEvent.click(screen.getAllByRole('button', { name: 'View' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[0]);
   fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
-  fireEvent.click(screen.getAllByRole('button', { name: 'View' })[1]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
   fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
   await screen.findByRole('button', { name: 'Edit outlet' });
   await act(async () => {
@@ -348,7 +348,7 @@ test('an empty site list explains the terminal prerequisite without manufacturin
   );
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-agent');
-  fireEvent.click(screen.getByRole('button', { name: 'View' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
   fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
   expect(await screen.findByText('Create an active outlet before adding a terminal.')).toBeTruthy();
   expect(screen.queryByRole('form', { name: 'Create terminal form' })).toBeNull();
@@ -371,7 +371,7 @@ test('read-only site access displays records but no creation or lifecycle contro
   });
   render(<AgentNetworkScreen />);
   await screen.findByText('AG-agent');
-  fireEvent.click(screen.getByRole('button', { name: 'View' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
   fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
   expect(await screen.findByText(/Records are read-only in this session/)).toBeTruthy();
   expect(screen.queryByRole('form', { name: 'Create outlet form' })).toBeNull();

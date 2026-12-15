@@ -1245,6 +1245,14 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
   // Mutations may finish after a filter change; refresh the current page, not the old query.
   const refreshDirectory = useRef(fetchAgents);
   refreshDirectory.current = fetchAgents;
+  // Class names in the directory come from the catalogue. Load it once on mount for principals
+  // with agent.view (the same read the drawer uses), so rows show names instead of raw IDs.
+  // The loader is a no-op while a read is in flight, and a failure leaves the fallback in place.
+  useEffect(() => {
+    if (canView && classCatalog.length === 0) void loadClassCatalog();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canView]);
+
   useEffect(() => {
     if (canView) void fetchAgents();
     return () => {
@@ -3139,7 +3147,16 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                           </span>
                         );
                       // Unresolved on purpose: showing a name we cannot verify would be a guess.
-                      return <code data-testid={`agent-class-id-${a.id}`}>{a.agentClassId}</code>;
+                      // The technical ID stays in diagnostics, never in the class column.
+                      return (
+                        <span>
+                          <span style={muted}>Class details unavailable</span>
+                          <details style={muted}>
+                            <summary>Diagnostics</summary>
+                            <code data-testid={`agent-class-id-${a.id}`}>{a.agentClassId}</code>
+                          </details>
+                        </span>
+                      );
                     })()}
                   </td>
                   <td style={cell}>
@@ -3152,7 +3169,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       onClick={() => void openDetail(a)}
                       style={smallBtn}
                     >
-                      View
+                      Open Agent
                     </button>
                   </td>
                 </tr>
