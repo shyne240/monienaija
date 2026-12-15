@@ -222,6 +222,12 @@ https://docs.google.com/document/d/1vh0-Tg-4VQ8TuWt2cHdd0LuKkd8ltJqN/edit?usp=dr
 
 Correction note in repository: `APPROVED-RENDER-CORRECTION.md`.
 
+## P17–P18 editor page composition and browser acceptance (`24e997c`)
+
+Commission and reward editors are full pages with a side-column After application panel. Browser acceptance: P17 prepare, review, submit (201), controller approve (201), execute-create (201), reopened 0.30% rule. P18 reopened row confirmed. P19 page not browser-accepted this round.
+
+https://docs.google.com/document/d/1sMNEJPMxDMR5XBtjU-KdSR5vb4QixZIs/edit?usp=drivesdk
+
 ## Repository source for this index
 
 - Evidence folder: `docs/integration/evidence/arena24-package-round2/`
