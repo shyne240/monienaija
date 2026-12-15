@@ -144,3 +144,39 @@ test('maker and checker are shown as roles; raw principals stay in the diagnosti
   expect(within(events).getByText('Completed')).toBeTruthy();
   expect(within(dialog).getByRole('note').textContent).toContain('No manual replay');
 });
+
+test('Open full trace renders the standalone page from the same record, and return keeps the list filter', async () => {
+  get.mockImplementation((url: string) =>
+    Promise.resolve(
+      url.includes(`/AGENT_FUNDING/${agentFunding.id}`)
+        ? agentFunding
+        : { items: [agentFunding], nextCursor: null },
+    ),
+  );
+  window.location.hash = `#transaction-history/AGENT_FUNDING/${agentFunding.id}`;
+  render(<TransactionHistoryScreen />);
+  const dialog = await screen.findByRole('dialog');
+  await within(dialog).findByRole('heading', { name: agentFunding.reference });
+
+  // Narrow the list first, so the return path can prove the filter survived.
+  const reference = screen.getByLabelText('Exact reference') as HTMLInputElement;
+  fireEvent.change(reference, { target: { value: agentFunding.reference } });
+
+  fireEvent.click(within(dialog).getByRole('link', { name: 'Open full trace' }));
+  const page = await screen.findByRole('region', { name: 'Transaction trace' });
+  await waitFor(() =>
+    expect(window.location.hash).toBe(`#transaction-trace/AGENT_FUNDING/${agentFunding.id}`),
+  );
+  await within(page).findByRole('heading', { name: agentFunding.reference });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  // The same record is read through the same scoped endpoint, with no write.
+  expect(
+    get.mock.calls.filter(([url]) => String(url).includes(`/AGENT_FUNDING/${agentFunding.id}`)),
+  ).toHaveLength(1);
+
+  fireEvent.click(within(page).getByRole('button', { name: 'Back to transaction history' }));
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Transaction trace' })).toBeNull());
+  expect((screen.getByLabelText('Exact reference') as HTMLInputElement).value).toBe(
+    agentFunding.reference,
+  );
+});
