@@ -6,7 +6,7 @@
  * screen is tested against the surface that actually owns the query.
  */
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -172,6 +172,18 @@ function wrap(ui: React.ReactElement) {
     </SafeAreaProvider>,
   );
 }
+
+// Settle TouchableOpacity animation frames in act rather than leaking them across tests.
+beforeEach(() => {
+  jest.useFakeTimers();
+});
+
+afterEach(() => {
+  act(() => {
+    jest.runOnlyPendingTimers();
+  });
+  jest.useRealTimers();
+});
 
 beforeEach(() => {
   jest.clearAllMocks();
