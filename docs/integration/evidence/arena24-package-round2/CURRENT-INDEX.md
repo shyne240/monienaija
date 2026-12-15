@@ -228,6 +228,16 @@ Commission and reward editors are full pages with a side-column After applicatio
 
 https://docs.google.com/document/d/1sMNEJPMxDMR5XBtjU-KdSR5vb4QixZIs/edit?usp=drivesdk
 
+## P18–P19 closeout and conformance audit
+
+- P18 reward: aborted-run outcome recovered from persisted records (request `5b581dc7…` approved by a different principal, consumed, rule `9672aaf5…`). Fresh page run: maker receipt captured (`cb616304…`), approve 201, execute-create 201, reopened row `9b843099…`.
+- P19 product: edit path is Products → row details → Propose a governed change. Apply is the Products tab "Approved change · apply" panel. Page run applied (execute-modify 200, version 4). Stale request refused at application (execute-modify 409, approval still open).
+- Conformance audit: 40 C/F/G `conforms` rows have approved renders in the archive (`proposed/Cxx`, `Fxx`, `Gxx`) but no documented comparison. Flagged in the overlay for visual review. Status unchanged.
+- 168-frame totals unchanged: layout 48 conform / 52 partial / 68 not assessed; wiring 65 wired-read / 50 wired-write / 1 not wired by design / 52 not assessed.
+- Notification management remains tracked across customers, agents and staff. Not started this round.
+
+Closeout evidence: `P18-P19-CLOSEOUT.md`.
+
 ## Repository source for this index
 
 - Evidence folder: `docs/integration/evidence/arena24-package-round2/`
