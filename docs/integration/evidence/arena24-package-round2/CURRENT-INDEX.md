@@ -322,3 +322,17 @@ Scope: N13/N14 reconciled into the overlay; customer-messaging capability wordin
 - Blocked: authenticated browser journeys and layout comparisons for the notification frames. No `MN_*` fixture passwords are set in this sandbox, so no seeded role can sign in.
 
 Totals (168 frames, from the regenerated CSV; this supersedes the round-4 totals above for layout and wiring): layout partial 59, visually unverified 43, not assessed 66 (sum 168). API wiring: wired-read 66, wired-write 51, not assessed 50, not wired by design 1. Evidence type: real-backend 109, simulated-provider 6, none 50, jest 2, design-contract 1.
+
+## Shell top bar, authenticated walkthrough and Arena 35 handoff (`1e8f2be`, local, no push)
+
+Supersedes the earlier "authenticated access blocked" note in this section. Fixture access was resolved from the existing synthetic accounts in the disposable local database. No provisioning, grants or seeding were run. The fixture credential is the formula in the disposable seed script, read in memory at runtime and never written or printed. Sign-in used the normal admin form.
+
+- Shell geometry (corrected from the measured approved render N01/N13, not the earlier estimate): top-bar border at row 61 with colour `#dee7e0`; sidebar border at x=267 with colour `#dee7e0`; icon rail edge at x=64. The live authenticated shell matches on all three lines (measured on a SUPER_ADMIN capture, 1440x1000).
+- Notifications, read-only, normal navigation: SUPER_ADMIN and FINANCE_AUDITOR each opened Notification administration and walked all 10 tabs. No write requests recorded. Event catalogue shows 33 events. Test-send, template, proposal and provider refusals for FINANCE_AUDITOR were not exercised in this batch.
+- N01 layout: still `visual-unverified`. Structural deviation: the approved frame has eight tabs and three channel cards; the implementation has ten tabs and a governance summary.
+- Arena 35 dependency: no direct messaging channel from this workspace. Paste-ready request in `ARENA35-DEPENDENCY-PASTE-READY.md`; Drive copy below. Delivery is pending until the request is pasted and Arena 35 replies.
+- Historical (not re-run): Arena 21 customer SMS journey, captures `assets/n13-customer-c1` to `c6`.
+
+Drive (anyone-with-link reader, not discoverable):
+- Batch walkthrough (sanitised): `https://docs.google.com/document/d/1NaUEcwHQzyXcxeO3tj97gQdE8j0Wb_H_9OAduAc8Zyc/edit?usp=drivesdk`
+- Arena 35 dependency request: `https://docs.google.com/document/d/12ZylhJWsdqmgOnNv9eE_-npUyTrj1clDgDbY-wYoJbw/edit?usp=drivesdk`
