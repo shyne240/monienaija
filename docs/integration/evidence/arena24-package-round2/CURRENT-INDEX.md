@@ -110,6 +110,28 @@ Provider and test-send chain (`f24bc84`)
 https://docs.google.com/document/d/1lCMJDZvmeLrj3M1PhbtS19mEqJnsOhJRhYcZC0StyVM/edit?usp=drivesdk
 ```
 
+Captures for f24bc84 (standing sharing: reader, anyone with link, not discoverable)
+
+N23 reopened Email template v3
+```
+https://drive.google.com/file/d/1rmOVlj_G9AZzQJDZec_NycwaydAHKj02/view?usp=drivesdk
+```
+
+N20 reopened provider (console)
+```
+https://drive.google.com/file/d/1QXYVJVfc9C2baSn40t7QNDsPXgQHNSCu/view?usp=drivesdk
+```
+
+N11 SMS console SENT (simulated)
+```
+https://drive.google.com/file/d/1S4QsZFn-tQ-LzqB8xsZB-mEJl_uF7_jB/view?usp=drivesdk
+```
+
+N11 EMAIL refused before dispatch
+```
+https://drive.google.com/file/d/1Iyf-qMd0Tp9JU-9A13YzbSccI57LiuSL/view?usp=drivesdk
+```
+
 ## Repository source for this index
 
 - Evidence folder: `docs/integration/evidence/arena24-package-round2/`
