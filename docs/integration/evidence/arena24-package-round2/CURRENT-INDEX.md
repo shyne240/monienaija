@@ -336,3 +336,28 @@ Supersedes the earlier "authenticated access blocked" note in this section. Fixt
 Drive (anyone-with-link reader, not discoverable):
 - Batch walkthrough (sanitised): `https://docs.google.com/document/d/1NaUEcwHQzyXcxeO3tj97gQdE8j0Wb_H_9OAduAc8Zyc/edit?usp=drivesdk`
 - Arena 35 dependency request: `https://docs.google.com/document/d/12ZylhJWsdqmgOnNv9eE_-npUyTrj1clDgDbY-wYoJbw/edit?usp=drivesdk`
+
+## Notifications N01 partial, read-only permission and reopen checks (`0856833`, local, no push)
+
+Which index this is: this section is in the repository file `docs/integration/evidence/arena24-package-round2/CURRENT-INDEX.md`. The live Google Doc (`ARENA24-CURRENT-INDEX-live`) is a separate copy and is updated separately; see its own note below.
+
+- N01 Notification administration: now `partial`. Rendered comparison with the approved frame (`N01-COMPARISON-THIS-BATCH.md`) found a structural deviation: 8 approved tabs against 10 implemented, and different channel cards. All live functions are retained; no layout change is made to match the screenshot. Top-bar and sidebar geometry match the measured approved render.
+- Read-only checks (normal navigation, no writes, no sends, no enablement): SUPER_ADMIN has the test-send submit, template propose-rollback and provider send-test controls enabled. FINANCE_AUDITOR and FINANCE_CONTROLLER see the test-send submit disabled with the notification.test_send permission text, and no template or provider actions. Reopen restored the screen for all three roles. GET responses were 200.
+- Not exercised in this batch: a server refusal for an unauthorised write (the controls were disabled, so no write was issued). Historical N11 refusals are unchanged.
+- Finding for owner review: the Provider Configuration tab shows an inline activation attribution containing a raw principal-style identifier, outside a labelled diagnostics disclosure. Not reproduced in evidence.
+- Customer 360 notification panel (N13/N14): owned by Arena 35. Not re-run. The dependency request is in `ARENA35-DEPENDENCY-PASTE-READY.md`; delivery needs a person to paste it.
+
+Totals (168 frames, regenerated from the overlay, `--check` passes):
+- Layout: conforming 0; partial 60; visually unverified 42; not assessed 66.
+- API wiring: wired-read 66; wired-write 51; not assessed 50; not wired by design 1.
+- Evidence type: real-backend 109; simulated-provider 6; none 50; jest 2; design-contract 1.
+These totals are not a claim of frame acceptance.
+
+Drive (anyone-with-link reader, not discoverable), this batch:
+- Walkthrough v2, with authenticated capture: `https://docs.google.com/document/d/1gRKeTgpuOzG3kqlQDV5D3iYOAGGRQO-8yMIZTM_ugAo/edit?usp=drivesdk`
+- Access, refusal and reopen checks: `https://docs.google.com/document/d/1OLkiZ3AFNGMssnWvM2LaubZjkKIL-XLFCZEUbUziIYU/edit?usp=drivesdk`
+- N01 rendered comparison: `https://docs.google.com/document/d/1ZJQ1FwWGHiiHKwucLfpE66f392SxakFLiAeFh80-gYg/edit?usp=drivesdk`
+- N01 live authenticated capture: `https://drive.google.com/file/d/1XCGZfGuXkiaJfPHKH_-poDSBWcoOIht-/view?usp=drivesdk`
+- N11 test-send refusal, FINANCE_AUDITOR: `https://drive.google.com/file/d/1xT1bx-DV2TMMdG4zjMvtZnap3KQf-N-x/view?usp=drivesdk`
+
+Live Google Doc note: the live index (`ARENA24-CURRENT-INDEX-live`) carried a totals block of "48 conforms, 44 partial, 76 not assessed" from an earlier round. That does not match the generated CSV (conforming 0). The live copy is updated in place to the figures above, and the earlier figure is withdrawn.
