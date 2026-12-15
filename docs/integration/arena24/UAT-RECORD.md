@@ -6,7 +6,7 @@ Revision key: `24e997c` = P17/P18 page composition and tests; `c1a3e45` = P18/P1
 
 | # | Use case | Expected result | Actual result | Outcome | Evidence type | Revision | Remaining gaps |
 |---|---|---|---|---|---|---|---|
-| 1 | P17 commission page: prepare → review exact payload → submit | Page composition, exact payload shown, one governed request | Page heading and side panel present, no dialog. Review shows Platform, 0.30%, effective 2026-12-28 09:00 WAT. Submit `POST /internal/commission-rules -> 201` | Pass | Real backend, browser, disposable DB, synthetic | 24e997c | Visual comparison with `approved-renders/P17.png` not done |
+| 1 | P17 commission page: prepare → review exact payload → submit | Page composition, exact payload shown, one governed request | Page heading and side panel present, no dialog. Review shows Platform, 0.30%, effective 2026-12-28 09:00 WAT. Submit `POST /internal/commission-rules -> 201` | Pass | Real backend, browser, disposable DB, synthetic | 24e997c | Element-level comparison documented in `APPROVED-VS-IMPLEMENTED-P15-P21.md`; no pixel comparison |
 | 2 | P17 controller approve and apply | Approval recorded by an independent controller; create executed once | Approve `…/approve -> 201`; `execute-create -> 201` | Pass | Real backend, browser, disposable DB | 24e997c | None for the flow |
 | 3 | P17 reopened result | Saved rule visible with server state | Rule `bbf99025-ed78-494f-8f22-14d6236b5914`, 0.30%, "Not applied yet: starts later" | Pass | Real backend, browser read | 24e997c | None |
 | 4 | P17 agent-recipient proposal | Refusal at the form, or server refusal | Not a refusal. Proposal accepted `POST /internal/commission-rules -> 201`, then rejected by the controller. The earlier probe was not a server-side refusal | Recorded, not a refusal test | Real backend, browser | earlier `d73b926b` chain | No clean refusal test for the Agent recipient on the page |
@@ -22,17 +22,25 @@ Revision key: `24e997c` = P17/P18 page composition and tests; `c1a3e45` = P18/P1
 | 14 | P20/P21 "No estimated policy" callout | Callout present on detail | Implemented. Not re-verified in the browser this round | Not verified in browser | Code only | a500bfb | Browser check and render comparison pending |
 | 15 | "Save preview" control on P16 | Supported contract | No backend preview contract exists | Boundary, not implemented | Design contract | — | Documented limitation. Do not invent an endpoint |
 | 16 | Shared independent-review pattern button | Supported contract | No backend contract for this control | Boundary, not implemented | Design contract | — | Documented limitation |
+| 17 | F02 History → View details → Open full trace → Back | Same scoped read; list filter preserved on return; no write | Filter applied, 1 row. Drawer and standalone page each read the same record once (200). Back restored the list with the reference filter. Mismatched-type request returned 404, shown as "Transaction not found". Auditor, no non-GET request | Pass | Real backend, browser, read only, synthetic | 5311de7 (code d7467e1, d502d6f, 86f5c4e) | Two-column split of the approved frame not reproduced; customer name and account reference not in the contract; "Back to customer" not applicable to this record |
+| 18 | Maker and checker display on F02 | Roles, not raw principals, in primary rows; raw identifiers in a labelled disclosure | Primary rows say "An authorised maker/checker". Raw identifiers in "Diagnostics · raw identifiers". No display name invented, no identity lookup added | Pass (code test and live read) | Jest and browser read, synthetic | 86f5c4e | Role wording is "Recorded maker/checker" in the record. The contract does not establish the authority of the principal beyond the recorded role |
 
-## Conformance status for C/F/G (layout axis)
+## Corrections in this record (round 4)
+
+- P17 agent-recipient: the proposal was accepted (201) and rejected by the controller. It was not a server authorization refusal. The Agent-target 404 ("Commission agent unavailable") is a separate server response.
+- P15–P21 overlay notes: the placeholder `approved-renders/Pxx.png` is replaced with the real files `P15.png`–`P21.png`. The comparison is element-level, not pixel-level.
+
+## Conformance status (layout axis, 168 frames)
+
 
 - Verified conforming against an approved render: **0**.
-- Claimed but visually unverified: **48** (40 C/F/G and 8 others). Approved renders exist in the archive for C, F and G (`proposed/Cxx`, `Fxx`, `Gxx`). No comparison is documented for any of them.
-- Partial: 52. Not assessed: 68.
-- API and browser acceptance rows are kept separately. Their outcomes are not changed by the layout correction.
+- Partial: **57**. Visually unverified: **43**. Not assessed: **68**. Total: 168.
+- Layout status is separate from functional acceptance. Rows 1–18 above are functional or code evidence and do not change the layout counts.
+- Per-module counts and the exact unassessed IDs are in `docs/integration/evidence/arena24-package-round2/MODULE-RECONCILIATION-R4.md`.
 
-## Not done in this record
+## Not done in this record (reconciled)
 
-- Visual batch against the approved C/F/G renders. The live screens for those frames need role logins that are not recorded in this session, so no comparison was made this round.
-- Remaining P15/P16/P20/P21 composition differences were not re-assessed.
-- Administration, Support, Risk, Institution and shared-state modules: not started.
-- Notification management, across customers, agents and staff: still tracked, not started.
+- Pixel-level renders for P15–P21 and N01–N25 are not documented. Element-level comparisons exist for P15–P21 (`APPROVED-VS-IMPLEMENTED-P15-P21.md`). Notification frames have no comparison document in this record.
+- P20/P21 "No estimated policy" callout: browser check still pending (row 14).
+- Module status is no longer "not started". Administration, Support, Institutions, Risk and shared states all have source screens and implementation commits. Their remaining work is listed frame by frame in `MODULE-RECONCILIATION-R4.md`.
+- Live-provider acceptance is not claimed anywhere in this record. Simulated and fixture evidence is labelled as such.

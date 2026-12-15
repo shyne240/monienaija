@@ -877,7 +877,7 @@
     "browser_acceptance": "driven-browser-combinations-read-only",
     "evidence_type": "real-backend",
     "remaining_dependency": "Date window and active flag are shown separately, with an Operational status column (Active and in date window / Not applied: flag off / Not applied yet: starts later / Not applied: window ended). Browser-verified on seeded synthetic fixtures plus the real rule (read-only, WRITES []). Approved render now compared (see APPROVED-VS-IMPLEMENTED-P15-P21.md); differences listed there.",
-    "notes": "Reopened after fresh login: rule b7e11b94-eb96-4bc6-b0aa-175416d29f61, version 1, from approval 9b315053-10ff-4d86-9a01-048e519ab7f0 (CONSUMED 2026-12-14T21:42:17.631Z = row created_at). Evidence: PRICING-P15-P21-EDITORS.md. Combinations run /tmp/p15/combos-browser.cjs: ENDED flag-on = 'Not applied: window ended'; IN_WINDOW flag-off = 'In window' date state but 'Not applied: flag off'; real WALLET_TRANSFER rule = 'Active and in date window'; SCHEDULED flag-on = 'Not applied yet: starts later'. Fixtures are direct DB rows labelled SYNTHETIC-P15-FIXTURE on the disposable DB (not governed writes). Approved render compared: approved-renders/Pxx.png; see APPROVED-VS-IMPLEMENTED-P15-P21.md."
+    "notes": "Reopened after fresh login: rule b7e11b94-eb96-4bc6-b0aa-175416d29f61, version 1, from approval 9b315053-10ff-4d86-9a01-048e519ab7f0 (CONSUMED 2026-12-14T21:42:17.631Z = row created_at). Evidence: PRICING-P15-P21-EDITORS.md. Combinations run /tmp/p15/combos-browser.cjs: ENDED flag-on = 'Not applied: window ended'; IN_WINDOW flag-off = 'In window' date state but 'Not applied: flag off'; real WALLET_TRANSFER rule = 'Active and in date window'; SCHEDULED flag-on = 'Not applied yet: starts later'. Fixtures are direct DB rows labelled SYNTHETIC-P15-FIXTURE on the disposable DB (not governed writes). Approved render: approved-renders/P15.png. Element-level comparison documented in APPROVED-VS-IMPLEMENTED-P15-P21.md; no pixel comparison."
   },
   "P19": {
     "layout_interaction": "partial",
@@ -885,7 +885,7 @@
     "browser_acceptance": "driven-browser-read-only; governed mutation API-driven",
     "evidence_type": "real-backend",
     "remaining_dependency": "Product configuration mutation runs through PATCH /internal/products/:code (product.modify, version-checked). Only the description was changed on CUSTOMER_FUNDING; status, enabled and configuration status unchanged. Editor UI not built for this contract. Stale-version refusal recorded (409 at execute). Product-governance records (product.governance) are a separate contract, not exercised.",
-    "notes": "Approval 4ad82860-c80f-4bf8-aed4-c93e856e0890 (approve 201, execute 200, version 1→2); stale approval b4302554-39e2-4aa9-b10d-f23b7e7ec2d1 refused at execute 409, left unexecuted at version 2. Approved render compared: approved-renders/Pxx.png; see APPROVED-VS-IMPLEMENTED-P15-P21.md. Closed through owning workflow (Products apply panel): see evidence/arena24-package-round2/P18-P19-CLOSEOUT.md. Stale version refused with 409."
+    "notes": "Approval 4ad82860-c80f-4bf8-aed4-c93e856e0890 (approve 201, execute 200, version 1→2); stale approval b4302554-39e2-4aa9-b10d-f23b7e7ec2d1 refused at execute 409, left unexecuted at version 2. Approved render: approved-renders/P19.png. Element-level comparison documented in APPROVED-VS-IMPLEMENTED-P15-P21.md; no pixel comparison. Closed through owning workflow (Products apply panel): see evidence/arena24-package-round2/P18-P19-CLOSEOUT.md. Stale version refused with 409."
   },
   "P20": {
     "layout_interaction": "partial",
@@ -893,7 +893,7 @@
     "browser_acceptance": "driven-browser-reopen-read-only",
     "evidence_type": "real-backend",
     "remaining_dependency": "Details drawer now shows the rule ID, priority, active flag, and the effective window in Lagos and UTC. Authoring from the drawer is the governed proposal chain, not driven in the browser.",
-    "notes": "Reopened commission 23d499ed-7a28-4ed6-ab73-8e8aa4ca0c32, configured v1: 0.25%, Platform recipient, transaction fee basis, effective 2026-12-16 01:00 WAT (Lagos) = 00:00 UTC. Approved render compared: approved-renders/Pxx.png; see APPROVED-VS-IMPLEMENTED-P15-P21.md."
+    "notes": "Reopened commission 23d499ed-7a28-4ed6-ab73-8e8aa4ca0c32, configured v1: 0.25%, Platform recipient, transaction fee basis, effective 2026-12-16 01:00 WAT (Lagos) = 00:00 UTC. Approved render: approved-renders/P20.png. Element-level comparison documented in APPROVED-VS-IMPLEMENTED-P15-P21.md; no pixel comparison."
   },
   "P21": {
     "layout_interaction": "partial",
@@ -901,7 +901,7 @@
     "browser_acceptance": "driven-browser-reopen-read-only",
     "evidence_type": "real-backend",
     "remaining_dependency": "Details drawer now shows the rule ID, priority, active flag, and effective window (previously absent). Authoring from the drawer not driven in the browser.",
-    "notes": "Reopened reward 275cadf0-d509-4ca7-bc59-50d8abc6a3ca, saved v1: cashback, customer beneficiary, 0.1%, untargeted, effective 2026-12-16 01:00 WAT = 00:00 UTC. Approved render compared: approved-renders/Pxx.png; see APPROVED-VS-IMPLEMENTED-P15-P21.md."
+    "notes": "Reopened reward 275cadf0-d509-4ca7-bc59-50d8abc6a3ca, saved v1: cashback, customer beneficiary, 0.1%, untargeted, effective 2026-12-16 01:00 WAT = 00:00 UTC. Approved render: approved-renders/P21.png. Element-level comparison documented in APPROVED-VS-IMPLEMENTED-P15-P21.md; no pixel comparison."
   },
   "P17": {
     "layout_interaction": "partial",
@@ -909,7 +909,7 @@
     "browser_acceptance": "not-driven-in-browser (governed API chain driven on real backend)",
     "evidence_type": "real-backend",
     "remaining_dependency": "Commission editor UI not driven in the browser. The governed commission create chain ran through the supported API: maker, self-approval 403, checker approval, execute 201, replay 409. Scope refusal for an Agent target (404 'Commission agent unavailable') for FINANCE_PREPARER.",
-    "notes": "Synthetic commission rule 23d499ed-7a28-4ed6-ab73-8e8aa4ca0c32 (PLATFORM recipient, WALLET_TRANSFER, 25 bps, effective 2026-12-16T00:00Z), approval db4eba30-7259-40bb-b59d-7e209f5078fa. Approved render compared: approved-renders/Pxx.png; see APPROVED-VS-IMPLEMENTED-P15-P21.md."
+    "notes": "Synthetic commission rule 23d499ed-7a28-4ed6-ab73-8e8aa4ca0c32 (PLATFORM recipient, WALLET_TRANSFER, 25 bps, effective 2026-12-16T00:00Z), approval db4eba30-7259-40bb-b59d-7e209f5078fa. Approved render: approved-renders/P17.png. Element-level comparison documented in APPROVED-VS-IMPLEMENTED-P15-P21.md; no pixel comparison. Wording correction: the earlier agent-recipient proposal was accepted (201) and then rejected by the controller. It was not a server authorization refusal. The Agent-target 404 ('Commission agent unavailable') is a separate server response for FINANCE_PREPARER."
   },
   "P18": {
     "layout_interaction": "partial",
@@ -917,7 +917,7 @@
     "browser_acceptance": "not-driven-in-browser (governed API chain driven on real backend)",
     "evidence_type": "real-backend",
     "remaining_dependency": "Reward editor UI not driven in the browser. Governed reward create chain ran through the supported API: maker, self-approval 403, checker approval, execute 201, replay 409.",
-    "notes": "Synthetic reward rule 275cadf0-d509-4ca7-bc59-50d8abc6a3ca (CUSTOMER beneficiary, cashback, 10 bps, effective 2026-12-16T00:00Z), approval 9e9b59df-0b53-4c10-9918-eb6028940f2a. Configuration only; no earn, accrual or payment. Approved render compared: approved-renders/Pxx.png; see APPROVED-VS-IMPLEMENTED-P15-P21.md. Closed through owning workflow: see evidence/arena24-package-round2/P18-P19-CLOSEOUT.md."
+    "notes": "Synthetic reward rule 275cadf0-d509-4ca7-bc59-50d8abc6a3ca (CUSTOMER beneficiary, cashback, 10 bps, effective 2026-12-16T00:00Z), approval 9e9b59df-0b53-4c10-9918-eb6028940f2a. Configuration only; no earn, accrual or payment. Approved render: approved-renders/P18.png. Element-level comparison documented in APPROVED-VS-IMPLEMENTED-P15-P21.md; no pixel comparison. Closed through owning workflow: see evidence/arena24-package-round2/P18-P19-CLOSEOUT.md."
   },
   "P16": {
     "layout_interaction": "partial",
@@ -925,6 +925,6 @@
     "browser_acceptance": "driven-browser-create-edit-reopen",
     "evidence_type": "real-backend",
     "remaining_dependency": "Profile create/edit is a direct audited action (limit.modify). Threshold rules stay on the governed Propose-limit-rule path. Rule count comes from the registry total only. Approved render now compared (see APPROVED-VS-IMPLEMENTED-P15-P21.md); differences listed there.",
-    "notes": "Browser run /tmp/p16/run.cjs (FINANCE_PREPARER, limit.modify): POST /internal/limit-profiles 201 (SYN_P16_MXOLV4EU v1, NOT_CONFIGURED default), PATCH 200 (v2), saved banner with Open saved profile, reopen after full reload shows edited name. Jest: arena24-p16-limit-profile-editor.test.tsx (review, code validation, discard guard, stale 409 keeps draft, saved result). Profile detail shows 'Threshold rules on this profile: N' from GET /internal/limit-profiles/:code/rules total (limit.view); a failed read shows unavailable, never zero; browser-verified (0 for a profile with no rules, WRITES []). Approved render compared: approved-renders/Pxx.png; see APPROVED-VS-IMPLEMENTED-P15-P21.md."
+    "notes": "Browser run /tmp/p16/run.cjs (FINANCE_PREPARER, limit.modify): POST /internal/limit-profiles 201 (SYN_P16_MXOLV4EU v1, NOT_CONFIGURED default), PATCH 200 (v2), saved banner with Open saved profile, reopen after full reload shows edited name. Jest: arena24-p16-limit-profile-editor.test.tsx (review, code validation, discard guard, stale 409 keeps draft, saved result). Profile detail shows 'Threshold rules on this profile: N' from GET /internal/limit-profiles/:code/rules total (limit.view); a failed read shows unavailable, never zero; browser-verified (0 for a profile with no rules, WRITES []). Approved render: approved-renders/P16.png. Element-level comparison documented in APPROVED-VS-IMPLEMENTED-P15-P21.md; no pixel comparison."
   }
 }

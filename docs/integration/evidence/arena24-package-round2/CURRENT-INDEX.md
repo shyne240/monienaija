@@ -35,7 +35,7 @@ https://docs.google.com/document/d/1jA7K79lHUspIZO7r-gdarQ1GffCh1guT5lWgOMYYvqA/
 
 | Area | Status | Evidence |
 | --- | --- | --- |
-| Customers | 30 conform, 1 partial (C04) | `CUSTOMER-MODULE-RECONCILIATION.md`; C04 Reason contract open (`docs/integration/arena24/C04-REASON-CONTRACT-PROPOSAL.md`) |
+| Customers | 0 conform (the earlier "30 conform" is withdrawn). 3 partial, 28 visually unverified | `CUSTOMER-MODULE-RECONCILIATION.md`; `MODULE-RECONCILIATION-R4.md`; C04 Reason contract open (`docs/integration/arena24/C04-REASON-CONTRACT-PROPOSAL.md`) |
 | Customer staff-message SMS | Simulated-provider browser run passes. Label: "Customer custom SMS, simulated provider, with one directly seeded preference fixture." Not push, not handset delivery, not full notification-management acceptance | `CUSTOMER-SEND-BROWSER-RUN.md` |
 | N13 customer composer | Implemented deviation, pending owner review (in-panel composer, fixed SMS). Not approved | `CUSTOMER-SEND-BROWSER-RUN.md` |
 | Agents G05 onboarding | Live refusals, save/reopen, single submit. Frame comparison done with deviations recorded | `G05-G06-G07-FRAME-COMPARISON.md` |
@@ -256,14 +256,28 @@ https://docs.google.com/document/d/1gUiVJI3gY3vKjaANQIisHt6bWB3AahVg/edit?usp=dr
 
 Earlier long-form tables (af1ab86-era revision lists and per-frame Drive IDs) are in git history at `c6620a9`. They are not repeated here.
 
-## 168-frame totals (`FRAME-CONFORMANCE.csv`, regenerated after P16 create/edit, `5a21ada`)
+## 168-frame totals (`FRAME-CONFORMANCE.csv`, current: round 4, overlay `52a49b2` and later)
 
 Frames: 168
-Layout (regenerated after the correct-route visual batch, `af43371`): verified conforming 0; partial 56 (includes G01, C15, C01 and F01 as implemented variations or recorded gaps, not owner-approved); visually unverified 44 (the earlier 'conform' label is withdrawn for these rows; see `docs/integration/arena24/UAT-RECORD.md`); not assessed 68. Total 168.
+Layout: verified conforming 0; partial 57 (includes G01, C15, C01, F01 and F02 as implemented variations or recorded gaps, not owner-approved); visually unverified 43 (the earlier 'conform' label is withdrawn for these rows; see `docs/integration/arena24/UAT-RECORD.md`); not assessed 68. Total 168. Earlier totals (0/56/44/68 and 0/48/52/68) are superseded.
 API wiring: 65 wired-read, 50 wired-write, 1 not wired by design, 52 not assessed.
 
 Evidence type (each frame counted once): real-backend 109; simulated-provider 4; jest 2; design-contract 1; none 52.
 
 These totals are not a claim of frame acceptance. Layout, wiring and browser evidence are separate columns in the CSV. Earlier summaries in this index (for example, 94 browser-integrated and 79 browser-driven) predate the overlay corrections and are superseded by these numbers.
 
-Pricing P12 has a read-only browser run (frame not assessed); P15, P17–P21 are partial, with browser read-back for P15, P20, P21 and governed API chains for P17, P18, P19 in cdeab97 (see PRICING-P15-P21-EDITORS.md). Not in this round: Administration remaining rows (N05, N06, N07, N15, N16), Support, Risk, Institution and shared-state frames, and the G05/P07 rendered comparisons. P10, P11, P13 and P14 are partial, with deviations and dependencies recorded in the overlay.
+Pricing P12 has a read-only browser run (frame not assessed); P15, P17–P21 are partial, with browser read-back for P15, P20, P21 and governed API chains for P17, P18, P19 in cdeab97 (see PRICING-P15-P21-EDITORS.md). Module status is reconciled from source in `MODULE-RECONCILIATION-R4.md`: each module has screens and implementation commits. Frames still not assessed are listed there by ID. The G05/P07 rendered comparisons and pixel-level notification comparisons are not in this round. P10, P11, P13 and P14 are partial, with deviations and dependencies recorded in the overlay.
+
+## Round 4: F02 route, F01/F02 corrections, P17–P21 records, module reconciliation
+
+- F02 standalone trace route (`#transaction-trace/<TYPE>/<UUID>`) inside the History workspace, reusing the detail body: code `d7467e1`, card treatment `d502d6f`, capture `5311de7`. Live check as finance-auditor: list filter applied (1 row); View details; Open full trace (one scoped read, 200); Back to transaction history with the filter preserved; no non-GET request.
+  - Capture (Drive, anyone with link, reader, not discoverable): `https://drive.google.com/file/d/1pW8elQkHBeMnDhUw9tj-0nwCB23gM7q5/view?usp=drivesdk`
+- F02 detail presentation aligned to the approved `proposed/F02.png`: code `86f5c4e`, capture `7cfa319`.
+  - Capture: `https://drive.google.com/file/d/1Tj3-STDvbkj-x_bGyuESMxEUTKKOxyEq/view?usp=drivesdk`
+  - Approved archive: `https://drive.google.com/file/d/1_zUt-Ml9V5MF39ZOCMo9hdCRChA9e7WB/view?usp=drivesdk` (member `proposed/F02.png`, SHA-256 `f1cc147f…d911dd5`)
+- Correction: the statement that no approved F02 render existed was wrong. It is corrected in `CFG-VISUAL-COMPARISON-BATCH1.md`.
+- F01 v2 (origin card states the real contracts; raw UUID lookup optional; simulator collapsed): code `bb87f42`, capture `96afb7c`, crosswalk `6cea956`.
+- P17–P19 record corrections: the agent-recipient proposal was accepted (201) and rejected by the controller, not an authorization refusal. Placeholder `approved-renders/Pxx.png` replaced with `P15.png`–`P21.png` in the overlay (`52a49b2`).
+- Module reconciliation: `MODULE-RECONCILIATION-R4.md`. Administration, Support, Institutions, Risk and shared states are implemented in source and not "not started". The frame-level remaining work is listed by ID.
+- Pricing and notification visual batch: not complete. Element-level comparisons exist for P15–P21 (`APPROVED-VS-IMPLEMENTED-P15-P21.md`). No pixel-level renders for N01–N25 are documented.
+
