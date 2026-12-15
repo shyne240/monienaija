@@ -11,7 +11,7 @@ https://docs.google.com/document/d/1jA7K79lHUspIZO7r-gdarQ1GffCh1guT5lWgOMYYvqA/
 ```
 
 **Superseded copies (do not use as current):**
-- `1eZU5PJp0dfapmDylHTAI_QsrP1gsfbFxV8-UO9PCueQ` (round 10, b18d734 era). Replaced by the live copy above.
+- `1eZU5PJp0dfapmDylHTAI_QsrP1gsfbFxV8-UO9PCueQ` (round 10, b18d734 era). Replaced by the live copy above; its Drive body now carries a SUPERSEDED pointer.
 - `1wrdsI-qsomL5wp-A2IFtZAPYPa_pu5QrdXq0NV8AlIw` (b7af0f8). Historical; its content is kept in the Publication section below.
 - `1uCCgSZdy-t27XlkXVY8jFtQomd-Zq06b` (af1ab86). Historical.
 
@@ -95,7 +95,10 @@ Activation route reconciliation (`24f14cc`)
 https://docs.google.com/document/d/1wDpq5mupfQd6lyp56t7uPBYZz2w_tQjKJPYfv5tVgxM/edit?usp=drivesdk
 ```
 
-Provider and test-send chain (`f24bc84`): the document is in the repository at `docs/integration/evidence/arena24-package-round2/PROVIDER-AND-TESTSEND-CHAIN.md`. It has not been uploaded to Drive in this revision.
+Provider and test-send chain (`f24bc84`)
+```
+https://docs.google.com/document/d/1lCMJDZvmeLrj3M1PhbtS19mEqJnsOhJRhYcZC0StyVM/edit?usp=drivesdk
+```
 
 ## Repository source for this index
 
