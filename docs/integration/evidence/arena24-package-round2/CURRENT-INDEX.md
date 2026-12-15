@@ -200,6 +200,17 @@ PRICING-P15-P21-EDITORS (`f2c34b2`)
 https://docs.google.com/document/d/1vyj0IKx5sAydbonCCmdPT4ebGtdowA-L/edit?usp=drivesdk
 ```
 
+## Limit profile and P15 operational status: Drive publication (`87562fb`)
+
+Anyone with link, reader, not discoverable. Folder: `ARENA24-round2-corrected-package`.
+
+P16-LIMIT-PROFILE-87562fb (P16 profile editor, rule count from registry total)
+```
+https://docs.google.com/document/d/1tks42x16gKN11WcRn5OYcNk6OVEHne1i/edit?usp=drivesdk
+```
+
+P15 operational-status combinations and P16 rule summary are recorded in the repository evidence (`PRICING-P15-P21-EDITORS.md`, `P16-LIMIT-PROFILE.md`); the P15 browser screenshot is not yet on Drive.
+
 ## Repository source for this index
 
 - Evidence folder: `docs/integration/evidence/arena24-package-round2/`
