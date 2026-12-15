@@ -2946,40 +2946,240 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         </nav>
       </header>
 
-      {canManageFunding && (
+      <div id="agent-directory" className="agent-network-directory-heading">
         <div>
-          {fundingTargetAgentId && (
-            <div style={noteBox}>
-              Funding panel targeted to Agent{' '}
-              {fundingTargetName ? (
-                <>
-                  <strong>{fundingTargetName}</strong> (
-                  <code>{fundingTargetReference || fundingTargetAgentId}</code>).{' '}
-                </>
-              ) : (
-                <>
-                  <code>{fundingTargetReference || fundingTargetAgentId}</code>.{' '}
-                </>
-              )}
-              <button
-                type="button"
-                style={smallBtn}
-                onClick={() => {
-                  if (mayChangeFundingTarget()) {
-                    setFundingTargetAgentId('');
-                    setFundingTargetIdentity({ reference: null, businessName: null });
-                  }
-                }}
-              >
-                Clear target
-              </button>
-            </div>
-          )}
-          <AgentFundingPanel
-            agentId={fundingTargetAgentId || undefined}
-            onFundingGuardChange={reportFundingGuard}
-            onOpenJournal={onOpenJournal}
+          <p className="agent-network-eyebrow">NETWORK</p>
+          <h3>Agent directory</h3>
+          <p>Find an agent to inspect their profile, financial position and available controls.</p>
+        </div>
+      </div>
+      <form
+        aria-label="Search agent directory"
+        className="agent-network-filters agent-directory-search"
+        style={filters}
+        onSubmit={(event) => {
+          event.preventDefault();
+          setDirectoryFilters({
+            search: directoryDraft.search.trim(),
+            agentClassId: directoryDraft.agentClassId.trim(),
+            aggregatorId: directoryDraft.aggregatorId.trim(),
+            sort: directoryDraft.sort,
+          });
+          setPage(1);
+        }}
+      >
+        <label>
+          Agent business name, reference or ID{' '}
+          <input
+            maxLength={160}
+            placeholder="Business name, reference or exact Agent ID"
+            value={directoryDraft.search}
+            onChange={(event) =>
+              setDirectoryDraft({ ...directoryDraft, search: event.target.value })
+            }
           />
+        </label>
+        <label>
+          Agent class ID{' '}
+          <input
+            maxLength={36}
+            value={directoryDraft.agentClassId}
+            onChange={(event) =>
+              setDirectoryDraft({ ...directoryDraft, agentClassId: event.target.value })
+            }
+          />
+        </label>
+        <label>
+          Aggregator ID (active assignments){' '}
+          <input
+            maxLength={36}
+            value={directoryDraft.aggregatorId}
+            placeholder="Aggregator UUID"
+            onChange={(event) =>
+              setDirectoryDraft({ ...directoryDraft, aggregatorId: event.target.value })
+            }
+          />
+        </label>
+        <label>
+          Sort agents{' '}
+          <select
+            value={directoryDraft.sort}
+            onChange={(event) => setDirectoryDraft({ ...directoryDraft, sort: event.target.value })}
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </select>
+        </label>
+        <div className="agent-directory-search__actions">
+          <button type="submit" style={btn}>
+            Search agents
+          </button>
+          <button
+            type="button"
+            style={smallBtn}
+            onClick={() => {
+              setDirectoryDraft(EMPTY_DIRECTORY_FILTERS);
+              setDirectoryFilters(EMPTY_DIRECTORY_FILTERS);
+              setStatusFilter('');
+              setPage(1);
+            }}
+          >
+            Clear filters
+          </button>
+        </div>
+      </form>
+      <div className="agent-network-filters" style={filters}>
+        <WorkspaceFilterTabs
+          label="Agent status filter"
+          value={statusFilter}
+          options={[
+            { value: '', label: 'All agents' },
+            { value: 'PENDING', label: 'Pending' },
+            { value: 'ACTIVE', label: 'Active' },
+            { value: 'SUSPENDED', label: 'Suspended' },
+            { value: 'TERMINATED', label: 'Terminated' },
+          ]}
+          onChange={(value) => {
+            setStatusFilter(value);
+            setPage(1);
+          }}
+        />
+        <button type="button" onClick={() => void fetchAgents()} style={btn} disabled={loading}>
+          Refresh
+        </button>
+        {canReviewApplications && (
+          <button
+            type="button"
+            style={successBtn}
+            disabled={!canChangeApplications || onboardingOpen || Boolean(applicationBusyId)}
+            onClick={() => {
+              startNewApplication();
+              // Same gate as the applications section; the form opens there, so bring it into view.
+              document.getElementById('agent-applications')?.scrollIntoView?.({ block: 'start' });
+            }}
+          >
+            New onboarding application
+          </button>
+        )}
+      </div>
+
+      {/*
+        Three outcomes that must not be mistakable for one another: a failed read, a read that
+        succeeded and returned nothing, and a read still in flight. The directory previously drew
+        an empty table for a failure and said only "Loading agents…" while a page of rows stayed
+        on screen.
+      */}
+      {error && agents.length === 0 ? (
+        <ErrorState
+          title="Agent records could not be loaded"
+          description={error}
+          onRetry={() => void fetchAgents()}
+        />
+      ) : error ? (
+        <div style={errBox} role="alert" data-testid="agent-directory-stale">
+          {error} The agent rows below are the last confirmed read and may be out of date.
+        </div>
+      ) : null}
+      {loading && agents.length === 0 ? (
+        <LoadingState label="Loading agents…" rows={6} />
+      ) : loading ? (
+        <div style={loadingBox} role="status" aria-live="polite">
+          Refreshing agent records — the rows below are the last confirmed read.
+        </div>
+      ) : null}
+      {!loading && !error && agents.length === 0 ? (
+        <EmptyState
+          title="No agents match the current filters"
+          description="The agent read completed successfully and returned no records for this scope."
+          appliedFilters={[
+            statusFilter ? `Status: ${statusFilter}` : null,
+            directoryFilters.search ? `Search: “${directoryFilters.search}”` : null,
+            directoryFilters.agentClassId ? 'Agent class filter applied' : null,
+            directoryFilters.aggregatorId ? 'Aggregator filter applied' : null,
+          ].filter((label): label is string => Boolean(label))}
+        />
+      ) : null}
+      {error && agents.length === 0 ? null : agents.length === 0 ? null : (
+        <ScrollRegion label="Agent records" hint="Scroll horizontally to see all columns.">
+          <table className="mn-data-table agent-network-directory-table" style={table}>
+            <thead>
+              <tr>
+                <th>Agent / business</th>
+                <th>Class</th>
+                <th>Status</th>
+                <th>
+                  <span className="mn-visually-hidden">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {agents.map((a) => (
+                <tr key={a.id}>
+                  <td style={cell}>
+                    <div data-testid={`agent-business-name-${a.id}`}>
+                      {a.businessName?.trim() ? (
+                        a.businessName
+                      ) : (
+                        /* Not recorded is stated, never guessed or borrowed from a similar row. */
+                        <span style={muted}>Not recorded</span>
+                      )}
+                    </div>
+                    <div style={muted}>
+                      <code>{a.reference}</code>
+                    </div>
+                  </td>
+                  <td style={cell}>
+                    {(() => {
+                      if (!a.agentClassId) return '—';
+                      const matched = classCatalog.find((c) => c.id === a.agentClassId);
+                      if (matched)
+                        return (
+                          <span data-testid={`agent-class-name-${a.id}`}>
+                            {matched.name} ({matched.code})
+                          </span>
+                        );
+                      // Unresolved on purpose: showing a name we cannot verify would be a guess.
+                      return <code data-testid={`agent-class-id-${a.id}`}>{a.agentClassId}</code>;
+                    })()}
+                  </td>
+                  <td style={cell}>
+                    <span style={badge(a.status)}>{a.status}</span>
+                  </td>
+                  <td style={cell}>
+                    <button
+                      type="button"
+                      disabled={agentBusy || (selectedAgentId.current === a.id && detailGuard)}
+                      onClick={() => void openDetail(a)}
+                      style={smallBtn}
+                    >
+                      View
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollRegion>
+      )}
+      {!loading && !error && (
+        <div style={pager}>
+          Total: {total} — Page {page}{' '}
+          <button
+            type="button"
+            disabled={loading || page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            style={smallBtn}
+          >
+            Prev
+          </button>{' '}
+          <button
+            type="button"
+            disabled={loading || !hasNextPage}
+            onClick={() => setPage((p) => p + 1)}
+            style={smallBtn}
+          >
+            Next
+          </button>
         </div>
       )}
 
@@ -4109,223 +4309,40 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         </section>
       )}
 
-      <div id="agent-directory" className="agent-network-directory-heading">
+      {canManageFunding && (
         <div>
-          <p className="agent-network-eyebrow">NETWORK</p>
-          <h3>Agent directory</h3>
-          <p>Find an agent to inspect their profile, financial position and available controls.</p>
-        </div>
-      </div>
-      <form
-        aria-label="Search agent directory"
-        className="agent-network-filters agent-directory-search"
-        style={filters}
-        onSubmit={(event) => {
-          event.preventDefault();
-          setDirectoryFilters({
-            search: directoryDraft.search.trim(),
-            agentClassId: directoryDraft.agentClassId.trim(),
-            aggregatorId: directoryDraft.aggregatorId.trim(),
-            sort: directoryDraft.sort,
-          });
-          setPage(1);
-        }}
-      >
-        <label>
-          Agent business name, reference or ID{' '}
-          <input
-            maxLength={160}
-            placeholder="Business name, reference or exact Agent ID"
-            value={directoryDraft.search}
-            onChange={(event) =>
-              setDirectoryDraft({ ...directoryDraft, search: event.target.value })
-            }
+          {fundingTargetAgentId && (
+            <div style={noteBox}>
+              Funding panel targeted to Agent{' '}
+              {fundingTargetName ? (
+                <>
+                  <strong>{fundingTargetName}</strong> (
+                  <code>{fundingTargetReference || fundingTargetAgentId}</code>).{' '}
+                </>
+              ) : (
+                <>
+                  <code>{fundingTargetReference || fundingTargetAgentId}</code>.{' '}
+                </>
+              )}
+              <button
+                type="button"
+                style={smallBtn}
+                onClick={() => {
+                  if (mayChangeFundingTarget()) {
+                    setFundingTargetAgentId('');
+                    setFundingTargetIdentity({ reference: null, businessName: null });
+                  }
+                }}
+              >
+                Clear target
+              </button>
+            </div>
+          )}
+          <AgentFundingPanel
+            agentId={fundingTargetAgentId || undefined}
+            onFundingGuardChange={reportFundingGuard}
+            onOpenJournal={onOpenJournal}
           />
-        </label>
-        <label>
-          Agent class ID{' '}
-          <input
-            maxLength={36}
-            value={directoryDraft.agentClassId}
-            onChange={(event) =>
-              setDirectoryDraft({ ...directoryDraft, agentClassId: event.target.value })
-            }
-          />
-        </label>
-        <label>
-          Aggregator ID (active assignments){' '}
-          <input
-            maxLength={36}
-            value={directoryDraft.aggregatorId}
-            placeholder="Aggregator UUID"
-            onChange={(event) =>
-              setDirectoryDraft({ ...directoryDraft, aggregatorId: event.target.value })
-            }
-          />
-        </label>
-        <label>
-          Sort agents{' '}
-          <select
-            value={directoryDraft.sort}
-            onChange={(event) => setDirectoryDraft({ ...directoryDraft, sort: event.target.value })}
-          >
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-          </select>
-        </label>
-        <div className="agent-directory-search__actions">
-          <button type="submit" style={btn}>
-            Search agents
-          </button>
-          <button
-            type="button"
-            style={smallBtn}
-            onClick={() => {
-              setDirectoryDraft(EMPTY_DIRECTORY_FILTERS);
-              setDirectoryFilters(EMPTY_DIRECTORY_FILTERS);
-              setStatusFilter('');
-              setPage(1);
-            }}
-          >
-            Clear filters
-          </button>
-        </div>
-      </form>
-      <div className="agent-network-filters" style={filters}>
-        <WorkspaceFilterTabs
-          label="Agent status filter"
-          value={statusFilter}
-          options={[
-            { value: '', label: 'All agents' },
-            { value: 'PENDING', label: 'Pending' },
-            { value: 'ACTIVE', label: 'Active' },
-            { value: 'SUSPENDED', label: 'Suspended' },
-            { value: 'TERMINATED', label: 'Terminated' },
-          ]}
-          onChange={(value) => {
-            setStatusFilter(value);
-            setPage(1);
-          }}
-        />
-        <button type="button" onClick={() => void fetchAgents()} style={btn} disabled={loading}>
-          Refresh
-        </button>
-      </div>
-
-      {/*
-        Three outcomes that must not be mistakable for one another: a failed read, a read that
-        succeeded and returned nothing, and a read still in flight. The directory previously drew
-        an empty table for a failure and said only "Loading agents…" while a page of rows stayed
-        on screen.
-      */}
-      {error && agents.length === 0 ? (
-        <ErrorState
-          title="Agent records could not be loaded"
-          description={error}
-          onRetry={() => void fetchAgents()}
-        />
-      ) : error ? (
-        <div style={errBox} role="alert" data-testid="agent-directory-stale">
-          {error} The agent rows below are the last confirmed read and may be out of date.
-        </div>
-      ) : null}
-      {loading && agents.length === 0 ? (
-        <LoadingState label="Loading agents…" rows={6} />
-      ) : loading ? (
-        <div style={loadingBox} role="status" aria-live="polite">
-          Refreshing agent records — the rows below are the last confirmed read.
-        </div>
-      ) : null}
-      {!loading && !error && agents.length === 0 ? (
-        <EmptyState
-          title="No agents match the current filters"
-          description="The agent read completed successfully and returned no records for this scope."
-          appliedFilters={[
-            statusFilter ? `Status: ${statusFilter}` : null,
-            directoryFilters.search ? `Search: “${directoryFilters.search}”` : null,
-            directoryFilters.agentClassId ? 'Agent class filter applied' : null,
-            directoryFilters.aggregatorId ? 'Aggregator filter applied' : null,
-          ].filter((label): label is string => Boolean(label))}
-        />
-      ) : null}
-      {error && agents.length === 0 ? null : agents.length === 0 ? null : (
-        <ScrollRegion label="Agent records" hint="Scroll horizontally to see all columns.">
-          <table className="mn-data-table agent-network-directory-table" style={table}>
-            <thead>
-              <tr>
-                <th>Reference</th>
-                <th>Business name</th>
-                <th>Status</th>
-                <th>Class</th>
-                <th>Created</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {agents.map((a) => (
-                <tr key={a.id}>
-                  <td style={cell}>{a.reference}</td>
-                  <td style={cell} data-testid={`agent-business-name-${a.id}`}>
-                    {a.businessName?.trim() ? (
-                      a.businessName
-                    ) : (
-                      /* Not recorded is stated, never guessed or borrowed from a similar row. */
-                      <span style={muted}>Not recorded</span>
-                    )}
-                  </td>
-                  <td style={cell}>
-                    <span style={badge(a.status)}>{a.status}</span>
-                  </td>
-                  <td style={cell}>
-                    {(() => {
-                      if (!a.agentClassId) return '—';
-                      const matched = classCatalog.find((c) => c.id === a.agentClassId);
-                      if (matched)
-                        return (
-                          <span data-testid={`agent-class-name-${a.id}`}>
-                            {matched.name} ({matched.code})
-                          </span>
-                        );
-                      // Unresolved on purpose: showing a name we cannot verify would be a guess.
-                      return <code data-testid={`agent-class-id-${a.id}`}>{a.agentClassId}</code>;
-                    })()}
-                  </td>
-                  <td style={cell}>{new Date(a.createdAt).toLocaleString()}</td>
-                  <td style={cell}>
-                    <button
-                      type="button"
-                      disabled={agentBusy || (selectedAgentId.current === a.id && detailGuard)}
-                      onClick={() => void openDetail(a)}
-                      style={smallBtn}
-                    >
-                      View
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ScrollRegion>
-      )}
-      {!loading && !error && (
-        <div style={pager}>
-          Total: {total} — Page {page}{' '}
-          <button
-            type="button"
-            disabled={loading || page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            style={smallBtn}
-          >
-            Prev
-          </button>{' '}
-          <button
-            type="button"
-            disabled={loading || !hasNextPage}
-            onClick={() => setPage((p) => p + 1)}
-            style={smallBtn}
-          >
-            Next
-          </button>
         </div>
       )}
 
