@@ -1,4 +1,5 @@
 import {
+  changeResultRows,
   changeStages,
   gateComparisonRows,
   templateComparisonRows,
@@ -136,5 +137,44 @@ describe('stage separation', () => {
       const delivery = stageOf(status)[2];
       expect(delivery.state).toBe('No message sent by this change');
     }
+  });
+});
+
+describe('change result card', () => {
+  it('reports applied only for a server APPLIED status and never reports a message sent', () => {
+    const rows = changeResultRows(base({ status: 'APPLIED' }), [], false);
+    expect(rows.find((r) => r.label === 'Applied to saved configuration')?.value).toMatch(/^Yes/);
+    expect(rows.find((r) => r.label === 'Message sent')?.value).toBe('No');
+  });
+
+  it('does not report applied for an approved but not executed change', () => {
+    const rows = changeResultRows(base({ status: 'APPROVED' }), [], false);
+    expect(rows.find((r) => r.label === 'Applied to saved configuration')?.value).toBe('No');
+  });
+
+  it('shows the loaded active template version and Not loaded when the channel was not loaded', () => {
+    const rec = base({ changeType: 'TEMPLATE_ACTIVATE', channel: 'SMS', status: 'APPLIED' });
+    const tpl = {
+      eventType: 'customer.funding.approved',
+      channel: 'SMS',
+      version: 4,
+      isActive: true,
+      subject: null,
+      body: 'b',
+    } as unknown as NotificationTemplateVersion;
+    expect(changeResultRows(rec, [tpl], true).find((r) => r.label === 'Active version now')?.value).toBe(
+      'Version 4',
+    );
+    expect(changeResultRows(rec, [tpl], false).find((r) => r.label === 'Active version now')?.value).toBe(
+      'Not loaded',
+    );
+  });
+
+  it('offers no reopen action and no revalidate action', () => {
+    const text = changeResultRows(base({ status: 'APPLIED' }), [], false)
+      .map((r) => r.value)
+      .join(' ');
+    expect(text).not.toMatch(/revalidat/i);
+    expect(text).toMatch(/no reopen action exists/i);
   });
 });

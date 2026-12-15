@@ -196,3 +196,44 @@ export function changeStages(record: NotificationChangeRequestRecord): ChangeSta
 
 export const CHANGE_REVIEW_NOTE =
   'Current values come from the loaded live registry. A value that was not loaded is shown as Not loaded, not guessed.';
+
+export interface ResultRow {
+  label: string;
+  value: string;
+}
+
+/**
+ * Result card rows for the inspector (matrix N06, N15, N19, N22, N23). Applied is reported only
+ * when the server status says APPLIED. Message sent is always "No": a configuration or template
+ * change never sends a message. The active version comes from the loaded template list, and is
+ * "Not loaded" when that channel was not loaded. No reopen or revalidate action is offered: no
+ * such backend contract exists for this record.
+ */
+export function changeResultRows(
+  record: NotificationChangeRequestRecord,
+  templates: NotificationTemplateVersion[],
+  loadedChannel: boolean,
+): ResultRow[] {
+  const applied = record.status === 'APPLIED';
+  const rows: ResultRow[] = [
+    { label: 'Applied to saved configuration', value: applied ? 'Yes, the server reports it applied' : 'No' },
+    { label: 'Message sent', value: 'No' },
+  ];
+  if (record.changeType === 'TEMPLATE_CREATE' || record.changeType === 'TEMPLATE_ACTIVATE') {
+    const active = currentActiveTemplate(record, templates, loadedChannel);
+    rows.push({
+      label: 'Active version now',
+      value: active ? `Version ${active.version}` : 'Not loaded',
+    });
+  }
+  rows.push({
+    label: 'Verification',
+    value:
+      'Compare the saved value on the Events or template tab with the Current column above. Nothing is re-run from this page.',
+  });
+  rows.push({
+    label: 'Reopen',
+    value: 'Not offered: no reopen action exists for this record. The record stays as recorded.',
+  });
+  return rows;
+}

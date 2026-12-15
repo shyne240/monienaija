@@ -6,6 +6,7 @@ import { classifyTestSendError, classifyTestSendResponse } from './notification-
 import { describeDeliveryOutcome } from './notification-delivery-outcome';
 import {
   CHANGE_REVIEW_NOTE,
+  changeResultRows,
   changeStages,
   gateComparisonRows,
   templateComparisonRows,
@@ -1818,6 +1819,10 @@ const NotificationManagementWorkspace: React.FC<{
                   <p style={styles.cardDesc}>
                     The state shown is the server-returned state. Activation is not delivery proof,
                     and activation sends no message.
+                  </p>
+                  <p style={styles.cardDesc} data-testid="provider-credential-handling">
+                    Credential handling: provider API keys are write-only. Stored keys are never
+                    returned after save.
                   </p>
                 </div>
               </aside>
@@ -3660,6 +3665,31 @@ const NotificationManagementWorkspace: React.FC<{
                         </div>
                       ) : null;
                     })()}
+                    <div data-testid="change-result-card" role="note" style={{ marginTop: 12 }}>
+                      <h4 style={styles.cardTitle}>Result</h4>
+                      <dl
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'minmax(180px, 240px) 1fr',
+                          gap: '8px 16px',
+                          margin: 0,
+                          fontSize: 14,
+                        }}
+                      >
+                        {changeResultRows(
+                          reviewedChange,
+                          templates,
+                          reviewedChange.channel === 'SMS' || reviewedChange.channel === 'EMAIL'
+                            ? loadedTemplateChannels[reviewedChange.channel]
+                            : false,
+                        ).map((row) => (
+                          <React.Fragment key={row.label}>
+                            <dt style={{ fontWeight: 600 }}>{row.label}</dt>
+                            <dd style={{ margin: 0 }} data-testid={`change-result-${row.label.replace(/\s+/g, '-').toLowerCase()}`}>{row.value}</dd>
+                          </React.Fragment>
+                        ))}
+                      </dl>
+                    </div>
                     <div data-testid="change-stage-card" role="note" style={{ marginTop: 12 }}>
                       <h4 style={styles.cardTitle}>Stages</h4>
                       <ol style={styles.cardDesc}>
