@@ -180,12 +180,12 @@ describe('change result card', () => {
   });
 });
 
-describe('based-on line', () => {
+describe('active version line', () => {
   it('names the loaded active version for a template proposal', () => {
     const rec = base({ changeType: 'TEMPLATE_CREATE', channel: 'EMAIL', status: 'PENDING_APPROVAL' });
     const tpl = { eventType: 'customer.funding.approved', channel: 'EMAIL', version: 1, isActive: true, subject: 's', body: 'b' } as unknown as NotificationTemplateVersion;
-    expect(basedOnLine(rec, [tpl], true)).toBe('Based on active version 1 (loaded).');
-    expect(basedOnLine(rec, [tpl], false)).toBe('Based on: Not loaded.');
+    expect(basedOnLine(rec, [tpl], true)).toBe('Active version loaded in this browser: version 1. This is not the proposal\'s original base version and has not been revalidated.');
+    expect(basedOnLine(rec, [tpl], false)).toBe('Active version loaded in this browser: Not loaded. This is not the proposal\'s original base version.');
   });
 
   it('is null for an event gate change', () => {

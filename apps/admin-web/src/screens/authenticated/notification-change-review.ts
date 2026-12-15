@@ -239,8 +239,9 @@ export function changeResultRows(
 }
 
 /**
- * "Based on" line for a template proposal (matrix N21): the ACTIVE version the proposal was
- * drafted against, from the loaded template list only. Null for event gate changes.
+ * Active-version line for a template proposal (matrix N21). It reports the ACTIVE version loaded in
+ * this browser session. It is not the proposal's original base version and is not a revalidation.
+ * Null for event gate changes.
  */
 export function basedOnLine(
   record: NotificationChangeRequestRecord,
@@ -249,5 +250,7 @@ export function basedOnLine(
 ): string | null {
   if (record.changeType !== 'TEMPLATE_CREATE' && record.changeType !== 'TEMPLATE_ACTIVATE') return null;
   const active = currentActiveTemplate(record, templates, loadedChannel);
-  return active ? `Based on active version ${active.version} (loaded).` : 'Based on: Not loaded.';
+  return active
+    ? `Active version loaded in this browser: version ${active.version}. This is not the proposal's original base version and has not been revalidated.`
+    : 'Active version loaded in this browser: Not loaded. This is not the proposal\'s original base version.';
 }
