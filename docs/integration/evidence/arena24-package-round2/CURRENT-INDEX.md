@@ -26,6 +26,8 @@ https://docs.google.com/document/d/1jA7K79lHUspIZO7r-gdarQ1GffCh1guT5lWgOMYYvqA/
 | Activation route reconciliation | `24f14cc` | Route resolved from `src/` |
 | Customer staff-message SMS | `c59f9ff` | Browser run on simulated console |
 | Notification round (N03/N04/N08/N11/N20–N24) | `f24bc84` | Provider chain, reopened Email, test-send refusal copy |
+| Tested code, P10 limit catalogue labels and governed rule entry; P11/P13/P14 Agent limit assignment flow | `ed8f8b1` (code, evidence, overlay); documentation tip follows | Connected journey: FINANCE_PREPARER denial with no write; SUPER_ADMIN save 201; reopened state; API refusals 403 and 404. Jest 176/176 (commercial, limit, structured, layout), tsc 0. Evidence `P11-P14-CONNECTED-LIMIT-JOURNEY.md`, `P10-LIMIT-CATALOGUE-IMPLEMENTATION.md` |
+| N09 delivery-filter return (separate from N02) | `ed8f8b1` | Channel SMS filter, inspector open and close, filter and row count preserved; no writes |
 | This index carries | `c6620a9` (index and overlay); this file's own commit is the one that last touched it (`git log -1 -- CURRENT-INDEX.md`) | The index does not name its own SHA |
 | Base of the branch | `aa6e706907fa42614e6367f40f8ed5daaa89dcfd` | `arena/5-main-web-integration` |
 
@@ -163,19 +165,19 @@ https://drive.google.com/file/d/1YPs1PVZuUXHgTfhsNPkpNjrgF42zi58x/view?usp=drive
 
 Earlier long-form tables (af1ab86-era revision lists and per-frame Drive IDs) are in git history at `c6620a9`. They are not repeated here.
 
-## 168-frame totals (`FRAME-CONFORMANCE.csv`, regenerated at `53421c5`)
+## 168-frame totals (`FRAME-CONFORMANCE.csv`, regenerated at `ed8f8b1`)
 
-Layout: 48 conforms, 42 partial, 78 not assessed.
-API wiring: 61 wired-read, 42 wired-write, 1 not wired by design, 64 not assessed.
+Layout: 48 conforms, 44 partial, 76 not assessed.
+API wiring: 61 wired-read, 44 wired-write, 1 not wired by design, 62 not assessed.
 
 Evidence categories (each frame counted once, first matching rule):
-- Browser-integrated, real backend: 92
+- Browser-integrated, real backend: 99 (evidence_type; browser_acceptance driven 81)
 - Browser-driven on the simulated provider (N08, N11, N20, N25): 4. Not handset delivery.
 - API-only (API wired, no browser acceptance): 5
 - Jest only: 2 (F10, F14)
 - Design-contract only: 1
-- Unverified: 64
+- Unverified (no evidence): 62
 
 These totals are not a claim of frame acceptance. Layout, wiring and browser evidence are separate columns in the CSV. Earlier summaries in this index (for example, 94 browser-integrated and 79 browser-driven) predate the overlay corrections and are superseded by these numbers.
 
-Not in this round: Pricing P10–P21, Administration remaining rows (N05, N06, N07, N15, N16), Support, Risk, Institution and shared-state frames, and the G05/P07 rendered comparisons.
+Not in this round: Pricing P12 (usage and reservations browser run), P15–P21, Administration remaining rows (N05, N06, N07, N15, N16), Support, Risk, Institution and shared-state frames, and the G05/P07 rendered comparisons. P10, P11, P13 and P14 are partial, with deviations and dependencies recorded in the overlay.
