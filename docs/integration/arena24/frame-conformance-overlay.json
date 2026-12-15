@@ -714,12 +714,12 @@
     "notes": "Reopened registry (API) lists v2 active with the reviewed body and v1 retained."
   },
   "N09": {
-    "layout_interaction": "not-assessed",
+    "layout_interaction": "partial",
     "api_wiring": "wired-read",
     "browser_acceptance": "driven-browser-read-only",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Rendered comparison with N09 frame not done. Delivery filters beyond the single recorded row not exercised.",
-    "notes": "Deliveries tab loaded, 1 recorded row (SENT, SMS, customer.staff_message), status counts shown. 69e5ac2."
+    "remaining_dependency": "Deviations pending owner review: (1) frame filters (search, outcome, channels) differ from the implemented server-side filter set (status, channel, recipient type, event type, recipient UUID); (2) the frame's 'Sent / simulated' state is not shown in the table, only in the inspector with a qualifier; (3) the frame's 'Send message' tab label is not used (the tab stays '8. Controlled Test-Send').",
+    "notes": "Table columns Event/reference, Channel, Recipient, State, Inspect implemented; state uses describeDeliveryOutcome labels; 'Recorded state, not handset proof' callout added. Inspect opens the inspector; Close Inspector and Return to delivery history both work; list retained after return (1 row). FINANCE_CONTROLLER: permission banner, no delivery requests. Filter-then-return was NOT exercised in the browser run. Browser run /tmp/n10/n0209.cjs."
   },
   "N10": {
     "layout_interaction": "not-assessed",
@@ -730,12 +730,12 @@
     "notes": "Inspector opens from the row (inspect-delivery). Shows SENT with the note that SENT means accepted by provider, destination redacted; attempts, provider ref, correlation, timestamps. 69e5ac2."
   },
   "N25": {
-    "layout_interaction": "not-assessed",
+    "layout_interaction": "partial",
     "api_wiring": "wired-read",
     "browser_acceptance": "driven-browser-read-only",
     "evidence_type": "simulated-provider",
-    "remaining_dependency": "Simulated label is inferred from the console provider reference prefix; the delivery record has no provider field. Rendered comparison not done.",
-    "notes": "Inspector shows 'Simulated delivery' label for console-prefixed references (69e5ac2). No handset receipt is claimed."
+    "remaining_dependency": "Simulated label is inferred from the console provider reference prefix (qualified). Attempt history card renders from GET /deliveries/:id; the frame's 'Governed worker policy only' retry wording is not shown because the API returns manualRetrySupported and automaticRetryState, not a policy label. Frame layout is two cards; implemented as receipt boundary plus attempt history column.",
+    "notes": "Commit f4d9ca1. Attempt history card with loading, unavailable and empty states. Browser: detail GET 200, one ACCEPTED attempt, provider console returned to SUPER_ADMIN, no writes. Screenshot assets/n25-attempt-history-live.png."
   },
   "N07": {
     "layout_interaction": "not-assessed",
@@ -746,12 +746,12 @@
     "notes": "Provider observability tab loads (secret-free status projection). 91eb1b4 session."
   },
   "N02": {
-    "layout_interaction": "not-assessed",
+    "layout_interaction": "partial",
     "api_wiring": "wired-read",
-    "browser_acceptance": "loaded-browser-only",
+    "browser_acceptance": "driven-browser-read-only",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Event catalogue loads (33 events) with filters; filter/inspection/proposal interaction not driven in this pass.",
-    "notes": "Events tab loaded in browser probe; SMS-only customer.staff_message shows no EMAIL template."
+    "remaining_dependency": "Deviations pending owner review: (1) no page-level 'Propose event change' button; per-row 'Configure Triggers' is the supported proposal entry; (2) Actions column scrolls horizontally at 1440px; (3) catalogue filter set (search, delivery class, governance) differs from the frame.",
+    "notes": "Commit f-next (N02/N09 batch). Frame columns Event, Recipient, Saved gate, Effective state, Actions implemented on the live events table. Effective state is the configuration gate label with the 'not a delivery guarantee' qualifier; no effective delivery state inferred. 'Inspect provider' navigates to Provider Status (driven). 33 events loaded. Browser run /tmp/n10/n0209.cjs."
   },
   "N04": {
     "layout_interaction": "partial",
