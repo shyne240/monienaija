@@ -282,3 +282,28 @@ Pricing P12 has a read-only browser run (frame not assessed); P15, P17–P21 are
 - Pricing and notification visual batch: not complete. Element-level comparisons exist for P15–P21 (`APPROVED-VS-IMPLEMENTED-P15-P21.md`). No pixel-level renders for N01–N25 are documented.
 
 - F02 detail v3 (current wording: Recorded maker / Recorded checker; code `040a491`): `https://drive.google.com/file/d/1-aDwl8nVqh2fl4g3sN38h5Seawh61-ux/view?usp=drivesdk`. Supersedes the v2 capture for wording; v2 remains in history.
+
+## R5 Pricing publication (P15, P16, P17, P19, P20, P21, shared shell)
+
+Tested code revision `3fb3fff819ecdac0fb4898f49b72d629d0ab7cd9`. Evidence commit `9a1bfa974183c284b128288031d28c322c554793`. Record: `PRICING-R5-P15-P21-RECORD.md`. Every frame is `partial`; none is conforming.
+
+Drive files are anyone-with-link reader, not discoverable. Signed-out check: the R5 record Google Doc opened signed out. The PNG links below could not be verified signed out because the fetch tool returned HTTP 500 for every PNG (including a direct download form). They are published but **not yet verified signed out**.
+
+| Label | Literal URL |
+|---|---|
+| R5 record (Google Doc, signed-out verified) | `https://docs.google.com/document/d/1xGN3SlhF5jEvAVgMRzLG_fbRiRrlmT9y/edit?usp=drivesdk` |
+| R5 P15 after, finance-preparer | `https://drive.google.com/file/d/1FtElNfk1rUN5nqkgyTUJ_x9gqW5F4M7n/view?usp=drivesdk` |
+| R5 P15 after, restricted-auditor | `https://drive.google.com/file/d/1JjSr7d4kVYFhtzmUma73ha3cUmCha0Zp/view?usp=drivesdk` |
+| R5 P15 after, SUPER_ADMIN | `https://drive.google.com/file/d/1HDoYvHgdhs4lQy7jFK7LJXHk8ifJ1Hze/view?usp=drivesdk` |
+| R5 approved reference P15 | `https://drive.google.com/file/d/10tKr3obh6YEpuIJTzKEoUI34TQW3FKl_/view?usp=drivesdk` |
+| R5 difference P15 preparer vs approved | `https://drive.google.com/file/d/1GsgnAn4HWmPZACZnjSoIMr5ZLt0Zfy1U/view?usp=drivesdk` |
+| R5 P16 after, limit profile page | `https://drive.google.com/file/d/1YqICLtlkz7W789kImxekc1-3LnHOVtU9/view?usp=drivesdk` |
+| R5 approved reference P16 | `https://drive.google.com/file/d/1RqUyvKqJUWV4afYveawuFXLBKHkpOVWk/view?usp=drivesdk` |
+| R5 P20 after, commission rule details | `https://drive.google.com/file/d/1H6SqI4EQotPw_gCL46OLXWT7jiZLPJxT/view?usp=drivesdk` |
+| R5 approved reference P20 | `https://drive.google.com/file/d/1r91pOjGFV2_GR_wCwrHclDvd--3FUexd/view?usp=drivesdk` |
+| R5 P21 after, reward rule details | `https://drive.google.com/file/d/1Zv6yDJk4eFYoayFE_dJt3HkgDU8uPR5y/view?usp=drivesdk` |
+| R5 approved reference P21 | `https://drive.google.com/file/d/15nBnVHw0HkobR7FxLfdv5EqvkE55oeZn/view?usp=drivesdk` |
+
+Not yet uploaded (saved locally in `assets/r5/`): before and after captures for P16, P17, P19, P20 and P21; P17 and P19 approved references; and the remaining difference images and metrics. P15 has no before-capture in this batch (the P15 before state is recorded in the P15 implementation record). They will be published next.
+
+Frame status (R5): P15 partial; P16 partial; P17 partial; P19 partial; P20 partial; P21 partial. Shared shell: sidebar about 7%, top bar about 11% over threshold in every compared frame, recorded as a discrepancy.
