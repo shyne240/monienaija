@@ -298,7 +298,7 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="CashToWallet"
             component={CashToWalletRecipientScreen}
-            options={{ title: 'Cash→Wallet' }}
+            options={{ title: 'Cash-in' }}
           />
           <Stack.Screen
             name="CashToWalletAmount"
@@ -318,7 +318,7 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="CashToCash"
             component={CashToCashRecipientScreen}
-            options={{ title: 'Cash→Cash' }}
+            options={{ title: 'Send cash · Cash to cash' }}
           />
           <Stack.Screen
             name="CashToCashAmount"
@@ -353,7 +353,7 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="WalletToCash"
             component={WalletToCashRecipientScreen}
-            options={{ title: 'Wallet→Cash' }}
+            options={{ title: 'Cash-out' }}
           />
           <Stack.Screen
             name="WalletToCashAmount"

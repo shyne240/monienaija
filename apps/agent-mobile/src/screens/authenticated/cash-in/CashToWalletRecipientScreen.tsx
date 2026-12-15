@@ -77,17 +77,18 @@ export const CashToWalletRecipientScreen: React.FC = () => {
       style={styles.flex}
     >
       <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>Receive cash / credit a wallet</Text>
+        <Text style={styles.title}>Find customer</Text>
         <Text style={styles.helper}>
-          Enter the customer&apos;s MonieNaija receiving number or phone number to verify their wallet.
+          Enter the customer&apos;s MonieNaija receiving number or phone number to verify their
+          wallet.
         </Text>
 
-        <Card style={styles.card}>
+        <View style={styles.entryForm}>
           <Input
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="number-pad"
-            label="Recipient MonieNaija number"
+            label="Receiving number"
             placeholder="e.g. 8000000001"
             value={identifier}
             maxLength={15}
@@ -102,11 +103,11 @@ export const CashToWalletRecipientScreen: React.FC = () => {
           />
           <Button
             loading={resolveMutation.isPending}
-            label="Verify recipient"
+            label="Verify customer"
             onPress={handleContinue}
             testID="recipient-verify-button"
           />
-        </Card>
+        </View>
 
         {(!!clientError || resolveMutation.isError) && (
           <View style={styles.errorBanner}>
@@ -175,6 +176,7 @@ const styles = StyleSheet.create({
     color: brand.ink.muted,
     lineHeight: 20,
   },
+  entryForm: { marginTop: theme.spacing.md },
   card: {},
   sectionTitle: {
     fontSize: theme.typography.sizes.md,

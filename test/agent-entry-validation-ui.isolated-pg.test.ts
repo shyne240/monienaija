@@ -263,6 +263,26 @@ test('entry and validation states use synthetic Agent and read-only recipient re
     await page.screenshot({
       path: '.handoff/agent-audit-resumption/current/sendcash-unregistered-real.png',
     });
+    await page.getByTestId('sender-phone-input').fill('08099999998');
+    await page.getByTestId('beneficiary-continue').click();
+    await page.getByTestId('c2c-amount-input').waitFor();
+    await page.screenshot({
+      path: '.handoff/agent-audit-resumption/current/sendcash-amount-empty.png',
+    });
+    await page.getByTestId('c2c-amount-continue').click();
+    await page.getByTestId('c2c-amount-error').waitFor();
+    await page.screenshot({
+      path: '.handoff/agent-audit-resumption/current/sendcash-amount-validation.png',
+    });
+    await page.getByTestId('c2c-amount-input').fill('1000');
+    await page.getByTestId('c2c-amount-preview').waitFor();
+    await page.screenshot({
+      path: '.handoff/agent-audit-resumption/current/sendcash-amount-entered.png',
+    });
+    await page.getByRole('button', { name: /back/i }).first().click();
+    await page.getByTestId('beneficiary-phone-input').waitFor();
+    await page.getByRole('button', { name: /back/i }).first().click();
+    await page.getByTestId('nav-cash-to-cash').waitFor();
     expect(await app.get(WalletService).listWallets(agentId)).toHaveLength(0);
     expect(notifications.sent).toHaveLength(0);
   } finally {

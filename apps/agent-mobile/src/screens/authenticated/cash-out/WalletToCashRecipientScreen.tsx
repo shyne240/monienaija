@@ -34,7 +34,8 @@ export const WalletToCashRecipientScreen: React.FC = () => {
   // Ignore both successful and failed lookups once the field or request has changed.
   const lookupGeneration = useRef(0);
   const resolveMutation = useMutation({
-    mutationFn: ({ value }: { value: string; generation: number }) => resolveCustomerRecipient(value),
+    mutationFn: ({ value }: { value: string; generation: number }) =>
+      resolveCustomerRecipient(value),
     onSuccess: (view, { generation }) => {
       if (generation !== lookupGeneration.current) return;
       setCustomer(view);
@@ -81,18 +82,23 @@ export const WalletToCashRecipientScreen: React.FC = () => {
       style={styles.flex}
     >
       <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>Cash-out / Customer Wallet→Cash</Text>
+        <Text style={styles.title}>Cash-out</Text>
         <Text style={styles.helper}>
           Enter the customer&apos;s MonieNaija receiving number or phone number to look up their
           wallet.
         </Text>
 
-        <Card style={styles.card}>
+        <View style={styles.flowBanner}>
+          <Text style={styles.flowTitle}>Wallet → Cash</Text>
+          <Text style={styles.flowHelper}>Cash-out</Text>
+        </View>
+
+        <View style={styles.entryForm}>
           <Input
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="number-pad"
-            label="Customer MonieNaija number"
+            label="Customer’s receiving number"
             placeholder="e.g. 8000000001"
             value={identifier}
             maxLength={15}
@@ -111,7 +117,7 @@ export const WalletToCashRecipientScreen: React.FC = () => {
             onPress={handleVerify}
             testID="w2c-recipient-verify-button"
           />
-        </Card>
+        </View>
 
         {(!!clientError || resolveMutation.isError) && (
           <View style={styles.errorBanner}>
@@ -193,6 +199,10 @@ const styles = StyleSheet.create({
     color: brand.ink.muted,
     lineHeight: 20,
   },
+  flowBanner: { backgroundColor: '#e1f5e9', borderRadius: 12, padding: 16 },
+  flowTitle: { color: '#08733d', fontSize: 18, fontWeight: '700' },
+  flowHelper: { color: brand.ink.body, fontSize: theme.typography.sizes.sm, marginTop: 4 },
+  entryForm: { marginTop: theme.spacing.md },
   card: {},
   sectionTitle: {
     fontSize: theme.typography.sizes.md,

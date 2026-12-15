@@ -134,7 +134,7 @@ export const CashToCashRecipientScreen: React.FC = () => {
       style={styles.flex}
     >
       <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>Send cash to beneficiary</Text>
+        <Text style={styles.title}>Enter beneficiary</Text>
         {/*
           Availability copy (audit finding, revised per review).
 
@@ -157,7 +157,10 @@ export const CashToCashRecipientScreen: React.FC = () => {
           cannot be authorized. The Agent is told the state and the next action, not the mechanics.
         */}
         <CashToCashAvailabilityNotice refused={sendingUnavailable} />
-        <Card style={styles.card}>
+        <Text style={styles.helper}>
+          Enter the sender and beneficiary details for this cash transfer.
+        </Text>
+        <View style={styles.entryForm}>
           <Input
             autoCapitalize="none"
             autoCorrect={false}
@@ -204,7 +207,7 @@ export const CashToCashRecipientScreen: React.FC = () => {
               testID="beneficiary-verify-button"
             />
           </View>
-        </Card>
+        </View>
 
         {(!!clientError || (resolveMutation.isError && !isUnregistered)) && (
           <View style={styles.errorBanner}>
@@ -305,6 +308,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     textAlign: 'center',
   },
+  entryForm: { marginTop: theme.spacing.xs },
   card: {},
   buttonRow: {
     marginTop: theme.spacing.xs,
