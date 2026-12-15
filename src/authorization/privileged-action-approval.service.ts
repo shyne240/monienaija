@@ -1,6 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 
-import { BadRequestException, ConflictException, Injectable, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 
@@ -84,6 +90,16 @@ export class PrivilegedActionApprovalService {
    */
   private get authoritySource(): DataSource {
     return this.protectedAuthority?.dataSource ?? this.dataSource;
+  }
+
+  // The reserved action must remain unavailable until verified human identity and
+  // catalogue capacity can be established on the protected authority boundary.
+  private async requireCustomerIdentityAuthority(
+    _manager: EntityManager,
+    _principal: AuthorizationPrincipal,
+    _capacity: 'INITIATE' | 'APPROVE',
+  ): Promise<void> {
+    throw new ServiceUnavailableException('Customer identity governance is not yet available');
   }
 
   async getApproval(approvalId: string): Promise<PrivilegedActionApprovalView | null> {
@@ -281,6 +297,9 @@ export class PrivilegedActionApprovalService {
     manager: EntityManager,
     command: RequestPrivilegedActionCommand,
   ): Promise<PrivilegedActionDecision> {
+    if (command.policy.action === 'CUSTOMER_IDENTITY_GLOBAL_GRANT') {
+      await this.requireCustomerIdentityAuthority(manager, command.principal, 'INITIATE');
+    }
     const actionFingerprint = this.normalizeFingerprint(command.actionFingerprint);
     const reason = this.normalizeText(command.reason, 'reason', 500);
     const approvalId = command.id?.trim() || randomUUID();
@@ -424,6 +443,9 @@ export class PrivilegedActionApprovalService {
       // committed while this cancellation was waiting for the lock.
       const approval = await this.findApprovalIn(manager, command.approvalId, true);
       if (!approval) return { approved: false, reason: 'NOT_FOUND' };
+      if (approval.actionType === 'CUSTOMER_IDENTITY_GLOBAL_GRANT') {
+        await this.requireCustomerIdentityAuthority(manager, command.principal, 'INITIATE');
+      }
       if (approval.requesterPrincipalId !== command.principal.principalId) {
         return {
           approved: false,
@@ -487,6 +509,9 @@ export class PrivilegedActionApprovalService {
   ): Promise<PrivilegedActionDecision> {
     const approval = await this.findApprovalIn(manager, command.approvalId, true);
     if (!approval) return { approved: false, reason: 'NOT_FOUND' };
+    if (approval.actionType === 'CUSTOMER_IDENTITY_GLOBAL_GRANT') {
+      await this.requireCustomerIdentityAuthority(manager, command.principal, 'APPROVE');
+    }
     const now = command.now ?? new Date();
     const expired = await this.expireIfNeededIn(manager, approval, now);
     if (expired) return { approved: false, approval: this.toView(approval), reason: 'EXPIRED' };
@@ -785,6 +810,9 @@ export class PrivilegedActionApprovalService {
   ): Promise<PrivilegedActionDecision> {
     const approval = await this.findApprovalIn(manager, command.approvalId, true);
     if (!approval) return { approved: false, reason: 'NOT_FOUND' };
+    if (approval.actionType === 'CUSTOMER_IDENTITY_GLOBAL_GRANT') {
+      await this.requireCustomerIdentityAuthority(manager, command.principal, 'APPROVE');
+    }
     const now = command.now ?? new Date();
     if (await this.expireIfNeededIn(manager, approval, now)) {
       return { approved: false, approval: this.toView(approval), reason: 'EXPIRED' };

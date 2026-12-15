@@ -1,4 +1,10 @@
-import { Inject, Injectable, OnApplicationShutdown, Optional } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  OnApplicationShutdown,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 
 import { PROTECTED_AUTHORITY_DATA_SOURCE } from './protected-authority.config';
@@ -92,6 +98,69 @@ export class ProtectedAuthorityService implements OnApplicationShutdown {
 
   transaction<T>(work: (manager: EntityManager) => Promise<T>): Promise<T> {
     return this.dataSource.transaction(work);
+  }
+
+  /**
+   * Opt-in boundary for new sensitive workflows. Unlike dataSource/transaction this never
+   * falls back to runtime. This does not authenticate an operator or authorize a scope grant;
+   * callers still need the action-specific database guards, session and payload checks.
+   * Verify both connections reach the same PostgreSQL instance/database before allowing one
+   * transaction to protect application data; a distinct credential to a different database
+   * cannot give that guarantee. Missing/unavailable identity evidence fails closed.
+   */
+  async requireVerifiedDataSource(): Promise<DataSource> {
+    if (!this.configured || !this.authorityDataSource) {
+      throw new ServiceUnavailableException('Protected authority unavailable');
+    }
+    const inspection = await this.inspect();
+    if (inspection.status !== 'verified') {
+      throw new ServiceUnavailableException('Protected authority unavailable');
+    }
+    try {
+      const sql = `SELECT current_database() AS database_name,
+        inet_server_addr()::text AS server_address, inet_server_port() AS server_port,
+        pg_postmaster_start_time() AS server_started_at`;
+      const [runtime, authority] = await Promise.all([
+        this.runtime.query<
+          Array<{
+            database_name: string;
+            server_address: string | null;
+            server_port: number | null;
+            server_started_at: Date;
+          }>
+        >(sql),
+        this.authorityDataSource.query<
+          Array<{
+            database_name: string;
+            server_address: string | null;
+            server_port: number | null;
+            server_started_at: Date;
+          }>
+        >(sql),
+      ]);
+      const a = runtime[0],
+        b = authority[0];
+      if (
+        !a ||
+        !b ||
+        !a.server_address ||
+        !b.server_address ||
+        !a.server_port ||
+        !b.server_port ||
+        a.database_name !== b.database_name ||
+        a.server_address !== b.server_address ||
+        a.server_port !== b.server_port ||
+        !(a.server_started_at instanceof Date) ||
+        !(b.server_started_at instanceof Date) ||
+        !Number.isFinite(a.server_started_at.getTime()) ||
+        a.server_started_at.getTime() !== b.server_started_at.getTime()
+      ) {
+        throw new Error('Authority database identity mismatch');
+      }
+    } catch {
+      throw new ServiceUnavailableException('Protected authority unavailable');
+    }
+    return this.authorityDataSource;
   }
 
   async onApplicationShutdown(): Promise<void> {

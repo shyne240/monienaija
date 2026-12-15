@@ -25,6 +25,7 @@ import type { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { A2WorkforceSessionService } from '../src/authorization/workforce-session.service';
 import { ProtectedAuthorityService } from '../src/authorization/protected-authority.service';
+import { PrivilegedActionApprovalService } from '../src/authorization/privileged-action-approval.service';
 import { ProductionReadinessService } from '../src/production/production-readiness.service';
 import { ReconciliationService } from '../src/reconciliation/reconciliation.service';
 import {
@@ -436,11 +437,87 @@ describe('Protected checker authority (ARENA 3) — provisioned runtime/authorit
     expect(suspended.body.status).toBe('SUSPENDED');
   });
 
+  it('fails closed for the unfinished reserved governance action even on the authority connection', async () => {
+    const source = await app.get(ProtectedAuthorityService).requireVerifiedDataSource();
+    await expect(
+      source.transaction((manager) =>
+        app.get(PrivilegedActionApprovalService).requestInTransaction(manager, {
+          principal: {
+            type: 'PRIVILEGED',
+            principalId: superAdmin.principalId,
+            roles: ['SUPER_ADMIN'],
+            scopes: [],
+            customerAccess: 'NONE',
+          },
+          policy: {
+            resourceType: 'WORKFORCE_PRINCIPAL',
+            action: 'CUSTOMER_IDENTITY_GLOBAL_GRANT',
+            customerAccess: 'NONE',
+          },
+          resource: { type: 'WORKFORCE_PRINCIPAL', id: superAdmin.principalId },
+          actionFingerprint: 'b'.repeat(64),
+          reason: 'synthetic test',
+        }),
+      ),
+    ).rejects.toThrow('Customer identity governance is not yet available');
+  });
+
+  it('ordinary runtime cannot create the reserved global-scope approval or modify protected assignments', async () => {
+    await expect(
+      runtime.query(
+        `INSERT INTO privileged_action_approvals
+      (id, action_type, resource_type, resource_id, action_fingerprint, policy, approval_scope,
+       requester_principal_id, requester_session_id, reason, status, requested_at, expires_at)
+      VALUES ($1,'CUSTOMER_IDENTITY_GLOBAL_GRANT','WORKFORCE_PRINCIPAL','subject',repeat('a',64),'{}',
+        'fixture','maker',gen_random_uuid(),'synthetic reason','REQUESTED',clock_timestamp(),clock_timestamp()+interval '1 hour')`,
+        [randomUUID()],
+      ),
+    ).rejects.toThrow();
+    await expect(
+      runtime.query(`SELECT * FROM protected_authority.customer_identity_global_assignments`),
+    ).rejects.toThrow();
+    await expect(
+      runtime.query(
+        `INSERT INTO protected_authority.customer_identity_global_assignments DEFAULT VALUES`,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('authority cannot mark the reserved action approved without protected checker evidence', async () => {
+    const id = randomUUID();
+    await authority.query(
+      `INSERT INTO privileged_action_approvals
+      (id, action_type, resource_type, resource_id, action_fingerprint, policy, approval_scope,
+       requester_principal_id, requester_session_id, reason, status, requested_at, expires_at)
+      VALUES ($1,'CUSTOMER_IDENTITY_GLOBAL_GRANT','WORKFORCE_PRINCIPAL','subject',repeat('a',64),'{}',
+        'fixture','maker',gen_random_uuid(),'synthetic reason','REQUESTED',clock_timestamp(),clock_timestamp()+interval '1 hour')`,
+      [id],
+    );
+    await expect(
+      authority.query(
+        `UPDATE privileged_action_approvals SET status='APPROVED', approved_by='checker', approver_session_id=$2 WHERE id=$1`,
+        [id, randomUUID()],
+      ),
+    ).rejects.toThrow('Protected approval lacks independent decision');
+    await expect(
+      authority.query(
+        `UPDATE privileged_action_approvals SET reason='changed after request' WHERE id=$1`,
+        [id],
+      ),
+    ).rejects.toThrow('Protected approval payload immutable');
+  });
+
   it('verifies the implemented boundary in production readiness', async () => {
     const inspection = await app.get(ProtectedAuthorityService).inspect();
     expect(inspection.status).toBe('verified');
     expect(inspection.observed.runtimeLoginRole).toBe(roles.runtimeRole);
     expect(inspection.observed.authorityLoginRole).toBe(roles.authorityRole);
+    // Real provisioned, distinct logins: opt-in never uses the runtime connection.
+    const verifiedSource = await app.get(ProtectedAuthorityService).requireVerifiedDataSource();
+    const [identity]: Array<{ login: string; database: string }> = await verifiedSource.query(
+      'SELECT session_user AS login, current_database() AS database',
+    );
+    expect(identity).toEqual({ login: roles.authorityRole, database });
     const previous = process.env.NODE_ENV;
     process.env.NODE_ENV = 'production';
     try {
@@ -462,6 +539,9 @@ describe('Protected checker authority (ARENA 3) — provisioned runtime/authorit
   it('fails production readiness closed without a separate authority credential', async () => {
     const unconfigured = new ProtectedAuthorityService(runtime);
     expect(await unconfigured.inspect()).toMatchObject({ status: 'not_configured' });
+    await expect(unconfigured.requireVerifiedDataSource()).rejects.toThrow(
+      'Protected authority unavailable',
+    );
     const singleRoleReadiness = new ProductionReadinessService(
       runtime,
       reconciliation,

@@ -7,6 +7,10 @@ import { pbkdf2Sync, randomUUID } from 'node:crypto';
 import * as request from 'supertest';
 
 import { AppModule } from '../src/app.module';
+import { AuditService } from '../src/operations/audit.service';
+import { AuthenticationSessionService } from '../src/customer-authentication/authentication-session.service';
+import { CustomerAuthenticationService } from '../src/customer-authentication/customer-authentication.service';
+import { PasswordHashAlgorithm } from '../src/customer-authentication/customer-authentication.enums';
 import { KycTierEvidenceReader } from '../src/kyc-verification/kyc-tier-evidence.reader';
 import { NOTIFICATION_PROVIDER_TOKEN } from '../src/notification/notification.constants';
 import type {
@@ -439,15 +443,18 @@ describe('ARENA 4 customer journey (real backend + PostgreSQL)', () => {
     expect(verified.body.deviceVerification).toBe('OTP_AND_IDENTITY_EVIDENCE');
     const recoveryToken = verified.body.recoveryToken as string;
 
-    const completed = await request(server())
-      .post('/api/v1/customers/credential-recovery/complete')
-      .send({
-        recoveryToken,
-        newSecret: RECOVERED_PASSCODE,
-        confirmation: RECOVERED_PASSCODE,
-        deviceId: 'test-device-a4-0001',
-      })
-      .expect(200);
+    const recoveryResults = await Promise.all(
+      [0, 1].map(() =>
+        request(server()).post('/api/v1/customers/credential-recovery/complete').send({
+          recoveryToken,
+          newSecret: RECOVERED_PASSCODE,
+          confirmation: RECOVERED_PASSCODE,
+          deviceId: 'test-device-a4-0001',
+        }),
+      ),
+    );
+    expect(recoveryResults.map((result) => result.status).sort()).toEqual([200, 401]);
+    const completed = recoveryResults.find((result) => result.status === 200)!;
     expect(completed.body.status).toBe('COMPLETED');
     expect(completed.body.sessionsRevoked).toBeGreaterThanOrEqual(1);
 
@@ -690,16 +697,17 @@ describe('ARENA 4 customer journey (real backend + PostgreSQL)', () => {
   // 16–17. First-login rotation of a workforce-issued temporary credential (no session before it).
   it('16-17. refuses a session for a temporary credential and completes the mandatory rotation', async () => {
     const { customerId, phone: storedPhone } = await enrolCustomer();
+    const temporarySecret = 'StrongTemporaryCredential-19';
     await dataSource.query(
       `UPDATE customer_authentication_credentials
-          SET rotation_required = true,
+          SET password_hash = $2, rotation_required = true,
               password_expires_at = clock_timestamp() + interval '1 hour'
         WHERE customer_id = $1`,
-      [customerId],
+      [customerId, encodePbkdf2(temporarySecret)],
     );
 
     // Login proves the temporary credential but issues NO session.
-    const pending = await login(storedPhone, PASSCODE).expect(200);
+    const pending = await login(storedPhone, temporarySecret).expect(200);
     expect(pending.body).toMatchObject({ rotationRequired: true, customerId });
     expect(pending.body.accessToken).toBeUndefined();
     expect(pending.body.sessionId).toBeUndefined();
@@ -714,24 +722,24 @@ describe('ARENA 4 customer journey (real backend + PostgreSQL)', () => {
     // A wrong current password cannot rotate, and the new value must actually differ.
     await request(server())
       .post('/api/v1/customers/credentials/rotate')
-      .send({ customerId, currentPassword: '000000', newPassword: 'RotatedPasscode1' })
+      .send({ customerId, currentPassword: '000000', newPassword: '246810' })
       .expect(401);
     await request(server())
       .post('/api/v1/customers/credentials/rotate')
-      .send({ customerId, currentPassword: PASSCODE, newPassword: PASSCODE })
+      .send({ customerId, currentPassword: temporarySecret, newPassword: temporarySecret })
       .expect(400);
 
     const rotated = await request(server())
       .post('/api/v1/customers/credentials/rotate')
-      .send({ customerId, currentPassword: PASSCODE, newPassword: 'RotatedPasscode1' })
+      .send({ customerId, currentPassword: temporarySecret, newPassword: '246810' })
       .expect(200);
     expect(rotated.body.accessToken).toBeTruthy();
     expect(rotated.body.customerId).toBe(customerId);
     expect(JSON.stringify(rotated.body)).not.toMatch(/hash|password/i);
 
     // The rotated credential is the only one that authenticates now.
-    await login(storedPhone, PASSCODE).expect(401);
-    const fresh = await login(storedPhone, 'RotatedPasscode1').expect(200);
+    await login(storedPhone, temporarySecret).expect(401);
+    const fresh = await login(storedPhone, '246810').expect(200);
     expect(fresh.body.accessToken).toBeTruthy();
 
     const [credential]: Array<{
@@ -759,8 +767,216 @@ describe('ARENA 4 customer journey (real backend + PostgreSQL)', () => {
     // Rotation is not a second password-management path: a normal credential is refused.
     await request(server())
       .post('/api/v1/customers/credentials/rotate')
-      .send({ customerId, currentPassword: 'RotatedPasscode1', newPassword: 'AnotherPasscode2' })
+      .send({ customerId, currentPassword: '246810', newPassword: '135790' })
       .expect(403);
+  }, 120000);
+
+  it.each(Array.from({ length: 10 }, (_, i) => i + 1))(
+    'accepts legacy proof and prevents stale concurrent changes, run %i',
+    async () => {
+      const { customerId, phone: storedPhone } = await enrolCustomer();
+      const legacySecret = 'Older-Strong-Secret-19';
+      await dataSource.query(
+        'UPDATE customer_authentication_credentials SET password_hash=$2 WHERE customer_id=$1',
+        [customerId, encodePbkdf2(legacySecret)],
+      );
+      const token = await authedToken(storedPhone, legacySecret);
+      await request(server())
+        .post('/api/v1/customers/me/password')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ currentPassword: legacySecret, newPassword: 'LongerPass123' })
+        .expect(400);
+      const results = await Promise.all(
+        ['246810', '135790'].map((newPassword) =>
+          request(server())
+            .post('/api/v1/customers/me/password')
+            .set('Authorization', `Bearer ${token}`)
+            .send({ currentPassword: legacySecret, newPassword }),
+        ),
+      );
+      expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+      expect([401, 409]).toContain(results.find((r) => r.status !== 200)!.status);
+      const [row]: Array<{ password_version: number }> = await dataSource.query(
+        'SELECT password_version FROM customer_authentication_credentials WHERE customer_id=$1',
+        [customerId],
+      );
+      expect(Number(row!.password_version)).toBe(2);
+      await login(storedPhone, legacySecret).expect(401);
+      const winner = results[0]!.status === 200 ? '246810' : '135790';
+      await login(storedPhone, winner).expect(200);
+    },
+    120000,
+  );
+
+  it.each(['audit', 'history', 'session-revocation'] as const)(
+    'rolls back credential and session on forced %s failure',
+    async (failure) => {
+      const { customerId, phone: storedPhone } = await enrolCustomer();
+      const token = await authedToken(storedPhone);
+      const sessions = app.get(AuthenticationSessionService);
+      // Bound explicitly with .call(this, ...) in the prototype-level failure double below.
+      // eslint-disable-next-line @typescript-eslint/unbound-method
+      const original = AuditService.prototype.record;
+      const auditSpy = jest
+        .spyOn(AuditService.prototype, 'record')
+        .mockImplementation(async function (this: AuditService, manager, command) {
+          if (
+            (failure === 'audit' && command.action === 'PASSWORD_ROTATED') ||
+            (failure === 'history' && command.entityType === 'PASSWORD_HISTORY')
+          ) {
+            throw new Error('synthetic audit failure');
+          }
+          return original.call(this, manager, command);
+        });
+      const revokeSpy = jest.spyOn(sessions, 'revokeAllForCredentialInManager');
+      if (failure === 'session-revocation')
+        revokeSpy.mockRejectedValue(new Error('synthetic revoke failure'));
+      try {
+        await request(server())
+          .post('/api/v1/customers/me/password')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ currentPassword: PASSCODE, newPassword: '246810' })
+          .expect(500);
+      } finally {
+        auditSpy.mockRestore();
+        revokeSpy.mockRestore();
+      }
+      const [credential]: Array<{ password_version: number }> = await dataSource.query(
+        'SELECT password_version FROM customer_authentication_credentials WHERE customer_id=$1',
+        [customerId],
+      );
+      expect(Number(credential!.password_version)).toBe(1);
+      const [history]: Array<{ count: number }> = await dataSource.query(
+        `SELECT count(*)::int AS count FROM password_histories h JOIN customer_authentication_credentials c ON c.id=h.credential_id WHERE c.customer_id=$1`,
+        [customerId],
+      );
+      expect(history!.count).toBe(0);
+      await request(server())
+        .get('/api/v1/customers/me')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      await login(storedPhone, PASSCODE).expect(200);
+      await login(storedPhone, '246810').expect(401);
+      await request(server())
+        .post('/api/v1/customers/me/password')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ currentPassword: PASSCODE, newPassword: '246810' })
+        .expect(200);
+      await login(storedPhone, '246810').expect(200);
+    },
+    120000,
+  );
+
+  it.each(['revocation', 'audit', 'history'] as const)(
+    'reissue rolls back on %s failure and can be retried',
+    async (failure) => {
+      const { customerId, phone: storedPhone } = await enrolCustomer();
+      const token = await authedToken(storedPhone);
+      const auth = app.get(CustomerAuthenticationService);
+      const sessions = app.get(AuthenticationSessionService);
+      const command = {
+        actor: 'synthetic-operator',
+        passwordHash: encodePbkdf2('Temporary-Strong-Credential-2026!'),
+        hashAlgorithm: PasswordHashAlgorithm.PBKDF2,
+        passwordExpiresAt: new Date(Date.now() + 3600000).toISOString(),
+      };
+      const revoke = jest.spyOn(sessions, 'revokeAllForCredentialInManager');
+      if (failure === 'revocation') revoke.mockRejectedValueOnce(new Error('synthetic failure'));
+      // The test double targets AuditService at the prototype so the real transactional manager is retained.
+      // eslint-disable-next-line @typescript-eslint/unbound-method
+      const original = AuditService.prototype.record;
+      const audit = jest.spyOn(AuditService.prototype, 'record').mockImplementation(async function (
+        this: AuditService,
+        manager,
+        event,
+      ) {
+        if (
+          (failure === 'audit' && event.action === 'CREDENTIALS_REISSUED') ||
+          (failure === 'history' && event.entityType === 'PASSWORD_HISTORY')
+        )
+          throw new Error('synthetic failure');
+        return original.call(this, manager, event);
+      });
+      try {
+        await expect(auth.reissueInitialCredential(customerId, command)).rejects.toThrow(
+          'synthetic failure',
+        );
+      } finally {
+        revoke.mockRestore();
+        audit.mockRestore();
+      }
+      await request(server())
+        .get('/api/v1/customers/me')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      await login(storedPhone, PASSCODE).expect(200);
+      const result = await auth.reissueInitialCredential(customerId, command);
+      expect(result.credential.rotationRequired).toBe(true);
+      await request(server())
+        .get('/api/v1/customers/me')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(401);
+      await login(storedPhone, PASSCODE).expect(401);
+      const pending = await login(storedPhone, 'Temporary-Strong-Credential-2026!').expect(200);
+      expect(pending.body.rotationRequired).toBe(true);
+      expect(pending.body.accessToken).toBeUndefined();
+    },
+    120000,
+  );
+
+  it('initial issuance atomically invalidates old customer sessions and rolls back on audit failure', async () => {
+    const { customerId, phone: storedPhone } = await enrolCustomer();
+    const token = await authedToken(storedPhone);
+    await dataSource.query(
+      `UPDATE customer_authentication_credentials SET deleted_at=clock_timestamp(), status='REVOKED' WHERE customer_id=$1`,
+      [customerId],
+    );
+    const auth = app.get(CustomerAuthenticationService);
+    const command = {
+      actor: 'synthetic-operator',
+      passwordHash: encodePbkdf2('Initial-Strong-Credential-2026!'),
+      hashAlgorithm: PasswordHashAlgorithm.PBKDF2,
+      passwordExpiresAt: new Date(Date.now() + 3600000).toISOString(),
+    };
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    const original = AuditService.prototype.record;
+    const audit = jest.spyOn(AuditService.prototype, 'record').mockImplementation(async function (
+      this: AuditService,
+      manager,
+      event,
+    ) {
+      if (event.action === 'CREDENTIALS_ISSUED') throw new Error('synthetic audit failure');
+      return original.call(this, manager, event);
+    });
+    try {
+      await expect(auth.issueInitialCredential(customerId, command)).rejects.toThrow(
+        'synthetic audit failure',
+      );
+    } finally {
+      audit.mockRestore();
+    }
+    const [before] = await dataSource.query(
+      `SELECT count(*)::int AS count FROM authentication_sessions WHERE customer_id=$1 AND status='ACTIVE'`,
+      [customerId],
+    );
+    expect(before.count).toBeGreaterThan(0);
+    const [active] = await dataSource.query(
+      `SELECT count(*)::int AS count FROM customer_authentication_credentials WHERE customer_id=$1 AND deleted_at IS NULL`,
+      [customerId],
+    );
+    expect(active.count).toBe(0);
+    await auth.issueInitialCredential(customerId, command);
+    const [after] = await dataSource.query(
+      `SELECT count(*)::int AS count FROM authentication_sessions WHERE customer_id=$1 AND status='ACTIVE'`,
+      [customerId],
+    );
+    expect(after.count).toBe(0);
+    await request(server())
+      .get('/api/v1/customers/me')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(401);
+    const pending = await login(storedPhone, 'Initial-Strong-Credential-2026!').expect(200);
+    expect(pending.body.rotationRequired).toBe(true);
   }, 120000);
 
   // 18–19. Distinct no-wallet and restricted states — never a fabricated balance.

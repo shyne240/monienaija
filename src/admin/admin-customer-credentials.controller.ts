@@ -8,7 +8,9 @@ import {
   Post,
   Req,
   UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
+import { CredentialMutationContainmentGuard } from '../customer-authentication/credential-mutation-containment.guard';
 import { InjectRepository } from '@nestjs/typeorm';
 import { pbkdf2Sync, randomBytes } from 'node:crypto';
 import { DataSource, EntityManager, IsNull, Not, Repository } from 'typeorm';
@@ -62,6 +64,7 @@ const TEMPORARY_PASSWORD_BYTES = 12; // 16 base64url chars, ~96 bits
 const PBKDF2_ITERATIONS = 10_000;
 
 @Controller('internal/admin/customers')
+@UseGuards(CredentialMutationContainmentGuard)
 export class AdminCustomerCredentialsController {
   private readonly logger = new Logger(AdminCustomerCredentialsController.name);
 
@@ -69,7 +72,7 @@ export class AdminCustomerCredentialsController {
     @InjectRepository(CustomerContactMethod)
     private readonly contactRepository: Repository<CustomerContactMethod>,
     private readonly customerAuthenticationService: CustomerAuthenticationService,
-    private readonly sessionService: AuthenticationSessionService,
+    _sessionService: AuthenticationSessionService,
     private readonly dataSource: DataSource,
     private readonly auditService: AuditService,
     @Inject(NOTIFICATION_PROVIDER_TOKEN)
@@ -112,19 +115,16 @@ export class AdminCustomerCredentialsController {
   ) {
     const actor = this.requireOperational(req);
     const { plaintext, hash } = this.generateTemporaryCredential();
-    const { credential, previousCredentialId } =
-      await this.customerAuthenticationService.reissueInitialCredential(customerId, {
+    const { credential } = await this.customerAuthenticationService.reissueInitialCredential(
+      customerId,
+      {
         passwordHash: hash,
         hashAlgorithm: PasswordHashAlgorithm.PBKDF2,
         passwordExpiresAt: new Date(Date.now() + TEMPORARY_PASSWORD_TTL_MS).toISOString(),
         actor,
-      });
-    // Established invalidation convention: sessions of the replaced credential are revoked.
-    await this.sessionService.revokeAllForCredential(
-      previousCredentialId,
-      actor,
-      'Credential reissued by workforce',
+      },
     );
+    // The service revokes prior sessions in the same transaction as credential replacement.
     const delivery = await this.deliverTemporaryCredential({
       customerId: credential.customerId,
       credentialId: credential.id,

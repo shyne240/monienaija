@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Inject, Injectable, Optional, UnauthorizedException } from '@nestjs/common';
-import { DataSource, In, type EntityManager } from 'typeorm';
+import { DataSource, In, IsNull, Raw, type EntityManager } from 'typeorm';
 import { AuditService } from '../operations/audit.service';
 import { AuthorizationCatalogueRuntimeService } from '../authorization-catalogue/authorization-catalogue-runtime.service';
 import { AuthorizationRole } from '../authorization-catalogue/authorization-role.entity';
@@ -144,9 +144,11 @@ export class A2WorkforceSessionService {
     const resolved = await this.resolve(s.principalId, now);
     // A full save of the stale entity can restore status=ACTIVE after a concurrent logout.
     // Update only the validation fields while the session is still active, and fail closed if
-    // revocation (or expiry) has already changed its status.
+    // revocation, audience/identity changes, or expiration has won the race. Use the
+    // database clock at the conditional write, not the earlier validation timestamp.
     const refreshed = await r.update(
-      { id: s.id, status: 'ACTIVE' },
+      { id: s.id, principalId: s.principalId, audience, status: 'ACTIVE', revokedAt: IsNull(),
+        expiresAt: Raw((column) => `${column} > clock_timestamp()`) },
       { roles: resolved.roles, scopes: resolved.scopes, lastSeenAt: now },
     );
     if (refreshed.affected !== 1) throw new UnauthorizedException('Invalid workforce session');
@@ -163,10 +165,30 @@ export class A2WorkforceSessionService {
     if (!s) throw new UnauthorizedException('Session not found');
     if (s.principalId !== principal.principalId && !principal.scopes.includes('privileged:execute'))
       throw new UnauthorizedException('Session revocation denied');
-    s.status = 'REVOKED';
-    s.revokedAt = now;
-    s.revokeReason = reason.slice(0, 500);
-    await r.save(s);
+    // A conditional update and its audit share the authority transaction. A replay
+    // never rewrites the first revocation or converts an EXPIRED session to REVOKED.
+    await this.authoritySource.transaction(async (manager) => {
+      const repository = manager.getRepository(A2WorkforceSession);
+      const result = await repository.update(
+        { id: sessionId, principalId: s.principalId, status: 'ACTIVE', revokedAt: IsNull() },
+        { status: 'REVOKED', revokedAt: now, revokeReason: reason.slice(0, 500) },
+      );
+      if (result.affected === 1) {
+        await this.audit.record(manager, {
+          entityType: 'A2_WORKFORCE_SESSION', entityId: sessionId,
+          action: 'WORKFORCE_SESSION_REVOKED', actor: principal.principalId,
+          newValues: { targetPrincipalId: s.principalId, actorSessionId: principal.sessionId ?? null },
+        });
+        return;
+      }
+      // READ COMMITTED sees the winning writer after its row lock is released.
+      // Recheck identity before treating a concurrent terminal state as idempotent.
+      const current = await repository.findOne({ where: { id: sessionId } });
+      if (!current || current.principalId !== s.principalId)
+        throw new UnauthorizedException('Session revocation denied');
+      if (current.status === 'REVOKED' || current.status === 'EXPIRED') return;
+      throw new UnauthorizedException('Session revocation denied');
+    });
   }
   /**
    * V1-SECURITY-SUPER-ADMIN-RECOVERY-01: manager-scoped (unlike `revoke()` above, which uses
@@ -182,15 +204,11 @@ export class A2WorkforceSessionService {
     reason: string,
     now = new Date(),
   ): Promise<number> {
-    const r = manager.getRepository(A2WorkforceSession),
-      rows = await r.find({ where: { principalId, status: 'ACTIVE' } });
-    for (const row of rows) {
-      row.status = 'REVOKED';
-      row.revokedAt = now;
-      row.revokeReason = reason.slice(0, 500);
-    }
-    if (rows.length) await r.save(rows);
-    return rows.length;
+    const result = await manager.getRepository(A2WorkforceSession).update(
+      { principalId, status: 'ACTIVE' },
+      { status: 'REVOKED', revokedAt: now, revokeReason: reason.slice(0, 500) },
+    );
+    return result.affected ?? 0;
   }
   /**
    * V1-ADMIN-AUTHORIZATION-RUNTIME-01: roles/scopes now resolve against BOTH sources —
@@ -227,7 +245,7 @@ export class A2WorkforceSessionService {
     // never relied on this grant (see its V1-ADMIN-UAT-IDENTITY-01 note).
     const rows = await this.authoritySource
       .getRepository(A2FinanceRoleAssignment)
-      .find({ where: { principalId, status: 'ACTIVE' } });
+      .find({ where: { principalId, status: 'ACTIVE', revokedAt: IsNull() } });
     const legacyDefs = new Map(
       this.config.roles.filter((r) => r.enabled).map((r) => [r.roleKey, r]),
     );

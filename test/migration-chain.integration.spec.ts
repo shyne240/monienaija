@@ -421,6 +421,7 @@ describe('institution 0400 historical upgrade (real PostgreSQL)', () => {
         'RevokeRuntimeAuditEventDelete1785753601200',
         'SharedCustomerDailyOutboundAllowance1785753601300',
         'CustomerOneToOneNotifications1785753601301',
+        'CreateCustomerIdentityGlobalScope1785753601303',
       ]);
       const boundary = await db.query<
         Array<{ decisions: string | null; consumptions: string | null; guarded: boolean }>

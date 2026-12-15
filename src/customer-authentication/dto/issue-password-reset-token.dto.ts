@@ -1,3 +1,4 @@
+import { IsOptional as OptionalActor } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import {
   IsISO8601,
@@ -27,9 +28,11 @@ export class IssuePasswordResetTokenDto {
   @IsISO8601()
   expiresAt!: string;
 
+  // Legacy compatibility only; controllers replace this with authenticated identity.
+  @OptionalActor()
   @IsString()
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @MinLength(1)
   @MaxLength(160)
-  actor!: string;
+  actor?: string;
 }

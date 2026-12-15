@@ -983,6 +983,79 @@ export class RoutePolicyRegistry {
       };
     }
 
+    // ARENA 23: explicit deny policies for legacy authentication mutations. These are
+    // not self-service routes and no existing workforce role authorizes them. Keep the
+    // controller containment guard as a second fail-closed layer. Reads and supported
+    // login, registration and recovery contracts never match this list.
+    const legacyCredentialWrites: ReadonlyArray<[string, RegExp, string]> = [
+      ['POST', /^\/api\/v1\/customers\/[^/]+\/authentication-credentials$/, 'credential-create'],
+      [
+        'PATCH',
+        /^\/api\/v1\/customers\/[^/]+\/authentication-credentials\/[^/]+$/,
+        'credential-update',
+      ],
+      [
+        'POST',
+        /^\/api\/v1\/customers\/[^/]+\/authentication-credentials\/[^/]+\/password-rotate$/,
+        'credential-rotate',
+      ],
+      [
+        'POST',
+        /^\/api\/v1\/customers\/[^/]+\/authentication-credentials\/[^/]+\/failed-attempt$/,
+        'credential-failed-attempt',
+      ],
+      [
+        'POST',
+        /^\/api\/v1\/customers\/[^/]+\/authentication-credentials\/[^/]+\/unlock$/,
+        'credential-unlock',
+      ],
+      ['POST', /^\/api\/v1\/customers\/[^/]+\/password-reset-requests$/, 'reset-request-create'],
+      [
+        'PATCH',
+        /^\/api\/v1\/customers\/[^/]+\/password-reset-requests\/[^/]+$/,
+        'reset-request-update',
+      ],
+      [
+        'POST',
+        /^\/api\/v1\/customers\/[^/]+\/password-reset-requests\/[^/]+\/token$/,
+        'reset-token-issue',
+      ],
+      [
+        'PATCH',
+        /^\/api\/v1\/customers\/[^/]+\/password-reset-requests\/[^/]+\/tokens\/[^/]+$/,
+        'reset-token-update',
+      ],
+      ['POST', /^\/api\/v1\/customers\/[^/]+\/mfa-enrollments$/, 'mfa-enrollment-create'],
+      ['PATCH', /^\/api\/v1\/customers\/[^/]+\/mfa-enrollments\/[^/]+$/, 'mfa-enrollment-update'],
+      [
+        'POST',
+        /^\/api\/v1\/customers\/[^/]+\/mfa-enrollments\/[^/]+\/method$/,
+        'mfa-method-create',
+      ],
+      ['PATCH', /^\/api\/v1\/customers\/[^/]+\/mfa-methods\/[^/]+$/, 'mfa-method-update'],
+      ['POST', /^\/api\/v1\/customers\/[^/]+\/trusted-devices$/, 'trusted-device-create'],
+      ['PATCH', /^\/api\/v1\/customers\/[^/]+\/trusted-devices\/[^/]+$/, 'trusted-device-update'],
+      ['POST', /^\/api\/v1\/customers\/[^/]+\/recovery-codes$/, 'recovery-code-create'],
+      ['PATCH', /^\/api\/v1\/customers\/[^/]+\/recovery-codes\/[^/]+$/, 'recovery-code-update'],
+    ];
+    const blockedCredentialWrite = legacyCredentialWrites.find(
+      ([verb, pattern]) => verb === lookedUpMethod && pattern.test(path),
+    );
+    if (blockedCredentialWrite) {
+      const resourceType = `customer-${blockedCredentialWrite[2]}`;
+      return {
+        public: false,
+        resourceType,
+        customerId: input.params?.id,
+        policy: {
+          resourceType,
+          action: `${method}:${path}`,
+          allowedPrincipalTypes: [],
+          customerAccess: 'NONE',
+        },
+      };
+    }
+
     // Customer App — self routes are strictly CUSTOMER SELF (A23). Must be before generic customers check.
     if (path === '/api/v1/customers/me' || path.startsWith('/api/v1/customers/me/')) {
       return {
@@ -1828,7 +1901,9 @@ export class RoutePolicyRegistry {
         policy: {
           resourceType: 'customer-credential-issuance',
           action: `${method}:${path}`,
-          allowedPrincipalTypes: ['OPERATOR', 'SERVICE', 'PRIVILEGED'],
+          allowedPrincipalTypes: ['OPERATOR', 'PRIVILEGED'],
+          requiredFunctions: ['customer.credentials.issue'],
+          minimumAssurance: 'MFA',
           customerAccess: 'NONE',
           agentAccess: 'NONE',
           aggregatorAccess: 'NONE',

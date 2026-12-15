@@ -329,8 +329,8 @@ export const environmentSchema = z
     // Security rate limits for POST /customers/:id/authenticate. See
     // src/customer-authentication/customer-authentication-rate-limit.config.ts for the defaults.
     CUSTOMER_AUTH_RATE_LIMITS_JSON: optionalEnvironmentJson,
-    // Development-only workforce mock assertion token. Must stay false outside local acceptance
-    // testing: production builds reject mock tokens regardless of this flag.
+    // Retired workforce mock assertion token flag: it must remain false in every environment.
+    // The removed mock assertion path cannot be re-enabled by this flag.
     A2_WORKFORCE_DEV_MOCK_ENABLED: booleanFromEnvironment.default(false),
     DB_HOST: z.string().trim().min(1),
     DB_PORT: z.coerce.number().int().min(1).max(65535).default(5432),
