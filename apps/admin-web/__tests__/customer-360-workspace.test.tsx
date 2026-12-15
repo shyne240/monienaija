@@ -832,6 +832,102 @@ describe('Batch 1 Customer 360\u00b0 workspace', () => {
     expect(document.activeElement).toBe(trigger);
     expect(ApiClient.patch).not.toHaveBeenCalled();
   });
+
+  test('shows a saved send record after confirmation and reopens history with a GET only', async () => {
+    setPrincipal([
+      'customer.view',
+      'customer.view_contact_methods',
+      'notification.view_deliveries',
+      'notification.customer_send',
+    ]);
+    const notificationsPath = `/internal/customers/${customer.id}/notifications`;
+    const workspaceBody = (historyCount: number) => ({
+      customerId: customer.id,
+      canSend: true,
+      sms: {
+        available: true,
+        reason: null,
+        destinationMasked: '+234*****4321',
+        deliveryMode: 'SIMULATED',
+        simulated: true,
+      },
+      push: { available: false, reason: 'Unavailable' },
+      inApp: { available: false, reason: 'Unavailable' },
+      history: {
+        data: Array.from({ length: historyCount }, (_, i) => ({
+          deliveryId: `delivery-${i}`,
+          sender: 'Staff user',
+          sentAt: '2026-12-01T10:00:00.000Z',
+          channel: 'SMS',
+          status: 'SENT',
+          outcome: 'SIMULATED',
+          initialOutcome: null,
+          simulated: true,
+          handsetReceipt: 'NOT_CONFIRMED',
+          message: 'Synthetic message',
+        })),
+        page: 1,
+        limit: 20,
+        total: historyCount,
+        totalPages: 1,
+        hasNextPage: false,
+      },
+    });
+    let historyCount = 0;
+    mockCustomerReads();
+    const shadow = (ApiClient.get as jest.Mock).getMockImplementation();
+    (ApiClient.get as jest.Mock).mockImplementation((path: string, ...rest: unknown[]) => {
+      if (path === notificationsPath) return Promise.resolve(workspaceBody(historyCount));
+      return shadow?.(path, ...rest);
+    });
+    (ApiClient.post as jest.Mock).mockImplementation((path: string) => {
+      if (path === `${notificationsPath}/previews`) {
+        return Promise.resolve({
+          previewId: 'preview-1',
+          customerId: customer.id,
+          channel: 'SMS',
+          destinationMasked: '+234*****4321',
+          message: 'Synthetic message',
+          deliveryMode: 'SIMULATED',
+          simulated: true,
+          expiresAt: '2026-12-13T12:00:00.000Z',
+        });
+      }
+      historyCount = 1;
+      return Promise.resolve({
+        deliveryId: 'delivery-0',
+        customerId: customer.id,
+        channel: 'SMS',
+        status: 'SENT',
+        outcome: 'SIMULATED',
+        simulated: true,
+        handsetReceipt: 'NOT_CONFIRMED',
+        createdAt: '2026-12-13T10:00:00.000Z',
+        sentAt: '2026-12-13T10:00:00.000Z',
+      });
+    });
+
+    const view = render(
+      <Customer360Workspace customer={customer} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
+    );
+    fireEvent.click(await view.findByRole('button', { name: 'Send notification' }));
+    fireEvent.change(await view.findByLabelText(/message/i), {
+      target: { value: 'Synthetic message' },
+    });
+    fireEvent.click(await view.findByRole('button', { name: 'Preview message' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Confirm and send' }));
+
+    const card = await view.findByTestId('customer-saved-send-card');
+    expect(within(card).getByTestId('customer-saved-send-outcome').textContent).toBeTruthy();
+    expect(within(card).getByText('Not confirmed')).toBeTruthy();
+    expect(within(card).getByText(/no handset message was sent/)).toBeTruthy();
+    fireEvent.click(within(card).getByTestId('customer-saved-send-reopen'));
+    await waitFor(() =>
+      expect(view.getByTestId('customer-notification-history-row')).toBeTruthy(),
+    );
+    expect(ApiClient.post).not.toHaveBeenCalledWith(notificationsPath);
+  });
+
 });
 
 test('read-only principal cannot use lifecycle actions despite lifecycle scopes', async () => {
@@ -1836,4 +1932,5 @@ test('C07 Recorded activity filters only the returned page and keeps the custome
   expect(within(view.getByRole('table')).queryByText('WALLET TRANSFER')).toBeNull();
   fireEvent.click(within(view.getByRole('table')).getByRole('button', { name: 'Inspect' }));
   expect(onNavigate).toHaveBeenCalledWith('transfers', customer.id);
+
 });

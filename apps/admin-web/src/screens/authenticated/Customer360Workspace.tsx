@@ -2901,6 +2901,47 @@ const CustomerNotificationPanel: React.FC<{
                 : 'Handset receipt: not confirmed.'}
             </p>
           ) : null}
+          {result ? (
+            <section
+              className="cm-notification-saved-send"
+              aria-label="Saved send record"
+              data-testid="customer-saved-send-card"
+            >
+              <h3>Saved send record</h3>
+              <dl className="cm-notification-saved-send-list">
+                <dt>Outcome</dt>
+                <dd data-testid="customer-saved-send-outcome">
+                  {notificationOutcomeLabel(result.outcome)}
+                </dd>
+                <dt>Mode</dt>
+                <dd>{result.simulated ? 'Simulated (console)' : 'Provider'}</dd>
+                <dt>Handset receipt</dt>
+                <dd>
+                  {result.handsetReceipt === 'DELIVERED' ? 'Confirmed' : 'Not confirmed'}
+                </dd>
+                <dt>Saved at</dt>
+                <dd>{formatDateTime(result.sentAt ?? result.createdAt)}</dd>
+              </dl>
+              <p className="cm-notification-simulation-note">
+                {result.simulated
+                  ? 'Simulated delivery · no handset message was sent.'
+                  : 'Provider acceptance is not proof of handset receipt.'}
+              </p>
+              <button
+                type="button"
+                className="cm-text-button"
+                disabled={loading}
+                onClick={() => void loadWorkspace()}
+                data-testid="customer-saved-send-reopen"
+              >
+                Reopen from history
+              </button>
+              <details>
+                <summary>Diagnostics</summary>
+                <code>{result.deliveryId}</code>
+              </details>
+            </section>
+          ) : null}
           {actionNotice ? (
             <p className="cm-notification-result" role="status">
               {actionNotice}
