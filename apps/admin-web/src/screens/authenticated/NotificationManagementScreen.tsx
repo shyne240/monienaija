@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NotificationTemplateWorkspace } from '../../components/NotificationTemplateWorkspace';
 import { classifyTestSendError, classifyTestSendResponse } from './notification-test-send-outcome';
 import { describeDeliveryOutcome } from './notification-delivery-outcome';
+import type { NotificationDeliveryDetailView } from '../../services/notification-delivery-detail';
 import { NotificationAudienceStatus } from './NotificationAudienceStatus';
 import { ProviderConfigurationWorkspace } from '../../components/ProviderConfigurationWorkspace';
 import { Alert, Button, Field, PageHeader } from '../../design-system/primitives';
@@ -334,6 +335,35 @@ const NotificationManagementWorkspace: React.FC<{
     recipientId: string;
   }>({ status: '', channel: '', recipientType: '', eventType: '', recipientId: '' });
   const [selectedDelivery, setSelectedDelivery] = useState<NotificationDeliveryRecord | null>(null);
+  const [deliveryDetail, setDeliveryDetail] = useState<
+    | { id: string; state: 'loading' }
+    | { id: string; state: 'live'; data: NotificationDeliveryDetailView }
+    | { id: string; state: 'unavailable'; message: string }
+    | null
+  >(null);
+
+  // Attempt history is read from the authorised detail endpoint for the selected delivery.
+  // A response for an earlier selection is discarded.
+  useEffect(() => {
+    const id = selectedDelivery?.id;
+    if (!id) {
+      setDeliveryDetail(null);
+      return;
+    }
+    let cancelled = false;
+    setDeliveryDetail({ id, state: 'loading' });
+    NotificationManagementApi.getDeliveryDetail(id).then((result) => {
+      if (cancelled) return;
+      if (result.status === 'LIVE') {
+        setDeliveryDetail({ id, state: 'live', data: result.data });
+      } else {
+        setDeliveryDetail({ id, state: 'unavailable', message: result.message });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedDelivery?.id]);
   const [outboxReceiptPageData, setOutboxReceiptPageData] =
     useState<NotificationOutboxReceiptPage | null>(null);
   const [outboxReceiptLoading, setOutboxReceiptLoading] = useState<boolean>(false);
@@ -4267,6 +4297,7 @@ const NotificationManagementWorkspace: React.FC<{
                                   </button>
                                 </div>
                               </div>
+                              <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
                               <aside style={styles.card} aria-label="Receipt boundary" data-testid="delivery-receipt-boundary">
                                 <h3 style={styles.cardTitle}>Receipt boundary</h3>
                                 <dl style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 10, margin: 0 }}>
@@ -4288,6 +4319,81 @@ const NotificationManagementWorkspace: React.FC<{
                                   </div>
                                 </dl>
                               </aside>
+                              <section style={styles.card} aria-label="Attempt history" data-testid="delivery-attempt-history">
+                                <h3 style={styles.cardTitle}>Attempt history</h3>
+                                {(() => {
+                                  const current = deliveryDetail && deliveryDetail.id === selectedDelivery.id ? deliveryDetail : null;
+                                  if (!current || current.state === 'loading') {
+                                    return <p data-testid="delivery-attempts-loading">Loading attempt history…</p>;
+                                  }
+                                  if (current.state === 'unavailable') {
+                                    return (
+                                      <p role="status" data-testid="delivery-attempts-unavailable">
+                                        Attempt history unavailable. {current.message}
+                                      </p>
+                                    );
+                                  }
+                                  const detail = current.data;
+                                  return (
+                                    <>
+                                      {detail.attempts.length === 0 ? (
+                                        <p data-testid="delivery-attempts-empty">No attempts recorded for this delivery.</p>
+                                      ) : (
+                                        <ol data-testid="delivery-attempts-list" style={{ margin: 0, paddingLeft: 18 }}>
+                                          {detail.attempts.map((attempt) => (
+                                            <li key={attempt.attemptNumber} style={{ marginBottom: 8 }}>
+                                              <strong>Attempt {attempt.attemptNumber}</strong> · {attempt.status}
+                                              {attempt.reason ? <> · <code>{attempt.reason}</code></> : null}
+                                              <div style={{ fontSize: 12 }}>
+                                                {attempt.startedAt
+                                                  ? `Started ${new Date(attempt.startedAt).toLocaleString()}`
+                                                  : 'Not started'}
+                                                {attempt.finishedAt
+                                                  ? ` · Finished ${new Date(attempt.finishedAt).toLocaleString()}`
+                                                  : ''}
+                                              </div>
+                                            </li>
+                                          ))}
+                                        </ol>
+                                      )}
+                                      <dl style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 8, margin: '12px 0 0' }}>
+                                        <div>
+                                          <dt>Provider</dt>
+                                          <dd data-testid="delivery-provider-identity">
+                                            {detail.provider.provider ?? 'Not returned by this view'}
+                                          </dd>
+                                        </div>
+                                        <div>
+                                          <dt>Provider projection</dt>
+                                          <dd>
+                                            {detail.provider.projectionScope ?? 'Not returned'}
+                                            {detail.provider.available === null
+                                              ? ''
+                                              : detail.provider.available
+                                                ? ' · channel available'
+                                                : ' · channel not available'}
+                                          </dd>
+                                        </div>
+                                        <div>
+                                          <dt>Manual retry</dt>
+                                          <dd data-testid="delivery-manual-retry-state">
+                                            {detail.retry.manualRetrySupported ? 'Supported' : 'Not supported by this API'}
+                                          </dd>
+                                        </div>
+                                        <div>
+                                          <dt>Automatic retry</dt>
+                                          <dd>{detail.retry.automaticRetryState ?? 'Not returned by this API'}</dd>
+                                        </div>
+                                        <div>
+                                          <dt>Not returned</dt>
+                                          <dd>Destinations, message bodies, lease tokens and raw provider errors</dd>
+                                        </div>
+                                      </dl>
+                                    </>
+                                  );
+                                })()}
+                              </section>
+                              </div>
                             </section>
                           );
                         })()}

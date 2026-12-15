@@ -1,3 +1,7 @@
+import {
+  NotificationDeliveryDetailView,
+  parseDeliveryDetail,
+} from './notification-delivery-detail';
 import { ApiClient } from './api-client';
 import {
   estimateSmsSegments,
@@ -1640,6 +1644,41 @@ export const NotificationManagementApi = {
         };
       }
       throw error;
+    }
+  },
+
+  /**
+   * LIVE TODAY — GET /internal/notifications/deliveries/:id (NotificationOperationsController,
+   * requires notification.view_deliveries). Returns attempt evidence, retry state and the
+   * provider projection. Provider identity appears only when the API returns it.
+   */
+  async getDeliveryDetail(
+    deliveryId: string,
+  ): Promise<IntegrationResult<NotificationDeliveryDetailView>> {
+    const endpoint = `/internal/notifications/deliveries/${encodeURIComponent(deliveryId)}`;
+    try {
+      const response = await ApiClient.get<unknown>(endpoint);
+      const view = parseDeliveryDetail(response);
+      if (!view) {
+        return {
+          status: 'BLOCKED',
+          owner: 'ARENA_3',
+          method: 'GET',
+          endpoint,
+          httpStatus: 200,
+          message: 'Delivery detail response did not match the contract. Attempt history is not shown.',
+        };
+      }
+      return { status: 'LIVE', data: view };
+    } catch (error) {
+      return {
+        status: 'BLOCKED',
+        owner: 'ARENA_3',
+        method: 'GET',
+        endpoint,
+        httpStatus: getHttpStatus(error) ?? 0,
+        message: getErrorMessage(error, 'Delivery detail is unavailable.'),
+      };
     }
   },
 

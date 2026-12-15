@@ -328,3 +328,12 @@ Not done (next, in order):
 6. Publish totals for all 168 frames.
 
 Untracked and not to be committed: `google_drive/`, `pg-*.cjs`.
+
+## N25 attempt history (implemented)
+
+- Contract source: `GET /internal/notifications/deliveries/:id` (`NotificationOperationsService.deliveryDetail`). It returns `attempts[]` (attemptNumber, status, sanitized reason, claimed/started/finished), `retry` (manualRetrySupported, automaticRetryState) and `provider` (projectionScope, channel, available; provider identity and lifecycle only when the API returns them to the principal).
+- Client: `getDeliveryDetail` plus `parseDeliveryDetail` (`services/notification-delivery-detail.ts`). Parser tests: 5/5. Outcome suite: 8/8.
+- UI: "Attempt history" card beside the receipt boundary, with loading, unavailable and empty states. Missing provider identity shows "Not returned by this view"; the card states that destinations, bodies, lease tokens and raw provider errors are not returned.
+- Browser (SUPER_ADMIN, real backend): detail GET 200; one ACCEPTED attempt; provider `console`; manual retry "Not supported by this API"; no writes. Screenshot `assets/n25-attempt-history-live.png`.
+- Not done: FINANCE_CONTROLLER path for this card (the list is refused before a detail request is made).
+- Open: N02 and N09 rendered comparisons not yet implemented in this turn.
