@@ -24,7 +24,7 @@ Code under test: `04d9494` (batch 3), `97ed536` (Result rules layout and accepta
 | Reopen: Test-Send, Overview, then Test-Send again | SUPER_ADMIN | Verified. |
 | Reopen (inspector and Test-Send) | FINANCE_AUDITOR | **Not exercised.** |
 | Result rules aside (two-column layout after fix) | SUPER_ADMIN | Verified at 1440 px. |
-| Provider configuration stage card and credential line | SUPER_ADMIN | Verified. Credential line: "provider API keys are write-only. Stored keys are never returned after save." (wording taken from the workspace). |
+| Provider configuration stage card and credential line | SUPER_ADMIN | Stage card verified. The credential line was checked at batch 3–4 with the earlier wording "Stored keys are never returned after save". That sentence was replaced in batch 6 (`a8d39fc`) with "The key value is not returned", which has not been re-run in the browser. |
 | Breadcrumb and heading follow the active tab | SUPER_ADMIN, FINANCE_AUDITOR | Verified. |
 | Writes during the runs | all | None recorded. |
 
@@ -45,11 +45,12 @@ navigation variation. The supported flow is unchanged. No new sidebar route was 
   CURRENT | PROPOSED table, stage card and result card. The separate page is still open.
 - N03 (side-by-side editor and preview) and N07 (Push surface, provisioning tasks card) are not
   implemented. Push stays Not supported. No provisioning contract is recorded.
-- N14 (saved-send record card) depends on Arena35's current handoff. Requested through the master
-  chat; not received at the time of writing.
+- N14 (saved-send record card): ownership is resolved. Arena35 made no Customer360 changes and the
+  send, preview and history endpoints existed at baseline. The saved-send card was added in
+  `3f2261f`, with a jsdom test (GET reopen, no POST). It has not been browser-verified.
 - No reopen or revalidate action is offered. None exists in the backend contract for these records.
-- Arena33 R8 client-validation fix (`1bc383580f8eaaafd31cf4bb03792ba1a0e1788f`): pending
-  independent review and integration. Not merged, not duplicated.
+- Arena33 R8 client-validation fix (`1bc383580f8eaaafd31cf4bb03792ba1a0e1788f`): integrated at
+  `5f02cd4` after independent review. Backend request-time validation remains open.
 
 ## Publication status
 
