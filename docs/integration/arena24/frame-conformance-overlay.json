@@ -678,7 +678,7 @@
     "api_wiring": "wired-write",
     "browser_acceptance": "driven-browser-maker-only",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Frame layout deviation pending owner review (in-tab workspace, not standalone editor). Checker and executor steps are API-only (N05/N06); executor equalled approver (second controller password not in workspace).",
+    "remaining_dependency": "Frame layout deviation pending owner review (in-tab workspace, not standalone editor). Checker approval and execution are API-only for N03 (the executor is the approving checker by contract, not a separate person).",
     "notes": "Maker submit, server preview and persisted REQUESTED proposal driven in browser (da71dfd, 6962a73). Chain evidence: docs/integration/evidence/arena24-package-round2/SMS-TEMPLATE-PROPOSAL-CHAIN.md."
   },
   "N05": {
@@ -752,5 +752,69 @@
     "evidence_type": "real-backend",
     "remaining_dependency": "Event catalogue loads (33 events) with filters; filter/inspection/proposal interaction not driven in this pass.",
     "notes": "Events tab loaded in browser probe; SMS-only customer.staff_message shows no EMAIL template."
+  },
+  "N04": {
+    "layout_interaction": "partial",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven-browser-maker-and-checker",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Layout comparison with the approved N04 frame not done. Round 1 checker/executor were API-only; round 2 used the browser approval queue (sign and execute) without per-call status capture.",
+    "notes": "Email template: round 1 API chain (201/200/409); round 2 browser maker, checker sign and execute, server read-back CONSUMED, v3 active (d9675bd). EMAIL channel enabled: false."
+  },
+  "N21": {
+    "layout_interaction": "not-assessed",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven-browser-checker-queue-and-sign",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Layout comparison not done. Per-call status codes for the round 2 browser sign-off were not captured.",
+    "notes": "Round 2 approval 14f0cc88 visible in FINANCE_CONTROLLER session queue; Maker and checker separation by server authorization."
+  },
+  "N22": {
+    "layout_interaction": "not-assessed",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven-browser-execute",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Layout comparison not done. Round 1 execute 200 and replay 409 are API evidence.",
+    "notes": "Round 2 Execute Approved Proposal in browser; server read-back CONSUMED, v3 active."
+  },
+  "N23": {
+    "layout_interaction": "not-assessed",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven-browser-reopen-read-only",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Layout comparison not done. Saved-result banner not separately compared to the frame.",
+    "notes": "Reopened Email editor shows v3 DB active; EMAIL channel enabled: false (activation separate from delivery)."
+  },
+  "N24": {
+    "layout_interaction": "not-assessed",
+    "api_wiring": "wired-read",
+    "browser_acceptance": "driven-browser-reopen-read-only",
+    "evidence_type": "real-backend",
+    "remaining_dependency": "Layout comparison and version-history inspection not done.",
+    "notes": "Reopened subject and body match v3. Reopened Email state is distinct from SMS (SMS v2, enabled true)."
+  },
+  "N08": {
+    "layout_interaction": "not-assessed",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven-browser-reopen-read-only",
+    "evidence_type": "simulated-provider",
+    "remaining_dependency": "Browser propose form not driven; the propose step was API. Real provider credentials and verification are out of scope and remain open.",
+    "notes": "EMAIL provider proposal (console, enabled false) created by SUPER_ADMIN via API, 3d4b8116. Browser reopen shows the Email provider card."
+  },
+  "N20": {
+    "layout_interaction": "not-assessed",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven-browser-reopen-read-only",
+    "evidence_type": "simulated-provider",
+    "remaining_dependency": "Browser approval and activation not driven; decisions were API (200, 409 replay). Layout not compared.",
+    "notes": "Checker approve 200 (FC), activate 200 (SA, MFA), replay 409. Result: provider console, enabled false, CONSOLE_ONLY. No real provider enabled."
+  },
+  "N11": {
+    "layout_interaction": "not-assessed",
+    "api_wiring": "wired-write",
+    "browser_acceptance": "driven-browser-simulated",
+    "evidence_type": "simulated-provider",
+    "remaining_dependency": "Layout not compared. Real destination attestation and rate-limit refusal were not driven (no real destination).",
+    "notes": "EMAIL refused 400 EMAIL_PROVIDER_DISABLED (browser copy fixed in f24bc84); SMS console 201 SENT (simulated, no handset claim); FINANCE_CONTROLLER 403 FUNCTION_MISSING."
   }
 }

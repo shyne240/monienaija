@@ -1,5 +1,7 @@
 # ARENA 24 — CURRENT INDEX (single entry point)
 
+**Live Drive index (single authoritative copy, updated in place):** https://docs.google.com/document/d/1jA7K79lHUspIZO7r-gdarQ1GffCh1guT5lWgOMYYvqA/edit?usp=drivesdk
+
 **Current HEAD:** the commit that carries this file (`git log -1 -- CURRENT-INDEX.md`). **Tested code:** `b7af0f8` for G05–G07 (browser-accepted). **Pricing P06/P07 code:** `a02c42f` (apply panel requester/approver gate and applied-result copy), exercised by the live run in `P06-APPLY-WALKTHROUGH.md`; the run used the panel before the one-line copy change that hides the "no change waiting" line once an application is shown (no behavioural change). **Documentation tips:** `bbb3dcd` (wording), `24f14cc` (activation route reconciliation). Commits `46f85d5` and `b0dd467` are the checkpoint and panel base. Nothing here is pushed. Branch `arena/2e7ff539-monienaija`, local only; nothing pushed, merged, deployed, granted or activated. `af1ab86` is **superseded** and must not be presented as current.
 
 ## Current revision: what is tested, and what is not
@@ -247,15 +249,24 @@ Browser run on the simulated console provider: navigation, link refusal, preview
 | N03 server preview | `1vdQ9SGveluqfUMWqeCcSWvUxSomYB1zD` | https://drive.google.com/file/d/1vdQ9SGveluqfUMWqeCcSWvUxSomYB1zD/view?usp=drivesdk |
 | N03 submitted | `19Jmq6D5BGmNk98qPsCvDchl67zVozfbD` | https://drive.google.com/file/d/19Jmq6D5BGmNk98qPsCvDchl67zVozfbD/view?usp=drivesdk |
 
-## Email template chain (N04, N21–N22; HEAD d9675bd)
+## Email template chain (N04, N21–N22; HEAD f24bc84)
 
 - Round 1 (`7c849cc`): maker in browser; checker, executor and replay refusal by API. Approval `46a7a87c-1390-43a7-aeef-23ee24ded249`; template v2 active; EMAIL channel stays `enabled: false`.
 - Round 2 (`d9675bd`): maker in browser; independent FINANCE_CONTROLLER session in browser opened the queue, signed approval and executed. Approval `14f0cc88-4b58-4d65-a19a-af16fd7d05fb` CONSUMED; template v3 active; v2 and v1 inactive. Per-call status codes for the browser steps were not recorded; no 4xx responses were seen.
 - Evidence: `EMAIL-TEMPLATE-PROPOSAL-CHAIN.md`. Synthetic data, simulated providers, no email sent.
+- Superseded Drive copies: `1eZU5PJp0dfapmDylHTAI_QsrP1gsfbFxV8-UO9PCueQ` (round 10) and `1jA7K79lHUspIZO7r-gdarQ1GffCh1guT5lWgOMYYvqA` (ad4f396). Both are replaced by the single live copy below, which is updated in place.
 
 | Artifact | Drive ID | Link |
 | --- | --- | --- |
 | ARENA24-EMAIL-TEMPLATE-PROPOSAL-CHAIN-d9675bd | `1tsSXJQqcWOlpZBLOnTPMQjXwljAfCAxw8pkcC45DQt0` | https://docs.google.com/document/d/1tsSXJQqcWOlpZBLOnTPMQjXwljAfCAxw8pkcC45DQt0/edit?usp=drivesdk |
+
+## Provider, Email lifecycle reopen and controlled test-send (f24bc84)
+
+- Provider chain (EMAIL `console`, enabled false): propose SUPER_ADMIN; self-approve 403 (role); checker approve 200 (FINANCE_CONTROLLER); activate 200 (SUPER_ADMIN, MFA); replay 409. Result: CONSOLE_ONLY, not enabled. Proposal `3d4b8116-f8d2-4cff-b606-c0c85d5da943`.
+- Email template reopened in the browser: v3 active, subject and body match. EMAIL channel stays disabled.
+- Controlled test-send: EMAIL refused 400 `EMAIL_PROVIDER_DISABLED` (copy now says nothing was sent); SMS on the simulated console 201 SENT; non-tester 403.
+- Evidence: `PROVIDER-AND-TESTSEND-CHAIN.md`. Simulated provider only. No real provider, credential or message.
+- Crosswalk: `FRAME-CONFORMANCE.csv` updated for N03, N04, N08, N11, N20–N24 (`--check` exit 0).
 
 ## Known index gaps
 
