@@ -310,3 +310,21 @@ Tests run in this round: `tsc --noEmit` exit 0 (admin-web, after 91eb1b4 and 69e
 Not repeated: the Arena 21 authorization matrix and duplicate-confirm evidence (code unchanged; see CUSTOMER-SEND-BROWSER-RUN.md).
 
 Open dependencies: executor and approver were the same FINANCE_CONTROLLER session (second controller password not in workspace); N04/N21–N24 Email template chain not driven; N08/N20 provider proposal chain not driven; N11 controlled test-send not exercised; Agent/staff messaging depends on Arena 22 PR #115 (draft, ungranted).
+
+## Continuation note (2026-12-15, after 7fba028)
+
+Done this round:
+- `5017ce8`: delivery inspector N10 layout. Browser-checked on the persisted SENT SMS row (badge "Accepted by provider", receipt card "Device receipt: Not verified", simulated label once). FINANCE_CONTROLLER: scope banner, no delivery reads. API: FINANCE_CONTROLLER 403 FUNCTION_MISSING; SUPER_ADMIN 200. Outcome suite 8/8.
+- N17–N19 read-back: `9de46009-…` REJECTED on the server, actor FINANCE_CONTROLLER, 04:21:46Z. Browser reload shows REJECTED with only Inspect. EMAIL still `enabled: false`, configuration version 2. Recorded in `EVENT-CONFIGURATION-CHAIN.md` (`7b3b621`) and `assets/n19-approvals-readback.png`.
+- Repository index: provider link present in HEAD (`93848ee`). Captures for f24bc84 linked (`7fba028`).
+- Drive: live index `1jA7K79…` updated in place (04:34:47Z), now carrying the captures section. Captures uploaded and shared (reader, anyone with link, not discoverable): N23 `1rmOVlj…`, N20 `1QXYVJ…`, N11 SMS `1S4QsZ…`, N11 EMAIL refused `1Iyf-q…`. `1tsSXJQq…` and the live index show anyone-reader, discovery off.
+
+Not done (next, in order):
+1. Layout comparisons for read-only and API-only N-rows (N02, N05–N07, N09, N15, N16, N25), with material differences implemented as "implemented deviation—pending owner review" where no approval exists.
+2. Pricing P10–P21 (P12–P21 not assessed; P10, P11 partial). Implement supported workflows.
+3. Administration remaining rows, then Support, Risk, Institution and shared-state frames against the 168-frame crosswalk.
+4. N04 round-2 per-call codes still not captured in-browser. N04 round-2 chain doc sharing: confirmed under `1tsSXJQq…` only.
+5. Finish P07 and G05 rendered comparisons.
+6. Publish totals for all 168 frames.
+
+Untracked and not to be committed: `google_drive/`, `pg-*.cjs`.
