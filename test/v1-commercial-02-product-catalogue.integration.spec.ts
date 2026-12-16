@@ -336,7 +336,18 @@ describe('V1-COMMERCIAL-02 Product Catalogue foundation (real PG)', () => {
 
   it('04. product code is unique: duplicate creation conflicts, V2/out-of-scope products never exist', async () => {
     await expect(
-      service.createProduct({ code: 'WALLET_TRANSFER', name: 'Dup', domain: 'CUSTOMER' }, 'test'),
+      service.createProduct(
+        {
+          code: 'WALLET_TRANSFER',
+          name: 'Dup',
+          domain: 'CUSTOMER',
+          currency: 'NGN',
+          productScope: 'V1',
+          status: 'ACTIVE',
+          configurationStatus: 'NOT_CONFIGURED',
+        },
+        'test',
+      ),
     ).rejects.toMatchObject({ status: 409 });
     // Same identity over HTTP also conflicts — through the P0-A governed flow: the maker request
     // is accepted (no direct write); the duplicate conflicts only when the approved change is
@@ -346,6 +357,10 @@ describe('V1-COMMERCIAL-02 Product Catalogue foundation (real PG)', () => {
       code: 'wallet_transfer',
       name: 'Dup',
       domain: 'CUSTOMER',
+      currency: 'NGN',
+      productScope: 'V1',
+      status: 'ACTIVE',
+      configurationStatus: 'NOT_CONFIGURED',
     };
     const makerReq = await request(app.getHttpServer())
       .post('/api/v1/internal/products')
@@ -386,7 +401,7 @@ describe('V1-COMMERCIAL-02 Product Catalogue foundation (real PG)', () => {
 
   // ── 4. catalogue CRUD-lite behavior ──
 
-  it('05. create registers future products safely: validation, normalization, defaults, audit', async () => {
+  it('05. create registers future products safely: validation, normalization, fail-closed enabled, audit', async () => {
     const before = await financialTables();
     const created = await service.createProduct(
       {
@@ -394,6 +409,10 @@ describe('V1-COMMERCIAL-02 Product Catalogue foundation (real PG)', () => {
         name: 'Future Product',
         description: 'planned, not enabled',
         domain: 'CUSTOMER',
+        currency: 'NGN',
+        productScope: 'V1',
+        status: 'ACTIVE',
+        configurationStatus: 'NOT_CONFIGURED',
       },
       'workforce-operator-1',
     );
@@ -413,17 +432,32 @@ describe('V1-COMMERCIAL-02 Product Catalogue foundation (real PG)', () => {
     expect(await financialTables()).toEqual(before);
   });
 
-  it('06. create validation rejects malformed input without persisting anything', async () => {
+  it('06. create validation rejects malformed or incomplete input without persisting anything', async () => {
+    const valid = {
+      code: 'GOOD_CODE',
+      name: 'X',
+      domain: 'CUSTOMER',
+      currency: 'NGN',
+      productScope: 'V1',
+      status: 'ACTIVE',
+      configurationStatus: 'NOT_CONFIGURED',
+    };
     const attempts = [
-      { code: '', name: 'X', domain: 'CUSTOMER' },
-      { code: 'ab', name: 'X', domain: 'CUSTOMER' },
-      { code: 'BAD CODE!', name: 'X', domain: 'CUSTOMER' },
-      { code: 'GOOD_CODE', name: '', domain: 'CUSTOMER' },
-      { code: 'GOOD_CODE', name: 'X', domain: 'INVENTED' },
-      { code: 'GOOD_CODE', name: 'X', domain: 'CUSTOMER', currency: 'US' }, // wrong length ('usd' is normalized to 'USD' by design)
-      { code: 'GOOD_CODE', name: 'X', domain: 'CUSTOMER', productScope: 'V3' },
-      { code: 'GOOD_CODE', name: 'X', domain: 'CUSTOMER', status: 'BOGUS' },
-      { code: 'GOOD_CODE', name: 'X', domain: 'CUSTOMER', configurationStatus: 'BOGUS' },
+      { ...valid, code: '' },
+      { ...valid, code: 'ab' },
+      { ...valid, code: 'BAD CODE!' },
+      { ...valid, name: '' },
+      { ...valid, domain: 'INVENTED' },
+      { ...valid, currency: undefined },
+      { ...valid, currency: 'US' }, // wrong length ('usd' is normalized to 'USD' by design)
+      { ...valid, productScope: undefined },
+      { ...valid, productScope: 'V3' },
+      { ...valid, status: undefined },
+      { ...valid, status: 'BOGUS' },
+      { ...valid, configurationStatus: undefined },
+      { ...valid, configurationStatus: 'BOGUS' },
+      { ...valid, enabled: 'true' },
+      { ...valid, description: 'a'.repeat(501) },
     ];
     for (const a of attempts) {
       await expect(service.createProduct(a as any, 'test')).rejects.toMatchObject({ status: 400 });
@@ -549,12 +583,21 @@ describe('V1-COMMERCIAL-02 Product Catalogue foundation (real PG)', () => {
       await request(app.getHttpServer())
         .post('/api/v1/internal/products')
         .set('Authorization', auth(type))
-        .send({ code: 'X_CODE', name: 'x', domain: 'CUSTOMER' })
+        .send({
+          reason: 'authorization denial probe',
+          code: 'X_CODE',
+          name: 'x',
+          domain: 'CUSTOMER',
+          currency: 'NGN',
+          productScope: 'V1',
+          status: 'DISABLED',
+          configurationStatus: 'NOT_CONFIGURED',
+        })
         .expect(403);
       await request(app.getHttpServer())
         .patch('/api/v1/internal/products/WALLET_TRANSFER')
         .set('Authorization', auth(type))
-        .send({ version: 1 })
+        .send({ reason: 'authorization denial probe', version: 1 })
         .expect(403);
     }
   });
@@ -680,7 +723,15 @@ describe('V1-COMMERCIAL-02 Product Catalogue foundation (real PG)', () => {
   it('14. catalogue operations never mutate wallets, ledger, limit usage/reservations or snapshots', async () => {
     const before = await financialTables();
     await service.createProduct(
-      { code: 'ISOLATION_PROBE', name: 'Probe', domain: 'PLATFORM' },
+      {
+        code: 'ISOLATION_PROBE',
+        name: 'Probe',
+        domain: 'PLATFORM',
+        currency: 'NGN',
+        productScope: 'V1',
+        status: 'ACTIVE',
+        configurationStatus: 'NOT_CONFIGURED',
+      },
       'test',
     );
     await service.updateProduct(

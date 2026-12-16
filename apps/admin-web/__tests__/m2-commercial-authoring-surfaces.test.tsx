@@ -477,8 +477,165 @@ describe('governed authoring drawer', () => {
     fireEvent.change(screen.getByLabelText(/Reason for this change/), { target: { value: 'x' } });
     fireEvent.click(screen.getByRole('button', { name: /submit for approval/i }));
 
-    expect(await screen.findByText(/count dimension and must not carry an amount/)).toBeTruthy();
+    expect(
+      (await screen.findAllByText(/count dimension and must not carry an amount/)).length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole('alert').textContent).toMatch(/count dimension and must not carry an amount/);
+    expect(screen.getByLabelText(/Amount limit/).getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByLabelText(/Count limit/).getAttribute('aria-invalid')).toBeNull();
     expect(ApiClient.post).not.toHaveBeenCalled();
+
+    // Switching dimension clears stale coupled value errors.
+    fireEvent.change(screen.getByLabelText(/Dimension/), { target: { value: 'DAILY_AMOUNT' } });
+    expect(screen.getByLabelText(/Amount limit/).getAttribute('aria-invalid')).toBeNull();
+    expect(screen.getByLabelText(/Count limit/).getAttribute('aria-invalid')).toBeNull();
+  });
+
+  test('limit create rejects blank/incomplete forms (R8 Cases A/B/C) with field-level feedback and zero writes', async () => {
+    session(['limit.modify']);
+    (ApiClient.get as jest.Mock).mockResolvedValue({ entries: [] });
+
+    render(
+      <CommercialAuthoringDrawer
+        domain="limits"
+        mode="create"
+        onClose={jest.fn()}
+        onRequested={jest.fn()}
+      />,
+    );
+
+    // Case A: all blank + reason only
+    fireEvent.change(screen.getByLabelText(/Reason for this change/), {
+      target: { value: 'R8 Case A reason-only attempt' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit for approval/i }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Limit profile code/).getAttribute('aria-invalid')).toBe(
+        'true',
+      ),
+    );
+    for (const label of [
+      /Limit profile code/,
+      /^Product/,
+      /Currency/,
+      /Dimension/,
+      /Effective from/,
+    ]) {
+      const control = screen.getByLabelText(label);
+      expect(control.getAttribute('aria-invalid')).toBe('true');
+      const describedBy = control.getAttribute('aria-describedby') ?? '';
+      expect(describedBy).toContain('-error');
+    }
+    expect(screen.getByRole('alert').textContent).toMatch(/Limit profile code is required/);
+    expect(ApiClient.post).not.toHaveBeenCalled();
+    expect(ApiClient.patch).not.toHaveBeenCalled();
+
+    // Case B: profile code entered; product, currency, dimension, effectiveFrom still blank
+    fireEvent.change(screen.getByLabelText(/Limit profile code/), {
+      target: { value: 'standard' },
+    });
+    expect(screen.getByLabelText(/Limit profile code/).getAttribute('aria-invalid')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /submit for approval/i }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText(/^Product/).getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByLabelText(/Limit profile code/).getAttribute('aria-invalid')).toBeNull();
+    expect(screen.getByLabelText(/Currency/).getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByLabelText(/Dimension/).getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByLabelText(/Effective from/).getAttribute('aria-invalid')).toBe('true');
+    expect(ApiClient.post).not.toHaveBeenCalled();
+
+    // Case C: product, currency, dimension, amount entered; effectiveFrom still blank
+    fireEvent.change(screen.getByLabelText(/^Product/), { target: { value: 'WALLET_TRANSFER' } });
+    fireEvent.change(screen.getByLabelText(/Currency/), { target: { value: 'NGN' } });
+    fireEvent.change(screen.getByLabelText(/Dimension/), { target: { value: 'DAILY_AMOUNT' } });
+    fireEvent.change(screen.getByLabelText(/Amount limit/), { target: { value: '500000' } });
+    fireEvent.click(screen.getByRole('button', { name: /submit for approval/i }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Effective from/).getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(screen.getByLabelText(/^Product/).getAttribute('aria-invalid')).toBeNull();
+    expect(screen.getByLabelText(/Currency/).getAttribute('aria-invalid')).toBeNull();
+    expect(screen.getByLabelText(/Dimension/).getAttribute('aria-invalid')).toBeNull();
+    expect(screen.getByLabelText(/Amount limit/).getAttribute('aria-invalid')).toBeNull();
+    expect(ApiClient.post).not.toHaveBeenCalled();
+
+    // Window inversion: effectiveTo <= effectiveFrom is refused with zero writes and clears on edit.
+    fireEvent.change(screen.getByLabelText(/Effective from/), {
+      target: { value: '2026-06-01T12:00' },
+    });
+    fireEvent.change(screen.getByLabelText(/Effective until/), {
+      target: { value: '2026-06-01T12:00' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit for approval/i }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Effective until/).getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(
+      screen.getAllByText(/Effective until must be after Effective from/).length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole('alert').textContent).toMatch(/Effective until must be after Effective from/);
+    expect(ApiClient.post).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/Effective from/), {
+      target: { value: '2026-05-01T12:00' },
+    });
+    expect(screen.getByLabelText(/Effective until/).getAttribute('aria-invalid')).toBeNull();
+  });
+
+  test('limit modify preserves unlimited rules and maker/checker submission with version', async () => {
+    session(['limit.modify']);
+    (ApiClient.get as jest.Mock).mockResolvedValue({ entries: [] });
+    (ApiClient.patch as jest.Mock).mockResolvedValue({
+      approvalId: 'approval-limit-unlimited',
+      status: 'REQUESTED',
+      actionType: 'LIMIT_RULE_UPDATE',
+      resourceType: 'LIMIT_RULE',
+      resourceId: 'limit-u1',
+    });
+
+    render(
+      <CommercialAuthoringDrawer
+        domain="limits"
+        mode="modify"
+        record={{
+          id: 'limit-u1',
+          version: 3,
+          limitProfileCode: 'UNLIMITED_TIER',
+          product: 'WALLET_TRANSFER',
+          currency: 'NGN',
+          dimension: 'DAILY_AMOUNT',
+          isUnlimited: true,
+          limitValueMinor: null,
+          limitValueCount: null,
+          effectiveFrom: '2026-01-01T00:00:00.000Z',
+          priority: 10,
+          isActive: true,
+        }}
+        onClose={jest.fn()}
+        onRequested={jest.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText(/Priority/), { target: { value: '20' } });
+    fireEvent.change(screen.getByLabelText(/Reason for this change/), {
+      target: { value: 'Adjust priority on unlimited rule' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit for approval/i }));
+
+    await waitFor(() => expect(ApiClient.patch).toHaveBeenCalledTimes(1));
+    const [path, body] = (ApiClient.patch as jest.Mock).mock.calls[0];
+    expect(path).toBe('/internal/limit-rules/limit-u1');
+    expect(body).toMatchObject({
+      priority: 20,
+      version: 3,
+      reason: 'Adjust priority on unlimited rule',
+    });
+    expect('limitProfileCode' in body).toBe(false);
   });
 
   test('the three-phase boundary is explained before anything is typed', () => {

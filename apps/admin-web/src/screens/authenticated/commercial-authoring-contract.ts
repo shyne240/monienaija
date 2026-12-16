@@ -783,7 +783,191 @@ const booleanValue = (value: unknown): boolean | undefined => {
 };
 
 const PRODUCT_CODE_PATTERN = /^[A-Z0-9_]{3,80}$/;
+const LIMIT_PROFILE_CODE_PATTERN = /^[A-Z0-9_]{3,80}$/;
+const LIMIT_PRODUCT_PATTERN = /^[A-Z0-9_][A-Z0-9_.-]{1,79}$/;
 const CURRENCY_CODE_PATTERN = /^[A-Z]{3}$/;
+const MINOR_AMOUNT_PATTERN = /^\d{1,18}$/;
+const WHOLE_INT_PATTERN = /^\d+$/;
+
+const hasRawValue = (value: unknown): boolean =>
+  value !== undefined && value !== null && !(typeof value === 'string' && value.trim() === '');
+
+const parseStrictDate = (value: unknown): number | null => {
+  const text = trimmed(value);
+  if (text === undefined) return null;
+  const ms = Date.parse(text);
+  return Number.isNaN(ms) ? NaN : ms;
+};
+
+/**
+ * Explicit client-side validation mirroring `AUTHORING_FIELDS.limits`,
+ * `CreateLimitRuleDto` / `UpdateLimitRuleDto`, `LimitRuleGovernanceService.createPayload`,
+ * and `LimitCatalogService`. Never invents defaults or policy values:
+ * - On `create`, `limitProfileCode`, `product`, `currency`, `dimension`, `effectiveFrom`,
+ *   dimension-appropriate value, and `reason` are required before any HTTP call is sent.
+ * - On `modify`, omitted fields remain untouched (valid partial updates), while supplied or
+ *   explicitly cleared values are validated against the contract.
+ */
+export function validateLimitAuthoringValues(
+  values: Record<string, unknown>,
+  mode: 'create' | 'modify',
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+
+  if (mode === 'create') {
+    const profileCode = trimmed(values.limitProfileCode)?.toUpperCase();
+    if (!profileCode) {
+      errors.limitProfileCode =
+        'Limit profile code is required (3–80 characters: A–Z, 0–9, underscore).';
+    } else if (!LIMIT_PROFILE_CODE_PATTERN.test(profileCode)) {
+      errors.limitProfileCode =
+        'Limit profile code must be 3–80 characters using A–Z, 0–9, or underscore.';
+    }
+  }
+
+  if (mode === 'create' || values.product !== undefined) {
+    const product = trimmed(values.product)?.toUpperCase();
+    if (!product) {
+      errors.product =
+        'Product is required (2–80 characters: A–Z, 0–9, underscore, dot, or hyphen).';
+    } else if (!LIMIT_PRODUCT_PATTERN.test(product)) {
+      errors.product =
+        'Product must be 2–80 characters starting with A–Z, 0–9, or underscore (then A–Z, 0–9, underscore, dot, or hyphen).';
+    }
+  }
+
+  if (mode === 'create' || values.currency !== undefined) {
+    const currency = trimmed(values.currency)?.toUpperCase();
+    if (!currency) {
+      errors.currency = 'Currency is required (3-letter ISO code).';
+    } else if (!CURRENCY_CODE_PATTERN.test(currency)) {
+      errors.currency = 'Currency must be a 3-letter ISO code.';
+    }
+  }
+
+  const rawDimension = trimmed(values.dimension)?.toUpperCase();
+  const isUnlimited = values.isUnlimited === true;
+  let validDimension: string | null = null;
+  if (mode === 'create' || values.dimension !== undefined) {
+    if (!rawDimension) {
+      errors.dimension = 'Dimension is required.';
+    } else if (!(LIMIT_DIMENSIONS as readonly string[]).includes(rawDimension)) {
+      errors.dimension = `Dimension must be one of: ${LIMIT_DIMENSIONS.join(', ')}.`;
+    } else if (isUnlimited && rawDimension === 'MIN_AMOUNT_PER_TX') {
+      errors.dimension = 'MIN_AMOUNT_PER_TX cannot be unlimited.';
+    } else {
+      validDimension = rawDimension;
+    }
+  }
+
+  const rawDirection = trimmed(values.direction)?.toUpperCase();
+  if (rawDirection && !(LIMIT_DIRECTIONS as readonly string[]).includes(rawDirection)) {
+    errors.direction = `Direction must be one of: ${LIMIT_DIRECTIONS.join(', ')}.`;
+  }
+
+  const rawChannel = trimmed(values.channel);
+  if (rawChannel && rawChannel.length > 30) {
+    errors.channel = 'Channel must be 30 characters or fewer.';
+  }
+
+  const hasMinor = hasRawValue(values.limitValueMinor);
+  const hasCount = hasRawValue(values.limitValueCount);
+
+  if (hasMinor) {
+    const minorText =
+      typeof values.limitValueMinor === 'string'
+        ? values.limitValueMinor.trim()
+        : typeof values.limitValueMinor === 'number'
+          ? String(values.limitValueMinor)
+          : '';
+    if (!MINOR_AMOUNT_PATTERN.test(minorText)) {
+      errors.limitValueMinor = 'Minor-unit amounts must be whole non-negative integers.';
+    }
+  }
+
+  if (hasCount) {
+    const countText =
+      typeof values.limitValueCount === 'string'
+        ? values.limitValueCount.trim()
+        : typeof values.limitValueCount === 'number'
+          ? String(values.limitValueCount)
+          : '';
+    const parsed = WHOLE_INT_PATTERN.test(countText) ? Number(countText) : NaN;
+    if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > 1_000_000_000) {
+      errors.limitValueCount = 'Count limit must be an integer between 0 and 1000000000.';
+    }
+  }
+
+  if (isUnlimited) {
+    if (hasMinor && !errors.limitValueMinor) {
+      errors.limitValueMinor = `Unlimited ${validDimension ?? rawDimension ?? 'limit'} rules must not carry an amount limit.`;
+    }
+    if (hasCount && !errors.limitValueCount) {
+      errors.limitValueCount = `Unlimited ${validDimension ?? rawDimension ?? 'limit'} rules must not carry a count limit.`;
+    }
+  } else if (validDimension) {
+    const isCount = (LIMIT_COUNT_DIMENSIONS as readonly string[]).includes(validDimension);
+    if (isCount) {
+      if (hasMinor && !errors.limitValueMinor) {
+        errors.limitValueMinor = `${validDimension} is a count dimension and must not carry an amount limit.`;
+      }
+      if (!hasCount && !errors.limitValueCount) {
+        errors.limitValueCount = `${validDimension} requires a value (a count limit).`;
+      }
+    } else {
+      if (hasCount && !errors.limitValueCount) {
+        errors.limitValueCount = `${validDimension} is an amount dimension and must not carry a count limit.`;
+      }
+      if (!hasMinor && !errors.limitValueMinor) {
+        errors.limitValueMinor = `${validDimension} requires a value (an amount limit).`;
+      }
+    }
+  }
+
+  const fromMs = parseStrictDate(values.effectiveFrom);
+  if (mode === 'create') {
+    if (fromMs === null) {
+      errors.effectiveFrom = 'Effective from is required (valid date/time).';
+    } else if (Number.isNaN(fromMs)) {
+      errors.effectiveFrom = 'Effective from must be a valid date/time.';
+    }
+  } else if (fromMs !== null && Number.isNaN(fromMs)) {
+    errors.effectiveFrom = 'Effective from must be a valid date/time.';
+  }
+
+  const toMs = parseStrictDate(values.effectiveTo);
+  if (toMs !== null && Number.isNaN(toMs)) {
+    errors.effectiveTo = 'Effective until must be a valid date/time.';
+  } else if (
+    fromMs !== null &&
+    !Number.isNaN(fromMs) &&
+    toMs !== null &&
+    !Number.isNaN(toMs) &&
+    toMs <= fromMs
+  ) {
+    errors.effectiveTo = 'Effective until must be after Effective from.';
+  }
+
+  if (hasRawValue(values.priority)) {
+    const priorityText =
+      typeof values.priority === 'string'
+        ? values.priority.trim()
+        : typeof values.priority === 'number'
+          ? String(values.priority)
+          : '';
+    const parsed = WHOLE_INT_PATTERN.test(priorityText) ? Number(priorityText) : NaN;
+    if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > 100000) {
+      errors.priority = 'Priority must be an integer between 0 and 100000.';
+    }
+  }
+
+  const reason = trimmed(values.reason);
+  if (!reason || reason.length > 500) {
+    errors.reason = 'A reason of 1–500 characters is required for a governed change.';
+  }
+
+  return errors;
+}
 
 /**
  * Explicit client-side validation mirroring `AUTHORING_FIELDS.products` and the backend
@@ -877,6 +1061,11 @@ function buildAuthoringPayloadForMode(
     const messages = Object.values(productErrors);
     if (messages.length > 0) throw new Error(messages.join(' '));
   }
+  if (domain === 'limits') {
+    const limitErrors = validateLimitAuthoringValues(values, mode);
+    const messages = Object.values(limitErrors);
+    if (messages.length > 0) throw new Error(messages.join(' '));
+  }
 
   const reason = trimmed(values.reason);
   if (!reason || reason.length > 500)
@@ -900,7 +1089,7 @@ function buildAuthoringPayloadForMode(
     put('effectiveTo', isoInstant(values.effectiveTo, 'Effective until'));
     put('priority', integer(values.priority, 'Priority', 100000));
     put('isActive', booleanValue(values.isActive));
-    validateLimitDimensionBalance(base);
+    if (values.isUnlimited !== true) validateLimitDimensionBalance(base);
     return base;
   }
 

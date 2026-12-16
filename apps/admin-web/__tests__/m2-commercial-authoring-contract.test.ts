@@ -14,6 +14,7 @@ import {
   historyActionFor,
   historyQuery,
   previewQuery,
+  validateLimitAuthoringValues,
   windowState,
 } from '../src/screens/authenticated/commercial-authoring-contract';
 import { resolveCommercialExecutionTarget } from '../src/components/CommercialApprovalInbox';
@@ -193,6 +194,153 @@ describe('payloads match the backend maker bodies', () => {
       buildAuthoringPayload('limits', { ...base, dimension: 'DAILY_COUNT', limitValueCount: 5 })
         .limitValueCount,
     ).toBe(5);
+  });
+
+  test('limit create rejects missing/invalid required fields (R8 Cases A/B/C) without inventing defaults', () => {
+    // Case A: all blank + reason
+    const caseA = validateLimitAuthoringValues({ reason: 'All blank', isActive: true }, 'create');
+    expect(Object.keys(caseA)).toEqual([
+      'limitProfileCode',
+      'product',
+      'currency',
+      'dimension',
+      'effectiveFrom',
+    ]);
+
+    // Case B: profile code + reason only
+    const caseB = validateLimitAuthoringValues(
+      { limitProfileCode: 'SYN_PROFILE', reason: 'Profile only', isActive: true },
+      'create',
+    );
+    expect(Object.keys(caseB)).toEqual(['product', 'currency', 'dimension', 'effectiveFrom']);
+    expect(() =>
+      buildAuthoringPayload('limits', {
+        limitProfileCode: 'SYN_PROFILE',
+        reason: 'Profile only',
+        isActive: true,
+      }),
+    ).toThrow(
+      /Product is required.*Currency is required.*Dimension is required.*Effective from is required/s,
+    );
+
+    // Case C: profile + product + currency + dimension + amount, blank effectiveFrom
+    const caseC = validateLimitAuthoringValues(
+      {
+        limitProfileCode: 'SYN_PROFILE',
+        product: 'WALLET_TRANSFER',
+        currency: 'NGN',
+        dimension: 'DAILY_AMOUNT',
+        limitValueMinor: '500000',
+        reason: 'Missing effectiveFrom',
+      },
+      'create',
+    );
+    expect(Object.keys(caseC)).toEqual(['effectiveFrom']);
+
+    // Invalid formats, bounds, enums, and inverted effective window
+    const bad = validateLimitAuthoringValues(
+      {
+        limitProfileCode: 'ab',
+        product: 'bad product!',
+        currency: 'NG',
+        dimension: 'UNKNOWN_DIM',
+        direction: 'SIDEWAYS',
+        channel: 'c'.repeat(31),
+        limitValueMinor: '10.5',
+        limitValueCount: '1.5',
+        effectiveFrom: '2026-06-01T12:00:00.000Z',
+        effectiveTo: '2026-06-01T12:00:00.000Z',
+        priority: '100001',
+        reason: '   ',
+      },
+      'create',
+    );
+    expect(bad.limitProfileCode).toMatch(/3–80 characters/);
+    expect(bad.product).toMatch(/2–80 characters/);
+    expect(bad.currency).toMatch(/3-letter ISO code/);
+    expect(bad.dimension).toMatch(/must be one of/);
+    expect(bad.direction).toMatch(/must be one of/);
+    expect(bad.channel).toMatch(/30 characters or fewer/);
+    expect(bad.limitValueMinor).toMatch(/whole non-negative integers/);
+    expect(bad.limitValueCount).toMatch(/integer between 0 and 1000000000/);
+    expect(bad.effectiveTo).toMatch(/after Effective from/);
+    expect(bad.priority).toMatch(/integer between 0 and 100000/);
+    expect(bad.reason).toMatch(/reason of 1–500 characters/);
+
+    // Explicit zero values and omitted optional fields remain valid without invented defaults
+    const validMinimal = buildAuthoringPayload('limits', {
+      limitProfileCode: 'standard',
+      product: 'transfer',
+      currency: 'ngn',
+      dimension: 'DAILY_COUNT',
+      limitValueCount: 0,
+      effectiveFrom: '2026-03-01T00:00:00.000Z',
+      priority: 0,
+      reason: 'Explicit zero daily count cap',
+    });
+    expect(validMinimal).toEqual({
+      reason: 'Explicit zero daily count cap',
+      product: 'TRANSFER',
+      currency: 'NGN',
+      dimension: 'DAILY_COUNT',
+      limitValueCount: 0,
+      effectiveFrom: '2026-03-01T00:00:00.000Z',
+      priority: 0,
+    });
+    for (const omitted of ['limitProfileCode', 'direction', 'channel', 'effectiveTo', 'isActive']) {
+      expect(omitted in validMinimal).toBe(false);
+    }
+
+    // Dual-error feedback when count dimension receives amount only (or vice versa)
+    const countWithAmountOnly = validateLimitAuthoringValues(
+      {
+        limitProfileCode: 'STANDARD',
+        product: 'TRANSFER',
+        currency: 'NGN',
+        dimension: 'DAILY_COUNT',
+        limitValueMinor: '100',
+        effectiveFrom: '2026-03-01T00:00:00.000Z',
+        reason: 'Wrong value field',
+      },
+      'create',
+    );
+    expect(countWithAmountOnly.limitValueMinor).toMatch(/must not carry an amount/);
+    expect(countWithAmountOnly.limitValueCount).toMatch(/requires a value/);
+  });
+
+  test('limit modify preserves valid partial modifications and unlimited rules', () => {
+    // Omitted required-on-create fields stay untouched on partial modify
+    const partial = buildModifyPayload('limits', { reason: 'Raise priority only', priority: 20 }, 4);
+    expect(partial).toEqual({ reason: 'Raise priority only', priority: 20, version: 4 });
+    expect('limitProfileCode' in partial).toBe(false);
+
+    // Explicitly clearing or corrupting supplied mutable fields is rejected
+    const badModify = validateLimitAuthoringValues(
+      { product: '   ', currency: '12', channel: 'x'.repeat(31), reason: 'Bad partial' },
+      'modify',
+    );
+    expect(badModify.product).toMatch(/Product is required/);
+    expect(badModify.currency).toMatch(/3-letter ISO code/);
+    expect(badModify.channel).toMatch(/30 characters or fewer/);
+
+    // Unlimited rules omit value fields and reject MIN_AMOUNT_PER_TX or value fields
+    expect(
+      validateLimitAuthoringValues(
+        { dimension: 'DAILY_AMOUNT', isUnlimited: true, reason: 'Keep unlimited' },
+        'modify',
+      ),
+    ).toEqual({});
+    const badUnlimited = validateLimitAuthoringValues(
+      {
+        dimension: 'MIN_AMOUNT_PER_TX',
+        isUnlimited: true,
+        limitValueMinor: '100',
+        reason: 'Invalid unlimited',
+      },
+      'modify',
+    );
+    expect(badUnlimited.dimension).toMatch(/cannot be unlimited/);
+    expect(badUnlimited.limitValueMinor).toMatch(/must not carry an amount/);
   });
 
   test('commission create carries targeting only when provided', () => {

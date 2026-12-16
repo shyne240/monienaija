@@ -39,11 +39,11 @@ export interface ProductCreateInput {
   name: string;
   description?: string | null;
   domain: string;
-  currency?: string;
-  productScope?: string;
-  status?: string;
+  currency: string;
+  productScope: string;
+  status: string;
   enabled?: boolean;
-  configurationStatus?: string;
+  configurationStatus: string;
 }
 
 export interface ProductUpdateInput {
@@ -87,29 +87,32 @@ export class ProductCatalogService {
     manager?: EntityManager,
   ): Promise<ProductSafeProjection> {
     const repo = manager ? manager.getRepository(Product) : this.repo;
+    // Validate every required catalogue field before checking existence or persisting, and never
+    // invent policy defaults (currency, productScope, status, configurationStatus). `enabled`
+    // remains optional and fail-closed (`false`) when omitted; `description` remains nullable.
     const code = this.normalizeCode(input.code);
-    const existing = await repo.findOne({ where: { code } as never });
-    if (existing) throw new ConflictException(`Product ${code} already exists`);
-
     const name = this.requireName(input.name);
+    const description = this.normalizeDescription(input.description);
     const domain = this.assertEnum(input.domain, ProductDomain, 'domain');
-    const currency = this.normalizeCurrency(input.currency ?? 'NGN');
-    const productScope = this.assertEnum(
-      input.productScope ?? ProductScope.V1,
-      ProductScope,
-      'productScope',
-    );
-    const status = this.assertEnum(input.status ?? ProductStatus.ACTIVE, ProductStatus, 'status');
+    const currency = this.normalizeCurrency(input.currency);
+    const productScope = this.assertEnum(input.productScope, ProductScope, 'productScope');
+    const status = this.assertEnum(input.status, ProductStatus, 'status');
     const configurationStatus = this.assertEnum(
-      input.configurationStatus ?? ProductConfigurationStatus.NOT_CONFIGURED,
+      input.configurationStatus,
       ProductConfigurationStatus,
       'configurationStatus',
     );
+    if (input.enabled !== undefined && typeof input.enabled !== 'boolean') {
+      throw new BadRequestException('enabled must be a boolean');
+    }
+
+    const existing = await repo.findOne({ where: { code } as never });
+    if (existing) throw new ConflictException(`Product ${code} already exists`);
 
     const entity = repo.create({
       code,
       name,
-      description: input.description?.trim() || null,
+      description,
       domain,
       currency,
       productScope,
@@ -160,7 +163,8 @@ export class ProductCatalogService {
       this.assertVersion(product.version, input.version);
 
       if (input.name !== undefined) product.name = this.requireName(input.name);
-      if (input.description !== undefined) product.description = input.description?.trim() || null;
+      if (input.description !== undefined)
+        product.description = this.normalizeDescription(input.description);
       if (input.domain !== undefined)
         product.domain = this.assertEnum(input.domain, ProductDomain, 'domain');
       if (input.status !== undefined)
@@ -269,6 +273,18 @@ export class ProductCatalogService {
     const trimmed = name.trim();
     if (trimmed.length > 160) throw new BadRequestException('name exceeds 160 characters');
     return trimmed;
+  }
+
+  private normalizeDescription(description: unknown): string | null {
+    if (description === undefined || description === null) return null;
+    if (typeof description !== 'string') {
+      throw new BadRequestException('description must be a string or null');
+    }
+    const trimmed = description.trim();
+    if (trimmed.length > 500) {
+      throw new BadRequestException('description exceeds 500 characters');
+    }
+    return trimmed || null;
   }
 
   private normalizeCurrency(currency: unknown): string {

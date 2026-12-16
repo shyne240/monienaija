@@ -21,35 +21,14 @@ import {
   GovernedChangeRequestView,
 } from '../authorization/commercial-rule-governance.service';
 
+import { CreateProductDto } from './dto/create-product.dto';
+import { UpdateProductDto } from './dto/update-product.dto';
+import { PRODUCT_CODE_PATTERN } from './product-catalog.enums';
 import { ProductCatalogService } from './product-catalog.service';
 
 interface AuthenticatedRequest {
   headers: Record<string, string | string[] | undefined>;
   authorizationPrincipal?: AuthorizationPrincipal;
-}
-
-interface ProductCreateBody {
-  reason?: string;
-  code?: string;
-  name?: string;
-  description?: string | null;
-  domain?: string;
-  currency?: string;
-  productScope?: string;
-  status?: string;
-  enabled?: boolean;
-  configurationStatus?: string;
-}
-
-interface ProductUpdateBody {
-  reason?: string;
-  name?: string;
-  description?: string | null;
-  domain?: string;
-  status?: string;
-  enabled?: boolean;
-  configurationStatus?: string;
-  version?: number;
 }
 
 /**
@@ -123,7 +102,7 @@ export class ProductCatalogController {
   @Post('products')
   async create(
     @Req() req: AuthenticatedRequest,
-    @Body() body: ProductCreateBody,
+    @Body() body: CreateProductDto,
     @Query('expiresInSeconds') expiresInSeconds?: string,
   ): Promise<GovernedChangeRequestView> {
     this.requireWorkforce(req);
@@ -143,7 +122,7 @@ export class ProductCatalogController {
   async executeCreate(
     @Req() req: AuthenticatedRequest,
     @Param('approvalId') approvalId: string,
-    @Body() body: ProductCreateBody,
+    @Body() body: CreateProductDto,
   ) {
     this.requireWorkforce(req);
     await this.requireFunction(req, 'product.modify');
@@ -162,7 +141,7 @@ export class ProductCatalogController {
   async update(
     @Req() req: AuthenticatedRequest,
     @Param('code') code: string,
-    @Body() body: ProductUpdateBody,
+    @Body() body: UpdateProductDto,
     @Query('expiresInSeconds') expiresInSeconds?: string,
   ): Promise<GovernedChangeRequestView> {
     this.requireWorkforce(req);
@@ -183,7 +162,7 @@ export class ProductCatalogController {
   async executeModify(
     @Req() req: AuthenticatedRequest,
     @Param('approvalId') approvalId: string,
-    @Body() body: ProductUpdateBody,
+    @Body() body: UpdateProductDto,
   ) {
     this.requireWorkforce(req);
     await this.requireFunction(req, 'product.modify');
@@ -234,15 +213,19 @@ export class ProductCatalogController {
 
   private normalizeCode(code: string): string {
     if (!code || !code.trim()) throw new BadRequestException('code is required');
-    return code.trim().toUpperCase();
+    const normalized = code.trim().toUpperCase();
+    if (!PRODUCT_CODE_PATTERN.test(normalized)) {
+      throw new BadRequestException('code must match ^[A-Z0-9_]{3,80}$');
+    }
+    return normalized;
   }
 
-  private buildCreateCommand(body: ProductCreateBody) {
+  private buildCreateCommand(body: CreateProductDto) {
     return {
-      code: body.code ?? '',
-      name: body.name ?? '',
+      code: body.code,
+      name: body.name,
       description: body.description ?? null,
-      domain: body.domain ?? '',
+      domain: body.domain,
       currency: body.currency,
       productScope: body.productScope,
       status: body.status,
@@ -251,11 +234,11 @@ export class ProductCatalogController {
     };
   }
 
-  private buildCreatePayload(body: ProductCreateBody) {
+  private buildCreatePayload(body: CreateProductDto) {
     return { ...this.buildCreateCommand(body), reason: this.requireReason(body) };
   }
 
-  private buildUpdateCommand(body: ProductUpdateBody) {
+  private buildUpdateCommand(body: UpdateProductDto) {
     if (
       typeof body.version !== 'number' ||
       !Number.isSafeInteger(body.version) ||
@@ -274,7 +257,7 @@ export class ProductCatalogController {
     };
   }
 
-  private buildUpdatePayload(body: ProductUpdateBody) {
+  private buildUpdatePayload(body: UpdateProductDto) {
     return { ...this.buildUpdateCommand(body), reason: this.requireReason(body) };
   }
 
