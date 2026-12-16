@@ -192,6 +192,30 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
   const requestVersion = useRef(0);
   const createOpenRef = useRef(createOpen);
   createOpenRef.current = createOpen;
+
+  // Readability contract for the quick-filter strip (Arena24 fc4e7c1: "Suspended" and
+  // "Closed" clipped at 390px). Compact widths now wrap so every label is visible at
+  // rest; when the strip does overflow (e.g. zoomed text), the browser's minimal
+  // focus scroll can still leave a partially visible label clipped, so a focused or
+  // selected label is revealed explicitly.
+  const quickFilterTabsRef = useRef<HTMLDivElement | null>(null);
+  const revealQuickFilterTab = React.useCallback((el: HTMLButtonElement | null) => {
+    const container = quickFilterTabsRef.current;
+    if (!el || !container || typeof el.scrollIntoView !== 'function') return;
+    const er = el.getBoundingClientRect();
+    const cr = container.getBoundingClientRect();
+    const fullyVisible = er.left >= cr.left - 1 && er.right <= cr.right + 1;
+    if (!fullyVisible) el.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, []);
+  const handleQuickFilterFocus = (event: React.FocusEvent<HTMLDivElement>) => {
+    if (event.target instanceof HTMLButtonElement) revealQuickFilterTab(event.target);
+  };
+  useEffect(() => {
+    const pressed = quickFilterTabsRef.current?.querySelector<HTMLButtonElement>(
+      'button[aria-pressed="true"]',
+    );
+    revealQuickFilterTab(pressed ?? null);
+  }, [status, kycStatus, revealQuickFilterTab]);
   useEffect(
     () => () => {
       requestVersion.current++;
@@ -479,7 +503,12 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
         }
       >
         <section className="mn-dir-panel" aria-label="Customer search and results">
-          <div className="one-directory-tabs" aria-label="Quick customer filters">
+          <div
+            className="one-directory-tabs"
+            aria-label="Quick customer filters"
+            ref={quickFilterTabsRef}
+            onFocus={handleQuickFilterFocus}
+          >
             <button
               type="button"
               aria-pressed={!status && !kycStatus}
