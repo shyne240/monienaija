@@ -120,7 +120,7 @@ describe('Admin Web batch 02: existing support and approval actions', () => {
     expect(await view.findByText('Total 25 — Page 1 of 2')).toBeTruthy();
     expect(ApiClient.get).toHaveBeenCalledWith('/internal/support/tickets?page=1&limit=20');
 
-    fireEvent.click(view.getByRole('button', { name: 'Open Agent' }));
+    fireEvent.click(view.getByRole('button', { name: 'View' }));
     expect(await view.findByText('Customer said the receipt is missing.')).toBeTruthy();
     expect(await view.findByText('Internal note for staff.')).toBeTruthy();
     expect(view.getByText('Internal')).toBeTruthy();

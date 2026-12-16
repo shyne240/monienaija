@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ApiClient } from '../src/services/api-client';
 import { KycProviderManagementScreen } from '../src/screens/authenticated/KycProviderManagementScreen';
 import { KycTierPolicyManagementScreen } from '../src/screens/authenticated/KycTierPolicyManagementScreen';
@@ -208,6 +208,21 @@ test('tier policy workspace stays unconfigured and does not allow proposals with
     expect(ApiClient.get).toHaveBeenCalledWith('/internal/kyc/tier-policies');
     expect(ApiClient.get).toHaveBeenCalledWith('/internal/kyc/tier-policies/proposals');
   });
+  expect(ApiClient.post).not.toHaveBeenCalled();
+});
+
+test('tier-policy inputs are grouped by legal layer and tier without changing the proposal contract', async () => {
+  render(<KycTierPolicyManagementScreen />);
+  await screen.findByRole('heading', { name: 'KYC tier policies' });
+
+  expect(screen.getByRole('group', { name: 'Regulatory requirements' })).toBeTruthy();
+  expect(screen.getByRole('group', { name: 'Operator policy requirements' })).toBeTruthy();
+  for (const layer of ['Regulatory', 'Operator']) {
+    for (const tier of [1, 2, 3]) {
+      expect(screen.getByLabelText(`${layer} · Tier ${tier} · all required`)).toBeTruthy();
+      expect(screen.getByLabelText(`${layer} · Tier ${tier} · any-of groups`)).toBeTruthy();
+    }
+  }
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 

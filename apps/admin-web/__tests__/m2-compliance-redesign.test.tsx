@@ -57,6 +57,48 @@ test('fraud lookup displays only returned fraud rows and keeps category boundary
   expect(screen.getByText(/server returns cases in categories authorized/)).toBeTruthy();
 });
 
+test('a customer-context compliance handoff prioritizes returned cases and keeps the broader queue available', async () => {
+  principal(['compliance.manage_case']);
+  (ApiClient.get as jest.Mock).mockResolvedValue([row('AML')]);
+  render(<ComplianceScreen mode="cases" initialCustomerId="customer" />);
+
+  expect(await screen.findByText('AML-1')).toBeTruthy();
+  const queue = screen.getByText('Open the compliance case triage queue').closest('details');
+  expect(queue?.open).toBe(false);
+  expect(
+    screen.getByRole('heading', { name: 'Non-FRAUD compliance case queue' }).closest('details')
+      ?.open,
+  ).toBe(false);
+
+  fireEvent.click(screen.getByText('Open the compliance case triage queue'));
+  expect(screen.getByRole('heading', { name: 'Non-FRAUD compliance case queue' })).toBeTruthy();
+  expect(ApiClient.post).not.toHaveBeenCalled();
+});
+
+test('a Customer 360 FRAUD handoff prioritizes the scoped case list and keeps the queue reopenable', async () => {
+  principal(['risk_fraud.manage_fraud_case']);
+  const customerId = 'a123e456-e89b-42d3-a456-426614174000';
+  (ApiClient.get as jest.Mock).mockResolvedValue([{ ...row('FRAUD'), customerId }]);
+  render(<RiskFraudScreen initialCustomerId={customerId} />);
+
+  expect(await screen.findByText('FRAUD-1')).toBeTruthy();
+  expect(screen.getByText('Customer context carried from Customer 360°.')).toBeTruthy();
+  const contextualHeading = screen.getByRole('heading', { name: 'Find a customer' });
+  const queueHeading = screen.getByRole('heading', { name: 'Active FRAUD case triage' });
+  const headings = screen.getAllByRole('heading');
+  expect(headings.indexOf(contextualHeading)).toBeLessThan(headings.indexOf(queueHeading));
+  const queue = screen.getByText('Open the FRAUD investigation queue').closest('details');
+  expect(queue?.open).toBe(false);
+  expect(
+    screen.getByRole('heading', { name: 'Active FRAUD case triage' }).closest('details')?.open,
+  ).toBe(false);
+
+  fireEvent.click(screen.getByText('Open the FRAUD investigation queue'));
+  expect(screen.getByRole('heading', { name: 'Active FRAUD case triage' })).toBeTruthy();
+  expect(screen.getByText(/Institution-scoped queue strictly bounded to/)).toBeTruthy();
+  expect(ApiClient.post).not.toHaveBeenCalled();
+});
+
 test('review-only KYC mode keeps read restriction explicit and clears a reason when customer changes', () => {
   const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
   principal(['kyc.review']);

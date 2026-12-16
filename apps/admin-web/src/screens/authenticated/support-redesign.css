@@ -1,25 +1,290 @@
-.mn-support-redesign__queue { margin:20px 0; padding:clamp(16px,2.5vw,24px); background:#fff; border:1px solid #d7e5da; border-radius:14px; box-shadow:0 4px 20px #183b2810; }
-.mn-support-redesign__section-head { padding-bottom:12px; border-bottom:1px solid #e1ebe4; }
-.mn-support-redesign__section-head p { margin:0 0 5px; color:#386b53; font-size:11px; font-weight:800; letter-spacing:.1em; }
-.mn-support-redesign__section-head h2 { margin:0 0 5px; color:#103a2b; font-size:20px; }
-.mn-support-redesign__section-head span { color:#496157; font-size:13px; }
-.mn-support-redesign__detail-title { margin:0; color:#103a2b; font-size:17px; }
-.mn-support-redesign__detail-title:focus-visible { outline:2px solid var(--mn-focus-ring); outline-offset:3px; }
-.mn-support-redesign [role="group"] { overflow-wrap:anywhere; }
-.mn-support-redesign__filters { padding:16px 0 4px; }
-.mn-support-redesign__filters label { color:#29483b; font-weight:700; }
-.mn-support-redesign__filters button:focus-visible, .mn-support-redesign__filters input:focus-visible, .mn-support-redesign__filters select:focus-visible { outline:2px solid var(--mn-focus-ring); outline-offset:2px; }
-/* Queue and detail adopt the One directory pattern while keeping all existing
-   ticket lifecycle, review-lock and retry-key behavior in the workspace. */
-.mn-support-redesign{max-width:none !important;background:#f8f8f5;padding:26px clamp(20px,2.3vw,36px) 48px !important}
-.mn-support-redesign__queue{padding:0;border:0;background:transparent;box-shadow:none;border-radius:0}
-.mn-support-redesign__section-head{display:flex;align-items:center;justify-content:space-between;border:0;padding:0 0 8px}
-.mn-support-redesign__section-head p{letter-spacing:.02em}.mn-support-redesign__section-head h2{font-size:20px}
-.mn-support-redesign__filters{align-items:end !important;gap:10px !important;padding:0 0 8px}
-.mn-support-redesign__filters label{display:flex;flex-direction:column;align-items:stretch !important;gap:5px;font-size:11px !important}
-.mn-support-redesign__queue .mn-scroll-region__viewport{border:1px solid #e4eae4;border-radius:10px;background:#fff;box-shadow:0 3px 12px #132d1e09}
-.mn-support-redesign__queue .mn-data-table th{background:#f4f6f1;color:#385547;font-size:11px;letter-spacing:.02em;text-transform:uppercase}
-.mn-support-redesign__queue .mn-data-table td{padding:15px 12px;vertical-align:middle}
-.one-support-drawer>div:first-child{position:sticky;top:0;z-index:2;background:#fff !important;padding:18px 24px !important}
-.one-support-drawer>div:nth-child(2){padding:24px !important;gap:16px !important}
-@media(max-width:600px){.mn-support-redesign{padding:20px 16px 40px !important}.one-support-drawer>div:nth-child(2){padding:18px !important}}
+.mn-support-redesign {
+  max-width: none !important;
+  background: #f8f8f5;
+  padding: 26px clamp(20px, 2.3vw, 36px) 48px !important;
+}
+
+.mn-support-redesign__queue {
+  margin: 20px 0;
+  padding: clamp(16px, 2.5vw, 24px);
+  background: #fff;
+  border: 1px solid #d7e5da;
+  border-radius: 14px;
+  box-shadow: 0 4px 20px #183b2810;
+}
+
+.mn-support-redesign__section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 0 0 12px;
+  border-bottom: 1px solid #e1ebe4;
+}
+
+.mn-support-redesign__section-head p {
+  margin: 0 0 5px;
+  color: #386b53;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.mn-support-redesign__section-head h2 {
+  margin: 0 0 5px;
+  color: #103a2b;
+  font-size: 20px;
+}
+
+.mn-support-redesign__section-head span {
+  color: #496157;
+  font-size: 13px;
+}
+
+.mn-support-redesign__counts,
+.mn-support-redesign__advanced {
+  margin-top: 12px;
+  color: #29483b;
+  font-size: 12px;
+}
+
+.mn-support-redesign__counts summary,
+.mn-support-redesign__advanced summary {
+  width: fit-content;
+  color: #28533e;
+  font-weight: 700;
+  cursor: pointer;
+  text-underline-offset: 3px;
+}
+
+.mn-support-redesign__counts summary:focus-visible,
+.mn-support-redesign__advanced summary:focus-visible {
+  outline: 2px solid var(--mn-focus-ring);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+.mn-support-redesign__counts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.mn-support-redesign__counts > div > span {
+  padding: 7px 10px;
+  border: 1px solid #dce8df;
+  border-radius: 7px;
+  background: #f7faf7;
+}
+
+.mn-support-redesign__toolbar {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) minmax(150px, 190px) auto auto;
+  align-items: end;
+  gap: 10px;
+  padding: 16px 0 8px;
+}
+
+.mn-support-redesign__toolbar label,
+.mn-support-redesign__advanced-fields label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: #29483b;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.mn-support-redesign__toolbar label input,
+.mn-support-redesign__toolbar label select,
+.mn-support-redesign__advanced-fields label input,
+.mn-support-redesign__advanced-fields label select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.mn-support-redesign__scope {
+  grid-column: 1 / -1;
+  color: #52655f;
+  font-size: 11px;
+}
+
+.mn-support-redesign__advanced-fields {
+  display: flex;
+  align-items: end !important;
+  flex-wrap: wrap;
+  gap: 10px !important;
+  padding: 12px 0 4px;
+}
+
+.mn-support-redesign__advanced-fields label {
+  flex: 1 1 150px;
+}
+
+.mn-support-redesign__advanced-fields button {
+  align-self: end;
+}
+
+.mn-support-redesign__queue-note {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid #cbdced;
+  border-left: 3px solid #6d94bd;
+  border-radius: 7px;
+  background: #f2f7fc;
+  color: #365675;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.mn-support-redesign__queue-note strong {
+  color: #163e5f;
+}
+
+.mn-support-redesign__queue .mn-scroll-region__viewport {
+  border: 1px solid #e4eae4;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 3px 12px #132d1e09;
+}
+
+.mn-support-redesign__queue .mn-data-table {
+  min-width: 760px;
+  background: #fff;
+}
+
+.mn-support-redesign__queue .mn-data-table th {
+  background: #f4f6f1;
+  color: #385547;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.mn-support-redesign__queue .mn-data-table td {
+  padding: 14px 12px;
+  vertical-align: middle;
+}
+
+.mn-support-redesign__subject,
+.mn-support-redesign__reference {
+  display: block;
+}
+
+.mn-support-redesign__subject {
+  color: #132b25;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.mn-support-redesign__reference,
+.mn-support-redesign__muted {
+  margin-top: 3px;
+  color: #52655f;
+  font-size: 11px;
+}
+
+.mn-support-redesign__principal {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: baseline;
+}
+
+.mn-support-redesign__principal code {
+  color: #52655f;
+  font-size: 11px;
+}
+
+.mn-support-redesign__priority {
+  display: inline-block;
+  padding: 3px 9px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.mn-support-redesign__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.mn-support-redesign__detail-title {
+  margin: 0;
+  color: #103a2b;
+  font-size: 17px;
+}
+
+.mn-support-redesign__detail-title:focus-visible {
+  outline: 2px solid var(--mn-focus-ring);
+  outline-offset: 3px;
+}
+
+.mn-support-redesign [role='group'] {
+  overflow-wrap: anywhere;
+}
+
+.mn-support-redesign__filters label {
+  color: #29483b;
+  font-weight: 700;
+}
+
+.mn-support-redesign__filters button:focus-visible,
+.mn-support-redesign__filters input:focus-visible,
+.mn-support-redesign__filters select:focus-visible {
+  outline: 2px solid var(--mn-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Keep the existing ticket review drawer predictable and readable at every viewport. */
+.one-support-drawer > div:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 18px 24px !important;
+  background: #fff !important;
+}
+
+.one-support-drawer > div:nth-child(2) {
+  gap: 16px !important;
+  padding: 24px !important;
+}
+
+@media (max-width: 760px) {
+  .mn-support-redesign__toolbar {
+    grid-template-columns: minmax(0, 1fr) minmax(130px, 0.7fr);
+  }
+
+  .mn-support-redesign__toolbar button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .mn-support-redesign {
+    padding: 20px 16px 40px !important;
+  }
+
+  .mn-support-redesign__toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .one-support-drawer > div:nth-child(2) {
+    padding: 18px !important;
+  }
+}

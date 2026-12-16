@@ -175,3 +175,77 @@
     grid-template-columns: minmax(92px, 0.35fr) minmax(0, 1fr);
   }
 }
+
+.kyc-policy-layer {
+  display: grid;
+  gap: 14px;
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--mn-border-subtle, #d7e1dc);
+  border-radius: var(--mn-radius-md, 10px);
+  background: var(--mn-surface-base, #f8faf9);
+}
+
+.kyc-policy-layer > legend {
+  padding: 0 6px;
+  color: var(--mn-text-primary, #1c2b25);
+  font-weight: 700;
+}
+
+.kyc-policy-layer__tiers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.kyc-policy-tier {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--mn-border-subtle, #d7e1dc);
+  border-radius: var(--mn-radius-md, 10px);
+  background: var(--mn-surface-raised, #fff);
+}
+
+.kyc-policy-tier h3 {
+  margin: 0;
+  color: var(--mn-text-primary, #1c2b25);
+  font-size: 0.95rem;
+}
+
+.kyc-policy-tier textarea {
+  min-height: 90px;
+}
+
+@media (max-width: 900px) {
+  .kyc-policy-layer__tiers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.kyc-governance-disclosure {
+  min-width: 0;
+}
+
+.kyc-governance-disclosure > summary {
+  width: fit-content;
+  color: var(--mn-action-primary, #0a3d25);
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-underline-offset: 3px;
+}
+
+.kyc-governance-disclosure > summary:focus-visible {
+  outline: 3px solid var(--mn-focus-ring, #2179bf);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+.kyc-governance-disclosure[open] > summary {
+  margin-bottom: 12px;
+}

@@ -199,6 +199,67 @@ test('MFA KYC reviewers can load and open customer-scoped tier-review queue item
   expect(ApiClient.get).toHaveBeenNthCalledWith(2, `/customers/${customerId}/kyc`);
 });
 
+test('a customer-context KYC review opens first and keeps broader queues reopenable', async () => {
+  principal(['kyc.view', 'kyc.review']);
+  const customerId = 'a123e456-e89b-42d3-a456-426614174000';
+  (ApiClient.get as jest.Mock).mockResolvedValue({
+    customerId,
+    level: 'LEVEL_1',
+    status: 'PENDING',
+  });
+
+  render(<ComplianceScreen mode="kyc" initialCustomerId={customerId} />);
+  expect(await screen.findByText('KYC: Level LEVEL_1 — Status PENDING')).toBeTruthy();
+  const queues = screen.getByText('Open the operational KYC review queues').closest('details');
+  expect(queues?.open).toBe(false);
+  expect(
+    screen.getByRole('heading', { name: 'Operational KYC customer queue' }).closest('details')
+      ?.open,
+  ).toBe(false);
+
+  fireEvent.click(screen.getByText('Open the operational KYC review queues'));
+  expect(screen.getByRole('heading', { name: 'Operational KYC customer queue' })).toBeTruthy();
+  expect(screen.getByText(/Institution-scoped customer KYC queue/)).toBeTruthy();
+});
+
+test('supporting KYC evidence and provider context remain available behind explicit disclosures', async () => {
+  principal(['kyc.view', 'kyc.review']);
+  const customerId = 'b123e456-e89b-42d3-a456-426614174000';
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) =>
+    path === `/customers/${customerId}/kyc`
+      ? Promise.resolve({ customerId, level: 'LEVEL_1', status: 'PENDING' })
+      : Promise.resolve({
+          customer: { id: customerId, type: 'INDIVIDUAL', status: 'ACTIVE' },
+          supportedDecisions: { canApprove: false, approvalEligibleNow: false },
+          evidenceStatus: { trustedVerificationEngine: { readerStatus: 'READY' } },
+        }),
+  );
+
+  render(<ComplianceScreen mode="kyc" initialCustomerId={customerId} />);
+  await screen.findByText('KYC: Level LEVEL_1 — Status PENDING');
+  fireEvent.click(screen.getByRole('button', { name: 'Load KYC evidence dossier' }));
+  await screen.findByText('Customer KYC Review Dossier & Tier Progression');
+
+  expect(
+    screen.getByRole('heading', { name: 'Permission-Bounded Customer Evidence' }).closest('details')
+      ?.open,
+  ).toBe(false);
+  expect(
+    screen
+      .getByRole('heading', { name: 'Active KYC Policy & Provider Routing Context' })
+      .closest('details')?.open,
+  ).toBe(false);
+  fireEvent.click(screen.getByText('Supporting verification and permission-bounded evidence'));
+  expect(
+    screen.getByRole('heading', { name: 'Permission-Bounded Customer Evidence' }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByText('Active policy and provider routing context'));
+  expect(
+    screen.getByRole('heading', { name: 'Active KYC Policy & Provider Routing Context' }),
+  ).toBeTruthy();
+  expect(ApiClient.post).not.toHaveBeenCalled();
+});
+
 test('review-only KYC functions cannot select an approval or rejection', () => {
   principal(['kyc.review']);
   render(<ComplianceScreen mode="kyc" />);

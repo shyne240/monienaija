@@ -1,0 +1,302 @@
+{
+  "schema": "monienaija.arena34.read-only-acceptance/v1",
+  "classification": "sanitized local acceptance evidence",
+  "recordedAt": "2026-12-15T23:47:14Z",
+  "scope": "Guarded Admin Web browser acceptance for Support, Compliance, Risk/Fraud, Institutions, and responsive navigation.",
+  "revision": {
+    "branch": "arena/dcf6c215-monienaija",
+    "publishedCommit": "41b049ca4b62d8eef7475d67e1f6cd2a53d05935",
+    "originBranchRefAtCheck": "41b049ca4b62d8eef7475d67e1f6cd2a53d05935",
+    "localCheckoutCommitTested": "cc01d3d1226da30902efb0beaccd5aac1c46abaa",
+    "localCodeCommitsNotPushed": [
+      "7f3142fdc0d1454ca4355ce21648af84c811a9bf",
+      "cc01d3d1226da30902efb0beaccd5aac1c46abaa"
+    ],
+    "servedShaAttested": false,
+    "servedSha": null,
+    "servedRuntime": {
+      "kind": "Vite development server",
+      "loopbackPort": 5185,
+      "applicationRoot": "apps/admin-web",
+      "immutableBuildShaExposed": false,
+      "currentCheckoutMarkersObserved": [
+        "principal-scoped in-memory institution-directory filter WeakMap",
+        "compact-shell overflow-x: clip rule"
+      ],
+      "publishedSourceContainsThoseMarkers": false,
+      "conclusion": "The server was serving current checkout source after the local fixes; it was not a SHA-pinned copy of the published commit."
+    },
+    "continuationHeadAtReport": "7d33d3610edeeb1b48f0444e91f6bbcd5a310c39",
+    "postBrowserAcceptanceDiff": {
+      "fromCommit": "cc01d3d1226da30902efb0beaccd5aac1c46abaa",
+      "toCommit": "7d33d3610edeeb1b48f0444e91f6bbcd5a310c39",
+      "adminWebApplicationFilesChanged": [],
+      "onlyChangedPaths": [
+        "docs/integration/evidence/arena24-package-round2/arena34-real-backend/20261215T234714Z/report.json",
+        "docs/integration/evidence/arena24-package-round2/arena34-real-backend/share-ready/ARENA34-READ-ONLY-ACCEPTANCE-ADDENDUM-2026-12-15.md"
+      ],
+      "conclusion": "No Admin Web source changed after browser acceptance; the continuation head adds only this evidence report and the integration addendum."
+    },
+    "continuationCommitManifest": [
+      {
+        "sha": "7f3142fdc0d1454ca4355ce21648af84c811a9bf",
+        "subject": "fix(admin-web): preserve institution directory filters"
+      },
+      {
+        "sha": "cc01d3d1226da30902efb0beaccd5aac1c46abaa",
+        "subject": "fix(admin-web): contain compact viewport overflow"
+      },
+      {
+        "sha": "7d33d3610edeeb1b48f0444e91f6bbcd5a310c39",
+        "subject": "docs(integration): add Arena34 read-only acceptance"
+      }
+    ]
+  },
+  "readOnlyGuard": {
+    "allowedOrigins": ["http://127.0.0.1:5185", "http://127.0.0.1:3100"],
+    "allowedNonReadRequest": "POST to the local-admin-session login endpoint only",
+    "nonLoginApiWriteAttempts": 0,
+    "unexpectedOriginAttempts": 0,
+    "businessMutationsSubmitted": false,
+    "fixtureSeedCommandsRun": 0,
+    "supportDraftSubmitted": false,
+    "providerActivationOrExternalProviderCall": false,
+    "databaseWriteCountClaimed": false,
+    "notes": [
+      "The local-admin-session login POST was allowed for authentication.",
+      "Support loading delay and HTTP 503 were injected into GET responses in the browser route only; they did not write to the API or database.",
+      "The support message draft was retained through the discard confirmation, then cleared before the detail drawer closed. No message was sent."
+    ]
+  },
+  "browserJourneys": {
+    "customerServiceSupport": {
+      "role": "CUSTOMER_SERVICE",
+      "desktop": {
+        "viewportWidth": 1440,
+        "initialQueueRows": 6,
+        "statusFilteredRows": 3,
+        "searchResultRows": 3,
+        "detailDrawerFocusInside": true,
+        "discardPromptPreservedDraft": true,
+        "clearedDraftClosedWithoutSubmit": true,
+        "focusReturnedToTrigger": true,
+        "successfulEmptyState": true,
+        "loadingStateObserved": true,
+        "activeFilterRetainedDuringLoading": true,
+        "locallyInjectedReadErrorStatus": 503,
+        "errorStateObserved": true,
+        "retryRecoveredRows": true
+      },
+      "mobile": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "bodyWidth": 390,
+        "menuFocusContained": true,
+        "escapeReturnedFocusToToggle": true
+      }
+    },
+    "compliance": {
+      "role": "COMPLIANCE",
+      "desktop": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "providerPublishedRoutingVersion": 0,
+        "tierPolicyHeadVersion": 0,
+        "tierPolicyProposals": 0,
+        "complianceQueueRows": 3,
+        "caseDrawerFocusContained": true,
+        "escapeReturnedFocusToTrigger": true
+      },
+      "mobile": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "complianceQueueRows": 3,
+        "menuFocusContained": true,
+        "escapeReturnedFocusToToggle": true
+      },
+      "institutionDirectoryRoundTrip": {
+        "viewportsTested": [1440, 390],
+        "registeredStatusFilterRestored": true,
+        "searchFilterRestored": true,
+        "matchingRowsAfterReturn": 1,
+        "noIdentifierOrSearchTermStoredInThisReport": true
+      }
+    },
+    "riskFraud": {
+      "role": "RISK_FRAUD",
+      "desktop": {
+        "viewportWidth": 1440,
+        "documentWidth": 1440,
+        "fraudQueueRows": 2,
+        "caseDrawerFocusContained": true,
+        "escapeClosedDrawer": true,
+        "focusReturnedToTrigger": true
+      },
+      "mobile": {
+        "viewportWidth": 390,
+        "documentWidth": 390,
+        "fraudQueueRows": 2,
+        "menuFocusContained": true,
+        "escapeReturnedFocusToToggle": true
+      }
+    },
+    "desktopNavigationGrantsAt1440": {
+      "CUSTOMER_SERVICE": {
+        "visible": ["support"],
+        "absent": ["fraudCases", "complianceCases", "kycProviders", "institutions"]
+      },
+      "COMPLIANCE": {
+        "visible": ["complianceCases", "kycProviders", "institutions"],
+        "absent": ["fraudCases", "support"]
+      },
+      "RISK_FRAUD": {
+        "visible": ["fraudCases"],
+        "absent": ["complianceCases", "kycProviders", "institutions", "support"]
+      }
+    },
+    "mobileNavigation": {
+      "viewportWidth": 390,
+      "allThreeRoles": {
+        "drawerFocusContained": true,
+        "escapeReturnedFocusToToggle": true,
+        "navigationClosedDrawer": true,
+        "unauthorizedItemsAbsent": true
+      },
+      "allThreeRoleScreenDocumentWidths": [390, 390, 390]
+    },
+    "supportViewportMatrix": {
+      "role": "CUSTOMER_SERVICE",
+      "screen": "Support Inbox",
+      "widths": [320, 390, 768, 1023, 1024, 1440],
+      "documentWidthEqualsViewportAtAllWidths": true,
+      "bodyWidthEqualsViewportAtAllWidths": true,
+      "wideTableRemainsInsideLocalHorizontalScrollRegion": true,
+      "compactTopbarBreakpointAt1024": true
+    }
+  },
+  "automatedChecks": {
+    "prettierCheck": "passed",
+    "gitDiffCheck": "passed",
+    "adminWebTypeCheck": "passed",
+    "adminWebProductionBuild": {
+      "result": "passed",
+      "warnings": ["Vite Node API CJS deprecation", "One minified bundle exceeds 500 kB"]
+    },
+    "adminWebJestFullSuite": {
+      "result": "failed",
+      "exitCode": 1,
+      "suites": {
+        "total": 171,
+        "passed": 166,
+        "failed": 4,
+        "skipped": 1
+      },
+      "tests": {
+        "total": 1754,
+        "passed": 1742,
+        "failed": 5,
+        "pending": 7
+      },
+      "failingSuites": [
+        {
+          "file": "apps/admin-web/__tests__/ordinary-agent-v1-mission15b.test.tsx",
+          "failure": "Expected one mocked call; observed call-count mismatch."
+        },
+        {
+          "file": "apps/admin-web/__tests__/menu-visibility-11-roles.test.tsx",
+          "failure": "Expected visible text View was not found."
+        },
+        {
+          "file": "apps/admin-web/__tests__/sprint2-ordinary-agent-operations.test.tsx",
+          "failures": [
+            "Expected one mocked call; observed call-count mismatch.",
+            "Expected accessible button Open Agent was not found."
+          ]
+        },
+        {
+          "file": "apps/admin-web/__tests__/customer-360.test.tsx",
+          "failure": "A text query for WALLET TRANSFER matched multiple elements."
+        }
+      ],
+      "attribution": "All five named failures were subsequently rerun in isolation at both the published parent and the continuation; each failed with the same failure signature at both revisions. See adminWebTargetedJestFailureComparison. This attributes these five failures as pre-existing relative to the local continuation commits; it is not a comparison of every test."
+    },
+    "adminWebTargetedJestFailureComparison": {
+      "scope": "Exactly the five test cases that failed in the prior full Jest run, selected by full test title across four suites; no full-suite rerun.",
+      "parentCommit": "41b049ca4b62d8eef7475d67e1f6cd2a53d05935",
+      "continuationCommit": "7d33d3610edeeb1b48f0444e91f6bbcd5a310c39",
+      "testFiles": [
+        "apps/admin-web/__tests__/ordinary-agent-v1-mission15b.test.tsx",
+        "apps/admin-web/__tests__/menu-visibility-11-roles.test.tsx",
+        "apps/admin-web/__tests__/sprint2-ordinary-agent-operations.test.tsx",
+        "apps/admin-web/__tests__/customer-360.test.tsx"
+      ],
+      "testFilesIdenticalAtBothRevisions": true,
+      "parentRun": {
+        "selectedPassed": 0,
+        "selectedFailed": 5,
+        "otherTestsFilteredByTestNamePattern": 44,
+        "result": "failed"
+      },
+      "continuationRun": {
+        "selectedPassed": 0,
+        "selectedFailed": 5,
+        "otherTestsFilteredByTestNamePattern": 44,
+        "result": "failed"
+      },
+      "cases": [
+        {
+          "file": "ordinary-agent-v1-mission15b.test.tsx",
+          "test": "Mission 15B — Ordinary Agent V1 Admin Web Completion Priority 1: validates Agent onboarding form, creates/edits DRAFT, enforces class requirements, and submits into review queue",
+          "parent": "failed",
+          "continuation": "failed",
+          "sameFailureSignature": "Expected 1 mocked function call; received 3."
+        },
+        {
+          "file": "menu-visibility-11-roles.test.tsx",
+          "test": "V1-MENU-VISIBILITY-11-ROLES — implemented routes for all catalogue roles agent list and lifecycle affordances use exact function scopes, not role-name fallbacks",
+          "parent": "failed",
+          "continuation": "failed",
+          "sameFailureSignature": "Unable to find text View."
+        },
+        {
+          "file": "sprint2-ordinary-agent-operations.test.tsx",
+          "test": "Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows AgentNetworkScreen inspects application detail, resolves class & limit catalogs, and loads wallet + Cash-to-Cash activity on demand",
+          "parent": "failed",
+          "continuation": "failed",
+          "sameFailureSignature": "Expected 1 mocked function call; received 3."
+        },
+        {
+          "file": "sprint2-ordinary-agent-operations.test.tsx",
+          "test": "Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows SupportTicketsScreen filters by agentId, records internal operator notes, and renders Agent PIN support workflow",
+          "parent": "failed",
+          "continuation": "failed",
+          "sameFailureSignature": "Unable to find accessible button Open Agent."
+        },
+        {
+          "file": "customer-360.test.tsx",
+          "test": "Batch 1 Customer 360° workspace shows ledger-backed balances, masked phone, readiness, eligibility and recent transactions",
+          "parent": "failed",
+          "continuation": "failed",
+          "sameFailureSignature": "Text query WALLET TRANSFER matched multiple elements."
+        }
+      ],
+      "interpretation": "The separate exact-filter runs show the same five selected failures and signatures at both the published parent and the continuation. No lane-caused regression was found in the five requested comparisons. The initial broader parent run is disclosed above but excluded from attribution. The other tests in these four files were not part of the exact comparison; this result does not attribute or certify unrelated tests.",
+      "parentPreliminaryBroaderRun": {
+        "selectedTestCases": 35,
+        "passed": 30,
+        "failed": 5,
+        "patternFilteredCases": 14,
+        "scopeDeviation": "An initial parent-revision testNamePattern was broader than the five requested full test titles and selected extra cases from the same four files. This exceeded the intended five-test-only parent-run scope.",
+        "useInAttribution": false
+      },
+      "scopeDeviationDisclosure": "The initial broad parent run is disclosed for completeness and is excluded from the five-case attribution conclusion. After noticing the broad match, exact full-title filters were used in separate runs selecting only the five requested cases at the parent and continuation. No full suite was rerun."
+    }
+  },
+  "limitations": [
+    "The browser run verified the local development checkout, not an immutable artifact built from the published SHA.",
+    "The running Vite server did not expose a build commit identifier; exact served SHA certification is unavailable.",
+    "The repository-wide Jest suite has five failing tests across four suites; it is not a clean full-suite pass.",
+    "This read-only workflow run does not promote Arena24 visual frame-conformance statuses or validate prohibited institution grants, KYC assessment submission, provider activation, lifecycle changes, messages, or financial transactions.",
+    "No screenshot was saved; the structured evidence intentionally excludes record IDs, customer or institution names, ticket subjects, credentials, tokens, and raw response payloads."
+  ]
+}

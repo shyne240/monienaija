@@ -475,7 +475,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
             {dirty ? 'Unsaved changes' : 'No unsaved changes'}
           </StatusBadge>
         </div>
-        <div className="kyc-policy-form-grid">
+        <div className="kyc-policy-form-grid" data-testid="kyc-tier-policy-editor">
           <Field
             label="Effective from"
             htmlFor="kyc-policy-effective-from"
@@ -506,40 +506,53 @@ const KycTierPolicyManagementWorkspace: React.FC<
               onChange={(event) => change('effectiveUntil', event.target.value)}
             />
           </Field>
-          {(
-            [
-              ['regulatoryLevel1All', 'Regulatory · Tier 1 · all required'],
-              ['regulatoryLevel1Any', 'Regulatory · Tier 1 · any-of groups'],
-              ['regulatoryLevel2All', 'Regulatory · Tier 2 · all required'],
-              ['regulatoryLevel2Any', 'Regulatory · Tier 2 · any-of groups'],
-              ['regulatoryLevel3All', 'Regulatory · Tier 3 · all required'],
-              ['regulatoryLevel3Any', 'Regulatory · Tier 3 · any-of groups'],
-              ['operatorLevel1All', 'Operator · Tier 1 · all required'],
-              ['operatorLevel1Any', 'Operator · Tier 1 · any-of groups'],
-              ['operatorLevel2All', 'Operator · Tier 2 · all required'],
-              ['operatorLevel2Any', 'Operator · Tier 2 · any-of groups'],
-              ['operatorLevel3All', 'Operator · Tier 3 · all required'],
-              ['operatorLevel3Any', 'Operator · Tier 3 · any-of groups'],
-            ] as const
-          ).map(([key, label]) => (
-            <Field
-              key={key}
-              label={label}
-              htmlFor={`kyc-policy-${key}`}
-              hint={
-                key.endsWith('Any')
-                  ? 'Separate alternative groups with semicolons; use | or commas within a group.'
-                  : 'Separate evidence codes with commas or new lines. Empty means no extra requirement in this layer.'
-              }
-            >
-              <textarea
-                id={`kyc-policy-${key}`}
-                className="mn-input"
-                value={editor[key]}
-                disabled={!canPropose || busy || retryPending}
-                onChange={(event) => setRequirementsText(key, event.target.value)}
-              />
-            </Field>
+          {(['regulatory', 'operator'] as const).map((layer) => (
+            <fieldset className="kyc-policy-layer" key={layer}>
+              <legend>
+                {layer === 'regulatory'
+                  ? 'Regulatory requirements'
+                  : 'Operator policy requirements'}
+              </legend>
+              <div className="kyc-policy-layer__tiers">
+                {([1, 2, 3] as const).map((tier) => {
+                  const prefix = `${layer}Level${tier}`;
+                  const allKey = `${prefix}All` as TierPolicyTextField;
+                  const anyKey = `${prefix}Any` as TierPolicyTextField;
+                  const labelPrefix = `${layer === 'regulatory' ? 'Regulatory' : 'Operator'} · Tier ${tier}`;
+                  return (
+                    <section className="kyc-policy-tier" key={tier}>
+                      <h3>Tier {tier}</h3>
+                      <Field
+                        label={`${labelPrefix} · all required`}
+                        htmlFor={`kyc-policy-${allKey}`}
+                        hint="Separate evidence codes with commas or new lines. Empty means no extra requirement in this layer."
+                      >
+                        <textarea
+                          id={`kyc-policy-${allKey}`}
+                          className="mn-input"
+                          value={editor[allKey]}
+                          disabled={!canPropose || busy || retryPending}
+                          onChange={(event) => setRequirementsText(allKey, event.target.value)}
+                        />
+                      </Field>
+                      <Field
+                        label={`${labelPrefix} · any-of groups`}
+                        htmlFor={`kyc-policy-${anyKey}`}
+                        hint="Separate alternative groups with semicolons; use | or commas within a group."
+                      >
+                        <textarea
+                          id={`kyc-policy-${anyKey}`}
+                          className="mn-input"
+                          value={editor[anyKey]}
+                          disabled={!canPropose || busy || retryPending}
+                          onChange={(event) => setRequirementsText(anyKey, event.target.value)}
+                        />
+                      </Field>
+                    </section>
+                  );
+                })}
+              </div>
+            </fieldset>
           ))}
         </div>
         <p className="kyc-governance-muted">
