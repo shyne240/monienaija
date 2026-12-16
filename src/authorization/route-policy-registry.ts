@@ -1132,6 +1132,38 @@ export class RoutePolicyRegistry {
       };
     }
 
+    // Customer risk-profile reads contain sensitive risk assessments, but the generic customer
+    // route authenticates workforce sessions without checking a catalogue capability. Require
+    // the implemented `compliance.manage_risk_profile` function on these two exact read routes;
+    // its catalogue grants are limited to SUPER_ADMIN and COMPLIANCE. This function-backed
+    // policy is deliberately GET-only so profile writes and neighboring customer routes retain
+    // their existing behavior. AuthorizationService evaluates the workforce allowlist and
+    // function together before either handler can return profile or history data.
+    if (
+      lookedUpMethod === 'GET' &&
+      /^\/api\/v1\/customers\/[^/]+\/risk-profile(?:\/history)?$/.test(path)
+    ) {
+      const riskProfileCustomerId = input.params?.id;
+      return {
+        public: false,
+        resourceType: 'customer-risk-profile',
+        resourceId: riskProfileCustomerId,
+        customerId: riskProfileCustomerId,
+        policy: {
+          resourceType: 'customer-risk-profile',
+          action: `${method}:${path}`,
+          allowedPrincipalTypes: ['OPERATOR', 'SERVICE', 'PRIVILEGED'],
+          requiredFunctions: ['compliance.manage_risk_profile'],
+          // SELF is the established policy value for a workforce identity to access a
+          // customer-addressed administrative resource; the principal allowlist above excludes
+          // CUSTOMER, and only the required function grants this cross-customer capability.
+          customerAccess: 'SELF',
+          agentAccess: 'NONE',
+          aggregatorAccess: 'NONE',
+        },
+      };
+    }
+
     const customerId = input.params?.id;
     if (path.startsWith('/api/v1/customers/')) {
       return {
