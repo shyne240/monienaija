@@ -36,7 +36,7 @@ function fail(message) {
   process.exit(2);
 }
 
-const MODES = ['based-on', 'credential', 'n14', 'n14-readonly', 'captures', 'fa-reopen', 'n20'];
+const MODES = ['based-on', 'credential', 'n14', 'n14-readonly', 'captures', 'fa-reopen', 'n20', 'n03'];
 if (!MODES.includes(mode)) {
   fail(`Usage: node scripts/arena24-notification-browser-checks.cjs <${MODES.join('|')}> <ROLE> [outDir]`);
 }
@@ -490,6 +490,45 @@ async function n20Check(page, out) {
   }
 }
 
+// ---- N03 SMS template editor composition (read-only; never clicks submit or preview) ----------
+async function n03Check(page, out) {
+  await page.getByRole('tab', { name: 'SMS', exact: true }).first().click();
+  await page.waitForTimeout(2500);
+  const workspace = page.getByTestId('template-workspace-sms');
+  out.checks = { workspaceRendered: (await workspace.count()) > 0 };
+  if (!out.checks.workspaceRendered) {
+    out.verdict = 'FAIL';
+    out.failedChecks = ['workspaceRendered'];
+    return;
+  }
+  const summary = page.getByTestId('template-preview-summary');
+  out.checks.summaryRendered = (await summary.count()) === 1;
+  const summaryText = out.checks.summaryRendered ? (await summary.innerText()).replace(/\s+/g, ' ').trim() : '';
+  out.summaryText = summaryText;
+  out.checks.previewDoesNotSend = /Preview Does not send/.test(summaryText);
+  const activeText = out.checks.summaryRendered
+    ? (await page.getByTestId('template-preview-active-version').innerText()).trim()
+    : '';
+  out.activeVersionText = activeText;
+  out.checks.activeVersionIsConfirmedOrNotConfirmed = /^(v\d+|Not confirmed)$/.test(activeText);
+  const variablesText = out.checks.summaryRendered
+    ? (await page.getByTestId('template-preview-allowed-variables').innerText()).trim()
+    : '';
+  out.checks.allowedVariablesShown = variablesText.length > 0;
+  out.checks.submitControlPresent = (await page.getByTestId('submit-template-version-btn').count()) === 1;
+  out.submitDisabled = out.checks.submitControlPresent
+    ? await page.getByTestId('submit-template-version-btn').isDisabled()
+    : null;
+  out.checks.noSubmitClicked = true;
+  const failed = Object.entries(out.checks).filter(([, v]) => v !== true).map(([k]) => k);
+  out.verdict = failed.length === 0 ? 'PASS' : 'FAIL';
+  out.failedChecks = failed;
+  await workspace.screenshot({
+    path: path.join(outDir, `n03-sms-editor-${role}.png`),
+    mask: maskLocators(page),
+  });
+}
+
 (async () => {
   fs.mkdirSync(outDir, { recursive: true });
   const { browser, page, writes, fixtureWrites } = await launch();
@@ -509,6 +548,11 @@ async function n20Check(page, out) {
     if (mode === 'fa-reopen') {
       out.evidenceClass = 'read-only reopen (real API; no writes; Test-Send not submitted)';
       await faReopenCheck(page, out);
+      return;
+    }
+    if (mode === 'n03') {
+      out.evidenceClass = 'read-only (real API; no submit, no preview request)';
+      await n03Check(page, out);
       return;
     }
     if (mode === 'n20') {

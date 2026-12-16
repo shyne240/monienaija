@@ -1253,6 +1253,34 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
               writes to <code>outbox_events</code> or <code>notification_deliveries</code>.
             </p>
 
+            {/* N03 summary: recorded facts only. Preview never sends; the active version is shown
+                only when it is confirmed; variables are the event's approved list. */}
+            <dl
+              data-testid="template-preview-summary"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'max-content 1fr',
+                gap: '6px 12px',
+                margin: '0 0 12px',
+                fontSize: 12,
+              }}
+            >
+              <dt style={{ color: 'var(--mn-text-secondary, #52655f)' }}>Preview</dt>
+              <dd style={{ margin: 0, fontWeight: 600 }}>Does not send</dd>
+              <dt style={{ color: 'var(--mn-text-secondary, #52655f)' }}>Active version</dt>
+              <dd style={{ margin: 0, fontWeight: 600 }} data-testid="template-preview-active-version">
+                {activeVersionConfirmed && activeVersion
+                  ? `v${activeVersion.version}`
+                  : 'Not confirmed'}
+              </dd>
+              <dt style={{ color: 'var(--mn-text-secondary, #52655f)' }}>Allowed variables</dt>
+              <dd style={{ margin: 0, fontWeight: 600 }} data-testid="template-preview-allowed-variables">
+                {selectedEvent && selectedEvent.approvedVariables.length > 0
+                  ? selectedEvent.approvedVariables.map((v) => v.name).join(' · ')
+                  : 'None recorded'}
+              </dd>
+            </dl>
+
             {/* Editable Whitelisted Sample Overrides (Client-Side Only) */}
             {selectedEvent && selectedEvent.approvedVariables.length > 0 && (
               <div>

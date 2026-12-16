@@ -1,0 +1,24 @@
+{
+  "mode": "n03",
+  "role": "FINANCE_AUDITOR",
+  "base": "http://localhost:5185/",
+  "states": [],
+  "writes": [],
+  "fixtureWrites": [],
+  "evidenceClass": "read-only (real API; no submit, no preview request)",
+  "checks": {
+    "workspaceRendered": true,
+    "summaryRendered": true,
+    "previewDoesNotSend": true,
+    "activeVersionIsConfirmedOrNotConfirmed": true,
+    "allowedVariablesShown": true,
+    "submitControlPresent": true,
+    "noSubmitClicked": true
+  },
+  "summaryText": "Preview Does not send Active version v2 Allowed variables reference · amount_clause",
+  "activeVersionText": "v2",
+  "submitDisabled": true,
+  "verdict": "PASS",
+  "failedChecks": [],
+  "writesCount": 0
+}

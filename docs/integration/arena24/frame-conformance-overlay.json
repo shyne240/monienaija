@@ -698,10 +698,10 @@
   "N03": {
     "layout_interaction": "partial",
     "api_wiring": "wired-write",
-    "browser_acceptance": "driven-browser-maker-only",
+    "browser_acceptance": "driven-browser-compared-to-approved-render-read-only",
     "evidence_type": "real-backend",
-    "remaining_dependency": "Frame layout deviation pending owner review (in-tab workspace, not standalone editor). Checker approval and execution are API-only for N03 (the executor is the approving checker by contract, not a separate person).",
-    "notes": "Maker submit, server preview and persisted REQUESTED proposal driven in browser (da71dfd, 6962a73). Chain evidence: docs/integration/evidence/arena24-package-round2/SMS-TEMPLATE-PROPOSAL-CHAIN.md."
+    "remaining_dependency": "Partial. Compared with the approved render (approved-renders/proposed/N03.png, md5 5eb5ed85…) in this round. Added: a recorded-facts summary in the preview card (Preview: Does not send; Active version: v<n> when confirmed, otherwise Not confirmed; Allowed variables from the event's approved list). Remaining deviations, pending owner review: the workspace has numbered sections (template context, editor, variable browser, preview, version history) instead of the approved two-card layout; no Locale select (locale is fixed en-NG); reason field labelled 'Change Summary / Audit Reason'; submit label 'Submit SMS Template Version for Approval'; the approved 'Save preview' is not implemented. Submit is governed (approval) and is not invented as a direct action.",
+    "notes": "Maker submit, server preview and persisted REQUESTED proposal driven in browser (da71dfd, 6962a73). Chain evidence: docs/integration/evidence/arena24-package-round2/SMS-TEMPLATE-PROPOSAL-CHAIN.md. Batch 9 (N03 composition): harness mode n03 (SUPER_ADMIN PASS, submit enabled; FINANCE_AUDITOR PASS, submit disabled, reading only; writes []). Capture: n03-sms-editor-SUPER_ADMIN.png (masked)."
   },
   "N05": {
     "layout_interaction": "partial",
