@@ -2037,15 +2037,30 @@ export class RoutePolicyRegistry {
 
     // Product catalogue — workforce configuration surface (V1-COMMERCIAL-02).
     // Strict subset of generic internal; the catalogue is the authoritative product identity.
+    // Arena33 / Arena17 P2: enforce `product.modify` at RuntimeAccessGuard (before the global
+    // ValidationPipe runs DTO validation on request bodies) for all four mutating routes so
+    // non-entitled workforce principals cannot probe DTO validation before 403. Read routes
+    // remain accessible to read-only roles (e.g. auditors holding `product.view`).
     if (path.startsWith('/api/v1/internal/products')) {
+      const normalizedPath = path.replace(/\/+$/, '');
+      const isMutation =
+        (lookedUpMethod === 'POST' &&
+          (normalizedPath === '/api/v1/internal/products' ||
+            /^\/api\/v1\/internal\/products\/changes\/[^/]+\/execute-(?:create|modify)$/.test(
+              normalizedPath,
+            ))) ||
+        (lookedUpMethod === 'PATCH' &&
+          /^\/api\/v1\/internal\/products\/[^/]+$/.test(normalizedPath));
       return {
         public: false,
         authenticationMode: 'WORKFORCE_SESSION',
         resourceType: 'product-catalogue',
+        ...(isMutation ? { auditDeniedWorkforceFunction: true } : {}),
         policy: {
           resourceType: 'product-catalogue',
           action: `${method}:${path}`,
           allowedPrincipalTypes: ['OPERATOR', 'SERVICE', 'PRIVILEGED'],
+          ...(isMutation ? { requiredFunctions: ['product.modify'] } : {}),
           customerAccess: 'NONE',
           agentAccess: 'NONE',
           aggregatorAccess: 'NONE',

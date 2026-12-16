@@ -27,6 +27,18 @@ function trimUpper(value: unknown): unknown {
 }
 
 /**
+ * Aligns request-time DTO normalization with `ProductCatalogService.normalizeDescription()`:
+ * whitespace-only/empty strings normalize to `null` before fingerprinting so approval payloads
+ * match the persisted representation, while `undefined` stays `undefined` and explicit `null`
+ * stays `null`. Non-string values pass through so `@IsString()` rejects them with 400.
+ */
+function normalizeDescription(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  return trimmed.length === 0 ? null : trimmed;
+}
+
+/**
  * V1-COMMERCIAL-02 / Arena33 F1 backend closure — request-time DTO for governed product creation
  * (`POST /api/v1/internal/products` and `.../execute-create`).
  *
@@ -48,7 +60,7 @@ export class CreateProductDto {
   name!: string;
 
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) => trim(value))
+  @Transform(({ value }: { value: unknown }) => normalizeDescription(value))
   @IsString()
   @MaxLength(500, { message: 'description must contain at most 500 characters' })
   description?: string | null;

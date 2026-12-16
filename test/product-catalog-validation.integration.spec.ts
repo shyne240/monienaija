@@ -720,4 +720,237 @@ describe('product catalogue request-time & execute-time validation (real HTTP + 
     expect(Number(legacyRows!.cnt)).toBe(0);
     expect((await counts()).products).toBe(productsBefore);
   });
+
+  it('enforces product.modify authorization before DTO validation on all four mutating routes (Arena17 P2)', async () => {
+    const maker = await provisionRole('FINANCE_PREPARER');
+    const auditor = await provisionRole('FINANCE_AUDITOR');
+    const adminNoProductModify = await provisionRole('ADMINISTRATOR');
+    const before = await counts();
+
+    const malformed = {
+      code: 'X',
+      name: '',
+      domain: 'NOT_A_DOMAIN',
+      currency: '12',
+      feeBps: 99,
+      reason: '   ',
+    };
+    const fakeApprovalId = randomUUID();
+    const mutatingRequests = [
+      { method: 'post' as const, path: PRODUCTS_PATH },
+      { method: 'patch' as const, path: `${PRODUCTS_PATH}/WALLET_TRANSFER` },
+      { method: 'post' as const, path: `${PRODUCTS_PATH}/changes/${fakeApprovalId}/execute-create` },
+      { method: 'post' as const, path: `${PRODUCTS_PATH}/changes/${fakeApprovalId}/execute-modify` },
+    ];
+
+    for (const target of mutatingRequests) {
+      // Unauthenticated malformed request -> 401 before ValidationPipe.
+      const unauthRes = await request(app.getHttpServer())[target.method](target.path).send(malformed);
+      expect({ label: `unauth ${target.method} ${target.path}`, status: unauthRes.status }).toEqual({
+        label: `unauth ${target.method} ${target.path}`,
+        status: 401,
+      });
+      expect(unauthRes.body.code).not.toBe('VALIDATION_ERROR');
+
+      // Read-only role (FINANCE_AUDITOR) malformed request -> 403 before ValidationPipe.
+      const auditorRes = await request(app.getHttpServer())
+        [target.method](target.path)
+        .set(auth(auditor.token))
+        .send(malformed);
+      expect({ label: `auditor ${target.method} ${target.path}`, status: auditorRes.status }).toEqual(
+        {
+          label: `auditor ${target.method} ${target.path}`,
+          status: 403,
+        },
+      );
+      expect(auditorRes.body.code).not.toBe('VALIDATION_ERROR');
+
+      // Non-read-only workforce role lacking product.modify (ADMINISTRATOR) malformed request ->
+      // 403 FUNCTION_MISSING before ValidationPipe leaks field-level validation.
+      const adminRes = await request(app.getHttpServer())
+        [target.method](target.path)
+        .set(auth(adminNoProductModify.token))
+        .send(malformed);
+      expect({ label: `admin ${target.method} ${target.path}`, status: adminRes.status }).toEqual({
+        label: `admin ${target.method} ${target.path}`,
+        status: 403,
+      });
+      expect(adminRes.body.code).not.toBe('VALIDATION_ERROR');
+      expect(String(adminRes.body.message)).toContain('FUNCTION_MISSING');
+    }
+
+    // Read routes remain unaffected for read-only auditors holding product.view.
+    await request(app.getHttpServer()).get(PRODUCTS_PATH).set(auth(auditor.token)).expect(200);
+
+    // Authorized maker with the same malformed body still receives 400 and creates zero approvals.
+    const makerMalformed = await request(app.getHttpServer())
+      .post(PRODUCTS_PATH)
+      .set(auth(maker.token))
+      .send(malformed)
+      .expect(400);
+    expect(makerMalformed.body.code).toBe('VALIDATION_ERROR');
+
+    // No approvals or products were created by any of the above attempts.
+    expect(await counts()).toEqual(before);
+
+    // Verify guard-level denials for ADMINISTRATOR recorded audit events.
+    const [deniedAudits] = await dataSource.query<Array<{ cnt: string }>>(
+      "SELECT count(*)::text AS cnt FROM audit_events WHERE entity_type = 'AUTHORIZATION_DECISION' AND actor = $1 AND action = 'DENIED'",
+      [adminNoProductModify.principalId],
+    );
+    expect(Number(deniedAudits!.cnt)).toBeGreaterThanOrEqual(4);
+  });
+
+  it('normalizes blank descriptions identically across fingerprint and persistence without altering legacy approvals (Arena17 P3)', async () => {
+    const maker = await provisionRole('FINANCE_PREPARER');
+    const checker = await provisionRole('FINANCE_CONTROLLER');
+    const def = governedAction('PRODUCT_MODIFY')!;
+
+    // 1. Create with whitespace description -> stored requestDetails & fingerprint use null, and
+    //    replaying the original whitespace body matches the approved fingerprint and persists null.
+    const wsCreateBody = {
+      ...VALID_CREATE,
+      code: 'SYN_DESC_WS_CREATE',
+      description: '   ',
+    };
+    const wsCreateReq = await request(app.getHttpServer())
+      .post(PRODUCTS_PATH)
+      .set(auth(maker.token))
+      .send(wsCreateBody)
+      .expect(201);
+    const storedWsCreate = await storedApproval(wsCreateReq.body.approvalId);
+    expect(storedWsCreate.policy.requestDetails.description).toBeNull();
+    const expectedCreateFingerprint = governedChangeFingerprint(
+      def.action,
+      def.resourceType,
+      null,
+      { ...wsCreateBody, description: null, enabled: undefined },
+    );
+    const [wsApprovalRow] = await dataSource.query<Array<{ action_fingerprint: string }>>(
+      'SELECT action_fingerprint FROM privileged_action_approvals WHERE id = $1',
+      [wsCreateReq.body.approvalId],
+    );
+    expect(wsApprovalRow!.action_fingerprint).toBe(expectedCreateFingerprint);
+
+    await request(app.getHttpServer())
+      .post(`${APPROVALS_PATH}/${wsCreateReq.body.approvalId}/approve`)
+      .set(auth(checker.token))
+      .send({ comment: 'approve whitespace description create' })
+      .expect(201);
+    const createdWs = await request(app.getHttpServer())
+      .post(`${PRODUCTS_PATH}/changes/${wsCreateReq.body.approvalId}/execute-create`)
+      .set(auth(checker.token))
+      .send(wsCreateBody)
+      .expect(201);
+    expect(createdWs.body.description).toBeNull();
+
+    // 2. Non-string description is still rejected with 400 and creates zero approvals.
+    const approvalsBeforeBad = (await counts()).approvals;
+    await request(app.getHttpServer())
+      .patch(`${PRODUCTS_PATH}/SYN_DESC_WS_CREATE`)
+      .set(auth(maker.token))
+      .send({ reason: 'bad description type', version: 1, description: 123 })
+      .expect(400);
+    expect((await counts()).approvals).toBe(approvalsBeforeBad);
+
+    // 3. Modify sets trimmed non-empty description -> fingerprint and persisted value match.
+    const setDescReq = await request(app.getHttpServer())
+      .patch(`${PRODUCTS_PATH}/SYN_DESC_WS_CREATE`)
+      .set(auth(maker.token))
+      .send({
+        reason: 'set trimmed description',
+        version: 1,
+        description: '  Initial description  ',
+      })
+      .expect(200);
+    const storedSetDesc = await storedApproval(setDescReq.body.approvalId);
+    expect(storedSetDesc.policy.requestDetails.description).toBe('Initial description');
+    await request(app.getHttpServer())
+      .post(`${APPROVALS_PATH}/${setDescReq.body.approvalId}/approve`)
+      .set(auth(checker.token))
+      .send({ comment: 'approve set description' })
+      .expect(201);
+    const withDesc = await request(app.getHttpServer())
+      .post(`${PRODUCTS_PATH}/changes/${setDescReq.body.approvalId}/execute-modify`)
+      .set(auth(checker.token))
+      .send(storedSetDesc.policy.requestDetails)
+      .expect(200);
+    expect(withDesc.body.description).toBe('Initial description');
+    expect(withDesc.body.version).toBe(2);
+
+    // 4. Partial modify omitting description preserves the stored description (omitted !== cleared).
+    const omitReq = await request(app.getHttpServer())
+      .patch(`${PRODUCTS_PATH}/SYN_DESC_WS_CREATE`)
+      .set(auth(maker.token))
+      .send({ reason: 'rename without touching description', version: 2, name: 'Renamed Product' })
+      .expect(200);
+    const storedOmit = await storedApproval(omitReq.body.approvalId);
+    expect('description' in storedOmit.policy.requestDetails).toBe(false);
+    await request(app.getHttpServer())
+      .post(`${APPROVALS_PATH}/${omitReq.body.approvalId}/approve`)
+      .set(auth(checker.token))
+      .send({ comment: 'approve omitted description modify' })
+      .expect(201);
+    const afterOmit = await request(app.getHttpServer())
+      .post(`${PRODUCTS_PATH}/changes/${omitReq.body.approvalId}/execute-modify`)
+      .set(auth(checker.token))
+      .send(storedOmit.policy.requestDetails)
+      .expect(200);
+    expect(afterOmit.body.name).toBe('Renamed Product');
+    expect(afterOmit.body.description).toBe('Initial description');
+    expect(afterOmit.body.version).toBe(3);
+
+    // 5. Modify with blank/whitespace description normalizes to null in both fingerprint & DB.
+    const clearReq = await request(app.getHttpServer())
+      .patch(`${PRODUCTS_PATH}/SYN_DESC_WS_CREATE`)
+      .set(auth(maker.token))
+      .send({ reason: 'clear description via whitespace', version: 3, description: '   ' })
+      .expect(200);
+    const storedClear = await storedApproval(clearReq.body.approvalId);
+    expect(storedClear.policy.requestDetails.description).toBeNull();
+    await request(app.getHttpServer())
+      .post(`${APPROVALS_PATH}/${clearReq.body.approvalId}/approve`)
+      .set(auth(checker.token))
+      .send({ comment: 'approve clear description' })
+      .expect(201);
+    const afterClear = await request(app.getHttpServer())
+      .post(`${PRODUCTS_PATH}/changes/${clearReq.body.approvalId}/execute-modify`)
+      .set(auth(checker.token))
+      .send({ reason: 'clear description via whitespace', version: 3, description: '' })
+      .expect(200);
+    expect(afterClear.body.description).toBeNull();
+    expect(afterClear.body.version).toBe(4);
+
+    // 6. Already-approved legacy payload carrying description: '' fails closed (never silently altered).
+    const legacyBlankDescPayload = {
+      ...VALID_CREATE,
+      code: 'SYN_LEGACY_EMPTY_DESC',
+      description: '',
+      enabled: undefined,
+      reason: 'SYN pre-fix empty-string description approval',
+    };
+    const legacyBlankDescId = await seedLegacyApprovedProposal({
+      makerId: maker.principalId,
+      checkerId: checker.principalId,
+      payload: legacyBlankDescPayload,
+      reason: legacyBlankDescPayload.reason,
+    });
+    const replayEmpty = await request(app.getHttpServer())
+      .post(`${PRODUCTS_PATH}/changes/${legacyBlankDescId}/execute-create`)
+      .set(auth(checker.token))
+      .send(legacyBlankDescPayload)
+      .expect(403);
+    expect(replayEmpty.body.message).toMatch(/FINGERPRINT_MISMATCH/);
+    const replayNull = await request(app.getHttpServer())
+      .post(`${PRODUCTS_PATH}/changes/${legacyBlankDescId}/execute-create`)
+      .set(auth(checker.token))
+      .send({ ...legacyBlankDescPayload, description: null })
+      .expect(403);
+    expect(replayNull.body.message).toMatch(/FINGERPRINT_MISMATCH/);
+    expect((await storedApproval(legacyBlankDescId)).status).toBe('APPROVED');
+    const [legacyEmptyRows] = await dataSource.query<Array<{ cnt: string }>>(
+      "SELECT count(*)::text AS cnt FROM products WHERE code = 'SYN_LEGACY_EMPTY_DESC'",
+    );
+    expect(Number(legacyEmptyRows!.cnt)).toBe(0);
+  });
 });

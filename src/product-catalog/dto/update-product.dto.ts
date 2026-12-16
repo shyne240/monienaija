@@ -22,13 +22,25 @@ function trim(value: unknown): unknown {
 }
 
 /**
+ * Aligns request-time DTO normalization with `ProductCatalogService.normalizeDescription()`:
+ * whitespace-only/empty strings normalize to `null` before fingerprinting (clearing description),
+ * while omitted (`undefined`) stays `undefined` so partial updates preserve the stored value.
+ */
+function normalizeDescription(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  return trimmed.length === 0 ? null : trimmed;
+}
+
+/**
  * V1-COMMERCIAL-02 / Arena33 F1 backend closure — request-time DTO for governed partial product
  * modification (`PATCH /api/v1/internal/products/:code` and `.../execute-modify`).
  *
  * Immutable identity fields (`code`, `currency`, `productScope`) are intentionally excluded so
  * the global `ValidationPipe` (`whitelist: true, forbidNonWhitelisted: true`) rejects attempts to
- * supply them. Nullable `description` permits `null` to clear; non-nullable mutable fields reject
- * `null` and malformed values whenever provided (`@ValidateIf` skips only `undefined`).
+ * supply them. Nullable `description` permits `null` (or blank/whitespace) to clear; non-nullable
+ * mutable fields reject `null` and malformed values whenever provided (`@ValidateIf` skips only
+ * `undefined`).
  */
 export class UpdateProductDto {
   @ValidateIf((_, value: unknown) => value !== undefined)
@@ -39,7 +51,7 @@ export class UpdateProductDto {
   name?: string;
 
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) => trim(value))
+  @Transform(({ value }: { value: unknown }) => normalizeDescription(value))
   @IsString()
   @MaxLength(500, { message: 'description must contain at most 500 characters' })
   description?: string | null;
