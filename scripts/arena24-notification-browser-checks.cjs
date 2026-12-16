@@ -36,8 +36,9 @@ function fail(message) {
   process.exit(2);
 }
 
-if (!['based-on', 'credential', 'n14', 'n14-readonly'].includes(mode)) {
-  fail('Usage: node scripts/arena24-notification-browser-checks.cjs <based-on|credential|n14|n14-readonly> <ROLE> [outDir]');
+const MODES = ['based-on', 'credential', 'n14', 'n14-readonly', 'captures', 'fa-reopen', 'n20'];
+if (!MODES.includes(mode)) {
+  fail(`Usage: node scripts/arena24-notification-browser-checks.cjs <${MODES.join('|')}> <ROLE> [outDir]`);
 }
 if (!/^[A-Z_]+$/.test(role)) fail('Role must be an uppercase role name, e.g. SUPER_ADMIN.');
 const password = process.env[`MN_${role}_PASSWORD`];
@@ -157,6 +158,19 @@ async function credentialCheck(page, out) {
 // N14 fixture-render check. The customer notification history GET and the preview/confirm POSTs are
 // answered by Playwright route handlers in this browser. No request for these endpoints reaches the
 // API, so nothing is sent and nothing is persisted. The result is labelled fixture-render evidence.
+// Identifier-bearing elements are masked in every saved screenshot: monospace identifiers (code),
+// page headings that carry customer names, and any element whose text is a raw UUID or mn-cus reference.
+function maskLocators(page) {
+  return [
+    page.locator('code'),
+    page.locator('h1'),
+    page.locator('h2'),
+    page.locator('td:has-text("-")'),
+    page.getByText(/mn-cus-/),
+    page.getByText(/Damilola Framecheck/),
+  ];
+}
+
 const FIXTURE_PATH = /\/internal\/customers\/[^/]+\/notifications(\/|\?|$)/;
 const N14_MESSAGE = 'Fixture-only message for render check';
 
@@ -263,6 +277,13 @@ async function n14Check(page, out) {
     note: (await card.locator('p').first().innerText()).trim(),
   };
   out.checks.savedCardRendered = true;
+  out.evidenceClass = 'browser-intercepted fixture render (send and preview POSTs answered by route interception; not persisted)';
+  // Scroll to and assert the saved card is inside the viewport before capturing the real panel.
+  await card.scrollIntoViewIfNeeded();
+  const cardBox = await card.boundingBox();
+  const vp = page.viewportSize();
+  out.checks.savedCardInViewport = !!cardBox && cardBox.y >= 0 && cardBox.y + cardBox.height <= vp.height + 4;
+  await panel.screenshot({ path: path.join(outDir, `n14-panel-saved-card-${role}.png`), mask: maskLocators(page) });
   out.checks.modeSimulated = out.savedFields.mode === 'Simulated (console)';
   out.checks.receiptNotConfirmed = out.savedFields.handsetReceipt === 'Not confirmed';
   out.checks.diagnosticsPresent = (await card.locator('details summary', { hasText: 'Diagnostics' }).count()) === 1;
@@ -275,6 +296,10 @@ async function n14Check(page, out) {
   await page.waitForTimeout(1200);
   const historyRows = panel.getByTestId('customer-notification-history-row');
   out.checks.historyRowAfterReopen = (await historyRows.count()) === 1;
+  if (out.checks.historyRowAfterReopen) {
+    await historyRows.first().scrollIntoViewIfNeeded();
+    await panel.screenshot({ path: path.join(outDir, `n14-panel-history-after-reopen-${role}.png`), mask: maskLocators(page) });
+  }
   const rowAfterReopen = out.checks.historyRowAfterReopen ? (await historyRows.first().innerText()).replace(/\s+/g, ' ').trim() : null;
   out.checks.reopenIssuedGet = state.getCount > getsBefore;
   out.checks.zeroPostsOnReopen = state.previewPosts + state.confirmPosts === postsBeforeReopen;
@@ -299,7 +324,6 @@ async function n14Check(page, out) {
   out.counts = { ...state };
   out.checks.noRequestsBlockedOnWrites = state.otherWrites === 0;
   out.checks.postsIssuedOnlyForFixtureSend = state.previewPosts === 1 && state.confirmPosts === 1;
-  await page.screenshot({ path: path.join(outDir, `n14-history-${role}.png`), fullPage: false });
   const failed = Object.entries(out.checks).filter(([, v]) => v !== true).map(([k]) => k);
   out.verdict = failed.length === 0 ? 'PASS' : 'FAIL';
   out.failedChecks = failed;
@@ -335,7 +359,135 @@ async function n14ReadonlyCheck(page, out) {
   const failed = Object.entries(out.checks).filter(([, v]) => v !== true).map(([k]) => k);
   out.verdict = failed.length === 0 ? 'PASS' : 'FAIL';
   out.failedChecks = failed;
-  await page.screenshot({ path: path.join(outDir, `n14-readonly-${role}.png`), fullPage: false });
+  await page.screenshot({ path: path.join(outDir, `n14-readonly-${role}.png`), fullPage: false, mask: maskLocators(page) });
+}
+
+// ---- batch 8 read-only modes -------------------------------------------------------------------
+async function openFirstInspection(page) {
+  await page.getByRole('tab', { name: /Approvals/ }).first().click();
+  await page.waitForTimeout(1200);
+  const rows = page.locator('[data-testid^="change-request-row-"]');
+  if ((await rows.count()) === 0) return { opened: false, reason: 'no change rows' };
+  await rows.first().locator('button[aria-label^="Inspect change"]').click();
+  await page.waitForTimeout(900);
+  return { opened: (await page.getByTestId('change-result-card').count()) > 0 };
+}
+
+async function closeInspection(page) {
+  const close = page.getByRole('button', { name: /Close inspection|Close Inspector|Close/ }).first();
+  if (await close.isVisible().catch(() => false)) {
+    await close.click();
+    await page.waitForTimeout(500);
+  }
+}
+
+async function capturesCheck(page, out) {
+  const shots = {};
+  const insp = await openFirstInspection(page);
+  out.inspection = insp;
+  if (insp.opened) {
+    const result = page.getByTestId('change-result-card');
+    out.resultCardText = (await result.innerText()).replace(/\s+/g, ' ').trim();
+    await result.screenshot({ path: path.join(outDir, `result-card-${role}.png`) });
+    shots.resultCard = `result-card-${role}.png`;
+    const stage = page.getByTestId('change-stage-card');
+    if ((await stage.count()) > 0) {
+      out.stageCardText = (await stage.innerText()).replace(/\s+/g, ' ').trim();
+      await stage.screenshot({ path: path.join(outDir, `change-stage-card-${role}.png`) });
+      shots.changeStageCard = `change-stage-card-${role}.png`;
+    }
+    await closeInspection(page);
+  }
+  await page.getByRole('tab', { name: /^Providers$/ }).first().click();
+  await page.waitForTimeout(800);
+  await page.getByRole('tab', { name: /Provider configuration/ }).first().click();
+  await page.waitForTimeout(2000);
+  const stageCard = page.getByTestId('provider-stage-card');
+  if ((await stageCard.count()) > 0) {
+    out.providerStageCardText = (await stageCard.innerText()).replace(/\s+/g, ' ').trim();
+    await stageCard.screenshot({ path: path.join(outDir, `provider-stage-card-${role}.png`) });
+    shots.providerStageCard = `provider-stage-card-${role}.png`;
+  }
+  const review = page.getByTestId('provider-proposal-review-card');
+  out.providerReviewCardRendered = (await review.count()) > 0;
+  if (out.providerReviewCardRendered) {
+    out.providerReviewText = (await review.innerText()).replace(/\s+/g, ' ').trim();
+    await review.screenshot({ path: path.join(outDir, `provider-review-card-${role}.png`) });
+    shots.providerReviewCard = `provider-review-card-${role}.png`;
+  }
+  out.screenshots = shots;
+  out.checks = {
+    resultCardRendered: insp.opened,
+    providerStageCardRendered: (await stageCard.count()) > 0,
+  };
+  const failed = Object.entries(out.checks).filter(([, v]) => v !== true).map(([k]) => k);
+  out.verdict = failed.length === 0 ? 'PASS' : 'FAIL';
+  out.failedChecks = failed;
+}
+
+async function faReopenCheck(page, out) {
+  const checks = {};
+  const first = await openFirstInspection(page);
+  checks.inspectorOpenedFirst = first.opened;
+  const before = first.opened ? (await page.getByTestId('change-result-card').innerText()).replace(/\s+/g, ' ').trim() : null;
+  await closeInspection(page);
+  checks.inspectorClosed = (await page.getByTestId('change-result-card').count()) === 0;
+  // Reopen the same row (first row) by a fresh inspect click.
+  const reopen = await openFirstInspection(page);
+  checks.inspectorReopened = reopen.opened;
+  const after = reopen.opened ? (await page.getByTestId('change-result-card').innerText()).replace(/\s+/g, ' ').trim() : null;
+  checks.reopenedMatchesFirstOpen = before !== null && before === after;
+  await closeInspection(page);
+
+  // Test-Send: open (read-only), leave, return.
+  await page.getByRole('tab', { name: /^Send message$/ }).first().click();
+  await page.waitForTimeout(800);
+  await page.getByRole('tab', { name: /Controlled test-send/ }).first().click();
+  await page.waitForTimeout(1200);
+  const body1 = await page.evaluate(() => document.body.innerText);
+  checks.testSendTabOpened = body1.includes('Controlled Connectivity Probe Test-Send');
+  checks.permissionRequiredShown = body1.includes('Permission Required');
+  const submitState = await page.evaluate(() => {
+    const buttons = Array.from(document.querySelectorAll('button'));
+    const submit = buttons.filter((b) => /Send probe|Submit|Send test|Run probe/i.test(b.innerText || ''));
+    return submit.map((b) => ({ label: (b.innerText || '').trim().slice(0, 60), disabled: b.disabled }));
+  });
+  out.testSendSubmitControls = submitState;
+  checks.submitDisabledForRole = submitState.length > 0 && submitState.every((b) => b.disabled);
+  await page.getByRole('tab', { name: /^Overview$/ }).first().click();
+  await page.waitForTimeout(800);
+  await page.getByRole('tab', { name: /^Send message$/ }).first().click();
+  await page.waitForTimeout(800);
+  await page.getByRole('tab', { name: /Controlled test-send/ }).first().click();
+  await page.waitForTimeout(1200);
+  const body2 = await page.evaluate(() => document.body.innerText);
+  checks.testSendReopenedSameState = body2.includes('Permission Required') === checks.permissionRequiredShown;
+  out.checks = checks;
+  const failed = Object.entries(checks).filter(([, v]) => v !== true).map(([k]) => k);
+  out.verdict = failed.length === 0 ? 'PASS' : 'FAIL';
+  out.failedChecks = failed;
+  await page.screenshot({ path: path.join(outDir, `fa-testsend-reopen-${role}.png`), fullPage: false });
+}
+
+async function n20Check(page, out) {
+  await page.getByRole('tab', { name: /^Providers$/ }).first().click();
+  await page.waitForTimeout(800);
+  await page.getByRole('tab', { name: /Provider configuration/ }).first().click();
+  await page.waitForTimeout(2000);
+  const review = page.getByTestId('provider-proposal-review-card');
+  out.checks = { reviewCardRendered: (await review.count()) > 0 };
+  if (out.checks.reviewCardRendered) {
+    out.text = (await review.innerText()).replace(/\s+/g, ' ').trim();
+    out.checks.noGovernanceButtonsInCard = (await review.getByRole('button').count()) === 0;
+    out.checks.reopenLinkPresent = (await review.getByTestId('provider-review-reopen').count()) === 1;
+    out.checks.messageSentNo = /Message sent\s*No\. Provider configuration governance does not dispatch messages\./.test(out.text);
+  }
+  const failed = Object.entries(out.checks).filter(([, v]) => v !== true).map(([k]) => k);
+  out.verdict = failed.length === 0 ? 'PASS' : 'FAIL';
+  out.failedChecks = failed;
+  if (out.checks.reviewCardRendered) {
+    await review.screenshot({ path: path.join(outDir, `n20-review-card-${role}.png`) });
+  }
 }
 
 (async () => {
@@ -347,6 +499,21 @@ async function n14ReadonlyCheck(page, out) {
     await openNotifications(page);
     if (mode === 'credential') {
       await credentialCheck(page, out);
+      return;
+    }
+    if (mode === 'captures') {
+      out.evidenceClass = 'read-only capture (real API; no writes)';
+      await capturesCheck(page, out);
+      return;
+    }
+    if (mode === 'fa-reopen') {
+      out.evidenceClass = 'read-only reopen (real API; no writes; Test-Send not submitted)';
+      await faReopenCheck(page, out);
+      return;
+    }
+    if (mode === 'n20') {
+      out.evidenceClass = 'read-only (real API; recorded proposals only)';
+      await n20Check(page, out);
       return;
     }
     if (mode === 'n14-readonly') {
@@ -372,7 +539,7 @@ async function n14ReadonlyCheck(page, out) {
     const loaded = await readTemplateBasedOn(page, 'loaded');
     loaded.verdict = judge(loaded);
     out.states.push(loaded);
-    await page.screenshot({ path: path.join(outDir, `based-on-${role}.png`), fullPage: false });
+    await page.screenshot({ path: path.join(outDir, `based-on-${role}.png`), fullPage: false, mask: maskLocators(page) });
   } catch (error) {
     out.error = String(error && error.message).split('\n')[0].slice(0, 240);
   } finally {
