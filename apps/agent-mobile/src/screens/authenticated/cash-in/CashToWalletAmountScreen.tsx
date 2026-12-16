@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { RouteProp } from '@react-navigation/native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -7,7 +7,6 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { theme } from '../../../theme';
 
 const { brand } = theme;
-import { Card } from '../../../components/Card';
 import { CashInProgress } from '../../../components/CashInProgress';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
@@ -68,7 +67,7 @@ export const CashToWalletAmountScreen: React.FC = () => {
           {recipient.receivingNumber}).
         </Text>
 
-        <Card style={styles.card}>
+        <View>
           <Input
             autoCapitalize="none"
             autoCorrect={false}
@@ -105,7 +104,7 @@ export const CashToWalletAmountScreen: React.FC = () => {
             testID="amount-continue"
             style={styles.button}
           />
-        </Card>
+        </View>
 
         <Text style={styles.footerNote}>
           The physical cash remains outside the electronic ledger — MonieNaija records only the
@@ -135,7 +134,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   strong: { fontWeight: theme.typography.weights.bold, color: brand.ink.body },
-  card: {},
   amountInput: {
     minWidth: 0,
     fontSize: 26,
