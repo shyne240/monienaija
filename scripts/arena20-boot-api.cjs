@@ -34,6 +34,13 @@ const path = require('node:path');
 const { createHmac, pbkdf2Sync, randomBytes, randomUUID } = require('node:crypto');
 const EmbeddedPostgres = require('embedded-postgres').default;
 
+// Phone-test mode is isolated test tooling; default capture behavior is unchanged.
+const PHONE_MODE = process.env.ARENA20_PHONE_TEST === '1';
+if (PHONE_MODE) {
+  const { assertConfig, assertNetworkNamespace } = require('./arena20-phone-sandbox.cjs');
+  assertConfig();
+  assertNetworkNamespace();
+}
 const API_PORT = Number(process.env.ARENA20_API_PORT || 3000);
 // Portable temp location (POSIX + WSL-safe). This file mirrors synthetic OTP deliveries for
 // the capture seam: it holds test-only codes/phone numbers, is created mode 600, must never be
@@ -118,11 +125,16 @@ async function main() {
     try {
       if (appRef) await appRef.close();
     } catch {}
+    let clusterStopped = false;
     try {
       await cluster.stop();
+      clusterStopped = true;
     } catch {}
     try {
-      fs.rmSync(runDirectory, { recursive: true, force: true });
+      // Preserve the owned data directory for the parent to stop/recover if shutdown failed.
+      if (!PHONE_MODE || (clusterStopped && !fs.existsSync(path.join(dataDirectory, 'postmaster.pid')))) {
+        fs.rmSync(runDirectory, { recursive: true, force: true });
+      }
     } catch {}
     try {
       fs.unlinkSync(NOTIFICATIONS_FILE);
@@ -220,6 +232,7 @@ async function main() {
 
   class FileMirrorNotificationProvider extends TestNotificationProvider {
     async send(request) {
+      if (PHONE_MODE) throw new Error('Notifications are unavailable in the read-only phone test');
       const result = await super.send(request);
       try {
         const existing = JSON.parse(fs.readFileSync(NOTIFICATIONS_FILE, 'utf8'));
@@ -337,6 +350,13 @@ async function main() {
   });
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
+
+  if (PHONE_MODE) {
+    // No fixture governance, provisioning, funding sidecar or notification mirror in this mode.
+    await app.listen({ port: API_PORT, host: '127.0.0.1' });
+    console.log('ARENA20_PHONE_API_READY');
+    return;
+  }
 
   /*
    * Route BVN/NIN verification to the test-only SYNTHETIC provider through the platform's own

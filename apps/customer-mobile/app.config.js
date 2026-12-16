@@ -24,9 +24,10 @@ function validatePreviewEnvironment() {
   if (process.env.EAS_BUILD_PROFILE !== 'preview') return;
   if (
     process.env.EXPO_PUSH_TEST_DISABLED !== '1' ||
-    process.env.EXPO_PUBLIC_PUSH_DISABLED !== '1'
+    process.env.EXPO_PUBLIC_PUSH_DISABLED !== '1' ||
+    process.env.EXPO_PUBLIC_PHONE_READ_ONLY !== '1'
   ) {
-    throw new Error('EAS preview requires the push-disabled build and runtime configuration.');
+    throw new Error('EAS preview requires push-disabled and read-only runtime configuration.');
   }
   // This variable takes precedence over EXPO_PUBLIC_API_URL in src/config.
   if ((process.env.EXPO_PUBLIC_API_BASE_URL || '').trim()) {

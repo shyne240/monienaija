@@ -10,6 +10,7 @@ const names = [
   'EAS_BUILD_PROFILE',
   'EXPO_PUSH_TEST_DISABLED',
   'EXPO_PUBLIC_PUSH_DISABLED',
+  'EXPO_PUBLIC_PHONE_READ_ONLY',
   'EXPO_PUBLIC_API_URL',
   'EXPO_PUBLIC_API_BASE_URL',
 ];
@@ -29,6 +30,7 @@ const base = {
   EAS_BUILD_PROFILE: 'preview',
   EXPO_PUSH_TEST_DISABLED: '1',
   EXPO_PUBLIC_PUSH_DISABLED: '1',
+  EXPO_PUBLIC_PHONE_READ_ONLY: '1',
 };
 try {
   assert.equal(app.owner, 'monienaija');
@@ -39,6 +41,7 @@ try {
   assert.equal(eas.build.preview.environment, 'preview');
   assert.equal(eas.build.preview.env.EXPO_PUSH_TEST_DISABLED, '1');
   assert.equal(eas.build.preview.env.EXPO_PUBLIC_PUSH_DISABLED, '1');
+  assert.equal(eas.build.preview.env.EXPO_PUBLIC_PHONE_READ_ONLY, '1');
   assert.equal(eas.build.preview.env.EXPO_PUBLIC_API_URL, undefined);
   for (const url of [
     '',
@@ -57,6 +60,7 @@ try {
   const valid = { ...base, EXPO_PUBLIC_API_URL: 'https://preview-check.example.ng' };
   assert.throws(() => resolve({ ...valid, EXPO_PUSH_TEST_DISABLED: '0' }));
   assert.throws(() => resolve({ ...valid, EXPO_PUBLIC_PUSH_DISABLED: '0' }));
+  assert.throws(() => resolve({ ...valid, EXPO_PUBLIC_PHONE_READ_ONLY: '0' }));
   assert.throws(() => resolve({ ...valid, EXPO_PUBLIC_API_BASE_URL: 'https://elsewhere.example.ng' }));
   const resolved = resolve(valid);
   assert.equal(resolved.extra.eas.projectId, app.extra.eas.projectId);
