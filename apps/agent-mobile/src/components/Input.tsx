@@ -16,12 +16,14 @@ interface InputProps extends TextInputProps {
   label?: string;
   error?: string;
   helperText?: string;
+  prefix?: string;
 }
 
 export const Input: React.FC<InputProps> = ({
   label,
   error,
   helperText,
+  prefix,
   style,
   onFocus,
   onBlur,
@@ -59,6 +61,11 @@ export const Input: React.FC<InputProps> = ({
           !!error && styles.errorInput,
         ]}
       >
+        {!!prefix && (
+          <Text style={styles.prefix} accessibilityElementsHidden importantForAccessibility="no">
+            {prefix}
+          </Text>
+        )}
         <TextInput
           placeholderTextColor={theme.colors.neutral.gray}
           style={[styles.input, multiline && styles.inputMultiline, style]}
@@ -97,6 +104,12 @@ const styles = StyleSheet.create({
     backgroundColor: brand.surface.page,
     paddingHorizontal: theme.spacing.md,
     height: 52,
+  },
+  prefix: {
+    fontSize: theme.typography.sizes.lg,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.ink.muted,
+    marginRight: theme.spacing.sm,
   },
   input: {
     flex: 1,

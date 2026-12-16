@@ -10,6 +10,8 @@ import { AGENT_TRANSACTION_PIN_LENGTH } from '../../../config/credential-format'
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { ReviewAmountGlyph } from '../../../components/ReviewAmountGlyph';
+import { RecipientIdentityGlyph } from '../../../components/RecipientIdentityGlyph';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import { MfaChallengeCard } from '../../../components/MfaChallengeCard';
@@ -438,12 +440,17 @@ export const WalletToCashConfirmScreen: React.FC = () => {
         <Text style={styles.title}>Confirm Wallet→Cash</Text>
 
         <Card style={styles.summaryCard} testID="w2c-confirm-summary-card">
-          <SummaryRow label="Customer" value={customer.display} testID="w2c-confirm-customer" />
-          <SummaryRow
-            label="Receiving number"
-            value={customer.receivingNumber}
-            testID="w2c-confirm-number"
-          />
+          <View style={styles.identityRow}>
+            <RecipientIdentityGlyph />
+            <View style={styles.identityContent}>
+              <SummaryRow label="Customer" value={customer.display} testID="w2c-confirm-customer" />
+              <SummaryRow
+                label="Receiving number"
+                value={customer.receivingNumber}
+                testID="w2c-confirm-number"
+              />
+            </View>
+          </View>
           <SummaryRow
             label="Amount to cash out"
             highlighted
@@ -681,7 +688,8 @@ interface SummaryRowProps {
 
 const SummaryRow: React.FC<SummaryRowProps> = ({ label, value, testID, highlighted }) => (
   <View style={[styles.row, highlighted && styles.highlightedRow]}>
-    <Text style={styles.rowLabel}>{label}</Text>
+    {highlighted && <ReviewAmountGlyph />}
+    <Text style={[styles.rowLabel, highlighted && styles.highlightedLabel]}>{label}</Text>
     <Text style={styles.rowValue} testID={testID}>
       {value}
     </Text>
@@ -701,6 +709,8 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weights.bold,
     color: brand.ink.strong,
   },
+  identityRow: { flexDirection: 'row', alignItems: 'stretch', marginBottom: theme.spacing.md },
+  identityContent: { flex: 1, minWidth: 0 },
   card: {},
   highlightedRow: {
     backgroundColor: brand.wash.cream,
@@ -713,6 +723,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: theme.spacing.xs,
+  },
+  highlightedLabel: {
+    flex: 1,
+    fontWeight: theme.typography.weights.semibold,
+    color: brand.ink.strong,
   },
   rowLabel: {
     fontSize: theme.typography.sizes.sm,

@@ -359,6 +359,8 @@ test('disposable trusted evidence recipient lookup and safe navigation', async (
       mask: [page.getByText(/Crediting wallet of/)],
     });
     await page.getByTestId('amount-input').fill('2500');
+    await page.getByTestId('amount-input').blur();
+    expect(await page.getByTestId('amount-input').inputValue()).toBe('2,500.00');
     expect(await page.getByTestId('amount-preview').innerText()).toContain('2,500.00');
     await page.screenshot({
       path: '.handoff/agent-audit-resumption/current/recipient-b7.png',
@@ -422,6 +424,8 @@ test('disposable trusted evidence recipient lookup and safe navigation', async (
       mask: [page.getByText(/Debiting customer wallet of/)],
     });
     await page.getByTestId('w2c-amount-input').fill('1500');
+    await page.getByTestId('w2c-amount-input').blur();
+    expect(await page.getByTestId('w2c-amount-input').inputValue()).toBe('1,500.00');
     expect(await page.getByTestId('w2c-amount-preview').innerText()).toContain('1,500.00');
     await page.screenshot({
       path: '.handoff/agent-audit-resumption/current/recipient-c7.png',

@@ -14,6 +14,7 @@ import {
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { ReviewAmountGlyph } from '../../../components/ReviewAmountGlyph';
 import { RecipientIdentityGlyph } from '../../../components/RecipientIdentityGlyph';
 import { CashInProgress } from '../../../components/CashInProgress';
 import { Button } from '../../../components/Button';
@@ -259,7 +260,8 @@ interface SummaryRowProps {
 
 const SummaryRow: React.FC<SummaryRowProps> = ({ label, value, testID, highlighted }) => (
   <View style={[styles.row, highlighted && styles.highlightedRow]}>
-    <Text style={styles.rowLabel}>{label}</Text>
+    {highlighted && <ReviewAmountGlyph />}
+    <Text style={[styles.rowLabel, highlighted && styles.highlightedLabel]}>{label}</Text>
     <Text style={styles.rowValue} testID={testID}>
       {value}
     </Text>
@@ -314,12 +316,19 @@ const styles = StyleSheet.create({
     backgroundColor: brand.green.wash,
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.md,
+    marginTop: theme.spacing.xs,
   },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: theme.spacing.xs,
+  },
+  highlightedLabel: {
+    flex: 1,
+    fontWeight: theme.typography.weights.semibold,
+    color: brand.ink.strong,
   },
   rowLabel: {
     fontSize: theme.typography.sizes.sm,

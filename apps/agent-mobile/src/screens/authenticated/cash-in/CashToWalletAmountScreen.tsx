@@ -74,10 +74,14 @@ export const CashToWalletAmountScreen: React.FC = () => {
             autoCorrect={false}
             keyboardType="decimal-pad"
             label="Amount (NGN)"
+            prefix="₦"
             style={styles.amountInput}
             placeholder="0.00"
             value={nairaInput}
             testID="amount-input"
+            onBlur={() => {
+              if (amountMinor) setNairaInput(formatNairaFromMinor(amountMinor).slice(1));
+            }}
             onChangeText={(text) => {
               setNairaInput(text);
               setError('');

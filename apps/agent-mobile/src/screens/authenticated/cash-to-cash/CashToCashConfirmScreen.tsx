@@ -10,6 +10,7 @@ import { AGENT_TRANSACTION_PIN_LENGTH } from '../../../config/credential-format'
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { ReviewAmountGlyph } from '../../../components/ReviewAmountGlyph';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import { toPressHandler } from '../../../utils/press-handler';
@@ -281,7 +282,8 @@ interface SummaryRowProps {
 
 const SummaryRow: React.FC<SummaryRowProps> = ({ label, value, testID, highlighted }) => (
   <View style={[styles.row, highlighted && styles.highlightedRow]}>
-    <Text style={styles.rowLabel}>{label}</Text>
+    {highlighted && <ReviewAmountGlyph />}
+    <Text style={[styles.rowLabel, highlighted && styles.highlightedLabel]}>{label}</Text>
     <Text style={styles.rowValue} testID={testID}>
       {value}
     </Text>
@@ -318,6 +320,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: theme.spacing.xs,
+  },
+  highlightedLabel: {
+    flex: 1,
+    fontWeight: theme.typography.weights.semibold,
+    color: brand.ink.strong,
   },
   rowLabel: {
     fontSize: theme.typography.sizes.sm,

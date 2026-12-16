@@ -275,6 +275,19 @@ describe('Wallet→Cash — Step 2: Amount Entry Screen', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
+  test('formats valid amounts on blur without repairing invalid input', () => {
+    const { getByTestId } = wrap(<WalletToCashAmountScreen />);
+    const input = getByTestId('w2c-amount-input');
+    fireEvent.changeText(input, '2500.5');
+    fireEvent(input, 'blur');
+    expect(getByTestId('w2c-amount-input').props.value).toBe('2,500.50');
+    fireEvent.changeText(input, '1.555');
+    fireEvent(input, 'blur');
+    expect(getByTestId('w2c-amount-input').props.value).toBe('1.555');
+    fireEvent.press(getByTestId('w2c-amount-continue'));
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   test('valid amount navigates to confirm with idempotency key starting with w2c-', async () => {
     const { getByTestId, getByText } = wrap(<WalletToCashAmountScreen />);
 
@@ -313,8 +326,11 @@ describe('Wallet→Cash — Step 3: Confirmation & Multi-party Authorization', (
     mockRoute = { key: 'k', name: 'WalletToCashConfirm', params };
   });
 
-  test('summary displays authoritative customer identity and amount without client-side fee math', () => {
+  test('summary displays authoritative customer identity and amount without client-side fee math', async () => {
     const { getByText, getByTestId } = wrap(<WalletToCashConfirmScreen />);
+    await waitFor(() =>
+      expect(getByTestId('w2c-confirm-submit').props.accessibilityState.disabled).toBe(false),
+    );
     expect(getByTestId('w2c-confirm-summary-card')).toBeTruthy();
     expect(getByText('Ada Nnaji')).toBeTruthy();
     expect(getByText('8000000001')).toBeTruthy();

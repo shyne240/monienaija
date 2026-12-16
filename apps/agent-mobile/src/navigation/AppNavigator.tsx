@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { NavigationContainerRef } from '@react-navigation/native';
 
 import { theme } from '../theme';
+import { BrandWordmark } from '../components/BrandWordmark';
 
 const { brand } = theme;
 import type { RootStackParamList } from './types';
@@ -298,17 +299,17 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="CashToWallet"
             component={CashToWalletRecipientScreen}
-            options={{ title: 'Cash-in' }}
+            options={{ title: 'Cash-in', headerTitle: () => <BrandWordmark width={130} /> }}
           />
           <Stack.Screen
             name="CashToWalletAmount"
             component={CashToWalletAmountScreen}
-            options={{ title: 'Amount' }}
+            options={{ title: 'Cash-in' }}
           />
           <Stack.Screen
             name="CashToWalletConfirm"
             component={CashToWalletConfirmScreen}
-            options={{ title: 'Confirm & Authorize', headerBackVisible: false }}
+            options={{ title: 'Cash-in', headerBackVisible: false }}
           />
           <Stack.Screen
             name="CashToWalletSuccess"
@@ -318,7 +319,10 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="CashToCash"
             component={CashToCashRecipientScreen}
-            options={{ title: 'Send cash · Cash to cash' }}
+            options={{
+              title: 'Send cash · Cash to cash',
+              headerTitle: () => <BrandWordmark width={130} />,
+            }}
           />
           <Stack.Screen
             name="CashToCashAmount"
@@ -328,7 +332,7 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="CashToCashConfirm"
             component={CashToCashConfirmScreen}
-            options={{ title: 'Confirm & Authorize', headerBackVisible: false }}
+            options={{ title: 'Send cash · Cash to cash', headerBackVisible: false }}
           />
           <Stack.Screen
             name="CashToCashSuccess"
@@ -353,17 +357,17 @@ export const AppNavigator: React.FC = () => {
           <Stack.Screen
             name="WalletToCash"
             component={WalletToCashRecipientScreen}
-            options={{ title: 'Cash-out' }}
+            options={{ title: 'Cash-out', headerTitle: () => <BrandWordmark width={130} /> }}
           />
           <Stack.Screen
             name="WalletToCashAmount"
             component={WalletToCashAmountScreen}
-            options={{ title: 'Amount' }}
+            options={{ title: 'Cash-out' }}
           />
           <Stack.Screen
             name="WalletToCashConfirm"
             component={WalletToCashConfirmScreen}
-            options={{ title: 'Confirm & Authorize', headerBackVisible: false }}
+            options={{ title: 'Cash-out', headerBackVisible: false }}
           />
           <Stack.Screen
             name="WalletToCashSuccess"

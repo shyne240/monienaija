@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { RouteProp } from '@react-navigation/native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -8,6 +8,7 @@ import { theme } from '../../../theme';
 
 const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { RecipientIdentityGlyph } from '../../../components/RecipientIdentityGlyph';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import {
@@ -60,10 +61,13 @@ export const WalletToCashAmountScreen: React.FC = () => {
     >
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.title}>How much cash does the customer want?</Text>
-        <Text style={styles.helper}>
-          Debiting customer wallet of <Text style={styles.strong}>{customer.display}</Text> (
-          {customer.receivingNumber}).
-        </Text>
+        <View style={styles.customerBanner}>
+          <RecipientIdentityGlyph />
+          <Text style={styles.helper}>
+            Debiting customer wallet of <Text style={styles.strong}>{customer.display}</Text> (
+            {customer.receivingNumber}).
+          </Text>
+        </View>
 
         <Card style={styles.card}>
           <Input
@@ -71,10 +75,14 @@ export const WalletToCashAmountScreen: React.FC = () => {
             autoCorrect={false}
             keyboardType="decimal-pad"
             label="Amount (NGN)"
+            prefix="₦"
             style={styles.amountInput}
             placeholder="0.00"
             value={nairaInput}
             testID="w2c-amount-input"
+            onBlur={() => {
+              if (amountMinor) setNairaInput(formatNairaFromMinor(amountMinor).slice(1));
+            }}
             onChangeText={(text) => {
               setNairaInput(text);
               setError('');
@@ -123,11 +131,19 @@ const styles = StyleSheet.create({
     color: brand.ink.strong,
   },
   helper: {
+    flex: 1,
     fontSize: theme.typography.sizes.sm,
     color: brand.ink.muted,
     lineHeight: 20,
   },
   strong: { fontWeight: theme.typography.weights.bold, color: brand.ink.body },
+  customerBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: theme.spacing.md,
+    borderRadius: theme.radius.md,
+    backgroundColor: brand.green.wash,
+  },
   card: {},
   amountInput: {
     minWidth: 0,

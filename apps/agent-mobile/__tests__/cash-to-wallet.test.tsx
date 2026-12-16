@@ -214,6 +214,19 @@ describe('Cash→Wallet — amount step', () => {
     expect(formatNairaFromMinor('250000')).toBe('₦2,500.00');
   });
 
+  test('formats valid amounts on blur without repairing invalid input', () => {
+    const { getByTestId } = wrap(<CashToWalletAmountScreen />);
+    const input = getByTestId('amount-input');
+    fireEvent.changeText(input, '2500.5');
+    fireEvent(input, 'blur');
+    expect(getByTestId('amount-input').props.value).toBe('2,500.50');
+    fireEvent.changeText(input, '1.555');
+    fireEvent(input, 'blur');
+    expect(getByTestId('amount-input').props.value).toBe('1.555');
+    fireEvent.press(getByTestId('amount-continue'));
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   test('valid amount navigates to confirm with ONE idempotency key for attempt', async () => {
     const { getByTestId } = wrap(<CashToWalletAmountScreen />);
     fireEvent.changeText(getByTestId('amount-input'), '2500');
