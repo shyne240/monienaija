@@ -48,7 +48,7 @@ Arena17 review source: Drive file `1BJb17zHRJbCHYqnGgjEfzhALjkLCBhit`
 - `test/v1-commercial-02-product-catalogue.integration.spec.ts` (real PG 18.4): PASS
 - `test/commercial-stored-request-details-execution.integration.spec.ts` (real HTTP + PG 18.4): PASS
 - `apps/admin-web` `npx tsc --noEmit`, `npx jest --testPathPattern='m2-commercial|pricing'` (3/3 suites, 89/89 tests), `npm run build`: PASS
-- Note on unrequested full Admin Web run: An initial run using Jest 29 with the wrong plural flag executed all 171 suites (`163 passed, 7 failed, 1 skipped` in unrelated pre-existing screens); zero R9/R10 files were changed in `apps/admin-web`.
+- Note on unrequested full Admin Web run: An initial run using Jest 29 with the wrong plural flag (`--testPathPatterns`) executed all 171 suites (`163 passed, 7 failed, 1 skipped`; `1723 passed, 23 failed, 7 skipped` tests). Those 7 failing suites are **unclassified**: baseline reproduction on `621fcdacf51b6e9247d1c04f57faec35152c057b` was not performed, so they are not attributed as pre-existing. Zero R9/R10 files were changed in `apps/admin-web` by this R11 fix.
 
 ## 5. Changed Files (R9 Review Fix Commit, Stacked on `d81df41`)
 
