@@ -9,9 +9,9 @@ Branch `arena/2e7ff539-monienaija`. Starts from `f54b07e`. Local commits only: n
 - P19 changed-receipt acceptance in Arena 24 therefore remains unverified in the integrated shell. The earlier "acceptance remains OPEN" wording in `UAT-RECORD.md` describes the R6-era state and is superseded; the "superseded" line is qualified accordingly.
 - Governed P19 acceptance is not claimed from the product "Submit for approval" path (direct PATCH).
 
-## 2. Pending Arena 33 stack (not merged)
+## 2. Arena 33 R9–R11 (integrated locally, not pushed)
 
-See `PENDING-LANE-INTEGRATIONS-2026-12-16.md`. Origin tip `arena/68f7b849-monienaija` is `c80d0c53e10863dd753f170ef18558954c155aa9`. That commit is not in the local object store. It is recorded as pending integration, not fetched or merged here.
+Arena 33 origin tip `c80d0c53e10863dd753f170ef18558954c155aa9` was fetched and merged locally as `6b12b43`. Arena 21 reviewed it with no blocking findings. Arena 24's own checks and remaining gaps are in `PRICING-R9-R11-INTEGRATION-ARENA24-RECORD.md`. The earlier "review running" and "unclassified failures" wording is withdrawn: the 23 failing Admin Web tests reproduce identically at baseline `95e95ab`.
 
 ## 3. Publication masking of R7/R8 approval/proposal identifiers
 

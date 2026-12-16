@@ -1,0 +1,109 @@
+{
+  "tag": "r9int",
+  "baseUrl": "http://127.0.0.1:5173",
+  "walk": [
+    {
+      "id": "P15",
+      "status": "rejected-or-failed"
+    },
+    {
+      "id": "P16",
+      "status": "captured"
+    },
+    {
+      "id": "P17",
+      "status": "captured"
+    },
+    {
+      "id": "P18",
+      "status": "captured"
+    },
+    {
+      "id": "P19",
+      "status": "captured"
+    },
+    {
+      "id": "P20",
+      "status": "rejected-or-failed"
+    },
+    {
+      "id": "P21",
+      "status": "rejected-or-failed"
+    }
+  ],
+  "refusals": {
+    "p18Blank": {
+      "invalidFields": null,
+      "receiptVisible": null,
+      "writes": []
+    },
+    "p19ReasonOnly": {
+      "invalidFields": [
+        "code",
+        "name",
+        "domain",
+        "currency",
+        "productScope",
+        "status",
+        "configurationStatus"
+      ],
+      "receiptVisible": false,
+      "writes": []
+    },
+    "p19Incomplete": {
+      "invalidFields": [
+        "code",
+        "domain",
+        "currency",
+        "productScope",
+        "status",
+        "configurationStatus"
+      ],
+      "receiptVisible": null,
+      "writes": []
+    }
+  },
+  "limitRefusals": {
+    "caseA": {
+      "invalidFields": [
+        "limitProfileCode",
+        "product",
+        "currency",
+        "dimension",
+        "effectiveFrom"
+      ],
+      "receiptVisible": false,
+      "writes": []
+    },
+    "caseB": {
+      "invalidFields": [
+        "product",
+        "currency",
+        "dimension",
+        "effectiveFrom"
+      ],
+      "receiptVisible": false,
+      "writes": []
+    },
+    "caseC": {
+      "invalidFields": [
+        "effectiveFrom"
+      ],
+      "receiptVisible": false,
+      "writes": []
+    },
+    "mismatchAndWindow": {
+      "invalidFields": [
+        "limitValueMinor",
+        "limitValueCount",
+        "effectiveTo"
+      ],
+      "receiptVisible": false,
+      "writes": []
+    }
+  },
+  "auditor": null,
+  "productCreate": null,
+  "consoleErrors": [],
+  "writes": []
+}

@@ -60,8 +60,8 @@ because it would change the shared navigation policy and the unsaved-change guar
 
 ## Pending integration
 
-- Arena33 R8 client-validation fix: published at `1bc383580f8eaaafd31cf4bb03792ba1a0e1788f`.
-  Tracked as pending integration, awaiting Arena21 review. Not merged and not duplicated here.
+- Arena33 R8 client-validation fix `1bc383580f8eaaafd31cf4bb03792ba1a0e1788f`: integrated locally at `5f02cd4` (not pushed).
+- Arena33 R9–R11 `c80d0c53e10863dd753f170ef18558954c155aa9`: independently reviewed by Arena21 (no blocking findings); integrated locally at `6b12b43` (not pushed). See `PRICING-R9-R11-INTEGRATION-ARENA24-RECORD.md`.
 
 ## Commit record
 
