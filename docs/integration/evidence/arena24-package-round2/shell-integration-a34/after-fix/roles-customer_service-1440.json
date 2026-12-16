@@ -1,0 +1,58 @@
+{
+  "mode": "roles",
+  "role": "CUSTOMER_SERVICE",
+  "width": 1440,
+  "height": 800,
+  "webTarget": "http://127.0.0.1:5173/",
+  "startedAt": "2026-12-16T15:57:07.222Z",
+  "fixtureSource": "route-intercepted synthetic GET responses (support tickets, institutions); real backend otherwise",
+  "fixtureResponses": {
+    "/api/v1/internal/support/tickets": 4
+  },
+  "blockedWrites": [],
+  "observedWrites": [],
+  "checks": [
+    {
+      "name": "role CUSTOMER_SERVICE: \"Support Inbox\" visible",
+      "ok": true
+    },
+    {
+      "name": "role CUSTOMER_SERVICE: \"Fraud cases\" not visible",
+      "ok": true
+    },
+    {
+      "name": "role CUSTOMER_SERVICE: \"Compliance cases\" not visible",
+      "ok": true
+    },
+    {
+      "name": "role CUSTOMER_SERVICE: \"KYC providers\" not visible",
+      "ok": true
+    },
+    {
+      "name": "role CUSTOMER_SERVICE: \"Institution directory\" not visible",
+      "ok": true
+    }
+  ],
+  "results": {
+    "navLabels": [
+      "▦",
+      "♙",
+      "‹",
+      "Overview",
+      "Dashboard",
+      "Customers",
+      "Customers",
+      "Find a record",
+      "Customer classes",
+      "Support",
+      "Support Inbox"
+    ]
+  },
+  "finishedAt": "2026-12-16T15:57:09.988Z",
+  "summary": {
+    "checks": 5,
+    "failed": 0,
+    "blockedWrites": 0,
+    "observedWrites": 0
+  }
+}

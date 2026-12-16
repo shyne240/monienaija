@@ -1,0 +1,84 @@
+{
+  "mode": "focus",
+  "role": "CUSTOMER_SERVICE",
+  "width": 390,
+  "height": 844,
+  "webTarget": "http://127.0.0.1:5173/",
+  "startedAt": "2026-12-16T15:56:44.542Z",
+  "fixtureSource": "route-intercepted synthetic GET responses (support tickets, institutions); real backend otherwise",
+  "fixtureResponses": {
+    "/api/v1/internal/support/tickets": 6
+  },
+  "blockedWrites": [],
+  "observedWrites": [],
+  "checks": [
+    {
+      "name": "programmatic focus of workspace controls is not hidden under sticky chrome",
+      "ok": false,
+      "detail": {
+        "checked": 20,
+        "offending": 1
+      }
+    },
+    {
+      "name": "forward keyboard focus visible below sticky chrome",
+      "ok": true,
+      "detail": {
+        "offending": 0
+      }
+    },
+    {
+      "name": "reverse keyboard focus visible below sticky chrome",
+      "ok": false,
+      "detail": {
+        "offending": 3
+      }
+    }
+  ],
+  "results": {
+    "controlCount": 20,
+    "programmaticOffending": [
+      {
+        "i": 13,
+        "top": -1,
+        "stackBottom": 56,
+        "tag": "div",
+        "label": "Support tickets"
+      }
+    ],
+    "forwardOffending": [],
+    "reverseOffending": [
+      {
+        "i": 7,
+        "top": 20,
+        "stackBottom": 56,
+        "tag": "input",
+        "label": "Search tickets",
+        "scroller": "mn-shell"
+      },
+      {
+        "i": 21,
+        "top": -1,
+        "stackBottom": 56,
+        "tag": "div",
+        "label": "Support tickets",
+        "scroller": "mn-shell"
+      },
+      {
+        "i": 28,
+        "top": 46,
+        "stackBottom": 56,
+        "tag": "button",
+        "label": "+ New support ticket",
+        "scroller": "mn-shell"
+      }
+    ]
+  },
+  "finishedAt": "2026-12-16T15:56:54.637Z",
+  "summary": {
+    "checks": 3,
+    "failed": 2,
+    "blockedWrites": 0,
+    "observedWrites": 0
+  }
+}

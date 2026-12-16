@@ -18,8 +18,11 @@
 }
 
 /* Skip link: first focusable element, visible only when focused. */
+/* Fixed, not absolute: after the page scrolls, an absolutely positioned link sits above the
+   viewport and focus cannot bring it into view under the sticky command bar. z-index 300 keeps
+   it above the sticky shell stack (z-index 20-22) when focused. */
 .mn-skip-link {
-  position: absolute;
+  position: fixed;
   top: -60px;
   left: var(--mn-space-4);
   z-index: 300;

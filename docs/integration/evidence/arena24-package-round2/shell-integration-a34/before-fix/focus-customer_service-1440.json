@@ -1,0 +1,113 @@
+{
+  "mode": "focus",
+  "role": "CUSTOMER_SERVICE",
+  "width": 1440,
+  "height": 800,
+  "webTarget": "http://127.0.0.1:5173/",
+  "startedAt": "2026-12-16T15:56:24.138Z",
+  "fixtureSource": "route-intercepted synthetic GET responses (support tickets, institutions); real backend otherwise",
+  "fixtureResponses": {
+    "/api/v1/internal/support/tickets": 6
+  },
+  "blockedWrites": [],
+  "observedWrites": [],
+  "checks": [
+    {
+      "name": "programmatic focus of workspace controls is not hidden under sticky chrome",
+      "ok": false,
+      "detail": {
+        "checked": 20,
+        "offending": 4
+      }
+    },
+    {
+      "name": "forward keyboard focus visible below sticky chrome",
+      "ok": true,
+      "detail": {
+        "offending": 0
+      }
+    },
+    {
+      "name": "reverse keyboard focus visible below sticky chrome",
+      "ok": false,
+      "detail": {
+        "offending": 4
+      }
+    }
+  ],
+  "results": {
+    "controlCount": 20,
+    "programmaticOffending": [
+      {
+        "i": 2,
+        "top": 0,
+        "stackBottom": 62,
+        "tag": "input",
+        "label": "Search tickets"
+      },
+      {
+        "i": 3,
+        "top": 0,
+        "stackBottom": 62,
+        "tag": "select",
+        "label": "Filter support queue by status"
+      },
+      {
+        "i": 4,
+        "top": 0,
+        "stackBottom": 62,
+        "tag": "button",
+        "label": "Search"
+      },
+      {
+        "i": 5,
+        "top": 0,
+        "stackBottom": 62,
+        "tag": "button",
+        "label": "Refresh"
+      }
+    ],
+    "forwardOffending": [],
+    "reverseOffending": [
+      {
+        "i": 23,
+        "top": 0,
+        "stackBottom": 62,
+        "tag": "button",
+        "label": "Refresh",
+        "scroller": null
+      },
+      {
+        "i": 24,
+        "top": 0,
+        "stackBottom": 62,
+        "tag": "button",
+        "label": "Search",
+        "scroller": null
+      },
+      {
+        "i": 25,
+        "top": 0,
+        "stackBottom": 62,
+        "tag": "select",
+        "label": "Filter support queue by status",
+        "scroller": null
+      },
+      {
+        "i": 26,
+        "top": 0,
+        "stackBottom": 62,
+        "tag": "input",
+        "label": "Search tickets",
+        "scroller": null
+      }
+    ]
+  },
+  "finishedAt": "2026-12-16T15:56:33.877Z",
+  "summary": {
+    "checks": 3,
+    "failed": 2,
+    "blockedWrites": 0,
+    "observedWrites": 0
+  }
+}

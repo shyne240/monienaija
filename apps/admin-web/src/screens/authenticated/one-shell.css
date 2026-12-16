@@ -54,6 +54,9 @@
  .one-command-bar { position:sticky;top:0;min-width:0;height:62px;box-sizing:border-box;z-index:20; }
  .mn-shell__content { min-height:calc(100vh - 62px); }
 }
+/* Focus and anchor scrolling must not land controls under the sticky command bar (62px at >=1024px;
+   56px top bar plus 67px command bar below 1024px). Arena 34 integration finding. */
+html { scroll-padding-top:70px; }
 .one-account { position:relative;flex:none; }
 .one-account__trigger { display:flex;align-items:center;gap:10px;border:0;background:transparent;color:#143225;font:inherit;font-size:12px;font-weight:700;cursor:pointer;padding:5px;border-radius:8px; }
 .one-account__trigger:hover,.one-account__trigger[aria-expanded='true'] { background:#edf4ec; }
@@ -64,6 +67,7 @@
 .one-account__menu>button { width:100%;border:0;background:transparent;text-align:left;padding:11px 10px;border-radius:6px;color:#145b38;font:inherit;font-weight:700;cursor:pointer; }.one-account__menu>button:hover { background:#eaf3e9; }
 .one-account button:focus-visible,.one-nav-collapse:focus-visible,.one-nav-expand:focus-visible { outline:2px solid #15744a;outline-offset:2px; }
 @media(max-width:1023px){
+ html { scroll-padding-top:131px; }
  .mn-shell__topbar { position:sticky;top:0;z-index:22; }
  .one-command-bar { position:sticky;top:56px;z-index:21;gap:10px; }
  .one-command-search { min-width:0;flex:1; }

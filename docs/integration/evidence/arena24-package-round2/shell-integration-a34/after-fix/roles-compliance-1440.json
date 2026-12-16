@@ -1,0 +1,63 @@
+{
+  "mode": "roles",
+  "role": "COMPLIANCE",
+  "width": 1440,
+  "height": 800,
+  "webTarget": "http://127.0.0.1:5173/",
+  "startedAt": "2026-12-16T15:57:10.405Z",
+  "fixtureSource": "route-intercepted synthetic GET responses (support tickets, institutions); real backend otherwise",
+  "fixtureResponses": {},
+  "blockedWrites": [],
+  "observedWrites": [],
+  "checks": [
+    {
+      "name": "role COMPLIANCE: \"Compliance cases\" visible",
+      "ok": true
+    },
+    {
+      "name": "role COMPLIANCE: \"KYC providers\" visible",
+      "ok": true
+    },
+    {
+      "name": "role COMPLIANCE: \"Institution directory\" visible",
+      "ok": true
+    },
+    {
+      "name": "role COMPLIANCE: \"Fraud cases\" not visible",
+      "ok": true
+    },
+    {
+      "name": "role COMPLIANCE: \"Support Inbox\" not visible",
+      "ok": true
+    }
+  ],
+  "results": {
+    "navLabels": [
+      "▦",
+      "♙",
+      "◈",
+      "◇",
+      "‹",
+      "Overview",
+      "Dashboard",
+      "Customers",
+      "Customers",
+      "Find a record",
+      "Customer classes",
+      "Institutions",
+      "Institution directory",
+      "Risk & compliance",
+      "KYC reviews",
+      "KYC providers",
+      "KYC tier policies",
+      "Compliance cases"
+    ]
+  },
+  "finishedAt": "2026-12-16T15:57:13.086Z",
+  "summary": {
+    "checks": 5,
+    "failed": 0,
+    "blockedWrites": 0,
+    "observedWrites": 0
+  }
+}
