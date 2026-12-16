@@ -1,0 +1,117 @@
+{
+  "mode": "compact",
+  "role": "CUSTOMER_SERVICE",
+  "width": 390,
+  "height": 844,
+  "webTarget": "http://127.0.0.1:5173/",
+  "startedAt": "2026-12-16T20:44:43.382Z",
+  "fixtureSource": "route-intercepted synthetic GET responses (support tickets, institutions); real backend otherwise",
+  "fixtureResponses": {
+    "/api/v1/internal/support/tickets": 4
+  },
+  "blockedWrites": [],
+  "observedWrites": [],
+  "checks": [
+    {
+      "name": "compact menu toggle visible",
+      "ok": true
+    },
+    {
+      "name": "compact drawer opens",
+      "ok": true
+    },
+    {
+      "name": "Escape closes compact drawer",
+      "ok": true
+    },
+    {
+      "name": "focus returns to the menu toggle",
+      "ok": true
+    },
+    {
+      "name": "close button dismisses the drawer",
+      "ok": true
+    },
+    {
+      "name": "focus returns to the menu toggle after the close button",
+      "ok": true
+    },
+    {
+      "name": "backdrop tap dismisses the drawer",
+      "ok": true,
+      "detail": {
+        "tapX": 355.390625,
+        "tapY": 300
+      }
+    },
+    {
+      "name": "focus returns to the menu toggle after backdrop dismissal",
+      "ok": true
+    },
+    {
+      "name": "authorised item closes the drawer and navigates",
+      "ok": true
+    },
+    {
+      "name": "document width equals viewport in compact layout",
+      "ok": true,
+      "detail": {
+        "sw": 390,
+        "vw": 390
+      }
+    }
+  ],
+  "results": {
+    "drawerScroll": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "groups": 3,
+      "scrollableGroups": 0,
+      "states": [
+        {
+          "found": true,
+          "group": null,
+          "scroller": "none",
+          "scrollable": false,
+          "overflowY": null,
+          "lastVisibleAtStart": true,
+          "scrolled": false,
+          "pageMoved": false,
+          "reachedLast": null
+        },
+        {
+          "found": true,
+          "group": "Customers",
+          "scroller": "none",
+          "scrollable": false,
+          "overflowY": null,
+          "lastVisibleAtStart": true,
+          "scrolled": false,
+          "pageMoved": false,
+          "reachedLast": null
+        },
+        {
+          "found": true,
+          "group": "Support",
+          "scroller": "none",
+          "scrollable": false,
+          "overflowY": null,
+          "lastVisibleAtStart": true,
+          "scrolled": false,
+          "pageMoved": false,
+          "reachedLast": null
+        }
+      ],
+      "note": "no drawer group exceeds the drawer height at this viewport; local scroll not exercised"
+    }
+  },
+  "finishedAt": "2026-12-16T20:44:51.495Z",
+  "summary": {
+    "checks": 10,
+    "failed": 0,
+    "blockedWrites": 0,
+    "observedWrites": 0
+  }
+}

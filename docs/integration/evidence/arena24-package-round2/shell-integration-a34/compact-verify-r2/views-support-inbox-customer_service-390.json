@@ -1,0 +1,63 @@
+{
+  "mode": "views",
+  "role": "CUSTOMER_SERVICE",
+  "width": 390,
+  "height": 844,
+  "webTarget": "http://127.0.0.1:5173/",
+  "startedAt": "2026-12-16T20:44:06.046Z",
+  "fixtureSource": "route-intercepted synthetic GET responses (support tickets, institutions); real backend otherwise",
+  "fixtureResponses": {
+    "/api/v1/internal/support/tickets": 6
+  },
+  "blockedWrites": [],
+  "observedWrites": [],
+  "checks": [
+    {
+      "name": "document width equals viewport",
+      "ok": true,
+      "detail": {
+        "docScrollWidth": 390,
+        "viewport": 390
+      }
+    },
+    {
+      "name": "no element overflows the viewport outside a local scroller",
+      "ok": true,
+      "detail": {
+        "count": 0
+      }
+    },
+    {
+      "name": "a heading is rendered in the workspace",
+      "ok": true,
+      "detail": {
+        "heading": "Support inbox"
+      }
+    }
+  ],
+  "results": {
+    "views": {
+      "navLabel": "Support Inbox",
+      "viewport": 390,
+      "docScrollWidth": 390,
+      "heading": "Support inbox",
+      "unscrolledOverflow": 0,
+      "overflowSample": [],
+      "tables": [
+        {
+          "tableWidth": 680,
+          "localScroller": true
+        }
+      ],
+      "drawerOpen": false,
+      "screenshot": "views-support-inbox-customer_service-390.png"
+    }
+  },
+  "finishedAt": "2026-12-16T20:44:11.797Z",
+  "summary": {
+    "checks": 3,
+    "failed": 0,
+    "blockedWrites": 0,
+    "observedWrites": 0
+  }
+}

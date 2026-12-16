@@ -509,6 +509,73 @@ async function runCompact(page) {
   check('Escape closes compact drawer', closedAfterEsc);
   const focusedIsToggle = await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-testid') === 'mobile-menu-toggle');
   check('focus returns to the menu toggle', focusedIsToggle);
+
+  // Close button dismissal: closes the drawer and returns focus to the toggle.
+  await toggle.click();
+  await page.waitForTimeout(300);
+  await page.getByTestId('mobile-menu-close').click();
+  await page.waitForTimeout(300);
+  const closedByButton = !(await page.getByTestId('mobile-menu-close').isVisible().catch(() => false));
+  const focusAfterButton = await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-testid') === 'mobile-menu-toggle');
+  check('close button dismisses the drawer', closedByButton);
+  check('focus returns to the menu toggle after the close button', focusAfterButton);
+
+  // Backdrop dismissal: a tap outside the drawer (right-hand strip) closes it and returns focus.
+  await toggle.click();
+  await page.waitForTimeout(300);
+  const drawerBox = await page.getByTestId('mobile-nav').boundingBox();
+  const tapX = Math.min(width - 8, (drawerBox ? drawerBox.x + drawerBox.width : width - 8) + 20);
+  await page.mouse.click(tapX, Math.min(300, height - 40));
+  await page.waitForTimeout(300);
+  const closedByBackdrop = !(await page.getByTestId('mobile-menu-close').isVisible().catch(() => false));
+  const focusAfterBackdrop = await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-testid') === 'mobile-menu-toggle');
+  check('backdrop tap dismisses the drawer', closedByBackdrop, { tapX, tapY: Math.min(300, height - 40) });
+  check('focus returns to the menu toggle after backdrop dismissal', focusAfterBackdrop);
+
+  // Local scrolling: each drawer group is opened in turn (groups are accordion-style); when a group's
+  // list is taller than the drawer nav, the nav must scroll internally and the page must not move.
+  await toggle.click();
+  await page.waitForTimeout(300);
+  const groupCount = await page.getByTestId('mobile-nav').locator('.mn-nav__group-toggle').count();
+  const states = [];
+  for (let g = 0; g < groupCount; g++) {
+    await page.getByTestId('mobile-nav').locator('.mn-nav__group-toggle').nth(g).click().catch(() => {});
+    await page.waitForTimeout(150);
+    const st = await page.evaluate(() => {
+      const nav = document.querySelector('[data-testid="mobile-nav"] .mn-nav--drawer');
+      const drawer = document.querySelector('[data-testid="mobile-nav"]');
+      if (!nav || !drawer) return { found: false };
+      // The scroll container is whichever of the drawer or its nav is overflow-scrollable.
+      const isScroller = (el) => ['auto', 'scroll'].includes(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1;
+      const scroller = isScroller(nav) ? nav : isScroller(drawer) ? drawer : null;
+      const items = [...drawer.querySelectorAll('.mn-nav__items:not([hidden]) .mn-nav__item')];
+      const last = items[items.length - 1];
+      const drawerTop = drawer.getBoundingClientRect().top;
+      const base = { found: true, group: (drawer.querySelector('.mn-nav__group-toggle[aria-expanded="true"] .mn-nav__group-title') || {}).textContent || null, scroller: scroller ? (scroller === nav ? 'nav' : 'drawer') : 'none', scrollable: !!scroller, overflowY: scroller ? getComputedStyle(scroller).overflowY : null };
+      if (!scroller) return { ...base, lastVisibleAtStart: last ? last.getBoundingClientRect().bottom <= innerHeight + 1 : true, scrolled: false, pageMoved: false, reachedLast: null };
+      const before = scroller.scrollTop;
+      scroller.scrollTop = scroller.scrollHeight;
+      const scrolled = scroller.scrollTop > before;
+      const reachedLast = last ? last.getBoundingClientRect().bottom <= innerHeight + 1 : true;
+      const pageMoved = window.scrollY !== 0 || drawer.getBoundingClientRect().top !== drawerTop;
+      scroller.scrollTop = before;
+      return { ...base, scrolled, reachedLast, pageMoved };
+    });
+    states.push(st);
+  }
+  const scrollableStates = states.filter((s) => s.found && s.scrollable);
+  report.results.drawerScroll = { viewport: { width, height }, groups: states.length, scrollableGroups: scrollableStates.length, states };
+  if (scrollableStates.length > 0) {
+    check('drawer groups scroll locally when taller than the drawer', scrollableStates.every((s) => s.scrolled && s.reachedLast && !s.pageMoved), { scrollableGroups: scrollableStates.length });
+  } else {
+    report.results.drawerScroll.note = 'no drawer group exceeds the drawer height at this viewport; local scroll not exercised';
+  }
+  // Close the drawer again (Escape) before navigating; openNavItem re-opens it for the item click.
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+
   await openNavItem(page, NAV_ARG);
   const stillOpen = await page.getByTestId('mobile-menu-close').isVisible().catch(() => false);
   check('authorised item closes the drawer and navigates', !stillOpen);

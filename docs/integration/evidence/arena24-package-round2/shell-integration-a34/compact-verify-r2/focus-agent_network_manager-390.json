@@ -1,0 +1,49 @@
+{
+  "mode": "focus",
+  "role": "AGENT_NETWORK_MANAGER",
+  "width": 390,
+  "height": 844,
+  "webTarget": "http://127.0.0.1:5173/",
+  "startedAt": "2026-12-16T20:45:23.192Z",
+  "fixtureSource": "route-intercepted synthetic GET responses (support tickets, institutions); real backend otherwise",
+  "fixtureResponses": {},
+  "blockedWrites": [],
+  "observedWrites": [],
+  "checks": [
+    {
+      "name": "programmatic focus of workspace controls is not hidden under sticky chrome",
+      "ok": true,
+      "detail": {
+        "checked": 30,
+        "offending": 0
+      }
+    },
+    {
+      "name": "forward keyboard focus visible below sticky chrome",
+      "ok": true,
+      "detail": {
+        "offending": 0
+      }
+    },
+    {
+      "name": "reverse keyboard focus visible below sticky chrome",
+      "ok": true,
+      "detail": {
+        "offending": 0
+      }
+    }
+  ],
+  "results": {
+    "controlCount": 30,
+    "programmaticOffending": [],
+    "forwardOffending": [],
+    "reverseOffending": []
+  },
+  "finishedAt": "2026-12-16T20:45:34.255Z",
+  "summary": {
+    "checks": 3,
+    "failed": 0,
+    "blockedWrites": 0,
+    "observedWrites": 0
+  }
+}

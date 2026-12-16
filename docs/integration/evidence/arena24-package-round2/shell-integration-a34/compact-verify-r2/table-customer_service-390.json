@@ -1,0 +1,66 @@
+{
+  "mode": "table",
+  "role": "CUSTOMER_SERVICE",
+  "width": 390,
+  "height": 844,
+  "webTarget": "http://127.0.0.1:5173/",
+  "startedAt": "2026-12-16T20:44:00.319Z",
+  "fixtureSource": "route-intercepted synthetic GET responses (support tickets, institutions); real backend otherwise",
+  "fixtureResponses": {
+    "/api/v1/internal/support/tickets": 6
+  },
+  "blockedWrites": [],
+  "observedWrites": [],
+  "checks": [
+    {
+      "name": "support queue table present",
+      "ok": true
+    },
+    {
+      "name": "document width equals viewport (no page-level horizontal overflow)",
+      "ok": true,
+      "detail": {
+        "docScrollWidth": 390,
+        "viewport": 390
+      }
+    },
+    {
+      "name": "wide table is contained in a local scroll region or fits",
+      "ok": true,
+      "detail": {
+        "hasTable": true,
+        "scrollerOverflowX": "auto",
+        "scrollerIsLocal": true,
+        "tableWidth": 680,
+        "viewport": 390,
+        "docScrollWidth": 390,
+        "rowActionCount": 6
+      }
+    },
+    {
+      "name": "row actions present",
+      "ok": true,
+      "detail": {
+        "rowActionCount": 6
+      }
+    }
+  ],
+  "results": {
+    "table": {
+      "hasTable": true,
+      "scrollerOverflowX": "auto",
+      "scrollerIsLocal": true,
+      "tableWidth": 680,
+      "viewport": 390,
+      "docScrollWidth": 390,
+      "rowActionCount": 6
+    }
+  },
+  "finishedAt": "2026-12-16T20:44:05.640Z",
+  "summary": {
+    "checks": 4,
+    "failed": 0,
+    "blockedWrites": 0,
+    "observedWrites": 0
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "mode": "views",
+  "role": "AGENT_NETWORK_MANAGER",
+  "width": 1440,
+  "height": 900,
+  "webTarget": "http://127.0.0.1:5173/",
+  "startedAt": "2026-12-16T20:45:41.107Z",
+  "fixtureSource": "route-intercepted synthetic GET responses (support tickets, institutions); real backend otherwise",
+  "fixtureResponses": {},
+  "blockedWrites": [],
+  "observedWrites": [],
+  "checks": [
+    {
+      "name": "document width equals viewport",
+      "ok": true,
+      "detail": {
+        "docScrollWidth": 1440,
+        "viewport": 1440
+      }
+    },
+    {
+      "name": "no element overflows the viewport outside a local scroller",
+      "ok": true,
+      "detail": {
+        "count": 0
+      }
+    },
+    {
+      "name": "a heading is rendered in the workspace",
+      "ok": true,
+      "detail": {
+        "heading": "Agent network"
+      }
+    }
+  ],
+  "results": {
+    "views": {
+      "navLabel": "Agents & network",
+      "viewport": 1440,
+      "docScrollWidth": 1440,
+      "heading": "Agent network",
+      "unscrolledOverflow": 0,
+      "overflowSample": [],
+      "tables": [],
+      "drawerOpen": false,
+      "screenshot": "views-agents-network-agent_network_manager-1440.png"
+    }
+  },
+  "finishedAt": "2026-12-16T20:45:46.784Z",
+  "summary": {
+    "checks": 3,
+    "failed": 0,
+    "blockedWrites": 0,
+    "observedWrites": 0
+  }
+}

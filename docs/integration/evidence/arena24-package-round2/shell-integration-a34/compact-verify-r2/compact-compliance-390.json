@@ -1,0 +1,130 @@
+{
+  "mode": "compact",
+  "role": "COMPLIANCE",
+  "width": 390,
+  "height": 360,
+  "webTarget": "http://127.0.0.1:5173/",
+  "startedAt": "2026-12-16T20:46:05.676Z",
+  "fixtureSource": "route-intercepted synthetic GET responses (support tickets, institutions); real backend otherwise",
+  "fixtureResponses": {},
+  "blockedWrites": [],
+  "observedWrites": [],
+  "checks": [
+    {
+      "name": "compact menu toggle visible",
+      "ok": true
+    },
+    {
+      "name": "compact drawer opens",
+      "ok": true
+    },
+    {
+      "name": "Escape closes compact drawer",
+      "ok": true
+    },
+    {
+      "name": "focus returns to the menu toggle",
+      "ok": true
+    },
+    {
+      "name": "close button dismisses the drawer",
+      "ok": true
+    },
+    {
+      "name": "focus returns to the menu toggle after the close button",
+      "ok": true
+    },
+    {
+      "name": "backdrop tap dismisses the drawer",
+      "ok": true,
+      "detail": {
+        "tapX": 355.390625,
+        "tapY": 300
+      }
+    },
+    {
+      "name": "focus returns to the menu toggle after backdrop dismissal",
+      "ok": true
+    },
+    {
+      "name": "drawer groups scroll locally when taller than the drawer",
+      "ok": true,
+      "detail": {
+        "scrollableGroups": 2
+      }
+    },
+    {
+      "name": "authorised item closes the drawer and navigates",
+      "ok": true
+    },
+    {
+      "name": "document width equals viewport in compact layout",
+      "ok": true,
+      "detail": {
+        "sw": 390,
+        "vw": 390
+      }
+    }
+  ],
+  "results": {
+    "drawerScroll": {
+      "viewport": {
+        "width": 390,
+        "height": 360
+      },
+      "groups": 4,
+      "scrollableGroups": 2,
+      "states": [
+        {
+          "found": true,
+          "group": null,
+          "scroller": "none",
+          "scrollable": false,
+          "overflowY": null,
+          "lastVisibleAtStart": true,
+          "scrolled": false,
+          "pageMoved": false,
+          "reachedLast": null
+        },
+        {
+          "found": true,
+          "group": "Customers",
+          "scroller": "drawer",
+          "scrollable": true,
+          "overflowY": "auto",
+          "scrolled": true,
+          "reachedLast": true,
+          "pageMoved": false
+        },
+        {
+          "found": true,
+          "group": "Institutions",
+          "scroller": "none",
+          "scrollable": false,
+          "overflowY": null,
+          "lastVisibleAtStart": true,
+          "scrolled": false,
+          "pageMoved": false,
+          "reachedLast": null
+        },
+        {
+          "found": true,
+          "group": "Risk & compliance",
+          "scroller": "drawer",
+          "scrollable": true,
+          "overflowY": "auto",
+          "scrolled": true,
+          "reachedLast": true,
+          "pageMoved": false
+        }
+      ]
+    }
+  },
+  "finishedAt": "2026-12-16T20:46:14.183Z",
+  "summary": {
+    "checks": 11,
+    "failed": 0,
+    "blockedWrites": 0,
+    "observedWrites": 0
+  }
+}

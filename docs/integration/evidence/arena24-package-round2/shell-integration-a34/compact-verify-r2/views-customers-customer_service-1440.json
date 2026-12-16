@@ -1,0 +1,63 @@
+{
+  "mode": "views",
+  "role": "CUSTOMER_SERVICE",
+  "width": 1440,
+  "height": 900,
+  "webTarget": "http://127.0.0.1:5173/",
+  "startedAt": "2026-12-16T20:45:08.182Z",
+  "fixtureSource": "route-intercepted synthetic GET responses (support tickets, institutions); real backend otherwise",
+  "fixtureResponses": {
+    "/api/v1/internal/support/tickets": 4
+  },
+  "blockedWrites": [],
+  "observedWrites": [],
+  "checks": [
+    {
+      "name": "document width equals viewport",
+      "ok": true,
+      "detail": {
+        "docScrollWidth": 1440,
+        "viewport": 1440
+      }
+    },
+    {
+      "name": "no element overflows the viewport outside a local scroller",
+      "ok": true,
+      "detail": {
+        "count": 0
+      }
+    },
+    {
+      "name": "a heading is rendered in the workspace",
+      "ok": true,
+      "detail": {
+        "heading": "Customer directory"
+      }
+    }
+  ],
+  "results": {
+    "views": {
+      "navLabel": "Customers",
+      "viewport": 1440,
+      "docScrollWidth": 1440,
+      "heading": "Customer directory",
+      "unscrolledOverflow": 0,
+      "overflowSample": [],
+      "tables": [
+        {
+          "tableWidth": 1098,
+          "localScroller": true
+        }
+      ],
+      "drawerOpen": false,
+      "screenshot": "views-customers-customer_service-1440.png"
+    }
+  },
+  "finishedAt": "2026-12-16T20:45:13.808Z",
+  "summary": {
+    "checks": 3,
+    "failed": 0,
+    "blockedWrites": 0,
+    "observedWrites": 0
+  }
+}
