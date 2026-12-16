@@ -1,0 +1,116 @@
+Arena 3 — local backend reconciliation candidate: exact changed-file manifest vs baseline
+
+> **UPDATE 2026-12-14 — TRANSPORT COMPLETED.** The backend reconciliation candidate is no longer local-only.
+> It was pushed for review to `refs/heads/handoff/agent3-backend-reconcile` at
+> `e0a21b9732171c96c53fa4d3b92b90c544aa01a1` (refs/heads/reconcile/agent-backend-arena22-push-scoped;
+> normal push, no force). It is **not merged**, not deployed, no provider activated, no capability
+> granted. See `AGENT-ANDROID-BACKEND-RECONCILIATION-TRANSPORT-CONFIRMATION` (Drive doc id
+> `10HvvO3tpj2K8zMfWZFrDmlQ6j9puo-Bg8H95-72mRYg`). The Muse APK task is stopped and was not restarted;
+> see `AGENT-ANDROID-ARENA-BUILD-ROUTE-FINDING` (Drive doc id `16DgJ30zQF2mfuSHMwF-2XK6v4OQjs7ntsB6qS886YCs`).
+> Statements below describing the candidate as "not pushed"/"local only" are a pre-transport snapshot.
+
+Candidate HEAD : e0a21b9732171c96c53fa4d3b92b90c544aa01a1
+Base           : a7fb62dc44e6c300a620195dd9207b65972c4128
+Merge source   : 1d8669d7f2de35cc86a38624f3f5ac6e2e1ad971 (Arena 22 push; origin/arena/b27181af-monienaija)
+Merge-base     : 4e30e508ce405fdf19986cebc0d8f8ba6e1f440e
+Branch         : reconcile/agent-backend-arena22-push-scoped (LOCAL ONLY — not pushed, not merged)
+Diffstat       :  92 files changed, 15845 insertions(+), 365 deletions(-)
+Migrations     : 185 (baseline) -> 195 (candidate); 0 removed, 0 renamed; 10 added (…1001, …1002, …1301, …2000–…2006); .gitkeep present, not counted
+
+Format: <status> <path>   (A = added, M = modified; no D, no R)
+-------------------------------------------------------------------------------
+M	.env.example
+M	.gitignore
+M	docs/integration/ENVIRONMENT-CONFIGURATION-INVENTORY.md
+A	src/admin/admin-customer-notification.controller.ts
+M	src/admin/admin.module.ts
+M	src/app.module.ts
+M	src/authorization-catalogue/authorization-catalogue.seed.ts
+M	src/authorization/route-policy-registry.ts
+M	src/config/environment.ts
+M	src/customer-app/customer-app.controller.ts
+M	src/customer-app/customer-app.module.ts
+M	src/customer-authentication/authentication-session.entity.ts
+M	src/customer-authentication/authentication-session.service.ts
+A	src/migrations/1785753601001-CreatePushDeviceTokens.ts
+A	src/migrations/1785753601002-PushNotificationProviderChannel.ts
+A	src/migrations/1785753601301-CustomerOneToOneNotifications.ts
+A	src/migrations/1785753602000-BindPushTokenToInstallationSession.ts
+A	src/migrations/1785753602001-AuthenticationSessionLineage.ts
+A	src/migrations/1785753602002-PushPendingRevocations.ts
+A	src/migrations/1785753602003-ExpandPushAppScopesAndAudiences.ts
+A	src/migrations/1785753602004-WorkforcePushSendPreviews.ts
+A	src/migrations/1785753602005-WorkforcePushMessageEvent.ts
+A	src/migrations/1785753602006-InstallationBindingSecret.ts
+A	src/notification/agent-push-token.controller.ts
+A	src/notification/console-push-provider.ts
+A	src/notification/dto/push-token.dto.ts
+A	src/notification/fcm-notification-provider.ts
+M	src/notification/notification-channel-resolver.service.ts
+M	src/notification/notification-defaults-v1.ts
+M	src/notification/notification-defaults-v2.ts
+A	src/notification/notification-defaults-v3.ts
+A	src/notification/notification-defaults-v4.ts
+M	src/notification/notification-delivery-processor.ts
+M	src/notification/notification-delivery.entity.ts
+M	src/notification/notification-dispatcher.service.ts
+M	src/notification/notification-event-map.ts
+M	src/notification/notification-provider-config.service.ts
+M	src/notification/notification-registry.service.ts
+M	src/notification/notification-secret-encryption.service.ts
+M	src/notification/notification-template.service.ts
+M	src/notification/notification-worker.service.ts
+M	src/notification/notification.module.ts
+M	src/notification/notification.types.ts
+M	src/notification/provider-security.ts
+A	src/notification/push-device-token.service.ts
+A	src/notification/push-payload.ts
+A	src/notification/push-service-account.ts
+A	src/notification/push-token.controller.ts
+A	src/notification/push-token.module.ts
+A	src/notification/staff-customer-notification.service.ts
+A	src/notification/staff-push-token.controller.ts
+A	src/notification/workforce-push-send.controller.ts
+A	src/notification/workforce-push-send.module.ts
+A	src/notification/workforce-push-send.service.ts
+M	src/privacy/erasure.service.ts
+M	src/production/production-readiness.service.ts
+M	test/a19-agent-funding.integration.spec.ts
+M	test/a20-outlets-terminals.integration.spec.ts
+M	test/a8-agent-lifecycle.integration.spec.ts
+A	test/arena21-customer-notification-route-policy.spec.ts
+A	test/arena21-customer-notification.integration.spec.ts
+A	test/arena22-customer-client-e2e.integration.spec.ts
+A	test/arena22-push-audiences.integration.spec.ts
+A	test/arena22-push-notifications.integration.spec.ts
+A	test/arena22-push-reassignment-matrix.integration.spec.ts
+A	test/arena22-push-registration-http.integration.spec.ts
+A	test/arena22-push-registration-retry-scope.integration.spec.ts
+A	test/arena22-push-route-policy.unit.spec.ts
+A	test/arena22-push-self-registration.integration.spec.ts
+A	test/arena22-staff-web-guard.integration.spec.ts
+A	test/arena22-workforce-push-concurrency.integration.spec.ts
+A	test/arena22-workforce-push-dispatch-authorization.integration.spec.ts
+A	test/arena22-workforce-push-dispatch.integration.spec.ts
+A	test/arena22-workforce-push-governed.integration.spec.ts
+A	test/arena22-workforce-push-send.integration.spec.ts
+M	test/arena5-consolidation-migration-upgrade.integration.spec.ts
+M	test/banking-reconciliation-migration-upgrade.integration.spec.ts
+M	test/customer-app.login.spec.ts
+M	test/environment-inventory.spec.ts
+M	test/h04-h06-notification-upgrade.integration.spec.ts
+M	test/migration-0804-owner-authority.integration.spec.ts
+M	test/migration-chain.integration.spec.ts
+M	test/migration-identity-renumber-upgrade.integration.spec.ts
+M	test/migration-inventory.spec.ts
+M	test/nigeria-mobile-money-admin-workflow.isolated-pg.test.ts
+M	test/notification-migration-upgrade-01.integration.spec.ts
+M	test/notification-registry.integration.spec.ts
+M	test/privacy-retention.integration.spec.ts
+A	test/push-fcm-provider.unit.spec.ts
+M	test/stage10-recovery-migration.integration.spec.ts
+M	test/stage8-financial-engine-migration.integration.spec.ts
+M	test/support/pg-harness.ts
+-------------------------------------------------------------------------------
+Companion deltas (not src/ or test/): only .env.example, .gitignore, docs/integration/ENVIRONMENT-CONFIGURATION-INVENTORY.md
+Dependency/config deltas: none (package.json, package-lock.json, tsconfig.json, jest configs, apps/** untouched)

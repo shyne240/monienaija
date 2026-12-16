@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../theme';
+import { AgentTabBar } from '../../components/AgentTabBar';
+
+const { brand } = theme;
 import { Button } from '../../components/Button';
 import { LoadingState } from '../../components/LoadingState';
 import { ErrorState } from '../../components/ErrorState';
@@ -135,7 +138,6 @@ export const TransactionsScreen: React.FC = () => {
 
   const listHeader = (
     <View>
-      <Text style={styles.title}>Transaction History</Text>
       <Text style={styles.helper}>
         Server-recorded entries across all your Agent services. Pull to refresh.
       </Text>
@@ -169,7 +171,7 @@ export const TransactionsScreen: React.FC = () => {
       <ErrorState
         title="Could not load transaction history"
         message={describeApiError(historyQuery.error)}
-        onRetry={() => historyQuery.refetch()}
+        onRetry={() => void historyQuery.refetch()}
       />
     );
   }
@@ -220,24 +222,20 @@ export const TransactionsScreen: React.FC = () => {
           ) : null
         }
       />
+      <AgentTabBar active="History" onNavigate={(key) => navigation.navigate(key)} />
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  screen: { flex: 1, backgroundColor: brand.surface.page },
   list: {
     padding: theme.spacing.xl,
     paddingBottom: theme.spacing.xxl,
   },
-  title: {
-    fontSize: theme.typography.sizes.lg,
-    fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
-  },
   helper: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 20,
     marginTop: 4,
     marginBottom: theme.spacing.md,
@@ -260,7 +258,7 @@ const styles = StyleSheet.create({
   filterText: {
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   filterTextActive: {
     color: theme.colors.neutral.white,
@@ -269,12 +267,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     marginBottom: theme.spacing.xs,
   },
   emptyText: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textAlign: 'center',
     lineHeight: 20,
   },

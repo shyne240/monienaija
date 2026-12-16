@@ -1,17 +1,32 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
+/**
+ * Web fallback for `expo-secure-store`, which is unavailable on web.
+ *
+ * The three methods keep `async` even though the body is synchronous: they are drop-in
+ * replacements for `SecureStore.getItemAsync/setItemAsync/deleteItemAsync`, and every caller
+ * already awaits them. Dropping `async` to satisfy the linter would change the public shape and
+ * force call sites to branch on platform. The rule is disabled per-method, below, instead of
+ * pretending there is work to await.
+ *
+ * This store is intentionally ephemeral: nothing here survives a reload, which is why the app
+ * treats web as a review surface rather than a supported credential store.
+ */
 class InMemorySecureStore {
   private store = new Map<string, string>();
 
+  // eslint-disable-next-line @typescript-eslint/require-await -- signature parity with SecureStore
   async getItemAsync(key: string): Promise<string | null> {
     return this.store.get(key) ?? null;
   }
 
+  // eslint-disable-next-line @typescript-eslint/require-await -- signature parity with SecureStore
   async setItemAsync(key: string, value: string): Promise<void> {
     this.store.set(key, value);
   }
 
+  // eslint-disable-next-line @typescript-eslint/require-await -- signature parity with SecureStore
   async deleteItemAsync(key: string): Promise<void> {
     this.store.delete(key);
   }

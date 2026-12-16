@@ -1,14 +1,24 @@
-import { IsString, Length } from 'class-validator';
+import { IsString } from 'class-validator';
 
-/** V1-AGENT-05 — known-PIN change. currentPin proves possession of the existing Transaction
- *  PIN (verified through the SAME hashing/lockout machinery as transaction authorization);
- *  newPin replaces it. Never logged (platform redacts PIN fields). */
+import { IsAcceptableTransactionPinEntry, IsAgentTransactionPin } from '../credential-format';
+
+/**
+ * Known-PIN change. `currentPin` proves possession of the EXISTING Transaction PIN through the
+ * same hashing/lockout machinery as transaction authorization, and `newPin` replaces it.
+ *
+ * The asymmetry is the whole point of the transition:
+ *   - currentPin → permissive (4 digits, or any legacy length 4–32). An Agent whose PIN predates
+ *     the four-digit contract can still prove it and migrate, without being locked out.
+ *   - newPin     → strict (exactly four digits). Once an Agent rotates, they are on the new rule.
+ *
+ * Never logged (the platform redacts PIN fields).
+ */
 export class ChangeTransactionPinDto {
   @IsString()
-  @Length(4, 32)
+  @IsAcceptableTransactionPinEntry()
   currentPin!: string;
 
   @IsString()
-  @Length(4, 32)
+  @IsAgentTransactionPin()
   newPin!: string;
 }

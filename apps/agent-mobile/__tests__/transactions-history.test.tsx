@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { TransactionsScreen } from '../src/screens/authenticated/TransactionsScreen';
 import { TransactionReceiptScreen } from '../src/screens/authenticated/TransactionReceiptScreen';
@@ -114,13 +115,24 @@ function wrap(ui: React.ReactElement) {
       mutations: { retry: false, gcTime: 0 },
     },
   });
-  return { client, ...render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>) };
+  return { client, ...render(
+      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
+        <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+      </SafeAreaProvider>,
+    ) };
 }
 
 describe('TransactionsScreen (unified Agent history)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     useAuthStore.setState({ agentId: 'agent-uuid-1' });
+  });
+
+  test('does not repeat the navigator title in the history content', async () => {
+    mockApi.getAgentTransactions.mockResolvedValue(pageOf([]));
+    const { findByTestId, queryByText } = wrap(<TransactionsScreen />);
+    await findByTestId('history-empty');
+    expect(queryByText('Transaction History')).toBeNull();
   });
 
   test('B.loading state renders while fetching', () => {
@@ -185,7 +197,7 @@ describe('TransactionsScreen (unified Agent history)', () => {
 
   test('B.wallet claim history uses an unsigned amount and safe Customer counterparty', async () => {
     mockApi.getAgentTransactions.mockResolvedValue(pageOf([c2cClaimRow]));
-    const { getAllByText, getByTestId, getByText, queryByText } = wrap(<TransactionsScreen />);
+    const { getByTestId, getByText, queryByText } = wrap(<TransactionsScreen />);
 
     await waitFor(() =>
       expect(getByTestId('transaction-row-claim-journal-internal-uuid-4')).toBeTruthy(),

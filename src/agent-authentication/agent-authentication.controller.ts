@@ -142,13 +142,15 @@ export class AgentAuthenticationController {
       // are not rotated through this surface (no second password-management path invented).
       throw new ForbiddenException('Credential rotation is not pending');
     }
-    if (dto.newPassword === dto.currentPassword) {
-      throw new BadRequestException('newPassword must differ from currentPassword');
+    if (dto.newPasscode === dto.currentPassword) {
+      throw new BadRequestException(
+        'The new passcode must differ from the current credential',
+      );
     }
     // Hash server-side with the module's established PBKDF2 convention (same as PIN setter).
     const salt = randomBytes(16);
     const iterations = 10000;
-    const derived = this.pbkdf2Hash(dto.newPassword, salt, iterations);
+    const derived = this.pbkdf2Hash(dto.newPasscode, salt, iterations);
     const newHash = `PBKDF2$sha256$${iterations}$${salt.toString('base64url')}$${derived.toString('base64url')}`;
     const credential = await this.agentAuthenticationService.rotateInitialPassword(
       dto.agentId,

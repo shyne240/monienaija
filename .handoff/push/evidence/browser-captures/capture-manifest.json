@@ -1,0 +1,184 @@
+{
+  "base": "http://127.0.0.1:8117",
+  "capturedAt": "2026-12-13T23:12:47.091Z",
+  "pageErrors": [],
+  "results": [
+    {
+      "step": "A001-startup-cold-launch",
+      "expected": "Opening MonieNaija Agent",
+      "matched": true,
+      "testids": 6,
+      "textHead": "Agent sign in Agent ID Passcode (6 digits) Sign in 󰳈 First time here? Sign in with the six-digit passcode you were issued, then choose your own. Still on an older password or temporary credential? Enter it as-is — you will be asked to set a passcode after signing in.",
+      "file": "A001-startup-cold-launch.png",
+      "note": "Captured on a separate cold-load pass. The startup screen is on screen for ~26ms, so the in-sequence poll missed it; this image comes from an identical cold load of the same build and shows the real splash with its progress indicator."
+    },
+    {
+      "step": "A015-login-filled-synthetic-agent",
+      "expected": null,
+      "matched": true,
+      "testids": 6,
+      "textHead": "Agent sign in Agent ID Passcode (6 digits) Sign in 󰳈 First time here? Sign in with the six-digit passcode you were issued, then choose your own. Still on an older password or temporary credential? Enter it as-is — you will be asked to set a passcode after signing in.",
+      "file": "A015-login-filled-synthetic-agent.png"
+    },
+    {
+      "step": "H1-home-default-provisioned",
+      "expected": "Agent workspace",
+      "matched": true,
+      "testids": 35,
+      "textHead": "󰘥 Help Agent workspace AGT-PUSHVERIFY Synthetic Gold ACTIVE Available float 󰛑 Hide No wallet yet Your electronic float wallet has not been provisioned. 󰳜 Cash-in Receive cash from customer 󰳢 Cash-out Give cash to customer 󱅥 Send cash Send for cash pickup 󰐳 Claim cash Pay a beneficiary Claims can credit the beneficiary's Customer wallet or the claiming Agent's NGN float for cash payout. Physical cash handover is separate from ledger settlement. Recent activity See all No transactions yet. Y",
+      "file": "H1-home-default-provisioned.png"
+    },
+    {
+      "step": "A014-c2w-recipient-validation",
+      "expected": "recipient-input",
+      "matched": true,
+      "testids": 37,
+      "textHead": "Receive cash / credit a wallet Collect the physical cash from the customer first. Then enter the MonieNaija receiving number of the wallet you are crediting. Recipient MonieNaija number Verify recipient Cash→Wallet",
+      "file": "A014-c2w-recipient-validation.png"
+    },
+    {
+      "step": "A014b-c2w-validation-error",
+      "expected": null,
+      "matched": true,
+      "testids": 38,
+      "textHead": "Receive cash / credit a wallet Collect the physical cash from the customer first. Then enter the MonieNaija receiving number of the wallet you are crediting. Recipient MonieNaija number Verify recipient Enter the 10-digit MonieNaija receiving number (or phone number) Cash→Wallet",
+      "file": "A014b-c2w-validation-error.png"
+    },
+    {
+      "step": "A015-c2w-recipient-not-found",
+      "expected": null,
+      "matched": true,
+      "testids": 38,
+      "textHead": "Receive cash / credit a wallet Collect the physical cash from the customer first. Then enter the MonieNaija receiving number of the wallet you are crediting. Recipient MonieNaija number Verify recipient Recipient 8099999999 not found Cash→Wallet",
+      "file": "A015-c2w-recipient-not-found.png"
+    },
+    {
+      "step": "A026-w2c-recipient-empty",
+      "expected": "w2c-recipient-input",
+      "matched": true,
+      "testids": 37,
+      "textHead": "Cash-out / Customer Wallet→Cash Enter the customer's MonieNaija receiving number or phone number to look up their wallet. Customer MonieNaija number Verify customer Wallet→Cash",
+      "file": "A026-w2c-recipient-empty.png"
+    },
+    {
+      "step": "A027-w2c-recipient-not-found",
+      "expected": null,
+      "matched": true,
+      "testids": 38,
+      "textHead": "Cash-out / Customer Wallet→Cash Enter the customer's MonieNaija receiving number or phone number to look up their wallet. Customer MonieNaija number Verify customer Customer not found. Wallet→Cash requires an active customer wallet. Wallet→Cash",
+      "file": "A027-w2c-recipient-not-found.png"
+    },
+    {
+      "step": "A036-c2c-recipient-empty",
+      "expected": "beneficiary-phone-input",
+      "matched": true,
+      "testids": 41,
+      "textHead": "Send cash to beneficiary Availability is confirmed when you send Cash→Cash needs an approved funding policy for your institution. We only know whether yours has one once you authorize a transfer. Do not take cash from a customer before an authorization succeeds. If it is refused, nothing is collected and no transfer is created. Sender phone number Enter the sending customer's Nigerian phone number (never your Agent login phone). Confirm it carefully before sending — the issued sender phone and 6",
+      "file": "A036-c2c-recipient-empty.png"
+    },
+    {
+      "step": "A037-c2c-recipient-not-found",
+      "expected": null,
+      "matched": true,
+      "testids": 42,
+      "textHead": "Send cash to beneficiary Availability is confirmed when you send Cash→Cash needs an approved funding policy for your institution. We only know whether yours has one once you authorize a transfer. Do not take cash from a customer before an authorization succeeds. If it is refused, nothing is collected and no transfer is created. Sender phone number Enter the sending customer's Nigerian phone number (never your Agent login phone). Confirm it carefully before sending — the issued sender phone and 6",
+      "file": "A037-c2c-recipient-not-found.png"
+    },
+    {
+      "step": "A060-transactions-empty",
+      "expected": "No transactions",
+      "matched": true,
+      "testids": 51,
+      "textHead": "Transaction History Server-recorded entries across all your Agent services. Pull to refresh. All Send Money Cash→Wallet Wallet→Cash Cash→Cash sent Cash→Cash claim Bank transfer Funding Defunding No transactions yet Your executed Agent transactions will appear here. 󰮧 Home 󰥔 History 󰡾 Support 󰭕 Account Transaction History",
+      "file": "A060-transactions-empty.png"
+    },
+    {
+      "step": "A060b-history-tab",
+      "expected": "History",
+      "matched": true,
+      "testids": 51,
+      "textHead": "Transaction History Server-recorded entries across all your Agent services. Pull to refresh. All Send Money Cash→Wallet Wallet→Cash Cash→Cash sent Cash→Cash claim Bank transfer Funding Defunding No transactions yet Your executed Agent transactions will appear here. 󰮧 Home 󰥔 History 󰡾 Support 󰭕 Account Transaction History",
+      "file": "A060b-history-tab.png"
+    },
+    {
+      "step": "A089-support-empty",
+      "expected": null,
+      "matched": true,
+      "testids": 60,
+      "textHead": "Agent Support Need help with your account, transaction authorizations, terminal devices, or wallet funding? Create a support request below and our operations team will assist you. New Support Request Your Support Requests 💬 No Support Requests You have not submitted any support requests yet. If you encounter any issues, tap \"New Support Request\" above to reach out. 󰮧 Home 󰅐 History 󰡾 Support 󰭕 Account Agent Support",
+      "file": "A089-support-empty.png"
+    },
+    {
+      "step": "A072-support-create-empty",
+      "expected": "support-input-subject",
+      "matched": true,
+      "testids": 79,
+      "textHead": "New Support Request Describe the issue you are experiencing. Our support team will investigate and reply promptly. Category Cash→Wallet Wallet→Cash Cash→Cash Transaction PIN Terminal / POS Agent Funding Outlet Login & Access Other Issue Priority Low Medium High Critical Subject Description Related Transfer ID (Optional) Submit Support Request New Support Request",
+      "file": "A072-support-create-empty.png"
+    },
+    {
+      "step": "A072b-support-create-validation",
+      "expected": "support-input-subject",
+      "matched": true,
+      "testids": 80,
+      "textHead": "New Support Request Describe the issue you are experiencing. Our support team will investigate and reply promptly. Category Cash→Wallet Wallet→Cash Cash→Cash Transaction PIN Terminal / POS Agent Funding Outlet Login & Access Other Issue Priority Low Medium High Critical Subject Description Related Transfer ID (Optional) Subject must be at least 3 characters. Submit Support Request New Support Request",
+      "file": "A072b-support-create-validation.png"
+    },
+    {
+      "step": "A073-support-create-filled",
+      "expected": "support-input-subject",
+      "matched": true,
+      "testids": 79,
+      "textHead": "New Support Request Describe the issue you are experiencing. Our support team will investigate and reply promptly. Category Cash→Wallet Wallet→Cash Cash→Cash Transaction PIN Terminal / POS Agent Funding Outlet Login & Access Other Issue Priority Low Medium High Critical Subject Description Related Transfer ID (Optional) Submit Support Request New Support Request",
+      "file": "A073-support-create-filled.png"
+    },
+    {
+      "step": "ACCOUNT-overview",
+      "expected": "account-profile-card",
+      "matched": true,
+      "testids": 85,
+      "textHead": "JUMP TO 󰀓 Overview 󰨒 Security 󰷰 Contact details 󱇙 Services & limits 󱣌 Outlets & terminals 󰡾 Support & sign out Agent Profile Reference AGT-PUSHVERIFY Status ACTIVE Agent ID 6a48c827-642c-4f11-98e1-a9d43c71de2f Agent class Synthetic Gold (GOLD) Agent since 13 Dec 2026 Registered phone No verified registered phone. A receiving number is not a verified phone. Verify a phone you control to receive eligible notifications. Request verification code Agent Transaction PIN PIN Status NOT_SET Requir",
+      "file": "ACCOUNT-overview.png"
+    },
+    {
+      "step": "A067-account-security",
+      "expected": null,
+      "matched": true,
+      "testids": 85,
+      "textHead": "JUMP TO 󰀓 Overview 󰨒 Security 󰷰 Contact details 󱇙 Services & limits 󱣌 Outlets & terminals 󰡾 Support & sign out Agent Profile Reference AGT-PUSHVERIFY Status ACTIVE Agent ID 6a48c827-642c-4f11-98e1-a9d43c71de2f Agent class Synthetic Gold (GOLD) Agent since 13 Dec 2026 Registered phone No verified registered phone. A receiving number is not a verified phone. Verify a phone you control to receive eligible notifications. Request verification code Agent Transaction PIN PIN Status NOT_SET Requir",
+      "file": "A067-account-security.png"
+    },
+    {
+      "step": "A068-transaction-pin-manage",
+      "expected": null,
+      "matched": true,
+      "testids": 88,
+      "textHead": "Agent Transaction PIN Your Transaction PIN is a dedicated financial authorization credential used to secure agent operations such as Cash→Wallet and Cash→Cash. PIN Status NOT_SET No Transaction PIN is currently configured. You must set a Transaction PIN before you can perform Cash→Wallet or Cash→Cash transactions. Set Transaction PIN Transaction PIN",
+      "file": "A068-transaction-pin-manage.png"
+    },
+    {
+      "step": "ACCOUNT-services-limits",
+      "expected": null,
+      "matched": true,
+      "testids": 98,
+      "textHead": "Your available services Cash → Wallet Enabled Wallet → Cash Enabled Cash → Cash Enabled Your limits Limits are set by your institution. View the latest values before a transaction. Transaction limits No transaction limits are configured for your agent services yet. Cash→Wallet, Wallet→Cash and Cash→Cash stay blocked until your institution assigns your limits — contact your institution's operations team. Limits are enforced by MonieNaija on every transaction. This view is informational and refres",
+      "file": "ACCOUNT-services-limits.png"
+    },
+    {
+      "step": "ACCOUNT-outlets-terminals",
+      "expected": null,
+      "matched": true,
+      "testids": 91,
+      "textHead": "Your locations and devices Outlets No assigned outlets. Assigned outlets and terminals will appear here. Terminals No terminals registered for this agent. Devices assigned to you will appear here. Refresh Outlets and terminals are assigned by MonieNaija operations. This screen is read-only — to change an assignment, contact your institution. Outlets & terminals",
+      "file": "ACCOUNT-outlets-terminals.png"
+    },
+    {
+      "step": "ACCOUNT-contact-details",
+      "expected": null,
+      "matched": true,
+      "testids": 90,
+      "textHead": "Your contact details Registered phone No verified registered phone. A receiving number is not a verified phone. Verify a phone you control to receive eligible notifications. Request verification code Receiving number Assigned by MonieNaija No receiving number is assigned to this agent yet. Changing the phone number you control is done through verification above. MonieNaija does not offer a free-text profile edit here, because that would let an Agent change contact details without proving ownersh",
+      "file": "ACCOUNT-contact-details.png"
+    }
+  ]
+}

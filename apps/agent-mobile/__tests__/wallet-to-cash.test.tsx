@@ -10,8 +10,6 @@ import { WalletToCashSuccessScreen } from '../src/screens/authenticated/cash-out
 import { SecureStorage } from '../src/services/secure-storage';
 import { useAuthStore } from '../src/store/auth-store';
 import {
-  describeApiError,
-  describeCashOutError,
   type ResolvedCustomerRecipientView,
   type AgentCashOutResult,
   type AgentMfaChallenge,
@@ -107,6 +105,13 @@ function wrap(ui: React.ReactElement) {
 }
 
 describe('Wallet→Cash — Step 1: Customer Identification Screen', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    jest.useRealTimers();
+  });
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -124,6 +129,45 @@ describe('Wallet→Cash — Step 1: Customer Identification Screen', () => {
     expect(getByText('Wallet status: ACTIVE')).toBeTruthy();
     // Internal customerId is not rendered:
     expect(queryByText('cust-uuid-12345')).toBeNull();
+  });
+
+  test('a delayed lookup cannot restore an identity after the number changes', async () => {
+    let complete!: (customer: ResolvedCustomerRecipientView) => void;
+    mockApi.resolveCustomerRecipient.mockReturnValueOnce(
+      new Promise<ResolvedCustomerRecipientView>((resolve) => {
+        complete = resolve;
+      }),
+    );
+    const { getByTestId, queryByTestId } = wrap(<WalletToCashRecipientScreen />);
+    fireEvent.changeText(getByTestId('w2c-recipient-input'), '8000000001');
+    fireEvent.press(getByTestId('w2c-recipient-verify-button'));
+    await waitFor(() => expect(mockApi.resolveCustomerRecipient).toHaveBeenCalledTimes(1));
+    fireEvent.changeText(getByTestId('w2c-recipient-input'), '8000000002');
+    await act(async () => {
+      complete(customerRecipient);
+    });
+    expect(queryByTestId('w2c-customer-identity-card')).toBeNull();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  test('a delayed lookup error does not overwrite a changed number', async () => {
+    let fail!: (error: Error) => void;
+    mockApi.resolveCustomerRecipient.mockReturnValueOnce(
+      new Promise<ResolvedCustomerRecipientView>((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    const { getByTestId, queryByText } = wrap(<WalletToCashRecipientScreen />);
+    fireEvent.changeText(getByTestId('w2c-recipient-input'), '8000000001');
+    fireEvent.press(getByTestId('w2c-recipient-verify-button'));
+    await waitFor(() => expect(mockApi.resolveCustomerRecipient).toHaveBeenCalledTimes(1));
+    fireEvent.changeText(getByTestId('w2c-recipient-input'), '8000000002');
+    await act(async () => {
+      fail(apiError('Not found', 404));
+    });
+    expect(
+      queryByText('Customer not found. Wallet→Cash requires an active customer wallet.'),
+    ).toBeNull();
   });
 
   test('not found customer (404) shows sanitized user-friendly error', async () => {
@@ -231,6 +275,19 @@ describe('Wallet→Cash — Step 2: Amount Entry Screen', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
+  test('formats valid amounts on blur without repairing invalid input', () => {
+    const { getByTestId } = wrap(<WalletToCashAmountScreen />);
+    const input = getByTestId('w2c-amount-input');
+    fireEvent.changeText(input, '2500.5');
+    fireEvent(input, 'blur');
+    expect(getByTestId('w2c-amount-input').props.value).toBe('2,500.50');
+    fireEvent.changeText(input, '1.555');
+    fireEvent(input, 'blur');
+    expect(getByTestId('w2c-amount-input').props.value).toBe('1.555');
+    fireEvent.press(getByTestId('w2c-amount-continue'));
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   test('valid amount navigates to confirm with idempotency key starting with w2c-', async () => {
     const { getByTestId, getByText } = wrap(<WalletToCashAmountScreen />);
 
@@ -249,6 +306,13 @@ describe('Wallet→Cash — Step 2: Amount Entry Screen', () => {
 });
 
 describe('Wallet→Cash — Step 3: Confirmation & Multi-party Authorization', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    jest.useRealTimers();
+  });
   const params = {
     customer: customerRecipient,
     amountMinor: '300000',
@@ -262,8 +326,11 @@ describe('Wallet→Cash — Step 3: Confirmation & Multi-party Authorization', (
     mockRoute = { key: 'k', name: 'WalletToCashConfirm', params };
   });
 
-  test('summary displays authoritative customer identity and amount without client-side fee math', () => {
+  test('summary displays authoritative customer identity and amount without client-side fee math', async () => {
     const { getByText, getByTestId } = wrap(<WalletToCashConfirmScreen />);
+    await waitFor(() =>
+      expect(getByTestId('w2c-confirm-submit').props.accessibilityState.disabled).toBe(false),
+    );
     expect(getByTestId('w2c-confirm-summary-card')).toBeTruthy();
     expect(getByText('Ada Nnaji')).toBeTruthy();
     expect(getByText('8000000001')).toBeTruthy();
@@ -747,6 +814,13 @@ describe('Wallet→Cash — Step 4: Success, Physical Cash Handover Guidance & R
 // durable SecureStorage-backed pending-operation record (not a freshly-minted route-param key),
 // across the full multi-party OTP + customer PIN + agent PIN authorization flow.
 describe('Wallet→Cash — Idempotency-Key durability across a simulated process kill', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    jest.useRealTimers();
+  });
   const agentId = 'agent-persist-w2c';
   const customer = customerRecipient; // customerId 'cust-uuid-12345', receivingNumber '8000000001'
 

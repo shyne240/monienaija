@@ -1,6 +1,7 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SupportScreen } from '../src/screens/authenticated/support/SupportScreen';
 import { CreateSupportTicketScreen } from '../src/screens/authenticated/support/CreateSupportTicketScreen';
@@ -135,10 +136,26 @@ function wrap(ui: React.ReactElement) {
       },
     },
   });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(
+      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
+        <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+      </SafeAreaProvider>,
+    );
 }
 
 describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
+  // TouchableOpacity schedules animation frames after presses and disabled-state changes.
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    jest.useRealTimers();
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     mockRouteParams = {};
@@ -169,7 +186,7 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
       const { getByText, getByTestId } = wrap(<SupportScreen />);
 
       await waitFor(() => expect(getByTestId('support-intro-card')).toBeTruthy());
-      expect(getByText('Agent Support')).toBeTruthy();
+      expect(getByText('How can we help?')).toBeTruthy();
       expect(getByText('POS Terminal printer failure')).toBeTruthy();
       expect(getByText('SUP-ticket-uuid-1')).toBeTruthy();
       expect(getByText('Cash-in authorization question')).toBeTruthy();
@@ -229,6 +246,12 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
   });
 
   describe('CreateSupportTicketScreen — Submission & Validation', () => {
+    test('does not repeat the navigator title in the form content', () => {
+      const { queryByText, getByTestId } = wrap(<CreateSupportTicketScreen />);
+      expect(queryByText('New Support Request')).toBeNull();
+      expect(getByTestId('support-input-subject')).toBeTruthy();
+    });
+
     test('validates minimum subject and description lengths client-side', async () => {
       const { getByTestId, getByText } = wrap(<CreateSupportTicketScreen />);
 
@@ -410,7 +433,7 @@ describe('Agent Support UI (V1-AGENT-MOBILE-11)', () => {
       const { getByText, getByTestId } = wrap(<SupportScreen />);
 
       await waitFor(() => expect(getByTestId('support-intro-card')).toBeTruthy());
-      expect(getByText('Agent Support')).toBeTruthy();
+      expect(getByText('How can we help?')).toBeTruthy();
       expect(getByText('POS Terminal printer failure')).toBeTruthy();
     });
 

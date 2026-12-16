@@ -16,6 +16,7 @@ import { AgentClassService } from './agent-class.service';
 import { AgentLifecycleService } from './agent-lifecycle.service';
 import { AgentReceivingNumberService } from './agent-receiving-number.service';
 import { AgentReceivingNumber } from './agent-receiving-number.entity';
+import { IdentityEligibilityService } from './identity-eligibility.service';
 import { RecipientResolutionService } from './recipient-resolution.service';
 import { RecipientResolutionController } from './recipient-resolution.controller';
 import {
@@ -161,6 +162,7 @@ import { AuthorizationModule } from '../authorization/authorization.module';
     AgentTransactionHistoryService, // V1-AGENT-HISTORY-01 — read-only unified history projection
     AgentLimitViewService, // Agent limits view — read-only projection of the authoritative limit catalogue
     RecipientResolutionService,
+    IdentityEligibilityService,
     AgentServiceCapabilityService,
     // V1-AGENT-CLASS-LIFECYCLE-01 — readiness, impact preview, governed switch and audit-derived
     // history for a live Agent's class. No new table, no new migration.

@@ -48,7 +48,14 @@ const MARKER = '.kyc-isolated-disposable-cluster';
 const MANIFEST = 'cluster.json';
 const ROLE = 'kyc_synthetic';
 const MINIMUM_SERVER_VERSION = 16;
-const JEST_CONFIG = path.join(ROOT, 'jest.isolated-kyc.config.js');
+// The Agent audit uses isolated-module transpilation to keep its full AppModule fixture within
+// constrained local memory. All database and network guardrails below remain unchanged.
+const JEST_CONFIG = path.join(
+  ROOT,
+  process.env.KYC_ISOLATED_JEST_PROFILE === 'agent-audit'
+    ? 'jest.isolated-agent-audit.config.js'
+    : 'jest.isolated-kyc.config.js',
+);
 const JEST_BIN = path.join(ROOT, 'node_modules', 'jest', 'bin', 'jest.js');
 
 function fail(message) {
@@ -69,6 +76,7 @@ if (process.env.NODE_ENV === 'production') {
 // One directory per run, so a crashed run can never be mistaken for a live one, and two
 // concurrent runs can never share a socket directory or a data directory.
 const runDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'kyc-isolated-'));
+process.stdout.write(`isolated-kyc: run directory ${runDirectory}\n`);
 const dataDirectory = path.join(runDirectory, 'pgdata');
 const socketDirectory = path.join(runDirectory, 'socket');
 const logPath = path.join(runDirectory, 'postgres.log');
@@ -223,8 +231,13 @@ async function main() {
   );
 
   const cleanup = () => {
-    if (process.env.KYC_ISOLATED_KEEP === '1') return;
+    if (process.env.KYC_ISOLATED_KEEP === '1') {
+      process.stdout.write(`isolated-kyc: intentionally kept ${runDirectory}\n`);
+      return;
+    }
     removeRunDirectory();
+    if (fs.existsSync(runDirectory)) throw new Error(`Run directory still exists: ${runDirectory}`);
+    process.stdout.write(`isolated-kyc: verified absent ${runDirectory}\n`);
   };
   const finish = async (code) => {
     try {
@@ -232,7 +245,12 @@ async function main() {
     } catch (error) {
       process.stderr.write(`isolated-kyc: cluster stop failed: ${String(error)}\n`);
     }
-    cleanup();
+    try {
+      cleanup();
+    } catch (error) {
+      process.stderr.write(`isolated-kyc: cleanup verification failed: ${String(error)}\n`);
+      code = 1;
+    }
     process.exit(code == null ? 1 : code);
   };
 

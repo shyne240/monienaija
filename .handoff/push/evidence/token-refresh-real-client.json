@@ -1,0 +1,112 @@
+{
+  "base": "http://127.0.0.1:8120",
+  "caveats": {
+    "real": [
+      "AgentPushClient listener",
+      "generation guard",
+      "serialisation",
+      "reRegisterToken",
+      "HTTP",
+      "Arena 22",
+      "Postgres"
+    ],
+    "simulated": [
+      "FCM rotation delivery (no device, no Firebase)"
+    ],
+    "notProven": [
+      "native token rotation on a real device"
+    ]
+  },
+  "results": [
+    {
+      "check": "initial register",
+      "outcome": "REGISTERED"
+    },
+    {
+      "check": "rows after register",
+      "total": 3,
+      "live": 1
+    },
+    {
+      "check": "listener started",
+      "subscribed": true,
+      "subscriptions": 1
+    },
+    {
+      "check": "after rotation",
+      "total": 4,
+      "live": 1
+    },
+    {
+      "check": "server now holds rotated token",
+      "rowsForAgent": 1,
+      "tokenMaskEndsWithRotatedToken": true
+    },
+    {
+      "check": "late rotation after logout",
+      "liveRowsBeforeLogout": 1,
+      "pushTokenCallsAfterLogout": 0,
+      "registeredNothing": true,
+      "removals": 1
+    },
+    {
+      "check": "B registered and listening",
+      "outcome": "REGISTERED",
+      "subscribed": true
+    },
+    {
+      "check": "B rotation settled",
+      "total": 2,
+      "live": 1
+    },
+    {
+      "check": "previous listener removal count",
+      "removals": 1,
+      "subscriptions": 2
+    },
+    {
+      "check": "server-confirmed registrations",
+      "pushTokenCalls": 6,
+      "accepted201": 4,
+      "note": "counted by observing the server"
+    }
+  ],
+  "httpLog": [
+    {
+      "path": "/api/v1/agents/login",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/agents/me/push-tokens",
+      "status": 201
+    },
+    {
+      "path": "/api/v1/agents/me/push-tokens",
+      "status": 201
+    },
+    {
+      "path": "/api/v1/agents/me/push-tokens",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/agents/me/push-tokens",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/agents/sessions/logout",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/agents/login",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/agents/me/push-tokens",
+      "status": 201
+    },
+    {
+      "path": "/api/v1/agents/me/push-tokens",
+      "status": 201
+    }
+  ]
+}

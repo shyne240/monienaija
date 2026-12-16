@@ -2,10 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { theme } from '../../theme';
+
+const { brand } = theme;
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
 import { Card } from '../../components/Card';
 import { useAuthStore } from '../../store/auth-store';
+import { AGENT_PASSCODE_LENGTH, isNewAgentPasscode } from '../../config/credential-format';
+import { toPressHandler } from '../../utils/press-handler';
 
 /**
  * Mandatory first-login credential rotation (spec §7):
@@ -45,16 +49,18 @@ export const RotateCredentialScreen: React.FC = () => {
       setValidationError('Your current (temporary) password is required');
       return;
     }
-    if (newPassword.length < 8) {
-      setValidationError('New password must be at least 8 characters');
+    if (!isNewAgentPasscode(newPassword)) {
+      setValidationError(
+        `Your new passcode must be exactly ${AGENT_PASSCODE_LENGTH} digits, using numbers only.`,
+      );
       return;
     }
     if (newPassword !== confirmPassword) {
-      setValidationError('New password and confirmation do not match');
+      setValidationError('The two passcodes do not match. Please re-enter them.');
       return;
     }
     if (newPassword === currentPassword) {
-      setValidationError('New password must differ from the temporary password');
+      setValidationError('Choose a passcode that differs from the one you were issued.');
       return;
     }
 
@@ -75,16 +81,16 @@ export const RotateCredentialScreen: React.FC = () => {
     >
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
-          <Text style={styles.title}>Set Your New Password</Text>
           <Text style={styles.subtitle}>
-            Your temporary password must be replaced before continuing. This is required before any
-            Agent activity.
+            Your account still uses the passcode or temporary password you were issued. Set your
+            own six-digit passcode to continue. You will need it every time you sign in.
           </Text>
         </View>
 
         <Card variant="flat" style={styles.infoBanner} testID="rotation-security-note">
           <Text style={styles.infoText}>
-            For your security: never share your password. MonieNaija staff will never ask for it.
+            For your security: never share your passcode. MonieNaija staff will never ask for it.
+            Your sign-in passcode is separate from the 4-digit PIN used to authorize transactions.
           </Text>
         </Card>
 
@@ -99,8 +105,8 @@ export const RotateCredentialScreen: React.FC = () => {
             secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}
-            label="Temporary password"
-            placeholder="Issued temporary password"
+            label="Current passcode or password"
+            placeholder="What you were issued"
             value={currentPassword}
             testID="current-password-input"
             onChangeText={(text) => {
@@ -113,8 +119,10 @@ export const RotateCredentialScreen: React.FC = () => {
             secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}
-            label="New password"
-            placeholder="Minimum 8 characters"
+            keyboardType="number-pad"
+            maxLength={AGENT_PASSCODE_LENGTH}
+            label={`New passcode (${AGENT_PASSCODE_LENGTH} digits)`}
+            placeholder={`${AGENT_PASSCODE_LENGTH} digits, numbers only`}
             value={newPassword}
             testID="new-password-input"
             onChangeText={(text) => {
@@ -127,8 +135,10 @@ export const RotateCredentialScreen: React.FC = () => {
             secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}
-            label="Confirm new password"
-            placeholder="Repeat the new password"
+            keyboardType="number-pad"
+            maxLength={AGENT_PASSCODE_LENGTH}
+            label="Confirm new passcode"
+            placeholder="Repeat the six digits"
             value={confirmPassword}
             testID="confirm-password-input"
             onChangeText={(text) => {
@@ -139,10 +149,10 @@ export const RotateCredentialScreen: React.FC = () => {
 
           <Button
             loading={isLoading}
-            label="Set New Password"
+            label="Set Passcode"
             style={styles.button}
             testID="rotate-button"
-            onPress={handleRotation}
+            onPress={toPressHandler(handleRotation)}
           />
           <Button
             disabled={isLoading}
@@ -161,7 +171,7 @@ export const RotateCredentialScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
   },
   scrollContent: {
     flexGrow: 1,
@@ -171,15 +181,9 @@ const styles = StyleSheet.create({
   header: {
     marginBottom: theme.spacing.xl,
   },
-  title: {
-    fontSize: theme.typography.sizes.xxl,
-    fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
-    marginBottom: theme.spacing.sm,
-  },
   subtitle: {
     fontSize: theme.typography.sizes.base,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 22,
   },
   infoBanner: {
@@ -188,12 +192,12 @@ const styles = StyleSheet.create({
   },
   infoText: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 18,
   },
   errorBanner: {
     backgroundColor: theme.colors.feedback.errorLight,
-    borderRadius: 8,
+    borderRadius: theme.radius.md,
     padding: theme.spacing.md,
     marginBottom: theme.spacing.lg,
   },

@@ -1,14 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+import { AGENT_TRANSACTION_PIN_LENGTH } from '../../../config/credential-format';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { ReviewAmountGlyph } from '../../../components/ReviewAmountGlyph';
+import { RecipientIdentityGlyph } from '../../../components/RecipientIdentityGlyph';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import { MfaChallengeCard } from '../../../components/MfaChallengeCard';
+import { toPressHandler } from '../../../utils/press-handler';
 import {
   agentCashOut,
   recoverAgentCashOut,
@@ -23,6 +30,10 @@ import {
 } from '../../../services/agent-api';
 import { isChallengeExpired } from '../../../services/mfa-challenge';
 import { formatNairaFromMinor } from '../../../utils/format';
+import {
+  mustPreservePendingOperation,
+  recordSessionExpiryRecovery,
+} from '../../../utils/session-expiry';
 import { useAuthStore } from '../../../store/auth-store';
 import {
   clearPendingAgentOperation,
@@ -328,12 +339,14 @@ export const WalletToCashConfirmScreen: React.FC = () => {
         setChallenge(null);
         setMfaInvalidatedRevision((rev) => rev + 1);
       }
-      if (isAmbiguousOperationOutcome(err)) {
+      await recordSessionExpiryRecovery(err, agentId, 'CASH_OUT');
+      if (mustPreservePendingOperation(err, isAmbiguousOperationOutcome)) {
         setPendingKey(effectiveKeyRef.current);
         setRecoveryPending(true);
       } else if (agentId) {
         await clearPendingAgentOperation(agentId, 'CASH_OUT');
       }
+      // A088: expiry blocks authorization; the key above is preserved for reconciliation.
     },
   });
 
@@ -426,15 +439,21 @@ export const WalletToCashConfirmScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.title}>Confirm Wallet→Cash</Text>
 
-        <Card style={styles.card} testID="w2c-confirm-summary-card">
-          <SummaryRow label="Customer" value={customer.display} testID="w2c-confirm-customer" />
-          <SummaryRow
-            label="Receiving number"
-            value={customer.receivingNumber}
-            testID="w2c-confirm-number"
-          />
+        <Card style={styles.summaryCard} testID="w2c-confirm-summary-card">
+          <View style={styles.identityRow}>
+            <RecipientIdentityGlyph />
+            <View style={styles.identityContent}>
+              <SummaryRow label="Customer" value={customer.display} testID="w2c-confirm-customer" />
+              <SummaryRow
+                label="Receiving number"
+                value={customer.receivingNumber}
+                testID="w2c-confirm-number"
+              />
+            </View>
+          </View>
           <SummaryRow
             label="Amount to cash out"
+            highlighted
             value={`${formatNairaFromMinor(amountMinor)} NGN`}
             testID="w2c-confirm-amount"
           />
@@ -613,7 +632,7 @@ export const WalletToCashConfirmScreen: React.FC = () => {
             autoCorrect={false}
             keyboardType="number-pad"
             secureTextEntry
-            label="Agent transaction PIN"
+            label={`Agent transaction PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
             placeholder="••••"
             value={agentPin}
             maxLength={32}
@@ -633,13 +652,15 @@ export const WalletToCashConfirmScreen: React.FC = () => {
             </Text>
           )}
 
+          {/* A088: expiry is handled centrally — the session purge returns the operator to Sign
+              In before this banner could ever render. See session-expiry.ts. */}
           <Button
             loading={cashOutMutation.isPending}
             disabled={
               cashOutMutation.isPending || !operationKey || recoveryPending || pendingMismatch
             }
             label={cashOutMutation.isPending ? 'Processing…' : 'Authorize cash-out'}
-            onPress={handleSubmit}
+            onPress={toPressHandler(handleSubmit)}
             testID="w2c-confirm-submit"
             style={styles.button}
           />
@@ -662,11 +683,13 @@ interface SummaryRowProps {
   label: string;
   value: string;
   testID?: string;
+  highlighted?: boolean;
 }
 
-const SummaryRow: React.FC<SummaryRowProps> = ({ label, value, testID }) => (
-  <View style={styles.row}>
-    <Text style={styles.rowLabel}>{label}</Text>
+const SummaryRow: React.FC<SummaryRowProps> = ({ label, value, testID, highlighted }) => (
+  <View style={[styles.row, highlighted && styles.highlightedRow]}>
+    {highlighted && <ReviewAmountGlyph />}
+    <Text style={[styles.rowLabel, highlighted && styles.highlightedLabel]}>{label}</Text>
     <Text style={styles.rowValue} testID={testID}>
       {value}
     </Text>
@@ -674,7 +697,7 @@ const SummaryRow: React.FC<SummaryRowProps> = ({ label, value, testID }) => (
 );
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  flex: { flex: 1, backgroundColor: brand.surface.page },
   container: {
     flexGrow: 1,
     padding: theme.spacing.xl,
@@ -684,37 +707,67 @@ const styles = StyleSheet.create({
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
+  identityRow: { flexDirection: 'row', alignItems: 'stretch', marginBottom: theme.spacing.md },
+  identityContent: { flex: 1, minWidth: 0 },
   card: {},
+  highlightedRow: {
+    backgroundColor: brand.wash.cream,
+    borderRadius: theme.radius.md,
+    paddingHorizontal: theme.spacing.md,
+  },
+  summaryCard: { borderColor: brand.green.hairline, backgroundColor: brand.green.wash },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: theme.spacing.xs,
   },
+  highlightedLabel: {
+    flex: 1,
+    fontWeight: theme.typography.weights.semibold,
+    color: brand.ink.strong,
+  },
   rowLabel: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   rowValue: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     flexShrink: 1,
     textAlign: 'right',
   },
   note: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.gray,
+    color: brand.ink.muted,
     lineHeight: 17,
     marginTop: theme.spacing.sm,
   },
   helper: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 17,
     marginBottom: theme.spacing.sm,
+  },
+  expiredBanner: {
+    backgroundColor: brand.alert.amberWash,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.sm,
+  },
+  expiredTitle: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.alert.amberInk,
+  },
+  expiredBody: {
+    fontSize: theme.typography.sizes.sm,
+    color: brand.ink.body,
+    lineHeight: 20,
   },
   errorText: {
     color: theme.colors.feedback.error,

@@ -2,6 +2,8 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { theme } from '../../theme';
+
+const { brand } = theme;
 import { Card } from '../../components/Card';
 
 interface PlaceholderScreenProps {
@@ -34,7 +36,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     padding: theme.spacing.xl,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
   },
   card: {
     padding: theme.spacing.xxl,
@@ -47,7 +49,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     marginBottom: theme.spacing.sm,
     textAlign: 'center',
   },
@@ -63,7 +65,7 @@ const styles = StyleSheet.create({
   },
   message: {
     fontSize: theme.typography.sizes.base,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textAlign: 'center',
     lineHeight: 21,
   },

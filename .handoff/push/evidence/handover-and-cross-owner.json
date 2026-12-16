@@ -1,0 +1,48 @@
+[
+  {
+    "k": "1_A_binds",
+    "status": 201,
+    "secret": true
+  },
+  {
+    "k": "2_list_shape",
+    "status": 200,
+    "keys": [
+      "items"
+    ],
+    "sample": "{\"items\":[{\"id\":\"6ceace28-678c-495c-9928-37a17eb201b4\",\"installationId\":\"e5ca5399-8028-4903-9538-24bc5c1c28ec\",\"tokenMask\":\"****Gtvo\",\"platform\":\"ANDROID\",\"appScope\":\"AGENT_ANDROID\",\"appVersion\":null,"
+  },
+  {
+    "k": "3_B_handover_with_live_secret",
+    "status": 201,
+    "handover": true,
+    "rotated": true,
+    "revokedPrev": true
+  },
+  {
+    "k": "4_A_after_handover_no_secret",
+    "status": 409
+  },
+  {
+    "k": "5_stranger_with_DEAD_secret",
+    "status": 409,
+    "code": "CONFLICT",
+    "refused": true
+  },
+  {
+    "k": "6_stranger_no_secret",
+    "status": 409,
+    "refused": true
+  },
+  {
+    "k": "7_victim_still_bound",
+    "status": 201,
+    "secretIssued": null,
+    "untouched": true
+  },
+  {
+    "k": "8_delete_missing_installation",
+    "status": 400,
+    "refused": true
+  }
+]

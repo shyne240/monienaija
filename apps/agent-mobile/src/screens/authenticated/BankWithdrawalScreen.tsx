@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { theme } from '../../theme';
 import { Button } from '../../components/Button';
@@ -11,11 +11,13 @@ import { ApiError } from '../../services/api-client';
 import { AgentBankWithdrawalApi, type AgentBankBeneficiary } from '../../services/bank-withdrawal';
 import { BankDirectoryApi } from '../../services/bank-directory';
 import { AgentBankTransferPricingApi, type BankTransferPricing } from '../../services/bank-transfer-pricing';
-import { clearPendingAgentBankWithdrawalIntent, isStaleAgentIntent, loadPendingAgentBankWithdrawalIntent, matchesPendingAgentBankIntent, savePendingAgentBankWithdrawalIntent } from '../../services/pending-bank-withdrawal';
+import { clearPendingAgentBankWithdrawalIntent, isStaleAgentIntent, loadPendingAgentBankWithdrawalIntent, matchesPendingAgentBankIntent, savePendingAgentBankWithdrawalIntent, type PendingAgentBankWithdrawalIntent } from '../../services/pending-bank-withdrawal';
 import { ApiClient } from '../../services/api-client';
+import { isSessionExpiryError } from '../../utils/session-expiry';
 import { getAgentFinancialPosition } from '../../services/agent-api';
 import { formatMinor } from '../../utils/presentation';
-import { RootStackParamList } from '../../navigation/types';
+import type { RootStackParamList } from '../../navigation/types';
+import { toPressHandler } from '../../utils/press-handler';
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'BankWithdrawal'>;
 
@@ -31,10 +33,13 @@ export const AgentBankWithdrawalScreen: React.FC = () => {
   const [beneficiaries, setBeneficiaries] = useState<AgentBankBeneficiary[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [amountStr, setAmountStr] = useState('');
-  const [amountMinor, setAmountMinor] = useState(0);
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // A088: expiry blocks authorization; the saved intent keeps the original key.
+  const [sessionExpired, setSessionExpired] = useState(false);
+  // A succeeded withdrawal whose saved attempt could not be cleared: not a failure, but not silent.
+  const [cleanupWarning, setCleanupWarning] = useState('');
   const [pricing, setPricing] = useState<BankTransferPricing | null>(null);
   const [pricingBusy, setPricingBusy] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -46,8 +51,8 @@ export const AgentBankWithdrawalScreen: React.FC = () => {
   const [result, setResult] = useState<{ commitmentId: string; operationReference: string | null; state: string; replayed?: boolean } | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(() => `agent-bank-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
   const [walletId, setWalletId] = useState<string | undefined>(undefined);
-  const [staleIntent, setStaleIntent] = useState<import('../../services/pending-bank-withdrawal').PendingAgentBankWithdrawalIntent | null>(null);
-  const [restoredIntent, setRestoredIntent] = useState<import('../../services/pending-bank-withdrawal').PendingAgentBankWithdrawalIntent | null>(null);
+  const [staleIntent, setStaleIntent] = useState<PendingAgentBankWithdrawalIntent | null>(null);
+  const [restoredIntent, setRestoredIntent] = useState<PendingAgentBankWithdrawalIntent | null>(null);
 
   const load = useCallback(async () => {
     setError('');
@@ -74,8 +79,9 @@ export const AgentBankWithdrawalScreen: React.FC = () => {
 
   const isExactPendingUnresolvedOnServer = useCallback(async (idempotencyKey: string): Promise<boolean> => {
     try {
-      const res = await ApiClient.get<{ state: string }>(`/agents/me/banking/bank-transfers/by-idempotency/${encodeURIComponent(idempotencyKey)}`);
-      return (res as any)?.state === 'RESERVED';
+      const res = await ApiClient.get<{ state?: string } | null>(`/agents/me/banking/bank-transfers/by-idempotency/${encodeURIComponent(idempotencyKey)}`);
+      // Fail closed: only an explicit RESERVED counts as "still unresolved on the server".
+      return res?.state === 'RESERVED';
     } catch (e: unknown) {
       const status = (e as { status?: number })?.status;
       if (status === 404) return false;
@@ -90,7 +96,14 @@ export const AgentBankWithdrawalScreen: React.FC = () => {
       const unresolved = await isExactPendingUnresolvedOnServer(anchor.idempotencyKey);
       if (unresolved) { setError('This withdrawal is still pending confirmation on the server. Check history or transfer status before clearing. Nothing was discarded.'); return; }
     }
-    try { await clearPendingAgentBankWithdrawalIntent('agent'); } catch {}
+    try {
+      await clearPendingAgentBankWithdrawalIntent('agent');
+    } catch {
+      // The record is still on disk. Say so instead of reporting a clean discard, otherwise the
+      // next withdrawal silently reuses an intent the Agent believes was thrown away.
+      setError('Could not discard the saved attempt. The original reference is still on this device; try again before starting a new withdrawal.');
+      return;
+    }
     setStaleIntent(null); setRestoredIntent(null); setError('');
   }, [staleIntent, restoredIntent, isExactPendingUnresolvedOnServer]);
 
@@ -99,7 +112,10 @@ export const AgentBankWithdrawalScreen: React.FC = () => {
       try {
         const pending = await loadPendingAgentBankWithdrawalIntent('agent');
         if (pending) { setIdempotencyKey(pending.idempotencyKey); setRestoredIntent(pending); if (isStaleAgentIntent(pending)) setStaleIntent(pending); }
-      } catch {}
+      } catch {
+        // Unreadable recovery state is NOT "no previous attempt". Refuse to imply a clean slate.
+        setError('Saved withdrawal information could not be read. Do not start a new withdrawal; check your history or contact support.');
+      }
     })();
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -139,6 +155,10 @@ export const AgentBankWithdrawalScreen: React.FC = () => {
 
   const submit = async () => {
     if (busy) return;
+    if (sessionExpired) {
+      setError('Your session has expired. Sign in again before starting a withdrawal.');
+      return;
+    }
     if (!selected) { setError('Select destination.'); return; }
     const parsed = minor(amountStr);
     if (!parsed) { setError('Enter amount.'); return; }
@@ -147,7 +167,7 @@ export const AgentBankWithdrawalScreen: React.FC = () => {
     let effectiveCreatedAt = restoredIntent?.createdAt ?? (staleIntent ? staleIntent.createdAt : null);
     if (staleIntent || restoredIntent) {
       const anchor = (staleIntent ?? restoredIntent)!;
-      const candidate = { walletAccountId: walletId, beneficiaryId: selected!.id, amountMinor: parsed, currency: 'NGN' as const };
+      const candidate = { walletAccountId: walletId, beneficiaryId: selected.id, amountMinor: parsed, currency: 'NGN' as const };
       const matches = matchesPendingAgentBankIntent(anchor, candidate);
       if (!matches) {
         const unresolved = await isExactPendingUnresolvedOnServer(anchor.idempotencyKey);
@@ -174,10 +194,22 @@ export const AgentBankWithdrawalScreen: React.FC = () => {
     try {
       const r = await AgentBankWithdrawalApi.initiate({ walletAccountId: walletId, beneficiaryId: selected.id, amountMinor: parsed, pin: pinSnap }, effectiveIdempotencyKey);
       setResult(r as unknown as typeof result);
-      try { await clearPendingAgentBankWithdrawalIntent('agent'); } catch {}
+      try {
+        await clearPendingAgentBankWithdrawalIntent('agent');
+      } catch {
+        // The withdrawal itself succeeded — never turn a cleanup failure into a failed payment.
+        // The intent is already reconciled server-side; flag it so it is not retried blindly.
+        setCleanupWarning('This withdrawal succeeded. The saved attempt could not be cleared, so do not submit it again.');
+      }
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
-      if (status === 401 || status === 403) setError('PIN or session rejected.');
+      // Session expiry is NOT a PIN rejection and NOT a definitive business refusal. The saved
+      // intent (with its original idempotency key) is deliberately left in place: an Agent who
+      // signs back in must reconcile that key rather than start a fresh withdrawal.
+      if (isSessionExpiryError(e)) {
+        setSessionExpired(true);
+        setError('Your session has expired. This withdrawal was not authorized; the attempt and its original key are preserved.');
+      } else if (status === 401 || status === 403) setError('PIN or session rejected.');
       else if (status === 409 || status === 400) setError(e instanceof ApiError ? e.message : 'Could not complete.');
       else setError('Could not confirm outcome — check history, do not retry blindly.');
     } finally { setBusy(false); }
@@ -203,7 +235,7 @@ export const AgentBankWithdrawalScreen: React.FC = () => {
             <Text style={styles.title}>Unconfirmed withdrawal</Text>
             <Text style={styles.muted}>Amount {formatMinor(staleIntent.amountMinor)} from {new Date(staleIntent.createdAt).toLocaleDateString()}. It may still be processing.</Text>
             <Button label="Resume with same details" onPress={() => { setSelectedId(staleIntent.beneficiaryId); setAmountStr((Number(staleIntent.amountMinor)/100).toString()); }} testID="stale-resume" />
-            <Button label="Clear after confirming resolved" onPress={handleClearStale} testID="stale-clear" variant="outline" />
+            <Button label="Clear after confirming resolved" onPress={toPressHandler(handleClearStale)} testID="stale-clear" variant="outline" />
           </Card>
         )}
         <Text style={styles.title}>Withdraw to bank</Text>
@@ -228,19 +260,22 @@ export const AgentBankWithdrawalScreen: React.FC = () => {
             <TextInput placeholder="Bank code" value={bankCode} onChangeText={(v) => setBankCode(v.toUpperCase())} style={styles.input} testID="add-bank-code" autoCapitalize="characters" />
             <TextInput placeholder="10-digit account" value={accountNumber} onChangeText={setAccountNumber} style={styles.input} testID="add-account-number" keyboardType="number-pad" maxLength={10} />
             <TextInput placeholder="Nickname" value={nickname} onChangeText={setNickname} style={styles.input} testID="add-nickname" />
-            <Button label={busy ? 'Checking…' : 'Verify'} onPress={enquire} disabled={busy} testID="add-enquire" />
+            <Button label={busy ? 'Checking…' : 'Verify'} onPress={toPressHandler(enquire)} disabled={busy} testID="add-enquire" />
             {enquiry?.outcome === 'RESOLVED' && <Text style={styles.ok} testID="enquiry-account-name">{enquiry.accountName} · {enquiry.bankCode}</Text>}
-            <Button label="Save" onPress={saveBeneficiary} disabled={busy || enquiry?.outcome !== 'RESOLVED'} testID="add-save" />
+            <Button label="Save" onPress={toPressHandler(saveBeneficiary)} disabled={busy || enquiry?.outcome !== 'RESOLVED'} testID="add-save" />
             <Text style={styles.muted}>Only a resolved account can be saved.</Text>
           </Card>
         )}
 
-        <AmountInput label="Amount (NGN)" value={amountStr} inputTestID="bank-amount" onChangeValue={(s, m) => { setAmountStr(s); setAmountMinor(m); }} />
+        <AmountInput label="Amount (NGN)" value={amountStr} inputTestID="bank-amount" onChangeValue={(s) => setAmountStr(s)} />
         {pricing && <Card variant="flat" testID="pricing-preview"><Text>Fee {formatMinor(pricing.feeMinor)} · VAT {formatMinor(pricing.vatMinor)} · Total {formatMinor(pricing.totalDebitMinor)}</Text><Text style={styles.muted}>Source {pricing.pricingSource}</Text></Card>}
         {pricingBusy && <Text style={styles.muted}>Loading pricing…</Text>}
         <Text style={styles.label}>Transaction PIN</Text>
         <TextInput testID="bank-pin" style={styles.input} secureTextEntry keyboardType="number-pad" maxLength={12} placeholder="4–12 digits" value={pin} onChangeText={setPin} />
-        <Button testID="bank-submit" label="Authorise withdrawal" onPress={submit} loading={busy} disabled={!selected || busy} />
+        {!!cleanupWarning && (
+          <Text style={styles.muted} testID="bank-cleanup-warning">{cleanupWarning}</Text>
+        )}
+        <Button testID="bank-submit" label="Authorise withdrawal" onPress={toPressHandler(submit)} loading={busy} disabled={!selected || busy || sessionExpired} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

@@ -1,0 +1,303 @@
+{
+  "base": "http://127.0.0.1:8120",
+  "summary": {
+    "rounds": 12,
+    "roundsPassed": 1,
+    "invariantFailures": 11,
+    "statusDistribution": {
+      "201,500,409": 5,
+      "409,201,500": 2,
+      "500,409,201": 1,
+      "500,201,409": 2,
+      "201,409,500": 1,
+      "409,201,409": 1
+    },
+    "deadSecretRace": {
+      "statuses": [
+        409,
+        409
+      ],
+      "allRefused": true,
+      "destinationUnchanged": true
+    },
+    "verdict": "FAIL — see rounds"
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "statuses": [
+        201,
+        500,
+        409
+      ],
+      "winners": 1,
+      "refused": 1,
+      "liveRows": 1,
+      "liveOwners": [
+        "5f7d1e2a"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": false,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true
+      },
+      "passed": false
+    },
+    {
+      "round": 2,
+      "statuses": [
+        409,
+        201,
+        500
+      ],
+      "winners": 1,
+      "refused": 1,
+      "liveRows": 1,
+      "liveOwners": [
+        "7e8f9a0b"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": false,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true
+      },
+      "passed": false
+    },
+    {
+      "round": 3,
+      "statuses": [
+        201,
+        500,
+        409
+      ],
+      "winners": 1,
+      "refused": 1,
+      "liveRows": 1,
+      "liveOwners": [
+        "5f7d1e2a"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": false,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true
+      },
+      "passed": false
+    },
+    {
+      "round": 4,
+      "statuses": [
+        500,
+        409,
+        201
+      ],
+      "winners": 1,
+      "refused": 1,
+      "liveRows": 1,
+      "liveOwners": [
+        "9a1b2c3d"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": false,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true
+      },
+      "passed": false
+    },
+    {
+      "round": 5,
+      "statuses": [
+        201,
+        500,
+        409
+      ],
+      "winners": 1,
+      "refused": 1,
+      "liveRows": 1,
+      "liveOwners": [
+        "5f7d1e2a"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": false,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true
+      },
+      "passed": false
+    },
+    {
+      "round": 6,
+      "statuses": [
+        500,
+        201,
+        409
+      ],
+      "winners": 1,
+      "refused": 1,
+      "liveRows": 1,
+      "liveOwners": [
+        "7e8f9a0b"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": false,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true
+      },
+      "passed": false
+    },
+    {
+      "round": 7,
+      "statuses": [
+        409,
+        201,
+        500
+      ],
+      "winners": 1,
+      "refused": 1,
+      "liveRows": 1,
+      "liveOwners": [
+        "7e8f9a0b"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": false,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true
+      },
+      "passed": false
+    },
+    {
+      "round": 8,
+      "statuses": [
+        201,
+        500,
+        409
+      ],
+      "winners": 1,
+      "refused": 1,
+      "liveRows": 1,
+      "liveOwners": [
+        "5f7d1e2a"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": false,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true
+      },
+      "passed": false
+    },
+    {
+      "round": 9,
+      "statuses": [
+        201,
+        500,
+        409
+      ],
+      "winners": 1,
+      "refused": 1,
+      "liveRows": 1,
+      "liveOwners": [
+        "5f7d1e2a"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": false,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true
+      },
+      "passed": false
+    },
+    {
+      "round": 10,
+      "statuses": [
+        201,
+        409,
+        500
+      ],
+      "winners": 1,
+      "refused": 1,
+      "liveRows": 1,
+      "liveOwners": [
+        "5f7d1e2a"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": false,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true
+      },
+      "passed": false
+    },
+    {
+      "round": 11,
+      "statuses": [
+        500,
+        201,
+        409
+      ],
+      "winners": 1,
+      "refused": 1,
+      "liveRows": 1,
+      "liveOwners": [
+        "7e8f9a0b"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": false,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true
+      },
+      "passed": false
+    },
+    {
+      "round": 12,
+      "statuses": [
+        409,
+        201,
+        409
+      ],
+      "winners": 1,
+      "refused": 2,
+      "liveRows": 1,
+      "liveOwners": [
+        "7e8f9a0b"
+      ],
+      "checks": {
+        "exactlyOneWinner": true,
+        "restRefused409": true,
+        "exactlyOneLiveRow": true,
+        "loserLeftNoLiveRow": true,
+        "winnerOwnsTheLiveRow": true,
+        "liveRowHasSingleVerifier": true
+      },
+      "passed": true
+    }
+  ]
+}

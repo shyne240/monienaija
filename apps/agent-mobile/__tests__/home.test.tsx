@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { HomeScreen } from '../src/screens/authenticated/HomeScreen';
@@ -10,6 +11,7 @@ jest.mock('../src/services/agent-api', () => ({
   getAgentFinancialPosition: jest.fn(),
   getAgentCapabilities: jest.fn(),
   getAgentReceivingNumber: jest.fn(),
+  getAgentTransactions: jest.fn(),
   describeApiError: jest.requireActual('../src/services/agent-api').describeApiError,
 }));
 
@@ -18,6 +20,7 @@ const mockApi = jest.requireMock('../src/services/agent-api') as {
   getAgentFinancialPosition: jest.Mock;
   getAgentCapabilities: jest.Mock;
   getAgentReceivingNumber: jest.Mock;
+  getAgentTransactions: jest.Mock;
 };
 
 jest.mock('@react-navigation/native', () => ({
@@ -99,14 +102,28 @@ const receivingFixture = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
+/** Home hosts the persistent tab bar, which reads the bottom safe-area inset. */
+const METRICS = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 0, left: 0, right: 0, bottom: 0 },
+};
+
 function wrap(ui: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+    </SafeAreaProvider>,
+  );
 }
 
 describe('HomeScreen (real Agent operating context)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockApi.getAgentTransactions.mockResolvedValue({
+      items: [],
+      pagination: { page: 1, limit: 3, total: 0, totalPages: 0, hasNextPage: false },
+    });
     useAuthStore.setState({
       isAuthenticated: true,
       isLoading: false,
@@ -123,7 +140,7 @@ describe('HomeScreen (real Agent operating context)', () => {
     });
   });
 
-  test('loading state: balance shows a distinct loading indicator', () => {
+  test('loading state: balance shows a distinct loading indicator', async () => {
     mockApi.getAgentProfile.mockResolvedValue(profileFixture);
     mockApi.getAgentFinancialPosition.mockReturnValue(new Promise(() => {}));
     mockApi.getAgentCapabilities.mockResolvedValue(capabilitiesFixture);
@@ -131,6 +148,11 @@ describe('HomeScreen (real Agent operating context)', () => {
 
     const { getByTestId } = wrap(<HomeScreen />);
     expect(getByTestId('financial-loading')).toBeTruthy();
+    await waitFor(() => {
+      expect(getByTestId('agent-reference')).toBeTruthy();
+      expect(getByTestId('capabilities-list')).toBeTruthy();
+      expect(getByTestId('activity-empty')).toBeTruthy();
+    });
   });
 
   test('success: identity+class, balance from server minor units, receiving number, capabilities', async () => {
@@ -144,7 +166,9 @@ describe('HomeScreen (real Agent operating context)', () => {
     await waitFor(() => expect(getByTestId('agent-reference')).toBeTruthy());
     expect(getByText('agent-ref-42')).toBeTruthy();
     expect(getByText('ACTIVE')).toBeTruthy();
-    expect(getByText('Silver Agent · Class SILVER')).toBeTruthy();
+    // Arena 3 correction: the card shows the class name once. Printing "Class SILVER" underneath
+    // repeated the same fact and read like a rendering bug; the code remains in the a11y label.
+    expect(getByText('Silver Agent')).toBeTruthy();
     // Server value 250000 kobo formatted for display only (no client business math).
     expect(getByText('₦2,500.00')).toBeTruthy();
     expect(getByText('2348000001')).toBeTruthy();
@@ -160,7 +184,9 @@ describe('HomeScreen (real Agent operating context)', () => {
 
     const { getByTestId, getByText, queryByText } = wrap(<HomeScreen />);
     await waitFor(() => expect(getByTestId('nav-cash-to-cash-claim')).toBeTruthy());
-    expect(getByText('Cash→Cash — assist beneficiary claim')).toBeTruthy();
+    // Redesign: the action is presented as the "Claim cash" tile; the label is still asserted so
+    // the entry point cannot silently disappear.
+    expect(getByText('Claim cash')).toBeTruthy();
     expect(getByTestId('c2c-redemption-method-note').props.children).toMatch(
       /Customer wallet or the claiming Agent.*NGN float for cash payout/,
     );
@@ -189,6 +215,7 @@ describe('HomeScreen (real Agent operating context)', () => {
 
     const { getByTestId, getByText } = wrap(<HomeScreen />);
     await waitFor(() => expect(getByTestId('financial-retry')).toBeTruthy());
+    expect(() => getByTestId('float-visibility-toggle')).toThrow();
     fireEvent.press(getByTestId('financial-retry'));
     await waitFor(() => expect(getByText('₦2,500.00')).toBeTruthy());
     expect(mockApi.getAgentFinancialPosition).toHaveBeenCalledTimes(2);
@@ -206,8 +233,9 @@ describe('HomeScreen (real Agent operating context)', () => {
     mockApi.getAgentCapabilities.mockResolvedValue(capabilitiesFixture);
     mockApi.getAgentReceivingNumber.mockResolvedValue(receivingFixture);
 
-    const { getByTestId } = wrap(<HomeScreen />);
+    const { getByTestId, queryByTestId } = wrap(<HomeScreen />);
     await waitFor(() => expect(getByTestId('financial-no-wallet')).toBeTruthy());
+    expect(queryByTestId('float-visibility-toggle')).toBeNull();
   });
 
   test('capability-driven visibility is fail-closed: denied services show reason, never enabled', async () => {
@@ -264,8 +292,13 @@ describe('HomeScreen (real Agent operating context)', () => {
     mockApi.getAgentCapabilities.mockResolvedValue(capabilitiesFixture);
     mockApi.getAgentReceivingNumber.mockResolvedValue(receivingFixture);
 
-    const { getByText, queryByText } = wrap(<HomeScreen />);
-    await waitFor(() => expect(getByText('Transaction History')).toBeTruthy());
+    const { getByText, queryByText, getByTestId } = wrap(<HomeScreen />);
+    // History is now reached through the Recent activity section's compact "See all" link
+    // (Arena 3 correction), not a full-width button.
+    await waitFor(() => expect(getByTestId('activity-empty')).toBeTruthy());
+    expect(getByText('Recent activity')).toBeTruthy();
+    expect(getByText('See all')).toBeTruthy();
+    expect(getByTestId('nav-transactions')).toBeTruthy();
     expect(queryByText('Execute')).toBeNull();
   });
 });

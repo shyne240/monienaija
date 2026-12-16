@@ -1,0 +1,123 @@
+{
+  "base": "http://127.0.0.1:8120",
+  "results": [
+    {
+      "check": "first registration",
+      "outcome": "REGISTERED",
+      "recovery": "NONE",
+      "secretPersistedToDisk": true
+    },
+    {
+      "check": "re-register with persisted secret",
+      "outcome": "ALREADY_REGISTERED",
+      "recovery": "NONE",
+      "note": "no reset: the stored secret was presented"
+    },
+    {
+      "check": "cold start, server returns null",
+      "outcome": "ALREADY_REGISTERED",
+      "secretUnchanged": true,
+      "recovery": "NONE"
+    },
+    {
+      "check": "lost response -> reset",
+      "outcome": "ALREADY_REGISTERED",
+      "recovery": "RESET_AFTER_NULL",
+      "recoveredSecret": true,
+      "note": "server-issued replacement stored durably"
+    },
+    {
+      "check": "revokeBeforeSignOut",
+      "settled": {
+        "revoked": true
+      },
+      "pendingOperationIntact": true,
+      "liveDestinationsAfter": 0
+    },
+    {
+      "check": "A binds, then B signs in here",
+      "aOutcome": "REGISTERED",
+      "bOutcome": "REGISTERED",
+      "bRecovery": "NONE",
+      "note": "B presents A-installation secret; server retires A row (ACCOUNT_SWITCH)"
+    },
+    {
+      "check": "register with no stored token",
+      "outcome": "NOT_AUTHENTICATED"
+    },
+    {
+      "check": "register with no token",
+      "outcome": "NOT_AUTHENTICATED",
+      "retryable": false,
+      "note": "server answered 401; mapped to a terminal NOT_AUTHENTICATED"
+    },
+    {
+      "check": "server-confirmed registrations",
+      "pushTokenCalls": 11,
+      "accepted201": 7,
+      "note": "counted by observing the server, not by trusting a returned outcome"
+    }
+  ],
+  "httpLog": [
+    {
+      "path": "/api/v1/agents/login",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/agents/me/push-tokens",
+      "status": 201
+    },
+    {
+      "path": "/api/v1/agents/me/push-tokens",
+      "status": 201
+    },
+    {
+      "path": "/api/v1/agents/me/push-tokens",
+      "status": 201
+    },
+    {
+      "path": "/api/v1/agents/me/push-tokens",
+      "status": 201
+    },
+    {
+      "path": "/api/v1/agents/me/push-tokens",
+      "status": 201
+    },
+    {
+      "path": "/api/v1/agents/me/push-tokens",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/agents/me/push-tokens",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/agents/sessions/logout",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/agents/login",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/agents/me/push-tokens",
+      "status": 201
+    },
+    {
+      "path": "/api/v1/agents/login",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/agents/me/push-tokens",
+      "status": 201
+    },
+    {
+      "path": "/api/v1/agents/me/push-tokens",
+      "status": 401
+    },
+    {
+      "path": "/api/v1/agents/me/push-tokens",
+      "status": 401
+    }
+  ]
+}

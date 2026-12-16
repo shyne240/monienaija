@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { RecipientIdentityGlyph } from '../../../components/RecipientIdentityGlyph';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import {
@@ -31,9 +34,14 @@ export const CashToWalletRecipientScreen: React.FC = () => {
   const [clientError, setClientError] = useState('');
   const [recipient, setRecipient] = useState<ResolvedRecipientView | null>(null);
 
+  // A lookup can finish after the input has changed or a newer lookup has started. Never
+  // associate that older response with the current recipient field.
+  const lookupGeneration = useRef(0);
   const resolveMutation = useMutation({
-    mutationFn: () => resolveAgentRecipient(identifier),
-    onSuccess: (view) => setRecipient(view),
+    mutationFn: ({ value }: { value: string; generation: number }) => resolveAgentRecipient(value),
+    onSuccess: (view, { generation }) => {
+      if (generation === lookupGeneration.current) setRecipient(view);
+    },
   });
 
   const sanitizeForLookup = (value: string) => value.replace(/[\s-]/g, '');
@@ -46,7 +54,7 @@ export const CashToWalletRecipientScreen: React.FC = () => {
       return;
     }
     setClientError('');
-    resolveMutation.mutate();
+    resolveMutation.mutate({ value: cleaned, generation: ++lookupGeneration.current });
   };
 
   const handleProceed = () => {
@@ -70,23 +78,24 @@ export const CashToWalletRecipientScreen: React.FC = () => {
       style={styles.flex}
     >
       <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>Receive cash / credit a wallet</Text>
+        <Text style={styles.title}>Find customer</Text>
         <Text style={styles.helper}>
-          Collect the physical cash from the customer first. Then enter the MonieNaija receiving
-          number of the wallet you are crediting.
+          Enter the customer&apos;s MonieNaija receiving number or phone number to verify their
+          wallet.
         </Text>
 
-        <Card style={styles.card}>
+        <View style={styles.entryForm}>
           <Input
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="number-pad"
-            label="Recipient MonieNaija number"
+            label="Receiving number"
             placeholder="e.g. 8000000001"
             value={identifier}
             maxLength={15}
             testID="recipient-input"
             onChangeText={(text) => {
+              lookupGeneration.current += 1;
               setIdentifier(text);
               setClientError('');
               setRecipient(null);
@@ -95,11 +104,11 @@ export const CashToWalletRecipientScreen: React.FC = () => {
           />
           <Button
             loading={resolveMutation.isPending}
-            label="Verify recipient"
+            label="Verify customer"
             onPress={handleContinue}
             testID="recipient-verify-button"
           />
-        </Card>
+        </View>
 
         {(!!clientError || resolveMutation.isError) && (
           <View style={styles.errorBanner}>
@@ -116,19 +125,27 @@ export const CashToWalletRecipientScreen: React.FC = () => {
         )}
 
         {recipient && (
-          <Card style={styles.card} testID="recipient-identity-card">
-            <Text style={styles.sectionTitle}>
-              {recipient.ownerType === 'CUSTOMER' ? 'Customer wallet' : 'Agent wallet'}
-            </Text>
-            <Text style={styles.displayName} testID="recipient-display">
-              {recipient.display}
-            </Text>
-            <Text selectable style={styles.receivingNumber} testID="recipient-number">
-              {recipient.receivingNumber}
-            </Text>
-            <Text style={styles.muted} testID="recipient-status">
-              Wallet status: {recipient.status}
-            </Text>
+          <Card
+            style={[styles.card, eligible && styles.verifiedCard]}
+            testID="recipient-identity-card"
+          >
+            <View style={styles.identityRow}>
+              <RecipientIdentityGlyph />
+              <View style={styles.identityContent}>
+                <Text style={styles.sectionTitle}>
+                  {recipient.ownerType === 'CUSTOMER' ? 'Customer wallet' : 'Agent wallet'}
+                </Text>
+                <Text style={styles.displayName} testID="recipient-display">
+                  {recipient.display}
+                </Text>
+                <Text selectable style={styles.receivingNumber} testID="recipient-number">
+                  {recipient.receivingNumber}
+                </Text>
+                <Text style={styles.muted} testID="recipient-status">
+                  Wallet status: {recipient.status}
+                </Text>
+              </View>
+            </View>
             {recipient.ownerType !== 'CUSTOMER' && (
               <Text style={styles.errorText} testID="recipient-ineligible">
                 Agent wallets cannot receive Cash→Wallet credits.
@@ -151,7 +168,7 @@ export const CashToWalletRecipientScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  flex: { flex: 1, backgroundColor: brand.surface.page },
   container: {
     flexGrow: 1,
     padding: theme.spacing.xl,
@@ -161,40 +178,44 @@ const styles = StyleSheet.create({
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   helper: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 20,
   },
+  entryForm: { marginTop: theme.spacing.md },
   card: {},
+  identityRow: { flexDirection: 'row', alignItems: 'stretch' },
+  identityContent: { flex: 1, minWidth: 0 },
+  verifiedCard: { backgroundColor: brand.green.wash, borderColor: brand.green.hairline },
   sectionTitle: {
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     marginBottom: theme.spacing.xs,
   },
   displayName: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   receivingNumber: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
     letterSpacing: 1.5,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     fontVariant: ['tabular-nums'],
     marginVertical: theme.spacing.xs,
   },
   muted: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   errorBanner: {
     backgroundColor: theme.colors.feedback.errorLight,
-    borderRadius: 8,
+    borderRadius: theme.radius.md,
     padding: theme.spacing.md,
   },
   errorText: {

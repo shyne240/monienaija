@@ -23,6 +23,12 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://REPLACE_WITH_PRODUCTION_API_URL.example.invalid"
       }
+    },
+    "testing": {
+      "extends": "preview",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://REPLACE_WITH_ISOLATED_TEST_API_URL.example.invalid"
+      }
     }
   }
 }

@@ -20,6 +20,13 @@ export type RootStackParamList = {
   SendMoney: undefined;
   Account: undefined;
   /**
+   * A081–A083: approved Account sub-screens. Each is a destination for content that already
+   * existed on the Account page; none of them introduces a new write, route or permission.
+   */
+  AccountContactDetails: undefined;
+  AccountServicesLimits: undefined;
+  AccountOutletsTerminals: undefined;
+  /**
    * ARENA 3D: the bank account an agent's float arrives in, backed by
    * GET/POST /agents/me/banking/funding-account.
    */
@@ -92,6 +99,12 @@ export type RootStackParamList = {
     amountMinor: string;
     idempotencyKey: string;
   };
+  /**
+   * A088. Takes NO parameters by design: the recovery screen reads the interrupted operation from
+   * durable storage, keyed by the authenticated Agent. A parameter here would let a caller assert
+   * which operation to show, which is the open-redirect this screen exists to avoid.
+   */
+  SessionExpiredRecovery: undefined;
   WalletToCashSuccess: {
     result: AgentCashOutResult;
     amountMinor: string;
@@ -137,8 +150,13 @@ export type RootStackParamList = {
   };
 };
 
+// React Navigation's documented global augmentation. It must be a `namespace` with an interface
+// that only extends RootStackParamList — that inheritance IS the registration, so the "empty body"
+// is the mechanism, not a placeholder. Rewriting it as a type alias breaks the augmentation.
+/* eslint-disable @typescript-eslint/no-namespace, @typescript-eslint/no-empty-object-type -- required shape for React Navigation global typing */
 declare global {
   namespace ReactNavigation {
     interface RootParamList extends RootStackParamList {}
   }
 }
+/* eslint-enable @typescript-eslint/no-namespace, @typescript-eslint/no-empty-object-type */

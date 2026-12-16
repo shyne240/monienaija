@@ -82,6 +82,13 @@ function wrap(ui: React.ReactElement) {
 }
 
 describe('Cash→Wallet — recipient step', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    jest.useRealTimers();
+  });
   beforeEach(() => jest.clearAllMocks());
 
   test('1+2. recipient entry + resolution success shows backend identity', async () => {
@@ -96,6 +103,26 @@ describe('Cash→Wallet — recipient step', () => {
     expect(getByText('8000000001')).toBeTruthy();
     expect(getByText('Wallet status: ACTIVE')).toBeTruthy();
     expect(mockApi.resolveAgentRecipient).toHaveBeenCalledWith('8000000001');
+  });
+
+  test('an older lookup cannot restore a recipient after the identifier changes', async () => {
+    let complete!: (recipient: ResolvedRecipientView) => void;
+    mockApi.resolveAgentRecipient.mockReturnValueOnce(
+      new Promise<ResolvedRecipientView>((resolve) => {
+        complete = resolve;
+      }),
+    );
+    const { getByTestId, queryByTestId } = wrap(<CashToWalletRecipientScreen />);
+    fireEvent.changeText(getByTestId('recipient-input'), '8000000001');
+    fireEvent.press(getByTestId('recipient-verify-button'));
+    await waitFor(() => expect(mockApi.resolveAgentRecipient).toHaveBeenCalledTimes(1));
+    fireEvent.changeText(getByTestId('recipient-input'), '8000000002');
+    await act(async () => {
+      complete(customerRecipient);
+    });
+    expect(queryByTestId('recipient-identity-card')).toBeNull();
+    expect(queryByTestId('recipient-continue')).toBeNull();
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   test('3. resolution failure (404) shows sanitized error, no identity', async () => {
@@ -156,6 +183,12 @@ describe('Cash→Wallet — amount step', () => {
     };
   });
 
+  test('amount heading does not imply cash was already collected', () => {
+    const { getByText, queryByText } = wrap(<CashToWalletAmountScreen />);
+    expect(getByText('Enter cash-in amount')).toBeTruthy();
+    expect(queryByText('How much cash did you receive?')).toBeNull();
+  });
+
   test('5. amount validation: zero/negative/3dp/bad input blocked client-side', () => {
     const { getByTestId, getByText } = wrap(<CashToWalletAmountScreen />);
     fireEvent.changeText(getByTestId('amount-input'), '0');
@@ -181,6 +214,19 @@ describe('Cash→Wallet — amount step', () => {
     expect(formatNairaFromMinor('250000')).toBe('₦2,500.00');
   });
 
+  test('formats valid amounts on blur without repairing invalid input', () => {
+    const { getByTestId } = wrap(<CashToWalletAmountScreen />);
+    const input = getByTestId('amount-input');
+    fireEvent.changeText(input, '2500.5');
+    fireEvent(input, 'blur');
+    expect(getByTestId('amount-input').props.value).toBe('2,500.50');
+    fireEvent.changeText(input, '1.555');
+    fireEvent(input, 'blur');
+    expect(getByTestId('amount-input').props.value).toBe('1.555');
+    fireEvent.press(getByTestId('amount-continue'));
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   test('valid amount navigates to confirm with ONE idempotency key for attempt', async () => {
     const { getByTestId } = wrap(<CashToWalletAmountScreen />);
     fireEvent.changeText(getByTestId('amount-input'), '2500');
@@ -195,6 +241,13 @@ describe('Cash→Wallet — amount step', () => {
 });
 
 describe('Cash→Wallet — confirmation & submission', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    jest.useRealTimers();
+  });
   const params = {
     recipient: customerRecipient,
     amountMinor: '250000',
@@ -472,6 +525,13 @@ describe('Cash→Wallet — confirmation & submission', () => {
 // the durable SecureStorage-backed pending-operation record is what actually governs which key
 // reaches the network, not the fresh one in the new route params.
 describe('Cash→Wallet — Idempotency-Key durability across a simulated process kill', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    jest.useRealTimers();
+  });
   const agentId = 'agent-persist-c2w';
   const recipient = customerRecipient; // receivingNumber '8000000001'
 

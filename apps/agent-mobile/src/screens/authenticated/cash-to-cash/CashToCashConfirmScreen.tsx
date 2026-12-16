@@ -1,16 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+import { AGENT_TRANSACTION_PIN_LENGTH } from '../../../config/credential-format';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { ReviewAmountGlyph } from '../../../components/ReviewAmountGlyph';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
+import { toPressHandler } from '../../../utils/press-handler';
+import { recordSessionExpiryRecovery } from '../../../utils/session-expiry';
 import {
   agentCashToCash,
   describeCashToCashError,
+  isCashToCashAuthorizationRefused,
+  markCashToCashFundingUnavailable,
   recoverCashToCashFunding,
   handoffCashToCashOperation,
   setPendingTransferCode,
@@ -80,7 +89,12 @@ export const CashToCashConfirmScreen: React.FC = () => {
       // NEVER pass transferCode in navigation parameters (SEC-1 / C2C-5 / C2C-6).
       setPendingTransferCode(result.transferCode);
 
-      const { transferCode: _stripped, ...safeResult } = result;
+      // The server-issued transfer code is deliberately not carried into the success screen, so it
+      // cannot be re-read or shared from a receipt. Naming it and explicitly dropping it keeps the
+      // intent visible, and keeps the remaining payload exactly as the server sent it — narrowing
+      // by hand would silently lose fields whenever the result shape grows.
+      const { transferCode: droppedTransferCode, ...safeResult } = result;
+      void droppedTransferCode;
       const safeParams: SafeCashToCashResult = safeResult;
 
       navigation.reset({
@@ -88,10 +102,17 @@ export const CashToCashConfirmScreen: React.FC = () => {
         routes: [{ name: 'CashToCashSuccess', params: { result: safeParams, amountMinor } }],
       });
     },
-    onError: async () => {
+    onError: async (error) => {
       // A response alone cannot establish that a previous ambiguous attempt did not commit.
       // Keep the key until authoritative recovery or reconciliation can resolve it.
       setPin('');
+      // A088: if the session lapsed, leave a durable hint so the Agent is offered reconciliation
+      // after signing back in. Covers the funds-commitment (send) path.
+      await recordSessionExpiryRecovery(error, agentId, 'CASH_TO_CASH_SEND');
+      // If the server refused authorization (fail-closed 503), record it so the entry screen stops
+      // offering "Continue to Amount" — a progression the server has already refused. This is a
+      // presentation flag only; the refusal itself is unchanged.
+      if (isCashToCashAuthorizationRefused(error)) markCashToCashFundingUnavailable();
     },
   });
 
@@ -187,9 +208,10 @@ export const CashToCashConfirmScreen: React.FC = () => {
       style={styles.flex}
     >
       <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>Confirm Cash→Cash Transfer</Text>
+        <Text style={styles.title}>Review cash transfer</Text>
+        <Text style={styles.reviewHelper}>Check the details before authorizing.</Text>
 
-        <Card style={styles.card} testID="c2c-confirm-summary-card">
+        <Card style={styles.summaryCard} testID="c2c-confirm-summary-card">
           <SummaryRow label="Sender phone" value={senderPhone} testID="c2c-confirm-sender-phone" />
           <SummaryRow
             label="Beneficiary phone"
@@ -198,6 +220,7 @@ export const CashToCashConfirmScreen: React.FC = () => {
           />
           <SummaryRow
             label="Amount to send"
+            highlighted
             value={`${formatNairaFromMinor(amountMinor)} NGN`}
             testID="c2c-confirm-amount"
           />
@@ -216,7 +239,7 @@ export const CashToCashConfirmScreen: React.FC = () => {
             autoCorrect={false}
             keyboardType="number-pad"
             secureTextEntry
-            label="Agent transaction PIN"
+            label={`Agent transaction PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
             placeholder="••••"
             value={pin}
             maxLength={32}
@@ -240,7 +263,7 @@ export const CashToCashConfirmScreen: React.FC = () => {
           <Button
             loading={cashToCashMutation.isPending}
             label={cashToCashMutation.isPending ? 'Processing…' : 'Authorize & Reserve Transfer'}
-            onPress={handleSubmit}
+            onPress={toPressHandler(handleSubmit)}
             testID="c2c-confirm-submit"
             style={styles.button}
           />
@@ -254,11 +277,13 @@ interface SummaryRowProps {
   label: string;
   value: string;
   testID?: string;
+  highlighted?: boolean;
 }
 
-const SummaryRow: React.FC<SummaryRowProps> = ({ label, value, testID }) => (
-  <View style={styles.row}>
-    <Text style={styles.rowLabel}>{label}</Text>
+const SummaryRow: React.FC<SummaryRowProps> = ({ label, value, testID, highlighted }) => (
+  <View style={[styles.row, highlighted && styles.highlightedRow]}>
+    {highlighted && <ReviewAmountGlyph />}
+    <Text style={[styles.rowLabel, highlighted && styles.highlightedLabel]}>{label}</Text>
     <Text style={styles.rowValue} testID={testID}>
       {value}
     </Text>
@@ -266,7 +291,7 @@ const SummaryRow: React.FC<SummaryRowProps> = ({ label, value, testID }) => (
 );
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  flex: { flex: 1, backgroundColor: brand.surface.page },
   container: {
     flexGrow: 1,
     padding: theme.spacing.xl,
@@ -276,35 +301,51 @@ const styles = StyleSheet.create({
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
+  },
+  reviewHelper: {
+    fontSize: theme.typography.sizes.sm,
+    color: brand.ink.muted,
+    lineHeight: 20,
   },
   card: {},
+  highlightedRow: {
+    backgroundColor: brand.wash.cream,
+    borderRadius: theme.radius.md,
+    paddingHorizontal: theme.spacing.md,
+  },
+  summaryCard: { borderColor: brand.green.hairline, backgroundColor: brand.green.wash },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: theme.spacing.xs,
   },
+  highlightedLabel: {
+    flex: 1,
+    fontWeight: theme.typography.weights.semibold,
+    color: brand.ink.strong,
+  },
   rowLabel: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   rowValue: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     flexShrink: 1,
     textAlign: 'right',
   },
   note: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.gray,
+    color: brand.ink.muted,
     lineHeight: 17,
     marginTop: theme.spacing.sm,
   },
   helper: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 17,
     marginBottom: theme.spacing.sm,
   },

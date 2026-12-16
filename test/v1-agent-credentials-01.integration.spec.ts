@@ -177,10 +177,11 @@ describe('V1-AGENT-CREDENTIALS-01 (real PG) — Agent credential issuance & rota
     const agentId = await activeAgent();
     const issued = await issueHttp(agentId).expect(200);
     const temp = issued.body.temporaryPassword as string;
-    const newPassword = `Agent-Own-${randomUUID().slice(0, 8)}-pw`;
+    // Owner-approved contract: a new sign-in credential is six numeric digits.
+    const newPassword = '482915';
     const rotated = await request(app.getHttpServer())
       .post('/api/v1/agents/credentials/rotate')
-      .send({ agentId, currentPassword: temp, newPassword })
+      .send({ agentId, currentPassword: temp, newPasscode: newPassword })
       .expect(200);
     return { agentId, password: newPassword, token: rotated.body.accessToken as string };
   }
@@ -246,7 +247,7 @@ describe('V1-AGENT-CREDENTIALS-01 (real PG) — Agent credential issuance & rota
     const temp = issued.body.temporaryPassword as string;
     await request(app.getHttpServer())
       .post('/api/v1/agents/credentials/rotate')
-      .send({ agentId, currentPassword: 'wrong-wrong-wrong', newPassword: 'New-pass-12345' })
+      .send({ agentId, currentPassword: 'wrong-wrong-wrong', newPasscode: '135790' })
       .expect(401);
     const fails = await dataSource.query(
       `SELECT failed_authentication_count FROM agent_authentication_credentials WHERE agent_id=$1`,
@@ -255,7 +256,11 @@ describe('V1-AGENT-CREDENTIALS-01 (real PG) — Agent credential issuance & rota
     expect(fails[0].failed_authentication_count).toBe(1);
     const rotated = await request(app.getHttpServer())
       .post('/api/v1/agents/credentials/rotate')
-      .send({ agentId, currentPassword: temp, newPassword: 'New-pass-12345' })
+      // The contract tightened in Arena 3: a NEW passcode is exactly six numeric digits. This line
+      // still sent a free-text password, so rotation returned 400 and the assertion below was
+      // checking a success path that never ran. Caught by actually executing the suite, and the
+      // reason the suite had to be made runnable rather than described as passing.
+      .send({ agentId, currentPassword: temp, newPasscode: '246813' })
       .expect(200);
     expect(rotated.body.accessToken).toBeTruthy();
     const cred = await dataSource.query(
@@ -270,10 +275,10 @@ describe('V1-AGENT-CREDENTIALS-01 (real PG) — Agent credential issuance & rota
   it('5. after rotation, the NEW credential works through the normal login', async () => {
     const agentId = await activeAgent();
     const issued = await issueHttp(agentId).expect(200);
-    const newPassword = 'Agent-Set-Password-9';
+    const newPassword = '604127';
     await request(app.getHttpServer())
       .post('/api/v1/agents/credentials/rotate')
-      .send({ agentId, currentPassword: issued.body.temporaryPassword, newPassword })
+      .send({ agentId, currentPassword: issued.body.temporaryPassword, newPasscode: newPassword })
       .expect(200);
     const login = await request(app.getHttpServer())
       .post('/api/v1/agents/sessions')
@@ -296,7 +301,7 @@ describe('V1-AGENT-CREDENTIALS-01 (real PG) — Agent credential issuance & rota
       .send({
         agentId,
         currentPassword: issued.body.temporaryPassword,
-        newPassword: 'Strong-First-88',
+        newPasscode: '317584',
       })
       .expect(200);
     await request(app.getHttpServer())
@@ -453,7 +458,7 @@ describe('V1-AGENT-CREDENTIALS-01 (real PG) — Agent credential issuance & rota
       .send({
         agentId,
         currentPassword: reissue.body.temporaryPassword,
-        newPassword: 'Second-Final-55',
+        newPasscode: '926310',
       })
       .expect(200);
     // PIN row identical, still verifies in the new session
@@ -500,7 +505,7 @@ describe('V1-AGENT-CREDENTIALS-01 (real PG) — Agent credential issuance & rota
       .send({
         agentId,
         currentPassword: issued.body.temporaryPassword,
-        newPassword: 'Final-pass-77',
+        newPasscode: '571842',
       })
       .expect(200);
     expect({

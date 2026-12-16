@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { RecipientIdentityGlyph } from '../../../components/RecipientIdentityGlyph';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
 import {
@@ -29,13 +32,18 @@ export const WalletToCashRecipientScreen: React.FC = () => {
   const [clientError, setClientError] = useState('');
   const [customer, setCustomer] = useState<ResolvedCustomerRecipientView | null>(null);
 
+  // Ignore both successful and failed lookups once the field or request has changed.
+  const lookupGeneration = useRef(0);
   const resolveMutation = useMutation({
-    mutationFn: () => resolveCustomerRecipient(identifier),
-    onSuccess: (view) => {
+    mutationFn: ({ value }: { value: string; generation: number }) =>
+      resolveCustomerRecipient(value),
+    onSuccess: (view, { generation }) => {
+      if (generation !== lookupGeneration.current) return;
       setCustomer(view);
       setClientError('');
     },
-    onError: (err) => {
+    onError: (err, { generation }) => {
+      if (generation !== lookupGeneration.current) return;
       setCustomer(null);
       setClientError(describeCustomerLookupError(err));
     },
@@ -51,7 +59,7 @@ export const WalletToCashRecipientScreen: React.FC = () => {
       return;
     }
     setClientError('');
-    resolveMutation.mutate();
+    resolveMutation.mutate({ value: cleaned, generation: ++lookupGeneration.current });
   };
 
   const handleProceed = () => {
@@ -75,23 +83,29 @@ export const WalletToCashRecipientScreen: React.FC = () => {
       style={styles.flex}
     >
       <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>Cash-out / Customer Wallet→Cash</Text>
+        <Text style={styles.title}>Cash-out</Text>
         <Text style={styles.helper}>
           Enter the customer&apos;s MonieNaija receiving number or phone number to look up their
           wallet.
         </Text>
 
-        <Card style={styles.card}>
+        <View style={styles.flowBanner}>
+          <Text style={styles.flowTitle}>Wallet → Cash</Text>
+          <Text style={styles.flowHelper}>Cash-out</Text>
+        </View>
+
+        <View style={styles.entryForm}>
           <Input
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="number-pad"
-            label="Customer MonieNaija number"
+            label="Customer’s receiving number"
             placeholder="e.g. 8000000001"
             value={identifier}
             maxLength={15}
             testID="w2c-recipient-input"
             onChangeText={(text) => {
+              lookupGeneration.current += 1;
               setIdentifier(text);
               setClientError('');
               setCustomer(null);
@@ -104,7 +118,7 @@ export const WalletToCashRecipientScreen: React.FC = () => {
             onPress={handleVerify}
             testID="w2c-recipient-verify-button"
           />
-        </Card>
+        </View>
 
         {(!!clientError || resolveMutation.isError) && (
           <View style={styles.errorBanner}>
@@ -121,17 +135,25 @@ export const WalletToCashRecipientScreen: React.FC = () => {
         )}
 
         {customer && (
-          <Card style={styles.card} testID="w2c-customer-identity-card">
-            <Text style={styles.sectionTitle}>Customer wallet</Text>
-            <Text style={styles.displayName} testID="w2c-customer-display">
-              {customer.display}
-            </Text>
-            <Text selectable style={styles.receivingNumber} testID="w2c-customer-number">
-              {customer.receivingNumber}
-            </Text>
-            <Text style={styles.muted} testID="w2c-customer-status">
-              Wallet status: {customer.status}
-            </Text>
+          <Card
+            style={[styles.card, eligible && styles.verifiedCard]}
+            testID="w2c-customer-identity-card"
+          >
+            <View style={styles.identityRow}>
+              <RecipientIdentityGlyph />
+              <View style={styles.identityContent}>
+                <Text style={styles.sectionTitle}>Customer wallet</Text>
+                <Text style={styles.displayName} testID="w2c-customer-display">
+                  {customer.display}
+                </Text>
+                <Text selectable style={styles.receivingNumber} testID="w2c-customer-number">
+                  {customer.receivingNumber}
+                </Text>
+                <Text style={styles.muted} testID="w2c-customer-status">
+                  Wallet status: {customer.status}
+                </Text>
+              </View>
+            </View>
             {customer.ownerType !== 'CUSTOMER' && (
               <Text style={styles.errorText} testID="w2c-customer-ineligible">
                 Only Customer wallets can perform Wallet→Cash cash-outs.
@@ -169,7 +191,7 @@ function describeCustomerLookupError(error: unknown): string {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  flex: { flex: 1, backgroundColor: brand.surface.page },
   container: {
     flexGrow: 1,
     padding: theme.spacing.xl,
@@ -179,40 +201,47 @@ const styles = StyleSheet.create({
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   helper: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 20,
   },
+  flowBanner: { backgroundColor: '#e1f5e9', borderRadius: 12, padding: 16 },
+  flowTitle: { color: '#08733d', fontSize: 18, fontWeight: '700' },
+  flowHelper: { color: brand.ink.body, fontSize: theme.typography.sizes.sm, marginTop: 4 },
+  entryForm: { marginTop: theme.spacing.md },
   card: {},
+  identityRow: { flexDirection: 'row', alignItems: 'stretch' },
+  identityContent: { flex: 1, minWidth: 0 },
+  verifiedCard: { backgroundColor: brand.green.wash, borderColor: brand.green.hairline },
   sectionTitle: {
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
     marginBottom: theme.spacing.xs,
   },
   displayName: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   receivingNumber: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
     letterSpacing: 1.5,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     fontVariant: ['tabular-nums'],
     marginVertical: theme.spacing.xs,
   },
   muted: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   errorBanner: {
     backgroundColor: theme.colors.feedback.errorLight,
-    borderRadius: 8,
+    borderRadius: theme.radius.md,
     padding: theme.spacing.md,
   },
   errorText: {

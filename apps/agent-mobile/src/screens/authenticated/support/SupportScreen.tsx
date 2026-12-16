@@ -1,11 +1,15 @@
 import React, { useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { theme } from '../../../theme';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
+import { AgentTabBar } from '../../../components/AgentTabBar';
 import { Button } from '../../../components/Button';
 import { LoadingState } from '../../../components/LoadingState';
 import { ErrorState } from '../../../components/ErrorState';
@@ -101,7 +105,7 @@ export const SupportScreen: React.FC = () => {
   const renderHeader = () => (
     <View style={styles.headerContainer}>
       <Card style={styles.introCard} testID="support-intro-card">
-        <Text style={styles.title}>Agent Support</Text>
+        <Text style={styles.title}>How can we help?</Text>
         <Text style={styles.description}>
           Need help with your account, transaction authorizations, terminal devices, or wallet
           funding? Create a support request below and our operations team will assist you.
@@ -156,7 +160,7 @@ export const SupportScreen: React.FC = () => {
 
     return (
       <Card style={styles.emptyCard} testID="support-empty-card">
-        <Text style={styles.emptyIcon}>💬</Text>
+        <MaterialCommunityIcons name="message-text-outline" size={36} color={brand.ink.muted} />
         <Text style={styles.emptyTitle}>No Support Requests</Text>
         <Text style={styles.emptyText}>
           You have not submitted any support requests yet. If you encounter any issues, tap
@@ -167,21 +171,30 @@ export const SupportScreen: React.FC = () => {
   };
 
   if (ticketsQuery.isLoading && !ticketsQuery.isRefetching) {
-    return <LoadingState message="Loading support requests…" testID="support-loading" />;
+    return (
+      <View style={styles.screen}>
+        <LoadingState message="Loading support requests…" testID="support-loading" />
+        <AgentTabBar active="Support" onNavigate={(key) => navigation.navigate(key)} />
+      </View>
+    );
   }
 
   if (ticketsQuery.isError && !tickets.length) {
     return (
-      <ErrorState
-        title="Could Not Load Support"
-        message={describeSupportError(ticketsQuery.error)}
-        onRetry={handleRefresh}
-        retryLabel="Retry"
-      />
+      <View style={styles.screen}>
+        <ErrorState
+          title="Could Not Load Support"
+          message={describeSupportError(ticketsQuery.error)}
+          onRetry={handleRefresh}
+          retryLabel="Retry"
+        />
+        <AgentTabBar active="Support" onNavigate={(key) => navigation.navigate(key)} />
+      </View>
     );
   }
 
   return (
+    <View style={styles.screen}>
     <FlatList
       data={tickets}
       keyExtractor={(item) => item.id}
@@ -193,6 +206,8 @@ export const SupportScreen: React.FC = () => {
       refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
       testID="support-ticket-list"
     />
+      <AgentTabBar active="Support" onNavigate={(key) => navigation.navigate(key)} />
+    </View>
   );
 };
 
@@ -241,11 +256,13 @@ function formatDate(iso?: string): string {
 }
 
 const styles = StyleSheet.create({
+  /** Column so the tab bar sits below the list. */
+  screen: { flex: 1, backgroundColor: brand.surface.page },
   container: {
     flexGrow: 1,
     padding: theme.spacing.lg,
     paddingBottom: theme.spacing.xxl,
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
     gap: theme.spacing.md,
   },
   headerContainer: {
@@ -254,16 +271,16 @@ const styles = StyleSheet.create({
   },
   introCard: {
     gap: theme.spacing.sm,
-    backgroundColor: theme.colors.neutral.white,
+    backgroundColor: brand.surface.page,
   },
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   description: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 20,
   },
   newTicketButton: {
@@ -279,15 +296,15 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   ticketCountText: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   ticketCard: {
     gap: theme.spacing.xs,
-    backgroundColor: theme.colors.neutral.white,
+    backgroundColor: brand.surface.page,
     marginBottom: theme.spacing.sm,
   },
   ticketHeader: {
@@ -331,16 +348,16 @@ const styles = StyleSheet.create({
     color: theme.colors.feedback.success,
   },
   badgeTextClosed: {
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   ticketSubject: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   ticketDescription: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 18,
   },
   ticketFooter: {
@@ -350,38 +367,34 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.xs,
   },
   categoryBadge: {
-    backgroundColor: theme.colors.neutral.offWhite,
+    backgroundColor: brand.surface.page,
     borderRadius: 6,
     paddingVertical: 2,
     paddingHorizontal: theme.spacing.xs,
   },
   categoryBadgeText: {
     fontSize: 10,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     fontWeight: theme.typography.weights.medium,
   },
   ticketDate: {
     fontSize: 10,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   emptyCard: {
     alignItems: 'center',
     paddingVertical: theme.spacing.xl,
     gap: theme.spacing.xs,
-    backgroundColor: theme.colors.neutral.white,
-  },
-  emptyIcon: {
-    fontSize: 36,
-    marginBottom: theme.spacing.xs,
+    backgroundColor: brand.surface.page,
   },
   emptyTitle: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   emptyText: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     textAlign: 'center',
     lineHeight: 18,
     paddingHorizontal: theme.spacing.lg,
@@ -397,6 +410,6 @@ const styles = StyleSheet.create({
   },
   pageIndicator: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
 });

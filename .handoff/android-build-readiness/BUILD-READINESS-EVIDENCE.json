@@ -1,0 +1,267 @@
+{
+  "artifact": "Arena 3 \u2014 Android test-build readiness evidence (sanitized, corrected)",
+  "generated_at": "2026-12-05",
+  "scope": "Inspection, configuration preparation, offline prebuild validation and bounded source-transport planning only. No APK was produced; no build was uploaded; no account created; no charge incurred; no APK distributed; nothing pushed.",
+  "revisions": {
+    "client_code_head": "e31a32ba7f64219e24a57ba79f75c5b99e2790cd",
+    "config_only_commit": "88eb6677981296976000910d3790d44b41e2f331",
+    "documentation_head_at_capture": "19c5bdb610dde078bb5d7fa5984850f4bd93da96",
+    "branch": "arena/843c38d0-monienaija",
+    "branch_base": "c1274bca7de93355e6bcf2a3be757e445d588607",
+    "pushed_tip_of_branch": "354a0459aac4c64b528fc98950901ad392dbed95",
+    "baseline_nonpush_backend": {
+      "revision": "a7fb62dc44e6c300a620195dd9207b65972c4128",
+      "migrations": 185,
+      "migration_head": "1785753601300-SharedCustomerDailyOutboundAllowance",
+      "has_push_routes": false,
+      "has_a086": true,
+      "has_credential_format": true,
+      "has_a088_recovery": true
+    },
+    "arena22_push_integrated_backend": {
+      "revision": "1d8669d7f2de35cc86a38624f3f5ac6e2e1ad971",
+      "ref_name_reported": "refs/heads/arena/b27181af-monienaija",
+      "note": "commit exists in this clone's object store; no local ref holds it",
+      "migrations": 195,
+      "migration_head": "1785753602006-InstallationBindingSecret",
+      "push_only_migrations": [
+        "1785753601001-CreatePushDeviceTokens",
+        "1785753601002-PushNotificationProviderChannel",
+        "1785753601301-CustomerOneToOneNotifications",
+        "1785753602000-BindPushTokenToInstallationSession",
+        "1785753602001-AuthenticationSessionLineage",
+        "1785753602002-PushPendingRevocations",
+        "1785753602003-ExpandPushAppScopesAndAudiences",
+        "1785753602004-WorkforcePushSendPreviews",
+        "1785753602005-WorkforcePushMessageEvent",
+        "1785753602006-InstallationBindingSecret"
+      ],
+      "has_push_routes": true,
+      "has_a086": false,
+      "has_credential_format": false,
+      "has_a088_recovery": true
+    },
+    "migration_parity": "baseline migration set is a strict prefix of the push-integrated set (0 baseline migrations missing from 1d8669d7); ordering is by numeric filename prefix"
+  },
+  "corrections_this_round": {
+    "handset": "physical Android handset is an ACCEPTANCE dependency, not a compilation dependency (reclassified DEP-3)",
+    "backends": "baseline non-push (a7fb62dc) separated from Arena 22 push-integrated (1d8669d7); no single revision has both push and A086/PIN server work; both have A088 recovery",
+    "testing_profile": "eas.json 'testing' carries a non-resolvable .example.invalid placeholder \u2014 compiles but cannot authenticate; NOT ready for device testing",
+    "push_disabled_caveat": "register() checks/requests POST_NOTIFICATIONS before token acquisition, so a push-disabled build may show the Android 13+ permission prompt once post-sign-in; do not count it as PD-1 pass"
+  },
+  "app": {
+    "name": "MonieNaija Agent",
+    "slug": "moneynaija-agent",
+    "android_package": "ng.monienaija.agent",
+    "version": "1.0.0",
+    "android_version_code": 1,
+    "expo_sdk": "52.0.0",
+    "expo_installed": "52.0.49",
+    "react_native": "0.76.2",
+    "react": "18.3.1",
+    "workflow": "managed",
+    "declared_permissions": [
+      "android.permission.POST_NOTIFICATIONS"
+    ]
+  },
+  "toolchain": {
+    "jdk": 17,
+    "android_sdk_platform": 35,
+    "build_tools": "35.0.0",
+    "ndk": "26.1.10909125",
+    "gradle": "8.10.2",
+    "agp": "8.6.0",
+    "kotlin": "1.9.25",
+    "node": "22",
+    "npm": ">=10"
+  },
+  "signing": {
+    "local_debug_keystore_generated_by_prebuild": true,
+    "generated_release_signing": "debug",
+    "upload_keystore_for_signed_release": "not present; release/ops; never in Git or Drive"
+  },
+  "eas_credentials": {
+    "testing_credentials_source_default": "remote",
+    "remote_eas_build_requires_account": true,
+    "local_build_requires_eas_account": false,
+    "local_build_command": "npm ci && npx expo prebuild --platform android --clean && cd android && EXPO_PUBLIC_API_URL=<real https> ./gradlew :app:assembleRelease"
+  },
+  "env_selection": {
+    "variable": "EXPO_PUBLIC_API_URL",
+    "production_unset": "empty (fails closed)",
+    "non_production_unset": "http://10.0.2.2:3000",
+    "placeholder_host": "REPLACE_WITH_ISOLATED_TEST_API_URL.example.invalid",
+    "placeholder_runnable": false
+  },
+  "firebase": {
+    "google_services_json_in_repo": 0,
+    "googleServicesFile_in_app_json": null,
+    "prebuild_without_file": "succeeds",
+    "prebuild_with_file_absent": "fails immediately (ENOENT)",
+    "push_disabled_build_supported": true
+  },
+  "checks_run": {
+    "expo_prebuild_throwaway": "succeeded (warning: userInterfaceStyle / expo-system-ui; generated debug.keystore)",
+    "agent_mobile_tests": "44 suites / 591 tests passed",
+    "agent_mobile_tsc": "exit 0",
+    "release_readiness_evaluator": "WARNING (shared 1.0.0; no runtimeVersion)",
+    "apk_compilation": "NOT performed \u2014 no JDK/SDK/Gradle in this environment; no external build run"
+  },
+  "source_transport": {
+    "proposed_ref": "refs/heads/handoff/agent3-test-apk",
+    "proposed_sha": "to be created locally on authorization; reported after commit",
+    "file_boundary_allowlist": [
+      "apps/agent-mobile/**"
+    ],
+    "excluded": [
+      "src/**",
+      "test/**",
+      "package.json (root)",
+      "package-lock.json (root)",
+      "eslint.config.mjs",
+      "docs/**",
+      ".handoff/**",
+      ".review/**",
+      "google_drive/**",
+      "signing material",
+      "APK/AAB"
+    ],
+    "pushed": false,
+    "delta_since_pushed_tip": {
+      "agent_mobile_files": 107,
+      "handoff_files": 115,
+      "shared_backend_files": 21,
+      "docs_files": 0
+    },
+    "app_self_contained": true,
+    "base_tree": "88eb6677981296976000910d3790d44b41e2f331 (app tree; unchanged through later docs commits)",
+    "app_subtree_tree_sha": "b8fa75f44099ba8e4fccf8c49233087b3f0cbcfe",
+    "app_subtree_files": 163
+  },
+  "acceptance_status": {
+    "native_checks_total": 32,
+    "passed": 0,
+    "status": "all NOT PERFORMED (no physical device; emulator refused)",
+    "ids": [
+      "DS-1..DS-5",
+      "PD-1..PD-7",
+      "NM-1..NM-3",
+      "GN-1..GN-6",
+      "A088-1..A088-11"
+    ]
+  },
+  "kept_out_of_drive": [
+    "source code",
+    "secret-bearing configuration",
+    "signing material",
+    "APK/build artifacts"
+  ],
+  "candidate": {
+    "transport_ref": "refs/heads/handoff/agent3-test-apk",
+    "branch": "handoff/agent3-test-apk",
+    "commit": "9e3b6b8844039561b51b32d47763f78e43d05b52",
+    "parent_base": "354a0459aac4c64b528fc98950901ad392dbed95",
+    "base_rationale": "first commit not already on origin (pushed tip of arena/843c38d0-monienaija); documented and available",
+    "change_scope": "apps/agent-mobile/** only (107 files)",
+    "app_subtree_tree_sha": "b8fa75f44099ba8e4fccf8c49233087b3f0cbcfe",
+    "app_files": 163,
+    "source_tree_commit": "128e050fc11ef0c65fb15efc0acaa56ec7dccc4a",
+    "app_tree_identical_to_workspace_head": true,
+    "pushed": false,
+    "created_in": "isolated worktree /tmp/arena3-candidate (branch handoff/agent3-test-apk)",
+    "workspace_branch_untouched": "arena/843c38d0-monienaija",
+    "dependency_inspection": {
+      "root_workspaces": false,
+      "root_lockfile_mentions_apps": 0,
+      "app_own_package_json": true,
+      "app_own_package_lock": true,
+      "app_lockfile_file_or_workspace_refs": 0,
+      "relative_imports_escaping_app": 0,
+      "ci_install_command": "npm ci (working-directory apps/agent-mobile)",
+      "root_lint_wiring_excluded": [
+        "package.json: lint:agent-mobile",
+        "package.json: lint:agent-mobile:tests",
+        "eslint.config.mjs: Agent Mobile block"
+      ],
+      "root_lint_wiring_needed_to_build": false,
+      "dev_scripts_needing_root_modules": [
+        "scripts/push-live-integration.js",
+        "scripts/handover-concurrency-live.js",
+        "scripts/push-token-refresh-live.js"
+      ],
+      "dev_scripts_note": "reference absolute root node_modules/pg paths; not referenced by package scripts, not compile inputs, not run in candidate"
+    },
+    "package_delta": {
+      "dependencies_added": [
+        "expo-application ~6.0.0",
+        "expo-crypto ~14.0.2",
+        "expo-device ~7.0.0",
+        "expo-notifications ^0.29.14"
+      ],
+      "package_json": "modified (4 deps added)",
+      "package_lock": "modified, +445 lines (content-addressed; installs with npm ci)"
+    },
+    "candidate_checks": {
+      "npm_ci": "PASS \u2014 1106 packages, exit 0, from committed app lockfile; no root node_modules present",
+      "tsc": "PASS \u2014 exit 0",
+      "jest": "PASS \u2014 44 suites / 591 tests"
+    },
+    "android_build_inspection": {
+      "prebuild": "succeeded (throwaway copy of candidate, EXPO_OFFLINE=1, --no-install)",
+      "variant": "release (assembleRelease)",
+      "embeds_js": "YES \u2014 debuggableVariants default ['debug']; createReleaseJsAndAssets runs Expo export:embed --dev false; main manifest has no usesCleartextTraffic; getUseDeveloperSupport = BuildConfig.DEBUG (false in release)",
+      "launch_without_metro": true,
+      "js_bundle_sha256": "17ae60c0ba1c31a6176cffa83d2d6e0c547bd84af747518d8efcbf10f92879d9",
+      "js_bundle_bytes": 2219366,
+      "hermes_bytecode_sha256": "9f1f0ed89a11ed32e498e029254f0c035833aca80d466641d46154c15876c68a",
+      "hermes_bytecode_bytes": 3057734,
+      "signing_actual": "release buildType -> signingConfig signingConfigs.debug (storeFile android/app/debug.keystore, alias androiddebugkey, storePassword/keyPassword 'android'); NOT a production keystore",
+      "debug_keystore_generated_by_prebuild": true,
+      "permissions_manifest": [
+        "INTERNET",
+        "POST_NOTIFICATIONS",
+        "READ_EXTERNAL_STORAGE",
+        "SYSTEM_ALERT_WINDOW",
+        "VIBRATE",
+        "WRITE_EXTERNAL_STORAGE"
+      ],
+      "permissions_note": "INTERNET, SYSTEM_ALERT_WINDOW, VIBRATE, READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE come from the Expo prebuild base manifest template (withAndroidBaseMods.js); POST_NOTIFICATIONS is declared in app.json and by expo-notifications. No permission was added by this candidate.",
+      "google_services_in_generated_gradle": false
+    },
+    "backend_compatibility": {
+      "no_route_failures": "31 client endpoints: 30 shared by both backends; HEAD-only route = identity-eligibility; A22-only route = agents/me/push-tokens",
+      "agent_server_changes_absent_from_a22": [
+        {
+          "commit": "5ac7a0ecf81075c4e9c22af92ad14ce4171881b0",
+          "item": "credential format (6-digit passcode / 4-digit PIN)",
+          "kind": "incompatible for issuance/rotation; permissive at login/verify"
+        },
+        {
+          "commit": "f62e0286fddd6ffe7d7cb5aa9db635e81c9e83ee",
+          "item": "A086 identity-eligibility preflight",
+          "kind": "honest unavailable advisory"
+        },
+        {
+          "commit": "f1285b4584275d20fca9edeffc8c949488412473",
+          "item": "machine-readable CUSTOMER_IDENTITY_NOT_APPROVED refusals",
+          "kind": "honest extra code; legacy prose still signals 403"
+        },
+        {
+          "commit": "4238b3116a3bbc3dbdbdfbb8b92edfdee5b071d8",
+          "item": "A088 recovery contract HTTP tests",
+          "kind": "test evidence only"
+        },
+        {
+          "commit": "a7fb62dc44e6c300a620195dd9207b65972c4128",
+          "item": "A088 session-semantics tests",
+          "kind": "test evidence only"
+        }
+      ],
+      "rotation_incompatibility": "client POSTs newPasscode; A22 DTO defines newPassword + forbidNonWhitelisted => rotation fails validation on A22; A22 accepts 8-128 chars as newPassword (weaker client+server) so baseline required for rotation",
+      "login_contract": "compatible: both accept {agentId, password}, 1-1024 chars",
+      "a086_404": "client shows UNABLE_TO_DETERMINE, non-blocking (honest unavailable advisory, not a crash)",
+      "push_on_baseline": "404 from POST agents/me/push-tokens; client returns BACKEND_REJECTED only after an FCM token is acquired; push-disabled APK returns TOKEN_UNAVAILABLE before any request",
+      "verdict": "Neither backend is the complete acceptance candidate. Compile readiness is independent of backend; device acceptance requires the baseline; push checks require A22."
+    }
+  }
+}

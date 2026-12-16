@@ -8,11 +8,18 @@ import {
   Text,
   View,
 } from 'react-native';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RouteProp} from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { theme } from '../../../theme';
+import {
+  AGENT_TRANSACTION_PIN_LENGTH,
+  isAcceptableTransactionPinEntry,
+} from '../../../config/credential-format';
+
+const { brand } = theme;
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { Input } from '../../../components/Input';
@@ -35,6 +42,7 @@ import {
   savePendingCashToCashLocatorClaim,
 } from '../../../services/pending-operation';
 import { newIdempotencyKey } from '../../../utils/format';
+import { isSessionExpiryError } from '../../../utils/session-expiry';
 import { useAuthStore } from '../../../store/auth-store';
 import type { RootStackParamList } from '../../../navigation/types';
 
@@ -97,7 +105,7 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
   // Exactly ONE idempotency key per attempt (survives navigation + retries).
   const idempotencyKeyRef = useRef<string>(newIdempotencyKey('c2c-claim'));
 
-  const completeClaimSuccess = async (result: AgentCashToCashClaimResult) => {
+  const completeClaimSuccess = (result: AgentCashToCashClaimResult) => {
     setTransferCode('');
     setOtp('');
     setAgentPin('');
@@ -122,7 +130,7 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
     });
   };
 
-  const checkPostSubmitClaimRecovery = async (_triggerError?: unknown) => {
+  const checkPostSubmitClaimRecovery = async () => {
     if (!agentId) return;
     setPostSubmitChecking(true);
     setPostSubmitRecoveryNoticeError('');
@@ -135,7 +143,7 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
           })
         : await getAgentCashToCashClaim(legacyTransferId!);
       setRollbackRetryReady(false);
-      await completeClaimSuccess(recovered);
+      completeClaimSuccess(recovered);
     } catch (lookupError: unknown) {
       if (isApiNotFound(lookupError)) {
         // A missing receipt is not proof that a submitted claim cannot still commit.
@@ -194,8 +202,8 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
         ...(redemptionMethod === 'AGENT_CASH' ? { agentPin } : {}),
       });
     },
-    onSuccess: async (result) => {
-      await completeClaimSuccess(result);
+    onSuccess: (result) => {
+      completeClaimSuccess(result);
     },
     onError: async (err) => {
       setTransferCode('');
@@ -214,10 +222,18 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
         if (isAmbiguousLocatorClaimError(err)) {
           setHasAmbiguousHistory(true);
           setLockedRedemptionMethod(redemptionMethod);
-          await checkPostSubmitClaimRecovery(err);
+          await checkPostSubmitClaimRecovery();
           return;
         }
-        // Definitive < 500 failure (including uniform 404 C2C_CLAIM_NOT_AVAILABLE, 400, 401, 403):
+        // A088: session expiry must NOT destroy recovery state. Returning here keeps the locked
+        // payout method and the persisted idempotency key; the client has already purged the
+        // session, so the operator is on Sign In and cannot authorize anything further.
+        if (isSessionExpiryError(err)) {
+          setLockedRedemptionMethod(redemptionMethod);
+          return;
+        }
+        // Definitive < 500 failure (including uniform 404 C2C_CLAIM_NOT_AVAILABLE, 400, 403).
+        // 401 is handled above and never reaches the pending-record clear below.
         // Retain same idempotencyKey + locked method per ARENA 1 §3 ("retry unchanged financial parameters/key"),
         // and invalidate MFA challenge when 404 C2C_CLAIM_NOT_AVAILABLE or consumed/expired OTP occurred.
         if (isLocatorNotAvailableError(err) || isOtpChallengeInvalidatedError(err)) {
@@ -236,12 +252,14 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
         setChallenge(null);
         setMfaInvalidatedRevision((rev) => rev + 1);
       }
+      // A088: expiry applies to both claim modes. Nothing was authorized, so there is nothing to
+      // reconcile yet — but the method stays locked so a retry cannot fork the key.
       if (shouldRecoverAfterLegacyClaimError(err)) {
         if (isAmbiguousLegacyClaimError(err)) {
           setHasAmbiguousHistory(true);
         }
         setLockedRedemptionMethod(redemptionMethod);
-        await checkPostSubmitClaimRecovery(err);
+        await checkPostSubmitClaimRecovery();
       }
     },
   });
@@ -311,7 +329,7 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
             idempotencyKey: existing.idempotencyKey,
           });
           if (!active) return;
-          await completeClaimSuccess(recovered);
+          completeClaimSuccess(recovered);
         } catch (error: unknown) {
           if (!active) return;
           if (isApiNotFound(error)) {
@@ -336,7 +354,7 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
     void getAgentCashToCashClaim(legacyTransferId!)
       .then((result) => {
         if (!active) return;
-        void completeClaimSuccess(result);
+        completeClaimSuccess(result);
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -408,8 +426,10 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
         setClientError('Enter your Agent transaction PIN for cash payout');
         return;
       }
-      if (!/^\d{4,12}$/.test(agentPin)) {
-        setClientError('Agent transaction PIN must be 4 to 12 numeric digits');
+      // Entry stays permissive: a PIN issued before the four-digit contract must still be able
+      // to authorize, otherwise an un-migrated Agent cannot claim. The server is authoritative.
+      if (!isAcceptableTransactionPinEntry(agentPin)) {
+        setClientError('Enter your Agent transaction PIN');
         return;
       }
     }
@@ -672,7 +692,7 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
                     autoCorrect={false}
                     keyboardType="number-pad"
                     secureTextEntry
-                    label="Agent transaction PIN"
+                    label={`Agent transaction PIN (${AGENT_TRANSACTION_PIN_LENGTH} digits)`}
                     placeholder="••••"
                     value={agentPin}
                     maxLength={12}
@@ -738,6 +758,13 @@ export const CashToCashClaimConfirmScreen: React.FC = () => {
                 </View>
               )}
 
+              {/*
+                A088: no expiry banner here on purpose. ApiClient purges a bearer-expired session
+                before this screen's onError runs, so the operator lands on Sign In. The banner
+                that used to sit here was unreachable; the true statement lives on the login
+                screen instead. What matters is preserved below and in the onError branches: the
+                locked payout method, the original idempotency key, and the disabled action.
+              */}
               <Button
                 loading={claimMutation.isPending}
                 disabled={postSubmitRecoveryUnknown || postSubmitChecking}
@@ -838,7 +865,7 @@ const SummaryRow: React.FC<SummaryRowProps> = ({ label, value, testID }) => (
 );
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.neutral.offWhite },
+  flex: { flex: 1, backgroundColor: brand.surface.page },
   container: {
     flexGrow: 1,
     padding: theme.spacing.xl,
@@ -848,13 +875,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary.main,
+    color: brand.ink.strong,
   },
   card: {},
   methodTitle: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     marginBottom: theme.spacing.sm,
   },
   methodOptions: {
@@ -876,16 +903,16 @@ const styles = StyleSheet.create({
   methodOptionTitle: {
     fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
   },
   methodOptionText: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 16,
   },
   methodNotice: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 17,
     marginTop: theme.spacing.sm,
   },
@@ -897,26 +924,42 @@ const styles = StyleSheet.create({
   },
   rowLabel: {
     fontSize: theme.typography.sizes.sm,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
   },
   rowValue: {
     fontSize: theme.typography.sizes.base,
     fontWeight: theme.typography.weights.semibold,
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     flexShrink: 1,
     textAlign: 'right',
   },
   note: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.gray,
+    color: brand.ink.muted,
     lineHeight: 17,
     marginTop: theme.spacing.sm,
   },
   helper: {
     fontSize: theme.typography.sizes.xs,
-    color: theme.colors.neutral.slate,
+    color: brand.ink.muted,
     lineHeight: 17,
     marginBottom: theme.spacing.sm,
+  },
+  expiredBanner: {
+    backgroundColor: brand.alert.amberWash,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    gap: theme.spacing.sm,
+  },
+  expiredTitle: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.bold,
+    color: brand.alert.amberInk,
+  },
+  expiredBody: {
+    fontSize: theme.typography.sizes.sm,
+    color: brand.ink.body,
+    lineHeight: 20,
   },
   errorText: {
     color: theme.colors.feedback.error,
@@ -926,13 +969,13 @@ const styles = StyleSheet.create({
   },
   recoveryNoticeBox: {
     backgroundColor: theme.colors.feedback.warningLight,
-    borderRadius: 8,
+    borderRadius: theme.radius.md,
     padding: theme.spacing.sm,
     gap: theme.spacing.xs,
     marginBottom: theme.spacing.sm,
   },
   recoveryNoticeText: {
-    color: theme.colors.neutral.charcoal,
+    color: brand.ink.body,
     fontSize: theme.typography.sizes.xs,
     lineHeight: 17,
   },

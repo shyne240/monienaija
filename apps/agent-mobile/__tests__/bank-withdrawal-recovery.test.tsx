@@ -1,7 +1,6 @@
 import React, { act } from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { AgentBankWithdrawalScreen } from '../src/screens/authenticated/BankWithdrawalScreen';
-import { ApiError } from '../src/services/api-client';
 import { clearPendingAgentBankWithdrawalIntent, loadPendingAgentBankWithdrawalIntent, savePendingAgentBankWithdrawalIntent } from '../src/services/pending-bank-withdrawal';
 import { SecureStorage } from '../src/services/secure-storage';
 

@@ -9,7 +9,7 @@ import type { AgentCapabilities, AgentCanonicalService } from '../services/agent
  *
  * FAIL-CLOSED: a service is rendered "Enabled" only when the backend
  * evaluation says `allowed === true`. Absent/unassigned capabilities are
- * shown as unavailable with the backend-provided reason — the UI never
+ * shown as unavailable with a plain-language reason — the UI never
  * derives authorization itself and never exposes an action as available
  * without a positive backend signal.
  */
@@ -44,7 +44,7 @@ export const CapabilitiesList: React.FC<CapabilitiesListProps> = ({ capabilities
                   style={styles.reason}
                   testID={`capability-reason-${canonical.toLowerCase().replaceAll('_', '-')}`}
                 >
-                  {evaluation?.reason ?? 'Unavailable for your account'}
+                  {describeCapabilityReason(evaluation?.reason)}
                 </Text>
               )}
             </View>
@@ -65,6 +65,13 @@ export const CapabilitiesList: React.FC<CapabilitiesListProps> = ({ capabilities
     </View>
   );
 };
+
+function describeCapabilityReason(reason?: string | null): string {
+  if (reason === 'MISSING_AGENT_CLASS') return 'No agent class is assigned yet.';
+  // The backend returns machine codes; do not display them as customer-facing copy.
+  if (!reason || /^[A-Z][A-Z0-9_]*$/.test(reason)) return 'Unavailable for your account';
+  return reason;
+}
 
 const styles = StyleSheet.create({
   row: {
