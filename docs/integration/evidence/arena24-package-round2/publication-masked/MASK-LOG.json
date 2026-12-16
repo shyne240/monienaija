@@ -1,0 +1,104 @@
+{
+  "r7/P17-r7-after-back-1440x1000.png": {
+    "boxes": [
+      [
+        575,
+        636,
+        866,
+        654
+      ],
+      [
+        316,
+        655,
+        606,
+        673
+      ]
+    ],
+    "masked_sha256": "3eda3ba169cd83d8d444a68568e295966698ab933d659dc7628379398dd93800",
+    "size": [
+      1440,
+      1000
+    ],
+    "source_sha256": "a63b3735c4efb77e6dca63052d217fb522d6265928025eef356e89251194b4ca"
+  },
+  "r7/P19-r7-after-back-1440x1000.png": {
+    "boxes": [
+      [
+        575,
+        589,
+        866,
+        607
+      ]
+    ],
+    "masked_sha256": "53ecfa9f1c045cebdc1c0f386011e19f315f48bb1931c8e7a81c6b059c9f5a92",
+    "size": [
+      1440,
+      1000
+    ],
+    "source_sha256": "7b88e53d919fe0f54731f711d260fa570da8c56e7baa1ead8a8a070e087e4418"
+  },
+  "r7/P19-r7-receipt-1440x1000.png": {
+    "boxes": [
+      [
+        412,
+        358,
+        701,
+        378
+      ]
+    ],
+    "masked_sha256": "9279e4168a1a8d315acdc324f3fd16c86e1e6da06385ff7a5a2b38956626408d",
+    "size": [
+      1440,
+      1000
+    ],
+    "source_sha256": "63c0e2355066ae4fd9d2b79e3f643e4ebe2a545a9f03db437126ed271e5cfa27"
+  },
+  "r7/P19-r7b-create-receipt-1440x1000.png": {
+    "boxes": [
+      [
+        412,
+        623,
+        701,
+        643
+      ]
+    ],
+    "masked_sha256": "e175d94733792d169fffa18bbc9c640e0194dad62d4b27dc65f57868c267193e",
+    "size": [
+      1440,
+      1000
+    ],
+    "source_sha256": "38e32d0624aa90fdfd936fd535a146843eceecb2dda8f3353562852acf8b4fe2"
+  },
+  "r8/P19-f1-repro-baseline-1440x1000.png": {
+    "boxes": [
+      [
+        412,
+        623,
+        701,
+        643
+      ]
+    ],
+    "masked_sha256": "42f269a207acb83dfbca492c34fb46d7df733a1194c0da6b877f0ddcfa7f12a2",
+    "size": [
+      1440,
+      1000
+    ],
+    "source_sha256": "e39e5eb1d4e03338d816352751812bee30ac98bd3c8d61956d26c34aefdf914b"
+  },
+  "r8/P19-r8-complete-create-receipt-1440x1000.png": {
+    "boxes": [
+      [
+        412,
+        623,
+        701,
+        643
+      ]
+    ],
+    "masked_sha256": "aa08c5afc22ed540d0b587c42d2dfca4d7063aa25ac02f71ddfe61a4e9cf2b83",
+    "size": [
+      1440,
+      1000
+    ],
+    "source_sha256": "c207bd8f42cb720dfbe4b2aa71f14333f8b85356f7b4434819ce5437c12ecc03"
+  }
+}
