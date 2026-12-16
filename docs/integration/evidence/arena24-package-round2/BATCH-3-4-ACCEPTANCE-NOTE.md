@@ -33,7 +33,7 @@ server, 1440 px viewport, Chromium.
 
 | Frame | Row and source | Role | Result |
 | --- | --- | --- | --- |
-| N05 | SMS template, real record (APPLIED) | SUPER_ADMIN | PASS. Focused review, Decision checks, Reopen navigation only |
+| N05 | SMS, EVENT and EMAIL template rows, real records (harness `n05`, rowFilter per run) | SUPER_ADMIN; FINANCE_AUDITOR for EVENT and EMAIL | PASS, 5 of 5 runs. Focused review, Decision checks, Approve disabled in each run (UI state only). `writes 0` |
 | N18 | Event EVENT_TRIGGER_CONFIG, real record (REJECTED) | SUPER_ADMIN, FINANCE_AUDITOR | PASS. Approve disabled for both roles (UI state only) |
 | N21 | EMAIL template, real record (APPLIED) | SUPER_ADMIN, FINANCE_AUDITOR | PASS. Approve disabled for both roles (UI state only) |
 | N15 | SMS template, real record (APPLIED) | SUPER_ADMIN, FINANCE_AUDITOR | PASS. Verification card; Reopen selects the SMS tab |
