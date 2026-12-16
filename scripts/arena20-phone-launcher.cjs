@@ -17,6 +17,8 @@ let child = null;
 let gateway = null;
 let stopping = false;
 let childExited = false;
+let safetyOk = false;
+let safetyFailed = false;
 
 function waitExit(proc, timeout) {
   if (!proc || proc.exitCode !== null || proc.signalCode !== null) return Promise.resolve(true);
@@ -58,9 +60,11 @@ async function cleanup(code) {
     child.kill('SIGTERM');
     if (!(await waitExit(child, 12000))) { child.kill('SIGKILL'); await waitExit(child, 5000); }
   }
+  const safe = !gateway || (safetyOk && !safetyFailed);
+  if (gateway) process.stdout.write(safe ? 'PHONE_RUNTIME_SAFETY_OK\n' : 'PHONE_RUNTIME_SAFETY_UNVERIFIED\n');
   const clean = cleanupOwnedCluster();
   process.stdout.write(clean ? 'PHONE_CLEANUP_COMPLETE\n' : 'PHONE_CLEANUP_INCOMPLETE: inspect owned instance before removal\n');
-  process.exit(clean ? code : 1);
+  process.exit(clean && safe ? code : 1);
 }
 
 async function main() {
@@ -87,8 +91,12 @@ async function main() {
   child.once('exit', () => { childExited = true; if (gateway && !stopping) void cleanup(1); });
   // Classify a few known startup failures, never print raw backend text.
   const classifications = new Set();
+  let diagnosticTail = '';
   function classify(chunk) {
     const text = chunk.toString('utf8');
+    diagnosticTail = (diagnosticTail + text).slice(-1024);
+    if (diagnosticTail.includes('ARENA20_PHONE_SAFETY_OK')) safetyOk = true;
+    if (diagnosticTail.includes('ARENA20_PHONE_SAFETY_FAILED')) safetyFailed = true;
     for (const [pattern, label] of [
       [/M25C_TEST_(?:OUTBOUND_NETWORK|DNS|FETCH)_BLOCKED/, 'node-network-guard'],
       [/Cannot find module/, 'missing-module'],

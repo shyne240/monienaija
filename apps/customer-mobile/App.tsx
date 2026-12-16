@@ -27,7 +27,7 @@ export default function App() {
             {process.env.EXPO_PUBLIC_PHONE_READ_ONLY === '1' && (
               <Text accessibilityRole="alert" style={styles.notice}>
                 Read-only test: transfers, verification, notifications and other changes are
-                unavailable. Sign-in is not yet provisioned.
+                unavailable. Use only the disposable test account.
               </Text>
             )}
             <NavigationContainer>

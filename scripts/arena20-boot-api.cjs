@@ -108,6 +108,7 @@ async function main() {
    */
   let appRef = null;
   let sidecarRef = null;
+  let phoneSafetyCheck = null;
   let shuttingDown = false;
   const shutdown = async (signal) => {
     if (shuttingDown) return;
@@ -122,6 +123,14 @@ async function main() {
         await new Promise((resolve) => sidecarRef.close(() => resolve(undefined)));
       }
     } catch {}
+    if (PHONE_MODE && phoneSafetyCheck) {
+      try {
+        const safe = await phoneSafetyCheck();
+        console.log(safe ? 'ARENA20_PHONE_SAFETY_OK' : 'ARENA20_PHONE_SAFETY_FAILED');
+      } catch {
+        console.log('ARENA20_PHONE_SAFETY_FAILED');
+      }
+    }
     try {
       if (appRef) await appRef.close();
     } catch {}
@@ -232,7 +241,10 @@ async function main() {
 
   class FileMirrorNotificationProvider extends TestNotificationProvider {
     async send(request) {
-      if (PHONE_MODE) throw new Error('Notifications are unavailable in the read-only phone test');
+      if (PHONE_MODE) {
+        this.phoneAttempts = (this.phoneAttempts || 0) + 1;
+        throw new Error('Notifications are unavailable in the read-only phone test');
+      }
       const result = await super.send(request);
       try {
         const existing = JSON.parse(fs.readFileSync(NOTIFICATIONS_FILE, 'utf8'));
@@ -352,8 +364,19 @@ async function main() {
   await app.getHttpAdapter().getInstance().ready();
 
   if (PHONE_MODE) {
-    // No fixture governance, provisioning, funding sidecar or notification mirror in this mode.
+    // Test-only fixture uses accepted governance helpers; no sidecar, provider or journal.
+    const { LedgerService } = require('../src/ledger/ledger.service');
+    const ledger = mod.get(LedgerService);
+    let journalAttempts = 0;
+    ledger.postJournal = async () => { journalAttempts++; throw new Error('Journal posting is disabled in the phone test'); };
     await app.listen({ port: API_PORT, host: '127.0.0.1' });
+    const { provisionPhoneFixture } = require('./arena20-phone-fixture.cjs');
+    await provisionPhoneFixture({ app, dataSource, kycEvidence });
+    if (journalAttempts || smsProvider.phoneAttempts) throw new Error('Fixture attempted a prohibited operation');
+    phoneSafetyCheck = async () => {
+      const [counts] = await dataSource.query('SELECT (SELECT count(*) FROM ledger_journals)::int AS journals, (SELECT count(*) FROM ledger_lines)::int AS lines');
+      return !journalAttempts && !smsProvider.phoneAttempts && counts.journals === 0 && counts.lines === 0;
+    };
     console.log('ARENA20_PHONE_API_READY');
     return;
   }
