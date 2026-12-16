@@ -32,7 +32,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const MODES = ['filters', 'roles', 'focus', 'table', 'compact', 'views'];
+const MODES = ['filters', 'roles', 'focus', 'table', 'compact', 'views', 'direct'];
+const NAV_ARG = process.argv[7] || 'Support Inbox';
 const [mode, role, widthArg, heightArg, outArg] = process.argv.slice(2);
 function fail(msg) {
   console.error(msg);
@@ -322,7 +323,7 @@ async function runRoles(page) {
 
 async function runFocus(page) {
   await login(page);
-  await openNavItem(page, 'Support Inbox');
+  await openNavItem(page, NAV_ARG);
   await page.waitForTimeout(800);
   const controls = await markWorkspaceControls(page);
   report.results.controlCount = controls;
@@ -411,6 +412,41 @@ async function runTable(page) {
   }
 }
 
+// Direct-URL refusal: the shell has no path routes; views are state-selected. A deep link to a
+// restricted view must not load its protected data. Two probes: (a) no session, (b) signed in with a
+// role that lacks the view. Records every protected GET.
+const PROTECTED = ['/api/v1/internal/institutions', '/api/v1/internal/compliance-cases', '/api/v1/internal/support/tickets', '/api/v1/internal/kyc/', '/api/v1/internal/fraud'];
+async function runDirect(page) {
+  const probes = [
+    { id: 'no-session', url: 'institutions', signIn: false },
+    { id: 'deep-link-institutions-as-' + role.toLowerCase(), url: '#institutions', signIn: true },
+    { id: 'deep-link-compliance-as-' + role.toLowerCase(), url: '#compliance-cases', signIn: true },
+  ];
+  const results = [];
+  for (const pr of probes) {
+    const hits = [];
+    const onReq = (r) => { const u = new URL(r.url()); if (PROTECTED.some((x) => u.pathname.startsWith(x))) hits.push(r.method() + ' ' + u.pathname); };
+    page.on('request', onReq);
+    // Fresh session per probe: clear storage so a prior sign-in cannot leak into this probe.
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await page.evaluate(() => { try { localStorage.clear(); sessionStorage.clear(); } catch (e) {} });
+    await page.context().clearCookies();
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    if (pr.signIn) await login(page);
+    hits.length = 0;
+    await page.goto(BASE + pr.url, { waitUntil: 'networkidle' }).catch(() => {});
+    await page.waitForTimeout(1500);
+    const state = await page.evaluate(() => ({
+      loginVisible: !!document.querySelector('#admin-login-email'),
+      heading: (document.querySelector('#mn-main-workspace h1, main h1') || {}).textContent || null,
+    }));
+    page.off('request', onReq);
+    results.push({ probe: pr.id, protectedRequests: hits.length, protectedSample: hits.slice(0, 3), ...state });
+  }
+  report.results.direct = results;
+  for (const r of results) check(`direct URL ${r.probe}: no protected request`, r.protectedRequests === 0, { requests: r.protectedRequests });
+}
+
 async function runViews(page, navLabel) {
   await login(page);
   await openNavItem(page, navLabel);
@@ -455,6 +491,7 @@ async function runViews(page, navLabel) {
 
 async function runCompact(page) {
   await login(page);
+  // Drawer checks (open, Escape, focus return, navigate) use the nav item in argument 7.
   const toggle = page.getByTestId('mobile-menu-toggle');
   const hasToggle = await toggle.isVisible().catch(() => false);
   check('compact menu toggle visible', hasToggle || !isCompact());
@@ -472,7 +509,7 @@ async function runCompact(page) {
   check('Escape closes compact drawer', closedAfterEsc);
   const focusedIsToggle = await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-testid') === 'mobile-menu-toggle');
   check('focus returns to the menu toggle', focusedIsToggle);
-  await openNavItem(page, 'Support Inbox');
+  await openNavItem(page, NAV_ARG);
   const stillOpen = await page.getByTestId('mobile-menu-close').isVisible().catch(() => false);
   check('authorised item closes the drawer and navigates', !stillOpen);
   const docW = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, vw: innerWidth }));
@@ -487,7 +524,8 @@ async function runCompact(page) {
     if (mode === 'focus') await runFocus(page);
     if (mode === 'table') await runTable(page);
     if (mode === 'compact') await runCompact(page);
-    if (mode === 'views') await runViews(page, process.argv[7] || "Support Inbox");
+    if (mode === 'views') await runViews(page, NAV_ARG);
+    if (mode === 'direct') await runDirect(page);
   } catch (e) {
     check('run completed without error', false, String(e.message).slice(0, 300));
   } finally {

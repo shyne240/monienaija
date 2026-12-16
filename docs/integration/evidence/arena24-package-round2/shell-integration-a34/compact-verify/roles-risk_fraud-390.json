@@ -1,0 +1,48 @@
+{
+  "mode": "roles",
+  "role": "RISK_FRAUD",
+  "width": 390,
+  "height": 844,
+  "webTarget": "http://127.0.0.1:5173/",
+  "startedAt": "2026-12-16T20:32:33.865Z",
+  "fixtureSource": "route-intercepted synthetic GET responses (support tickets, institutions); real backend otherwise",
+  "fixtureResponses": {},
+  "blockedWrites": [],
+  "observedWrites": [],
+  "checks": [
+    {
+      "name": "role RISK_FRAUD: \"Fraud cases\" visible",
+      "ok": true
+    },
+    {
+      "name": "role RISK_FRAUD: \"Support Inbox\" not visible",
+      "ok": true
+    },
+    {
+      "name": "role RISK_FRAUD: \"Compliance cases\" not visible",
+      "ok": true
+    },
+    {
+      "name": "role RISK_FRAUD: \"Institution directory\" not visible",
+      "ok": true
+    }
+  ],
+  "results": {
+    "navLabels": [
+      "▦",
+      "◇",
+      "‹",
+      "Overview",
+      "Dashboard",
+      "Risk & compliance",
+      "Fraud cases"
+    ]
+  },
+  "finishedAt": "2026-12-16T20:32:36.625Z",
+  "summary": {
+    "checks": 4,
+    "failed": 0,
+    "blockedWrites": 0,
+    "observedWrites": 0
+  }
+}

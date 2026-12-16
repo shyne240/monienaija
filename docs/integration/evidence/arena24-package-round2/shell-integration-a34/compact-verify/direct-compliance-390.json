@@ -1,0 +1,67 @@
+{
+  "mode": "direct",
+  "role": "COMPLIANCE",
+  "width": 390,
+  "height": 844,
+  "webTarget": "http://127.0.0.1:5173/",
+  "startedAt": "2026-12-16T20:32:01.844Z",
+  "fixtureSource": "route-intercepted synthetic GET responses (support tickets, institutions); real backend otherwise",
+  "fixtureResponses": {},
+  "blockedWrites": [],
+  "observedWrites": [],
+  "checks": [
+    {
+      "name": "direct URL no-session: no protected request",
+      "ok": true,
+      "detail": {
+        "requests": 0
+      }
+    },
+    {
+      "name": "direct URL deep-link-institutions-as-compliance: no protected request",
+      "ok": true,
+      "detail": {
+        "requests": 0
+      }
+    },
+    {
+      "name": "direct URL deep-link-compliance-as-compliance: no protected request",
+      "ok": true,
+      "detail": {
+        "requests": 0
+      }
+    }
+  ],
+  "results": {
+    "direct": [
+      {
+        "probe": "no-session",
+        "protectedRequests": 0,
+        "protectedSample": [],
+        "loginVisible": true,
+        "heading": "Welcome back"
+      },
+      {
+        "probe": "deep-link-institutions-as-compliance",
+        "protectedRequests": 0,
+        "protectedSample": [],
+        "loginVisible": false,
+        "heading": "Welcome back, compliance"
+      },
+      {
+        "probe": "deep-link-compliance-as-compliance",
+        "protectedRequests": 0,
+        "protectedSample": [],
+        "loginVisible": false,
+        "heading": "Welcome back, compliance"
+      }
+    ]
+  },
+  "finishedAt": "2026-12-16T20:32:22.834Z",
+  "summary": {
+    "checks": 3,
+    "failed": 0,
+    "blockedWrites": 0,
+    "observedWrites": 0
+  }
+}
