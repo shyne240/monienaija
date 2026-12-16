@@ -36,7 +36,7 @@ function fail(message) {
   process.exit(2);
 }
 
-const MODES = ['based-on', 'credential', 'n14', 'n14-readonly', 'captures', 'fa-reopen', 'n20', 'n03'];
+const MODES = ['based-on', 'credential', 'n14', 'n14-readonly', 'captures', 'fa-reopen', 'n20', 'n03', 'n05'];
 if (!MODES.includes(mode)) {
   fail(`Usage: node scripts/arena24-notification-browser-checks.cjs <${MODES.join('|')}> <ROLE> [outDir]`);
 }
@@ -363,11 +363,12 @@ async function n14ReadonlyCheck(page, out) {
 }
 
 // ---- batch 8 read-only modes -------------------------------------------------------------------
-async function openFirstInspection(page) {
+async function openFirstInspection(page, rowFilter) {
   await page.getByRole('tab', { name: /Approvals/ }).first().click();
   await page.waitForTimeout(1200);
-  const rows = page.locator('[data-testid^="change-request-row-"]');
-  if ((await rows.count()) === 0) return { opened: false, reason: 'no change rows' };
+  let rows = page.locator('[data-testid^="change-request-row-"]');
+  if (rowFilter) rows = rows.filter({ hasText: rowFilter });
+  if ((await rows.count()) === 0) return { opened: false, reason: rowFilter ? `no change rows matching ${rowFilter}` : 'no change rows' };
   await rows.first().locator('button[aria-label^="Inspect change"]').click();
   await page.waitForTimeout(900);
   return { opened: (await page.getByTestId('change-result-card').count()) > 0 };
@@ -433,7 +434,7 @@ async function faReopenCheck(page, out) {
   await closeInspection(page);
   checks.inspectorClosed = (await page.getByTestId('change-result-card').count()) === 0;
   // Reopen the same row (first row) by a fresh inspect click.
-  const reopen = await openFirstInspection(page);
+  const reopen = await openFirstInspection(page, rowFilter);
   checks.inspectorReopened = reopen.opened;
   const after = reopen.opened ? (await page.getByTestId('change-result-card').innerText()).replace(/\s+/g, ' ').trim() : null;
   checks.reopenedMatchesFirstOpen = before !== null && before === after;
@@ -529,6 +530,51 @@ async function n03Check(page, out) {
   });
 }
 
+// ---- N05/N18/N21 focused review (read-only; never clicks approve, reject or execute) -----------
+async function n05Check(page, out) {
+  const rowFilter = process.env.REVIEW_ROW_FILTER || undefined;
+  out.rowFilter = rowFilter ?? null;
+  const opened = await openFirstInspection(page, rowFilter);
+  out.checks = { inspectionOpened: opened.opened };
+  if (!opened.opened) {
+    out.verdict = 'FAIL';
+    out.failedChecks = ['inspectionOpened'];
+    out.note = opened.reason ?? 'no inspection opened';
+    return;
+  }
+  const grid = page.getByTestId('notification-review-focused');
+  out.checks.focusedGridRendered = (await grid.count()) === 1;
+  const aside = page.getByTestId('notification-review-decision-checks');
+  out.checks.decisionChecksRendered = (await aside.count()) === 1;
+  out.checks.headingHasNoRawId = (await page.getByRole('heading', { name: 'Change inspection' }).count()) === 1
+    && !/Change inspection\s+—/.test(await page.locator('[data-testid="notification-change-inspector"]').innerText());
+  const diag = page.getByTestId('change-inspection-diagnostics');
+  out.checks.rawIdInDiagnosticsOnly = (await diag.count()) === 1;
+  out.checks.resultCardRendered = (await page.getByTestId('change-result-card').count()) > 0;
+  out.checks.stageCardRendered = (await page.getByTestId('change-stage-card').count()) > 0;
+  out.checks.decisionCopyNoSendNoActivation = /Approval is not application/.test(await aside.innerText());
+  // Governed decision controls are server-gated; record enabled state for the role without clicking.
+  const approve = page.getByTestId('direct-workforce-approve-btn');
+  out.approveButtonPresent = (await approve.count()) === 1;
+  out.approveDisabled = out.approveButtonPresent ? await approve.isDisabled() : null;
+  // Close and reopen the same row (read-only).
+  await page.getByRole('button', { name: 'Close inspection' }).first().click();
+  await page.waitForTimeout(700);
+  out.checks.closedCleanly = (await page.getByTestId('notification-review-focused').count()) === 0;
+  const reopen = await openFirstInspection(page, rowFilter);
+  out.checks.reopenedSameRow = reopen.opened && (await page.getByTestId('notification-review-focused').count()) === 1;
+  out.factsSample = {
+    eventAndChannel: (await page.locator('[data-testid="notification-change-inspector"] dd').first().innerText().catch(() => '')).trim(),
+  };
+  await page.getByTestId('notification-review-focused').screenshot({
+    path: path.join(outDir, `n05-focused-review-${rowFilter ? rowFilter.toLowerCase() + '-' : ''}${role}.png`),
+    mask: maskLocators(page),
+  });
+  const failed = Object.entries(out.checks).filter(([, v]) => v !== true).map(([k]) => k);
+  out.verdict = failed.length === 0 ? 'PASS' : 'FAIL';
+  out.failedChecks = failed;
+}
+
 (async () => {
   fs.mkdirSync(outDir, { recursive: true });
   const { browser, page, writes, fixtureWrites } = await launch();
@@ -548,6 +594,11 @@ async function n03Check(page, out) {
     if (mode === 'fa-reopen') {
       out.evidenceClass = 'read-only reopen (real API; no writes; Test-Send not submitted)';
       await faReopenCheck(page, out);
+      return;
+    }
+    if (mode === 'n05') {
+      out.evidenceClass = 'read-only (real API; recorded change rows; no approve, reject or execute)';
+      await n05Check(page, out);
       return;
     }
     if (mode === 'n03') {

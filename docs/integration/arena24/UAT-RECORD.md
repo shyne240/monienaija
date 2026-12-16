@@ -173,3 +173,19 @@ Code: `4f97a71` (N20 read-only provider proposal review card), `3f2261f` (N14 sa
 | FINANCE_AUDITOR inspector and Test-Send reopen | FINANCE_AUDITOR | real API, read-only; Test-Send not submitted | PASS | none |
 
 Limits: no persisted N14 record exists, so real populated-record reopen is not verified. Layout of N14 and N20 is not compared to an approved frame; both stay `visual-unverified`. Test-Send was not submitted. No real message was sent.
+
+## Batch 10: group 2 focused review (N05, N18, N21)
+
+Code: `apps/admin-web` NotificationManagementScreen.tsx (focused-review grid, Decision checks aside, raw approval ID in Diagnostics). Harness mode `n05` (`REVIEW_ROW_FILTER` selects SMS, TEMPLATE or event rows). Overlay, CSV regenerated; `--check` exit 0; layout totals unchanged (partial 71, visual-unverified 42, not-assessed 55, conforming 0).
+
+| Check | Role | Row | Result | Writes |
+| --- | --- | --- | --- | --- |
+| Inspection opens; focused grid and decision checks render; raw ID not in heading | SUPER_ADMIN | SMS template (N05) | PASS | none |
+| Same checks | SUPER_ADMIN | EMAIL template (N21) | PASS | none |
+| Same checks; event payload | SUPER_ADMIN | EVENT_TRIGGER_CONFIG (N18) | PASS | none |
+| Same checks | FINANCE_AUDITOR | EMAIL template (N21) | PASS | none |
+| Same checks | FINANCE_AUDITOR | EVENT (N18) | PASS | none |
+| Approve control disabled (not the authorised checker; read-only role) | both | all | refusal state recorded | none |
+| Close and reopen the same row | SUPER_ADMIN, FINANCE_AUDITOR | EVENT, EMAIL | PASS | none |
+
+Limits: the governed approve, reject and execute actions were not clicked. No proposal was created or executed. Layout stays partial: the standalone approved page and the checker comment inside the card are not built.

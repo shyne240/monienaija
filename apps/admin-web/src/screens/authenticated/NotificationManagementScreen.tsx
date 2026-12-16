@@ -3539,6 +3539,15 @@ const NotificationManagementWorkspace: React.FC<{
                   </p>
                 </section>
                 {reviewedChange && (
+                  <div
+                    data-testid="notification-review-focused"
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(0, 1fr) minmax(220px, 280px)',
+                      gap: 16,
+                      alignItems: 'start',
+                    }}
+                  >
                   <section
                     ref={reviewRef}
                     tabIndex={-1}
@@ -3555,10 +3564,7 @@ const NotificationManagementWorkspace: React.FC<{
                   >
                     <p className="notification-redesign__eyebrow">READ-ONLY QUEUE SNAPSHOT</p>
                     <div style={styles.cardTitleRow}>
-                      <h3 style={styles.cardTitle}>
-                        Change inspection —{' '}
-                        <code>{reviewedChange.approvalId ?? reviewedChange.id}</code>
-                      </h3>
+                      <h3 style={styles.cardTitle}>Change inspection</h3>
                       <button
                         type="button"
                         style={styles.secondarySmallBtn}
@@ -3571,6 +3577,12 @@ const NotificationManagementWorkspace: React.FC<{
                       Snapshot from the loaded queue. Frozen details may be unavailable; confirm the
                       current proposal and policy before deciding.
                     </p>
+                    <details data-testid="change-inspection-diagnostics" style={{ margin: '4px 0 8px' }}>
+                      <summary style={styles.cardDesc}>Diagnostics</summary>
+                      <p style={styles.cardDesc}>
+                        Approval ID: <code>{reviewedChange.approvalId ?? reviewedChange.id}</code>
+                      </p>
+                    </details>
                     <dl className="notification-redesign__review-facts">
                       <div>
                         <dt>Event and channel</dt>
@@ -3716,6 +3728,32 @@ const NotificationManagementWorkspace: React.FC<{
                       </ol>
                     </div>
                   </section>
+                  <aside
+                    data-testid="notification-review-decision-checks"
+                    aria-label="Decision checks"
+                    style={{ ...styles.drawerCard, marginTop: 0 }}
+                  >
+                    <h3 style={styles.cardTitle}>Decision checks</h3>
+                    <ul style={styles.cardDesc}>
+                      <li>
+                        <strong>Independent checker.</strong> The approver must be a different
+                        authorized person from the requester. The server enforces this rule.
+                      </li>
+                      <li>
+                        <strong>Approval is not application.</strong> Approving does not execute or
+                        activate the change. Execution is a separate step.
+                      </li>
+                      <li>
+                        <strong>No send.</strong> Approval and execution send no message.
+                        Message sent: No.
+                      </li>
+                      <li>
+                        <strong>Channel unchanged.</strong> Channel enablement is separate and is
+                        not changed by this decision.
+                      </li>
+                    </ul>
+                  </aside>
+                  </div>
                 )}
 
                 {/* LIVE Generic Workforce Approval Decision & Approved Proposal Execution Form */}
