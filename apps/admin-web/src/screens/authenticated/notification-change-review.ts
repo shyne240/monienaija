@@ -231,11 +231,65 @@ export function changeResultRows(
     value:
       'Compare the saved value on the Events or template tab with the Current column above. Nothing is re-run from this page.',
   });
+  const target = reopenTarget(record);
   rows.push({
     label: 'Reopen',
-    value: 'Not offered: no reopen action exists for this record. The record stays as recorded.',
+    value:
+      applied && target
+        ? `Open the saved ${target.label} from its tab. This reads the saved record; it changes nothing and re-runs nothing.`
+        : 'Not offered: no reopen action exists for this record. The record stays as recorded.',
   });
   return rows;
+}
+
+export interface ReopenTarget {
+  tab: 'events' | 'smsTemplates' | 'emailTemplates';
+  label: string;
+}
+
+/**
+ * Where the saved record can be read again. This is navigation to the existing tab (an existing GET
+ * read), not a backend action. Null when the record does not map to a single tab.
+ */
+export function reopenTarget(record: NotificationChangeRequestRecord): ReopenTarget | null {
+  if (record.changeType === 'EVENT_TRIGGER_CONFIG') return { tab: 'events', label: 'event catalogue' };
+  if (record.channel === 'SMS') return { tab: 'smsTemplates', label: 'SMS template' };
+  if (record.channel === 'EMAIL') return { tab: 'emailTemplates', label: 'Email template' };
+  return null;
+}
+
+export interface ActivationAside {
+  title: string;
+  lines: string[];
+}
+
+/**
+ * Activation-side card for the inspector (matrix N06, N15, N19, N22, N23). APPROVED rows state that
+ * activation has no delivery effect. APPLIED rows tell the reviewer how to verify the saved state.
+ * Neither offers Revalidate, replay, or a provider action. Null for other statuses.
+ */
+export function activationAside(record: NotificationChangeRequestRecord): ActivationAside | null {
+  if (record.status === 'APPROVED') {
+    return {
+      title: 'No delivery side effect',
+      lines: [
+        'Activation changes future applicable rendering. It does not send a notification, replay a failed delivery or start a worker.',
+      ],
+    };
+  }
+  if (record.status === 'APPLIED') {
+    const target = reopenTarget(record);
+    return {
+      title: 'Verification',
+      lines: [
+        target
+          ? `Reload the saved ${target.label} to confirm the approved state is active. Compare it with the Current column above.`
+          : 'Compare the saved value with the Current column above.',
+        'Application is not delivery: this change sent no message. Message sent: No.',
+      ],
+    };
+  }
+  return null;
 }
 
 /**

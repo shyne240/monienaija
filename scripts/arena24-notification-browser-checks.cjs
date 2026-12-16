@@ -36,7 +36,7 @@ function fail(message) {
   process.exit(2);
 }
 
-const MODES = ['based-on', 'credential', 'n14', 'n14-readonly', 'captures', 'fa-reopen', 'n20', 'n03', 'n05'];
+const MODES = ['based-on', 'credential', 'n14', 'n14-readonly', 'captures', 'fa-reopen', 'n20', 'n03', 'n05', 'g3', 'g3-list'];
 if (!MODES.includes(mode)) {
   fail(`Usage: node scripts/arena24-notification-browser-checks.cjs <${MODES.join('|')}> <ROLE> [outDir]`);
 }
@@ -367,7 +367,8 @@ async function openFirstInspection(page, rowFilter) {
   await page.getByRole('tab', { name: /Approvals/ }).first().click();
   await page.waitForTimeout(1200);
   let rows = page.locator('[data-testid^="change-request-row-"]');
-  if (rowFilter) rows = rows.filter({ hasText: rowFilter });
+  // REVIEW_ROW_FILTER tokens joined by '&' must all match the row text, e.g. 'APPLIED&SMS'.
+  if (rowFilter) for (const token of rowFilter.split('&')) rows = rows.filter({ hasText: token.trim() });
   if ((await rows.count()) === 0) return { opened: false, reason: rowFilter ? `no change rows matching ${rowFilter}` : 'no change rows' };
   await rows.first().locator('button[aria-label^="Inspect change"]').click();
   await page.waitForTimeout(900);
@@ -575,11 +576,112 @@ async function n05Check(page, out) {
   out.failedChecks = failed;
 }
 
+// ---- Group 3: N06/N15/N19/N22/N23 activation and result (read-only; never clicks approve, reject or execute)
+// Top-level tab labels that the reopen control must select (the selected tab text is exact).
+const G3_TABS = { events: /^Events$/, smsTemplates: /^SMS$/, emailTemplates: /^Email$/ };
+
+async function g3Check(page, out) {
+  const rowFilter = process.env.REVIEW_ROW_FILTER || undefined;
+  out.rowFilter = rowFilter ?? null;
+  const opened = await openFirstInspection(page, rowFilter);
+  out.checks = { inspectionOpened: opened.opened };
+  if (!opened.opened) {
+    out.verdict = 'FAIL';
+    out.failedChecks = ['inspectionOpened'];
+    out.note = opened.reason ?? 'no inspection opened';
+    return;
+  }
+  const inspector = page.locator('[data-testid="notification-change-inspector"]');
+  const text = (await inspector.innerText()).replace(/\s+/g, ' ');
+  const statusMatch = text.match(/(TEMPLATE_CREATE|TEMPLATE_ACTIVATE|EVENT_TRIGGER_CONFIG)\s*·\s*(APPROVED|APPLIED|PENDING_APPROVAL|REJECTED|CANCELLED|EXPIRED)/);
+  out.recordedStatus = statusMatch ? statusMatch[2] : null;
+  out.recordedType = statusMatch ? statusMatch[1] : null;
+  out.checks.statusRecorded = out.recordedStatus !== null;
+  const aside = page.getByTestId('notification-review-activation');
+  const asideCount = await aside.count();
+  out.activationAsideRendered = asideCount === 1;
+  out.checks.activationAsideMatchesStatus =
+    out.recordedStatus === 'APPROVED' || out.recordedStatus === 'APPLIED'
+      ? asideCount === 1
+      : asideCount === 0;
+  out.checks.resultCardRendered = (await page.getByTestId('change-result-card').count()) === 1;
+  out.checks.stageCardRendered = (await page.getByTestId('change-stage-card').count()) === 1;
+  out.checks.messageSentNo = /Message sent\s*No/.test(text) || /Message sent: No/.test(text);
+  out.checks.noRevalidateOrPreview = !/revalidat|Preview active-version/i.test(text);
+  out.checks.noReplayControl = (await page.getByRole('button', { name: /replay|retry|revalidate|provision/i }).count()) === 0;
+  if (asideCount === 1) out.activationTitle = (await aside.locator('h3').first().innerText()).trim();
+  const reopenBtn = page.getByTestId('notification-review-reopen-btn');
+  out.reopenOffered = (await reopenBtn.count()) === 1;
+  out.checks.reopenOnlyForApplied = out.reopenOffered ? out.recordedStatus === 'APPLIED' : true;
+  out.approveDisabled = (await page.getByTestId('direct-workforce-approve-btn').count()) === 1
+    ? await page.getByTestId('direct-workforce-approve-btn').isDisabled()
+    : null;
+  out.executeDisabled = (await page.getByTestId('direct-execute-approved-btn').count()) === 1
+    ? await page.getByTestId('direct-execute-approved-btn').isDisabled()
+    : null;
+  out.checks.noApproveClicked = true;
+  out.checks.noExecuteClicked = true;
+  await page.getByTestId('notification-review-focused').screenshot({
+    path: path.join(outDir, `g3-activation-${(out.recordedStatus || 'x').toLowerCase()}-${rowFilter ? rowFilter.replace(/[^A-Za-z]+/g, '-').toLowerCase() + '-' : ''}${role}.png`),
+    mask: maskLocators(page),
+  });
+  if (out.reopenOffered) {
+    const target = (await reopenBtn.innerText()).replace(/^Reopen\s+/, '').trim();
+    out.reopenTargetLabel = target;
+    await reopenBtn.click();
+    await page.waitForTimeout(1500);
+    const tabKey = /event/i.test(target) ? 'events' : /^SMS/i.test(target) ? 'smsTemplates' : 'emailTemplates';
+    const selected = page.locator('[role="tab"][aria-selected="true"]');
+    const selectedText = (await selected.allInnerTexts()).map((t) => t.trim()).join(' | ');
+    out.reopenSelectedTab = selectedText.replace(/\s+/g, ' ').trim();
+    out.checks.reopenNavigated = G3_TABS[tabKey].test(selectedText.replace(/\s+/g, ' ').trim());
+    out.checks.reopenNoError = (await page.getByRole('alert').filter({ hasText: /failed|error/i }).count()) === 0;
+    await page.getByRole('tab', { name: /Approvals/ }).first().click();
+    await page.waitForTimeout(1200);
+  }
+  // Close and reopen the same row (read-only).
+  await closeInspection(page);
+  const again = await openFirstInspection(page, rowFilter);
+  out.checks.reopenedSameRow = again.opened && (await page.getByTestId('change-result-card').count()) === 1;
+  await closeInspection(page);
+  const failed = Object.entries(out.checks).filter(([, v]) => v !== true).map(([k]) => k);
+  out.verdict = failed.length === 0 ? 'PASS' : 'FAIL';
+  out.failedChecks = failed;
+}
+
 (async () => {
   fs.mkdirSync(outDir, { recursive: true });
   const { browser, page, writes, fixtureWrites } = await launch();
   const out = { mode, role, base: BASE, states: [], writes, fixtureWrites };
   try {
+    // G3_FIXTURE=APPROVED-SMS|APPROVED-EMAIL: route-intercepted fixture for the APPROVED state (matrix N06/N22).
+    // The real list is fetched, and one APPROVED clone of an existing APPLIED row is added. It is labelled
+    // as a fixture, is never persisted, and the approve and execute controls are never clicked.
+    const g3Fixture = mode === 'g3' || mode === 'g3-list' ? process.env.G3_FIXTURE : undefined;
+    if (g3Fixture) {
+      const wantChannel = g3Fixture === 'APPROVED-SMS' ? 'SMS' : 'EMAIL';
+      out.fixture = { kind: 'route-intercepted', cloneOf: 'first CONSUMED (APPLIED) TEMPLATE row for the channel', status: 'APPROVED', channel: wantChannel };
+      await page.route(/\/internal\/notifications\/changes(\?|$)/, async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        const list = Array.isArray(body) ? body : Array.isArray(body?.items) ? body.items : Array.isArray(body?.data) ? body.data : null;
+        out.fixtureDebug = { url: new URL(response.url()).pathname, isArray: Array.isArray(body), keys: Object.keys(body || {}).slice(0, 6), listLength: list ? list.length : null };
+        if (!list) return route.fulfill({ response });
+        const source = list.find((row) => row.status === 'CONSUMED' && row.type === 'TEMPLATE' && row.channel === wantChannel);
+        out.fixtureDebug.sourceFound = Boolean(source);
+        if (!source) return route.fulfill({ response });
+        const fixtureRow = {
+          ...source,
+          id: 'fixture-g3-approved',
+          approvalId: 'fixture-g3-approval',
+          status: 'APPROVED',
+          decidedAt: source.decidedAt ?? null,
+          summary: 'Fixture (route-intercepted, not persisted): APPROVED state for activation review.',
+        };
+        const next = Array.isArray(body) ? [...list, fixtureRow] : Array.isArray(body?.items) ? { ...body, items: [...list, fixtureRow] } : { ...body, data: [...list, fixtureRow] };
+        return route.fulfill({ response, json: next });
+      });
+    }
     await login(page);
     await openNotifications(page);
     if (mode === 'credential') {
@@ -599,6 +701,25 @@ async function n05Check(page, out) {
     if (mode === 'n05') {
       out.evidenceClass = 'read-only (real API; recorded change rows; no approve, reject or execute)';
       await n05Check(page, out);
+      return;
+    }
+    if (mode === 'g3-list') {
+      // Read-only listing of queue rows for choosing exact filters. Local output only; not published.
+      await page.getByRole('tab', { name: /Approvals/ }).first().click();
+      await page.waitForTimeout(1200);
+      const rows = page.locator('[data-testid^="change-request-row-"]');
+      const n = await rows.count();
+      out.rows = [];
+      for (let i = 0; i < n; i++) {
+        const cells = await rows.nth(i).locator('td').allInnerTexts();
+        out.rows.push(cells.map((c) => c.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' | ').slice(0, 700));
+      }
+      out.verdict = 'LIST';
+      return;
+    }
+    if (mode === 'g3') {
+      out.evidenceClass = 'read-only (real API; recorded activation and result rows; no approve, reject, execute or reopen write)';
+      await g3Check(page, out);
       return;
     }
     if (mode === 'n03') {

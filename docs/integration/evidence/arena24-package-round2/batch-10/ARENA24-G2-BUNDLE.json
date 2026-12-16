@@ -1,0 +1,156 @@
+{
+  "bundle": "Arena24 group 2 (N05/N18/N21) focused review, sanitised, read-only runs",
+  "commit": "4075c01",
+  "runs": {
+    "ARENA24-G2-run-EMAIL-TEMPLATE-FINANCE_AUDITOR.json": {
+      "mode": "n05",
+      "role": "FINANCE_AUDITOR",
+      "base": "http://localhost:5185/",
+      "states": [],
+      "writes": [],
+      "fixtureWrites": [],
+      "evidenceClass": "read-only (real API; recorded change rows; no approve, reject or execute)",
+      "rowFilter": "TEMPLATE",
+      "checks": {
+        "inspectionOpened": true,
+        "focusedGridRendered": true,
+        "decisionChecksRendered": true,
+        "headingHasNoRawId": true,
+        "rawIdInDiagnosticsOnly": true,
+        "resultCardRendered": true,
+        "stageCardRendered": true,
+        "decisionCopyNoSendNoActivation": true,
+        "closedCleanly": true,
+        "reopenedSameRow": true
+      },
+      "approveButtonPresent": true,
+      "approveDisabled": true,
+      "factsSample": {
+        "eventAndChannel": "customer.funding.approved · EMAIL"
+      },
+      "verdict": "PASS",
+      "failedChecks": [],
+      "writesCount": 0
+    },
+    "ARENA24-G2-run-EMAIL-TEMPLATE-SUPER_ADMIN.json": {
+      "mode": "n05",
+      "role": "SUPER_ADMIN",
+      "base": "http://localhost:5185/",
+      "states": [],
+      "writes": [],
+      "fixtureWrites": [],
+      "evidenceClass": "read-only (real API; recorded change rows; no approve, reject or execute)",
+      "rowFilter": "TEMPLATE",
+      "checks": {
+        "inspectionOpened": true,
+        "focusedGridRendered": true,
+        "decisionChecksRendered": true,
+        "headingHasNoRawId": true,
+        "rawIdInDiagnosticsOnly": true,
+        "resultCardRendered": true,
+        "stageCardRendered": true,
+        "decisionCopyNoSendNoActivation": true,
+        "closedCleanly": true,
+        "reopenedSameRow": true
+      },
+      "approveButtonPresent": true,
+      "approveDisabled": true,
+      "factsSample": {
+        "eventAndChannel": "customer.funding.approved · EMAIL"
+      },
+      "verdict": "PASS",
+      "failedChecks": [],
+      "writesCount": 0
+    },
+    "ARENA24-G2-run-EVENT-FINANCE_AUDITOR.json": {
+      "mode": "n05",
+      "role": "FINANCE_AUDITOR",
+      "base": "http://localhost:5185/",
+      "states": [],
+      "writes": [],
+      "fixtureWrites": [],
+      "evidenceClass": "read-only (real API; recorded change rows; no approve, reject or execute)",
+      "rowFilter": null,
+      "checks": {
+        "inspectionOpened": true,
+        "focusedGridRendered": true,
+        "decisionChecksRendered": true,
+        "headingHasNoRawId": true,
+        "rawIdInDiagnosticsOnly": true,
+        "resultCardRendered": true,
+        "stageCardRendered": true,
+        "decisionCopyNoSendNoActivation": true,
+        "closedCleanly": true,
+        "reopenedSameRow": true
+      },
+      "approveButtonPresent": true,
+      "approveDisabled": true,
+      "factsSample": {
+        "eventAndChannel": "customer.funding.approved · EMAIL"
+      },
+      "verdict": "PASS",
+      "failedChecks": [],
+      "writesCount": 0
+    },
+    "ARENA24-G2-run-EVENT-SUPER_ADMIN.json": {
+      "mode": "n05",
+      "role": "SUPER_ADMIN",
+      "base": "http://localhost:5185/",
+      "states": [],
+      "writes": [],
+      "fixtureWrites": [],
+      "evidenceClass": "read-only (real API; recorded change rows; no approve, reject or execute)",
+      "rowFilter": null,
+      "checks": {
+        "inspectionOpened": true,
+        "focusedGridRendered": true,
+        "decisionChecksRendered": true,
+        "headingHasNoRawId": true,
+        "rawIdInDiagnosticsOnly": true,
+        "resultCardRendered": true,
+        "stageCardRendered": true,
+        "decisionCopyNoSendNoActivation": true,
+        "closedCleanly": true,
+        "reopenedSameRow": true
+      },
+      "approveButtonPresent": true,
+      "approveDisabled": true,
+      "factsSample": {
+        "eventAndChannel": "customer.funding.approved · EMAIL"
+      },
+      "verdict": "PASS",
+      "failedChecks": [],
+      "writesCount": 0
+    },
+    "ARENA24-G2-run-SMS-SUPER_ADMIN.json": {
+      "mode": "n05",
+      "role": "SUPER_ADMIN",
+      "base": "http://localhost:5185/",
+      "states": [],
+      "writes": [],
+      "fixtureWrites": [],
+      "evidenceClass": "read-only (real API; recorded change rows; no approve, reject or execute)",
+      "rowFilter": "SMS",
+      "checks": {
+        "inspectionOpened": true,
+        "focusedGridRendered": true,
+        "decisionChecksRendered": true,
+        "headingHasNoRawId": true,
+        "rawIdInDiagnosticsOnly": true,
+        "resultCardRendered": true,
+        "stageCardRendered": true,
+        "decisionCopyNoSendNoActivation": true,
+        "closedCleanly": true,
+        "reopenedSameRow": true
+      },
+      "approveButtonPresent": true,
+      "approveDisabled": true,
+      "factsSample": {
+        "eventAndChannel": "customer.funding.approved · SMS"
+      },
+      "verdict": "PASS",
+      "failedChecks": [],
+      "writesCount": 0
+    }
+  }
+}

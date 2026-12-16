@@ -6,10 +6,12 @@ import { classifyTestSendError, classifyTestSendResponse } from './notification-
 import { describeDeliveryOutcome } from './notification-delivery-outcome';
 import {
   CHANGE_REVIEW_NOTE,
+  activationAside,
   basedOnLine,
   changeResultRows,
   changeStages,
   gateComparisonRows,
+  reopenTarget,
   templateComparisonRows,
 } from './notification-change-review';
 import type { NotificationDeliveryDetailView } from '../../services/notification-delivery-detail';
@@ -3728,6 +3730,38 @@ const NotificationManagementWorkspace: React.FC<{
                       </ol>
                     </div>
                   </section>
+                  <div style={{ display: 'grid', gap: 12, alignItems: 'start' }}>
+                  {(() => {
+                    const act = activationAside(reviewedChange);
+                    if (!act) return null;
+                    const target = reopenTarget(reviewedChange);
+                    const canReopen =
+                      target !== null && visibleTabs.some((tab) => tab.key === target.tab);
+                    return (
+                      <aside
+                        data-testid="notification-review-activation"
+                        aria-label={act.title}
+                        style={{ ...styles.drawerCard, marginTop: 0 }}
+                      >
+                        <h3 style={styles.cardTitle}>{act.title}</h3>
+                        {act.lines.map((line) => (
+                          <p key={line} style={styles.cardDesc}>
+                            {line}
+                          </p>
+                        ))}
+                        {reviewedChange.status === 'APPLIED' && canReopen && target && (
+                          <button
+                            type="button"
+                            data-testid="notification-review-reopen-btn"
+                            style={styles.secondarySmallBtn}
+                            onClick={() => setActiveTab(target.tab)}
+                          >
+                            {`Reopen ${target.label}`}
+                          </button>
+                        )}
+                      </aside>
+                    );
+                  })()}
                   <aside
                     data-testid="notification-review-decision-checks"
                     aria-label="Decision checks"
@@ -3753,6 +3787,7 @@ const NotificationManagementWorkspace: React.FC<{
                       </li>
                     </ul>
                   </aside>
+                  </div>
                   </div>
                 )}
 

@@ -4,6 +4,8 @@ import {
   changeStages,
   gateComparisonRows,
   templateComparisonRows,
+  activationAside,
+  reopenTarget,
 } from '../notification-change-review';
 import type {
   NotificationChangeRequestRecord,
@@ -171,11 +173,19 @@ describe('change result card', () => {
     );
   });
 
-  it('offers no reopen action and no revalidate action', () => {
+  it('offers navigation reopen for an applied record, and no revalidate action', () => {
     const text = changeResultRows(base({ status: 'APPLIED' }), [], false)
       .map((r) => r.value)
       .join(' ');
     expect(text).not.toMatch(/revalidat/i);
+    expect(text).toMatch(/Open the saved .* from its tab/i);
+    expect(text).toMatch(/changes nothing and re-runs nothing/i);
+  });
+
+  it('keeps the no-reopen wording for a non-applied record', () => {
+    const text = changeResultRows(base({ status: 'APPROVED' }), [], false)
+      .map((r) => r.value)
+      .join(' ');
     expect(text).toMatch(/no reopen action exists/i);
   });
 });
@@ -190,5 +200,27 @@ describe('active version line', () => {
 
   it('is null for an event gate change', () => {
     expect(basedOnLine(base({ status: 'PENDING_APPROVAL' }), [], true)).toBeNull();
+  });
+});
+
+describe('activation aside and reopen target (group 3)', () => {
+  it('maps the record to its existing tab only', () => {
+    expect(reopenTarget(base({ changeType: 'EVENT_TRIGGER_CONFIG' }))?.tab).toBe('events');
+    expect(reopenTarget(base({ changeType: 'TEMPLATE_CREATE', channel: 'SMS' }))?.tab).toBe('smsTemplates');
+    expect(reopenTarget(base({ changeType: 'TEMPLATE_ACTIVATE', channel: 'EMAIL' }))?.tab).toBe('emailTemplates');
+    expect(reopenTarget(base({ changeType: 'TEMPLATE_CREATE', channel: 'MULTI' }))).toBeNull();
+  });
+
+  it('states no delivery effect for an approved record, without revalidate or preview', () => {
+    const aside = activationAside(base({ status: 'APPROVED' }));
+    const text = (aside?.title ?? '') + ' ' + (aside?.lines ?? []).join(' ');
+    expect(aside?.title).toBe('No delivery side effect');
+    expect(text).not.toMatch(/revalidat|preview|retry|replay (button|action)/i);
+    expect(text).toMatch(/does not send a notification/i);
+  });
+
+  it('gives verification guidance for an applied record and none for pending', () => {
+    expect(activationAside(base({ status: 'APPLIED' }))?.title).toBe('Verification');
+    expect(activationAside(base({ status: 'PENDING_APPROVAL' }))).toBeNull();
   });
 });

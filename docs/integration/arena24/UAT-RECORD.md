@@ -189,3 +189,19 @@ Code: `apps/admin-web` NotificationManagementScreen.tsx (focused-review grid, De
 | Close and reopen the same row | SUPER_ADMIN, FINANCE_AUDITOR | EVENT, EMAIL | PASS | none |
 
 Limits: the governed approve, reject and execute actions were not clicked. No proposal was created or executed. Layout stays partial: the standalone approved page and the checker comment inside the card are not built.
+
+## Batch 10: group 3 activation and result (N06, N15, N19, N22, N23)
+
+Code: inspection composition in NotificationManagementScreen.tsx (activation card: No delivery side effect for APPROVED, Verification for APPLIED; Reopen to the existing tab for APPLIED only). Helpers in notification-change-review.ts (`reopenTarget`, `activationAside`; Reopen wording now states navigation). Harness mode `g3` (`REVIEW_ROW_FILTER` tokens joined by `&`; `G3_FIXTURE=APPROVED-SMS|APPROVED-EMAIL` for route-intercepted fixtures) and `g3-list`. Overlay and CSV regenerated; `--check` exit 0; layout totals unchanged (partial 71, visual-unverified 42, not-assessed 55, conforming 0). `tsc` 0; notification jest suites 101/101.
+
+| Frame | Row | Role | Result | Writes |
+| --- | --- | --- | --- | --- |
+| N15 | TEMPLATE_CREATE SMS APPLIED (real) | SUPER_ADMIN, FINANCE_AUDITOR | PASS; Reopen to SMS | none |
+| N23 | TEMPLATE_CREATE EMAIL APPLIED (real) | SUPER_ADMIN, FINANCE_AUDITOR | PASS; Reopen to Email | none |
+| N19 | EVENT_TRIGGER_CONFIG APPLIED (real) | SUPER_ADMIN, FINANCE_AUDITOR | PASS; Reopen to Events | none |
+| N22 | APPROVED EMAIL (route-intercepted fixture, not persisted) | SUPER_ADMIN, FINANCE_AUDITOR | PASS; no Reopen | none |
+| N06 | APPROVED SMS (route-intercepted fixture, not persisted) | SUPER_ADMIN, FINANCE_AUDITOR | PASS; no Reopen | none |
+
+Group 2 regression at this revision: n05 event (SUPER_ADMIN, FINANCE_AUDITOR) and n05 SMS applied (SUPER_ADMIN) PASS, writes none.
+
+Limits: no real APPROVED record existed in the queue, so N06 and N22 are fixture-only. Approve and execute were never clicked. Disabled controls do not establish checker authority. Layout stays partial for all five frames: the standalone activation and receipt pages are not built, and Revalidate, Preview active-version result and the Proposed version line are not built (no backend contract).
