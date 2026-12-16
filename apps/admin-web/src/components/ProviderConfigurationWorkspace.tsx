@@ -177,7 +177,7 @@ const GATE_LABELS: Array<{ key: keyof ProviderChannelSnapshot['gates']; label: s
  * authority is implied: the label states only whether the record matches the current session.
  */
 const RecordedActor: React.FC<{
-  role: 'Requested' | 'Decided';
+  role: 'Requested' | 'Decided' | 'Activated';
   principalId: string;
   currentPrincipalId: string | null;
 }> = ({ role, principalId, currentPrincipalId }) => {
@@ -194,6 +194,142 @@ const RecordedActor: React.FC<{
         </div>
       </details>
     </div>
+  );
+};
+
+/**
+ * Read-only review card for a returned provider configuration proposal. Every value is a recorded
+ * proposal field. "Applied" is stated only when the record carries a resulting version: approval alone
+ * never implies application. "Message sent: No" is stated because provider configuration governance
+ * dispatches no message. The card offers no approve, activate or replay action; those stay in the
+ * queue, under their existing authorisation gates. Raw identifiers stay in a Diagnostics disclosure.
+ */
+const ProviderProposalReviewCard: React.FC<{
+  proposals: ProviderConfigProposal[];
+  currentPrincipalId: string | null;
+}> = ({ proposals, currentPrincipalId }) => {
+  const ordered = [...proposals].sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = ordered.find((item) => item.id === selectedId) ?? ordered[0];
+  if (!selected) return null;
+  const applied = selected.status === 'ACTIVATED' && selected.resultingVersion !== null;
+  const when = (value: string | null | undefined): string | null => {
+    if (!value) return null;
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? value : `${date.toISOString().replace('T', ' ').slice(0, 16)} UTC`;
+  };
+  const statusLabel =
+    selected.status === 'REQUESTED'
+      ? 'Awaiting decision'
+      : selected.status === 'APPROVED'
+        ? 'Approved, not activated'
+        : selected.status === 'REJECTED'
+          ? 'Rejected'
+          : 'Activated';
+  const rowStyle = { padding: '6px 0', borderBottom: '1px solid #f1f5f9', fontSize: 12 } as const;
+  const labelStyle = { display: 'inline-block', width: 170, fontWeight: 700, color: '#334155' } as const;
+  return (
+    <section
+      data-testid="provider-proposal-review-card"
+      aria-label="Provider proposal review"
+      style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 20, marginBottom: 16 }}
+    >
+      <p style={{ fontSize: 11, letterSpacing: '0.08em', color: '#475569', margin: 0 }}>
+        PROVIDER PROPOSAL REVIEW · READ-ONLY
+      </p>
+      <h3 style={{ margin: '4px 0 8px', fontSize: 16 }}>
+        {selected.channel} proposal · <span data-testid="provider-review-status">{statusLabel}</span>
+      </h3>
+      <label htmlFor="provider-review-select" style={{ fontSize: 12, color: '#475569' }}>
+        Returned proposal{' '}
+      </label>
+      <select
+        id="provider-review-select"
+        data-testid="provider-review-select"
+        value={selected.id}
+        onChange={(event) => setSelectedId(event.target.value)}
+        style={{ fontSize: 12, marginBottom: 8 }}
+      >
+        {ordered.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.channel} · {item.status} · {when(item.createdAt)}
+          </option>
+        ))}
+      </select>
+      <div style={{ marginTop: 8 }}>
+        <div style={rowStyle}>
+          <span style={labelStyle}>Proposed change</span>
+          {selected.proposedProvider} · {selected.proposedEnabled ? 'ENABLED' : 'DISABLED'} · base version{' '}
+          {selected.expectedVersion}
+        </div>
+        <div style={rowStyle}>
+          <span style={labelStyle}>Sender / from</span>
+          {selected.channel === 'SMS'
+            ? selected.proposedSenderId || 'Workspace default'
+            : selected.proposedFromEmail || '—'}
+        </div>
+        <div style={rowStyle}>
+          <span style={labelStyle}>Credential</span>
+          {selected.credentialAction}
+          {selected.proposedKeyFingerprint ? (
+            <span> · key fingerprint <code>{selected.proposedKeyFingerprint}</code></span>
+          ) : null}
+        </div>
+        <div style={rowStyle}>
+          <span style={labelStyle}>Requested</span>
+          {when(selected.createdAt)}
+          <RecordedActor role="Requested" principalId={selected.proposerPrincipalId} currentPrincipalId={currentPrincipalId} />
+        </div>
+        <div style={rowStyle}>
+          <span style={labelStyle}>Decision</span>
+          {selected.decidedAt ? (
+            <>
+              {selected.status === 'REJECTED' ? 'Rejected' : 'Approved'} at {when(selected.decidedAt)}
+              {selected.decidedBy ? (
+                <RecordedActor role="Decided" principalId={selected.decidedBy} currentPrincipalId={currentPrincipalId} />
+              ) : null}
+            </>
+          ) : (
+            'Not decided'
+          )}
+        </div>
+        <div style={rowStyle}>
+          <span style={labelStyle}>Activation</span>
+          {selected.activatedAt ? (
+            <>
+              Activated at {when(selected.activatedAt)}
+              {selected.activatedBy ? (
+                <RecordedActor role="Activated" principalId={selected.activatedBy} currentPrincipalId={currentPrincipalId} />
+              ) : null}
+            </>
+          ) : (
+            'Not activated. Approval does not activate the provider.'
+          )}
+        </div>
+        <div style={rowStyle} data-testid="provider-review-applied">
+          <span style={labelStyle}>Applied to saved configuration</span>
+          {applied ? `Yes, version ${selected.resultingVersion}` : 'No'}
+        </div>
+        <div style={rowStyle} data-testid="provider-review-message-sent">
+          <span style={labelStyle}>Message sent</span>
+          No. Provider configuration governance does not dispatch messages.
+        </div>
+        <div style={{ ...rowStyle, borderBottom: 'none' }}>
+          <span style={labelStyle}>Reason</span>
+          {selected.reason}
+          {selected.decisionReason ? <div>Checker note: {selected.decisionReason}</div> : null}
+        </div>
+      </div>
+      <p style={{ fontSize: 12, marginTop: 8 }}>
+        <a href="#provider-proposals" data-testid="provider-review-reopen">Open in proposal queue</a>
+      </p>
+      <details data-testid="provider-review-diagnostics" style={{ fontSize: 11, color: '#475569' }}>
+        <summary style={{ cursor: 'pointer' }}>Diagnostics</summary>
+        <div>Proposal reference: <code>{selected.id}</code></div>
+        <div>Approval reference: <code>{selected.approvalId}</code></div>
+        <div>Action fingerprint: <code>{selected.actionFingerprint}</code></div>
+      </details>
+    </section>
   );
 };
 
@@ -2450,6 +2586,10 @@ export const ProviderConfigurationWorkspace: React.FC<ProviderConfigurationWorks
           </form>
         </section>
       </div>
+
+      {!proposalsError && proposals.length > 0 && (
+        <ProviderProposalReviewCard proposals={proposals} currentPrincipalId={principalId} />
+      )}
 
       {/* ==================== GOVERNED PROPOSALS QUEUE ==================== */}
       <section

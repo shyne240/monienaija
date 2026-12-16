@@ -1030,6 +1030,77 @@ describe('Governed SMS (Robase) & Email (Brevo) Provider Configuration Workspace
     expect(ApiClient.post).not.toHaveBeenCalled();
   });
 
+  it('shows a read-only provider proposal review that states application only from a resulting version', async () => {
+    seedPrincipal({
+      principalId: 'issuer:checker',
+      roles: ['FINANCE_CONTROLLER'],
+      scopes: ['notification.provider.view', 'notification.provider.configure'],
+    });
+    const base = {
+      channel: 'SMS',
+      expectedVersion: 1,
+      proposedProvider: 'console',
+      proposedEnabled: false,
+      credentialAction: 'CLEAR',
+      proposerPrincipalId: 'issuer:maker',
+      reason: 'Synthetic review reason',
+      createdAt: '2026-12-10T09:00:00.000Z',
+      updatedAt: '2026-12-10T09:00:00.000Z',
+      approvalId: 'approval-review',
+      actionFingerprint: 'fp-review',
+      decidedBy: null,
+      decidedAt: null,
+      decisionReason: null,
+      activatedBy: null,
+      activatedAt: null,
+      resultingVersion: null,
+      proposedKeyFingerprint: null,
+      proposedSenderId: null,
+      proposedFromEmail: null,
+    } as const;
+    const requested = { ...base, id: 'prop-review-requested', status: 'REQUESTED' } as ProviderConfigProposal;
+    wireStandardBackendMocks(makeOverviewFixture(), [requested]);
+    const view = render(<NotificationManagementScreen initialTab="providerConfig" />);
+    const card = await view.findByTestId('provider-proposal-review-card');
+    expect(card.textContent).toContain('Awaiting decision');
+    expect(view.getByTestId('provider-review-applied').textContent).toContain('No');
+    expect(view.getByTestId('provider-review-applied').textContent).not.toContain('Yes, version');
+    expect(view.getByTestId('provider-review-message-sent').textContent).toContain('does not dispatch messages');
+    expect(view.getByTestId('provider-review-reopen').getAttribute('href')).toBe('#provider-proposals');
+    expect(ApiClient.post).not.toHaveBeenCalled();
+    view.unmount();
+
+    const approved = {
+      ...base,
+      id: 'prop-review-approved',
+      status: 'APPROVED',
+      decidedBy: 'issuer:checker',
+      decidedAt: '2026-12-10T10:00:00.000Z',
+    } as ProviderConfigProposal;
+    wireStandardBackendMocks(makeOverviewFixture(), [approved]);
+    const approvedView = render(<NotificationManagementScreen initialTab="providerConfig" />);
+    await approvedView.findByTestId('provider-proposal-review-card');
+    expect(approvedView.getByTestId('provider-review-status').textContent).toBe('Approved, not activated');
+    expect(approvedView.getByTestId('provider-review-applied').textContent).toContain('No');
+    approvedView.unmount();
+
+    const activated = {
+      ...base,
+      id: 'prop-review-activated',
+      status: 'ACTIVATED',
+      decidedBy: 'issuer:checker',
+      decidedAt: '2026-12-10T10:00:00.000Z',
+      activatedBy: 'issuer:checker',
+      activatedAt: '2026-12-10T11:00:00.000Z',
+      resultingVersion: 2,
+    } as ProviderConfigProposal;
+    wireStandardBackendMocks(makeOverviewFixture(), [activated]);
+    const activatedView = render(<NotificationManagementScreen initialTab="providerConfig" />);
+    await activatedView.findByTestId('provider-proposal-review-card');
+    expect(activatedView.getByTestId('provider-review-applied').textContent).toContain('Yes, version 2');
+    expect(ApiClient.post).not.toHaveBeenCalled();
+  });
+
   it('an unconfirmed quick probe locks the main probe after switching sections', async () => {
     seedPrincipal({
       principalId: 'issuer:operator',
