@@ -1031,7 +1031,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
 
             <div style={styles.fieldGroup}>
               <label htmlFor={`template-summary-${channel}`} style={styles.label}>
-                Change Summary / Audit Reason <span style={{ color: '#DC2626' }}>*</span>
+                Reason (audit) <span style={{ color: '#DC2626' }}>*</span>
               </label>
               <input
                 id={`template-summary-${channel}`}
@@ -1144,81 +1144,6 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
 
         {/* Right Column: Approved Variable Browser + Safe Preview */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* Capability 5: Approved Variable Browser & Insertion */}
-          <section
-            id={`template-variables-${channel}`}
-            tabIndex={-1}
-            className="mn-template-card"
-            style={styles.card}
-            aria-label="Approved variable browser"
-            data-testid="approved-variable-browser"
-          >
-            <p className="mn-template-kicker">03 · APPROVED VARIABLES</p>
-            <h3 style={styles.sectionTitle}>Variable browser &amp; insertion</h3>
-            <p style={styles.helperText}>
-              Secrets (<code>OTP</code>, <code>PIN</code>, <code>password</code>,{' '}
-              <code>transferCode</code>, provider keys, internal ledger IDs) are excluded by
-              construction and cannot be registered or inserted.
-            </p>
-
-            {!selectedEvent || selectedEvent.approvedVariables.length === 0 ? (
-              <div style={styles.emptyBox}>
-                {isSecurityLocked
-                  ? 'Locked security event — no admin-configurable variables.'
-                  : 'No dynamic variables are registered for this event.'}
-              </div>
-            ) : (
-              <div style={styles.variableList}>
-                {selectedEvent.approvedVariables.map((variable) => (
-                  <div
-                    key={variable.name}
-                    style={styles.variableCard}
-                    data-testid={`variable-card-${variable.name}`}
-                  >
-                    <div style={styles.variableHeader}>
-                      <code style={styles.variableToken}>{`{{${variable.name}}}`}</code>
-                      <span style={{ fontSize: 11, color: 'var(--mn-text-secondary, #52655f)' }}>
-                        Resolver: <code>{variable.sourceSummary}</code>
-                      </span>
-                    </div>
-                    <p
-                      style={{
-                        margin: '4px 0 8px 0',
-                        fontSize: 12,
-                        color: 'var(--mn-text-primary, #132b25)',
-                      }}
-                    >
-                      {variable.description} · Sample: <strong>{variable.sampleValue}</strong>
-                    </p>
-                    <div style={styles.variableActions}>
-                      <button
-                        type="button"
-                        data-testid={`insert-var-body-${variable.name}`}
-                        aria-label={`Insert ${variable.name} into body`}
-                        disabled={!canEditFields || isSubmitting || Boolean(activatingTemplateId)}
-                        style={canEditFields ? styles.secondarySmallBtn : styles.disabledSmallBtn}
-                        onClick={() => insertTokenIntoField('body', variable)}
-                      >
-                        + Insert into Body
-                      </button>
-                      {channel === 'EMAIL' && (
-                        <button
-                          type="button"
-                          data-testid={`insert-var-subject-${variable.name}`}
-                          aria-label={`Insert ${variable.name} into subject`}
-                          disabled={!canEditFields || isSubmitting || Boolean(activatingTemplateId)}
-                          style={canEditFields ? styles.secondarySmallBtn : styles.disabledSmallBtn}
-                          onClick={() => insertTokenIntoField('subject', variable)}
-                        >
-                          + Insert into Subject
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
 
           {/* Capability 6: Template Preview Using Representative Safe Data */}
           <section
@@ -1546,6 +1471,82 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
           </section>
         </div>
       </div>
+
+      {/* Capability 5: Approved Variable Browser & Insertion */}
+        <section
+          id={`template-variables-${channel}`}
+          tabIndex={-1}
+          className="mn-template-card"
+          style={styles.card}
+          aria-label="Approved variable browser"
+          data-testid="approved-variable-browser"
+        >
+          <p className="mn-template-kicker">03 · APPROVED VARIABLES</p>
+          <h3 style={styles.sectionTitle}>Variable browser &amp; insertion</h3>
+          <p style={styles.helperText}>
+            Secrets (<code>OTP</code>, <code>PIN</code>, <code>password</code>,{' '}
+            <code>transferCode</code>, provider keys, internal ledger IDs) are excluded by
+            construction and cannot be registered or inserted.
+          </p>
+
+          {!selectedEvent || selectedEvent.approvedVariables.length === 0 ? (
+            <div style={styles.emptyBox}>
+              {isSecurityLocked
+                ? 'Locked security event — no admin-configurable variables.'
+                : 'No dynamic variables are registered for this event.'}
+            </div>
+          ) : (
+            <div style={styles.variableList}>
+              {selectedEvent.approvedVariables.map((variable) => (
+                <div
+                  key={variable.name}
+                  style={styles.variableCard}
+                  data-testid={`variable-card-${variable.name}`}
+                >
+                  <div style={styles.variableHeader}>
+                    <code style={styles.variableToken}>{`{{${variable.name}}}`}</code>
+                    <span style={{ fontSize: 11, color: 'var(--mn-text-secondary, #52655f)' }}>
+                      Resolver: <code>{variable.sourceSummary}</code>
+                    </span>
+                  </div>
+                  <p
+                    style={{
+                      margin: '4px 0 8px 0',
+                      fontSize: 12,
+                      color: 'var(--mn-text-primary, #132b25)',
+                    }}
+                  >
+                    {variable.description} · Sample: <strong>{variable.sampleValue}</strong>
+                  </p>
+                  <div style={styles.variableActions}>
+                    <button
+                      type="button"
+                      data-testid={`insert-var-body-${variable.name}`}
+                      aria-label={`Insert ${variable.name} into body`}
+                      disabled={!canEditFields || isSubmitting || Boolean(activatingTemplateId)}
+                      style={canEditFields ? styles.secondarySmallBtn : styles.disabledSmallBtn}
+                      onClick={() => insertTokenIntoField('body', variable)}
+                    >
+                      + Insert into Body
+                    </button>
+                    {channel === 'EMAIL' && (
+                      <button
+                        type="button"
+                        data-testid={`insert-var-subject-${variable.name}`}
+                        aria-label={`Insert ${variable.name} into subject`}
+                        disabled={!canEditFields || isSubmitting || Boolean(activatingTemplateId)}
+                        style={canEditFields ? styles.secondarySmallBtn : styles.disabledSmallBtn}
+                        onClick={() => insertTokenIntoField('subject', variable)}
+                      >
+                        + Insert into Subject
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
 
       {/* Capability 7: Template Version History & Comparison */}
       <section
