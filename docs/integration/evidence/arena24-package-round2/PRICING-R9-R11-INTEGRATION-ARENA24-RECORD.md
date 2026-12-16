@@ -76,13 +76,13 @@ Captures (1440×1000) were inspected individually. None shows a UUID or other id
 
 Server-side product-create refusal (400 on missing required fields, and authorization before validation) is evidenced by the integration suite in section 4, not by the browser. The browser run shows UI-side refusal only.
 
-Walk result: P16, P17, P18 and P19 editors captured with no missing labels. The P15 walk step did not run: it expects an existing fee rule to open "View details", and the disposable database has `fee_rules` = 0 (fresh seed). This is missing fixture data, not a product regression. It was not repaired by creating a governed rule.
+Walk result: P16, P17, P18 and P19 editors captured with no missing labels. The P15, P20 and P21 walk steps did not capture: each timed out waiting for the "View details" button (30 s, same selector) in the harness run. P15 is fixture-blocked: the disposable database has `fee_rules` = 0 (fresh seed), and this was not repaired by creating a governed rule. P20 and P21 were not diagnosed; the same selector failure is recorded and their cause is not verified. This is neither a verified regression nor a verified absence of regression.
 
 ## 6. Remaining acceptance gaps
 
 - Governed P19 acceptance (checker approval, executor apply, 409 stale-version refusal, malformed-response path) is still not verified in Arena 24's integrated shell.
 - Server-side product-create refusal has no browser evidence (integration evidence only).
-- P15 browser walk not run (no fee-rule fixture in the disposable database).
+- P15, P20 and P21 browser walk steps not captured ("View details" timeout; P15 fixture-blocked by missing fee rules; P20/P21 not diagnosed).
 - Admin Web: 23 pre-existing failing tests remain, identical at baseline. They are not classified by this integration and should be triaged separately.
 - Arena 21 review is the reviewer's record; Arena 24 has not accepted it as its own acceptance.
 - Arena 34 and Arena 35 are not integrated and their pending status is preserved.

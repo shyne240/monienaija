@@ -1,10 +1,10 @@
 {
   "tag": "r9int",
-  "baseUrl": "http://127.0.0.1:5173",
+  "environment": "disposable local stack (PostgreSQL 18.4, fresh seed, local API and Vite); no production or external systems",
   "walk": [
     {
       "id": "P15",
-      "status": "rejected-or-failed"
+      "status": "not captured (View details timeout)"
     },
     {
       "id": "P16",
@@ -24,20 +24,24 @@
     },
     {
       "id": "P20",
-      "status": "rejected-or-failed"
+      "status": "not captured (View details timeout)"
     },
     {
       "id": "P21",
-      "status": "rejected-or-failed"
+      "status": "not captured (View details timeout)"
     }
   ],
   "refusals": {
     "p18Blank": {
-      "invalidFields": null,
-      "receiptVisible": null,
+      "alerts": [
+        "Choose a product, currency and effective start."
+      ],
       "writes": []
     },
     "p19ReasonOnly": {
+      "alerts": [
+        "Product code is required (3–80 characters: A–Z, 0–9, underscore). Product name is required (1–160 characters). Domain is required. Currency is required (3-letter ISO code). Product scope is required. Lifecycle status is required. Configuration status is required."
+      ],
       "invalidFields": [
         "code",
         "name",
@@ -51,6 +55,9 @@
       "writes": []
     },
     "p19Incomplete": {
+      "alerts": [
+        "Product code must be 3–80 characters using A–Z, 0–9, or underscore. Domain is required. Currency must be a 3-letter ISO code. Product scope is required. Lifecycle status is required. Configuration status is required."
+      ],
       "invalidFields": [
         "code",
         "domain",
@@ -59,12 +66,21 @@
         "status",
         "configurationStatus"
       ],
-      "receiptVisible": null,
       "writes": []
     }
   },
   "limitRefusals": {
     "caseA": {
+      "alerts": [
+        "Limit profile code is required (3–80 characters: A–Z, 0–9, underscore). Product is required (2–80 characters: A–Z, 0–9, underscore, dot, or hyphen). Currency is required (3-letter ISO code). Dimension is required. Effective from is required (valid date/time)."
+      ],
+      "fieldErrors": [
+        "Limit profile code is required (3–80 characters: A–Z, 0–9, underscore).",
+        "Product is required (2–80 characters: A–Z, 0–9, underscore, dot, or hyphen).",
+        "Currency is required (3-letter ISO code).",
+        "Dimension is required.",
+        "Effective from is required (valid date/time)."
+      ],
       "invalidFields": [
         "limitProfileCode",
         "product",
@@ -76,6 +92,15 @@
       "writes": []
     },
     "caseB": {
+      "alerts": [
+        "Product is required (2–80 characters: A–Z, 0–9, underscore, dot, or hyphen). Currency is required (3-letter ISO code). Dimension is required. Effective from is required (valid date/time)."
+      ],
+      "fieldErrors": [
+        "Product is required (2–80 characters: A–Z, 0–9, underscore, dot, or hyphen).",
+        "Currency is required (3-letter ISO code).",
+        "Dimension is required.",
+        "Effective from is required (valid date/time)."
+      ],
       "invalidFields": [
         "product",
         "currency",
@@ -86,6 +111,12 @@
       "writes": []
     },
     "caseC": {
+      "alerts": [
+        "Effective from is required (valid date/time)."
+      ],
+      "fieldErrors": [
+        "Effective from is required (valid date/time)."
+      ],
       "invalidFields": [
         "effectiveFrom"
       ],
@@ -93,6 +124,14 @@
       "writes": []
     },
     "mismatchAndWindow": {
+      "alerts": [
+        "DAILY_COUNT is a count dimension and must not carry an amount limit. DAILY_COUNT requires a value (a count limit). Effective until must be after Effective from."
+      ],
+      "fieldErrors": [
+        "DAILY_COUNT is a count dimension and must not carry an amount limit.",
+        "DAILY_COUNT requires a value (a count limit).",
+        "Effective until must be after Effective from."
+      ],
       "invalidFields": [
         "limitValueMinor",
         "limitValueCount",
@@ -105,5 +144,6 @@
   "auditor": null,
   "productCreate": null,
   "consoleErrors": [],
-  "writes": []
+  "writes": [],
+  "note": "No proposal was approved or executed. Product-create server refusal not run in browser. Writes list empty."
 }
