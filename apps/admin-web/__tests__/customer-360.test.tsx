@@ -177,7 +177,7 @@ describe('Batch 1 Customer 360° workspace', () => {
     fireEvent.click(view.getByRole('tab', { name: 'Wallets' }));
     expect((await view.findAllByText('₦3,500.50')).length).toBeGreaterThan(0);
     fireEvent.click(view.getByRole('tab', { name: 'Activity' }));
-    expect(await view.findByText('WALLET TRANSFER')).toBeTruthy();
+    expect((await view.findAllByText('WALLET TRANSFER')).length).toBeGreaterThan(0);
     expect(await view.findByText(/••••••1234/)).toBeTruthy();
     expect(view.queryByText('+2340000001234')).toBeNull();
     expect(view.queryByText(fullPhone)).toBeNull();

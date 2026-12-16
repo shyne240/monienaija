@@ -357,8 +357,9 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
 
     const view = render(<AgentNetworkScreen />);
     expect(await view.findByText('AG-100')).toBeTruthy();
-    // Initial mount only fetched /internal/agents?page=1&limit=20
-    expect(ApiClient.get).toHaveBeenCalledTimes(1);
+    // Initial mount fetches the agent list and the class catalogue (with its default read).
+    expect(ApiClient.get).toHaveBeenCalledWith('/internal/agents?page=1&limit=20');
+    expect(ApiClient.get).toHaveBeenCalledTimes(3);
 
     // Inspect onboarding application detail via GET /internal/agents/applications/:id
     fireEvent.click(view.getByRole('button', { name: 'Load applications' }));
@@ -656,7 +657,7 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
       ),
     );
 
-    fireEvent.click(view.getByRole('button', { name: 'Open Agent' }));
+    fireEvent.click(view.getByRole('button', { name: 'View' }));
     expect(await view.findByTestId('agent-pin-support-dependency')).toBeTruthy();
 
     // Internal note submission

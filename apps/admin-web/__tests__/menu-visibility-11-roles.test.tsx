@@ -891,7 +891,7 @@ describe('V1-MENU-VISIBILITY-11-ROLES — implemented routes for all catalogue r
 
     setPrincipal('FINANCE_AUDITOR');
     const readOnly = render(<AgentNetworkScreen />);
-    const readOnlyViewButton = await readOnly.findByText('View');
+    const readOnlyViewButton = await readOnly.findByRole('button', { name: 'Open Agent' });
     await act(async () => {
       fireEvent.click(readOnlyViewButton);
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -904,7 +904,7 @@ describe('V1-MENU-VISIBILITY-11-ROLES — implemented routes for all catalogue r
 
     setPrincipal('AGENT_NETWORK_MANAGER');
     const manager = render(<AgentNetworkScreen />);
-    const managerViewButton = await manager.findByText('View');
+    const managerViewButton = await manager.findByRole('button', { name: 'Open Agent' });
     await act(async () => {
       fireEvent.click(managerViewButton);
       await new Promise((resolve) => setTimeout(resolve, 0));

@@ -146,7 +146,7 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
     });
 
     const view = render(<AgentNetworkScreen />);
-    await waitFor(() => expect(ApiClient.get).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(ApiClient.get).toHaveBeenCalledTimes(3));
 
     // Open New Agent Application form
     fireEvent.click(view.getByRole('button', { name: 'New Agent Application' }));
