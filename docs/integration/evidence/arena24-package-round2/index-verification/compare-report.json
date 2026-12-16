@@ -1,0 +1,34 @@
+{
+  "bytes": {
+    "live_export": 26651,
+    "intended_LF": 24631,
+    "intended_CRLF": 25475,
+    "prewrite_recovery": 21375
+  },
+  "exact_after_blank_normalisation": true,
+  "headings_equal": true,
+  "urls_equal_as_list": true,
+  "url_count": {
+    "live": 50,
+    "intended": 50
+  },
+  "totals_lines": [
+    "Layout: 71 partial, 42 visual-unverified, 55 not assessed, 0 conforming (recounted from FRAME-CONFORMANCE.csv at bc3a15f, local, no push; the earlier 67/59 figures and 60/66 figures are superseded). Earlier '48 conforms' is withdrawn: it did not match the generated CSV.",
+    "API wiring: 66 wired-read, 51 wired-write, 1 not wired by design, 50 not assessed.",
+    "Evidence type (CSV evidence_type column, one value per frame): real-backend 109, none 50, simulated-provider 5, mocked-api 1, jest 2, design-contract 1 (total 168)."
+  ],
+  "batch10_section_present": true,
+  "stale_totals_present": false,
+  "urls_missing_in_live": [],
+  "urls_extra_in_live": [],
+  "diff_line_count": 0,
+  "prewrite_lines_missing_from_live": [
+    "Frame crosswalk: see the 168-frame totals section below (regenerated at f27846a; layout partial and not-assessed counts changed in this batch).",
+    "## 168-frame totals (FRAME-CONFORMANCE.csv, regenerated at f27846a, local, no push)",
+    "Layout: 67 partial, 42 visual-unverified, 59 not assessed, 0 conforming (regenerated at f27846a, local, no push; the earlier 60/66 figures are superseded). Earlier '48 conforms' is withdrawn: it did not match the generated CSV.",
+    "Evidence type (CSV evidence_type column, one value per frame): real-backend 109, none 50, simulated-provider 6, jest 2, design-contract 1.",
+    "These totals are not a claim of frame acceptance. Layout, wiring and browser evidence are separate columns in the CSV. Earlier summaries in this index are superseded by these numbers. The totals were re-derived from the CSV at f27846a; this batch changed seven frame layout statuses (not-assessed to partial) and no frame is conforming.",
+    "Not in this round: Pricing P12 (usage and reservations browser run), P15–P21, Administration remaining rows (N05, N06, N07, N15, N16), Support, Risk, Institution and shared-state frames, and the G05/P07 rendered comparisons. P10, P11, P13 and P14 are partial, with deviations and dependencies recorded in the overlay."
+  ],
+  "prewrite_line_count": 207
+}

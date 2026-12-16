@@ -1,0 +1,845 @@
+﻿# ARENA 24 — CURRENT INDEX (single authoritative entry point)
+
+
+
+
+
+
+
+
+Branch arena/2e7ff539-monienaija, local commits only. Nothing pushed, merged, deployed, granted, or activated. No real messages were sent. All provider work is on the simulated console provider with synthetic data.
+
+
+
+
+
+
+
+
+## Live Drive index (single copy, updated in place)
+
+
+
+
+
+
+
+
+Label: LIVE INDEX (Drive name: ARENA24-CURRENT-INDEX-live)
+
+
+
+
+
+
+
+
+https://docs.google.com/document/d/1jA7K79lHUspIZO7r-gdarQ1GffCh1guT5lWgOMYYvqA/edit?usp=drivesdk
+
+
+
+
+
+
+
+
+Label: INDEX ADDENDUM, BATCHES 3-6 (Drive name: ARENA24-INDEX-ADDENDUM-BATCH-3-6)
+
+
+
+
+
+
+https://docs.google.com/document/d/1dj1PiwdZ5hNcnFlZDvtae0HIJ8j8D6_Ad1airkX7RC0/edit?usp=drivesdk
+
+
+
+
+
+
+
+
+Superseded copies (do not use as current):
+- 1eZU5PJp0dfapmDylHTAI_QsrP1gsfbFxV8-UO9PCueQ (round 10, b18d734 era). Replaced by the live copy above; its Drive body now carries a SUPERSEDED pointer.
+- 1wrdsI-qsomL5wp-A2IFtZAPYPa_pu5QrdXq0NV8AlIw (b7af0f8). Historical; its content is kept in the Publication section below.
+- 1uCCgSZdy-t27XlkXVY8jFtQomd-Zq06b (af1ab86). Historical.
+
+
+
+
+
+
+
+
+## Revisions: what each reference means
+
+
+
+
+
+
+
+
+| Reference | Full SHA | Meaning |
+| --- | --- | --- |
+| Tested code, G05–G07 | b7af0f8 | Browser-accepted G06/G07 code and tests (66/66) |
+| Tested code, notification delivery inspector (N10 layout) | 5017ce8 | Two-card inspector; outcome classifier 8/8; browser-checked on a persisted SENT SMS row |
+| Tested code, N25 attempt history and N02/N09 frame-aligned tables | ce289a7 (N02/N09 code), f4d9ca1 (N25 card) | Targeted tests: notification suites 133/133; browser run on the real backend. Evidence N02-N09-N25-EVIDENCE.md |
+| Tested code, Pricing P06/P07 | a02c42f | Apply panel with requester/approver gate, live run |
+| Activation route reconciliation | 24f14cc | Route resolved from src/ |
+| Customer staff-message SMS | c59f9ff | Browser run on simulated console |
+| Notification round (N03/N04/N08/N11/N20–N24) | f24bc84 | Provider chain, reopened Email, test-send refusal copy |
+| Tested code, P10 limit catalogue labels and governed rule entry; P11/P13/P14 Agent limit assignment flow | ed8f8b1 (code, evidence, overlay) | Connected journey: FINANCE_PREPARER denial with no write; SUPER_ADMIN save 201; reopened state; API refusals 403 and 404. Jest 176/176 (commercial, limit, structured, layout), tsc 0. Evidence P11-P14-CONNECTED-LIMIT-JOURNEY.md, P10-LIMIT-CATALOGUE-IMPLEMENTATION.md |
+| N09 delivery-filter return (separate from N02) | ed8f8b1 | Channel SMS filter, inspector open and close, filter and row count preserved; no writes |
+| Notification N01 partial, read-only permission checks | 0856833 (evidence and overlay), 52bb16a (repository index) | Rendered comparison; read-only checks for SUPER_ADMIN, FINANCE_AUDITOR, FINANCE_CONTROLLER; no sends, no enablement |
+| Notification publication batch (this revision set) | 60c303c (PUSH wording, Diagnostics for principals, N11 separation); ae8f6cb (overlay, UAT, batch record); a2fccaf (precise redaction of captures); 804ba81 (Arena 21 reconciliation); 400877d (walkthrough v3) | Read-only browser checks for SUPER_ADMIN and FINANCE_AUDITOR, with navigate-away and reopen; zero writes. Local only |
+| Base of the branch | aa6e706907fa42614e6367f40f8ed5daaa89dcfd | arena/5-main-web-integration |
+
+
+
+
+
+
+
+
+## Status by area (conservative)
+
+
+
+
+
+
+
+
+| Area | Status | Evidence |
+| --- | --- | --- |
+| Customers | 30 conform, 1 partial (C04) | CUSTOMER-MODULE-RECONCILIATION.md; C04 Reason contract open (docs/integration/arena24/C04-REASON-CONTRACT-PROPOSAL.md) |
+| Customer staff-message SMS | Simulated-provider browser run passes. Label: 'Customer custom SMS, simulated provider, with one directly seeded preference fixture.' Not push, not handset delivery, not full notification-management acceptance | CUSTOMER-SEND-BROWSER-RUN.md |
+| N13 customer composer | Implemented deviation, pending owner review (in-panel composer, fixed SMS). Not approved | CUSTOMER-SEND-BROWSER-RUN.md |
+| Agents G05 onboarding | Live refusals, save/reopen, single submit. Frame comparison done with deviations recorded | G05-G06-G07-FRAME-COMPARISON.md |
+| Agents G06 review / G07 activation | Browser accepted in runs 18466 and 74618. Activation is PENDING creation by approval, then transition of that same Agent to ACTIVE. Implemented deviation, pending owner review | G06-G07-WALKTHROUGH.md, LIFECYCLE-APPROVAL-ACTIVATION.md |
+| Finance | F01–F06, F17, F19 conform. F11 governed reversal is API evidence; UI not driven. F07–F10, F12–F15 partial | FRAME-CONFORMANCE.csv |
+| Pricing P06/P07 | Browser live run. Approval consumed, rule row with exact values, scheduled not yet effective, retry refused, reopened. Identity-level separation NOT proven (role refusal only) | P06-APPLY-WALKTHROUGH.md |
+| Notification: SMS template N03 | Maker in browser; checker and executor API-only; executor is the approving checker by contract (42fde15). Layout deviation pending owner review | SMS-TEMPLATE-PROPOSAL-CHAIN.md |
+| Notification: Email template N04, N21–N24 | Round 1 API chain; round 2 browser maker, checker queue, sign and execute. Reopened browser state v3 active. EMAIL channel stays disabled | EMAIL-TEMPLATE-PROPOSAL-CHAIN.md |
+| Notification: provider N08, N20 | EMAIL console (simulated) proposal, approve, activate; replay 409. Result CONSOLE_ONLY, enabled: false. Propose step API-only | PROVIDER-AND-TESTSEND-CHAIN.md |
+| Notification: test-send N11 | Historical server refusal: EMAIL refused 400 EMAIL_PROVIDER_DISABLED (copy 'nothing was sent'); SMS console 201 SENT (simulated); non-tester 403. Current UI-disabled control, read-only (this batch): FINANCE_AUDITOR and FINANCE_CONTROLLER see the submit disabled. Not a backend refusal test. Kept separate in N11-EVIDENCE-SEPARATION.md | PROVIDER-AND-TESTSEND-CHAIN.md, NOTIFICATIONS-ACCESS-REOPEN-THIS-BATCH.md, N11-EVIDENCE-SEPARATION.md |
+| Notification: N01 administration | Partial. Overview follows the approved hierarchy (channel cards, Manage messages, Operational work); PUSH shown as 'Not supported / Unavailable'. Eight top-level sections (previously ten tabs). All functions retained. Read-only browser checks, navigate-away and reopen for SUPER_ADMIN and FINANCE_AUDITOR this batch; zero writes | N01-COMPARISON-THIS-BATCH.md, NOTIFICATIONS-PUBLICATION-BATCH-60C303C.md |
+| Notification: N02, N09, N25 | Frame-aligned layout implemented (ce289a7, f4d9ca1). Recipient shown as type with identifiers under Diagnostics (f56ee43). Browser read-only on the real backend. Deviations pending owner review (filter set, Propose button, horizontal scroll, simulated wording) | N02-N09-N25-EVIDENCE.md, N09-N25-ROW-COMPARISON-THIS-BATCH.md |
+| Notification: N05–N07, N10, N15, N16 | Browser read-only or API only; layout not compared | FRAME-CONFORMANCE.csv |
+| Notification: Arena 21 customer SMS (historical acceptance) | Reconciled against current source at 804ba81: 15 findings. Fixed and verified: single-customer scope, PUSH and inbox unavailable, outcome wording, customer_send permission split (route-policy suite 5/5 run here), registry SMS-only correction. PostgreSQL integration checks not reproduced in this sandbox | ARENA21-RECONCILIATION-AT-CURRENT.md |
+| Not yet implemented or not assessed | Pricing P12, P15–P21 (P10, P11, P13, P14 partial, see the connected batch); Administration remaining rows; Support, Risk, Institution and shared-state frames; staff WebAuthn, groups/bulk, provider activation (kept unavailable) | — |
+
+
+
+
+
+
+
+
+Frame crosswalk: see the 168-frame totals section below (regenerated at bc3a15f; batch 10 groups 2 and 3 changed layout statuses; no frame is conforming).
+
+
+
+
+
+
+
+
+## Round notes
+
+
+
+
+
+
+
+
+Event configuration (N17–N19, 06b6f89): governed no-op EMAIL configuration bump, positive EMAIL enable refused by the checker in API and in the browser, rejected proposal not executable (409). Evidence: EVENT-CONFIGURATION-CHAIN.md. No channel enabled.
+
+
+
+
+
+
+
+
+N17–N19 read-back: the checker's browser reject of 9de46009-… is recorded on the server (REJECTED, actor FINANCE_CONTROLLER, 04:21:46Z). The earlier 'no request sent' reading was a stale list. EMAIL remains disabled. See EVENT-CONFIGURATION-CHAIN.md.
+
+
+
+
+
+
+
+
+N02/N09/N25 (ce289a7, f4d9ca1): frame-aligned events and deliveries tables; attempt-history card. Permission refusal for FINANCE_CONTROLLER is FUNCTION_MISSING (notification.view_deliveries), not institution scope. See N02-N09-N25-EVIDENCE.md.
+
+
+
+
+
+
+
+
+Delivery inspector (5017ce8): browser-checked on the persisted delivery. FINANCE_CONTROLLER (no notification.view_deliveries function) sees the permission banner and no delivery reads. API returns 403 FUNCTION_MISSING on the list and the detail. This is a function-permission refusal. The institution-scope predicate was NOT exercised.
+
+
+
+
+
+
+
+
+Test-send classification (2713308): refusal only on structured backend codes; uncertain otherwise. Backend spec counts provider.send calls.
+
+
+
+
+
+
+
+
+Email template chain (7c849cc, d9675bd). Round 1: maker in browser; checker, executor and replay refusal by API (201, 200, 409). Round 2: maker in browser, then an independent FINANCE_CONTROLLER browser session approved and executed. Approval 14f0cc88-4b58-4d65-a19a-af16fd7d05fb CONSUMED. Template v3 active, v2 and v1 inactive. Per-call status codes for round 2 browser steps were not captured; no 4xx responses were seen.
+
+
+
+
+
+
+
+
+Provider and test-send (f24bc84). Proposal 3d4b8116-f8d2-4cff-b606-c0c85d5da943: self-approve 403 (role refusal), checker approve 200, activate 200 (SUPER_ADMIN, MFA), replay 409. EMAIL provider now console, enabled: false, lifecycle CONSOLE_ONLY. Enabling the provider and the EMAIL channel are separate, and neither was done.
+
+
+
+
+
+
+
+
+Copy fix. The test-send screen said 'outcome not confirmed' for a 400 refusal. A 400/422 refusal now says 'refused before dispatch; nothing was sent'. Other failures keep the uncertain wording. apps/admin-web tsc --noEmit exit 0.
+
+
+
+
+
+
+
+
+Crosswalk corrections. The overlay's stale N03 note ('executor equalled approver') now records the contract correction. The label 'C-N12/N13/N14' reported earlier does not occur in docs/integration, so nothing was changed for it.
+
+
+
+
+
+
+
+
+Approval attribution (this batch). Raw principal identifiers in the notification approvals queue, the change inspector, the maker-checker posture panel and the audit actor column now sit in a labelled Diagnostics disclosure, with a neutral 'Recorded actor' label. Visible raw principal count in Approvals: 0 (read-only browser check). Provider Configuration activation attribution: moved to Diagnostics at 4ac4ea5 (browser-verified read-only at 4ac4ea5).
+
+
+
+
+
+
+
+
+## Publication (folder 1NbhQQH2PMFkeke-QxZRfhUnk47yhjhaH; anyone with link, reader, not discoverable)
+
+
+
+
+
+
+
+
+Each label is followed by its full URL in a code block.
+
+
+
+
+
+
+
+
+Email template chain, two rounds (d9675bd)
+```
+https://docs.google.com/document/d/1tsSXJQqcWOlpZBLOnTPMQjXwljAfCAxw8pkcC45DQt0/edit?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+SMS template proposal chain (6962a73, 42fde15)
+```
+https://docs.google.com/document/d/1JHrM1DSRysUiJLVlQMr5gb_OxlpJSNeb2oyV2_ioWwc/edit?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+Customer staff-message browser run (c59f9ff)
+```
+https://docs.google.com/document/d/1nbFiB7I5mad74XruifkgsMB2PeUK-auBH9NDAyFNpD8/edit?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+Publication table for b7af0f8 (G05–G07 walkthroughs and the comparison)
+```
+https://docs.google.com/document/d/1l8XXrg2THWzUFdM-aXtNJUHclVTeI3Or-ZryzeolVTs/edit?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+P06/P07 apply walkthrough (a02c42f)
+```
+https://docs.google.com/document/d/1RTm7ZwnaOO882b_ltHBQgXANf5HHmAzrgiMZv0LGI_s/edit?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+Activation route reconciliation (24f14cc)
+```
+https://docs.google.com/document/d/1wDpq5mupfQd6lyp56t7uPBYZz2w_tQjKJPYfv5tVgxM/edit?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+Provider and test-send chain (f24bc84)
+```
+https://docs.google.com/document/d/1lCMJDZvmeLrj3M1PhbtS19mEqJnsOhJRhYcZC0StyVM/edit?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+Captures for f24bc84 (standing sharing: reader, anyone with link, not discoverable)
+
+
+
+
+
+
+
+
+N23 reopened Email template v3
+```
+https://drive.google.com/file/d/1rmOVlj_G9AZzQJDZec_NycwaydAHKj02/view?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+N20 reopened provider (console)
+```
+https://drive.google.com/file/d/1QXYVJVfc9C2baSn40t7QNDsPXgQHNSCu/view?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+N11 SMS console SENT (simulated)
+```
+https://drive.google.com/file/d/1S4QsZFn-tQ-LzqB8xsZB-mEJl_uF7_jB/view?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+N11 EMAIL refused before dispatch
+```
+https://drive.google.com/file/d/1Iyf-qMd0Tp9JU-9A13YzbSccI57LiuSL/view?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+N02 / N09 / N25 evidence (ce289a7, f4d9ca1; standing sharing)
+```
+https://drive.google.com/file/d/1O0ysKQGskZMW6jHs1QAmZEY2NzZn9Xl1/view?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+N02 events table live
+```
+https://drive.google.com/file/d/1FV6y9pXq0IX1Gr59xxYHjH9PRxNo8vgG/view?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+N09 deliveries table live (superseded by the precise-redacted capture below for identifier handling)
+```
+https://drive.google.com/file/d/1lTabjJ7OKkb-Y1xd0aylNiievm_sw9U3/view?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+N25 attempt history live
+```
+https://drive.google.com/file/d/1YPs1PVZuUXHgTfhsNPkpNjrgF42zi58x/view?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+## Connected limit batch: Drive publication (ed8f8b1)
+
+
+
+
+
+
+
+
+Full SHA of the code and evidence commit: ed8f8b169073f50f17520a02e90d44acaf38f622
+
+
+
+
+
+
+
+
+Evidence document (anyone with link, reader, not discoverable)
+```
+https://docs.google.com/document/d/1BSNBX2yGJFNN271HS2GoUi24-Ar2I-ez0dcn6w--Rfw/edit?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+P10 labels and disclosure capture (1440px)
+```
+https://drive.google.com/file/d/1ao39SNS7ssoF1CToH23dxbQC3hwNPuNN/view?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+P13 Agent limit assignment review capture
+```
+https://drive.google.com/file/d/1jbe5jZ7yyEhhs8cHHpuok2SLlkiJpXkl/view?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+P14 Agent limit assignment reopened state capture
+```
+https://drive.google.com/file/d/1eFdWDRkD1_T-UblvNCsh2cEEomB-3s2V/view?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+N09 delivery filter return capture (separate from N02)
+```
+https://drive.google.com/file/d/1T56RfMu6mnYQ83AtCePbhUt4l-9HncLD/view?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+Status recorded in this batch: P10 partial, P11 partial, P13 partial, P14 partial, P12 not browser-verified. Details and dependencies are in P11-P14-CONNECTED-LIMIT-JOURNEY.md.
+
+
+
+
+
+
+
+
+## Notifications publication batch (60c303c, ae8f6cb, a2fccaf, 804ba81, 400877d; local only, not pushed)
+
+
+
+
+
+
+
+
+Each label is followed by its full URL in a code block. Sharing: anyone with link, reader, not discoverable. Signed-out verification: not verified for the PNG links (the signed-out fetch returned HTTP 500, as for earlier Drive PNG links).
+
+
+
+
+
+
+
+
+N09 Deliveries, SUPER_ADMIN, precise redaction (no identifiers in viewport)
+```
+https://drive.google.com/file/d/1nDECiZGrR61C3TVR_I_zXvWcJjFC7sFs/view?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+N25 delivery inspector, SUPER_ADMIN, precise redaction (identifiers covered only where they appear)
+```
+https://drive.google.com/file/d/1whBv-ujebmKBBA_ZUQE9WP9787Zqw_jA/view?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+N01 Approvals, SUPER_ADMIN, precise redaction (recorded-actor label; principal under Diagnostics)
+```
+https://drive.google.com/file/d/1fQPD3L3BLyMrMaQZvk3WLAiGSm1kMeOK/view?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+N01 overview after PUSH wording fix, SUPER_ADMIN
+```
+https://drive.google.com/file/d/1aKne1LPLNLEgp1uorkGYQEDK0XGfU1ft/view?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+N11 Controlled test-send, FINANCE_AUDITOR, UI disabled (not a backend refusal)
+```
+https://drive.google.com/file/d/1mrA1oHEFgrVhQxFXLv1tXtO9jw3NiR9J/view?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+Shell and Notifications walkthrough v3 (Google Doc, same ID as earlier v2)
+```
+https://docs.google.com/document/d/1gRKeTgpuOzG3kqlQDV5D3iYOAGGRQO-8yMIZTM_ugAo/edit?usp=drivesdk
+```
+
+
+
+
+
+
+
+
+Superseded (trashed): the earlier whole-element redacted N09, N25 and N01 approvals PNGs (1zco3Q8LQvfXEdN1FVxbLAOqjZ8W0dyIH, 1xOU_rKYO85SmbA4KePqx2PxD6Hn4od9n, 1VTh3mm1dEGUaV9A5YvdH8tDEkVdmk48y). Do not use.
+
+
+
+
+
+
+
+
+## Arena 24 reconciliation batch (f27846a; code ebcacd1; local, not pushed)
+
+
+
+
+- Revision chain: fa5dbc6 (F1 verification record) -> 4929f71 (Arena 33 R7/R7b integrated from arena/68f7b849-monienaija at fecdab8) -> ebcacd1 (Notifications batch 2) -> f27846a (matrix dispositions, UAT, overlay, CSV).
+- Arena 33 P19 receipt acceptance: complete at fecdab8 and integrated locally. Not re-run here. Governed submission was not duplicated. Customer 360 "Preview message" and "Confirm and send" are preserved; Arena 35 status was not obtained in this batch.
+- F1 (EMAIL customer.staff_message fan-out 400): verified closed at fa5dbc6, not rerun.
+- Arena 21 matrix (55bf2f8): every item in sections 1-3 has a disposition at current source. Fixed: F1. Partial: decision checks, applied receipt line, event-drawer notice, N10 and N25 inspector items, N01 composition, N07 Push row, S3 Monnify entry. Remaining: CURRENT|PROPOSED and focused review pages (N05, N18, N21); activation and receipt cards (N06, N15, N19, N22, N23); N09 masked destination; N07/N08/N20 provisioning, stage and review cards; N03 layout; N11 Result rules; shell S1-S3; N14 saved-send card. Present in source with browser re-check pending: N12 audience matrix.
+- Browser (SUPER_ADMIN, read-only, zero writes): event drawer notice, approvals decision checks, applied receipt lines all present. FINANCE_CONTROLLER normal navigation has no Notifications entry; not widened.
+- Verification: tsc 0; 22 suites / 192 tests (notification, arena4, arena6, m1-shell); 9 suites / 126 tests (commercial and composition, after R7 merge).
+- Disposition record (anyone with link, reader, not discoverable). Label and literal URL:
+
+
+
+
+```
+ARENA24-ARENA21-MATRIX-DISPOSITIONS-f27846a
+https://docs.google.com/document/d/1s4CNC47nVLai-CQ-Nz0QoeI6ZoZHBDR_DPPeOOnjlBg/edit?usp=drivesdk
+```
+
+
+
+
+- Publication block re-read (targeted export, 2026-12-13): the previously truncated publication section is complete and readable. Its labelled URLs are listed under "## Publication" above and were not altered in this update.
+
+
+
+
+
+
+
+
+## Repository source for this index
+
+
+
+
+
+
+
+
+- Evidence folder: docs/integration/evidence/arena24-package-round2/
+- Crosswalk: docs/integration/arena24/FRAME-CONFORMANCE.csv, generated by scripts/arena24-frame-conformance.py from docs/integration/arena24/frame-conformance-overlay.json
+- Checkpoint: docs/integration/evidence/arena24-package-round2/CHECKPOINT.md
+- Arena 21 reconciliation: docs/integration/evidence/arena24-package-round2/ARENA21-RECONCILIATION-AT-CURRENT.md
+
+
+
+
+
+
+
+
+Earlier long-form tables (af1ab86-era revision lists and per-frame Drive IDs) are in git history at c6620a9. They are not repeated here.
+
+
+
+
+
+
+
+
+## Batch 10 (groups 2 and 3, local, no push): read-only runs and published evidence
+
+Group 2 (N05, N18, N21) at 4075c01; group 3 (N06, N15, N19, N22, N23) and the N14 panel evidence at bc3a15f. Read-only (`writes 0`); no proposal was created, approved, executed or sent. N06 and N22 are route-intercepted fixtures (not persisted, not send evidence). N14 panel captures are FIXTURE-ONLY. Layout stays partial; none is conforming. Acceptance: the batch 3-4 note is listed at the end of this section.
+
+```
+G2 N05 SMS focused review, SUPER_ADMIN: https://drive.google.com/file/d/1PZzct3uMQSjj9ADDIFu4Z7VYSARzSUHN/view?usp=drivesdk
+```
+
+```
+G2 N18 event focused review, SUPER_ADMIN: https://drive.google.com/file/d/1WWwDXcMaZ6E-Bqyw-B59R0fJ0OLsauz8/view?usp=drivesdk
+```
+
+```
+G2 N21 EMAIL focused review, SUPER_ADMIN: https://drive.google.com/file/d/1IlxmNzw1l9pOkGPszE58j0m5WGs4pFQx/view?usp=drivesdk
+```
+
+```
+G2 N21 EMAIL focused review, FINANCE_AUDITOR: https://drive.google.com/file/d/14Fi4uBcXgD19pZmYxnt9CQ-MOVBGUfpN/view?usp=drivesdk
+```
+
+```
+G2 sanitised run bundle JSON: https://drive.google.com/file/d/1llYlmUeev4at4iy_fKkGNj2UADNTld7p/view?usp=drivesdk
+```
+
+```
+G2 walkthrough (Google Doc): https://docs.google.com/document/d/1e0dvQy3d-8JqtZGnKaaTGBBA48v0DhmgTcp59QIHst4/edit?usp=drivesdk
+```
+
+```
+G3 N15 SMS activation result, SUPER_ADMIN: https://drive.google.com/file/d/1tVp7pSpMc6Xs_fm13zeP08ar5VsQIT5c/view?usp=drivesdk
+```
+
+```
+G3 N23 EMAIL activation result, SUPER_ADMIN: https://drive.google.com/file/d/17uLgRY5AKBr0HyPLUmAJ5l5dGeuYqAEz/view?usp=drivesdk
+```
+
+```
+G3 N19 event receipt, SUPER_ADMIN: https://drive.google.com/file/d/1M1oNuCgMYtL9NHY5keW7zGEy4TGgchTW/view?usp=drivesdk
+```
+
+```
+G3 N22 APPROVED EMAIL, route-intercepted FIXTURE: https://drive.google.com/file/d/1Ej8i2rZLRloTBEKBJtK0MZ4byqc2tGYU/view?usp=drivesdk
+```
+
+```
+G3 N06 APPROVED SMS, route-intercepted FIXTURE: https://drive.google.com/file/d/17r3FSndOK9KIwWvFW1GyNx5uwZFm1yJz/view?usp=drivesdk
+```
+
+```
+G3 sanitised run bundle JSON: https://drive.google.com/file/d/1Tiqxy2n4hpYy4fU6cvQnfZ82cw-MdBCL/view?usp=drivesdk
+```
+
+```
+G3 walkthrough (Google Doc): https://docs.google.com/document/d/1xFYjOkWRXza9ifZPiCo_Iv3cB1_RhjvAirtrXROBqTU/edit?usp=drivesdk
+```
+
+```
+N14 saved-send panel, FIXTURE-ONLY, masked: https://drive.google.com/file/d/1zLryFzPjFE_Hq8xuv2mIRooAiPRQWePS/view?usp=drivesdk
+```
+
+```
+N14 panel after reopen from history and notification history, FIXTURE-ONLY, masked: https://drive.google.com/file/d/1yWoB4qQNVsqdRcBxJSV7U2609tUCX8Ar/view?usp=drivesdk
+```
+
+```
+Batch 3-4 acceptance note (refreshed in place at 71dd509): https://docs.google.com/document/d/1eCwfqm40kBxno6NRr3qaoS84JX2cWqUV3lsdFSgnQJA/edit?usp=drivesdk
+```
+
+## 168-frame totals (FRAME-CONFORMANCE.csv, regenerated at bc3a15f, local, no push)
+
+
+
+
+
+
+
+
+Layout: 71 partial, 42 visual-unverified, 55 not assessed, 0 conforming (recounted from FRAME-CONFORMANCE.csv at bc3a15f, local, no push; the earlier 67/59 figures and 60/66 figures are superseded). Earlier '48 conforms' is withdrawn: it did not match the generated CSV.
+API wiring: 66 wired-read, 51 wired-write, 1 not wired by design, 50 not assessed.
+
+
+
+
+
+
+
+
+Evidence type (CSV evidence_type column, one value per frame): real-backend 109, none 50, simulated-provider 5, mocked-api 1, jest 2, design-contract 1 (total 168).
+
+
+
+
+
+
+
+
+These totals are not a claim of frame acceptance. Layout, wiring and browser evidence are separate columns in the CSV. Earlier summaries in this index are superseded by these numbers. The totals were re-derived from the CSV at bc3a15f; no frame is conforming.
+
+
+
+
+
+
+
+
+Not in this round: Pricing P12 (usage and reservations browser run), P15–P21, Administration remaining rows (N07, N10, N16; N05, N06, N15 are partial after batch 10), Support, Risk, Institution and shared-state frames, and the G05/P07 rendered comparisons. P10, P11, P13 and P14 are partial, with deviations and dependencies recorded in the overlay.
+
+
+
+
+
+
+
+
+## Notifications N01 partial and read-only permission checks (evidence commit 0856833, repository index commit 52bb16a, local only)
+
+
+
+
+
+
+
+
+- N01 Notification administration: partial. Rendered comparison (N01-COMPARISON-THIS-BATCH.md) found a structural deviation at that time (10 tabs against 8 approved). Eight top-level sections now (4ac4ea5); all functions retained.
+- Read-only permission checks (normal navigation, no writes, no sends, no enablement): SUPER_ADMIN has test-send, template and provider controls enabled; FINANCE_AUDITOR and FINANCE_CONTROLLER see the test-send submit disabled with the notification.test_send permission text. All three reopened the screen; GETs returned 200.
+- Not exercised: a server refusal for an unauthorised write (controls were disabled, no write issued).
+- Finding recorded in 0856833 (raw principal in Provider Configuration inline attribution) is addressed at 4ac4ea5 (Diagnostics disclosure). Approvals queue addressed at 60c303c.
+- Customer 360 notification panel (N13/N14, Arena 35): not re-run. Dependency paste text: ARENA35-DEPENDENCY-PASTE-READY.md. Delivery to Arena 35 is not confirmed.
+
+
+
+
+
+
+
+
+Drive (anyone-with-link reader, not discoverable), earlier batch:
+- Walkthrough v2 (sanitised): https://docs.google.com/document/d/1gRKeTgpuOzG3kqlQDV5D3iYOAGGRQO-8yMIZTM_ugAo/edit?usp=drivesdk (updated to v3 in the batch above)
+- Access, refusal and reopen checks: https://docs.google.com/document/d/1OLkiZ3AFNGMssnWvM2LaubZjkKIL-XLFCZEUbUziIYU/edit?usp=drivesdk
+- N01 rendered comparison: https://docs.google.com/document/d/1ZJQ1FwWGHiiHKwucLfpE66f392SxakFLiAeFh80-gYg/edit?usp=drivesdk
+- N01 live authenticated capture: https://drive.google.com/file/d/1XCGZfGuXkiaJfPHKH_-poDSBWcoOIht-/view?usp=drivesdk
+- N11 test-send refusal, FINANCE_AUDITOR (UI-disabled control, see N11-EVIDENCE-SEPARATION.md): https://drive.google.com/file/d/1xT1bx-DV2TMMdG4zjMvtZnap3KQf-N-x/view?usp=drivesdk
