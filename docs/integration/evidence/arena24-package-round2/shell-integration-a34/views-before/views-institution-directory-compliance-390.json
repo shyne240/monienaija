@@ -1,0 +1,64 @@
+{
+  "mode": "views",
+  "role": "COMPLIANCE",
+  "width": 390,
+  "height": 844,
+  "webTarget": "http://127.0.0.1:5173/",
+  "startedAt": "2026-12-16T20:02:21.702Z",
+  "fixtureSource": "route-intercepted synthetic GET responses (support tickets, institutions); real backend otherwise",
+  "fixtureResponses": {
+    "/api/v1/internal/institutions": 2,
+    "/api/v1/internal/institutions/attribution-gaps/summary": 2
+  },
+  "blockedWrites": [],
+  "observedWrites": [],
+  "checks": [
+    {
+      "name": "document width equals viewport",
+      "ok": true,
+      "detail": {
+        "docScrollWidth": 390,
+        "viewport": 390
+      }
+    },
+    {
+      "name": "no element overflows the viewport outside a local scroller",
+      "ok": true,
+      "detail": {
+        "count": 0
+      }
+    },
+    {
+      "name": "a heading is rendered in the workspace",
+      "ok": true,
+      "detail": {
+        "heading": "Institution directory"
+      }
+    }
+  ],
+  "results": {
+    "views": {
+      "navLabel": "Institution directory",
+      "viewport": 390,
+      "docScrollWidth": 390,
+      "heading": "Institution directory",
+      "unscrolledOverflow": 0,
+      "overflowSample": [],
+      "tables": [
+        {
+          "tableWidth": 760,
+          "localScroller": true
+        }
+      ],
+      "drawerOpen": false,
+      "screenshot": "views-institution-directory-compliance-390.png"
+    }
+  },
+  "finishedAt": "2026-12-16T20:02:27.539Z",
+  "summary": {
+    "checks": 3,
+    "failed": 0,
+    "blockedWrites": 0,
+    "observedWrites": 0
+  }
+}

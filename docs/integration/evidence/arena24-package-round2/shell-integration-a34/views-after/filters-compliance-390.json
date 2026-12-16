@@ -1,0 +1,71 @@
+{
+  "mode": "filters",
+  "role": "COMPLIANCE",
+  "width": 390,
+  "height": 844,
+  "webTarget": "http://127.0.0.1:5173/",
+  "startedAt": "2026-12-16T20:04:17.364Z",
+  "fixtureSource": "route-intercepted synthetic GET responses (support tickets, institutions); real backend otherwise",
+  "fixtureResponses": {
+    "/api/v1/internal/institutions": 4,
+    "/api/v1/internal/institutions/attribution-gaps/summary": 6,
+    "/api/v1/internal/institutions/:id": 2,
+    "/api/v1/internal/institutions/attribution-gaps": 2
+  },
+  "blockedWrites": [],
+  "observedWrites": [],
+  "checks": [
+    {
+      "name": "directory search field present",
+      "ok": true
+    },
+    {
+      "name": "filter narrows directory before navigation",
+      "ok": true,
+      "detail": {
+        "before": 1,
+        "hiddenBefore": 0
+      }
+    },
+    {
+      "name": "institution workspace opened",
+      "ok": true
+    },
+    {
+      "name": "search survives workspace round-trip",
+      "ok": true,
+      "detail": {
+        "searchAfter": "Fixture Alpha"
+      }
+    },
+    {
+      "name": "status survives workspace round-trip",
+      "ok": true,
+      "detail": {
+        "statusAfter": "APPROVED"
+      }
+    },
+    {
+      "name": "restored directory still filtered",
+      "ok": true,
+      "detail": {
+        "afterCount": 1,
+        "hiddenAfter": 0
+      }
+    }
+  ],
+  "results": {
+    "filters": {
+      "searchAfter": "Fixture Alpha",
+      "statusAfter": "APPROVED",
+      "afterCount": 1
+    }
+  },
+  "finishedAt": "2026-12-16T20:04:26.187Z",
+  "summary": {
+    "checks": 6,
+    "failed": 0,
+    "blockedWrites": 0,
+    "observedWrites": 0
+  }
+}

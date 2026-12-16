@@ -9,7 +9,9 @@
  *   focus     Forward (Tab) and reverse (Shift+Tab) keyboard focus, plus programmatic focus of each
  *             workspace control after scrolling to the bottom: is any page content hidden under the
  *             sticky command bar / compact top bar? (CUSTOMER_SERVICE, Support Inbox.)
- *   table     Support queue wide table stays in its local scroll region; document width == viewport;
+ *   views     Opens one nav item (argument 6), records page overflow, out-of-viewport elements outside
+            local scrollers, and saves a screenshot. Read-only.
+  table     Support queue wide table stays in its local scroll region; document width == viewport;
  *             row action controls are focusable.
  *   compact   Compact drawer opens, Escape closes it and returns focus to the menu toggle; an
  *             authorised item closes it and navigates.
@@ -30,7 +32,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const MODES = ['filters', 'roles', 'focus', 'table', 'compact'];
+const MODES = ['filters', 'roles', 'focus', 'table', 'compact', 'views'];
 const [mode, role, widthArg, heightArg, outArg] = process.argv.slice(2);
 function fail(msg) {
   console.error(msg);
@@ -270,7 +272,8 @@ async function runFilters(page) {
   const row = page.locator('li, tr, article, div').filter({ hasText: 'Fixture Alpha Bank' }).last();
   await row.getByRole('button').first().click();
   await page.waitForTimeout(1500);
-  const backBtn = page.getByRole('button', { name: 'Institution directory' }).first();
+  // Desktop labels the return control "Institution directory"; compact widths use "Directory".
+  const backBtn = page.getByRole('button', { name: /^(Institution directory|Directory)$/ }).first();
   const reachedWorkspace = (await backBtn.count()) > 0;
   check('institution workspace opened', reachedWorkspace);
 
@@ -408,6 +411,48 @@ async function runTable(page) {
   }
 }
 
+async function runViews(page, navLabel) {
+  await login(page);
+  await openNavItem(page, navLabel);
+  await page.waitForTimeout(1200);
+  const m = await page.evaluate(() => {
+    const vw = innerWidth;
+    const offenders = [];
+    for (const el of document.querySelectorAll('main *, [role="main"] *, #mn-main-workspace *')) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      if (r.right > vw + 1) {
+        let inScroller = false;
+        for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+          const cs = getComputedStyle(n);
+          if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll' || cs.overflowX === 'hidden' || cs.overflowX === 'clip') && n.clientWidth < n.scrollWidth) { inScroller = true; break; }
+        }
+        if (!inScroller) offenders.push({ tag: el.tagName.toLowerCase(), cls: String(el.className || '').slice(0, 40), right: Math.round(r.right) });
+      }
+    }
+    const h1 = document.querySelector('#mn-main-workspace h1, main h1');
+    return {
+      viewport: vw,
+      docScrollWidth: document.documentElement.scrollWidth,
+      heading: h1 ? h1.textContent.trim().slice(0, 80) : null,
+      unscrolledOverflow: offenders.length,
+      overflowSample: offenders.slice(0, 5),
+      tables: [...document.querySelectorAll('main table, #mn-main-workspace table')].map((t) => {
+        let sc = t.parentElement; while (sc && getComputedStyle(sc).overflowX === 'visible') sc = sc.parentElement;
+        return { tableWidth: Math.round(t.getBoundingClientRect().width), localScroller: !!sc && sc !== document.body && sc !== document.documentElement };
+      }),
+      drawerOpen: !!document.querySelector('[data-testid="mobile-nav"]') && document.querySelector('[data-testid="mobile-nav"]').getBoundingClientRect().width > 0,
+    };
+  });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const shot = path.join(OUT_DIR, `views-${navLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${role.toLowerCase()}-${width}.png`);
+  await page.screenshot({ path: shot });
+  report.results.views = { navLabel, ...m, screenshot: path.basename(shot) };
+  check('document width equals viewport', m.docScrollWidth <= m.viewport, { docScrollWidth: m.docScrollWidth, viewport: m.viewport });
+  check('no element overflows the viewport outside a local scroller', m.unscrolledOverflow === 0, { count: m.unscrolledOverflow });
+  check('a heading is rendered in the workspace', !!m.heading, { heading: m.heading });
+}
+
 async function runCompact(page) {
   await login(page);
   const toggle = page.getByTestId('mobile-menu-toggle');
@@ -442,6 +487,7 @@ async function runCompact(page) {
     if (mode === 'focus') await runFocus(page);
     if (mode === 'table') await runTable(page);
     if (mode === 'compact') await runCompact(page);
+    if (mode === 'views') await runViews(page, process.argv[7] || "Support Inbox");
   } catch (e) {
     check('run completed without error', false, String(e.message).slice(0, 300));
   } finally {
@@ -452,7 +498,8 @@ async function runCompact(page) {
       blockedWrites: report.blockedWrites.length,
       observedWrites: report.observedWrites.length,
     };
-    const file = path.join(OUT_DIR, `${mode}-${role.toLowerCase()}-${width}.json`);
+    const slug = mode === 'views' && report.results.views ? `-${report.results.views.navLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : '';
+    const file = path.join(OUT_DIR, `${mode}${slug}-${role.toLowerCase()}-${width}.json`);
     fs.writeFileSync(file, JSON.stringify(report, null, 2));
     console.log(JSON.stringify(report.summary));
     await browser.close();

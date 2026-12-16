@@ -402,8 +402,17 @@
     width: 100%;
   }
 
+  /* Compact: stack each filter full width with its label above, so the placeholder and the
+     status select are not truncated (measured at 390px). Desktop keeps the inline row. */
   .mn-inst__filters .mn-field {
-    flex: 1 1 160px;
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .mn-inst__filters .mn-field--inline {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
   }
 
   .mn-inst__record,

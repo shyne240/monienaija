@@ -1,0 +1,56 @@
+{
+  "mode": "views",
+  "role": "RISK_FRAUD",
+  "width": 390,
+  "height": 844,
+  "webTarget": "http://127.0.0.1:5173/",
+  "startedAt": "2026-12-16T20:01:57.186Z",
+  "fixtureSource": "route-intercepted synthetic GET responses (support tickets, institutions); real backend otherwise",
+  "fixtureResponses": {},
+  "blockedWrites": [],
+  "observedWrites": [],
+  "checks": [
+    {
+      "name": "document width equals viewport",
+      "ok": true,
+      "detail": {
+        "docScrollWidth": 390,
+        "viewport": 390
+      }
+    },
+    {
+      "name": "no element overflows the viewport outside a local scroller",
+      "ok": true,
+      "detail": {
+        "count": 0
+      }
+    },
+    {
+      "name": "a heading is rendered in the workspace",
+      "ok": true,
+      "detail": {
+        "heading": "Fraud case lookup"
+      }
+    }
+  ],
+  "results": {
+    "views": {
+      "navLabel": "Fraud cases",
+      "viewport": 390,
+      "docScrollWidth": 390,
+      "heading": "Fraud case lookup",
+      "unscrolledOverflow": 0,
+      "overflowSample": [],
+      "tables": [],
+      "drawerOpen": false,
+      "screenshot": "views-fraud-cases-risk_fraud-390.png"
+    }
+  },
+  "finishedAt": "2026-12-16T20:02:03.121Z",
+  "summary": {
+    "checks": 3,
+    "failed": 0,
+    "blockedWrites": 0,
+    "observedWrites": 0
+  }
+}

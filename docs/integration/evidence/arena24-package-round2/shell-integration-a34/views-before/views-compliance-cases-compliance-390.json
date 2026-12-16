@@ -1,0 +1,56 @@
+{
+  "mode": "views",
+  "role": "COMPLIANCE",
+  "width": 390,
+  "height": 844,
+  "webTarget": "http://127.0.0.1:5173/",
+  "startedAt": "2026-12-16T20:02:09.543Z",
+  "fixtureSource": "route-intercepted synthetic GET responses (support tickets, institutions); real backend otherwise",
+  "fixtureResponses": {},
+  "blockedWrites": [],
+  "observedWrites": [],
+  "checks": [
+    {
+      "name": "document width equals viewport",
+      "ok": true,
+      "detail": {
+        "docScrollWidth": 390,
+        "viewport": 390
+      }
+    },
+    {
+      "name": "no element overflows the viewport outside a local scroller",
+      "ok": true,
+      "detail": {
+        "count": 0
+      }
+    },
+    {
+      "name": "a heading is rendered in the workspace",
+      "ok": true,
+      "detail": {
+        "heading": "Compliance case lookup"
+      }
+    }
+  ],
+  "results": {
+    "views": {
+      "navLabel": "Compliance cases",
+      "viewport": 390,
+      "docScrollWidth": 390,
+      "heading": "Compliance case lookup",
+      "unscrolledOverflow": 0,
+      "overflowSample": [],
+      "tables": [],
+      "drawerOpen": false,
+      "screenshot": "views-compliance-cases-compliance-390.png"
+    }
+  },
+  "finishedAt": "2026-12-16T20:02:15.371Z",
+  "summary": {
+    "checks": 3,
+    "failed": 0,
+    "blockedWrites": 0,
+    "observedWrites": 0
+  }
+}
