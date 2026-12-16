@@ -5,6 +5,7 @@
 // Default mode opens P15-P21 without submitting and records consoleErrors + writes.
 // Flags:
 //   --verify-refusals       Run zero-write client validation refusals (P18 blank, P19 reason-only & incomplete).
+//   --verify-limit-refusals Run zero-write limit-rule validation refusals (Cases A/B/C, dimension mismatch, inverted window).
 //   --verify-auditor        Run zero-write read-only gating checks as finance-auditor@monienaija.local.
 //   --verify-product-create Opt-in synthetic complete P19 create proposal (also requires
 //                           --confirm-synthetic-proposal=yes). Never approves or executes.
@@ -16,6 +17,7 @@ const args = new Set(process.argv.slice(2));
 const positional = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const tag = positional[0] || 'after';
 const verifyRefusals = args.has('--verify-refusals');
+const verifyLimitRefusals = args.has('--verify-limit-refusals');
 const verifyAuditor = args.has('--verify-auditor');
 const verifyProductCreate =
   args.has('--verify-product-create') && args.has('--confirm-synthetic-proposal=yes');
@@ -159,7 +161,7 @@ async function closeActiveSurface(page) {
 }
 
 (async () => {
-  const manifest = { tag, baseUrl, walk: [], refusals: null, auditor: null, productCreate: null, consoleErrors: [], writes: [] };
+  const manifest = { tag, baseUrl, walk: [], refusals: null, limitRefusals: null, auditor: null, productCreate: null, consoleErrors: [], writes: [] };
 
   const prep = await openSession('finance-preparer@monienaija.local', preparerPassword);
   const p = prep.page;
@@ -275,6 +277,110 @@ async function closeActiveSurface(page) {
     };
     await closeActiveSurface(p);
     manifest.refusals = refusals;
+  }
+
+  if (verifyLimitRefusals) {
+    const limitRefusals = {};
+    await gotoPricing(p, 'Limit catalogue');
+    const trigger = p.getByRole('button', { name: /Propose a new limit rule|New limit rule/i }).first();
+    await trigger.waitFor({ timeout: 10000 });
+    await trigger.click();
+    const drawer = p.getByRole('dialog', { name: /Limit rule authoring/i });
+    await drawer.waitFor({ timeout: 10000 });
+
+    const collectState = async (startWrites) => {
+      await p.waitForTimeout(400);
+      const alerts = await drawer.locator('[role="alert"]').allInnerTexts();
+      const fieldErrors = await drawer.locator('.commercial-authoring__field-error').allInnerTexts();
+      const invalidFields = await drawer.locator('[aria-invalid="true"]').evaluateAll((els) =>
+        els.map((el) => el.getAttribute('name') || el.id),
+      );
+      return {
+        alerts,
+        fieldErrors,
+        invalidFields,
+        receiptVisible: await drawer.getByRole('heading', { name: 'Proposal recorded' }).isVisible().catch(() => false),
+        writes: prep.writes.slice(startWrites),
+      };
+    };
+
+    // Case A: all required fields blank + reason only
+    await drawer.getByLabel(/Reason for this change/i).fill('SYN R10 LIMIT CASE A blank fields');
+    let w = prep.writes.length;
+    await drawer.getByRole('button', { name: 'Submit for approval' }).click();
+    limitRefusals.caseA = await collectState(w);
+    await drawer.locator('.commercial-authoring__field-error').first().scrollIntoViewIfNeeded().catch(() => {});
+    await p.waitForTimeout(200);
+    await p.screenshot({ path: `${outDir}/LIMIT-RULE-${tag}-caseA-blank-refusal-1440x1000.png` });
+
+    // Case B: profile code + reason only (product, currency, dimension, effectiveFrom blank)
+    await drawer.getByLabel(/Limit profile code/i).fill('SYN_NONEXISTENT_PROFILE');
+    w = prep.writes.length;
+    await drawer.getByRole('button', { name: 'Submit for approval' }).click();
+    limitRefusals.caseB = await collectState(w);
+    await drawer.locator('[role="alert"]').first().scrollIntoViewIfNeeded().catch(() => {});
+    await p.waitForTimeout(200);
+    await p.screenshot({ path: `${outDir}/LIMIT-RULE-${tag}-caseB-profile-only-refusal-1440x1000.png` });
+
+    // Case C: profile + product + currency + dimension + amount + reason, blank effectiveFrom
+    await drawer.getByLabel(/^Product/i).fill('WALLET_TRANSFER');
+    await drawer.getByLabel(/Currency/i).fill('NGN');
+    await drawer.getByLabel(/Dimension/i).selectOption('DAILY_AMOUNT');
+    await drawer.getByLabel(/Amount limit/i).fill('500000');
+    w = prep.writes.length;
+    await drawer.getByRole('button', { name: 'Submit for approval' }).click();
+    limitRefusals.caseC = await collectState(w);
+    await drawer.locator('#authoring-effectiveFrom').scrollIntoViewIfNeeded().catch(() => {});
+    await p.waitForTimeout(200);
+    await p.screenshot({ path: `${outDir}/LIMIT-RULE-${tag}-caseC-missing-effectiveFrom-1440x1000.png` });
+
+    // Dimension mismatch: count dimension with amount limit + inverted effective window
+    await drawer.getByLabel(/Dimension/i).selectOption('DAILY_COUNT');
+    await drawer.getByLabel(/Effective from/i).fill('2026-06-01T12:00');
+    await drawer.getByLabel(/Effective until/i).fill('2026-06-01T12:00');
+    w = prep.writes.length;
+    await drawer.getByRole('button', { name: 'Submit for approval' }).click();
+    limitRefusals.mismatchAndWindow = await collectState(w);
+    await drawer.locator('#authoring-limitValueMinor').scrollIntoViewIfNeeded().catch(() => {});
+    await p.waitForTimeout(200);
+    await p.screenshot({ path: `${outDir}/LIMIT-RULE-${tag}-mismatch-refusal-1440x1000.png` });
+
+    // Also verify modify drawer on an existing limit rule opens cleanly without breaking partial edits (no submit)
+    await drawer.getByRole('button', { name: 'Close' }).click();
+    await p.waitForTimeout(600);
+    const rulesHeading = p.getByRole('heading', { name: 'Limit rules' });
+    await rulesHeading.scrollIntoViewIfNeeded().catch(() => {});
+    const detailButtons = p.locator('section', { has: rulesHeading }).getByRole('button', { name: 'View details' });
+    if ((await detailButtons.count()) > 0) {
+      await detailButtons.first().click();
+      await p.waitForTimeout(800);
+      const modifyBtn = p.getByRole('button', { name: /Propose a governed change/i }).first();
+      if ((await modifyBtn.count()) > 0 && (await modifyBtn.isEnabled().catch(() => false))) {
+        await modifyBtn.click();
+        await p.waitForTimeout(600);
+        const modDrawer = p.getByRole('dialog', { name: /Limit rule authoring/i });
+        const profileDisabled = await modDrawer.getByLabel(/Limit profile code/i).isDisabled().catch(() => false);
+        const productValue = await modDrawer.getByLabel(/^Product/i).inputValue().catch(() => '');
+        // Clear reason and verify submit refuses with reason-only error (zero writes)
+        w = prep.writes.length;
+        await modDrawer.getByRole('button', { name: 'Submit for approval' }).click();
+        await p.waitForTimeout(400);
+        limitRefusals.modifyMissingReason = {
+          profileDisabled,
+          productValue,
+          invalidFields: await modDrawer.locator('[aria-invalid="true"]').evaluateAll((els) =>
+            els.map((el) => el.getAttribute('name') || el.id),
+          ),
+          writes: prep.writes.slice(w),
+        };
+        await p.screenshot({ path: `${outDir}/LIMIT-RULE-${tag}-modify-missing-reason-1440x1000.png` });
+        await modDrawer.getByRole('button', { name: 'Close' }).click();
+        await p.waitForTimeout(300);
+      }
+      await closeActiveSurface(p).catch(() => {});
+    }
+
+    manifest.limitRefusals = limitRefusals;
   }
 
   if (verifyProductCreate) {

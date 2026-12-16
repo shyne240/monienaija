@@ -17,6 +17,7 @@ import {
   explainChangeState,
   historyActionFor,
   historyQuery,
+  validateLimitAuthoringValues,
   validateProductAuthoringValues,
   type AuthoringDomain,
   type AuthoringFieldSpec,
@@ -305,6 +306,19 @@ export const CommercialAuthoringDrawer: React.FC<{
           return;
         }
       }
+      if (domain === 'limits') {
+        const limitValues =
+          mode === 'modify' && record?.isUnlimited === true && values.isUnlimited === undefined
+            ? { ...values, isUnlimited: true }
+            : values;
+        const limitErrors = validateLimitAuthoringValues(limitValues, mode);
+        const messages = Object.values(limitErrors);
+        if (messages.length > 0) {
+          setFieldErrors(limitErrors);
+          setValidation(messages.join(' '));
+          return;
+        }
+      }
       if (operatorReview && !review) {
         if (needsClassChoice)
           throw new Error('Choose a customer class or Any for the new institution.');
@@ -334,7 +348,14 @@ export const CommercialAuthoringDrawer: React.FC<{
             checked[f.key] = integerInput(checked[f.key] as string);
       // Rewards are authored in operator units (percent text, currency amounts); the governed
       // payload always carries the stored contract (basis points, minor-unit strings).
-      const wireValues = reward ? rewardWire(checked) : checked;
+      const baseWireValues = reward ? rewardWire(checked) : checked;
+      const wireValues =
+        domain === 'limits' &&
+        mode === 'modify' &&
+        record?.isUnlimited === true &&
+        baseWireValues.isUnlimited === undefined
+          ? { ...baseWireValues, isUnlimited: true }
+          : baseWireValues;
       const payload = review
         ? review
         : mode === 'create'
@@ -829,10 +850,23 @@ export const CommercialAuthoringDrawer: React.FC<{
                     onChange={(value) => {
                       const next =
                         field.uppercase && typeof value === 'string' ? value.toUpperCase() : value;
-                      if (fieldErrors[field.key]) {
+                      if (
+                        fieldErrors[field.key] ||
+                        (domain === 'limits' &&
+                          ((field.key === 'dimension' &&
+                            (fieldErrors.limitValueMinor || fieldErrors.limitValueCount)) ||
+                            (field.key === 'effectiveFrom' && fieldErrors.effectiveTo)))
+                      ) {
                         setFieldErrors((prev) => {
                           const updated = { ...prev };
                           delete updated[field.key];
+                          if (domain === 'limits' && field.key === 'dimension') {
+                            delete updated.limitValueMinor;
+                            delete updated.limitValueCount;
+                          }
+                          if (domain === 'limits' && field.key === 'effectiveFrom') {
+                            delete updated.effectiveTo;
+                          }
                           if (Object.keys(updated).length === 0) setValidation('');
                           return updated;
                         });
