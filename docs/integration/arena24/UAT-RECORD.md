@@ -158,3 +158,18 @@ Harness: `scripts/arena24-notification-browser-checks.cjs` (modes `based-on`, `c
 - Tests: `tsc` 0. Jest `customer-360-workspace` 61/61; `customer-360-workspace` + `m2-customer-directory-safety` + notification suites 9 suites / 157 tests passing.
 - Pre-existing failure, not altered: `apps/admin-web/__tests__/customer-360.test.tsx` "shows ledger-backed balances, masked phone, readiness, eligibility and recent transactions" fails at c972f4d with the N14 changes stashed: `Found multiple elements with the text: WALLET TRANSFER` (a filter option and a row). Product text was not changed to satisfy this selector.
 - Not done in this batch: N03 layout vs approved renders; N20 provider-proposal review card; N05/N18/N21 and N06/N15/N19/N22/N23 result composition; live-index addendum link (the live index is a 22 KB Google Doc, and a minimal edit needs a full-content replacement; not done); CSV totals re-reviewed only by `--check` exit 0.
+
+## Batch 8–9 (N14 stabilisation, N20 review card, FINANCE_AUDITOR reopen)
+
+Code: `4f97a71` (N20 read-only provider proposal review card), `3f2261f` (N14 saved send record card, committed earlier and confirmed as an ancestor of HEAD), `840b1a2` (harness and evidence). Overlay and CSV regenerated; `--check` exit 0; 168 rows; layout totals unchanged (partial 71, visual-unverified 42, not-assessed 55, conforming 0).
+
+| Check | Role | Evidence class | Result | Writes |
+| --- | --- | --- | --- | --- |
+| N14 saved-card jsdom test (`customer-360-workspace.test.tsx`, 61/61 passing at HEAD) | jest | jest | PASS | none |
+| N14 saved card rendered after fixture send; asserted in viewport before panel capture | SUPER_ADMIN | browser-intercepted fixture | PASS | none to API (2 route-intercepted POSTs, not persisted) |
+| N14 reopen from history by GET; history row after reopen and after reload | SUPER_ADMIN | browser-intercepted fixture | PASS | none |
+| N14 auditor: history visible, send unavailable | FINANCE_AUDITOR | real API, read-only | PASS | none |
+| N20 review card (recorded fields, no governance actions) | SUPER_ADMIN, FINANCE_AUDITOR | real API, read-only | PASS | none |
+| FINANCE_AUDITOR inspector and Test-Send reopen | FINANCE_AUDITOR | real API, read-only; Test-Send not submitted | PASS | none |
+
+Limits: no persisted N14 record exists, so real populated-record reopen is not verified. Layout of N14 and N20 is not compared to an approved frame; both stay `visual-unverified`. Test-Send was not submitted. No real message was sent.
