@@ -1,0 +1,47 @@
+{
+  "mode": "n14",
+  "role": "SUPER_ADMIN",
+  "base": "http://localhost:5185/",
+  "states": [],
+  "writes": [],
+  "fixtureWrites": [
+    "POST /api/v1/internal/customers/<redacted-id>/notifications/previews -> 200",
+    "POST /api/v1/internal/customers/<redacted-id>/notifications/previews/<redacted-id>/confirm -> 200"
+  ],
+  "evidenceClass": "fixture-render (route-intercepted; no send, no persistence)",
+  "checks": {
+    "panelRendered": true,
+    "initialHistoryEmpty": true,
+    "savedCardRendered": true,
+    "modeSimulated": true,
+    "receiptNotConfirmed": true,
+    "diagnosticsPresent": true,
+    "diagnosticsClosedByDefault": true,
+    "historyRowAfterReopen": true,
+    "reopenIssuedGet": true,
+    "zeroPostsOnReopen": true,
+    "historyRowAfterReload": true,
+    "rowUnchangedAfterReload": true,
+    "savedCardGoneAfterReload": true,
+    "noRequestsBlockedOnWrites": true,
+    "postsIssuedOnlyForFixtureSend": true
+  },
+  "savedFields": {
+    "outcome": "Simulated",
+    "mode": "Simulated (console)",
+    "handsetReceipt": "Not confirmed",
+    "savedAt": "13 Dec 2026, 10:00",
+    "note": "Simulated delivery · no handset message was sent."
+  },
+  "rowAfterReload": "13 Dec 2026, 10:00 Fixture sender SMS · Simulated Handset receipt: not confirmed Simulated delivery · no handset message was sent. Fixture-only message for render check",
+  "counts": {
+    "historyCount": 1,
+    "getCount": 6,
+    "previewPosts": 1,
+    "confirmPosts": 1,
+    "otherWrites": 0
+  },
+  "verdict": "PASS",
+  "failedChecks": [],
+  "writesCount": 0
+}

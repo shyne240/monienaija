@@ -1,0 +1,47 @@
+{
+  "mode": "based-on",
+  "role": "SUPER_ADMIN",
+  "base": "http://localhost:5185/",
+  "states": [
+    {
+      "label": "unloaded",
+      "templateRows": 3,
+      "details": [
+        {
+          "channel": "EMAIL",
+          "basedOn": "Active version loaded in this browser: Not loaded. This is not the proposal's original base version."
+        },
+        {
+          "channel": "EMAIL",
+          "basedOn": "Active version loaded in this browser: Not loaded. This is not the proposal's original base version."
+        },
+        {
+          "channel": "SMS",
+          "basedOn": "Active version loaded in this browser: Not loaded. This is not the proposal's original base version."
+        }
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "label": "loaded",
+      "templateRows": 3,
+      "details": [
+        {
+          "channel": "EMAIL",
+          "basedOn": "Active version loaded in this browser: version 3. This is not the proposal's original base version and has not been revalidated."
+        },
+        {
+          "channel": "EMAIL",
+          "basedOn": "Active version loaded in this browser: version 3. This is not the proposal's original base version and has not been revalidated."
+        },
+        {
+          "channel": "SMS",
+          "basedOn": "Active version loaded in this browser: version 2. This is not the proposal's original base version and has not been revalidated."
+        }
+      ],
+      "verdict": "PASS"
+    }
+  ],
+  "writes": [],
+  "writesCount": 0
+}

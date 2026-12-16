@@ -1,0 +1,20 @@
+{
+  "mode": "n14-readonly",
+  "role": "FINANCE_AUDITOR",
+  "base": "http://localhost:5185/",
+  "states": [],
+  "writes": [],
+  "fixtureWrites": [],
+  "evidenceClass": "read-only (real API; no route interception; no writes)",
+  "checks": {
+    "directoryOpened": true,
+    "panelRendered": true,
+    "sendStartAbsentOrDisabled": true,
+    "noSavedCardWithoutSend": true,
+    "historyOrRestrictionShown": true
+  },
+  "panelExcerpt": "CUSTOMER COMMUNICATION Notifications Simulation only SMS text message Unavailable The customer’s SMS preference is not available; sending is blocked. Phone push Unavailable Unavailable: customer device registration and a push provider are n",
+  "verdict": "PASS",
+  "failedChecks": [],
+  "writesCount": 0
+}
