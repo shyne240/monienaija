@@ -49,7 +49,7 @@ https://docs.google.com/document/d/11a0N0m_nHMVPUr6ZodcDp6tb3_4DHK-k/edit?usp=dr
 https://drive.google.com/file/d/1USC80My3ViShZkax0DsKQKUCcQoCrSFh/view?usp=drivesdk
 ```
 
-Live index recovery copy (created private before the reconciliation edit; not shared):
+Live index recovery copy (taken before the reconciliation edit). Correction: Drive copied the live index's sharing, so it is anyone-with-link reader, not discoverable. Removal to private was refused (Drive 403 on permission delete, recorded once, not retried). It is not private:
 ```
 https://docs.google.com/document/d/19OgAKjlnVLHHLO2qTZ8ckKjTdgHwcRgDOlZ4CoVtVFw/edit?usp=drivesdk
 ```
