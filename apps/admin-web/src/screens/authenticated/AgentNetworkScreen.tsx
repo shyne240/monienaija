@@ -3142,8 +3142,14 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       const matched = classCatalog.find((c) => c.id === a.agentClassId);
                       if (matched)
                         return (
-                          <span data-testid={`agent-class-name-${a.id}`}>
-                            {matched.name} ({matched.code})
+                          <span>
+                            <span data-testid={`agent-class-name-${a.id}`}>{matched.name}</span>
+                            {/* Technical class code: operator-facing diagnostics only, never the class column. */}
+                            <details style={muted}>
+                              <summary>Diagnostics</summary>
+                              <span>Class code: </span>
+                              <code data-testid={`agent-class-code-${a.id}`}>{matched.code}</code>
+                            </details>
                           </span>
                         );
                       // Unresolved on purpose: showing a name we cannot verify would be a guess.
@@ -4577,9 +4583,6 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 </span>
               </div>
             </div>
-            <div>
-              <strong>ID:</strong> <code>{selected.id}</code>
-            </div>
             {classCatalogError ? (
               <div style={errBox} role="status" data-testid="agent-class-catalog-error">
                 Agent class catalogue could not be read: {classCatalogError} Class names and target
@@ -4590,13 +4593,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               <strong>Class:</strong>{' '}
               {(() => {
                 const matched = classCatalog.find((c) => c.id === selected.agentClassId);
-                return matched ? (
-                  `${matched.name} (${matched.code})`
-                ) : selected.agentClassId ? (
-                  <code>{selected.agentClassId}</code>
-                ) : (
-                  'None assigned'
-                );
+                return matched
+                  ? matched.name
+                  : selected.agentClassId
+                    ? 'Class name unavailable'
+                    : 'None assigned';
               })()}{' '}
               <button
                 type="button"
@@ -4611,6 +4612,31 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                     : 'Resolve class name'}
               </button>
             </div>
+            <details className="agent-record-diagnostics" style={muted} data-testid="agent-record-diagnostics">
+              <summary>Diagnostics</summary>
+              <div>
+                Agent ID: <code data-testid="agent-record-id">{selected.id}</code>
+              </div>
+              <div>
+                Class ID:{' '}
+                {selected.agentClassId ? (
+                  <code data-testid="agent-record-class-id">{selected.agentClassId}</code>
+                ) : (
+                  'None assigned'
+                )}
+              </div>
+              <div>
+                Class code:{' '}
+                {(() => {
+                  const matched = classCatalog.find((c) => c.id === selected.agentClassId);
+                  return matched ? (
+                    <code data-testid="agent-record-class-code">{matched.code}</code>
+                  ) : (
+                    'Not resolved'
+                  );
+                })()}
+              </div>
+            </details>
             {classReadinessError ? (
               <div style={errBox} role="alert" data-testid="agent-class-readiness-error">
                 Class readiness could not be read: {classReadinessError} Nothing is assumed to be

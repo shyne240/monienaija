@@ -152,11 +152,14 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
       <div className="agent-governance__fact">
         <span>Current assigned class</span>
         <strong>
+          {/* Class name only; the technical code is in the record's Diagnostics disclosure. */}
           {currentClass
-            ? `${currentClass.name} (${currentClass.code})`
+            ? currentClass.name
             : readiness?.currentClass
-              ? `${readiness.currentClass.name} (${readiness.currentClass.code})`
-              : currentClassId || 'Unassigned'}
+              ? readiness.currentClass.name
+              : currentClassId
+                ? 'Class name unavailable'
+                : 'Unassigned'}
         </strong>
       </div>
 
