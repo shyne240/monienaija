@@ -3,7 +3,7 @@ import './agent-network-redesign.css';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader, ScrollRegion } from '../../design-system/primitives';
 import { EmptyState, ErrorState, LoadingState } from '../../design-system/workflow-states';
-import { WorkspaceDrawer, WorkspaceFilterTabs } from '../../design-system/WorkspaceDrawer';
+import { WorkspaceDrawer } from '../../design-system/WorkspaceDrawer';
 import { formatMinorUnits } from '../../utils/financial-display';
 import { ApiClient } from '../../services/api-client';
 import {
@@ -2988,25 +2988,20 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
           />
         </label>
         <label>
-          Agent class ID{' '}
-          <input
-            maxLength={36}
-            value={directoryDraft.agentClassId}
-            onChange={(event) =>
-              setDirectoryDraft({ ...directoryDraft, agentClassId: event.target.value })
-            }
-          />
-        </label>
-        <label>
-          Aggregator ID (active assignments){' '}
-          <input
-            maxLength={36}
-            value={directoryDraft.aggregatorId}
-            placeholder="Aggregator UUID"
-            onChange={(event) =>
-              setDirectoryDraft({ ...directoryDraft, aggregatorId: event.target.value })
-            }
-          />
+          Agent status{' '}
+          <select
+            value={statusFilter}
+            onChange={(event) => {
+              setStatusFilter(event.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">All Agent statuses</option>
+            <option value="PENDING">Pending</option>
+            <option value="ACTIVE">Active</option>
+            <option value="SUSPENDED">Suspended</option>
+            <option value="TERMINATED">Terminated</option>
+          </select>
         </label>
         <label>
           Sort agents{' '}
@@ -3035,41 +3030,34 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
             Clear filters
           </button>
         </div>
+        {/* Advanced lookups stay available but do not compete with the primary row. */}
+        <details className="agent-directory-more">
+          <summary>More filters</summary>
+          <div className="agent-directory-more__fields">
+            <label>
+              Agent class ID{' '}
+              <input
+                maxLength={36}
+                value={directoryDraft.agentClassId}
+                onChange={(event) =>
+                  setDirectoryDraft({ ...directoryDraft, agentClassId: event.target.value })
+                }
+              />
+            </label>
+            <label>
+              Aggregator ID (active assignments){' '}
+              <input
+                maxLength={36}
+                value={directoryDraft.aggregatorId}
+                placeholder="Aggregator UUID"
+                onChange={(event) =>
+                  setDirectoryDraft({ ...directoryDraft, aggregatorId: event.target.value })
+                }
+              />
+            </label>
+          </div>
+        </details>
       </form>
-      <div className="agent-network-filters" style={filters}>
-        <WorkspaceFilterTabs
-          label="Agent status filter"
-          value={statusFilter}
-          options={[
-            { value: '', label: 'All agents' },
-            { value: 'PENDING', label: 'Pending' },
-            { value: 'ACTIVE', label: 'Active' },
-            { value: 'SUSPENDED', label: 'Suspended' },
-            { value: 'TERMINATED', label: 'Terminated' },
-          ]}
-          onChange={(value) => {
-            setStatusFilter(value);
-            setPage(1);
-          }}
-        />
-        <button type="button" onClick={() => void fetchAgents()} style={btn} disabled={loading}>
-          Refresh
-        </button>
-        {canReviewApplications && (
-          <button
-            type="button"
-            style={successBtn}
-            disabled={!canChangeApplications || onboardingOpen || Boolean(applicationBusyId)}
-            onClick={() => {
-              startNewApplication();
-              // Same gate as the applications section; the form opens there, so bring it into view.
-              document.getElementById('agent-applications')?.scrollIntoView?.({ block: 'start' });
-            }}
-          >
-            New onboarding application
-          </button>
-        )}
-      </div>
 
       {/*
         Three outcomes that must not be mistakable for one another: a failed read, a read that
@@ -3205,6 +3193,26 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
           </button>
         </div>
       )}
+
+      <div className="agent-directory-footer" style={filters}>
+        <button type="button" onClick={() => void fetchAgents()} style={btn} disabled={loading}>
+          Refresh
+        </button>
+        {canReviewApplications && (
+          <button
+            type="button"
+            style={successBtn}
+            disabled={!canChangeApplications || onboardingOpen || Boolean(applicationBusyId)}
+            onClick={() => {
+              startNewApplication();
+              // Same gate as the applications section; the form opens there, so bring it into view.
+              document.getElementById('agent-applications')?.scrollIntoView?.({ block: 'start' });
+            }}
+          >
+            New onboarding application
+          </button>
+        )}
+      </div>
 
       {canReviewApplications && (
         <section

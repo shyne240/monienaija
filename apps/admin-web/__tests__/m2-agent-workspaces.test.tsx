@@ -329,7 +329,8 @@ test('Agent list discards a late response from the previous filter', async () =>
       : Promise.resolve([]),
   );
   render(<AgentNetworkScreen />);
-  fireEvent.click(screen.getByRole('button', { name: 'Active' }));
+  // Status filter is a select in the G01 directory row (same ACTIVE value and handler as before).
+  fireEvent.change(screen.getByLabelText('Agent status'), { target: { value: 'ACTIVE' } });
   const row = (id: string) => ({
     id,
     reference: `REF-${id}`,

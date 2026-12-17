@@ -274,3 +274,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* G01 directory row: search, status and sort share one line; advanced lookups sit in a closed group;
+   Refresh and the onboarding action sit in a footer below the table, as in the approved frame. */
+.agent-directory-search { align-items: flex-end; flex-wrap: wrap; }
+.agent-directory-search__actions { display: flex; gap: 8px; align-items: flex-end; }
+.agent-directory-more { flex: 1 1 100%; color: #29483b; font-size: 13px; font-weight: 700; }
+.agent-directory-more summary { cursor: pointer; padding: 4px 0; }
+.agent-directory-more__fields { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.agent-directory-more__fields > label { flex: 1 1 240px; display: flex; flex-direction: column; gap: 6px; }
+.agent-directory-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.agent-directory-footer > button:last-child { margin-left: auto; }
