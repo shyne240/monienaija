@@ -15,4 +15,5 @@ module.exports = {
   // resource-contention flake without weakening anything: no assertion, retry or skip is
   // altered, and genuinely hung tests still fail.
   testTimeout: 20000,
+  reporters: ['default', '<rootDir>/jest-annotations-reporter.cjs'],
 };
