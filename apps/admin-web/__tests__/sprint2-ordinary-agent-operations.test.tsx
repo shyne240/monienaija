@@ -471,6 +471,7 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
     const historyView = render(
       <AgentUnifiedHistoryPanel
         agentId="agent-1"
+        canViewAgent
         canViewTransactions
         loadTransactions={loadTransactions}
       />,
@@ -666,6 +667,7 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
     });
     fireEvent.click(view.getByLabelText('Internal operator note'));
     fireEvent.click(view.getByRole('button', { name: 'Send' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Confirm send' }));
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith(
         '/internal/support/tickets/ticket-pin-1/messages',

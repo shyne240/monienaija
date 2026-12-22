@@ -10,9 +10,13 @@
  * (AgentTransactionHistoryService.listUnified, V1-AGENT-HISTORY-01): identical item schema,
  * merge ordering, pagination shape and canonical-type filter. Nothing is synthesized and no
  * accounting event is double-counted — the six-service transaction architecture is untouched.
- * Authorization: requireWorkforce + requireFunction('agent.view') in the controller, with the
- * RoutePolicyRegistry declaring the same gate (WORKFORCE_SESSION, OPERATOR/SERVICE/PRIVILEGED,
- * resource 'agent-transaction-history') for defense in depth.
+ * Authorization: requireWorkforce + requireFunction('agent.view') AND
+ * requireFunction('transaction.view') (all-of) in the controller, with the
+ * RoutePolicyRegistry declaring the same all-of gate (WORKFORCE_SESSION,
+ * OPERATOR/SERVICE/PRIVILEGED, resource 'agent-transaction-history') for defense in depth.
+ * agent.view alone (AGENT_NETWORK_MANAGER, ADMINISTRATOR) and transaction.view alone
+ * (OPERATIONS) are both denied 403; only roles holding both (FINANCE_AUDITOR,
+ * SUPER_ADMIN in the seed catalogue) may read unified history.
  *
  * V1-SPRINT3-GUARD-01 (P2): RuntimeAccessGuard's WORKFORCE_SESSION branch now enforces ONLY
  * the catalogue gates a route policy explicitly DECLARES (requiredFunctions/requiredRoles/
@@ -304,8 +308,8 @@ describe('V1 Sprint 3 — unified agent history API + workforce declared-gate en
   }
 
   describe('GET /api/v1/internal/agents/:id/transactions (V1-SPRINT3-AGENT-HISTORY-API-01)', () => {
-    it('returns the unified projection across all six canonical types for an agent.view holder', async () => {
-      const token = await workforceToken('AGENT_NETWORK_MANAGER');
+    it('returns the unified projection across all six canonical types for an agent.view + transaction.view holder', async () => {
+      const token = await workforceToken('FINANCE_AUDITOR');
       const res = await app.inject({
         method: 'GET',
         url: `/api/v1/internal/agents/${agentId}/transactions`,
@@ -391,7 +395,7 @@ describe('V1 Sprint 3 — unified agent history API + workforce declared-gate en
     });
 
     it('is consistent with the Agent SELF projection (same service, same item IDs)', async () => {
-      const token = await workforceToken('AGENT_NETWORK_MANAGER');
+      const token = await workforceToken('FINANCE_AUDITOR');
       const workforceRes = await app.inject({
         method: 'GET',
         url: `/api/v1/internal/agents/${agentId}/transactions?limit=100`,
@@ -471,13 +475,9 @@ describe('V1 Sprint 3 — unified agent history API + workforce declared-gate en
       expect(times).toEqual([...times].sort((a, b) => b - a));
     });
 
-    it('enforces the agent.view workforce matrix (catalogue holders 200, others 403)', async () => {
-      for (const role of [
-        'AGENT_NETWORK_MANAGER',
-        'FINANCE_AUDITOR',
-        'ADMINISTRATOR',
-        'SUPER_ADMIN',
-      ]) {
+    it('enforces the agent.view + transaction.view workforce matrix (both functions 200, either alone 403)', async () => {
+      // Seed catalogue: only FINANCE_AUDITOR and SUPER_ADMIN hold both functions.
+      for (const role of ['FINANCE_AUDITOR', 'SUPER_ADMIN']) {
         const token = await workforceToken(role);
         const res = await app.inject({
           method: 'GET',
@@ -486,7 +486,16 @@ describe('V1 Sprint 3 — unified agent history API + workforce declared-gate en
         });
         expect([role, res.statusCode]).toEqual([role, 200]);
       }
-      for (const role of ['OPERATIONS', 'FINANCE_CONTROLLER', 'TREASURY']) {
+      // AGENT_NETWORK_MANAGER/ADMINISTRATOR hold agent.view only; OPERATIONS holds
+      // transaction.view only; FINANCE_CONTROLLER/TREASURY hold neither. All denied,
+      // with no history payload leaked in the denial body.
+      for (const role of [
+        'AGENT_NETWORK_MANAGER',
+        'ADMINISTRATOR',
+        'OPERATIONS',
+        'FINANCE_CONTROLLER',
+        'TREASURY',
+      ]) {
         const token = await workforceToken(role);
         const res = await app.inject({
           method: 'GET',
@@ -496,6 +505,7 @@ describe('V1 Sprint 3 — unified agent history API + workforce declared-gate en
         expect([role, res.statusCode]).toEqual([role, 403]);
         // Canonical requireFunction-equivalent denial (guard-declared gate fires first).
         expect((res.json() as any).message).toBe('Authorization denied: FUNCTION_MISSING');
+        expect((res.json() as any).items).toBeUndefined();
       }
     });
 
@@ -520,7 +530,7 @@ describe('V1 Sprint 3 — unified agent history API + workforce declared-gate en
     });
 
     it('returns 404 for an unknown Agent UUID and 400 for a malformed :id', async () => {
-      const token = await workforceToken('AGENT_NETWORK_MANAGER');
+      const token = await workforceToken('FINANCE_AUDITOR');
       const unknown = await app.inject({
         method: 'GET',
         url: `/api/v1/internal/agents/${randomUUID()}/transactions`,
@@ -596,7 +606,7 @@ describe('V1 Sprint 3 — unified agent history API + workforce declared-gate en
       });
       expect(createClass.statusCode).toBe(201);
 
-      // SUPER_ADMIN keeps its explicitly approved behavior on agent.view reads.
+      // SUPER_ADMIN (agent.view + transaction.view) keeps reading unified history.
       const saToken = await workforceToken('SUPER_ADMIN');
       const saRead = await app.inject({
         method: 'GET',

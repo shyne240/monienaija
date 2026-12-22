@@ -102,3 +102,20 @@ test('the record offers the six permitted tabs in a tablist', async () => {
     'Access & support',
   ]);
 });
+
+test('Activity is restricted without transaction.view: no unified stream is offered or requested', async () => {
+  // beforeEach session holds agent.view only.
+  mockAgents();
+  render(<AgentNetworkScreen />);
+  await screen.findByText('AG-one');
+  fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[0]);
+  await screen.findByRole('region', { name: 'Agent workspace' });
+  fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
+  const restricted = await screen.findByTestId('agent-unified-history-restricted');
+  expect(restricted.textContent).toContain('Recent activity is restricted');
+  expect(restricted.textContent).toContain('transaction.view');
+  expect(screen.queryByRole('button', { name: 'Load unified stream' })).toBeNull();
+  expect(
+    (ApiClient.get as jest.Mock).mock.calls.some((c) => String(c[0]).includes('/transactions')),
+  ).toBe(false);
+});

@@ -38,13 +38,13 @@ test('history response from a prior Agent does not appear for the newly selected
   const previous = deferred<AdminAgentUnifiedHistoryResponse>();
   const load = jest.fn().mockReturnValueOnce(previous.promise).mockResolvedValueOnce(empty);
   const view = render(
-    <AgentUnifiedHistoryPanel agentId="old" canViewAgent loadTransactions={load} />,
+    <AgentUnifiedHistoryPanel agentId="old" canViewAgent canViewTransactions loadTransactions={load} />,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
   expect(
     (screen.getByLabelText('Unified history service filter') as HTMLSelectElement).disabled,
   ).toBe(true);
-  view.rerender(<AgentUnifiedHistoryPanel agentId="new" canViewAgent loadTransactions={load} />);
+  view.rerender(<AgentUnifiedHistoryPanel agentId="new" canViewAgent canViewTransactions loadTransactions={load} />);
   fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
   expect(await screen.findByText('No unified Agent history entries found.')).toBeTruthy();
   await act(async () => {
@@ -56,7 +56,7 @@ test('history response from a prior Agent does not appear for the newly selected
 
 test('invalid history data is reported as an error rather than empty results', async () => {
   const load = jest.fn().mockResolvedValue({});
-  render(<AgentUnifiedHistoryPanel agentId="agent" canViewAgent loadTransactions={load} />);
+  render(<AgentUnifiedHistoryPanel agentId="agent" canViewAgent canViewTransactions loadTransactions={load} />);
   fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
   expect(await screen.findByText('Invalid Agent transaction history response.')).toBeTruthy();
   expect(screen.queryByText('No unified Agent history entries found.')).toBeNull();

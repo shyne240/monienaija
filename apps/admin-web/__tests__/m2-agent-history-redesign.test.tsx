@@ -29,7 +29,7 @@ function session(id: string) {
       sessionId: id,
       audience: 'workforce-admin',
       roles: ['AGENT_NETWORK_MANAGER'],
-      scopes: ['agent.view'],
+      scopes: ['agent.view', 'transaction.view'],
       customerAccess: 'NONE',
       assuranceLevel: 'MFA',
     },
@@ -59,7 +59,7 @@ test('redesigned activity cards preserve exact amount, status and reference; emp
       items: [item],
       pagination: { page: 1, limit: 20, total: 1, totalPages: 1, hasNextPage: false },
     });
-  render(<AgentUnifiedHistoryPanel agentId="agent" canViewAgent loadTransactions={load} />);
+  render(<AgentUnifiedHistoryPanel agentId="agent" canViewAgent canViewTransactions loadTransactions={load} />);
   expect(screen.getByText(/This view does not initiate transactions/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
   expect(await screen.findByText('NGN 9,007,199,254,740,993.01')).toBeTruthy();
@@ -93,7 +93,7 @@ test('filters issue page one requests and malformed counterparty data is rejecte
       ],
       pagination: { page: 1, limit: 20, total: 1, totalPages: 1, hasNextPage: false },
     });
-  render(<AgentUnifiedHistoryPanel agentId="agent" canViewAgent loadTransactions={load} />);
+  render(<AgentUnifiedHistoryPanel agentId="agent" canViewAgent canViewTransactions loadTransactions={load} />);
   fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
   await screen.findByText('TX-1');
   fireEvent.change(screen.getByLabelText('Unified history service filter'), {
@@ -107,7 +107,7 @@ test('filters issue page one requests and malformed counterparty data is rejecte
 test('session change hides old stream and ignores late results', async () => {
   const late = deferred<AdminAgentUnifiedHistoryResponse>();
   const load = jest.fn().mockReturnValue(late.promise);
-  render(<AgentUnifiedHistoryPanel agentId="agent" canViewAgent loadTransactions={load} />);
+  render(<AgentUnifiedHistoryPanel agentId="agent" canViewAgent canViewTransactions loadTransactions={load} />);
   fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
   act(() => session('two'));
   await act(async () => {

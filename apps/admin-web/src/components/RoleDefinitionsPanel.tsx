@@ -126,6 +126,56 @@ const styles = {
     fontSize: '0.85rem',
   } as React.CSSProperties,
   code: { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '0.8rem' },
+  overlay: {
+    position: 'fixed' as const,
+    inset: 0,
+    background: 'rgba(20, 32, 27, 0.55)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '1rem',
+    zIndex: 60,
+  },
+  dialog: {
+    display: 'grid',
+    gap: '0.75rem',
+    width: 'min(560px, 100%)',
+    maxHeight: '90vh',
+    overflowY: 'auto' as const,
+    padding: '1.25rem',
+    borderRadius: '14px',
+    background: '#ffffff',
+    border: '1px solid #d7e3dd',
+    boxShadow: '0 18px 50px rgba(20, 32, 27, 0.28)',
+  } as React.CSSProperties,
+  dialogTitle: { margin: 0, fontSize: '1rem' } as React.CSSProperties,
+  summaryList: {
+    margin: 0,
+    paddingLeft: '1.1rem',
+    display: 'grid',
+    gap: '0.3rem',
+    fontSize: '0.86rem',
+    color: '#37413d',
+  } as React.CSSProperties,
+  dialogActions: {
+    display: 'flex',
+    gap: '0.5rem',
+    flexWrap: 'wrap' as const,
+    justifyContent: 'flex-end',
+  },
+  receipt: (tone: 'pending' | 'ok' | 'bad' | 'neutral'): React.CSSProperties => ({
+    display: 'grid',
+    gap: '0.3rem',
+    padding: '0.75rem',
+    borderRadius: '10px',
+    border: '1px solid',
+    borderColor:
+      tone === 'pending' ? '#e8cf7a' : tone === 'ok' ? '#9fd4b6' : tone === 'bad' ? '#f0b3ad' : '#d7e3dd',
+    background:
+      tone === 'pending' ? '#fffaf0' : tone === 'ok' ? '#eaf5ef' : tone === 'bad' ? '#fdecea' : '#f7faf8',
+    color: '#26322d',
+    fontSize: '0.86rem',
+  }),
 };
 
 const toneFor = (status: RoleDefinitionProposal['status']) =>
@@ -136,6 +186,95 @@ const toneFor = (status: RoleDefinitionProposal['status']) =>
       : status === 'REJECTED' || status === 'FAILED'
         ? ('bad' as const)
         : ('neutral' as const);
+
+type SubmitRoleDefinitionPayload = Parameters<
+  typeof Arena4OperationsApi.submitRoleDefinition
+>[0];
+
+type PendingProposalReview = {
+  payload: SubmitRoleDefinitionPayload;
+};
+
+type PendingDecisionReview = {
+  proposal: RoleDefinitionProposal;
+  decision: 'approve' | 'reject';
+  comment: string;
+};
+
+/**
+ * W04 — the three states a role definition passes through are not interchangeable, and the
+ * receipt says which one was actually reached: recorded (awaiting a checker, catalogue
+ * unchanged), approved (checker agreed, still not in the catalogue), applied (in the
+ * catalogue, still not granted to anyone). Rejected/failed outcomes get their own stage so
+ * they can never read as progress.
+ */
+export type RoleDefinitionReceiptStage = 'recorded' | 'approved' | 'applied' | 'rejected' | 'failed';
+
+export type RoleDefinitionReceipt = {
+  stage: RoleDefinitionReceiptStage;
+  targetRoleKey: string;
+  detail: string;
+};
+
+const RECEIPT_COPY: Record<
+  RoleDefinitionReceiptStage,
+  { heading: string; meaning: string; tone: 'pending' | 'ok' | 'bad' | 'neutral' }
+> = {
+  recorded: {
+    heading: 'Proposal recorded — awaiting independent approval',
+    meaning:
+      'Recorded is not approved and not applied: the catalogue is unchanged and no one has been granted this role.',
+    tone: 'pending',
+  },
+  approved: {
+    heading: 'Proposal approved — not yet applied',
+    meaning:
+      'Approved is not applied: the catalogue is still unchanged until a SUPER_ADMIN applies the definition, and approval grants the role to no one.',
+    tone: 'pending',
+  },
+  applied: {
+    heading: 'Role applied to the catalogue',
+    meaning:
+      'Applied means the definition is now in the catalogue. It has not been granted to anyone; assignment still goes through the governed role-change form below.',
+    tone: 'ok',
+  },
+  rejected: {
+    heading: 'Proposal rejected — nothing applied',
+    meaning: 'The checker rejected this definition. The catalogue is unchanged.',
+    tone: 'bad',
+  },
+  failed: {
+    heading: 'Not completed — nothing changed',
+    meaning: 'This step did not complete. Re-read the proposal state before retrying.',
+    tone: 'bad',
+  },
+};
+
+export const RoleDefinitionResultReceipt: React.FC<{
+  receipt: RoleDefinitionReceipt;
+  onDismiss: () => void;
+}> = ({ receipt, onDismiss }) => {
+  const copy = RECEIPT_COPY[receipt.stage];
+  return (
+    <div
+      style={styles.receipt(copy.tone)}
+      role="status"
+      data-testid="rd-result-receipt"
+      data-stage={receipt.stage}
+    >
+      <strong>
+        {copy.heading} ({receipt.targetRoleKey})
+      </strong>
+      <span>{receipt.detail}</span>
+      <span>{copy.meaning}</span>
+      <div>
+        <Button type="button" variant="secondary" onClick={onDismiss} data-testid="rd-receipt-dismiss">
+          Dismiss receipt
+        </Button>
+      </div>
+    </div>
+  );
+};
 
 export const RoleDefinitionsPanel: React.FC<{
   canDefine: boolean;
@@ -150,6 +289,11 @@ export const RoleDefinitionsPanel: React.FC<{
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
   const [actionNotice, setActionNotice] = useState('');
+  // W02/W03: nothing is POSTed until the operator confirms the exact payload/decision in a
+  // review dialog; cancelling returns to the form/card with every entry intact.
+  const [pendingProposal, setPendingProposal] = useState<PendingProposalReview | null>(null);
+  const [pendingDecision, setPendingDecision] = useState<PendingDecisionReview | null>(null);
+  const [receipt, setReceipt] = useState<RoleDefinitionReceipt | null>(null);
 
   const [roleKey, setRoleKey] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -257,9 +401,8 @@ export const RoleDefinitionsPanel: React.FC<{
       setActionError('A seeded role must retain at least one function grant.');
       return;
     }
-    setBusy(true);
-    try {
-      const result = await Arena4OperationsApi.submitRoleDefinition({
+    setPendingProposal({
+      payload: {
         proposalType: 'MODIFY',
         roleKey: selectedSeededRole.roleKey,
         displayName: selectedSeededRole.displayName,
@@ -268,22 +411,8 @@ export const RoleDefinitionsPanel: React.FC<{
         functionGrants: grants,
         expectedDefinitionVersion: selectedSeededRole.definitionVersion,
         reason: seededReason.trim(),
-      });
-      setActionNotice(
-        `Grant change for ${result.proposal.targetRoleKey} submitted. An independent FINANCE_CONTROLLER must approve it before it can be applied.`,
-      );
-      setSeededReason('');
-      await reload();
-    } catch (error) {
-      setActionError(
-        describeHttpError(
-          error,
-          'The seeded-role grant proposal was not accepted. Protected recovery and approval grants may require authorization-owner review.',
-        ),
-      );
-    } finally {
-      setBusy(false);
-    }
+      },
+    });
   };
 
   const submit = async (event: React.FormEvent) => {
@@ -298,9 +427,8 @@ export const RoleDefinitionsPanel: React.FC<{
       setActionError('Select at least one function for the role.');
       return;
     }
-    setBusy(true);
-    try {
-      const result = await Arena4OperationsApi.submitRoleDefinition({
+    setPendingProposal({
+      payload: {
         proposalType: 'CREATE',
         roleKey: roleKey.trim().toUpperCase(),
         displayName: displayName.trim(),
@@ -311,44 +439,107 @@ export const RoleDefinitionsPanel: React.FC<{
           accessType: readOnly ? 'VIEW' : 'EXECUTE',
         })),
         reason: reason.trim(),
+      },
+    });
+  };
+
+  // W02 confirm: the one place a proposal is POSTed, with the exact payload the review
+  // dialog displayed. Endpoint and payload shape are unchanged.
+  const confirmProposal = async () => {
+    if (!pendingProposal) return;
+    const { payload } = pendingProposal;
+    setBusy(true);
+    setActionError('');
+    setActionNotice('');
+    setReceipt(null);
+    try {
+      const result = await Arena4OperationsApi.submitRoleDefinition(payload);
+      const detail =
+        payload.proposalType === 'MODIFY'
+          ? `Grant change for ${result.proposal.targetRoleKey} submitted. An independent FINANCE_CONTROLLER must approve it before it can be applied.`
+          : result.proposal.status === 'REQUESTED'
+            ? `Proposal ${result.proposal.targetRoleKey} submitted. An independent checker must decide it before it can be applied.`
+            : `Proposal ${result.proposal.targetRoleKey} recorded as ${result.proposal.status}.`;
+      setReceipt({
+        stage:
+          result.proposal.status === 'APPLIED'
+            ? 'applied'
+            : result.proposal.status === 'APPROVED'
+              ? 'approved'
+              : result.proposal.status === 'REJECTED'
+                ? 'rejected'
+                : result.proposal.status === 'FAILED' || result.proposal.status === 'EXPIRED'
+                  ? 'failed'
+                  : 'recorded',
+        targetRoleKey: result.proposal.targetRoleKey,
+        detail,
       });
-      setActionNotice(
-        result.proposal.status === 'REQUESTED'
-          ? `Proposal ${result.proposal.targetRoleKey} submitted. An independent checker must decide it before it can be applied.`
-          : `Proposal ${result.proposal.targetRoleKey} recorded as ${result.proposal.status}.`,
-      );
-      setRoleKey('');
-      setDisplayName('');
-      setDescription('');
-      setSelected([]);
-      setReason('');
+      setPendingProposal(null);
+      if (payload.proposalType === 'MODIFY') {
+        setSeededReason('');
+      } else {
+        setRoleKey('');
+        setDisplayName('');
+        setDescription('');
+        setSelected([]);
+        setReason('');
+      }
       await reload();
     } catch (error) {
+      setPendingProposal(null);
       setActionError(
-        describeHttpError(error, 'The role definition proposal was not accepted by the server.'),
+        describeHttpError(
+          error,
+          payload.proposalType === 'MODIFY'
+            ? 'The seeded-role grant proposal was not accepted. Protected recovery and approval grants may require authorization-owner review.'
+            : 'The role definition proposal was not accepted by the server.',
+        ),
       );
     } finally {
       setBusy(false);
     }
   };
 
-  const decide = async (id: string, decision: 'approve' | 'reject') => {
-    setBusy(true);
+  // W03: approve/reject first open a decision review; the decision POST happens only on
+  // confirm, with the same endpoint, decision and comment as before.
+  const requestDecision = (proposal: RoleDefinitionProposal, decision: 'approve' | 'reject') => {
     setActionError('');
     setActionNotice('');
-    try {
-      const result = await Arena4OperationsApi.decideRoleDefinition(
-        id,
-        decision,
+    setPendingDecision({
+      proposal,
+      decision,
+      comment:
         decision === 'approve'
           ? 'Reviewed the requested functions and their sensitivity.'
           : 'Rejected: the requested functions are not appropriate for this role.',
-      );
-      setActionNotice(
-        `Proposal ${result.proposal.targetRoleKey} recorded as ${result.proposal.status}.`,
-      );
+    });
+  };
+
+  const confirmDecision = async () => {
+    if (!pendingDecision) return;
+    const { proposal, decision, comment } = pendingDecision;
+    setBusy(true);
+    setActionError('');
+    setActionNotice('');
+    setReceipt(null);
+    try {
+      const result = await Arena4OperationsApi.decideRoleDefinition(proposal.id, decision, comment);
+      setReceipt({
+        stage:
+          result.proposal.status === 'APPROVED'
+            ? 'approved'
+            : result.proposal.status === 'REJECTED'
+              ? 'rejected'
+              : result.proposal.status === 'APPLIED'
+                ? 'applied'
+                : 'failed',
+        targetRoleKey: result.proposal.targetRoleKey,
+        detail: `Proposal ${result.proposal.targetRoleKey} recorded as ${result.proposal.status}.`,
+      });
+      setPendingDecision(null);
       await reload();
     } catch (error) {
+      setPendingDecision(null);
       setActionError(
         describeHttpError(error, 'The decision was not accepted — re-read the proposal state.'),
       );
@@ -361,13 +552,16 @@ export const RoleDefinitionsPanel: React.FC<{
     setBusy(true);
     setActionError('');
     setActionNotice('');
+    setReceipt(null);
     try {
       const result = await Arena4OperationsApi.applyRoleDefinition(id);
-      setActionNotice(
-        result.success
+      setReceipt({
+        stage: result.success && result.proposal.status === 'APPLIED' ? 'applied' : 'failed',
+        targetRoleKey: result.proposal.targetRoleKey,
+        detail: result.success
           ? `Role ${result.proposal.targetRoleKey} applied. It can now be assigned through the governed role-change form below.`
           : `Apply did not complete: ${result.reason ?? result.proposal.status}. Nothing was changed.`,
-      );
+      });
       await reload();
     } catch (error) {
       setActionError(
@@ -415,7 +609,9 @@ export const RoleDefinitionsPanel: React.FC<{
           {actionError}
         </p>
       ) : null}
-      {actionNotice ? (
+      {receipt ? (
+        <RoleDefinitionResultReceipt receipt={receipt} onDismiss={() => setReceipt(null)} />
+      ) : actionNotice ? (
         <p style={styles.notice} role="status">
           {actionNotice}
         </p>
@@ -701,7 +897,7 @@ export const RoleDefinitionsPanel: React.FC<{
                     <>
                       <Button
                         type="button"
-                        onClick={() => void decide(proposal.id, 'approve')}
+                        onClick={() => requestDecision(proposal, 'approve')}
                         disabled={busy}
                         data-testid={`rd-approve-${proposal.id}`}
                       >
@@ -710,7 +906,7 @@ export const RoleDefinitionsPanel: React.FC<{
                       <Button
                         type="button"
                         variant="secondary"
-                        onClick={() => void decide(proposal.id, 'reject')}
+                        onClick={() => requestDecision(proposal, 'reject')}
                         disabled={busy}
                         data-testid={`rd-reject-${proposal.id}`}
                       >
@@ -743,6 +939,155 @@ export const RoleDefinitionsPanel: React.FC<{
               </article>
             ))
           )}
+        </div>
+      ) : null}
+
+      {pendingProposal ? (
+        <div style={styles.overlay}>
+          <div
+            style={styles.dialog}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rd-proposal-review-title"
+            data-testid="rd-proposal-review-dialog"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && !busy) setPendingProposal(null);
+            }}
+          >
+            <h3 id="rd-proposal-review-title" style={styles.dialogTitle}>
+              Review role definition proposal before submitting
+            </h3>
+            <p style={styles.muted}>
+              Nothing has been sent yet. Confirming records this proposal for an independent
+              checker; it does not approve it, apply it to the catalogue, or grant it to anyone.
+              The proposer can never decide its own definition.
+            </p>
+            <ul style={styles.summaryList}>
+              <li>
+                Proposal type: <strong>{pendingProposal.payload.proposalType}</strong>
+                {pendingProposal.payload.proposalType === 'MODIFY'
+                  ? ' (seeded-role grant change)'
+                  : ' (new role definition)'}
+              </li>
+              <li>
+                Role key: <code style={styles.code}>{pendingProposal.payload.roleKey}</code>
+              </li>
+              <li>Display name: {pendingProposal.payload.displayName}</li>
+              <li>Description: {pendingProposal.payload.description}</li>
+              <li>Read-only: {pendingProposal.payload.readOnly ? 'yes' : 'no'}</li>
+              {'expectedDefinitionVersion' in pendingProposal.payload &&
+              pendingProposal.payload.expectedDefinitionVersion !== undefined ? (
+                <li>
+                  Expected definition version: {pendingProposal.payload.expectedDefinitionVersion}
+                </li>
+              ) : null}
+              <li>
+                Function grants ({pendingProposal.payload.functionGrants.length}):{' '}
+                {pendingProposal.payload.functionGrants
+                  .map((grant) => `${grant.functionCode} (${grant.accessType})`)
+                  .join(', ')}
+              </li>
+              <li>Reason: {pendingProposal.payload.reason}</li>
+            </ul>
+            <div style={styles.dialogActions}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setPendingProposal(null)}
+                disabled={busy}
+                data-testid="rd-proposal-review-cancel"
+              >
+                Back to edit
+              </Button>
+              <Button
+                type="button"
+                onClick={() => void confirmProposal()}
+                disabled={busy}
+                data-testid="rd-proposal-review-confirm"
+              >
+                {busy ? 'Submitting…' : 'Confirm and submit proposal'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {pendingDecision ? (
+        <div style={styles.overlay}>
+          <div
+            style={styles.dialog}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rd-decision-review-title"
+            data-testid="rd-decision-review-dialog"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && !busy) setPendingDecision(null);
+            }}
+          >
+            <h3 id="rd-decision-review-title" style={styles.dialogTitle}>
+              Review checker decision before submitting
+            </h3>
+            <p style={styles.muted}>
+              Nothing has been sent yet.{' '}
+              {pendingDecision.decision === 'approve'
+                ? 'Approving does not apply the definition to the catalogue and grants the role to no one; a SUPER_ADMIN must still apply it.'
+                : 'Rejecting closes this proposal without applying anything; the catalogue is unchanged.'}
+            </p>
+            <ul style={styles.summaryList}>
+              <li>
+                Decision: <strong>{pendingDecision.decision === 'approve' ? 'Approve' : 'Reject'}</strong>
+              </li>
+              <li>
+                Role key: <code style={styles.code}>{pendingDecision.proposal.targetRoleKey}</code>
+              </li>
+              <li>
+                {pendingDecision.proposal.proposedDisplayName} ·{' '}
+                {pendingDecision.proposal.proposalType}
+                {pendingDecision.proposal.proposedReadOnly ? ' · read-only' : ''}
+                {pendingDecision.proposal.priorSnapshot?.isSystemSeeded
+                  ? ' · seeded role grant change'
+                  : ''}
+              </li>
+              <li>Description: {pendingDecision.proposal.proposedDescription}</li>
+              <li>
+                Function grants ({pendingDecision.proposal.proposedFunctionGrants.length}):{' '}
+                {pendingDecision.proposal.proposedFunctionGrants.length === 0
+                  ? 'none'
+                  : pendingDecision.proposal.proposedFunctionGrants
+                      .map((grant) => `${grant.functionCode} (${grant.accessType})`)
+                      .join(', ')}
+              </li>
+              <li>Proposal reason: {pendingDecision.proposal.reason}</li>
+              <li>
+                Requested {new Date(pendingDecision.proposal.requestedAt).toISOString()} · expires{' '}
+                {new Date(pendingDecision.proposal.expiresAt).toISOString()}
+              </li>
+              <li>Decision comment to be recorded: {pendingDecision.comment}</li>
+            </ul>
+            <div style={styles.dialogActions}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setPendingDecision(null)}
+                disabled={busy}
+                data-testid="rd-decision-review-cancel"
+              >
+                Back without deciding
+              </Button>
+              <Button
+                type="button"
+                onClick={() => void confirmDecision()}
+                disabled={busy}
+                data-testid="rd-decision-review-confirm"
+              >
+                {busy
+                  ? 'Submitting…'
+                  : pendingDecision.decision === 'approve'
+                    ? 'Confirm approval'
+                    : 'Confirm rejection'}
+              </Button>
+            </div>
+          </div>
         </div>
       ) : null}
     </section>

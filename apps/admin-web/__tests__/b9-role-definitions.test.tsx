@@ -83,10 +83,26 @@ test('a definition submits the selected catalogue functions and states why it ca
   fireEvent.change(screen.getByLabelText('Reason for the definition'), {
     target: { value: 'Need read-only visibility' },
   });
+  fireEvent.click(screen.getByTestId('rd-submit'));
+  // W02: review dialog first — no POST until the operator confirms the exact payload.
+  expect(ApiClient.post).not.toHaveBeenCalled();
+  const review = screen.getByTestId('rd-proposal-review-dialog');
+  expect(review.textContent).toContain('SOC_ANALYST');
+  expect(review.textContent).toContain('fee_rule.view (VIEW)');
+  expect(review.textContent).toContain('audit.search (VIEW)');
+  expect(review.textContent).toContain('Need read-only visibility');
+  expect(review.textContent).toContain('does not approve it, apply it');
+  fireEvent.click(screen.getByTestId('rd-proposal-review-cancel'));
+  expect(screen.queryByTestId('rd-proposal-review-dialog')).toBeNull();
+  expect(ApiClient.post).not.toHaveBeenCalled();
+  expect((screen.getByLabelText('Role key') as HTMLInputElement).value).toBe('SOC_ANALYST');
+
+  fireEvent.click(screen.getByTestId('rd-submit'));
   await act(async () => {
-    fireEvent.click(screen.getByTestId('rd-submit'));
+    fireEvent.click(screen.getByTestId('rd-proposal-review-confirm'));
   });
 
+  expect(ApiClient.post).toHaveBeenCalledTimes(1);
   expect(ApiClient.post).toHaveBeenCalledWith('/internal/a2/workforce/role-definitions/proposals', {
     proposalType: 'CREATE',
     roleKey: 'SOC_ANALYST',
@@ -100,6 +116,11 @@ test('a definition submits the selected catalogue functions and states why it ca
     reason: 'Need read-only visibility',
   });
   expect(screen.getByRole('status').textContent).toContain('independent checker');
+  // W04: recorded is distinguished from approved/applied.
+  const receipt = screen.getByTestId('rd-result-receipt');
+  expect(receipt.getAttribute('data-stage')).toBe('recorded');
+  expect(receipt.textContent).toContain('Proposal recorded — awaiting independent approval');
+  expect(receipt.textContent).toContain('Recorded is not approved and not applied');
 });
 
 test('seeded-role grant editor submits a MODIFY proposal and preserves locked authority grants', async () => {
@@ -161,10 +182,18 @@ test('seeded-role grant editor submits a MODIFY proposal and preserves locked au
   fireEvent.change(screen.getByLabelText('Reason for the grant change'), {
     target: { value: 'Operations needs read-only agent directory access.' },
   });
+  fireEvent.click(screen.getByTestId('rd-seeded-submit'));
+  expect(ApiClient.post).not.toHaveBeenCalled();
+  const seededReview = screen.getByTestId('rd-proposal-review-dialog');
+  expect(seededReview.textContent).toContain('MODIFY');
+  expect(seededReview.textContent).toContain('OPERATIONS');
+  expect(seededReview.textContent).toContain('Expected definition version: 4');
+  expect(seededReview.textContent).toContain('workforce.role.modify (INITIATE)');
   await act(async () => {
-    fireEvent.click(screen.getByTestId('rd-seeded-submit'));
+    fireEvent.click(screen.getByTestId('rd-proposal-review-confirm'));
   });
 
+  expect(ApiClient.post).toHaveBeenCalledTimes(1);
   expect(ApiClient.post).toHaveBeenCalledWith('/internal/a2/workforce/role-definitions/proposals', {
     proposalType: 'MODIFY',
     roleKey: 'OPERATIONS',
@@ -180,6 +209,7 @@ test('seeded-role grant editor submits a MODIFY proposal and preserves locked au
     reason: 'Operations needs read-only agent directory access.',
   });
   expect(screen.getByRole('status').textContent).toContain('independent FINANCE_CONTROLLER');
+  expect(screen.getByTestId('rd-result-receipt').getAttribute('data-stage')).toBe('recorded');
 });
 
 test('a checker decides a pending definition and a SUPER_ADMIN applies the approved one', async () => {
@@ -202,12 +232,32 @@ test('a checker decides a pending definition and a SUPER_ADMIN applies the appro
     'Awaiting independent approval',
   );
 
+  // W03: decision review first — cancelling sends nothing.
+  fireEvent.click(screen.getByTestId('rd-reject-p-1'));
+  expect(ApiClient.post).not.toHaveBeenCalled();
+  expect(screen.getByTestId('rd-decision-review-dialog').textContent).toContain('Reject');
+  fireEvent.click(screen.getByTestId('rd-decision-review-cancel'));
+  expect(screen.queryByTestId('rd-decision-review-dialog')).toBeNull();
+  expect(ApiClient.post).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByTestId('rd-approve-p-1'));
+  expect(ApiClient.post).not.toHaveBeenCalled();
+  const decisionReview = screen.getByTestId('rd-decision-review-dialog');
+  expect(decisionReview.textContent).toContain('Approve');
+  expect(decisionReview.textContent).toContain('SOC_ANALYST');
+  expect(decisionReview.textContent).toContain('fee_rule.view (VIEW)');
+  expect(decisionReview.textContent).toContain('Approving does not apply');
   await act(async () => {
-    fireEvent.click(screen.getByTestId('rd-approve-p-1'));
+    fireEvent.click(screen.getByTestId('rd-decision-review-confirm'));
   });
   expect(ApiClient.post).toHaveBeenCalledWith(
     '/internal/a2/workforce/role-definitions/proposals/p-1/approve',
     expect.objectContaining({ comment: expect.any(String) }),
+  );
+  // W04: approved is distinguished from applied.
+  expect(screen.getByTestId('rd-result-receipt').getAttribute('data-stage')).toBe('approved');
+  expect(screen.getByTestId('rd-result-receipt').textContent).toContain(
+    'Proposal approved — not yet applied',
   );
   await waitFor(() =>
     expect(screen.getByTestId('rd-proposal-p-1').textContent).toContain(
@@ -223,6 +273,44 @@ test('a checker decides a pending definition and a SUPER_ADMIN applies the appro
   );
   await waitFor(() =>
     expect(screen.getByTestId('rd-proposal-p-1').textContent).toContain('Applied to the catalogue'),
+  );
+  expect(screen.getByTestId('rd-result-receipt').getAttribute('data-stage')).toBe('applied');
+  expect(screen.getByTestId('rd-result-receipt').textContent).toContain(
+    'Role applied to the catalogue',
+  );
+  expect(screen.getByTestId('rd-result-receipt').textContent).toContain(
+    'has not been granted to anyone',
+  );
+});
+
+test('a checker rejection is reviewed before POST and receipted as rejected, not applied', async () => {
+  let proposals = [proposal()];
+  (ApiClient.get as jest.Mock).mockImplementation((url: string) =>
+    Promise.resolve(url.includes('/functions') ? FUNCTIONS : proposals),
+  );
+  (ApiClient.post as jest.Mock).mockImplementation((url: string) => {
+    proposals = [proposal({ status: 'REJECTED' })];
+    return Promise.resolve({ success: true, proposal: proposals[0] });
+  });
+  render(<RoleDefinitionsPanel canDefine canDecide canApply />);
+  fireEvent.click(screen.getByTestId('rd-open'));
+  await waitFor(() => expect(screen.getByTestId('rd-reject-p-1')).toBeTruthy());
+
+  fireEvent.click(screen.getByTestId('rd-reject-p-1'));
+  expect(ApiClient.post).not.toHaveBeenCalled();
+  expect(screen.getByTestId('rd-decision-review-dialog').textContent).toContain(
+    'Rejecting closes this proposal without applying anything',
+  );
+  await act(async () => {
+    fireEvent.click(screen.getByTestId('rd-decision-review-confirm'));
+  });
+  expect(ApiClient.post).toHaveBeenCalledWith(
+    '/internal/a2/workforce/role-definitions/proposals/p-1/reject',
+    expect.objectContaining({ comment: expect.any(String) }),
+  );
+  expect(screen.getByTestId('rd-result-receipt').getAttribute('data-stage')).toBe('rejected');
+  expect(screen.getByTestId('rd-result-receipt').textContent).toContain(
+    'Proposal rejected — nothing applied',
   );
 });
 

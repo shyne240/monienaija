@@ -144,6 +144,7 @@ describe('Admin Web batch 02: existing support and approval actions', () => {
       target: { value: 'We are checking the transaction.' },
     });
     fireEvent.click(view.getByRole('button', { name: 'Send' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Confirm send' }));
     await waitFor(() => {
       expect(ApiClient.post).toHaveBeenCalledWith(
         `/internal/support/tickets/${ticket.id}/messages`,

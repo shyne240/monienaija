@@ -631,18 +631,29 @@ describe('ARENA 4 institutional console — workspace', () => {
     );
     fireEvent.click(await screen.findByRole('tab', { name: 'Lifecycle & approvals' }));
     const execute = await screen.findByRole('button', { name: /Execute approved change/i });
-    fireEvent.click(execute);
-    expect(window.confirm).not.toHaveBeenCalled();
-    expect(ApiClient.post).not.toHaveBeenCalled();
 
     // I03/I04: the approval is selected from the already-fetched pending list, never typed,
-    // and only checker-approved lifecycle changes are offered.
+    // and only checker-approved lifecycle changes are offered. The execute button renders
+    // from the lifecycle-approve scope alone, before that pending-approvals fetch resolves,
+    // so wait for the approved option itself rather than asserting on the placeholder-only
+    // picker that exists while the fetch is still in flight.
+    await waitFor(() => {
+      const loadingPicker = screen.getByLabelText('Approval id') as HTMLSelectElement;
+      expect(Array.from(loadingPicker.options).map((option) => option.value)).toContain(
+        APPROVAL_ID,
+      );
+    });
     const picker = screen.getByLabelText('Approval id') as HTMLSelectElement;
     expect(picker.tagName).toBe('SELECT');
-    expect(Array.from(picker.options).map((option) => option.value)).toContain(APPROVAL_ID);
+    expect(picker.value).toBe('');
     expect(Array.from(picker.options).map((option) => option.value)).not.toContain(
       '44444444-4444-4444-8444-444444444444',
     );
+
+    // With no approval selected, executing must not confirm or write.
+    fireEvent.click(execute);
+    expect(window.confirm).not.toHaveBeenCalled();
+    expect(ApiClient.post).not.toHaveBeenCalled();
     fireEvent.change(picker, { target: { value: APPROVAL_ID } });
     // Selecting carries the approved reason over verbatim.
     expect((screen.getByLabelText('Reason (as approved)') as HTMLTextAreaElement).value).toBe(

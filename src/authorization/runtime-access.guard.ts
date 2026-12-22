@@ -186,7 +186,8 @@ export class RuntimeAccessGuard implements CanActivate {
       // branch that declares required* gates is backed by an equal-or-stricter controller gate
       // today — classes (agent.view / agent.manage_classes) ≡ AgentClassController;
       // internal receiving-number (agent.view) ≡ its controller; internal agent transactions
-      // (agent.view) ≡ AdminAgentController; funding maker POSTs (agent.fund / agent.defund)
+      // (agent.view + transaction.view, all-of) ≡ AdminAgentController; funding maker POSTs
+      // (agent.fund / agent.defund)
       // ≡ AgentFundingController.requireFunction; funding inbox/execute/reject
       // (FINANCE_CONTROLLER + agent.fund + agent.defund) ≡ requireFundingChecker /
       // assertCheckerPrincipal; outlets/terminals mutations (agent.manage_outlets_terminals)

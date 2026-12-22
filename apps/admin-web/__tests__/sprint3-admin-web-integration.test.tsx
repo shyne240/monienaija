@@ -597,9 +597,10 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     netView.unmount();
   });
 
-  test('Part B: AgentUnifiedHistoryPanel integrates GET /internal/agents/:id/transactions with agent.view gating, pagination, type filtering, minor-unit rendering, and 403/error/empty handling', async () => {
-    // 1. AGENT_NETWORK_MANAGER with agent.view (and WITHOUT transaction.view) can load, filter, and paginate unified history
-    setWorkforceSession(['AGENT_NETWORK_MANAGER'], ['agent.view']);
+  test('Part B: AgentUnifiedHistoryPanel integrates GET /internal/agents/:id/transactions with agent.view + transaction.view gating, pagination, type filtering, minor-unit rendering, and 403/error/empty handling', async () => {
+    // 1. FINANCE_AUDITOR with agent.view AND transaction.view can load, filter, and paginate
+    // unified history. (agent.view alone is restricted — see the dedicated test below.)
+    setWorkforceSession(['FINANCE_AUDITOR'], ['agent.view', 'transaction.view']);
 
     const unifiedCalls: string[] = [];
     (ApiClient.get as jest.Mock).mockImplementation((url: string) => {
@@ -730,8 +731,9 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     fireEvent.click(view.getByRole('button', { name: 'Open Agent' }));
     await view.findByText('wallet-uh-1');
 
-    // transaction.view section is hidden for role without transaction.view, while unified history is accessible via agent.view
-    expect(view.queryByRole('button', { name: 'Load Agent transactions' })).toBeNull();
+    // With transaction.view held, both the transaction section and unified history are offered.
+    expect(view.getByRole('button', { name: 'Load Agent transactions' })).toBeTruthy();
+    expect(view.queryByTestId('agent-unified-history-restricted')).toBeNull();
     expect(view.queryByTestId('agent-unified-history-dependency')).toBeNull();
 
     fireEvent.click(view.getByRole('button', { name: 'Load unified stream' }));
@@ -870,7 +872,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
   // payload; this test feeds the exact shapes verified against real PostgreSQL responses
   // in test/v1-sprint3-agent-history-workforce.integration.spec.ts.
   test('Part B bridge: unified history panel renders the real backend counterparty/commission projection shapes', async () => {
-    setWorkforceSession(['AGENT_NETWORK_MANAGER'], ['agent.view']);
+    setWorkforceSession(['FINANCE_AUDITOR'], ['agent.view', 'transaction.view']);
     (ApiClient.get as jest.Mock).mockImplementation((url: string) => {
       if (url.startsWith('/internal/agents/agent-bridge-1/transactions?')) {
         return Promise.resolve({
@@ -933,7 +935,7 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
       return Promise.resolve([]);
     });
 
-    const view = render(<AgentUnifiedHistoryPanel agentId="agent-bridge-1" canViewAgent />);
+    const view = render(<AgentUnifiedHistoryPanel agentId="agent-bridge-1" canViewAgent canViewTransactions />);
     fireEvent.click(view.getByRole('button', { name: 'Load unified stream' }));
     expect(await view.findByText('S3-C2C-REF')).toBeTruthy();
     // Masked beneficiary phone + backend ownerType surface (no raw phone, no undefined fields).
@@ -949,6 +951,50 @@ describe('Sprint 3 Admin Web Integration — Live Funding Inbox, Receiving-Numbe
     expect(view.getAllByText('UNCLAIMED').length).toBeGreaterThanOrEqual(1);
     expect(view.getByText('Cash\u2192Cash cash payout')).toBeTruthy();
     expect(view.queryByText(/undefined/)).toBeNull();
+    view.unmount();
+  });
+
+  test('Part B restricted: agent.view without transaction.view shows restricted Activity and never requests unified history', async () => {
+    // AGENT_NETWORK_MANAGER holds agent.view but NOT transaction.view in the catalogue.
+    setWorkforceSession(['AGENT_NETWORK_MANAGER'], ['agent.view']);
+    const calls: string[] = [];
+    (ApiClient.get as jest.Mock).mockImplementation((url: string) => {
+      calls.push(url);
+      if (url.startsWith('/internal/agents?')) {
+        return Promise.resolve({
+          data: [
+            {
+              id: 'agent-uh-restricted',
+              reference: 'AG-UH-RESTRICTED',
+              status: 'ACTIVE',
+              agentClassId: null,
+              createdAt: '2026-10-27T08:00:00.000Z',
+              updatedAt: '2026-10-27T08:00:00.000Z',
+            },
+          ],
+          total: 1,
+        });
+      }
+      if (url === '/internal/agents/agent-uh-restricted/financial-position') {
+        return Promise.resolve({
+          agentId: 'agent-uh-restricted',
+          currency: 'NGN',
+          balanceMinor: '0',
+          walletExists: false,
+          walletId: null,
+        });
+      }
+      return Promise.resolve([]);
+    });
+    const view = render(<AgentNetworkScreen />);
+    expect(await view.findByText('AG-UH-RESTRICTED')).toBeTruthy();
+    fireEvent.click(view.getByRole('button', { name: 'Open Agent' }));
+    const restricted = await view.findByTestId('agent-unified-history-restricted');
+    expect(restricted.textContent).toContain('Recent activity is restricted');
+    expect(restricted.textContent).toContain('transaction.view');
+    expect(view.queryByRole('button', { name: 'Load unified stream' })).toBeNull();
+    expect(view.queryByRole('button', { name: 'Load Agent transactions' })).toBeNull();
+    expect(calls.some((url) => url.includes('/transactions'))).toBe(false);
     view.unmount();
   });
 });

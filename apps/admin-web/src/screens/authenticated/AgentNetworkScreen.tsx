@@ -617,7 +617,14 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
   const canAssignLimit =
     isOperatorOrPrivilegedWorkforce && hasFn('agent.assign_limit') && !principal?.readOnlyPrincipal;
   const canViewReceivingNumber = canView && isOperatorOrPrivilegedWorkforce;
-  const canViewUnifiedHistory = canView && isOperatorOrPrivilegedWorkforce;
+  // Recent/unified Agent activity is transaction data: it requires BOTH agent.view
+  // (to open the Agent record) and transaction.view, matching the API gate on
+  // GET /internal/agents/:id/transactions. Without transaction.view the Activity
+  // tab shows a restricted state and no unified-history request is made.
+  const canViewUnifiedHistory =
+    canView && isOperatorOrPrivilegedWorkforce && hasFn('transaction.view');
+  const unifiedHistoryRestricted =
+    canView && isOperatorOrPrivilegedWorkforce && !hasFn('transaction.view');
   const canManageClasses = hasFn('agent.manage_classes') && !principal?.readOnlyPrincipal;
   const canViewLimitCatalog = isOperatorOrPrivilegedWorkforce && hasFn('limit.view');
   const canViewTransactions = hasFn('transaction.view') && isOperatorOrPrivilegedWorkforce;
@@ -5173,11 +5180,12 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
               </section>
             )}
 
-            {canViewUnifiedHistory && (
+            {(canViewUnifiedHistory || unifiedHistoryRestricted) && (
               <section style={card} aria-label="Unified Agent history section">
                 <AgentUnifiedHistoryPanel
                   agentId={selected.id}
-                  canViewAgent={canViewUnifiedHistory}
+                  canViewAgent={canView && isOperatorOrPrivilegedWorkforce}
+                  canViewTransactions={hasFn('transaction.view')}
                 />
               </section>
             )}

@@ -87,9 +87,13 @@ export async function fetchAdminAgentUnifiedHistory(
 
 export interface AgentUnifiedHistoryPanelProps {
   agentId: string;
-  /** Primary gate matching ARENA 3 contract: `agent.view` + OPERATOR/SERVICE/PRIVILEGED workforce principal. */
+  /**
+   * Both gates are required (all-of), matching the API: `agent.view` (plus an
+   * OPERATOR/SERVICE/PRIVILEGED workforce principal, checked by the caller) AND
+   * `transaction.view`. Neither flag alone entitles the caller to unified history;
+   * with exactly one present the panel renders a restricted state and never fetches.
+   */
   canViewAgent?: boolean;
-  /** Retained as optional alias for existing callers/tests. */
   canViewTransactions?: boolean;
   loadTransactions?: (
     agentId: string,
@@ -286,7 +290,8 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
   const [error, setError] = useState('');
   const [forbidden, setForbidden] = useState(false);
   const requestGeneration = useRef(0);
-  const entitled = canViewAgent ?? canViewTransactions ?? false;
+  const entitled = canViewAgent === true && canViewTransactions === true;
+  const restricted = !entitled && (canViewAgent === true || canViewTransactions === true);
   const currentContext = useRef({ agentId, entitled });
   currentContext.current = { agentId, entitled };
 
@@ -302,7 +307,30 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
       requestGeneration.current += 1;
     };
   }, [agentId, entitled]);
-  if (!entitled || !agentId) return null;
+  if (!agentId || (!entitled && !restricted)) return null;
+  if (restricted) {
+    return (
+      <section
+        className="mn-agent-workspace agent-history"
+        aria-label="Unified Agent transaction stream"
+      >
+        <div className="agent-history__header">
+          <div>
+            <p className="agent-history__eyebrow">AGENT ACTIVITY · READ ONLY</p>
+            <h4 className="mn-agent-workspace__title">Unified Agent Service Ledger Stream</h4>
+          </div>
+        </div>
+        <div
+          className="agent-history__state"
+          role="note"
+          data-testid="agent-unified-history-restricted"
+        >
+          Recent activity is restricted. Viewing this Agent&rsquo;s unified transaction
+          history requires the transaction.view permission in addition to agent.view.
+        </div>
+      </section>
+    );
+  }
 
   const fetchPage = async (targetPage: number, targetLimit: number, targetType: string) => {
     if (loading || forbidden) return;

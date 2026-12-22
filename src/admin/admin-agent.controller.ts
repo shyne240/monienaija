@@ -200,12 +200,14 @@ export class AdminAgentController {
    * claim audit events for CASH_TO_CASH_CLAIM) and every query is filtered at the boundary
    * by the requested Agent's own wallet ledger accounts / agent_id.
    *
-   * Authorization mirrors the sibling investigation reads on this controller
-   * (requireWorkforce + requireFunction 'agent.view'), and the RoutePolicyRegistry declares
-   * the same gate for defense in depth. Ownership/scope: the :id path parameter is the
-   * Agent resource; workforce callers entitled to agent.view may inspect any Agent (this
-   * is the workforce investigation surface), while Agents themselves continue to use the
-   * SELF-bound /agents/me/transactions route.
+   * Authorization requires BOTH catalogue functions (all-of): 'agent.view' to inspect
+   * the Agent record and 'transaction.view' because the payload is transaction data.
+   * The RoutePolicyRegistry declares the same all-of gate for defense in depth, so a
+   * caller holding only one of the two is denied 403 (FUNCTION_MISSING) before any
+   * history is read. Ownership/scope: the :id path parameter is the Agent resource;
+   * workforce callers entitled to both functions may inspect any Agent (this is the
+   * workforce investigation surface), while Agents themselves continue to use the
+   * SELF-bound /agents/me/transactions route, which is unchanged.
    *
    * Query params (all optional; validated by the history service):
    *   page  — integer >= 1 (default 1)
@@ -224,6 +226,7 @@ export class AdminAgentController {
   ) {
     this.requireWorkforce(req);
     await this.requireFunction(req, 'agent.view');
+    await this.requireFunction(req, 'transaction.view');
     this.assertUuid(id, 'id');
     const agent = await this.repo.findOne({ where: { id } as never });
     if (!agent) throw new NotFoundException('Agent not found');

@@ -1501,10 +1501,12 @@ export class RoutePolicyRegistry {
     }
 
     // V1-SPRINT3-AGENT-HISTORY-API-01 (ARENA 3): workforce read of an Agent's unified
-    // transaction history (AdminAgentController). Same gate as the internal receiving-number
-    // read below and the sibling agent investigation reads: catalogue function agent.view.
-    // SUPPORT is excluded (it holds no agent-domain functions by policy). Declared here for
-    // defense in depth; the controller enforces the identical gate via requireFunction.
+    // transaction history (AdminAgentController). The payload is transaction data, so this
+    // route requires BOTH catalogue functions (all-of requiredFunctions): agent.view AND
+    // transaction.view. Holding only one is denied 403 FUNCTION_MISSING in the guard,
+    // before the controller reads any history. SUPPORT is excluded (it holds no
+    // agent-domain functions by policy). Declared here for defense in depth; the
+    // controller enforces the identical all-of gate via requireFunction.
     if (
       lookedUpMethod === 'GET' &&
       /^\/api\/v1\/internal\/agents\/[^/]+\/transactions$/.test(path)
@@ -1517,7 +1519,7 @@ export class RoutePolicyRegistry {
           resourceType: 'agent-transaction-history',
           action: `${method}:${path}`,
           allowedPrincipalTypes: ['OPERATOR', 'SERVICE', 'PRIVILEGED'],
-          requiredFunctions: ['agent.view'],
+          requiredFunctions: ['agent.view', 'transaction.view'],
           customerAccess: 'NONE',
           agentAccess: 'NONE',
           aggregatorAccess: 'NONE',

@@ -981,9 +981,11 @@ describe('V1-AGENT-HISTORY-01 (real PG)', () => {
   });
 
   it('13. suspension revokes Agent history access while authorized workforce oversight remains available', async () => {
-    // AGENT_NETWORK_MANAGER holds `agent.view`, the function the internal history route requires.
-    const { networkManager } = await governed.fixture.workforce();
-    const operatorToken = networkManager.token;
+    // Internal unified history requires agent.view AND transaction.view: the auditor
+    // (FINANCE_AUDITOR) holds both; AGENT_NETWORK_MANAGER holds agent.view only and
+    // must now be denied 403 with no history leaked.
+    const { auditor, networkManager } = await governed.fixture.workforce();
+    const operatorToken = auditor.token;
     const a = await platformAgentBundle({ floatMinor: '5000' });
     await lifecycleService.suspend(a.agent.id, 'test-actor');
     await request(app.getHttpServer())
@@ -1004,6 +1006,11 @@ describe('V1-AGENT-HISTORY-01 (real PG)', () => {
       .expect(200);
     expect(res.body.items).toHaveLength(1);
     expect(res.body.items[0].type).toBe('AGENT_FUNDING');
+    const denied = await request(app.getHttpServer())
+      .get(`/api/v1/internal/agents/${a.agent.id}/transactions`)
+      .set('Authorization', `Bearer ${networkManager.token}`)
+      .expect(403);
+    expect(denied.body.items).toBeUndefined();
   });
 
   it('14. reading history mutates NOTHING (ledger, wallets, journals, snapshots, audit untouched)', async () => {

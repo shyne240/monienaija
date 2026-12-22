@@ -288,7 +288,7 @@ test('both transfer types use the history API filter; changing type resets pagin
       pagination: { page, limit: 20, total: 21, totalPages: 2, hasNextPage: page === 1 },
     };
   });
-  render(<AgentUnifiedHistoryPanel agentId={offPage.id} canViewAgent />);
+  render(<AgentUnifiedHistoryPanel agentId={offPage.id} canViewAgent canViewTransactions />);
   const filter = screen.getByLabelText('Unified history service filter');
   fireEvent.change(filter, { target: { value: 'WALLET_TRANSFER' } });
   fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
