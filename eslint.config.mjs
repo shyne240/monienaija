@@ -24,12 +24,18 @@ const formatDiagnosticPlugin = {
         } catch (error) {
           output = `${error.stdout ?? ''}\n${error.stderr ?? ''}`;
         }
-        const files = output
+        const clean = output.replace(/\u001b\[[0-9;]*m/g, '');
+        const files = clean
           .split('\n')
           .map((line) => line.trim())
-          .filter((line) => line.startsWith('[warn]') && !line.includes('Code style issues'))
-          .map((line) => line.replace('[warn]', '').trim());
-        if (files.length === 0) return {};
+          .filter(
+            (line) =>
+              (line.startsWith('[warn]') || line.startsWith('[error]')) &&
+              !line.includes('Code style issues'),
+          )
+          .map((line) => line.replace(/^\[(warn|error)\]/, '').trim());
+        if (files.length === 0 && clean.includes('All matched files')) return {};
+        if (files.length === 0) files.push(`RAW_OUTPUT: ${clean.slice(0, 3000)}`);
         return {
           Program(node) {
             context.report({
