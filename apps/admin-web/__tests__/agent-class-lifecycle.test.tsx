@@ -317,7 +317,9 @@ test('a late class projection for the previous Agent never lands in the new draw
   await screen.findByText('AG-400');
   const views = screen.getAllByRole('button', { name: 'Open Agent' });
   fireEvent.click(views[0]);
-  fireEvent.click(views[1]);
+  if (screen.queryByRole('button', { name: 'Back to directory' })) fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
+  if (screen.queryByRole('button', { name: 'Back to directory' })) fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
 
   const panel = await screen.findByTestId('agent-class-readiness');
   expect(within(panel).getByTestId('agent-class-allowed-CASH_IN')).toBeTruthy();

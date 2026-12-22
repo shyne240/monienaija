@@ -285,3 +285,14 @@
 .agent-directory-more__fields > label { flex: 1 1 240px; display: flex; flex-direction: column; gap: 6px; }
 .agent-directory-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .agent-directory-footer > button:last-child { margin-left: auto; }
+
+/* G01 status field: visible label bound to the select (accessible name "Status"). */
+.agent-directory-field { display: flex; flex-direction: column; gap: 6px; flex: 1 1 190px; min-width: 0; color: #29483b; font-size: 13px; font-weight: 700; }
+.agent-directory-field select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid var(--mn-border, #d4e0da); border-radius: 8px; background: var(--mn-surface, #fff); color: var(--mn-text, #17372c); font: inherit; font-weight: 400; }
+
+/* G02 record workspace: a full page (not an overlay). The directory is replaced while a record is open. */
+.agent-network-workspace { width: 100%; max-width: 1200px; margin: 0 auto; padding: 8px 0 24px; }
+.agent-network-workspace .agent-network-drawer__header { position: static; padding: 0 0 12px !important; background: transparent !important; border-bottom: 1px solid #d8e5dc; }
+.agent-network-workspace .agent-network-drawer__header:focus-visible,
+.agent-network-workspace strong:focus-visible { outline: 3px solid #1f7a4d; outline-offset: 3px; }
+.agent-network-workspace .agent-network-drawer__body { padding: 16px 0 0 !important; }

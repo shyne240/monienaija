@@ -200,7 +200,7 @@ test('limit draft warns before closing and can only be cleared explicitly', asyn
   expect(
     (within(section).getByLabelText('Agent limit profile code') as HTMLInputElement).value,
   ).toBe('NEW_PROFILE');
-  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
   expect(screen.getByLabelText('Agent limit assignments')).toBeTruthy();
   confirm.mockReturnValue(true);
   fireEvent.click(within(section).getByRole('button', { name: 'Clear limit entry' }));
@@ -353,6 +353,7 @@ test('late catalogue response from another Agent cannot replace the current work
   fireEvent.click(screen.getByRole('button', { name: 'Load agent limits' }));
   await screen.findByText('AGENT_STD');
   fireEvent.click(screen.getByRole('button', { name: 'Load limit catalog' }));
+  if (screen.queryByRole('button', { name: 'Back to directory' })) fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
   fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
   fireEvent.click(screen.getByRole('button', { name: 'Load agent limits' }));
   await screen.findByText('AGENT_STD');

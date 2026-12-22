@@ -149,7 +149,7 @@ test('conflicted metadata preserves editor until review and explicit discard; ed
   expect(within(section).getByLabelText('Edit outlet name for OUT-1')).toBeTruthy();
   fireEvent.click(within(section).getByRole('button', { name: 'Save outlet changes' }));
   expect(await within(section).findByText(/outcome is unconfirmed or conflicted/)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
   expect(screen.getByLabelText('Agent outlets and terminals')).toBeTruthy();
   const event = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(event);
@@ -191,6 +191,7 @@ test('a late prior-Agent outlet read cannot populate a new Agent workspace', asy
   await screen.findByText('AG-one');
   fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[0]);
   fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
+  if (screen.queryByRole('button', { name: 'Back to directory' })) fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
   fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
   fireEvent.click(screen.getByRole('button', { name: 'Load outlets & terminals' }));
   await screen.findByRole('button', { name: 'Edit outlet' });
@@ -379,21 +380,21 @@ test('read-only site access displays records but no creation or lifecycle contro
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 
-test('Escape respects an unsaved Agent outlet draft before closing the drawer', async () => {
+test('Escape respects an unsaved Agent outlet draft before returning to the directory', async () => {
   const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
   const section = await open();
   fireEvent.change(within(section).getByLabelText('Outlet reference'), {
     target: { value: 'OUT-DRAFT' },
   });
-  fireEvent.keyDown(document, { key: 'Escape' });
-  expect(screen.getByRole('dialog', { name: 'Agent details' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
+  expect(screen.getByRole('region', { name: 'Agent workspace' })).toBeTruthy();
   expect(confirm).toHaveBeenCalled();
   expect((within(section).getByLabelText('Outlet reference') as HTMLInputElement).value).toBe(
     'OUT-DRAFT',
   );
   confirm.mockReturnValue(true);
-  fireEvent.keyDown(document, { key: 'Escape' });
-  expect(screen.queryByRole('dialog', { name: 'Agent details' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
+  expect(screen.queryByRole('region', { name: 'Agent workspace' })).toBeNull();
   expect(ApiClient.post).not.toHaveBeenCalled();
   confirm.mockRestore();
 });

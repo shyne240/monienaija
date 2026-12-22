@@ -3,7 +3,6 @@ import './agent-network-redesign.css';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader, ScrollRegion } from '../../design-system/primitives';
 import { EmptyState, ErrorState, LoadingState } from '../../design-system/workflow-states';
-import { WorkspaceDrawer } from '../../design-system/WorkspaceDrawer';
 import { formatMinorUnits } from '../../utils/financial-display';
 import { ApiClient } from '../../services/api-client';
 import {
@@ -836,6 +835,19 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
   // On-demand catalogs & transaction observability
   type AgentRecordTab = 'overview' | 'services' | 'outlets' | 'activity' | 'funding' | 'access';
   const [recordTab, setRecordTab] = useState<AgentRecordTab>('overview');
+  // Focus: opening a record moves focus to its heading; returning moves it to the directory heading.
+  const workspaceHeadingRef = useRef<HTMLElement>(null);
+  const directoryWasReplaced = useRef(false);
+  const openedAgentId = selected?.id ?? null;
+  useEffect(() => {
+    if (openedAgentId) {
+      directoryWasReplaced.current = true;
+      workspaceHeadingRef.current?.focus();
+    } else if (directoryWasReplaced.current) {
+      directoryWasReplaced.current = false;
+      document.getElementById('agent-directory')?.focus();
+    }
+  }, [openedAgentId]);
   // Each Agent opens on Overview; switching Agents must not carry a previous tab across.
   useEffect(() => {
     setRecordTab('overview');
@@ -2954,1435 +2966,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         </nav>
       </header>
 
-      <div id="agent-directory" className="agent-network-directory-heading">
-        <div>
-          <p className="agent-network-eyebrow">NETWORK</p>
-          <h3>Agent directory</h3>
-          <p>Find an agent to inspect their profile, financial position and available controls.</p>
-        </div>
-      </div>
-      <form
-        aria-label="Search agent directory"
-        className="agent-network-filters agent-directory-search"
-        style={filters}
-        onSubmit={(event) => {
-          event.preventDefault();
-          setDirectoryFilters({
-            search: directoryDraft.search.trim(),
-            agentClassId: directoryDraft.agentClassId.trim(),
-            aggregatorId: directoryDraft.aggregatorId.trim(),
-            sort: directoryDraft.sort,
-          });
-          setPage(1);
-        }}
-      >
-        <label>
-          Agent business name, reference or ID{' '}
-          <input
-            maxLength={160}
-            placeholder="Business name, reference or exact Agent ID"
-            value={directoryDraft.search}
-            onChange={(event) =>
-              setDirectoryDraft({ ...directoryDraft, search: event.target.value })
-            }
-          />
-        </label>
-        <label>
-          Agent status{' '}
-          <select
-            value={statusFilter}
-            onChange={(event) => {
-              setStatusFilter(event.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">All Agent statuses</option>
-            <option value="PENDING">Pending</option>
-            <option value="ACTIVE">Active</option>
-            <option value="SUSPENDED">Suspended</option>
-            <option value="TERMINATED">Terminated</option>
-          </select>
-        </label>
-        <label>
-          Sort agents{' '}
-          <select
-            value={directoryDraft.sort}
-            onChange={(event) => setDirectoryDraft({ ...directoryDraft, sort: event.target.value })}
-          >
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-          </select>
-        </label>
-        <div className="agent-directory-search__actions">
-          <button type="submit" style={btn}>
-            Search agents
-          </button>
-          <button
-            type="button"
-            style={smallBtn}
-            onClick={() => {
-              setDirectoryDraft(EMPTY_DIRECTORY_FILTERS);
-              setDirectoryFilters(EMPTY_DIRECTORY_FILTERS);
-              setStatusFilter('');
-              setPage(1);
-            }}
-          >
-            Clear filters
-          </button>
-        </div>
-        {/* Advanced lookups stay available but do not compete with the primary row. */}
-        <details className="agent-directory-more">
-          <summary>More filters</summary>
-          <div className="agent-directory-more__fields">
-            <label>
-              Agent class ID{' '}
-              <input
-                maxLength={36}
-                value={directoryDraft.agentClassId}
-                onChange={(event) =>
-                  setDirectoryDraft({ ...directoryDraft, agentClassId: event.target.value })
-                }
-              />
-            </label>
-            <label>
-              Aggregator ID (active assignments){' '}
-              <input
-                maxLength={36}
-                value={directoryDraft.aggregatorId}
-                placeholder="Aggregator UUID"
-                onChange={(event) =>
-                  setDirectoryDraft({ ...directoryDraft, aggregatorId: event.target.value })
-                }
-              />
-            </label>
-          </div>
-        </details>
-      </form>
-
-      {/*
-        Three outcomes that must not be mistakable for one another: a failed read, a read that
-        succeeded and returned nothing, and a read still in flight. The directory previously drew
-        an empty table for a failure and said only "Loading agents…" while a page of rows stayed
-        on screen.
-      */}
-      {error && agents.length === 0 ? (
-        <ErrorState
-          title="Agent records could not be loaded"
-          description={error}
-          onRetry={() => void fetchAgents()}
-        />
-      ) : error ? (
-        <div style={errBox} role="alert" data-testid="agent-directory-stale">
-          {error} The agent rows below are the last confirmed read and may be out of date.
-        </div>
-      ) : null}
-      {loading && agents.length === 0 ? (
-        <LoadingState label="Loading agents…" rows={6} />
-      ) : loading ? (
-        <div style={loadingBox} role="status" aria-live="polite">
-          Refreshing agent records — the rows below are the last confirmed read.
-        </div>
-      ) : null}
-      {!loading && !error && agents.length === 0 ? (
-        <EmptyState
-          title="No agents match the current filters"
-          description="The agent read completed successfully and returned no records for this scope."
-          appliedFilters={[
-            statusFilter ? `Status: ${statusFilter}` : null,
-            directoryFilters.search ? `Search: “${directoryFilters.search}”` : null,
-            directoryFilters.agentClassId ? 'Agent class filter applied' : null,
-            directoryFilters.aggregatorId ? 'Aggregator filter applied' : null,
-          ].filter((label): label is string => Boolean(label))}
-        />
-      ) : null}
-      {error && agents.length === 0 ? null : agents.length === 0 ? null : (
-        <ScrollRegion label="Agent records" hint="Scroll horizontally to see all columns.">
-          <table className="mn-data-table agent-network-directory-table" style={table}>
-            <thead>
-              <tr>
-                <th>Agent / business</th>
-                <th>Class</th>
-                <th>Status</th>
-                <th>
-                  <span className="mn-visually-hidden">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {agents.map((a) => (
-                <tr key={a.id}>
-                  <td style={cell}>
-                    <div data-testid={`agent-business-name-${a.id}`}>
-                      {a.businessName?.trim() ? (
-                        a.businessName
-                      ) : (
-                        /* Not recorded is stated, never guessed or borrowed from a similar row. */
-                        <span style={muted}>Not recorded</span>
-                      )}
-                    </div>
-                    <div style={muted}>
-                      <code>{a.reference}</code>
-                    </div>
-                  </td>
-                  <td style={cell}>
-                    {(() => {
-                      if (!a.agentClassId) return '—';
-                      const matched = classCatalog.find((c) => c.id === a.agentClassId);
-                      if (matched)
-                        return (
-                          <span>
-                            <span data-testid={`agent-class-name-${a.id}`}>{matched.name}</span>
-                            {/* Technical class code: operator-facing diagnostics only, never the class column. */}
-                            <details style={muted}>
-                              <summary>Diagnostics</summary>
-                              <span>Class code: </span>
-                              <code data-testid={`agent-class-code-${a.id}`}>{matched.code}</code>
-                            </details>
-                          </span>
-                        );
-                      // Unresolved on purpose: showing a name we cannot verify would be a guess.
-                      // The technical ID stays in diagnostics, never in the class column.
-                      return (
-                        <span>
-                          <span style={muted}>Class details unavailable</span>
-                          <details style={muted}>
-                            <summary>Diagnostics</summary>
-                            <code data-testid={`agent-class-id-${a.id}`}>{a.agentClassId}</code>
-                          </details>
-                        </span>
-                      );
-                    })()}
-                  </td>
-                  <td style={cell}>
-                    <span style={badge(a.status)}>{a.status}</span>
-                  </td>
-                  <td style={cell}>
-                    <button
-                      type="button"
-                      disabled={agentBusy || (selectedAgentId.current === a.id && detailGuard)}
-                      onClick={() => void openDetail(a)}
-                      style={smallBtn}
-                    >
-                      Open Agent
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ScrollRegion>
-      )}
-      {!loading && !error && (
-        <div style={pager}>
-          Total: {total} — Page {page}{' '}
-          <button
-            type="button"
-            disabled={loading || page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            style={smallBtn}
-          >
-            Prev
-          </button>{' '}
-          <button
-            type="button"
-            disabled={loading || !hasNextPage}
-            onClick={() => setPage((p) => p + 1)}
-            style={smallBtn}
-          >
-            Next
-          </button>
-        </div>
-      )}
-
-      <div className="agent-directory-footer" style={filters}>
-        <button type="button" onClick={() => void fetchAgents()} style={btn} disabled={loading}>
-          Refresh
-        </button>
-        {canReviewApplications && (
-          <button
-            type="button"
-            style={successBtn}
-            disabled={!canChangeApplications || onboardingOpen || Boolean(applicationBusyId)}
-            onClick={() => {
-              startNewApplication();
-              // Same gate as the applications section; the form opens there, so bring it into view.
-              document.getElementById('agent-applications')?.scrollIntoView?.({ block: 'start' });
-            }}
-          >
-            New onboarding application
-          </button>
-        )}
-      </div>
-
-      {canReviewApplications && (
-        <section
-          id="agent-applications"
-          className="agent-network-section"
-          aria-label="Agent applications governance"
-        >
-          <div style={sectionHead}>
-            <div>
-              <p className="agent-network-eyebrow">ONBOARDING &amp; REVIEW</p>
-              <h3 style={h3}>Agent Onboarding Applications</h3>
-              <p style={smallMuted}>
-                Create and edit workforce-assisted <code>DRAFT</code> applications, submit drafts,
-                review submitted applications, record approval/rejection decisions, and activate
-                approved Ordinary Agents.
-              </p>
-            </div>
-            <div style={actionRow}>
-              {applicationsLoaded && (
-                <select
-                  aria-label="Filter applications by status"
-                  value={applicationStatusFilter}
-                  onChange={(e) => setApplicationStatusFilter(e.target.value)}
-                  style={inlineInput}
-                >
-                  <option value="">All application states</option>
-                  <option value="DRAFT">DRAFT</option>
-                  <option value="SUBMITTED">SUBMITTED</option>
-                  <option value="UNDER_REVIEW">UNDER_REVIEW</option>
-                  <option value="APPROVED">APPROVED</option>
-                  <option value="REJECTED">REJECTED</option>
-                </select>
-              )}
-              <button
-                type="button"
-                style={successBtn}
-                disabled={
-                  !canChangeApplications ||
-                  onboardingBusy ||
-                  onboardingOpen ||
-                  Boolean(applicationBusyId) ||
-                  applicationsLoading ||
-                  applicationsNeedRefresh
-                }
-                onClick={startNewApplication}
-              >
-                New Agent Application
-              </button>
-              <button
-                type="button"
-                style={btn}
-                disabled={applicationsLoading}
-                onClick={() => void loadApplications()}
-              >
-                {applicationsLoading
-                  ? 'Loading…'
-                  : applicationsLoaded
-                    ? 'Refresh applications'
-                    : 'Load applications'}
-              </button>
-            </div>
-          </div>
-
-          {onboardingOpen && (
-            <form
-              onSubmit={submitApplicationFromEditor}
-              style={{ ...card, marginTop: 12 }}
-              aria-label="Agent application onboarding form"
-            >
-              <ol
-                className="agent-onboarding-steps"
-                aria-label="Onboarding steps"
-                data-testid="agent-onboarding-steps"
-              >
-                {[
-                  'Prepare application',
-                  'Independent review',
-                  'Activate',
-                  'Saved Agent',
-                ].map((label, index) => (
-                  <li
-                    key={label}
-                    className={
-                      index === 0
-                        ? 'agent-onboarding-steps__item agent-onboarding-steps__item--current'
-                        : 'agent-onboarding-steps__item'
-                    }
-                    aria-current={index === 0 ? 'step' : undefined}
-                  >
-                    <span className="agent-onboarding-steps__num">{index + 1}</span>
-                    {label}
-                  </li>
-                ))}
-              </ol>
-              <p className="agent-onboarding-steps__note" data-testid="agent-onboarding-saved-first">
-                <strong>Saved draft first.</strong> Record the application, then submit its
-                actual version for review.
-              </p>
-              <div className="agent-onboarding-body">
-              <div className="agent-onboarding-main">
-              <div style={sectionHead}>
-                <strong>
-                  {editingDraftId
-                    ? `Edit Draft Application — ${editingDraftRef || editingDraftId}${editingDraftVersion != null ? ` (v${editingDraftVersion})` : ''}`
-                    : 'New Agent Onboarding Application (DRAFT → SUBMITTED)'}
-                </strong>
-                <button
-                  type="button"
-                  style={smallBtn}
-                  ref={cancelApplicationRef}
-                  disabled={onboardingBusy}
-                  onClick={() => {
-                    if (
-                      JSON.stringify(applicationForm) !==
-                        JSON.stringify(applicationBaseline.current) ||
-                      onboardingUnconfirmed
-                    ) {
-                      setConfirmDiscardApplication(true);
-                    } else {
-                      setOnboardingOpen(false);
-                    }
-                  }}
-                >
-                  Cancel
-                </button>
-              </div>
-              {confirmDiscardApplication && (
-                <div role="group" aria-label="Discard application changes" style={errBox}>
-                  <p>
-                    Discard the local changes? Saved drafts remain in the queue. If the last outcome
-                    was unconfirmed, refresh and inspect the queue before retrying.
-                  </p>
-                  <button
-                    ref={keepEditingRef}
-                    type="button"
-                    style={btn}
-                    onClick={() => {
-                      setConfirmDiscardApplication(false);
-                      cancelApplicationRef.current?.focus();
-                    }}
-                  >
-                    Keep editing
-                  </button>{' '}
-                  <button
-                    type="button"
-                    style={btn}
-                    onClick={() => {
-                      setConfirmDiscardApplication(false);
-                      setOnboardingOpen(false);
-                      setEditingDraftId(null);
-                      setEditingDraftRef(null);
-                      setEditingDraftVersion(undefined);
-                      setOnboardingError('');
-                    }}
-                  >
-                    Discard changes
-                  </button>
-                </div>
-              )}
-              <fieldset
-                disabled={onboardingBusy || confirmDiscardApplication}
-                className="agent-network-form-fields"
-              >
-                <p style={{ ...smallMuted, marginTop: 4, marginBottom: 10 }}>
-                  Save an editable <code>DRAFT</code> at any time or submit directly into the{' '}
-                  <code>SUBMITTED</code> review queue. Applicant reference becomes the canonical
-                  Agent reference upon approval.
-                </p>
-
-                {onboardingError && (
-                  <div style={errBox} role="alert">
-                    {onboardingError}
-                  </div>
-                )}
-
-                <div style={formGrid}>
-                  <label style={formFieldLabel}>
-                    Applicant reference (canonical Agent ref)
-                    <input
-                      aria-label="Applicant reference"
-                      placeholder="e.g. AGT-ABJ-001"
-                      value={applicationForm.applicantReference}
-                      readOnly={Boolean(editingDraftId)}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({
-                          ...cur,
-                          applicantReference: e.target.value,
-                        }))
-                      }
-                      style={{
-                        ...inlineInput,
-                        background: editingDraftId ? 'var(--mn-surface-sunken, #eef3f0)' : '#fff',
-                      }}
-                      disabled={onboardingBusy}
-                      maxLength={160}
-                    />
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    Agent Class
-                    {activeClassOptions.length > 0 ? (
-                      <>
-                        <select
-                          aria-label="Application Agent class"
-                          value={applicationForm.agentClassId}
-                          onChange={(e) =>
-                            setApplicationForm((cur) => ({ ...cur, agentClassId: e.target.value }))
-                          }
-                          style={inlineInput}
-                          disabled={onboardingBusy}
-                        >
-                          <option value="">Select active Agent Class…</option>
-                          {activeClassOptions.map((cls) => (
-                            <option key={cls.id} value={cls.id}>
-                              {cls.name} ({cls.code})
-                              {/*
-                                A "default" suffix appears ONLY for a class a policy/configuration
-                                record appoints. The oldest active class gets no label: it is not
-                                more approved than its siblings, and implying otherwise is how an
-                                operator accepts services, fees, commissions and limits they never
-                                reviewed.
-                              */}
-                              {cls.id === selectedDefaultClassId ? ' — approved default' : ''}
-                            </option>
-                          ))}
-                        </select>
-                        <span style={smallMuted} data-testid="onboarding-class-provenance">
-                          {/*
-                            Only claim a "default" when one actually exists AND this is that class.
-                            With no policy/configuration record there is no default at all, so an
-                            empty selector must not read as "pre-filled".
-                          */}
-                          {applicationForm.agentClassId === ''
-                            ? 'No class selected'
-                            : selectedDefaultClassId !== '' &&
-                                applicationForm.agentClassId === selectedDefaultClassId
-                              ? 'Pre-filled with the approved default class'
-                              : 'Explicitly selected by you'}
-                          {applicationForm.agentClassId
-                            ? ` — ${selectedOnboardingClass ? `${selectedOnboardingClass.name} (${selectedOnboardingClass.code})` : applicationForm.agentClassId}. That class decides which services this Agent will be permitted to perform, and which fees, commissions and limits apply.`
-                            : ' — choose the class this Agent will operate under. No default is applied.'}
-                        </span>
-                        {applicationForm.agentClassId === '' ? (
-                          <span
-                            style={smallMuted}
-                            role="status"
-                            data-testid="onboarding-class-required"
-                          >
-                            {classOnboardingDefault?.approvedDefaultBasis ??
-                              'No approved Agent class default exists: no policy or configuration record appoints one. Select a class explicitly.'}
-                          </span>
-                        ) : null}
-                      </>
-                    ) : (
-                      <input
-                        aria-label="Application Agent class reference"
-                        placeholder={
-                          classCatalogLoading
-                            ? 'Loading Agent classes…'
-                            : 'Active Agent Class code or reference'
-                        }
-                        value={applicationForm.agentClassReference || applicationForm.agentClassId}
-                        onChange={(e) =>
-                          setApplicationForm((cur) => ({
-                            ...cur,
-                            agentClassReference: e.target.value,
-                          }))
-                        }
-                        style={inlineInput}
-                        disabled={onboardingBusy}
-                      />
-                    )}
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    Business / trading name
-                    <input
-                      aria-label="Business name"
-                      placeholder="Registered or trading business name"
-                      value={applicationForm.businessName}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({ ...cur, businessName: e.target.value }))
-                      }
-                      style={inlineInput}
-                      disabled={onboardingBusy}
-                      maxLength={320}
-                    />
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    Contact email
-                    <input
-                      aria-label="Contact email"
-                      type="email"
-                      placeholder="applicant@example.com"
-                      value={applicationForm.contactEmail}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({ ...cur, contactEmail: e.target.value }))
-                      }
-                      style={inlineInput}
-                      disabled={onboardingBusy}
-                      maxLength={320}
-                    />
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    Principal contact name
-                    <input
-                      aria-label="Principal contact name"
-                      placeholder="Full name of applicant / proprietor"
-                      value={applicationForm.contactPersonName}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({ ...cur, contactPersonName: e.target.value }))
-                      }
-                      style={inlineInput}
-                      disabled={onboardingBusy}
-                    />
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    Contact phone
-                    <input
-                      aria-label="Contact phone"
-                      placeholder="e.g. +2348012345678"
-                      value={applicationForm.contactPhone}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({ ...cur, contactPhone: e.target.value }))
-                      }
-                      style={inlineInput}
-                      disabled={onboardingBusy}
-                    />
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    Operating address
-                    <input
-                      aria-label="Operating address"
-                      placeholder="Primary shop / desk street address"
-                      value={applicationForm.businessAddress}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({ ...cur, businessAddress: e.target.value }))
-                      }
-                      style={inlineInput}
-                      disabled={onboardingBusy}
-                    />
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    Operating city
-                    <input
-                      aria-label="Operating city"
-                      placeholder="City (optional)"
-                      value={applicationForm.city}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({ ...cur, city: e.target.value }))
-                      }
-                      style={inlineInput}
-                      disabled={onboardingBusy}
-                    />
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    Operating state
-                    <input
-                      aria-label="Operating state"
-                      placeholder="State (optional)"
-                      value={applicationForm.state}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({ ...cur, state: e.target.value }))
-                      }
-                      style={inlineInput}
-                      disabled={onboardingBusy}
-                    />
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    CAC / registration reference (optional)
-                    <input
-                      aria-label="Registration reference"
-                      placeholder="e.g. RC-123456"
-                      value={applicationForm.registrationNumber}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({
-                          ...cur,
-                          registrationNumber: e.target.value,
-                        }))
-                      }
-                      style={inlineInput}
-                      disabled={onboardingBusy}
-                    />
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    Primary KYC / evidence reference
-                    <input
-                      aria-label="Primary evidence reference"
-                      placeholder="Verified ID / dossier reference"
-                      value={applicationForm.kycDocumentReference}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({
-                          ...cur,
-                          kycDocumentReference: e.target.value,
-                        }))
-                      }
-                      style={inlineInput}
-                      disabled={onboardingBusy}
-                    />
-                  </label>
-
-                  <label style={formFieldLabel}>
-                    Verification notes (optional)
-                    <input
-                      aria-label="Verification notes"
-                      placeholder="Field verification or compliance notes"
-                      value={applicationForm.notes}
-                      onChange={(e) =>
-                        setApplicationForm((cur) => ({ ...cur, notes: e.target.value }))
-                      }
-                      style={inlineInput}
-                      disabled={onboardingBusy}
-                    />
-                  </label>
-                </div>
-
-                {requiredInfoKeys.length > 0 && (
-                  <div style={{ marginTop: 10 }}>
-                    <strong style={{ fontSize: 12 }}>
-                      Class-Required Applicant Information ({selectedOnboardingClass?.code})
-                    </strong>
-                    <div style={{ ...formGrid, marginTop: 6 }}>
-                      {requiredInfoKeys.map((infoKey) => (
-                        <label key={infoKey} style={formFieldLabel}>
-                          {infoKey}
-                          <input
-                            aria-label={`Required info: ${infoKey}`}
-                            placeholder={`Enter ${infoKey}`}
-                            value={applicationForm.classInformation[infoKey] || ''}
-                            onChange={(e) =>
-                              setApplicationForm((cur) => ({
-                                ...cur,
-                                classInformation: {
-                                  ...cur.classInformation,
-                                  [infoKey]: e.target.value,
-                                },
-                              }))
-                            }
-                            style={inlineInput}
-                            disabled={onboardingBusy}
-                          />
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {requiredDocKeys.length > 0 && (
-                  <div style={{ marginTop: 10 }}>
-                    <strong style={{ fontSize: 12 }}>
-                      Class-Required Evidence References ({selectedOnboardingClass?.code})
-                    </strong>
-                    <div style={{ ...formGrid, marginTop: 6 }}>
-                      {requiredDocKeys.map((docKey) => (
-                        <label key={docKey} style={formFieldLabel}>
-                          {docKey}
-                          <input
-                            aria-label={`Required evidence: ${docKey}`}
-                            placeholder={`Document reference for ${docKey}`}
-                            value={applicationForm.documentEvidence[docKey] || ''}
-                            onChange={(e) =>
-                              setApplicationForm((cur) => ({
-                                ...cur,
-                                documentEvidence: {
-                                  ...cur.documentEvidence,
-                                  [docKey]: e.target.value,
-                                },
-                              }))
-                            }
-                            style={inlineInput}
-                            disabled={onboardingBusy}
-                          />
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div style={{ ...actionRow, marginTop: 12 }}>
-                  <button
-                    type="button"
-                    style={btn}
-                    disabled={onboardingBusy || onboardingUnconfirmed}
-                    onClick={() => void saveApplicationDraft()}
-                  >
-                    {onboardingBusy ? 'Saving…' : 'Save draft'}
-                  </button>
-                  <button
-                    type="submit"
-                    style={successBtn}
-                    disabled={onboardingBusy || onboardingUnconfirmed}
-                  >
-                    {onboardingBusy ? 'Submitting…' : 'Submit application for review'}
-                  </button>
-                </div>
-              </fieldset>
-              </div>
-              <aside className="agent-onboarding-context" aria-label="Application context" data-testid="agent-onboarding-context">
-                <h3>Application context</h3>
-                <dl>
-                  <div><dt>Applicant</dt><dd>{applicationForm.contactPersonName || 'Not entered'}</dd></div>
-                  <div><dt>Application</dt><dd>{editingDraftRef || 'Not saved yet'}</dd></div>
-                  <div><dt>State</dt><dd>{editingDraftId ? 'Draft' : 'Not saved'}</dd></div>
-                  <div><dt>Operational wallet</dt><dd>Not activated</dd></div>
-                </dl>
-              </aside>
-              </div>
-            </form>
-          )}
-
-          {applicationsError && (
-            <div style={errBox} role="alert">
-              {applicationsError}
-            </div>
-          )}
-          {applicationsLoading && (
-            <p role="status">
-              Refreshing the application queue; actions are unavailable until the read completes.
-            </p>
-          )}
-          {applicationsReviewPending && (
-            <div style={boundaryBox} role="status">
-              <strong>Application review required.</strong> The last outcome is unconfirmed or
-              conflicted. Refresh the queue and independently inspect the application and available
-              audit history before another action. A missing record or fresh read cannot exclude a
-              late commit, and this local lock is lost on confirmed exit or session change.
-              {applicationsReviewReady && (
-                <button
-                  type="button"
-                  style={smallBtn}
-                  onClick={() => {
-                    if (
-                      onboardingOpen &&
-                      !window.confirm(
-                        'Acknowledge review and discard the local application editor? Copy any needed entries before continuing.',
-                      )
-                    )
-                      return;
-                    setOnboardingOpen(false);
-                    setOnboardingUnconfirmed(false);
-                    setConfirmDiscardApplication(false);
-                    setEditingDraftId(null);
-                    setEditingDraftRef(null);
-                    setEditingDraftVersion(undefined);
-                    setApplicationForm(EMPTY_APPLICATION_FORM);
-                    setOnboardingError('');
-                    setApplicationsReviewPending(false);
-                    setApplicationsReviewReady(false);
-                    setApplicationsNeedRefresh(false);
-                    setApplicationsError('');
-                  }}
-                >
-                  I reviewed the application and audit history
-                </button>
-              )}
-            </div>
-          )}
-          {applicationsMsg && (
-            <div style={successBox} role="status">
-              {applicationsMsg}
-            </div>
-          )}
-          {applicationsLoaded &&
-            (() => {
-              const visibleApps = applications.filter((a) =>
-                applicationStatusFilter ? a.status === applicationStatusFilter : true,
-              );
-              return visibleApps.length === 0 ? (
-                <div style={empty}>No Agent onboarding applications found.</div>
-              ) : (
-                <ScrollRegion label="Agent records" hint="Scroll horizontally to see all columns.">
-                  <table className="mn-data-table" style={table}>
-                    <thead>
-                      <tr>
-                        <th>Reference</th>
-                        <th>Business / Applicant</th>
-                        <th>Class</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {visibleApps.map((app) => {
-                        const busy =
-                          Boolean(applicationBusyId) ||
-                          onboardingBusy ||
-                          onboardingOpen ||
-                          applicationsLoading ||
-                          applicationsNeedRefresh ||
-                          !canChangeApplications;
-                        const isDraft = app.status === 'DRAFT';
-                        const canReviewOrDecide =
-                          app.status === 'SUBMITTED' || app.status === 'UNDER_REVIEW';
-                        /*
-                         * Separation of duties, stated where the operator looks for the Approve
-                         * button. The backend decides (and enforces); this only explains the
-                         * decision in place of a button that would fail.
-                         */
-                        const selfSubmitted = app.selfSubmitted === true;
-                        const canDecideThisRow = canReviewOrDecide && !selfSubmitted;
-                        // Application approval and Agent activation are separate. Use the review
-                        // projection, not the (possibly filtered or off-page) Agent directory.
-                        const canActivateFromApp =
-                          canActivate &&
-                          app.status === 'APPROVED' &&
-                          (!app.agentId || app.linkedAgentStatus === 'PENDING');
-                        const matchedClass = classCatalog.find((c) => c.id === app.agentClassId);
-                        return (
-                          /*
-                           * Identified per row: several applications share the page, and
-                           * "Activate agent" is per row. Without this, an automated operator (or a
-                           * support runbook) matches `.first()` and activates somebody else's
-                           * application.
-                           */
-                          <tr key={app.id} data-testid={`application-row-${app.id}`}>
-                            <td style={cell}>
-                              <strong>{app.reference}</strong>
-                              {app.agentId && (
-                                <div style={smallMuted}>
-                                  Agent: <code>{app.agentId}</code>
-                                  {app.linkedAgentStatus && (
-                                    <div>Linked Agent: {app.linkedAgentStatus}</div>
-                                  )}
-                                </div>
-                              )}
-                            </td>
-                            <td style={cell}>
-                              {app.businessName || app.applicantReference}
-                              {app.contactEmail && <div style={smallMuted}>{app.contactEmail}</div>}
-                              {app.rejectionReason && (
-                                <div style={smallMuted}>Rejected: {app.rejectionReason}</div>
-                              )}
-                            </td>
-                            <td style={cell}>
-                              {matchedClass ? (
-                                `${matchedClass.name} (${matchedClass.code})`
-                              ) : (
-                                <code>{app.agentClassId}</code>
-                              )}
-                            </td>
-                            <td style={cell}>
-                              <span style={badge(app.status)}>{app.status}</span>
-                            </td>
-                            <td style={cell}>
-                              <div style={actionRow}>
-                                <button
-                                  type="button"
-                                  style={smallBtn}
-                                  disabled={inspectAppLoading}
-                                  onClick={() => void inspectApplication(app.id)}
-                                >
-                                  Inspect details
-                                </button>
-                                {isDraft && (
-                                  <>
-                                    <button
-                                      type="button"
-                                      style={smallBtn}
-                                      disabled={
-                                        busy ||
-                                        onboardingBusy ||
-                                        onboardingOpen ||
-                                        Boolean(applicationBusyId)
-                                      }
-                                      onClick={() => void openDraftEditor(app)}
-                                    >
-                                      Edit draft
-                                    </button>
-                                    <button
-                                      type="button"
-                                      style={successBtn}
-                                      disabled={
-                                        busy ||
-                                        onboardingBusy ||
-                                        onboardingOpen ||
-                                        Boolean(applicationBusyId)
-                                      }
-                                      onClick={() => void submitDraftFromQueue(app)}
-                                    >
-                                      Submit draft
-                                    </button>
-                                  </>
-                                )}
-                                {app.status === 'SUBMITTED' && (
-                                  <button
-                                    type="button"
-                                    style={smallBtn}
-                                    disabled={busy}
-                                    onClick={() => void handleApplicationAction(app, 'review')}
-                                  >
-                                    Mark under review
-                                  </button>
-                                )}
-                                {selfSubmitted && (
-                                  <p style={smallMuted} data-testid="application-sod-blocked">
-                                    You submitted this application, so you cannot approve it.
-                                    Separation of duties requires a different operator holding
-                                    review permission to decide it.
-                                  </p>
-                                )}
-                                {canDecideThisRow && (
-                                  <>
-                                    <button
-                                      type="button"
-                                      style={successBtn}
-                                      disabled={busy}
-                                      onClick={() => void handleApplicationAction(app, 'approve')}
-                                    >
-                                      Approve
-                                    </button>
-                                    <input
-                                      aria-label={`Rejection reason for ${app.reference}`}
-                                      placeholder="Rejection reason"
-                                      value={rejectReasons[app.id] || ''}
-                                      onChange={(e) =>
-                                        setRejectReasons((cur) => ({
-                                          ...cur,
-                                          [app.id]: e.target.value,
-                                        }))
-                                      }
-                                      style={inlineInput}
-                                      disabled={busy}
-                                    />
-                                    <button
-                                      type="button"
-                                      style={dangerBtn}
-                                      disabled={busy || !(rejectReasons[app.id] || '').trim()}
-                                      onClick={() => void handleApplicationAction(app, 'reject')}
-                                    >
-                                      Reject
-                                    </button>
-                                  </>
-                                )}
-                                {canActivateFromApp && (
-                                  <>
-                                    <AgentOnboardingPreActivationPanel
-                                      agentClassId={app.agentClassId}
-                                      agentClass={
-                                        matchedClass
-                                          ? {
-                                              id: matchedClass.id,
-                                              code: matchedClass.code,
-                                              name: matchedClass.name,
-                                              isActive: matchedClass.isActive,
-                                              applicableServices: matchedClass.applicableServices,
-                                            }
-                                          : null
-                                      }
-                                    />
-                                    <button
-                                      type="button"
-                                      style={successBtn}
-                                      disabled={busy}
-                                      onClick={() => void handleApplicationAction(app, 'activate')}
-                                    >
-                                      Activate agent
-                                    </button>
-                                  </>
-                                )}
-                                {app.agentId && (
-                                  <button
-                                    type="button"
-                                    style={smallBtn}
-                                    disabled={agentBusy}
-                                    onClick={() => app.agentId && findAgentDetail(app.agentId)}
-                                  >
-                                    Open agent
-                                  </button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </ScrollRegion>
-              );
-            })()}
-
-          {inspectedApplication &&
-            (() => {
-              const app = inspectedApplication;
-              const panelBusy =
-                Boolean(applicationBusyId) ||
-                onboardingBusy ||
-                onboardingOpen ||
-                applicationsLoading ||
-                applicationsNeedRefresh ||
-                !canChangeApplications;
-              const selfSubmittedHere = app.selfSubmitted === true;
-              const canReview = app.status === 'SUBMITTED';
-              const canDecide = app.status === 'SUBMITTED' || app.status === 'UNDER_REVIEW';
-              const reasonText = (rejectReasons[app.id] || '').trim();
-              const payloadEntries = app.payload ? Object.entries(app.payload) : [];
-              const detailClass = classCatalog.find((c) => c.id === app.agentClassId);
-              const authorityText: Record<string, string> = {
-                DRAFT: 'Not yet submitted. Submit the saved draft for review.',
-                SUBMITTED: 'Awaiting independent review by an operator other than the submitter.',
-                UNDER_REVIEW:
-                  'Under review. Decide as an operator other than the submitter.',
-                APPROVED:
-                  'Approved. Activation is a separate step and creates the Agent.',
-                REJECTED: 'Rejected. The rejection reason is recorded on the application.',
-              };
-              /*
-               * Approval creates a PENDING Agent linked to the application; activation moves it to
-               * ACTIVE. The detail projection does not carry the linked status, so take it from the
-               * queue projection (the same rule the queue row uses).
-               */
-              const linkedStatus =
-                app.linkedAgentStatus ??
-                applications.find((a) => a.id === app.id)?.linkedAgentStatus ??
-                null;
-              const activatable =
-                app.status === 'APPROVED' && (!app.agentId || linkedStatus === 'PENDING');
-              const linkedToAgent = !!app.agentId && !activatable;
-              const activatedHere = activationResult?.applicationId === app.id ? activationResult : null;
-              return (
-                <section
-                  style={{ ...card, marginTop: 12 }}
-                  data-testid="inspected-agent-application"
-                  aria-label={`Review Agent application ${app.reference}`}
-                >
-                  <div style={sectionHead}>
-                    <strong>Review Agent application</strong>
-                    <button
-                      type="button"
-                      style={smallBtn}
-                      onClick={() => {
-                        inspectedIdRef.current = null;
-                        setInspectedApplication(null);
-                      }}
-                    >
-                      Close detail
-                    </button>
-                  </div>
-                  <div className="agent-review-body" data-testid="application-review-detail">
-                    <div className="agent-review-main">
-                      <h4 className="agent-review-title">Application · {app.reference}</h4>
-                      <dl className="agent-review-facts">
-                        <div>
-                          <dt>Business</dt>
-                          <dd>{app.businessName || '—'}</dd>
-                        </div>
-                        <div>
-                          <dt>Applicant</dt>
-                          <dd>{app.applicantReference}</dd>
-                        </div>
-                        <div>
-                          <dt>Requested class</dt>
-                          <dd>
-                            {detailClass
-                              ? `${detailClass.name} (${detailClass.code})`
-                              : <code>{app.agentClassId}</code>}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>Contact email</dt>
-                          <dd>{app.contactEmail || '—'}</dd>
-                        </div>
-                        <div>
-                          <dt>Status</dt>
-                          <dd>
-                            <span style={badge(app.status)}>{app.status}</span>
-                          </dd>
-                        </div>
-                      </dl>
-
-                      {canDecide && (
-                        <div className="agent-review-decision">
-                          <label htmlFor="agent-review-reason">
-                            <strong>Rejection reason</strong>
-                          </label>
-                          <input
-                            id="agent-review-reason"
-                            aria-label={`Rejection reason for ${app.reference}`}
-                            placeholder="Required to reject. Not recorded on approve."
-                            value={rejectReasons[app.id] || ''}
-                            onChange={(e) =>
-                              setRejectReasons((cur) => ({ ...cur, [app.id]: e.target.value }))
-                            }
-                            style={inlineInput}
-                            disabled={panelBusy}
-                          />
-                          {selfSubmittedHere && (
-                            <p style={smallMuted} data-testid="application-sod-blocked">
-                              You submitted this application, so you cannot approve or reject it.
-                              Separation of duties requires a different operator holding review
-                              permission to decide it.
-                            </p>
-                          )}
-                          <div style={actionRow}>
-                            {canReview && (
-                              <button
-                                type="button"
-                                style={smallBtn}
-                                disabled={panelBusy}
-                                onClick={() => void handleApplicationAction(app, 'review')}
-                              >
-                                Mark under review
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              style={successBtn}
-                              disabled={panelBusy || selfSubmittedHere}
-                              aria-disabled={selfSubmittedHere}
-                              onClick={() => void handleApplicationAction(app, 'approve')}
-                            >
-                              Approve application
-                            </button>
-                            <button
-                              type="button"
-                              style={dangerBtn}
-                              disabled={panelBusy || selfSubmittedHere || !reasonText}
-                              aria-disabled={selfSubmittedHere}
-                              onClick={() => void handleApplicationAction(app, 'reject')}
-                            >
-                              Reject application
-                            </button>
-                          </div>
-                        </div>
-                      )}
-
-                      {activatable && (
-                        <div className="agent-review-callout" role="note">
-                          <strong>Approval is not activation</strong>
-                          <p>
-                            The applicant does not become an operational Agent merely because the
-                            review was approved. Activation is a separate, permitted step below.
-                          </p>
-                        </div>
-                      )}
-
-                      <section
-                        className="agent-activation-body"
-                        aria-label="Activation review"
-                        data-testid="application-activation-review"
-                      >
-                        <div className="agent-activation-main">
-                          <h5>Approved application · activate</h5>
-                          {!activatable && !linkedToAgent && (
-                            <p style={smallMuted} data-testid="activation-not-available">
-                              Activation is not available until the application is APPROVED. It is
-                              currently {app.status}.
-                            </p>
-                          )}
-                          {activatable && (
-                            <>
-                              <dl className="agent-review-facts">
-                                <div>
-                                  <dt>Application</dt>
-                                  <dd>{app.reference}</dd>
-                                </div>
-                                <div>
-                                  <dt>Business</dt>
-                                  <dd>{app.businessName || '—'}</dd>
-                                </div>
-                                <div>
-                                  <dt>Approved class</dt>
-                                  <dd>{detailClass ? detailClass.name : app.agentClassId}</dd>
-                                </div>
-                                <div>
-                                  <dt>Linked Agent</dt>
-                                  <dd>
-                                    {app.agentId ? (
-                                      <>
-                                        <code>{app.agentId}</code> · PENDING
-                                      </>
-                                    ) : (
-                                      'Created on activation'
-                                    )}
-                                  </dd>
-                                </div>
-                                <div>
-                                  <dt>State</dt>
-                                  <dd>
-                                    <span style={badge('APPROVED')}>Approved</span>
-                                  </dd>
-                                </div>
-                              </dl>
-                              <div className="agent-review-callout" role="note">
-                                <strong>Activation creates the operational result</strong>
-                                <p>
-                                  Use the real activation response. An expired or changed application
-                                  cannot be silently substituted.
-                                </p>
-                              </div>
-                              <AgentOnboardingPreActivationPanel
-                                agentClassId={app.agentClassId}
-                                agentClass={
-                                  detailClass
-                                    ? {
-                                        id: detailClass.id,
-                                        code: detailClass.code,
-                                        name: detailClass.name,
-                                        isActive: detailClass.isActive,
-                                        applicableServices: detailClass.applicableServices,
-                                      }
-                                    : null
-                                }
-                              />
-                              {canActivate ? (
-                                <button
-                                  type="button"
-                                  style={successBtn}
-                                  disabled={panelBusy}
-                                  onClick={() =>
-                                    void handleApplicationAction(
-                                      { ...app, linkedAgentStatus: linkedStatus },
-                                      'activate',
-                                    )
-                                  }
-                                >
-                                  Activate approved Agent
-                                </button>
-                              ) : (
-                                <p style={smallMuted}>
-                                  Your role does not hold permission to activate Agents.
-                                </p>
-                              )}
-                            </>
-                          )}
-                          {linkedToAgent && (
-                            <p style={smallMuted}>
-                              Linked Agent: <code>{app.agentId}</code>
-                              {linkedStatus ? ` · ${linkedStatus}` : ''}
-                            </p>
-                          )}
-                        </div>
-                        <aside className="agent-activation-aside" aria-label="After activation">
-                          <h5>After activation</h5>
-                          <dl className="agent-review-facts agent-review-facts--stack">
-                            <div>
-                              <dt>Agent reference</dt>
-                              <dd data-testid="activation-agent-reference">
-                                {activatedHere
-                                  ? activatedHere.reference
-                                  : app.agentId
-                                    ? 'Linked (see Agent record)'
-                                    : 'Returned by the server'}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt>Wallet / receiving number</dt>
-                              <dd>Only if supplied by the service</dd>
-                            </div>
-                            <div>
-                              <dt>Credentials</dt>
-                              <dd>Separate governed issuance</dd>
-                            </div>
-                          </dl>
-                          {activatedHere && (
-                            <div
-                              className="agent-review-callout agent-review-callout--ok"
-                              role="status"
-                              data-testid="activation-result"
-                            >
-                              <strong>Activated</strong>
-                              <p>
-                                Agent <code>{activatedHere.reference}</code> was created from this
-                                application and is ACTIVE.
-                              </p>
-                            </div>
-                          )}
-                          {!!app.agentId && (
-                            <button
-                              type="button"
-                              style={smallBtn}
-                              disabled={agentBusy}
-                              onClick={() => app.agentId && findAgentDetail(app.agentId)}
-                            >
-                              Open Agent record
-                            </button>
-                          )}
-                        </aside>
-                      </section>
-                    </div>
-
-                    <aside className="agent-review-evidence" aria-label="Review evidence">
-                      <h5>Review evidence</h5>
-                      <dl className="agent-review-facts agent-review-facts--stack">
-                        <div>
-                          <dt>Submitted items</dt>
-                          <dd>{payloadEntries.length}</dd>
-                        </div>
-                        <div>
-                          <dt>Version</dt>
-                          <dd>{app.version != null ? `v${app.version}` : '—'}</dd>
-                        </div>
-                        <div>
-                          <dt>Current authority</dt>
-                          <dd>{authorityText[app.status] || app.status}</dd>
-                        </div>
-                      </dl>
-                      {payloadEntries.length > 0 && (
-                        <>
-                          <h6>Submitted questionnaire / evidence metadata</h6>
-                          <ul style={compactList} data-testid="application-evidence-list">
-                            {payloadEntries.map(([k, v]) => (
-                              <li key={k} style={compactListItem}>
-                                <span>
-                                  <code>{k}</code>
-                                </span>
-                                <span>{typeof v === 'object' ? JSON.stringify(v) : String(v)}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </>
-                      )}
-                    </aside>
-                  </div>
-                </section>
-              );
-            })()}
-        </section>
-      )}
-
-      {canManageFunding && (
-        <div>
-          {fundingTargetAgentId && (
-            <div style={noteBox}>
-              Funding panel targeted to Agent{' '}
-              {fundingTargetName ? (
-                <>
-                  <strong>{fundingTargetName}</strong> (
-                  <code>{fundingTargetReference || fundingTargetAgentId}</code>).{' '}
-                </>
-              ) : (
-                <>
-                  <code>{fundingTargetReference || fundingTargetAgentId}</code>.{' '}
-                </>
-              )}
-              <button
-                type="button"
-                style={smallBtn}
-                onClick={() => {
-                  if (mayChangeFundingTarget()) {
-                    setFundingTargetAgentId('');
-                    setFundingTargetIdentity({ reference: null, businessName: null });
-                  }
-                }}
-              >
-                Clear target
-              </button>
-            </div>
-          )}
-          <AgentFundingPanel
-            agentId={fundingTargetAgentId || undefined}
-            onFundingGuardChange={reportFundingGuard}
-            onOpenJournal={onOpenJournal}
-          />
-        </div>
-      )}
-
-      {!selected && detailLookupNotice}
       {selected && (
-        <WorkspaceDrawer
-          label="Agent details"
-          className="agent-network-drawer"
-          onDismiss={closeDetail}
+        <section
+          aria-label="Agent workspace"
+          className="agent-network-workspace"
+          data-testid="agent-record-workspace"
         >
           <div className="agent-network-drawer__header" style={drawerHead}>
             <div>
@@ -4391,7 +2979,10 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                   <strong>{selected.businessName}</strong>
                 </div>
               ) : null}
-              <strong>{selected.reference}</strong> —{' '}
+              <strong ref={workspaceHeadingRef} tabIndex={-1}>
+                {selected.reference}
+              </strong>{' '}
+              —{' '}
               <span style={badge(selected.status)}>{selected.status}</span>
             </div>
             <div style={actionRow}>
@@ -4431,7 +3022,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                 Refresh agent record
               </button>
               <button type="button" disabled={detailBusy} onClick={closeDetail} style={smallBtn}>
-                Close
+                Back to directory
               </button>
             </div>
           </div>
@@ -6602,8 +5193,1439 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
             </div>
             </div>
           </div>
-        </WorkspaceDrawer>
+        </section>
       )}
+      {/* While a record is open the record is a full-page workspace; the directory is not rendered
+          but its filter, sort and page state stay in this component, so returning keeps them. */}
+      {!selected && (
+      <>
+      <div id="agent-directory" tabIndex={-1} className="agent-network-directory-heading">
+        <div>
+          <p className="agent-network-eyebrow">NETWORK</p>
+          <h3>Agent directory</h3>
+          <p>Find an agent to inspect their profile, financial position and available controls.</p>
+        </div>
+      </div>
+      <form
+        aria-label="Search agent directory"
+        className="agent-network-filters agent-directory-search"
+        style={filters}
+        onSubmit={(event) => {
+          event.preventDefault();
+          setDirectoryFilters({
+            search: directoryDraft.search.trim(),
+            agentClassId: directoryDraft.agentClassId.trim(),
+            aggregatorId: directoryDraft.aggregatorId.trim(),
+            sort: directoryDraft.sort,
+          });
+          setPage(1);
+        }}
+      >
+        <label>
+          Agent business name, reference or ID{' '}
+          <input
+            maxLength={160}
+            placeholder="Business name, reference or exact Agent ID"
+            value={directoryDraft.search}
+            onChange={(event) =>
+              setDirectoryDraft({ ...directoryDraft, search: event.target.value })
+            }
+          />
+        </label>
+        <div className="agent-directory-field">
+          <label htmlFor="agent-directory-status">Status</label>
+          <select
+            id="agent-directory-status"
+            value={statusFilter}
+            onChange={(event) => {
+              setStatusFilter(event.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">All Agent statuses</option>
+            <option value="PENDING">Pending</option>
+            <option value="ACTIVE">Active</option>
+            <option value="SUSPENDED">Suspended</option>
+            <option value="TERMINATED">Terminated</option>
+          </select>
+        </div>
+        <label>
+          Sort agents{' '}
+          <select
+            value={directoryDraft.sort}
+            onChange={(event) => setDirectoryDraft({ ...directoryDraft, sort: event.target.value })}
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </select>
+        </label>
+        <div className="agent-directory-search__actions">
+          <button type="submit" style={btn}>
+            Search agents
+          </button>
+          <button
+            type="button"
+            style={smallBtn}
+            onClick={() => {
+              setDirectoryDraft(EMPTY_DIRECTORY_FILTERS);
+              setDirectoryFilters(EMPTY_DIRECTORY_FILTERS);
+              setStatusFilter('');
+              setPage(1);
+            }}
+          >
+            Clear filters
+          </button>
+        </div>
+        {/* Advanced lookups stay available but do not compete with the primary row. */}
+        <details className="agent-directory-more">
+          <summary>More filters</summary>
+          <div className="agent-directory-more__fields">
+            <label>
+              Agent class ID{' '}
+              <input
+                maxLength={36}
+                value={directoryDraft.agentClassId}
+                onChange={(event) =>
+                  setDirectoryDraft({ ...directoryDraft, agentClassId: event.target.value })
+                }
+              />
+            </label>
+            <label>
+              Aggregator ID (active assignments){' '}
+              <input
+                maxLength={36}
+                value={directoryDraft.aggregatorId}
+                placeholder="Aggregator UUID"
+                onChange={(event) =>
+                  setDirectoryDraft({ ...directoryDraft, aggregatorId: event.target.value })
+                }
+              />
+            </label>
+          </div>
+        </details>
+      </form>
+
+      {/*
+        Three outcomes that must not be mistakable for one another: a failed read, a read that
+        succeeded and returned nothing, and a read still in flight. The directory previously drew
+        an empty table for a failure and said only "Loading agents…" while a page of rows stayed
+        on screen.
+      */}
+      {error && agents.length === 0 ? (
+        <ErrorState
+          title="Agent records could not be loaded"
+          description={error}
+          onRetry={() => void fetchAgents()}
+        />
+      ) : error ? (
+        <div style={errBox} role="alert" data-testid="agent-directory-stale">
+          {error} The agent rows below are the last confirmed read and may be out of date.
+        </div>
+      ) : null}
+      {loading && agents.length === 0 ? (
+        <LoadingState label="Loading agents…" rows={6} />
+      ) : loading ? (
+        <div style={loadingBox} role="status" aria-live="polite">
+          Refreshing agent records — the rows below are the last confirmed read.
+        </div>
+      ) : null}
+      {!loading && !error && agents.length === 0 ? (
+        <EmptyState
+          title="No agents match the current filters"
+          description="The agent read completed successfully and returned no records for this scope."
+          appliedFilters={[
+            statusFilter ? `Status: ${statusFilter}` : null,
+            directoryFilters.search ? `Search: “${directoryFilters.search}”` : null,
+            directoryFilters.agentClassId ? 'Agent class filter applied' : null,
+            directoryFilters.aggregatorId ? 'Aggregator filter applied' : null,
+          ].filter((label): label is string => Boolean(label))}
+        />
+      ) : null}
+      {error && agents.length === 0 ? null : agents.length === 0 ? null : (
+        <ScrollRegion label="Agent records" hint="Scroll horizontally to see all columns.">
+          <table className="mn-data-table agent-network-directory-table" style={table}>
+            <thead>
+              <tr>
+                <th>Agent / business</th>
+                <th>Class</th>
+                <th>Status</th>
+                <th>
+                  <span className="mn-visually-hidden">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {agents.map((a) => (
+                <tr key={a.id}>
+                  <td style={cell}>
+                    <div data-testid={`agent-business-name-${a.id}`}>
+                      {a.businessName?.trim() ? (
+                        a.businessName
+                      ) : (
+                        /* Not recorded is stated, never guessed or borrowed from a similar row. */
+                        <span style={muted}>Not recorded</span>
+                      )}
+                    </div>
+                    <div style={muted}>
+                      <code>{a.reference}</code>
+                    </div>
+                  </td>
+                  <td style={cell}>
+                    {(() => {
+                      if (!a.agentClassId) return '—';
+                      const matched = classCatalog.find((c) => c.id === a.agentClassId);
+                      if (matched)
+                        return (
+                          <span>
+                            <span data-testid={`agent-class-name-${a.id}`}>{matched.name}</span>
+                            {/* Technical class code: operator-facing diagnostics only, never the class column. */}
+                            <details style={muted}>
+                              <summary>Diagnostics</summary>
+                              <span>Class code: </span>
+                              <code data-testid={`agent-class-code-${a.id}`}>{matched.code}</code>
+                            </details>
+                          </span>
+                        );
+                      // Unresolved on purpose: showing a name we cannot verify would be a guess.
+                      // The technical ID stays in diagnostics, never in the class column.
+                      return (
+                        <span>
+                          <span style={muted}>Class details unavailable</span>
+                          <details style={muted}>
+                            <summary>Diagnostics</summary>
+                            <code data-testid={`agent-class-id-${a.id}`}>{a.agentClassId}</code>
+                          </details>
+                        </span>
+                      );
+                    })()}
+                  </td>
+                  <td style={cell}>
+                    <span style={badge(a.status)}>{a.status}</span>
+                  </td>
+                  <td style={cell}>
+                    <button
+                      type="button"
+                      disabled={agentBusy || (selectedAgentId.current === a.id && detailGuard)}
+                      onClick={() => void openDetail(a)}
+                      style={smallBtn}
+                    >
+                      Open Agent
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollRegion>
+      )}
+      {!loading && !error && (
+        <div style={pager}>
+          Total: {total} — Page {page}{' '}
+          <button
+            type="button"
+            disabled={loading || page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            style={smallBtn}
+          >
+            Prev
+          </button>{' '}
+          <button
+            type="button"
+            disabled={loading || !hasNextPage}
+            onClick={() => setPage((p) => p + 1)}
+            style={smallBtn}
+          >
+            Next
+          </button>
+        </div>
+      )}
+
+      <div className="agent-directory-footer" style={filters}>
+        <button type="button" onClick={() => void fetchAgents()} style={btn} disabled={loading}>
+          Refresh
+        </button>
+        {canReviewApplications && (
+          <button
+            type="button"
+            style={successBtn}
+            disabled={!canChangeApplications || onboardingOpen || Boolean(applicationBusyId)}
+            onClick={() => {
+              startNewApplication();
+              // Same gate as the applications section; the form opens there, so bring it into view.
+              document.getElementById('agent-applications')?.scrollIntoView?.({ block: 'start' });
+            }}
+          >
+            New onboarding application
+          </button>
+        )}
+      </div>
+
+      </>
+      )}
+      {canReviewApplications && (
+        <section
+          id="agent-applications"
+          className="agent-network-section"
+          aria-label="Agent applications governance"
+        >
+          <div style={sectionHead}>
+            <div>
+              <p className="agent-network-eyebrow">ONBOARDING &amp; REVIEW</p>
+              <h3 style={h3}>Agent Onboarding Applications</h3>
+              <p style={smallMuted}>
+                Create and edit workforce-assisted <code>DRAFT</code> applications, submit drafts,
+                review submitted applications, record approval/rejection decisions, and activate
+                approved Ordinary Agents.
+              </p>
+            </div>
+            <div style={actionRow}>
+              {applicationsLoaded && (
+                <select
+                  aria-label="Filter applications by status"
+                  value={applicationStatusFilter}
+                  onChange={(e) => setApplicationStatusFilter(e.target.value)}
+                  style={inlineInput}
+                >
+                  <option value="">All application states</option>
+                  <option value="DRAFT">DRAFT</option>
+                  <option value="SUBMITTED">SUBMITTED</option>
+                  <option value="UNDER_REVIEW">UNDER_REVIEW</option>
+                  <option value="APPROVED">APPROVED</option>
+                  <option value="REJECTED">REJECTED</option>
+                </select>
+              )}
+              <button
+                type="button"
+                style={successBtn}
+                disabled={
+                  !canChangeApplications ||
+                  onboardingBusy ||
+                  onboardingOpen ||
+                  Boolean(applicationBusyId) ||
+                  applicationsLoading ||
+                  applicationsNeedRefresh
+                }
+                onClick={startNewApplication}
+              >
+                New Agent Application
+              </button>
+              <button
+                type="button"
+                style={btn}
+                disabled={applicationsLoading}
+                onClick={() => void loadApplications()}
+              >
+                {applicationsLoading
+                  ? 'Loading…'
+                  : applicationsLoaded
+                    ? 'Refresh applications'
+                    : 'Load applications'}
+              </button>
+            </div>
+          </div>
+
+          {onboardingOpen && (
+            <form
+              onSubmit={submitApplicationFromEditor}
+              style={{ ...card, marginTop: 12 }}
+              aria-label="Agent application onboarding form"
+            >
+              <ol
+                className="agent-onboarding-steps"
+                aria-label="Onboarding steps"
+                data-testid="agent-onboarding-steps"
+              >
+                {[
+                  'Prepare application',
+                  'Independent review',
+                  'Activate',
+                  'Saved Agent',
+                ].map((label, index) => (
+                  <li
+                    key={label}
+                    className={
+                      index === 0
+                        ? 'agent-onboarding-steps__item agent-onboarding-steps__item--current'
+                        : 'agent-onboarding-steps__item'
+                    }
+                    aria-current={index === 0 ? 'step' : undefined}
+                  >
+                    <span className="agent-onboarding-steps__num">{index + 1}</span>
+                    {label}
+                  </li>
+                ))}
+              </ol>
+              <p className="agent-onboarding-steps__note" data-testid="agent-onboarding-saved-first">
+                <strong>Saved draft first.</strong> Record the application, then submit its
+                actual version for review.
+              </p>
+              <div className="agent-onboarding-body">
+              <div className="agent-onboarding-main">
+              <div style={sectionHead}>
+                <strong>
+                  {editingDraftId
+                    ? `Edit Draft Application — ${editingDraftRef || editingDraftId}${editingDraftVersion != null ? ` (v${editingDraftVersion})` : ''}`
+                    : 'New Agent Onboarding Application (DRAFT → SUBMITTED)'}
+                </strong>
+                <button
+                  type="button"
+                  style={smallBtn}
+                  ref={cancelApplicationRef}
+                  disabled={onboardingBusy}
+                  onClick={() => {
+                    if (
+                      JSON.stringify(applicationForm) !==
+                        JSON.stringify(applicationBaseline.current) ||
+                      onboardingUnconfirmed
+                    ) {
+                      setConfirmDiscardApplication(true);
+                    } else {
+                      setOnboardingOpen(false);
+                    }
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+              {confirmDiscardApplication && (
+                <div role="group" aria-label="Discard application changes" style={errBox}>
+                  <p>
+                    Discard the local changes? Saved drafts remain in the queue. If the last outcome
+                    was unconfirmed, refresh and inspect the queue before retrying.
+                  </p>
+                  <button
+                    ref={keepEditingRef}
+                    type="button"
+                    style={btn}
+                    onClick={() => {
+                      setConfirmDiscardApplication(false);
+                      cancelApplicationRef.current?.focus();
+                    }}
+                  >
+                    Keep editing
+                  </button>{' '}
+                  <button
+                    type="button"
+                    style={btn}
+                    onClick={() => {
+                      setConfirmDiscardApplication(false);
+                      setOnboardingOpen(false);
+                      setEditingDraftId(null);
+                      setEditingDraftRef(null);
+                      setEditingDraftVersion(undefined);
+                      setOnboardingError('');
+                    }}
+                  >
+                    Discard changes
+                  </button>
+                </div>
+              )}
+              <fieldset
+                disabled={onboardingBusy || confirmDiscardApplication}
+                className="agent-network-form-fields"
+              >
+                <p style={{ ...smallMuted, marginTop: 4, marginBottom: 10 }}>
+                  Save an editable <code>DRAFT</code> at any time or submit directly into the{' '}
+                  <code>SUBMITTED</code> review queue. Applicant reference becomes the canonical
+                  Agent reference upon approval.
+                </p>
+
+                {onboardingError && (
+                  <div style={errBox} role="alert">
+                    {onboardingError}
+                  </div>
+                )}
+
+                <div style={formGrid}>
+                  <label style={formFieldLabel}>
+                    Applicant reference (canonical Agent ref)
+                    <input
+                      aria-label="Applicant reference"
+                      placeholder="e.g. AGT-ABJ-001"
+                      value={applicationForm.applicantReference}
+                      readOnly={Boolean(editingDraftId)}
+                      onChange={(e) =>
+                        setApplicationForm((cur) => ({
+                          ...cur,
+                          applicantReference: e.target.value,
+                        }))
+                      }
+                      style={{
+                        ...inlineInput,
+                        background: editingDraftId ? 'var(--mn-surface-sunken, #eef3f0)' : '#fff',
+                      }}
+                      disabled={onboardingBusy}
+                      maxLength={160}
+                    />
+                  </label>
+
+                  <label style={formFieldLabel}>
+                    Agent Class
+                    {activeClassOptions.length > 0 ? (
+                      <>
+                        <select
+                          aria-label="Application Agent class"
+                          value={applicationForm.agentClassId}
+                          onChange={(e) =>
+                            setApplicationForm((cur) => ({ ...cur, agentClassId: e.target.value }))
+                          }
+                          style={inlineInput}
+                          disabled={onboardingBusy}
+                        >
+                          <option value="">Select active Agent Class…</option>
+                          {activeClassOptions.map((cls) => (
+                            <option key={cls.id} value={cls.id}>
+                              {cls.name} ({cls.code})
+                              {/*
+                                A "default" suffix appears ONLY for a class a policy/configuration
+                                record appoints. The oldest active class gets no label: it is not
+                                more approved than its siblings, and implying otherwise is how an
+                                operator accepts services, fees, commissions and limits they never
+                                reviewed.
+                              */}
+                              {cls.id === selectedDefaultClassId ? ' — approved default' : ''}
+                            </option>
+                          ))}
+                        </select>
+                        <span style={smallMuted} data-testid="onboarding-class-provenance">
+                          {/*
+                            Only claim a "default" when one actually exists AND this is that class.
+                            With no policy/configuration record there is no default at all, so an
+                            empty selector must not read as "pre-filled".
+                          */}
+                          {applicationForm.agentClassId === ''
+                            ? 'No class selected'
+                            : selectedDefaultClassId !== '' &&
+                                applicationForm.agentClassId === selectedDefaultClassId
+                              ? 'Pre-filled with the approved default class'
+                              : 'Explicitly selected by you'}
+                          {applicationForm.agentClassId
+                            ? ` — ${selectedOnboardingClass ? `${selectedOnboardingClass.name} (${selectedOnboardingClass.code})` : applicationForm.agentClassId}. That class decides which services this Agent will be permitted to perform, and which fees, commissions and limits apply.`
+                            : ' — choose the class this Agent will operate under. No default is applied.'}
+                        </span>
+                        {applicationForm.agentClassId === '' ? (
+                          <span
+                            style={smallMuted}
+                            role="status"
+                            data-testid="onboarding-class-required"
+                          >
+                            {classOnboardingDefault?.approvedDefaultBasis ??
+                              'No approved Agent class default exists: no policy or configuration record appoints one. Select a class explicitly.'}
+                          </span>
+                        ) : null}
+                      </>
+                    ) : (
+                      <input
+                        aria-label="Application Agent class reference"
+                        placeholder={
+                          classCatalogLoading
+                            ? 'Loading Agent classes…'
+                            : 'Active Agent Class code or reference'
+                        }
+                        value={applicationForm.agentClassReference || applicationForm.agentClassId}
+                        onChange={(e) =>
+                          setApplicationForm((cur) => ({
+                            ...cur,
+                            agentClassReference: e.target.value,
+                          }))
+                        }
+                        style={inlineInput}
+                        disabled={onboardingBusy}
+                      />
+                    )}
+                  </label>
+
+                  <label style={formFieldLabel}>
+                    Business / trading name
+                    <input
+                      aria-label="Business name"
+                      placeholder="Registered or trading business name"
+                      value={applicationForm.businessName}
+                      onChange={(e) =>
+                        setApplicationForm((cur) => ({ ...cur, businessName: e.target.value }))
+                      }
+                      style={inlineInput}
+                      disabled={onboardingBusy}
+                      maxLength={320}
+                    />
+                  </label>
+
+                  <label style={formFieldLabel}>
+                    Contact email
+                    <input
+                      aria-label="Contact email"
+                      type="email"
+                      placeholder="applicant@example.com"
+                      value={applicationForm.contactEmail}
+                      onChange={(e) =>
+                        setApplicationForm((cur) => ({ ...cur, contactEmail: e.target.value }))
+                      }
+                      style={inlineInput}
+                      disabled={onboardingBusy}
+                      maxLength={320}
+                    />
+                  </label>
+
+                  <label style={formFieldLabel}>
+                    Principal contact name
+                    <input
+                      aria-label="Principal contact name"
+                      placeholder="Full name of applicant / proprietor"
+                      value={applicationForm.contactPersonName}
+                      onChange={(e) =>
+                        setApplicationForm((cur) => ({ ...cur, contactPersonName: e.target.value }))
+                      }
+                      style={inlineInput}
+                      disabled={onboardingBusy}
+                    />
+                  </label>
+
+                  <label style={formFieldLabel}>
+                    Contact phone
+                    <input
+                      aria-label="Contact phone"
+                      placeholder="e.g. +2348012345678"
+                      value={applicationForm.contactPhone}
+                      onChange={(e) =>
+                        setApplicationForm((cur) => ({ ...cur, contactPhone: e.target.value }))
+                      }
+                      style={inlineInput}
+                      disabled={onboardingBusy}
+                    />
+                  </label>
+
+                  <label style={formFieldLabel}>
+                    Operating address
+                    <input
+                      aria-label="Operating address"
+                      placeholder="Primary shop / desk street address"
+                      value={applicationForm.businessAddress}
+                      onChange={(e) =>
+                        setApplicationForm((cur) => ({ ...cur, businessAddress: e.target.value }))
+                      }
+                      style={inlineInput}
+                      disabled={onboardingBusy}
+                    />
+                  </label>
+
+                  <label style={formFieldLabel}>
+                    Operating city
+                    <input
+                      aria-label="Operating city"
+                      placeholder="City (optional)"
+                      value={applicationForm.city}
+                      onChange={(e) =>
+                        setApplicationForm((cur) => ({ ...cur, city: e.target.value }))
+                      }
+                      style={inlineInput}
+                      disabled={onboardingBusy}
+                    />
+                  </label>
+
+                  <label style={formFieldLabel}>
+                    Operating state
+                    <input
+                      aria-label="Operating state"
+                      placeholder="State (optional)"
+                      value={applicationForm.state}
+                      onChange={(e) =>
+                        setApplicationForm((cur) => ({ ...cur, state: e.target.value }))
+                      }
+                      style={inlineInput}
+                      disabled={onboardingBusy}
+                    />
+                  </label>
+
+                  <label style={formFieldLabel}>
+                    CAC / registration reference (optional)
+                    <input
+                      aria-label="Registration reference"
+                      placeholder="e.g. RC-123456"
+                      value={applicationForm.registrationNumber}
+                      onChange={(e) =>
+                        setApplicationForm((cur) => ({
+                          ...cur,
+                          registrationNumber: e.target.value,
+                        }))
+                      }
+                      style={inlineInput}
+                      disabled={onboardingBusy}
+                    />
+                  </label>
+
+                  <label style={formFieldLabel}>
+                    Primary KYC / evidence reference
+                    <input
+                      aria-label="Primary evidence reference"
+                      placeholder="Verified ID / dossier reference"
+                      value={applicationForm.kycDocumentReference}
+                      onChange={(e) =>
+                        setApplicationForm((cur) => ({
+                          ...cur,
+                          kycDocumentReference: e.target.value,
+                        }))
+                      }
+                      style={inlineInput}
+                      disabled={onboardingBusy}
+                    />
+                  </label>
+
+                  <label style={formFieldLabel}>
+                    Verification notes (optional)
+                    <input
+                      aria-label="Verification notes"
+                      placeholder="Field verification or compliance notes"
+                      value={applicationForm.notes}
+                      onChange={(e) =>
+                        setApplicationForm((cur) => ({ ...cur, notes: e.target.value }))
+                      }
+                      style={inlineInput}
+                      disabled={onboardingBusy}
+                    />
+                  </label>
+                </div>
+
+                {requiredInfoKeys.length > 0 && (
+                  <div style={{ marginTop: 10 }}>
+                    <strong style={{ fontSize: 12 }}>
+                      Class-Required Applicant Information ({selectedOnboardingClass?.code})
+                    </strong>
+                    <div style={{ ...formGrid, marginTop: 6 }}>
+                      {requiredInfoKeys.map((infoKey) => (
+                        <label key={infoKey} style={formFieldLabel}>
+                          {infoKey}
+                          <input
+                            aria-label={`Required info: ${infoKey}`}
+                            placeholder={`Enter ${infoKey}`}
+                            value={applicationForm.classInformation[infoKey] || ''}
+                            onChange={(e) =>
+                              setApplicationForm((cur) => ({
+                                ...cur,
+                                classInformation: {
+                                  ...cur.classInformation,
+                                  [infoKey]: e.target.value,
+                                },
+                              }))
+                            }
+                            style={inlineInput}
+                            disabled={onboardingBusy}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {requiredDocKeys.length > 0 && (
+                  <div style={{ marginTop: 10 }}>
+                    <strong style={{ fontSize: 12 }}>
+                      Class-Required Evidence References ({selectedOnboardingClass?.code})
+                    </strong>
+                    <div style={{ ...formGrid, marginTop: 6 }}>
+                      {requiredDocKeys.map((docKey) => (
+                        <label key={docKey} style={formFieldLabel}>
+                          {docKey}
+                          <input
+                            aria-label={`Required evidence: ${docKey}`}
+                            placeholder={`Document reference for ${docKey}`}
+                            value={applicationForm.documentEvidence[docKey] || ''}
+                            onChange={(e) =>
+                              setApplicationForm((cur) => ({
+                                ...cur,
+                                documentEvidence: {
+                                  ...cur.documentEvidence,
+                                  [docKey]: e.target.value,
+                                },
+                              }))
+                            }
+                            style={inlineInput}
+                            disabled={onboardingBusy}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div style={{ ...actionRow, marginTop: 12 }}>
+                  <button
+                    type="button"
+                    style={btn}
+                    disabled={onboardingBusy || onboardingUnconfirmed}
+                    onClick={() => void saveApplicationDraft()}
+                  >
+                    {onboardingBusy ? 'Saving…' : 'Save draft'}
+                  </button>
+                  <button
+                    type="submit"
+                    style={successBtn}
+                    disabled={onboardingBusy || onboardingUnconfirmed}
+                  >
+                    {onboardingBusy ? 'Submitting…' : 'Submit application for review'}
+                  </button>
+                </div>
+              </fieldset>
+              </div>
+              <aside className="agent-onboarding-context" aria-label="Application context" data-testid="agent-onboarding-context">
+                <h3>Application context</h3>
+                <dl>
+                  <div><dt>Applicant</dt><dd>{applicationForm.contactPersonName || 'Not entered'}</dd></div>
+                  <div><dt>Application</dt><dd>{editingDraftRef || 'Not saved yet'}</dd></div>
+                  <div><dt>State</dt><dd>{editingDraftId ? 'Draft' : 'Not saved'}</dd></div>
+                  <div><dt>Operational wallet</dt><dd>Not activated</dd></div>
+                </dl>
+              </aside>
+              </div>
+            </form>
+          )}
+
+          {applicationsError && (
+            <div style={errBox} role="alert">
+              {applicationsError}
+            </div>
+          )}
+          {applicationsLoading && (
+            <p role="status">
+              Refreshing the application queue; actions are unavailable until the read completes.
+            </p>
+          )}
+          {applicationsReviewPending && (
+            <div style={boundaryBox} role="status">
+              <strong>Application review required.</strong> The last outcome is unconfirmed or
+              conflicted. Refresh the queue and independently inspect the application and available
+              audit history before another action. A missing record or fresh read cannot exclude a
+              late commit, and this local lock is lost on confirmed exit or session change.
+              {applicationsReviewReady && (
+                <button
+                  type="button"
+                  style={smallBtn}
+                  onClick={() => {
+                    if (
+                      onboardingOpen &&
+                      !window.confirm(
+                        'Acknowledge review and discard the local application editor? Copy any needed entries before continuing.',
+                      )
+                    )
+                      return;
+                    setOnboardingOpen(false);
+                    setOnboardingUnconfirmed(false);
+                    setConfirmDiscardApplication(false);
+                    setEditingDraftId(null);
+                    setEditingDraftRef(null);
+                    setEditingDraftVersion(undefined);
+                    setApplicationForm(EMPTY_APPLICATION_FORM);
+                    setOnboardingError('');
+                    setApplicationsReviewPending(false);
+                    setApplicationsReviewReady(false);
+                    setApplicationsNeedRefresh(false);
+                    setApplicationsError('');
+                  }}
+                >
+                  I reviewed the application and audit history
+                </button>
+              )}
+            </div>
+          )}
+          {applicationsMsg && (
+            <div style={successBox} role="status">
+              {applicationsMsg}
+            </div>
+          )}
+          {applicationsLoaded &&
+            (() => {
+              const visibleApps = applications.filter((a) =>
+                applicationStatusFilter ? a.status === applicationStatusFilter : true,
+              );
+              return visibleApps.length === 0 ? (
+                <div style={empty}>No Agent onboarding applications found.</div>
+              ) : (
+                <ScrollRegion label="Agent records" hint="Scroll horizontally to see all columns.">
+                  <table className="mn-data-table" style={table}>
+                    <thead>
+                      <tr>
+                        <th>Reference</th>
+                        <th>Business / Applicant</th>
+                        <th>Class</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleApps.map((app) => {
+                        const busy =
+                          Boolean(applicationBusyId) ||
+                          onboardingBusy ||
+                          onboardingOpen ||
+                          applicationsLoading ||
+                          applicationsNeedRefresh ||
+                          !canChangeApplications;
+                        const isDraft = app.status === 'DRAFT';
+                        const canReviewOrDecide =
+                          app.status === 'SUBMITTED' || app.status === 'UNDER_REVIEW';
+                        /*
+                         * Separation of duties, stated where the operator looks for the Approve
+                         * button. The backend decides (and enforces); this only explains the
+                         * decision in place of a button that would fail.
+                         */
+                        const selfSubmitted = app.selfSubmitted === true;
+                        const canDecideThisRow = canReviewOrDecide && !selfSubmitted;
+                        // Application approval and Agent activation are separate. Use the review
+                        // projection, not the (possibly filtered or off-page) Agent directory.
+                        const canActivateFromApp =
+                          canActivate &&
+                          app.status === 'APPROVED' &&
+                          (!app.agentId || app.linkedAgentStatus === 'PENDING');
+                        const matchedClass = classCatalog.find((c) => c.id === app.agentClassId);
+                        return (
+                          /*
+                           * Identified per row: several applications share the page, and
+                           * "Activate agent" is per row. Without this, an automated operator (or a
+                           * support runbook) matches `.first()` and activates somebody else's
+                           * application.
+                           */
+                          <tr key={app.id} data-testid={`application-row-${app.id}`}>
+                            <td style={cell}>
+                              <strong>{app.reference}</strong>
+                              {app.agentId && (
+                                <div style={smallMuted}>
+                                  Agent: <code>{app.agentId}</code>
+                                  {app.linkedAgentStatus && (
+                                    <div>Linked Agent: {app.linkedAgentStatus}</div>
+                                  )}
+                                </div>
+                              )}
+                            </td>
+                            <td style={cell}>
+                              {app.businessName || app.applicantReference}
+                              {app.contactEmail && <div style={smallMuted}>{app.contactEmail}</div>}
+                              {app.rejectionReason && (
+                                <div style={smallMuted}>Rejected: {app.rejectionReason}</div>
+                              )}
+                            </td>
+                            <td style={cell}>
+                              {matchedClass ? (
+                                `${matchedClass.name} (${matchedClass.code})`
+                              ) : (
+                                <code>{app.agentClassId}</code>
+                              )}
+                            </td>
+                            <td style={cell}>
+                              <span style={badge(app.status)}>{app.status}</span>
+                            </td>
+                            <td style={cell}>
+                              <div style={actionRow}>
+                                <button
+                                  type="button"
+                                  style={smallBtn}
+                                  disabled={inspectAppLoading}
+                                  onClick={() => void inspectApplication(app.id)}
+                                >
+                                  Inspect details
+                                </button>
+                                {isDraft && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      style={smallBtn}
+                                      disabled={
+                                        busy ||
+                                        onboardingBusy ||
+                                        onboardingOpen ||
+                                        Boolean(applicationBusyId)
+                                      }
+                                      onClick={() => void openDraftEditor(app)}
+                                    >
+                                      Edit draft
+                                    </button>
+                                    <button
+                                      type="button"
+                                      style={successBtn}
+                                      disabled={
+                                        busy ||
+                                        onboardingBusy ||
+                                        onboardingOpen ||
+                                        Boolean(applicationBusyId)
+                                      }
+                                      onClick={() => void submitDraftFromQueue(app)}
+                                    >
+                                      Submit draft
+                                    </button>
+                                  </>
+                                )}
+                                {app.status === 'SUBMITTED' && (
+                                  <button
+                                    type="button"
+                                    style={smallBtn}
+                                    disabled={busy}
+                                    onClick={() => void handleApplicationAction(app, 'review')}
+                                  >
+                                    Mark under review
+                                  </button>
+                                )}
+                                {selfSubmitted && (
+                                  <p style={smallMuted} data-testid="application-sod-blocked">
+                                    You submitted this application, so you cannot approve it.
+                                    Separation of duties requires a different operator holding
+                                    review permission to decide it.
+                                  </p>
+                                )}
+                                {canDecideThisRow && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      style={successBtn}
+                                      disabled={busy}
+                                      onClick={() => void handleApplicationAction(app, 'approve')}
+                                    >
+                                      Approve
+                                    </button>
+                                    <input
+                                      aria-label={`Rejection reason for ${app.reference}`}
+                                      placeholder="Rejection reason"
+                                      value={rejectReasons[app.id] || ''}
+                                      onChange={(e) =>
+                                        setRejectReasons((cur) => ({
+                                          ...cur,
+                                          [app.id]: e.target.value,
+                                        }))
+                                      }
+                                      style={inlineInput}
+                                      disabled={busy}
+                                    />
+                                    <button
+                                      type="button"
+                                      style={dangerBtn}
+                                      disabled={busy || !(rejectReasons[app.id] || '').trim()}
+                                      onClick={() => void handleApplicationAction(app, 'reject')}
+                                    >
+                                      Reject
+                                    </button>
+                                  </>
+                                )}
+                                {canActivateFromApp && (
+                                  <>
+                                    <AgentOnboardingPreActivationPanel
+                                      agentClassId={app.agentClassId}
+                                      agentClass={
+                                        matchedClass
+                                          ? {
+                                              id: matchedClass.id,
+                                              code: matchedClass.code,
+                                              name: matchedClass.name,
+                                              isActive: matchedClass.isActive,
+                                              applicableServices: matchedClass.applicableServices,
+                                            }
+                                          : null
+                                      }
+                                    />
+                                    <button
+                                      type="button"
+                                      style={successBtn}
+                                      disabled={busy}
+                                      onClick={() => void handleApplicationAction(app, 'activate')}
+                                    >
+                                      Activate agent
+                                    </button>
+                                  </>
+                                )}
+                                {app.agentId && (
+                                  <button
+                                    type="button"
+                                    style={smallBtn}
+                                    disabled={agentBusy}
+                                    onClick={() => app.agentId && findAgentDetail(app.agentId)}
+                                  >
+                                    Open agent
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </ScrollRegion>
+              );
+            })()}
+
+          {inspectedApplication &&
+            (() => {
+              const app = inspectedApplication;
+              const panelBusy =
+                Boolean(applicationBusyId) ||
+                onboardingBusy ||
+                onboardingOpen ||
+                applicationsLoading ||
+                applicationsNeedRefresh ||
+                !canChangeApplications;
+              const selfSubmittedHere = app.selfSubmitted === true;
+              const canReview = app.status === 'SUBMITTED';
+              const canDecide = app.status === 'SUBMITTED' || app.status === 'UNDER_REVIEW';
+              const reasonText = (rejectReasons[app.id] || '').trim();
+              const payloadEntries = app.payload ? Object.entries(app.payload) : [];
+              const detailClass = classCatalog.find((c) => c.id === app.agentClassId);
+              const authorityText: Record<string, string> = {
+                DRAFT: 'Not yet submitted. Submit the saved draft for review.',
+                SUBMITTED: 'Awaiting independent review by an operator other than the submitter.',
+                UNDER_REVIEW:
+                  'Under review. Decide as an operator other than the submitter.',
+                APPROVED:
+                  'Approved. Activation is a separate step and creates the Agent.',
+                REJECTED: 'Rejected. The rejection reason is recorded on the application.',
+              };
+              /*
+               * Approval creates a PENDING Agent linked to the application; activation moves it to
+               * ACTIVE. The detail projection does not carry the linked status, so take it from the
+               * queue projection (the same rule the queue row uses).
+               */
+              const linkedStatus =
+                app.linkedAgentStatus ??
+                applications.find((a) => a.id === app.id)?.linkedAgentStatus ??
+                null;
+              const activatable =
+                app.status === 'APPROVED' && (!app.agentId || linkedStatus === 'PENDING');
+              const linkedToAgent = !!app.agentId && !activatable;
+              const activatedHere = activationResult?.applicationId === app.id ? activationResult : null;
+              return (
+                <section
+                  style={{ ...card, marginTop: 12 }}
+                  data-testid="inspected-agent-application"
+                  aria-label={`Review Agent application ${app.reference}`}
+                >
+                  <div style={sectionHead}>
+                    <strong>Review Agent application</strong>
+                    <button
+                      type="button"
+                      style={smallBtn}
+                      onClick={() => {
+                        inspectedIdRef.current = null;
+                        setInspectedApplication(null);
+                      }}
+                    >
+                      Close detail
+                    </button>
+                  </div>
+                  <div className="agent-review-body" data-testid="application-review-detail">
+                    <div className="agent-review-main">
+                      <h4 className="agent-review-title">Application · {app.reference}</h4>
+                      <dl className="agent-review-facts">
+                        <div>
+                          <dt>Business</dt>
+                          <dd>{app.businessName || '—'}</dd>
+                        </div>
+                        <div>
+                          <dt>Applicant</dt>
+                          <dd>{app.applicantReference}</dd>
+                        </div>
+                        <div>
+                          <dt>Requested class</dt>
+                          <dd>
+                            {detailClass
+                              ? `${detailClass.name} (${detailClass.code})`
+                              : <code>{app.agentClassId}</code>}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Contact email</dt>
+                          <dd>{app.contactEmail || '—'}</dd>
+                        </div>
+                        <div>
+                          <dt>Status</dt>
+                          <dd>
+                            <span style={badge(app.status)}>{app.status}</span>
+                          </dd>
+                        </div>
+                      </dl>
+
+                      {canDecide && (
+                        <div className="agent-review-decision">
+                          <label htmlFor="agent-review-reason">
+                            <strong>Rejection reason</strong>
+                          </label>
+                          <input
+                            id="agent-review-reason"
+                            aria-label={`Rejection reason for ${app.reference}`}
+                            placeholder="Required to reject. Not recorded on approve."
+                            value={rejectReasons[app.id] || ''}
+                            onChange={(e) =>
+                              setRejectReasons((cur) => ({ ...cur, [app.id]: e.target.value }))
+                            }
+                            style={inlineInput}
+                            disabled={panelBusy}
+                          />
+                          {selfSubmittedHere && (
+                            <p style={smallMuted} data-testid="application-sod-blocked">
+                              You submitted this application, so you cannot approve or reject it.
+                              Separation of duties requires a different operator holding review
+                              permission to decide it.
+                            </p>
+                          )}
+                          <div style={actionRow}>
+                            {canReview && (
+                              <button
+                                type="button"
+                                style={smallBtn}
+                                disabled={panelBusy}
+                                onClick={() => void handleApplicationAction(app, 'review')}
+                              >
+                                Mark under review
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              style={successBtn}
+                              disabled={panelBusy || selfSubmittedHere}
+                              aria-disabled={selfSubmittedHere}
+                              onClick={() => void handleApplicationAction(app, 'approve')}
+                            >
+                              Approve application
+                            </button>
+                            <button
+                              type="button"
+                              style={dangerBtn}
+                              disabled={panelBusy || selfSubmittedHere || !reasonText}
+                              aria-disabled={selfSubmittedHere}
+                              onClick={() => void handleApplicationAction(app, 'reject')}
+                            >
+                              Reject application
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {activatable && (
+                        <div className="agent-review-callout" role="note">
+                          <strong>Approval is not activation</strong>
+                          <p>
+                            The applicant does not become an operational Agent merely because the
+                            review was approved. Activation is a separate, permitted step below.
+                          </p>
+                        </div>
+                      )}
+
+                      <section
+                        className="agent-activation-body"
+                        aria-label="Activation review"
+                        data-testid="application-activation-review"
+                      >
+                        <div className="agent-activation-main">
+                          <h5>Approved application · activate</h5>
+                          {!activatable && !linkedToAgent && (
+                            <p style={smallMuted} data-testid="activation-not-available">
+                              Activation is not available until the application is APPROVED. It is
+                              currently {app.status}.
+                            </p>
+                          )}
+                          {activatable && (
+                            <>
+                              <dl className="agent-review-facts">
+                                <div>
+                                  <dt>Application</dt>
+                                  <dd>{app.reference}</dd>
+                                </div>
+                                <div>
+                                  <dt>Business</dt>
+                                  <dd>{app.businessName || '—'}</dd>
+                                </div>
+                                <div>
+                                  <dt>Approved class</dt>
+                                  <dd>{detailClass ? detailClass.name : app.agentClassId}</dd>
+                                </div>
+                                <div>
+                                  <dt>Linked Agent</dt>
+                                  <dd>
+                                    {app.agentId ? (
+                                      <>
+                                        <code>{app.agentId}</code> · PENDING
+                                      </>
+                                    ) : (
+                                      'Created on activation'
+                                    )}
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt>State</dt>
+                                  <dd>
+                                    <span style={badge('APPROVED')}>Approved</span>
+                                  </dd>
+                                </div>
+                              </dl>
+                              <div className="agent-review-callout" role="note">
+                                <strong>Activation creates the operational result</strong>
+                                <p>
+                                  Use the real activation response. An expired or changed application
+                                  cannot be silently substituted.
+                                </p>
+                              </div>
+                              <AgentOnboardingPreActivationPanel
+                                agentClassId={app.agentClassId}
+                                agentClass={
+                                  detailClass
+                                    ? {
+                                        id: detailClass.id,
+                                        code: detailClass.code,
+                                        name: detailClass.name,
+                                        isActive: detailClass.isActive,
+                                        applicableServices: detailClass.applicableServices,
+                                      }
+                                    : null
+                                }
+                              />
+                              {canActivate ? (
+                                <button
+                                  type="button"
+                                  style={successBtn}
+                                  disabled={panelBusy}
+                                  onClick={() =>
+                                    void handleApplicationAction(
+                                      { ...app, linkedAgentStatus: linkedStatus },
+                                      'activate',
+                                    )
+                                  }
+                                >
+                                  Activate approved Agent
+                                </button>
+                              ) : (
+                                <p style={smallMuted}>
+                                  Your role does not hold permission to activate Agents.
+                                </p>
+                              )}
+                            </>
+                          )}
+                          {linkedToAgent && (
+                            <p style={smallMuted}>
+                              Linked Agent: <code>{app.agentId}</code>
+                              {linkedStatus ? ` · ${linkedStatus}` : ''}
+                            </p>
+                          )}
+                        </div>
+                        <aside className="agent-activation-aside" aria-label="After activation">
+                          <h5>After activation</h5>
+                          <dl className="agent-review-facts agent-review-facts--stack">
+                            <div>
+                              <dt>Agent reference</dt>
+                              <dd data-testid="activation-agent-reference">
+                                {activatedHere
+                                  ? activatedHere.reference
+                                  : app.agentId
+                                    ? 'Linked (see Agent record)'
+                                    : 'Returned by the server'}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt>Wallet / receiving number</dt>
+                              <dd>Only if supplied by the service</dd>
+                            </div>
+                            <div>
+                              <dt>Credentials</dt>
+                              <dd>Separate governed issuance</dd>
+                            </div>
+                          </dl>
+                          {activatedHere && (
+                            <div
+                              className="agent-review-callout agent-review-callout--ok"
+                              role="status"
+                              data-testid="activation-result"
+                            >
+                              <strong>Activated</strong>
+                              <p>
+                                Agent <code>{activatedHere.reference}</code> was created from this
+                                application and is ACTIVE.
+                              </p>
+                            </div>
+                          )}
+                          {!!app.agentId && (
+                            <button
+                              type="button"
+                              style={smallBtn}
+                              disabled={agentBusy}
+                              onClick={() => app.agentId && findAgentDetail(app.agentId)}
+                            >
+                              Open Agent record
+                            </button>
+                          )}
+                        </aside>
+                      </section>
+                    </div>
+
+                    <aside className="agent-review-evidence" aria-label="Review evidence">
+                      <h5>Review evidence</h5>
+                      <dl className="agent-review-facts agent-review-facts--stack">
+                        <div>
+                          <dt>Submitted items</dt>
+                          <dd>{payloadEntries.length}</dd>
+                        </div>
+                        <div>
+                          <dt>Version</dt>
+                          <dd>{app.version != null ? `v${app.version}` : '—'}</dd>
+                        </div>
+                        <div>
+                          <dt>Current authority</dt>
+                          <dd>{authorityText[app.status] || app.status}</dd>
+                        </div>
+                      </dl>
+                      {payloadEntries.length > 0 && (
+                        <>
+                          <h6>Submitted questionnaire / evidence metadata</h6>
+                          <ul style={compactList} data-testid="application-evidence-list">
+                            {payloadEntries.map(([k, v]) => (
+                              <li key={k} style={compactListItem}>
+                                <span>
+                                  <code>{k}</code>
+                                </span>
+                                <span>{typeof v === 'object' ? JSON.stringify(v) : String(v)}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
+                    </aside>
+                  </div>
+                </section>
+              );
+            })()}
+        </section>
+      )}
+
+      {canManageFunding && (
+        <div>
+          {fundingTargetAgentId && (
+            <div style={noteBox}>
+              Funding panel targeted to Agent{' '}
+              {fundingTargetName ? (
+                <>
+                  <strong>{fundingTargetName}</strong> (
+                  <code>{fundingTargetReference || fundingTargetAgentId}</code>).{' '}
+                </>
+              ) : (
+                <>
+                  <code>{fundingTargetReference || fundingTargetAgentId}</code>.{' '}
+                </>
+              )}
+              <button
+                type="button"
+                style={smallBtn}
+                onClick={() => {
+                  if (mayChangeFundingTarget()) {
+                    setFundingTargetAgentId('');
+                    setFundingTargetIdentity({ reference: null, businessName: null });
+                  }
+                }}
+              >
+                Clear target
+              </button>
+            </div>
+          )}
+          <AgentFundingPanel
+            agentId={fundingTargetAgentId || undefined}
+            onFundingGuardChange={reportFundingGuard}
+            onOpenJournal={onOpenJournal}
+          />
+        </div>
+      )}
+
+      {!selected && detailLookupNotice}
     </div>
   );
 };

@@ -288,7 +288,9 @@ test('late financial position from another Agent never replaces the selected Age
   await screen.findByText('AG-old');
   const views = screen.getAllByRole('button', { name: 'Open Agent' });
   fireEvent.click(views[0]);
-  fireEvent.click(views[1]);
+  if (screen.queryByRole('button', { name: 'Back to directory' })) fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
+  if (screen.queryByRole('button', { name: 'Back to directory' })) fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
   expect((await screen.findAllByText('USD 12,345 minor units')).length).toBeGreaterThan(0);
   await act(async () => {
     old.resolve({
@@ -330,7 +332,7 @@ test('Agent list discards a late response from the previous filter', async () =>
   );
   render(<AgentNetworkScreen />);
   // Status filter is a select in the G01 directory row (same ACTIVE value and handler as before).
-  fireEvent.change(screen.getByLabelText('Agent status'), { target: { value: 'ACTIVE' } });
+  fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'ACTIVE' } });
   const row = (id: string) => ({
     id,
     reference: `REF-${id}`,
@@ -625,14 +627,16 @@ test('uncertain Agent access action warns before changing the selected Agent or 
   fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[0]);
   fireEvent.click(screen.getByRole('button', { name: 'Issue initial credential' }));
   await screen.findByText(/Credential request outcome may be uncertain/);
-  fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
+  // The full-page workspace has no directory row to open while a record is open: leaving it is the
+  // only way to change Agent, and that leave is the guarded action.
+  fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
   expect(confirm).toHaveBeenCalledTimes(1);
   expect(screen.getByText(/Credential request outcome may be uncertain/)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
   expect(confirm).toHaveBeenCalledTimes(2);
   expect(screen.getByText(/Credential request outcome may be uncertain/)).toBeTruthy();
   confirm.mockReturnValue(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
   expect(screen.queryByText(/Credential request outcome may be uncertain/)).toBeNull();
   confirm.mockRestore();
 });
@@ -744,7 +748,7 @@ test('Agent lifecycle conflict locks until review; rejected termination confirma
   confirm.mockRestore();
 });
 
-test('Agent detail drawer closes with Escape and restores focus without a write', async () => {
+test('Agent detail drawer closes with Back to directory and restores focus without a write', async () => {
   useAuthStore.setState({
     principal: {
       type: 'OPERATOR',
@@ -775,10 +779,11 @@ test('Agent detail drawer closes with Escape and restores focus without a write'
   const trigger = screen.getByRole('button', { name: 'Open Agent' });
   trigger.focus();
   fireEvent.click(trigger);
-  expect(screen.getByRole('dialog', { name: 'Agent details' })).toBeTruthy();
-  fireEvent.keyDown(document, { key: 'Escape' });
-  expect(screen.queryByRole('dialog', { name: 'Agent details' })).toBeNull();
-  expect(document.activeElement).toBe(trigger);
+  expect(screen.getByRole('region', { name: 'Agent workspace' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
+  expect(screen.queryByRole('region', { name: 'Agent workspace' })).toBeNull();
+  // The directory row that opened the record is unmounted on return, so focus moves to the directory heading.
+  expect(document.activeElement).toBe(document.getElementById('agent-directory'));
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 

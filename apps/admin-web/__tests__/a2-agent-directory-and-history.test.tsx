@@ -175,7 +175,7 @@ test('review queue opens an off-page Agent and only offers activation for a conf
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Activate agent' })).toBeNull());
   fireEvent.click(screen.getByRole('button', { name: 'Open agent' }));
   expect(
-    await within(await screen.findByRole('dialog', { name: 'Agent details' })).findByText(
+    await within(await screen.findByRole('region', { name: 'Agent workspace' })).findByText(
       offPage.reference,
     ),
   ).toBeTruthy();
@@ -208,7 +208,7 @@ test('a later selection supersedes an in-flight direct lookup', async () => {
   render(<AgentNetworkScreen initialAgentId={offPage.id} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Open Agent' }));
   await act(async () => older.resolve(offPage));
-  const dialog = within(screen.getByRole('dialog', { name: 'Agent details' }));
+  const dialog = within(screen.getByRole('region', { name: 'Agent workspace' }));
   expect(dialog.getByText(onPage.reference)).toBeTruthy();
   expect(dialog.queryByText(offPage.reference)).toBeNull();
   expect(get).not.toHaveBeenCalledWith(`/internal/agents/${offPage.id}/financial-position`);
@@ -385,7 +385,7 @@ test('late receiving-number data cannot appear in another Agent drawer', async (
   await screen.findByText(onPage.reference);
   fireEvent.click(view(onPage.reference));
   fireEvent.click(screen.getByRole('button', { name: 'Load receiving number' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
   fireEvent.click(view(offPage.reference));
   fireEvent.click(screen.getByRole('button', { name: 'Load receiving number' }));
   await screen.findByText('8222222222');

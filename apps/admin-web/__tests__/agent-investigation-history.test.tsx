@@ -152,6 +152,7 @@ test('late reads for one Agent cannot populate or lock another Agent workspace',
   const section = await open();
   await screen.findByText('wallet-one');
   fireEvent.click(within(section).getByRole('button', { name: 'Load Agent transactions' }));
+  if (screen.queryByRole('button', { name: 'Back to directory' })) fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
   fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
   await screen.findByText('wallet-two');
   fireEvent.click(screen.getByRole('button', { name: 'Load Agent transactions' }));
