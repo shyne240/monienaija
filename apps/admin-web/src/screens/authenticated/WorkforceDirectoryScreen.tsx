@@ -13,6 +13,7 @@ import {
   type WorkforcePrincipalDetail,
 } from '../../services/arena4-operations-api';
 import { useAuthStore } from '../../store/auth-store';
+import { EmptyState, LoadingState } from '../../design-system/workflow-states';
 import './arena4-operations.css';
 
 /**
@@ -302,7 +303,7 @@ const WorkforceDirectoryWorkspace: React.FC<{
         ) : null}
       </form>
 
-      {loading ? <p role="status">Loading workforce directory…</p> : null}
+      {loading ? <LoadingState label="Loading workforce directory…" rows={5} /> : null}
 
       {!loading && error ? (
         <Alert tone="danger" title="Unable to load the workforce directory">
@@ -319,30 +320,30 @@ const WorkforceDirectoryWorkspace: React.FC<{
       ) : null}
 
       {!loading && !error && page && page.total === 0 && !hasActiveFilters ? (
-        <div className="a4-ops__empty" role="status" data-testid="a4-workforce-empty-directory">
-          <strong>No staff records visible in your scope</strong>
-          <p className="a4-ops__muted">
-            No staff members are currently visible in your directory scope. If your institution
-            assignment has not been granted or was recently revoked, ask a platform administrator to
-            assign or restore your institution scope, then refresh this page.
-          </p>
-          <Button type="button" variant="secondary" onClick={() => void load(applied)}>
-            Refresh
-          </Button>
+        <div data-testid="a4-workforce-empty-directory">
+          <EmptyState
+            title="No staff records visible in your scope"
+            description="The directory read succeeded and returned no staff members in your scope. If your institution assignment has not been granted or was recently revoked, ask a platform administrator to assign or restore your institution scope, then refresh this page."
+            action={
+              <Button type="button" variant="secondary" onClick={() => void load(applied)}>
+                Refresh
+              </Button>
+            }
+          />
         </div>
       ) : null}
 
       {!loading && !error && page && page.total === 0 && hasActiveFilters ? (
-        <div className="a4-ops__empty" role="status" data-testid="a4-workforce-no-matches">
-          <strong>No matching staff members</strong>
-          <p className="a4-ops__muted">
-            No staff members in your scope match the current search or filter criteria. Clear your
-            filters to view everyone in your scope, or ask a platform administrator if you expected
-            staff from another institution.
-          </p>
-          <Button type="button" variant="secondary" onClick={clearFilters}>
-            Clear filters
-          </Button>
+        <div data-testid="a4-workforce-no-matches">
+          <EmptyState
+            title="No matching staff members"
+            description="The directory read succeeded and no staff members in your scope match the current search or filter criteria. Clear your filters to view everyone in your scope, or ask a platform administrator if you expected staff from another institution."
+            action={
+              <Button type="button" variant="secondary" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            }
+          />
         </div>
       ) : null}
 
