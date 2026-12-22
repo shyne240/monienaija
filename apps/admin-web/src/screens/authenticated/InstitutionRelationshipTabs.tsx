@@ -39,6 +39,7 @@ import {
 } from './institution-enrolment-console';
 import type { ApprovalRecord } from '../../utils/approval-evaluation';
 import { useConsoleData } from './institution-console-hooks';
+import { EmptyState, LoadingState } from '../../design-system/workflow-states';
 
 /**
  * ARENA 4 — institutional relationship tabs.
@@ -259,14 +260,12 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
             {affiliations.error}
           </Alert>
         ) : affiliations.loading && !affiliations.data ? (
-          <p className="mn-inst__hint" role="status">
-            Loading affiliations…
-          </p>
+          <LoadingState label="Loading affiliations…" rows={3} />
         ) : (affiliations.data ?? []).length === 0 ? (
-          <p className="mn-inst__hint">
-            No agent is affiliated to this institution. Registering the institution does not
-            affiliate anyone.
-          </p>
+          <EmptyState
+            title="No affiliated agents"
+            description="The affiliations read completed successfully. No agent is affiliated to this institution. Registering the institution does not affiliate anyone."
+          />
         ) : (
           <ScrollRegion
             label="Institution affiliations"
@@ -335,13 +334,12 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
           {history.error ? (
             <p className="mn-inst__hint">{history.error}</p>
           ) : history.loading && !history.data ? (
-            <p className="mn-inst__hint" role="status">
-              Loading history…
-            </p>
+            <LoadingState label="Loading history…" rows={3} />
           ) : (history.data ?? []).length === 0 ? (
-            <p className="mn-inst__hint">
-              No institutional affiliation has ever been recorded for this agent.
-            </p>
+            <EmptyState
+              title="No affiliation history"
+              description="The history read completed successfully. No institutional affiliation has ever been recorded for this agent."
+            />
           ) : (
             <ul className="mn-inst__timeline">
               {(history.data ?? []).map((row) => (
@@ -402,9 +400,7 @@ export const InstitutionAgentsTab: React.FC<{ institution: InstitutionSummary }>
             {directory.error}
           </Alert>
         ) : directory.loading && !directory.data ? (
-          <p className="mn-inst__hint" role="status">
-            Loading directory…
-          </p>
+          <LoadingState label="Loading directory…" rows={3} />
         ) : (
           <ScrollRegion label="Agent directory" hint="Scroll horizontally for all columns.">
             <table className="mn-inst__table">
@@ -790,14 +786,12 @@ export const InstitutionWorkforceTab: React.FC<{ institution: InstitutionSummary
             {assignments.error}
           </Alert>
         ) : assignments.loading && !assignments.data ? (
-          <p className="mn-inst__hint" role="status">
-            Loading assignments…
-          </p>
+          <LoadingState label="Loading assignments…" rows={3} />
         ) : (assignments.data ?? []).length === 0 ? (
-          <p className="mn-inst__hint">
-            No workforce principal is assigned to this institution. Only platform principals can act
-            on it until one is.
-          </p>
+          <EmptyState
+            title="No workforce assignments"
+            description="The assignments read completed successfully. No workforce principal is assigned to this institution. Only platform principals can act on it until one is."
+          />
         ) : (
           <ScrollRegion label="Workforce assignments" hint="Scroll horizontally for all columns.">
             <table className="mn-inst__table">
@@ -1244,11 +1238,12 @@ export const InstitutionEnrolmentsTab: React.FC<{
             {enrolments.error}
           </Alert>
         ) : enrolments.loading && !enrolments.data ? (
-          <p className="mn-inst__hint" role="status">
-            Loading enrolments…
-          </p>
+          <LoadingState label="Loading enrolments…" rows={3} />
         ) : (enrolments.data ?? []).length === 0 ? (
-          <p className="mn-inst__hint">No customer is enrolled at this institution.</p>
+          <EmptyState
+            title="No enrolments"
+            description="The enrolments read completed successfully. No customer is enrolled at this institution."
+          />
         ) : (
           <ScrollRegion label="Institution enrolments" hint="Scroll horizontally for all columns.">
             <table className="mn-inst__table">
@@ -1459,9 +1454,12 @@ export const InstitutionEnrolmentsTab: React.FC<{
             </Alert>
           ) : null}
           {approved.status === 'loading' ? (
-            <p className="mn-inst__hint" role="status" data-testid="approved-enrolment-loading">
-              Reading the approved enrolment change from the server…
-            </p>
+            <div data-testid="approved-enrolment-loading">
+              <LoadingState
+                label="Reading the approved enrolment change from the server…"
+                rows={2}
+              />
+            </div>
           ) : null}
           {approved.status === 'error' ? (
             <Alert tone="danger" title="Approved change unavailable">
@@ -1629,7 +1627,10 @@ export const InstitutionEnrolmentsTab: React.FC<{
           {lookupError ? <p className="mn-inst__hint">{lookupError}</p> : null}
           {lookup ? (
             lookup.length === 0 ? (
-              <p className="mn-inst__hint">This customer holds no institution enrolment.</p>
+              <EmptyState
+                  title="No enrolment for this customer"
+                  description="The lookup completed successfully. This customer holds no institution enrolment."
+                />
             ) : (
               <ul className="mn-inst__timeline">
                 {lookup.map((row) => (
@@ -1833,14 +1834,12 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
             {accounts.error}
           </Alert>
         ) : accounts.loading && !accounts.data ? (
-          <p className="mn-inst__hint" role="status">
-            Loading accounts…
-          </p>
+          <LoadingState label="Loading accounts…" rows={3} />
         ) : (accounts.data ?? []).length === 0 ? (
-          <p className="mn-inst__hint">
-            No institutional ledger account is open. Settlement, suspense and clearing accounts are
-            opened here; platform operations accounts are not yours to open.
-          </p>
+          <EmptyState
+            title="No institutional ledger accounts"
+            description="The accounts read completed successfully. No institutional ledger account is open. Settlement, suspense and clearing accounts are opened here; platform operations accounts are not yours to open."
+          />
         ) : (
           <ScrollRegion
             label="Institutional ledger accounts"
@@ -2001,11 +2000,12 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
             {attributions.error}
           </Alert>
         ) : attributions.loading && !attributions.data ? (
-          <p className="mn-inst__hint" role="status">
-            Loading attributions…
-          </p>
+          <LoadingState label="Loading attributions…" rows={3} />
         ) : (attributions.data ?? []).length === 0 ? (
-          <p className="mn-inst__hint">No wallet is attributed to this institution.</p>
+          <EmptyState
+            title="No attributed wallets"
+            description="The attributions read completed successfully. No wallet is attributed to this institution."
+          />
         ) : (
           <ScrollRegion label="Wallet attributions" hint="Scroll horizontally for all columns.">
             <table className="mn-inst__table">
@@ -2164,11 +2164,12 @@ export const InstitutionAccountsTab: React.FC<{ institution: InstitutionSummary 
           {unattributed.error ? (
             <p className="mn-inst__hint">{unattributed.error}</p>
           ) : unattributed.loading && !unattributed.data ? (
-            <p className="mn-inst__hint" role="status">
-              Loading unattributed accounts…
-            </p>
+            <LoadingState label="Loading unattributed accounts…" rows={3} />
           ) : (unattributed.data ?? []).length === 0 ? (
-            <p className="mn-inst__hint">No unattributed financial account was reported.</p>
+            <EmptyState
+            title="No unattributed accounts"
+            description="The unattributed-accounts read completed successfully. No unattributed financial account was reported."
+          />
           ) : (
             <ScrollRegion label="Unattributed accounts" hint="Scroll horizontally for all columns.">
               <table className="mn-inst__table">

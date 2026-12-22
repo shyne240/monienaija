@@ -1,6 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PageHeader, ScrollRegion } from '../../design-system/primitives';
-import { EmptyState, ErrorState, LoadingState } from '../../design-system/workflow-states';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  ResultReceipt,
+  UncertainWriteState,
+} from '../../design-system/workflow-states';
 import './commercial-config.css';
 import { WorkspaceDrawer } from '../../design-system/WorkspaceDrawer';
 import './operational-surfaces.css';
@@ -186,6 +192,19 @@ const SupportWorkspace: React.FC<SupportProps> = ({
     key: string;
     createdAt: number;
   } | null>(null);
+  // S03/S04/S06-S09: a reviewed snapshot is held locally and nothing is posted (and, for a
+  // message, no idempotency attempt/key is created) until the operator confirms that snapshot.
+  const [messageReview, setMessageReview] = useState<{
+    ticketId: string;
+    body: string;
+    isInternal: boolean;
+  } | null>(null);
+  const [statusReview, setStatusReview] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<{
+    title: string;
+    description: string;
+    facts: Array<{ label: string; value: string }>;
+  } | null>(null);
   const [pendingExit, setPendingExit] = useState<Ticket | 'close' | 'back' | null>(null);
   const [confirmAbandonMessage, setConfirmAbandonMessage] = useState(false);
   const hasDraft =
@@ -193,7 +212,14 @@ const SupportWorkspace: React.FC<SupportProps> = ({
     isInternalNote ||
     Boolean(messageAttempt) ||
     Boolean(selected && assignedToInput.trim() !== (selected.assignedTo ?? ''));
-  const supportGuard = saving || needsReload || hasDraft;
+  const supportGuard = saving || needsReload || hasDraft || Boolean(messageReview || statusReview);
+  // Recipient-aware copy: an agent ticket must never be described as customer-visible. Agent
+  // takes precedence, matching the Principal line below. Tickets without an agent keep the
+  // existing customer wording (their customerId may simply be absent from a list payload).
+  const recipientKind: 'agent' | 'customer' = selected?.agentId ? 'agent' : 'customer';
+  const recipientLabel = recipientKind === 'agent' ? 'Agent' : 'Customer';
+  const recipientId = recipientKind === 'agent' ? selected?.agentId : selected?.customerId;
+  const recipientVisibleLabel = `${recipientLabel}-visible`;
   useEffect(() => {
     onSupportGuardChange?.(supportGuard, saving);
   }, [onSupportGuardChange, supportGuard, saving]);
@@ -425,10 +451,13 @@ const SupportWorkspace: React.FC<SupportProps> = ({
     setDetailErr('');
     setMessagesError('');
     setMsgRes('');
+    setReceipt(null);
+    setStatusReview(null);
     if (!preserveDraft) {
       setMsgBody('');
       setIsInternalNote(false);
       setMessageAttempt(null);
+      setMessageReview(null);
     }
     if (!preserveDraft) setAssignedToInput('');
     setDetailLoading(true);
@@ -462,6 +491,9 @@ const SupportWorkspace: React.FC<SupportProps> = ({
     setMsgBody('');
     setIsInternalNote(false);
     setMsgRes('');
+    setReceipt(null);
+    setMessageReview(null);
+    setStatusReview(null);
     setDetailErr('');
   };
 
@@ -489,6 +521,8 @@ const SupportWorkspace: React.FC<SupportProps> = ({
     const target = pendingExit;
     setPendingExit(null);
     setMessageAttempt(null);
+    setMessageReview(null);
+    setStatusReview(null);
     setConfirmAbandonMessage(false);
     setNeedsReload(false);
     setReviewReady(false);
@@ -519,6 +553,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
     setSaving(true);
     setDetailErr('');
     setMsgRes('');
+    setReceipt(null);
     try {
       await work(selected, current);
     } catch (err: any) {
@@ -539,9 +574,20 @@ const SupportWorkspace: React.FC<SupportProps> = ({
     if (
       !selected ||
       messageAttempt ||
+      messageReview ||
       !ALLOWED_STATUS_TRANSITIONS[selected.status]?.includes(newStatus)
     )
       return;
+    // Resolution/closure is reviewed before anything is posted. Marking In progress is not a
+    // resolution, so it keeps its existing one-step behaviour. No reason field is collected:
+    // the existing status endpoint accepts only { status, version }.
+    if ((newStatus === 'RESOLVED' || newStatus === 'CLOSED') && statusReview !== newStatus) {
+      setStatusReview(newStatus);
+      setMsgRes('');
+      setReceipt(null);
+      return;
+    }
+    setStatusReview(null);
     await runMutation(async (ticket, current) => {
       if (!Number.isInteger(ticket.version)) throw new Error('Ticket version is unavailable');
       const updated = await ApiClient.post<Ticket>(
@@ -557,7 +603,25 @@ const SupportWorkspace: React.FC<SupportProps> = ({
         throw new Error('Status receipt did not match the requested update');
       if (!current()) return;
       setSelected(updated);
-      setMsgRes(`Status → ${newStatus}`);
+      setReceipt({
+        title: `Status → ${newStatus}`,
+        description:
+          newStatus === 'RESOLVED'
+            ? 'The ticket is now resolved. No message was sent by this action and no resolution reason was recorded.'
+            : newStatus === 'CLOSED'
+              ? 'The ticket is now closed and cannot receive new messages. No message was sent by this action and no closure reason was recorded.'
+              : 'The ticket status has been updated. No message was sent by this action.',
+        facts: [
+          { label: 'Ticket', value: updated.reference || updated.id },
+          { label: 'Previous status', value: ticket.status },
+          { label: 'New status', value: updated.status },
+          { label: 'Version', value: String(updated.version) },
+          {
+            label: 'Principal',
+            value: recipientId ? `${recipientLabel} ${recipientId}` : recipientLabel,
+          },
+        ],
+      });
       void latestFetchList.current();
     });
   };
@@ -651,6 +715,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
       inFlight.current ||
       pendingExit ||
       confirmAbandonMessage ||
+      Boolean(statusReview) ||
       detailLoading ||
       messagesLoading ||
       Boolean(messagesError)
@@ -658,6 +723,26 @@ const SupportWorkspace: React.FC<SupportProps> = ({
       return;
     const body = msgBody.trim();
     const isInternal = isInternalNote;
+    // Pre-send review (first attempt only): show the exact snapshot and stop. No POST is made
+    // and no idempotency attempt/key exists until Confirm send below. Retrying an existing
+    // locked attempt reuses its original key and does not create a second review/attempt.
+    if (!messageAttempt && !messageReview) {
+      setMessageReview({ ticketId: selected.id, body, isInternal });
+      setMsgRes('');
+      setReceipt(null);
+      return;
+    }
+    if (
+      messageReview &&
+      (messageReview.ticketId !== selected.id ||
+        messageReview.body !== body ||
+        messageReview.isInternal !== isInternal)
+    ) {
+      setDetailErr('The reviewed message no longer matches the draft. Review it again.');
+      setMessageReview(null);
+      return;
+    }
+    setMessageReview(null);
     let attempt = messageAttempt;
     if (
       attempt &&
@@ -709,7 +794,29 @@ const SupportWorkspace: React.FC<SupportProps> = ({
       if (!current()) return;
       setMessageAttempt(null);
       setMsgBody('');
-      setMsgRes(isInternal ? 'Internal note added.' : 'Customer-visible message added.');
+      setReceipt({
+        title: isInternal ? 'Internal note added.' : `${recipientVisibleLabel} message added.`,
+        description: isInternal
+          ? `Visible to operators only — it was not sent to the ${recipientKind} and did not change the ticket status.`
+          : `The ${recipientKind} can now read this message in the ticket history. The ticket status was not changed by sending it.`,
+        facts: [
+          { label: 'Ticket', value: ticket.reference || ticket.id },
+          { label: 'Message', value: receipt.id },
+          {
+            label: 'Visibility',
+            value: isInternal ? 'Internal operator note' : recipientVisibleLabel,
+          },
+          {
+            label: 'Recipient',
+            value: isInternal
+              ? 'Operators only'
+              : recipientId
+                ? `${recipientLabel} ${recipientId}`
+                : recipientLabel,
+          },
+          { label: 'Request reference', value: key },
+        ],
+      });
       setIsInternalNote(false);
       void fetchMessages(ticket.id);
     });
@@ -1444,6 +1551,15 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                 {msgRes}
               </div>
             )}
+            {receipt && (
+              <div data-testid="support-result-receipt">
+                <ResultReceipt
+                  title={receipt.title}
+                  description={receipt.description}
+                  facts={receipt.facts}
+                />
+              </div>
+            )}
             {needsReload && (
               <div role="status" style={helpText}>
                 The last action may have occurred. Independently inspect the ticket, messages and
@@ -1488,6 +1604,8 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                     saving ||
                     needsReload ||
                     Boolean(pendingExit) ||
+                    Boolean(messageReview) ||
+                    Boolean(statusReview) ||
                     staffLoading ||
                     assignableStaff.length === 0
                   }
@@ -1524,6 +1642,8 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                     needsReload ||
                     Boolean(pendingExit) ||
                     Boolean(messageAttempt) ||
+                    Boolean(messageReview) ||
+                    Boolean(statusReview) ||
                     selected.status === 'RESOLVED' ||
                     selected.status === 'CLOSED'
                   }
@@ -1541,6 +1661,8 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                   needsReload ||
                   Boolean(pendingExit) ||
                   Boolean(messageAttempt) ||
+                  Boolean(messageReview) ||
+                  Boolean(statusReview) ||
                   !assignedToInput.trim() ||
                   selected.status === 'RESOLVED' ||
                   selected.status === 'CLOSED'
@@ -1573,6 +1695,8 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                   needsReload ||
                   Boolean(pendingExit) ||
                   Boolean(messageAttempt) ||
+                  Boolean(messageReview) ||
+                  Boolean(statusReview) ||
                   !ALLOWED_STATUS_TRANSITIONS[selected.status]?.includes('IN_PROGRESS')
                 }
               >
@@ -1588,6 +1712,8 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                   needsReload ||
                   Boolean(pendingExit) ||
                   Boolean(messageAttempt) ||
+                  Boolean(messageReview) ||
+                  Boolean(statusReview) ||
                   !ALLOWED_STATUS_TRANSITIONS[selected.status]?.includes('RESOLVED')
                 }
               >
@@ -1603,12 +1729,61 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                   needsReload ||
                   Boolean(pendingExit) ||
                   Boolean(messageAttempt) ||
+                  Boolean(messageReview) ||
+                  Boolean(statusReview) ||
                   !ALLOWED_STATUS_TRANSITIONS[selected.status]?.includes('CLOSED')
                 }
               >
                 Close
               </button>
             </div>
+            {statusReview && (
+              <div
+                role="group"
+                aria-label="Review status change before applying"
+                data-testid="support-status-review"
+                style={helpText}
+              >
+                <p>
+                  <strong>
+                    Review {statusReview === 'RESOLVED' ? 'resolution' : 'closure'} before
+                    applying
+                  </strong>
+                </p>
+                <p>
+                  Ticket {selected.reference || selected.id}: {selected.status} → {statusReview}.
+                  Principal: {recipientLabel}
+                  {recipientId ? (
+                    <>
+                      {' '}
+                      <code>{recipientId}</code>
+                    </>
+                  ) : null}
+                  . This changes the ticket status only — it sends no message to the{' '}
+                  {recipientKind}, and no {statusReview === 'RESOLVED' ? 'resolution' : 'closure'}{' '}
+                  reason is recorded by this action.
+                  {statusReview === 'CLOSED'
+                    ? ' Closed tickets cannot receive new messages.'
+                    : ''}
+                </p>
+                <button
+                  type="button"
+                  style={smallBtn}
+                  disabled={saving}
+                  onClick={() => setStatusReview(null)}
+                >
+                  Cancel {statusReview === 'RESOLVED' ? 'resolution' : 'closure'}
+                </button>{' '}
+                <button
+                  type="button"
+                  style={statusReview === 'RESOLVED' ? successBtn : dangerBtn}
+                  disabled={saving || needsReload || Boolean(pendingExit)}
+                  onClick={() => void doStatus(statusReview)}
+                >
+                  Confirm {statusReview === 'RESOLVED' ? 'resolution' : 'close'}
+                </button>
+              </div>
+            )}
 
             <section style={messageSection} aria-label="Ticket messages">
               <div style={messagesHeader}>
@@ -1641,7 +1816,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                         <strong>{message.authorType}</strong> ·{' '}
                         {message.createdAt ? new Date(message.createdAt).toLocaleString() : '—'}
                         <span style={messageVisibility(message.isInternal)}>
-                          {message.isInternal ? 'Internal' : 'Customer-visible'}
+                          {message.isInternal ? 'Internal' : recipientVisibleLabel}
                         </span>
                       </div>
                       <p style={messageBody}>{message.body}</p>
@@ -1651,6 +1826,20 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               )}
             </section>
 
+            {messageAttempt && needsReload && !saving && (
+              <div data-testid="support-message-uncertain">
+                <UncertainWriteState
+                  requestReference={messageAttempt.key}
+                  attemptedAction={`${messageAttempt.isInternal ? 'Internal note' : `${recipientVisibleLabel} message`} on ticket ${selected.reference || selected.id}`}
+                  onReconcile={
+                    detailLoading || messagesLoading || pendingExit
+                      ? undefined
+                      : () => void open(selected, true)
+                  }
+                  reconcileLabel="Reload ticket and inspect history"
+                />
+              </div>
+            )}
             {messageAttempt && !saving && (
               <div role="status" style={helpText}>
                 Message outcome is not confirmed. Reload and inspect history. Retrying the same
@@ -1700,7 +1889,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
             <form
               onSubmit={addMessage}
               style={formRow}
-              aria-label={isInternalNote ? 'Add internal note' : 'Add customer-visible message'}
+              aria-label={isInternalNote ? 'Add internal note' : `Add ${recipientKind}-visible message`}
             >
               <input
                 disabled={
@@ -1708,14 +1897,18 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                   saving ||
                   needsReload ||
                   Boolean(pendingExit) ||
-                  Boolean(messageAttempt)
+                  Boolean(messageAttempt) ||
+                  Boolean(messageReview) ||
+                  Boolean(statusReview)
                 }
                 aria-label="Message"
                 maxLength={4000}
                 value={msgBody}
                 onChange={(event) => setMsgBody(event.target.value)}
                 placeholder={
-                  isInternalNote ? 'Add internal note…' : 'Add customer-visible message…'
+                  isInternalNote
+                    ? 'Add internal note…'
+                    : `Add ${recipientKind}-visible message…`
                 }
                 style={input}
               />
@@ -1736,7 +1929,9 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                     saving ||
                     needsReload ||
                     Boolean(pendingExit) ||
-                    Boolean(messageAttempt)
+                    Boolean(messageAttempt) ||
+                    Boolean(messageReview) ||
+                    Boolean(statusReview)
                   }
                   aria-label="Internal operator note"
                   checked={isInternalNote}
@@ -1756,16 +1951,16 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                 <p className="mn-cfg__note" role="note" style={{ flexBasis: '100%' }}>
                   <strong>Internal note</strong>
                   <span>
-                    Visible to operators only — never sent to the customer, and not a reply. Untick
-                    to write a customer-visible message instead.
+                    Visible to operators only — never sent to the {recipientKind}, and not a
+                    reply. Untick to write a {recipientKind}-visible message instead.
                   </span>
                 </p>
               ) : (
                 <p className="mn-cfg__note" role="note" style={{ flexBasis: '100%' }}>
-                  <strong>Customer-visible reply</strong>
+                  <strong>{recipientVisibleLabel} reply</strong>
                   <span>
-                    The customer will be able to read this. Use an internal note for anything about
-                    the investigation they should not see.
+                    The {recipientKind} will be able to read this. Use an internal note for
+                    anything about the investigation they should not see.
                   </span>
                 </p>
               )}
@@ -1780,6 +1975,8 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                   !msgBody.trim() ||
                   selected.status === 'CLOSED' ||
                   confirmAbandonMessage ||
+                  Boolean(messageReview) ||
+                  Boolean(statusReview) ||
                   detailLoading ||
                   messagesLoading ||
                   Boolean(messagesError)
@@ -1788,6 +1985,58 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                 Send
               </button>
             </form>
+            {messageReview && (
+              <div
+                role="group"
+                aria-label="Review message before sending"
+                data-testid="support-message-review"
+                style={helpText}
+              >
+                <p>
+                  <strong>Review before sending</strong>
+                </p>
+                <p>
+                  {messageReview.isInternal ? (
+                    <>
+                      Internal note on ticket {selected.reference || selected.id} — visible to
+                      operators only, never sent to the {recipientKind}.
+                    </>
+                  ) : (
+                    <>
+                      {recipientVisibleLabel} message to {recipientLabel}
+                      {recipientId ? (
+                        <>
+                          {' '}
+                          <code>{recipientId}</code>
+                        </>
+                      ) : null}{' '}
+                      on ticket {selected.reference || selected.id} — the {recipientKind} will be
+                      able to read it.
+                    </>
+                  )}{' '}
+                  Nothing has been sent yet.
+                </p>
+                <blockquote style={{ whiteSpace: 'pre-wrap', margin: '8px 0' }}>
+                  {messageReview.body}
+                </blockquote>
+                <button
+                  type="button"
+                  style={smallBtn}
+                  disabled={saving}
+                  onClick={() => setMessageReview(null)}
+                >
+                  Back to editing
+                </button>{' '}
+                <button
+                  type="button"
+                  style={btn}
+                  disabled={saving || needsReload || Boolean(pendingExit)}
+                  onClick={(event) => void addMessage(event as unknown as React.FormEvent)}
+                >
+                  Confirm send
+                </button>
+              </div>
+            )}
             {selected.status === 'CLOSED' && (
               <div style={helpText}>Closed tickets cannot receive new messages.</div>
             )}

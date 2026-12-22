@@ -53,6 +53,13 @@ beforeEach(() => {
 function views() {
   return screen.getAllByRole('button', { name: 'View' });
 }
+// S03/S06: Send/Resolve/Close first open a local review; only the confirm control posts.
+function confirmSend() {
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm send' }));
+}
+function confirmResolution() {
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm resolution' }));
+}
 
 test('out-of-order detail and messages never cross ticket selection; draft clears', async () => {
   const detailA = deferred<any>();
@@ -132,7 +139,11 @@ test('mismatched message receipt is uncertain, single-flight and requires reload
   await screen.findByLabelText('Message');
   fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Customer reply' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  // Pre-send review: nothing posted (and no attempt/key created) before confirmation.
+  expect(screen.getByTestId('support-message-review')).toBeTruthy();
+  expect(ApiClient.post).not.toHaveBeenCalled();
+  confirmSend();
+  expect(screen.queryByRole('button', { name: 'Confirm send' })).toBeNull();
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
   expect((views()[0] as HTMLButtonElement).disabled).toBe(true);
   await act(async () => {
@@ -140,6 +151,12 @@ test('mismatched message receipt is uncertain, single-flight and requires reload
     await pending.promise;
   });
   expect(await screen.findByText(/Message receipt did not match/)).toBeTruthy();
+  // The locked attempt is surfaced as an uncertain write quoting its request reference.
+  expect(screen.getByTestId('support-message-uncertain')).toBeTruthy();
+  expect(screen.getByText(/We could not confirm whether this was applied/)).toBeTruthy();
+  expect(
+    screen.getByText((ApiClient.post as jest.Mock).mock.calls[0][2].idempotencyKey),
+  ).toBeTruthy();
   expect(screen.queryByText('Customer-visible message added.')).toBeNull();
   expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Reload ticket and inspect' }));
@@ -187,6 +204,9 @@ test('status updates require a matching newer version before confirmation', asyn
   fireEvent.click(views()[0]);
   await screen.findByLabelText('Message');
   fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
+  expect(screen.getByTestId('support-status-review')).toBeTruthy();
+  expect(ApiClient.post).not.toHaveBeenCalled();
+  confirmResolution();
   await screen.findByText(/Status receipt did not match/);
   expect(screen.queryByText('Status → RESOLVED')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Reload ticket and inspect' }));
@@ -194,7 +214,9 @@ test('status updates require a matching newer version before confirmation', asyn
     await screen.findByRole('button', { name: 'I reviewed the ticket and audit history' }),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
+  confirmResolution();
   expect(await screen.findByText('Status → RESOLVED')).toBeTruthy();
+  expect(screen.getByTestId('support-result-receipt')).toBeTruthy();
   expect(ApiClient.post).toHaveBeenLastCalledWith('/internal/support/tickets/A/status', {
     status: 'RESOLVED',
     version: 1,
@@ -216,6 +238,7 @@ test('late mutation receipt after a session change cannot confirm or refresh old
   fireEvent.click(views()[0]);
   await screen.findByLabelText('Message');
   fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
+  confirmResolution();
   act(() => session('two'));
   await act(async () => {
     pending.resolve({ ...ticket('A'), status: 'RESOLVED', version: 2 });
@@ -242,6 +265,7 @@ test('unconfirmed message retains a single idempotency key across reload and ret
   await screen.findByText('No messages on this ticket.');
   fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Customer reply' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  confirmSend();
   await screen.findByText(/Network lost/);
   const first = (ApiClient.post as jest.Mock).mock.calls[0][2].idempotencyKey;
   expect(first).toMatch(/^[0-9a-f]{48}$/);
@@ -256,8 +280,10 @@ test('unconfirmed message retains a single idempotency key across reload and ret
   );
   expect((screen.getByLabelText('Message') as HTMLInputElement).value).toBe('Customer reply');
   expect((screen.getByLabelText('Message') as HTMLInputElement).disabled).toBe(true);
+  // Retrying the locked attempt posts directly with the same key — no second review.
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   expect(await screen.findByText('Customer-visible message added.')).toBeTruthy();
+  expect(screen.getByTestId('support-result-receipt')).toBeTruthy();
   expect((ApiClient.post as jest.Mock).mock.calls[1][2].idempotencyKey).toBe(first);
 });
 
@@ -279,6 +305,7 @@ test('failed history reload does not unlock an uncertain message retry', async (
   await screen.findByText('No messages on this ticket.');
   fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Customer reply' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  confirmSend();
   await screen.findByText(/Network lost/);
   fireEvent.click(screen.getByRole('button', { name: 'Reload ticket and inspect' }));
   await screen.findByText('History unavailable');
@@ -327,6 +354,7 @@ test('expired message retry key is not reused after its retention window', async
   await screen.findByText('No messages on this ticket.');
   fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Reply' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  confirmSend();
   await screen.findByText(/Network lost/);
   fireEvent.click(screen.getByRole('button', { name: 'Reload ticket and inspect' }));
   fireEvent.click(
@@ -384,6 +412,7 @@ test('unconfirmed status stays locked after fresh detail and history until indep
   fireEvent.click(views()[0]);
   await screen.findByText('No messages on this ticket.');
   fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
+  confirmResolution();
   await screen.findByText(/network lost/);
   expect(report).toHaveBeenLastCalledWith(true, false);
   const event = new Event('beforeunload', { cancelable: true });
@@ -418,6 +447,7 @@ test('closing an uncertain status requires explicit discard of the local lock', 
   fireEvent.click(views()[0]);
   await screen.findByText('No messages on this ticket.');
   fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
+  confirmResolution();
   await screen.findByText(/network lost/);
   fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]);
   expect(screen.getByRole('group', { name: 'Discard ticket changes' })).toBeTruthy();
@@ -565,7 +595,111 @@ test('S02: the composer states which mode it is in, and the request carries isIn
     target: { value: 'Investigating outcome' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  expect(screen.getByText(/Internal note on ticket T-A/)).toBeTruthy();
+  expect(ApiClient.post).not.toHaveBeenCalled();
+  confirmSend();
   await waitFor(() => expect(ApiClient.post).toHaveBeenCalled());
   const [, body] = (ApiClient.post as jest.Mock).mock.calls[0];
   expect(body.isInternal).toBe(true);
+});
+
+test('S03/S04: agent ticket review and receipt use agent copy, never customer copy', async () => {
+  const agentTicket = { ...ticket('A'), agentId: 'agent-123', customerId: null };
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) =>
+    path.includes('?')
+      ? Promise.resolve({ items: [agentTicket], pagination: { total: 1 } })
+      : path.endsWith('/messages')
+        ? Promise.resolve([])
+        : Promise.resolve(agentTicket),
+  );
+  (ApiClient.post as jest.Mock).mockResolvedValue({
+    ...message('A'),
+    body: 'Agent reply',
+    isInternal: false,
+  });
+  render(<SupportTicketsScreen />);
+  await screen.findByText('T-A');
+  fireEvent.click(views()[0]);
+  await screen.findByText('No messages on this ticket.');
+  expect(screen.getByText('Agent-visible reply')).toBeTruthy();
+  expect(screen.getByText(/The agent will be able to read this/)).toBeTruthy();
+  expect(screen.queryByText(/Customer-visible/)).toBeNull();
+
+  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Agent reply' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  const review = screen.getByTestId('support-message-review');
+  expect(review.textContent).toContain('Agent-visible message to Agent');
+  expect(review.textContent).toContain('agent-123');
+  expect(review.textContent).toContain('Agent reply');
+  expect(review.textContent).toContain('Nothing has been sent yet.');
+  expect(ApiClient.post).not.toHaveBeenCalled();
+
+  // Back to editing preserves the draft and still posts nothing.
+  fireEvent.click(screen.getByRole('button', { name: 'Back to editing' }));
+  expect((screen.getByLabelText('Message') as HTMLInputElement).value).toBe('Agent reply');
+  expect(ApiClient.post).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  confirmSend();
+  expect(await screen.findByText('Agent-visible message added.')).toBeTruthy();
+  expect(screen.getByTestId('support-result-receipt').textContent).toContain('m-A');
+  expect(screen.queryByText(/Customer-visible/)).toBeNull();
+  expect(ApiClient.post).toHaveBeenCalledTimes(1);
+  expect((ApiClient.post as jest.Mock).mock.calls[0][0]).toBe(
+    '/internal/support/tickets/A/messages',
+  );
+  expect((ApiClient.post as jest.Mock).mock.calls[0][1]).toEqual({
+    body: 'Agent reply',
+    isInternal: false,
+  });
+});
+
+test('S06/S07: resolution review can be cancelled, confirm posts no reason and shows a receipt', async () => {
+  const customerTicket = { ...ticket('A'), customerId: 'customer-123', agentId: null };
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) =>
+    path.includes('?')
+      ? Promise.resolve({ items: [customerTicket], pagination: { total: 1 } })
+      : path.endsWith('/messages')
+        ? Promise.resolve([])
+        : Promise.resolve(customerTicket),
+  );
+  (ApiClient.post as jest.Mock).mockResolvedValue({
+    ...customerTicket,
+    status: 'RESOLVED',
+    version: 2,
+  });
+  render(<SupportTicketsScreen />);
+  await screen.findByText('T-A');
+  fireEvent.click(views()[0]);
+  await screen.findByText('No messages on this ticket.');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
+  const review = screen.getByTestId('support-status-review');
+  expect(review.textContent).toContain('OPEN → RESOLVED');
+  expect(review.textContent).toContain('customer-123');
+  expect(review.textContent).toContain('no resolution reason is recorded');
+  expect(ApiClient.post).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel resolution' }));
+  expect(screen.queryByTestId('support-status-review')).toBeNull();
+  expect(ApiClient.post).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
+  confirmResolution();
+  expect(await screen.findByText('Status → RESOLVED')).toBeTruthy();
+  const receipt = screen.getByTestId('support-result-receipt');
+  expect(receipt.textContent).toContain('Previous status');
+  expect(receipt.textContent).toContain('OPEN');
+  expect(receipt.textContent).toContain('New status');
+  expect(receipt.textContent).toContain('RESOLVED');
+  // Existing endpoint/payload only — no invented reason field.
+  expect(ApiClient.post).toHaveBeenCalledWith('/internal/support/tickets/A/status', {
+    status: 'RESOLVED',
+    version: 1,
+  });
+
+  // Closure from RESOLVED is likewise reviewed first and can be cancelled without posting.
+  fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[1]);
+  expect(screen.getByRole('button', { name: 'Confirm close' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel closure' }));
+  expect(ApiClient.post).toHaveBeenCalledTimes(1);
 });

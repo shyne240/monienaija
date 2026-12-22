@@ -161,6 +161,10 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
     savedFilters?.statusFilter ?? 'ALL',
   );
   const [formOpen, setFormOpen] = useState(false);
+  // I05 — registration is a two-step flow: enter details, then review the exact payload that
+  // will be sent before anything is posted. `reviewing` never holds a copy of the values; the
+  // review step renders from `form` itself so what is reviewed cannot drift from what is sent.
+  const [reviewing, setReviewing] = useState(false);
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -244,7 +248,8 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
     };
   }, [rows]);
 
-  const submit = async (event: React.FormEvent) => {
+  // Step 1 (I05): validate locally and move to the review step. Nothing is posted here.
+  const submit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!canManage || saving) return;
     setFormError(null);
@@ -253,6 +258,16 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
       setFormError('Reference, code and legal name are required.');
       return;
     }
+    setReviewing(true);
+  };
+
+  // Step 2 (I05): the only path that posts to POST /internal/institutions, with the same
+  // payload construction the single-step form used. A failure stays on the review step so the
+  // operator can go back and correct the values instead of re-entering them.
+  const confirmRegister = async () => {
+    if (!canManage || saving || !reviewing) return;
+    setFormError(null);
+    setFormNotice(null);
     setSaving(true);
     try {
       const created = await InstitutionAdminApi.registerInstitution({
@@ -265,6 +280,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
         licenceReference: form.licenceReference.trim() || undefined,
       });
       setForm({ ...EMPTY_FORM });
+      setReviewing(false);
       setFormOpen(false);
       const guidance = institutionLifecycleGuidance(created.status);
       setFormNotice(
@@ -305,6 +321,7 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
               variant={formOpen ? 'secondary' : 'primary'}
               onClick={() => {
                 setFormOpen((value) => !value);
+                setReviewing(false);
                 setFormError(null);
                 setFormNotice(null);
               }}
@@ -358,6 +375,66 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
             Registration records the legal entity. It does not create accounts, affiliations or
             customer enrolments, and it grants no financial authority.
           </p>
+          {reviewing ? (
+            <div data-testid="institution-register-review">
+              <h3 className="mn-inst__subtitle">Review registration</h3>
+              <p className="mn-inst__panel-note">
+                Check these details before registering. Nothing has been sent yet. Registering
+                grants no financial authority: only an APPROVED lifecycle change decided by a
+                principal other than the requester can do that, and a licence reference below is
+                recorded as unverified evidence, never proof of a licence.
+              </p>
+              <dl className="mn-inst__record">
+                <div>
+                  <dt>Reference</dt>
+                  <dd className="mn-inst__mono">{form.reference.trim()}</dd>
+                </div>
+                <div>
+                  <dt>Code</dt>
+                  <dd className="mn-inst__mono">{form.code.trim().toUpperCase()}</dd>
+                </div>
+                <div>
+                  <dt>Legal name</dt>
+                  <dd>{form.legalName.trim()}</dd>
+                </div>
+                <div>
+                  <dt>Display name</dt>
+                  <dd>{form.displayName.trim() || 'Not provided'}</dd>
+                </div>
+                <div>
+                  <dt>Institution type</dt>
+                  <dd>{form.institutionType.replace(/_/g, ' ')}</dd>
+                </div>
+                <div>
+                  <dt>Regulator</dt>
+                  <dd>{form.regulatorName.trim() || 'Not provided'}</dd>
+                </div>
+                <div>
+                  <dt>Licence reference (unverified evidence)</dt>
+                  <dd>{form.licenceReference.trim() || 'Not provided'}</dd>
+                </div>
+              </dl>
+              <div className="mn-inst__form-actions">
+                <Button
+                  variant="secondary"
+                  disabled={saving}
+                  onClick={() => {
+                    setReviewing(false);
+                    setFormError(null);
+                  }}
+                >
+                  Back to edit
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={saving}
+                  onClick={() => void confirmRegister()}
+                >
+                  {saving ? 'Registering…' : 'Confirm registration'}
+                </Button>
+              </div>
+            </div>
+          ) : (
           <form className="mn-inst__grid" onSubmit={submit}>
             <Field label="Reference" htmlFor="inst-reference">
               <input
@@ -438,10 +515,11 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
             </Field>
             <div className="mn-inst__form-actions">
               <Button type="submit" variant="primary" disabled={saving}>
-                {saving ? 'Registering…' : 'Register'}
+                Review registration
               </Button>
             </div>
           </form>
+          )}
           {formError ? (
             <Alert tone="danger" title="Registration failed">
               {formError}
@@ -509,14 +587,17 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
         {loading && rows === null ? (
           <LoadingState label="Loading institutions…" rows={6} />
         ) : rows && rows.length === 0 ? (
-          <div className="mn-inst__empty">
-            <p>No institutions are registered in your scope yet.</p>
-            {canManage ? (
-              <Button variant="primary" onClick={() => setFormOpen(true)}>
-                Register the first institution
-              </Button>
-            ) : null}
-          </div>
+          <EmptyState
+            title="No institutions in your scope"
+            description="The directory read completed successfully. No institutions are registered in your scope yet."
+            action={
+              canManage ? (
+                <Button variant="primary" onClick={() => setFormOpen(true)}>
+                  Register the first institution
+                </Button>
+              ) : undefined
+            }
+          />
         ) : rows && filtered.length === 0 ? (
           <EmptyState
             title="No institution matches the current search and status filter"
@@ -643,11 +724,12 @@ export const InstitutionDirectoryScreen: React.FC<InstitutionDirectoryScreenProp
               {gapsError ? (
                 <p className="mn-inst__hint">{gapsError}</p>
               ) : gaps === null ? (
-                <p className="mn-inst__hint">Loading gap summary…</p>
+                <LoadingState label="Loading gap summary…" rows={2} />
               ) : gaps.length === 0 ? (
-                <p className="mn-inst__hint">
-                  No unresolved gaps reported by the attribution resolver.
-                </p>
+                <EmptyState
+                  title="No unresolved attribution gaps"
+                  description="The gap-summary read completed successfully. No unresolved gaps reported by the attribution resolver."
+                />
               ) : (
                 <ul className="mn-inst__gap-list">
                   {gaps.map((gap) => (

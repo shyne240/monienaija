@@ -31,6 +31,7 @@ import {
   shortId,
 } from './institution-console-support';
 import { useConsoleData } from './institution-console-hooks';
+import { EmptyState, LoadingState } from '../../design-system/workflow-states';
 import { institutionLifecycleGuidance } from './InstitutionDirectoryScreen';
 import {
   InstitutionAccountsTab,
@@ -132,12 +133,15 @@ export const InstitutionWorkspaceScreen: React.FC<InstitutionWorkspaceScreenProp
           description="Institutional administration"
           actions={<Button onClick={onBackToDirectory}>Institution directory</Button>}
         />
-        <div className="mn-inst__empty">
-          <p>Select an institution from the directory to open its workspace.</p>
-          <Button variant="primary" onClick={onBackToDirectory}>
-            Go to the directory
-          </Button>
-        </div>
+        <EmptyState
+          title="No institution selected"
+          description="Select an institution from the directory to open its workspace."
+          action={
+            <Button variant="primary" onClick={onBackToDirectory}>
+              Go to the directory
+            </Button>
+          }
+        />
       </div>
     );
   }
@@ -145,9 +149,7 @@ export const InstitutionWorkspaceScreen: React.FC<InstitutionWorkspaceScreenProp
   if (detail.loading && !institution) {
     return (
       <div className="mn-inst">
-        <p role="status" className="mn-inst__hint">
-          Loading institution…
-        </p>
+        <LoadingState label="Loading institution…" rows={6} />
       </div>
     );
   }
@@ -383,9 +385,7 @@ const OverviewTab: React.FC<{ institution: InstitutionSummary }> = ({ institutio
         {coverage.error ? (
           <p className="mn-inst__hint">{coverage.error}</p>
         ) : coverage.loading && !coverage.data ? (
-          <p className="mn-inst__hint" role="status">
-            Loading coverage…
-          </p>
+          <LoadingState label="Loading coverage…" rows={2} />
         ) : (
           <dl className="mn-inst__stats">
             <div>
@@ -515,6 +515,18 @@ const LifecycleTab: React.FC<{
     (item) => item.actionType === 'FINANCIAL_INSTITUTION_LIFECYCLE_CHANGE',
   );
 
+  // I03/I04 — execution selects from the pending approvals this tab already fetched; the
+  // approval id is never typed. Only a lifecycle change a checker has already approved is
+  // executable, so REQUESTED / awaiting-checker items and other action types are excluded.
+  // PendingApproval carries no target status, so that field stays an explicit operator
+  // choice and the server still refuses any payload that differs from the approved request.
+  const executableApprovals = lifecycleActions
+    .filter((item) => item.status === 'APPROVED' && !item.awaitingChecker)
+    .sort((left, right) => right.requestedAt.localeCompare(left.requestedAt));
+  const selectedApprovalIsExecutable = executableApprovals.some(
+    (item) => item.approvalId === executeForm.approvalId,
+  );
+
   /**
    * What this status means for AUTHORITY and who must act next.
    *
@@ -599,7 +611,13 @@ const LifecycleTab: React.FC<{
     setExecuteError(null);
     setExecuteMessage(null);
     if (!executeForm.approvalId.trim()) {
-      setExecuteError('An approval id is required.');
+      setExecuteError('Select an approved lifecycle change to execute.');
+      return;
+    }
+    if (!selectedApprovalIsExecutable) {
+      setExecuteError(
+        'That approval is not an approved lifecycle change in the pending list. Refresh pending actions and select an approved change.',
+      );
       return;
     }
     if (executeForm.reason.trim().length < 10) {
@@ -722,13 +740,12 @@ const LifecycleTab: React.FC<{
             {pending.error}
           </Alert>
         ) : pending.loading && !pending.data ? (
-          <p className="mn-inst__hint" role="status">
-            Loading pending actions…
-          </p>
+          <LoadingState label="Loading pending actions…" rows={3} />
         ) : (pending.data ?? []).length === 0 ? (
-          <p className="mn-inst__hint">
-            No governed action with this institution as its subject is open.
-          </p>
+          <EmptyState
+            title="No pending governed actions"
+            description="The pending-actions read completed successfully. No governed action with this institution as its subject is open."
+          />
         ) : (
           <ScrollRegion
             label="Pending governed actions"
@@ -799,7 +816,8 @@ const LifecycleTab: React.FC<{
                             >
                               {approvalBusy === item.approvalId ? 'Approving…' : 'Approve'}
                             </Button>
-                          ) : (
+                          ) : item.actionType === 'FINANCIAL_INSTITUTION_LIFECYCLE_CHANGE' &&
+                            item.status === 'APPROVED' ? (
                             <Button
                               size="sm"
                               onClick={() => {
@@ -812,6 +830,10 @@ const LifecycleTab: React.FC<{
                             >
                               Use for execution
                             </Button>
+                          ) : (
+                            <span className="mn-inst__secondary">
+                              Executed from its own section
+                            </span>
                           )}
                         </td>
                       </tr>
@@ -965,17 +987,58 @@ const LifecycleTab: React.FC<{
             than silently applied.
           </p>
           <form className="mn-inst__grid" onSubmit={submitExecute}>
-            <Field label="Approval id" htmlFor="inst-execute-approval">
-              <input
+            <Field
+              label="Approval id"
+              htmlFor="inst-execute-approval"
+              hint="Approved lifecycle changes from the pending list above. Refresh that list if a checker has just approved one."
+            >
+              <select
                 id="inst-execute-approval"
-                className="mn-input mn-inst__mono"
+                className="mn-input"
                 value={executeForm.approvalId}
-                onChange={(event) =>
-                  setExecuteForm({ ...executeForm, approvalId: event.target.value })
-                }
+                onChange={(event) => {
+                  const selected = executableApprovals.find(
+                    (item) => item.approvalId === event.target.value,
+                  );
+                  setExecuteForm({
+                    ...executeForm,
+                    approvalId: event.target.value,
+                    // The approved reason is carried over verbatim so execution cannot drift
+                    // from the payload the checker approved; it remains editable and the
+                    // server refuses any difference.
+                    reason: selected ? selected.reason : executeForm.reason,
+                  });
+                }}
                 required
-              />
+              >
+                <option value="">Select an approved lifecycle change</option>
+                {executeForm.approvalId && !selectedApprovalIsExecutable ? (
+                  <option value={executeForm.approvalId}>
+                    {shortId(executeForm.approvalId)} · not an approved lifecycle change in the
+                    pending list
+                  </option>
+                ) : null}
+                {executableApprovals.map((item) => (
+                  <option key={item.approvalId} value={item.approvalId}>
+                    {shortId(item.approvalId)} · {item.reason} · expires{' '}
+                    {formatTimestamp(item.expiresAt)}
+                  </option>
+                ))}
+              </select>
             </Field>
+            {pending.loading && !pending.data ? (
+              <LoadingState label="Loading approved lifecycle changes…" rows={1} />
+            ) : pending.error ? (
+              <p className="mn-inst__hint">
+                Pending actions could not be loaded, so no approved change can be selected.
+                Refresh pending actions before executing.
+              </p>
+            ) : executableApprovals.length === 0 ? (
+              <p className="mn-inst__hint">
+                No approved lifecycle change is available to execute. A requested change appears
+                here only after an independent checker approves it.
+              </p>
+            ) : null}
             <Field label="Target status" htmlFor="inst-execute-target">
               <select
                 id="inst-execute-target"
@@ -1086,11 +1149,12 @@ const ActivityTab: React.FC<{ institution: InstitutionSummary; scopes: readonly 
             {events.error}
           </Alert>
         ) : events.loading && !events.data ? (
-          <p className="mn-inst__hint" role="status">
-            Loading audit events…
-          </p>
+          <LoadingState label="Loading audit events…" rows={4} />
         ) : (events.data ?? []).length === 0 ? (
-          <p className="mn-inst__hint">No audit events recorded for this institution yet.</p>
+          <EmptyState
+            title="No audit events"
+            description="The audit read completed successfully. No audit events recorded for this institution yet."
+          />
         ) : (
           <ScrollRegion
             label="Institution audit events"
@@ -1694,7 +1758,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
             {message}
           </Alert>
         )}
-        {policyState.loading && <p role="status">Loading approved policy versions…</p>}
+        {policyState.loading && <LoadingState label="Loading approved policy versions…" rows={2} />}
         {policyState.error && (
           <Alert tone="danger" title="Policy state unavailable">
             {policyState.error}
@@ -1758,7 +1822,9 @@ const InstitutionKycLimitPolicyTab: React.FC<{
           This is a read-only, unassignable reference template—not an institution proposal, an
           approved policy, or an active runtime mapping. Approval and activation remain separate.
         </p>
-        {proposedDefaultsState.loading && <p role="status">Loading proposed reference defaults…</p>}
+        {proposedDefaultsState.loading && (
+          <LoadingState label="Loading proposed reference defaults…" rows={2} />
+        )}
         {proposedDefaultsState.error && (
           <Alert tone="danger" title="Proposed defaults unavailable">
             {proposedDefaultsState.error}
@@ -1893,7 +1959,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
       <section className="mn-inst__card" aria-label="Propose KYC tier-limit policy">
         <h3 className="mn-inst__card-title">Propose tier-limit mapping</h3>
         {limitProfilesState.loading && (
-          <p role="status">Loading active configured limit profiles…</p>
+          <LoadingState label="Loading active configured limit profiles…" rows={2} />
         )}
         {limitProfilesState.error && (
           <Alert tone="danger" title="Limit profiles unavailable">
@@ -2054,7 +2120,7 @@ const InstitutionKycLimitPolicyTab: React.FC<{
 
       <section className="mn-inst__card" aria-label="KYC tier-limit proposals">
         <h3 className="mn-inst__card-title">Policy proposals</h3>
-        {proposalsState.loading && <p role="status">Loading policy proposals…</p>}
+        {proposalsState.loading && <LoadingState label="Loading policy proposals…" rows={2} />}
         {proposalsState.error && (
           <Alert tone="danger" title="Policy proposals unavailable">
             {proposalsState.error}
@@ -2063,7 +2129,10 @@ const InstitutionKycLimitPolicyTab: React.FC<{
         {!proposalsState.loading &&
           !proposalsState.error &&
           (proposalsState.data ?? []).length === 0 && (
-            <p className="mn-inst__hint">No KYC tier-limit policy proposals.</p>
+            <EmptyState
+              title="No policy proposals"
+              description="The proposals read completed successfully. No KYC tier-limit policy proposals."
+            />
           )}
         {!proposalsState.loading &&
           !proposalsState.error &&

@@ -13,7 +13,8 @@ test('production-style class panel identifies the current class and keeps reclas
     />,
   );
   expect(screen.getByText('Current assigned class')).toBeTruthy();
-  expect(screen.getByText('Standard (STANDARD)')).toBeTruthy();
+  // Panel shows the class name only; the technical code lives in Diagnostics (identifier rule).
+  expect(screen.getByText('Standard')).toBeTruthy();
   // Without an injected reclassification workflow the panel stays a presentational boundary — it
   // explains that the governed switch is not wired into THIS session rather than claiming the
   // backend endpoint does not exist (it does: POST /internal/agents/:id/class).

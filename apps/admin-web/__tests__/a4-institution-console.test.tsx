@@ -164,7 +164,15 @@ describe('ARENA 4 institutional console — directory', () => {
     fireEvent.change(screen.getByLabelText('Legal name'), {
       target: { value: 'Second Example MMO' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Register' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review registration' }));
+
+    // I05: the review step shows the exact payload and posts nothing yet.
+    const review = await screen.findByTestId('institution-register-review');
+    expect(review.textContent).toMatch(/INST-002/);
+    expect(review.textContent).toMatch(/MMO2/);
+    expect(review.textContent).toMatch(/Second Example MMO/);
+    expect(ApiClient.post).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm registration' }));
 
     await waitFor(() =>
       expect(ApiClient.post).toHaveBeenCalledWith('/internal/institutions', {
@@ -185,6 +193,33 @@ describe('ARENA 4 institutional console — directory', () => {
   });
 });
 
+describe('I05 registration review step', () => {
+  test('back to edit preserves entered values and posts nothing', async () => {
+    render(<InstitutionDirectoryScreen onOpenInstitution={jest.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Register institution' }));
+    fireEvent.change(screen.getByLabelText('Reference'), { target: { value: 'INST-009' } });
+    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'psp9' } });
+    fireEvent.change(screen.getByLabelText('Legal name'), {
+      target: { value: 'Ninth Example PSP' },
+    });
+    fireEvent.change(screen.getByLabelText('Licence reference (optional)'), {
+      target: { value: 'LIC-9' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Review registration' }));
+    const review = await screen.findByTestId('institution-register-review');
+    expect(review.textContent).toMatch(/PSP9/);
+    expect(review.textContent).toMatch(/unverified evidence/i);
+    expect(ApiClient.post).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to edit' }));
+    expect((screen.getByLabelText('Reference') as HTMLInputElement).value).toBe('INST-009');
+    expect((screen.getByLabelText('Legal name') as HTMLInputElement).value).toBe(
+      'Ninth Example PSP',
+    );
+    expect(ApiClient.post).not.toHaveBeenCalled();
+  });
+});
+
 describe('ARENA 4 institutional console — registration → evidence → approval', () => {
   test('a freshly registered institution is reported as holding no authority with a named next step', async () => {
     // The real backend returns REGISTERED with operationalAuthority=false for a registration.
@@ -202,7 +237,9 @@ describe('ARENA 4 institutional console — registration → evidence → approv
     fireEvent.change(screen.getByLabelText('Legal name'), {
       target: { value: 'Third Example PSP' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Register' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review registration' }));
+    expect(ApiClient.post).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm registration' }));
 
     // Never "created successfully" — always "registered, no financial authority yet", plus what to
     // do next and who has to do it.
@@ -556,6 +593,39 @@ describe('ARENA 4 institutional console — workspace', () => {
 
   test('execution requires an approval id and a confirmation before the write', async () => {
     setPrincipal({ scopes: ['institution.view', 'institution.lifecycle.approve'] });
+    mockRoutes({
+      [`/internal/institutions/${INSTITUTION_ID}/pending-approvals`]: [
+        {
+          approvalId: APPROVAL_ID,
+          actionType: 'FINANCIAL_INSTITUTION_LIFECYCLE_CHANGE',
+          resourceType: 'FINANCIAL_INSTITUTION',
+          resourceId: INSTITUTION_ID,
+          requesterPrincipalId: 'issuer:maker',
+          approvedBy: 'issuer:checker',
+          status: 'APPROVED',
+          reason: 'Regulator confirmed the operational licence.',
+          requestedAt: '2026-11-12T10:00:00.000Z',
+          expiresAt: '2026-11-12T11:00:00.000Z',
+          approvedAt: '2026-11-12T10:30:00.000Z',
+          awaitingChecker: false,
+        },
+        {
+          // Still awaiting a checker: must not be selectable for execution.
+          approvalId: '44444444-4444-4444-8444-444444444444',
+          actionType: 'FINANCIAL_INSTITUTION_LIFECYCLE_CHANGE',
+          resourceType: 'FINANCIAL_INSTITUTION',
+          resourceId: INSTITUTION_ID,
+          requesterPrincipalId: 'issuer:maker',
+          approvedBy: null,
+          status: 'REQUESTED',
+          reason: 'Not yet decided by a checker.',
+          requestedAt: '2026-11-12T10:05:00.000Z',
+          expiresAt: '2026-11-12T11:05:00.000Z',
+          approvedAt: null,
+          awaitingChecker: true,
+        },
+      ],
+    });
     render(
       <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
     );
@@ -565,10 +635,19 @@ describe('ARENA 4 institutional console — workspace', () => {
     expect(window.confirm).not.toHaveBeenCalled();
     expect(ApiClient.post).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText('Approval id'), { target: { value: APPROVAL_ID } });
-    fireEvent.change(screen.getByLabelText('Reason (as approved)'), {
-      target: { value: 'Regulator confirmed the operational licence.' },
-    });
+    // I03/I04: the approval is selected from the already-fetched pending list, never typed,
+    // and only checker-approved lifecycle changes are offered.
+    const picker = screen.getByLabelText('Approval id') as HTMLSelectElement;
+    expect(picker.tagName).toBe('SELECT');
+    expect(Array.from(picker.options).map((option) => option.value)).toContain(APPROVAL_ID);
+    expect(Array.from(picker.options).map((option) => option.value)).not.toContain(
+      '44444444-4444-4444-8444-444444444444',
+    );
+    fireEvent.change(picker, { target: { value: APPROVAL_ID } });
+    // Selecting carries the approved reason over verbatim.
+    expect((screen.getByLabelText('Reason (as approved)') as HTMLTextAreaElement).value).toBe(
+      'Regulator confirmed the operational licence.',
+    );
     (ApiClient.post as jest.Mock).mockResolvedValue({ ...INSTITUTION, status: 'APPROVED' });
     fireEvent.click(execute);
 
