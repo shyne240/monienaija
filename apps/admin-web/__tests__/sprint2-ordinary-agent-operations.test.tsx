@@ -662,7 +662,7 @@ describe('Sprint 2 Ordinary Agent V1 Admin Web Operational Workflows', () => {
     expect(await view.findByTestId('agent-pin-support-dependency')).toBeTruthy();
 
     // Internal note submission
-    fireEvent.change(view.getByPlaceholderText('Add customer-visible message…'), {
+    fireEvent.change(view.getByPlaceholderText('Add agent-visible message…'), {
       target: { value: 'Verified Agent outlet ID & callback.' },
     });
     fireEvent.click(view.getByLabelText('Internal operator note'));

@@ -56,7 +56,14 @@ test('failed agent refresh does not leave an old empty result as current', async
       pagination: { page: 1, limit: 20, total: 0, totalPages: 0, hasNextPage: false },
     })
     .mockRejectedValueOnce(new Error('Agent history unavailable'));
-  render(<AgentUnifiedHistoryPanel agentId="agent-1" canViewAgent loadTransactions={load} />);
+  render(
+    <AgentUnifiedHistoryPanel
+      agentId="agent-1"
+      canViewAgent
+      canViewTransactions
+      loadTransactions={load}
+    />,
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
   expect(await screen.findByText('No unified Agent history entries found.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Refresh unified stream' }));

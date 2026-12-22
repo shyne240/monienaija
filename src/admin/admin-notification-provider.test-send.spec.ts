@@ -31,36 +31,41 @@ function build(options: {
   const sendCalls: unknown[] = [];
   const transactionCalls = { count: 0 };
   const provider = {
-    send: jest.fn(async (req: unknown) => {
+    send: jest.fn((req: unknown): Promise<unknown> => {
       sendCalls.push(req);
-      return options.sendImpl ? options.sendImpl() : { success: true, providerRef: 'brevo-msg-1' };
+      return options.sendImpl
+        ? options.sendImpl()
+        : Promise.resolve({ success: true, providerRef: 'brevo-msg-1' });
     }),
   };
   const dataSource = {
-    transaction: jest.fn(async (work: (manager: unknown) => Promise<unknown>) => {
+    transaction: jest.fn((work: (manager: unknown) => Promise<unknown>): Promise<unknown> => {
       transactionCalls.count += 1;
       if (options.reserveFails && transactionCalls.count === 1) {
-        throw new Error('connection reset');
+        return Promise.reject(new Error('connection reset'));
       }
       const manager = {
-        query: jest.fn(async (sql: string) => {
-          if (sql.includes('count(*)')) return [{ count: String(options.quotaCount ?? 0) }];
-          return [];
-        }),
+        query: jest.fn((sql: string): Promise<Array<{ count: string }>> =>
+          Promise.resolve(
+            sql.includes('count(*)') ? [{ count: String(options.quotaCount ?? 0) }] : [],
+          ),
+        ),
       };
       return work(manager);
     }),
   };
-  const auditService = { record: jest.fn(async () => undefined) };
+  const auditService = { record: jest.fn((): Promise<undefined> => Promise.resolve(undefined)) };
   const auth = {
-    authorize: jest.fn(async () => ({ allowed: true })),
+    authorize: jest.fn((): Promise<{ allowed: boolean }> => Promise.resolve({ allowed: true })),
   };
   const providerConfigService = {
-    getOverview: jest.fn(async () => ({
-      email: snap({ provider: 'console', source: 'DATABASE', ...options.email }),
-      sms: snap({ provider: 'console', source: 'DATABASE', ...options.sms }),
-    })),
-    recordTestSendOutcome: jest.fn(async () => undefined),
+    getOverview: jest.fn((): Promise<{ email: Snap; sms: Snap }> =>
+      Promise.resolve({
+        email: snap({ provider: 'console', source: 'DATABASE', ...options.email }),
+        sms: snap({ provider: 'console', source: 'DATABASE', ...options.sms }),
+      }),
+    ),
+    recordTestSendOutcome: jest.fn((): Promise<undefined> => Promise.resolve(undefined)),
   };
   const controller = new AdminNotificationProviderController(
     dataSource as never,
@@ -111,14 +116,17 @@ describe('controlled test-send dispatch evidence', () => {
   });
 
   it('a provider result of success:false after the call is FAILED, not a refusal, and the send happened', async () => {
-    const h = build({ sendImpl: async () => ({ success: false, error: 'PROVIDER_FAILURE' }) });
+    const h = build({
+      sendImpl: (): Promise<{ success: boolean; error: string }> =>
+        Promise.resolve({ success: false, error: 'PROVIDER_FAILURE' }),
+    });
     const result = await h.controller.testSend(h.req as never, body);
     expect(h.sendCalls).toHaveLength(1);
     expect(result).toMatchObject({ status: 'FAILED', errorCode: 'PROVIDER_FAILURE', providerRef: null });
   });
 
   it('a thrown provider error after the call is reported as FAILED (may have reached the provider)', async () => {
-    const h = build({ sendImpl: async () => { throw new Error('socket hang up'); } });
+    const h = build({ sendImpl: (): Promise<never> => Promise.reject(new Error('socket hang up')) });
     const result = await h.controller.testSend(h.req as never, body);
     expect(h.sendCalls).toHaveLength(1);
     expect(result).toMatchObject({ status: 'FAILED' });
@@ -141,7 +149,8 @@ describe('controlled test-send dispatch evidence', () => {
 
   it('exposes HttpException for every pre-dispatch refusal so the client can classify by code', async () => {
     const h = build({ email: { enabled: false } });
-    const err = await h.controller.testSend(h.req as never, body).catch((e) => e);
-    expect(err).toBeInstanceOf(HttpException);
+    await expect(h.controller.testSend(h.req as never, body)).rejects.toBeInstanceOf(
+      HttpException,
+    );
   });
 });
