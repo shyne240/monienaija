@@ -24,7 +24,8 @@ export const LoginScreen: React.FC = () => {
   const oidcRef = useRef<HTMLTextAreaElement>(null);
   const bootstrapRef = useRef<HTMLTextAreaElement>(null);
 
-  const { loginWithPassword, login, bootstrap, isLoading, error, clearError } = useAuthStore();
+  const { loginWithPassword, login, bootstrap, isLoading, error, clearError, sessionEnded } =
+    useAuthStore();
 
   const resetFeedback = () => {
     setValError('');
@@ -172,7 +173,17 @@ export const LoginScreen: React.FC = () => {
             </div>
           )}
 
-          {(!!valError || !!error) && (
+          {sessionEnded && !valError && (
+            <div className="mn-login__error-box" role="alert" id="admin-session-ended">
+              <strong>Your session has ended</strong>
+              <p>
+                For your security, sign in again to continue. Any unsaved work in the previous
+                session was not submitted.
+              </p>
+            </div>
+          )}
+
+          {(!!valError || (!!error && !sessionEnded)) && (
             <div className="mn-login__error-box" role="alert" id="admin-login-error">
               {valError || error}
             </div>

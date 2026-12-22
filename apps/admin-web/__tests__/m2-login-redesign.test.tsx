@@ -13,6 +13,7 @@ beforeEach(() => {
     isAuthenticated: false,
     isLoading: false,
     error: null,
+    sessionEnded: false,
     principal: null,
     token: null,
     sessionId: null,
@@ -101,4 +102,18 @@ test('successful local bootstrap clears statement and announces outcome', async 
   expect(ApiClient.post).toHaveBeenCalledWith('/internal/a2/workforce/bootstrap', {
     statement: 'synthetic-statement',
   });
+});
+
+test('U02: an ended session shows the distinct session-ended state, not a generic sign-in error', () => {
+  useAuthStore.setState({
+    sessionEnded: true,
+    error: 'Your workforce session has expired. Please sign in again.',
+  });
+  render(<LoginScreen />);
+  const alert = screen.getByRole('alert');
+  expect(alert.textContent).toContain('Your session has ended');
+  expect(alert.textContent).toContain('sign in again to continue');
+  // The sign-in form remains available for re-authentication.
+  expect(screen.getByLabelText('Email or username')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Sign In' })).toBeTruthy();
 });

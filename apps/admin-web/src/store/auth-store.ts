@@ -29,6 +29,8 @@ interface AuthState {
   sessionId: string | null;
   principal: WorkforcePrincipal | null;
   error: string | null;
+  /** U02: true only when an established session ended (401 expiry), not on voluntary logout or a failed sign-in. No expiry reason is claimed: the 401 path carries no reason code. */
+  sessionEnded: boolean;
   loginWithPassword: (email: string, password: string) => Promise<void>;
   login: (idToken: string) => Promise<void>;
   bootstrap: (statement: string) => Promise<void>;
@@ -48,6 +50,8 @@ function persistSession(set: (partial: Partial<AuthState>) => void, sessionData:
     token: sessionData.accessToken,
     sessionId: sessionData.sessionId,
     principal: sessionData.principal,
+    error: null,
+    sessionEnded: false,
   });
 }
 
@@ -58,6 +62,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   sessionId: null,
   principal: null,
   error: null,
+  sessionEnded: false,
 
   // V1-ADMIN-LOCAL-LOGIN-01: the normal Admin Web login path. Authenticates against the
   // real backend's `POST /internal/a2/workforce/local-admin-sessions` endpoint — a LOCAL
@@ -152,6 +157,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         sessionId: null,
         principal: null,
         error: null,
+        sessionEnded: false,
       });
     }
   },
@@ -191,6 +197,7 @@ if (typeof onWorkforceSessionExpired === 'function') {
       sessionId: null,
       principal: null,
       error: 'Your workforce session has expired. Please sign in again.',
+      sessionEnded: true,
     });
   });
 }
