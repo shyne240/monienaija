@@ -530,8 +530,27 @@ describe('G01/G02 Agent directory and record workspace (real browser, real Postg
           .waitFor({ timeout: 30000 });
 
         await page.getByRole('button', { name: 'Load unified stream', exact: true }).click();
-        await page.getByText(activityReference, { exact: true }).waitFor({ timeout: 30000 });
-        await page.getByText('AGENT_FUNDING', { exact: true }).first().waitFor();
+        // Scope to the synthetic entry inside the unified stream. A page-wide
+        // getByText('AGENT_FUNDING').first() resolves to the hidden
+        // <code>AGENT_FUNDING</code> in the Overview tab's class-readiness list
+        // (all record tab panels stay mounted; inactive panels are display:none),
+        // and the unified panel's own service-filter <option> is hidden too, so
+        // that locator can never become visible even when the entitled Activity
+        // entry is on screen. Asserting the type inside the one list item that
+        // carries the synthetic reference is strictly stronger: it proves this
+        // entry, not some other AGENT_FUNDING text elsewhere in the record.
+        const activityItem = page
+          .getByRole('region', { name: 'Unified Agent transaction stream', exact: true })
+          .getByRole('listitem')
+          .filter({ has: page.getByText(activityReference, { exact: true }) });
+        await activityItem.waitFor({ timeout: 30000 });
+        expect(await activityItem.count()).toBe(1);
+        await activityItem
+          .getByText(activityReference, { exact: true })
+          .waitFor({ timeout: 30000 });
+        await activityItem
+          .getByText('AGENT_FUNDING', { exact: true })
+          .waitFor({ timeout: 30000 });
         await shot(page, `entitled-${width}-activity`);
         checks[`entitled${width}`] = 'PASS';
       } catch (error) {

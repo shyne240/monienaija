@@ -78,6 +78,7 @@ test('a recovery result and statement cannot cross principal or permission chang
   expect((screen.getByLabelText('Recovery statement (JWT)') as HTMLTextAreaElement).value).toBe('');
   act(() => principal('synthetic-2', []));
   expect(screen.getByText('Access restricted')).toBeTruthy();
+  expect(screen.getByText('workforce.super_admin.recover')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Execute Recovery' })).toBeNull();
 });
 
@@ -147,6 +148,7 @@ test('mismatched recovery receipt locks further execution until independent audi
     (screen.getByRole('button', { name: 'Execute Recovery' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(screen.getByText(/fresh read cannot exclude a late commit/)).toBeTruthy();
+  expect(screen.getByText(/no request reference was returned/i)).toBeTruthy();
   await waitFor(() => expect(report).toHaveBeenLastCalledWith(true, false));
   const event = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(event);

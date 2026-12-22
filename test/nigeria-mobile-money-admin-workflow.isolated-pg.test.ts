@@ -320,7 +320,9 @@ async function signIn(page: Page, credentials: { email: string; password: string
 
 async function openInstitutionPolicy(page: Page, directoryScreenshot?: string) {
   await page.getByTestId('nav-institutions').click();
-  await page.getByRole('heading', { name: 'Institutions', level: 1 }).waitFor({ state: 'visible' });
+  await page
+    .getByRole('heading', { name: 'Institution directory', level: 1 })
+    .waitFor({ state: 'visible' });
   if (directoryScreenshot) {
     await page.screenshot({ path: path.join(EVIDENCE_DIR, directoryScreenshot), fullPage: true });
   }
@@ -1457,7 +1459,7 @@ describe('Arena 14 Admin Web reference-to-policy workflow (real browser + dispos
     expect(session.principal?.scopes).not.toContain('institution.attribution.view');
 
     const navigation = page.getByTestId('desktop-nav');
-    await navigation.getByRole('button', { name: 'Open Customers & agents navigation' }).click();
+    await navigation.getByRole('button', { name: 'Open Customers navigation' }).click();
     await navigation.getByTestId('nav-customers').click();
     await page.getByRole('heading', { name: 'Customer directory', level: 1 }).waitFor();
     await page.getByLabel('Search customers').fill(displayName);

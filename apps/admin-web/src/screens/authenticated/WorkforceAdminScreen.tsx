@@ -1,5 +1,15 @@
 import './operational-surfaces.css';
 import { Button, PageHeader } from '../../design-system/primitives';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  UncertainWriteState,
+  UnavailableState,
+  UnsavedState,
+  ValidationState,
+} from '../../design-system/workflow-states';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './workforce-workspace.css';
 import { ApiClient } from '../../services/api-client';
@@ -324,11 +334,12 @@ const WorkforceWorkspace: React.FC<{
 
   if (!canView) {
     return (
-      <div className="mn-operational" style={wrap} role="alert">
-        <div style={denied}>
-          This screen requires <code>workforce.dashboard.view</code>,{' '}
-          <code>workforce.user.create</code>, or <code>workforce.user.suspend</code>.
-        </div>
+      <div className="mn-operational" style={wrap}>
+        <DeniedState
+          title="Workforce access unavailable"
+          description="This screen requires workforce.dashboard.view, workforce.user.create, or workforce.user.suspend. Nothing has been changed, and no workforce content is shown here."
+          requiredFunction="workforce.dashboard.view / workforce.user.create / workforce.user.suspend"
+        />
       </div>
     );
   }
@@ -357,25 +368,22 @@ const WorkforceWorkspace: React.FC<{
         </p>
       ) : null}
       {uncertain && (
-        <div className="workforce-redesign__boundary" role="status">
-          <strong>Independent workforce review required</strong>
-          <span>
-            The {uncertain.action} action for {uncertain.target} may have occurred. Inspect
-            authorized workforce and audit records before acting again. A missing record or fresh
-            read cannot exclude a late commit. A lost one-time credential may be unrecoverable. This
-            lock is local and lost on confirmed exit or session change.
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              setUncertain(null);
-              setCreateErr('');
-              setDisableErr('');
-            }}
-          >
-            I reviewed workforce and audit records
-          </button>
-        </div>
+        <UncertainWriteState
+          attemptedAction={`Independent workforce review required: the ${uncertain.action} action for ${uncertain.target}`}
+          description="Inspect authorized workforce and audit records before acting again. A missing record or fresh read cannot exclude a late commit. A lost one-time credential may be unrecoverable. This lock is local and lost on confirmed exit or session change."
+          actions={
+            <button
+              type="button"
+              onClick={() => {
+                setUncertain(null);
+                setCreateErr('');
+                setDisableErr('');
+              }}
+            >
+              I reviewed workforce and audit records
+            </button>
+          }
+        />
       )}
       <div className="workforce-redesign__boundary" role="note">
         <strong>Access controls</strong>
@@ -405,28 +413,25 @@ const WorkforceWorkspace: React.FC<{
               {loading ? 'Loading…' : 'Refresh'}
             </Button>
           </div>
-          {error && (
-            <div
-              className="workforce-redesign__state workforce-redesign__state--error"
-              role="alert"
-            >
-              {error}
-            </div>
-          )}
+          {error && !loading ? (
+            <ErrorState
+              title="Workforce overview could not be loaded"
+              description={error}
+              onRetry={() => void fetchOverview()}
+            />
+          ) : null}
           {loading ? (
-            <div className="workforce-redesign__state" role="status">
-              Loading workforce overview…
-            </div>
+            <LoadingState label="Loading workforce overview…" rows={3} />
           ) : overview ? (
             <>
               <div className="workforce-redesign__stats">
                 <div>
                   <span>Active workforce headcount</span>
-                  <strong>{overview.activeWorkforceHeadcount ?? '—'}</strong>
+                  <strong>{overview.activeWorkforceHeadcount ?? 'Not returned'}</strong>
                 </div>
                 <div>
                   <span>Active sessions</span>
-                  <strong>{overview.activeSessionCount ?? '—'}</strong>
+                  <strong>{overview.activeSessionCount ?? 'Not returned'}</strong>
                 </div>
               </div>
               <div className="workforce-redesign__distribution-heading">
@@ -450,24 +455,33 @@ const WorkforceWorkspace: React.FC<{
               <p className="workforce-redesign__result-count" role="status">
                 {roleRows.length} of {overview.roleDistribution?.length ?? 0} returned roles shown
               </p>
-              <StructuredRecordTable
-                rows={roleRows}
-                columns={ROLE_COLUMNS}
-                showDetails={false}
-                emptyMessage={
-                  roleSearch.trim()
-                    ? 'No returned roles match this search.'
-                    : 'No active role assignments were returned.'
-                }
-              />
+              {overview.activeWorkforceHeadcount === undefined ||
+              overview.activeSessionCount === undefined ? (
+                <UnavailableState
+                  title="Some workforce figures were not returned"
+                  description="The overview read succeeded but did not include every figure. A figure shown as not returned is unknown, not zero."
+                />
+              ) : null}
+              {roleRows.length === 0 ? (
+                <EmptyState
+                  title={
+                    roleSearch.trim()
+                      ? 'No returned roles match this search.'
+                      : 'No active role assignments were returned.'
+                  }
+                  description="The workforce overview read succeeded and returned no role assignments for this view."
+                  appliedFilters={roleSearch.trim() ? [`Role search: ${roleSearch.trim()}`] : undefined}
+                />
+              ) : (
+                <StructuredRecordTable rows={roleRows} columns={ROLE_COLUMNS} showDetails={false} />
+              )}
             </>
-          ) : (
-            !error && (
-              <div className="workforce-redesign__state">
-                No overview data was returned by the workforce widget.
-              </div>
-            )
-          )}
+          ) : !error ? (
+            <UnavailableState
+              title="No overview data was returned by the workforce widget"
+              description="The workforce figures are unavailable from this source. They are unknown, not zero."
+            />
+          ) : null}
         </section>
       )}
       <div className="workforce-redesign__actions-grid">
@@ -487,6 +501,9 @@ const WorkforceWorkspace: React.FC<{
                 </p>
               </div>
             </div>
+            {createUsername.trim() && !createRes ? (
+              <UnsavedState description="SUPPORT provisioning details entered but not yet submitted." />
+            ) : null}
             <form onSubmit={handleCreate} className="workforce-redesign__form">
               <label>
                 Support username or email
@@ -538,14 +555,18 @@ const WorkforceWorkspace: React.FC<{
                 </Button>
               </div>
             )}
-            {createErr && (
+            {createErr === 'Support username is required.' ? (
+              <ValidationState
+                issues={[{ field: 'Support username or email', message: createErr }]}
+              />
+            ) : createErr ? (
               <div
                 className="workforce-redesign__state workforce-redesign__state--error"
                 role="alert"
               >
                 {createErr}
               </div>
-            )}
+            ) : null}
             <p className="workforce-redesign__hint">
               SUPPORT cannot self-provision; the backend requires <code>workforce.user.create</code>
               .
@@ -568,6 +589,9 @@ const WorkforceWorkspace: React.FC<{
                 </p>
               </div>
             </div>
+            {(disableUserId.trim() || disableReason.trim()) && !pendingDisable ? (
+              <UnsavedState description="Disable details entered but not yet submitted." />
+            ) : null}
             <form onSubmit={handleDisable} className="workforce-redesign__form">
               <label>
                 Support user ID
@@ -620,14 +644,16 @@ const WorkforceWorkspace: React.FC<{
                 {disableRes}
               </div>
             )}
-            {disableErr && (
+            {disableErr === 'Support user ID is required.' ? (
+              <ValidationState issues={[{ field: 'Support user ID', message: disableErr }]} />
+            ) : disableErr ? (
               <div
                 className="workforce-redesign__state workforce-redesign__state--error"
                 role="alert"
               >
                 {disableErr}
               </div>
-            )}
+            ) : null}
             <p className="workforce-redesign__hint">
               No enable action is shown: the existing enable endpoint has no matching catalogue
               function. The screen does not add a guessed permission.
@@ -683,11 +709,3 @@ const WorkforceWorkspace: React.FC<{
   );
 };
 const wrap: React.CSSProperties = { padding: 'clamp(16px, 3vw, 32px)', maxWidth: 1440 };
-const denied: React.CSSProperties = {
-  background: '#FFF7ED',
-  border: '1px solid #FDBA74',
-  color: '#92400E',
-  padding: 12,
-  borderRadius: 8,
-  fontSize: 13,
-};

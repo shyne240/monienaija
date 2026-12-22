@@ -186,6 +186,44 @@ describe('the eight workflow states stay distinguishable', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('X03 denied can carry screen-specific copy without losing the required function', () => {
+    render(
+      <DeniedState
+        title="Access restricted"
+        description="Recovery needs an ADMINISTRATOR MFA session."
+        requiredFunction="workforce.super_admin.recover"
+        scopeContext="Your roles: SUPPORT"
+      />,
+    );
+    expect(screen.getByText('Access restricted')).toBeTruthy();
+    expect(screen.getByText('workforce.super_admin.recover')).toBeTruthy();
+    expect(screen.getByText('Your roles: SUPPORT')).toBeTruthy();
+  });
+
+  it('X04 validation summary can be the aria-describedby target', () => {
+    const { container } = render(
+      <ValidationState
+        id="login-error"
+        issues={[{ field: 'Password', message: 'Password is required.', fieldId: 'pw' }]}
+      />,
+    );
+    expect(container.querySelector('#login-error')?.getAttribute('role')).toBe('alert');
+  });
+
+  it('X06 without a returned reference says so instead of inventing one', () => {
+    render(
+      <UncertainWriteState
+        attemptedAction="The recovery request"
+        description="A fresh read cannot exclude a late commit."
+        actions={<button type="button">I reviewed the audit records</button>}
+      />,
+    );
+    expect(screen.getByText(/no request reference was returned/i)).toBeTruthy();
+    expect(screen.getByText(/cannot exclude a late commit/i)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /submit again|retry/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /i reviewed the audit records/i })).toBeTruthy();
+  });
+
   it('the receipt separates submitted from approved and executed', () => {
     render(
       <ResultReceipt

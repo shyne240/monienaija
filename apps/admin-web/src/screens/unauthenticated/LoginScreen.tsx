@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { useAuthStore } from '../../store/auth-store';
 import { DEV_AUTH_MOCK } from '../../config';
 import '../../design-system/tokens.css';
+import { ValidationState } from '../../design-system/workflow-states';
 import './login.css';
 
 export const LoginScreen: React.FC = () => {
@@ -158,7 +159,7 @@ export const LoginScreen: React.FC = () => {
         </section>
         <section className="mn-login__card" aria-labelledby="admin-login-title">
           <header className="mn-login__intro">
-            <h1 id="admin-login-title">Welcome back</h1>
+            <h1 id="admin-login-title">Sign in to your workspace</h1>
             <p>Sign in to your MonieNaija One admin console</p>
           </header>
 
@@ -183,9 +184,32 @@ export const LoginScreen: React.FC = () => {
             </div>
           )}
 
-          {(!!valError || (!!error && !sessionEnded)) && (
+          {!!valError && invalidField && (
+            <ValidationState
+              id="admin-login-error"
+              issues={[
+                {
+                  field: {
+                    email: 'Email or username',
+                    password: 'Password',
+                    oidc: 'OIDC ID Token',
+                    bootstrap: 'Bootstrap Statement JWS',
+                  }[invalidField],
+                  message: valError,
+                  fieldId: {
+                    email: 'admin-login-email',
+                    password: 'admin-login-password',
+                    oidc: 'admin-oidc-token',
+                    bootstrap: 'admin-bootstrap-token',
+                  }[invalidField],
+                },
+              ]}
+            />
+          )}
+
+          {!!error && !sessionEnded && !valError && (
             <div className="mn-login__error-box" role="alert" id="admin-login-error">
-              {valError || error}
+              {error}
             </div>
           )}
 

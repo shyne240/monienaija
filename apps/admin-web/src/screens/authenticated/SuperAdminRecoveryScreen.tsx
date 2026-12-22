@@ -6,6 +6,12 @@ import { useAuthStore } from '../../store/auth-store';
 import { useDialogFocus } from '../../utils/use-dialog-focus';
 import { DataRecord, StructuredKeyValueList } from '../../components/StructuredData';
 import { Alert, Button, PageHeader } from '../../design-system/primitives';
+import {
+  DeniedState,
+  UncertainWriteState,
+  UnsavedState,
+  ValidationState,
+} from '../../design-system/workflow-states';
 
 /** A transport success without a recognizable receipt does not prove recovery occurred. */
 function isRecoveryReceipt(value: unknown): value is DataRecord {
@@ -271,10 +277,12 @@ const RecoveryWorkspace: React.FC<{
   if (!canView)
     return (
       <div className="mn-operational mn-recovery">
-        <Alert tone="warning" title="Access restricted">
-          Requires <code>workforce.super_admin.recover</code> (ADMINISTRATOR only, RS256). Roles:{' '}
-          {roles.join(', ') || 'None'}
-        </Alert>
+        <DeniedState
+          title="Access restricted"
+          description="Super-Admin recovery requires an ADMINISTRATOR session with a valid RS256-signed recovery statement. Nothing has been changed, and no recovery content is shown here."
+          requiredFunction="workforce.super_admin.recover"
+          scopeContext={`Your roles: ${roles.join(', ') || 'None'}`}
+        />
       </div>
     );
 
@@ -298,21 +306,22 @@ const RecoveryWorkspace: React.FC<{
       )}
       {uncertain && (
         <div ref={reviewRef} tabIndex={-1} className="mn-recovery__review">
-          <Alert tone="warning" title="Independent recovery review required">
-            The request for {uncertain.targetPrincipalId} may have completed. Independently inspect
-            authorized recovery, assignment, session and audit records. A fresh read cannot exclude
-            a late commit; this local lock is lost on confirmed exit or session change.{' '}
-            <button
-              type="button"
-              onClick={() => {
-                focusFormAfterDismiss.current = true;
-                setUncertain(null);
-                setError('');
-              }}
-            >
-              I reviewed recovery and audit records
-            </button>
-          </Alert>
+          <UncertainWriteState
+            attemptedAction={`Independent recovery review required: the recovery request for ${uncertain.targetPrincipalId}`}
+            description="Independently inspect authorized recovery, assignment, session and audit records. A fresh read cannot exclude a late commit; this local lock is lost on confirmed exit or session change."
+            actions={
+              <button
+                type="button"
+                onClick={() => {
+                  focusFormAfterDismiss.current = true;
+                  setUncertain(null);
+                  setError('');
+                }}
+              >
+                I reviewed recovery and audit records
+              </button>
+            }
+          />
         </div>
       )}
       <div className="mn-recovery__workspace">
@@ -324,6 +333,9 @@ const RecoveryWorkspace: React.FC<{
               Paste the externally signed compact statement. Treat it as sensitive; it is cleared
               from this form when submitted.
             </p>
+            {statement.trim() && !pendingClaims && !loading ? (
+              <UnsavedState description="Recovery statement entered but not yet submitted. Leaving this workspace will discard it." />
+            ) : null}
             <form onSubmit={reviewRecovery} className="mn-recovery__form">
               <label htmlFor="recovery-statement">Recovery statement (JWT)</label>
               <textarea
@@ -385,14 +397,22 @@ const RecoveryWorkspace: React.FC<{
               )}
             </form>
           </section>
-          {error && (
-            <Alert
-              tone="danger"
-              title={uncertain ? 'Recovery outcome not confirmed' : 'Statement needs correction'}
-            >
+          {error && uncertain ? (
+            <Alert tone="danger" title="Recovery outcome not confirmed">
               {error}
             </Alert>
-          )}
+          ) : null}
+          {error && !uncertain ? (
+            <ValidationState
+              issues={[
+                {
+                  field: 'Recovery statement (JWT)',
+                  message: error,
+                  fieldId: 'recovery-statement',
+                },
+              ]}
+            />
+          ) : null}
           {result && (
             <section
               ref={receiptRef}

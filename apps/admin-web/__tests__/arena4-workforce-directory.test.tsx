@@ -126,6 +126,8 @@ test('requires workforce.role.view and never issues a write request', () => {
   session(['notification.view_deliveries']);
   render(<WorkforceDirectoryScreen />);
   expect(screen.getByRole('alert')).toBeTruthy();
+  expect(screen.getByText('workforce.role.view')).toBeTruthy();
+  expect(screen.getByText(/no staff records are shown/i)).toBeTruthy();
   expect(ApiClient.get).not.toHaveBeenCalled();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });

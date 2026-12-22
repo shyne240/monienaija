@@ -218,6 +218,7 @@ test('provisioning is single-flight, mutually exclusive, and locks on mismatched
     (screen.getByRole('button', { name: 'Create SUPPORT User' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(screen.getByText(/fresh read cannot exclude a late commit/)).toBeTruthy();
+  expect(screen.getByText(/no request reference was returned/i)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'I reviewed workforce and audit records' }));
   expect(
     (screen.getByRole('button', { name: 'Create SUPPORT User' }) as HTMLButtonElement).disabled,

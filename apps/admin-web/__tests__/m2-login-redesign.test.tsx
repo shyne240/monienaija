@@ -27,6 +27,8 @@ test('validation focuses and describes the missing credential without sending a 
   expect(email.getAttribute('aria-invalid')).toBe('true');
   expect(email.getAttribute('aria-describedby')).toBe('admin-login-error');
   expect(screen.getByRole('alert').textContent).toMatch(/required/);
+  expect(screen.getByRole('heading', { name: 'Sign in to your workspace' })).toBeTruthy();
+  expect(screen.getByText(/everything you entered has been kept/i)).toBeTruthy();
   fireEvent.change(email, { target: { value: 'operator' } });
   fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
   const password = screen.getByLabelText('Password');

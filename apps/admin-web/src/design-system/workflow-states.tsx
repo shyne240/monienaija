@@ -188,6 +188,10 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
  * ------------------------------------------------------------------------------------------- */
 
 export interface DeniedStateProps {
+  /** Screen-specific refusal heading; defaults to the generic X03 heading. */
+  title?: string;
+  /** Screen-specific refusal explanation; defaults to the generic X03 explanation. */
+  description?: string;
   /**
    * The function the operator would need, in catalogue terms (for example `customer.view`).
    * Naming it is what makes the refusal actionable: the operator can ask for the right function
@@ -210,6 +214,8 @@ export interface DeniedStateProps {
  * responsible for clearing its cached data before rendering this.
  */
 export const DeniedState: React.FC<DeniedStateProps> = ({
+  title = 'You do not have access to this workspace',
+  description,
   requiredFunction,
   scopeContext,
   onBack,
@@ -217,10 +223,10 @@ export const DeniedState: React.FC<DeniedStateProps> = ({
   className,
 }) => (
   <div className={['mn-state', 'mn-state--denied', className].filter(Boolean).join(' ')} role="alert">
-    <p className="mn-state__title">You do not have access to this workspace</p>
+    <p className="mn-state__title">{title}</p>
     <p className="mn-state__description">
-      Your current access does not include the function this screen requires. Nothing has been
-      changed, and no restricted content is shown here.
+      {description ??
+        'Your current access does not include the function this screen requires. Nothing has been changed, and no restricted content is shown here.'}
     </p>
     {requiredFunction ? (
       <p className="mn-state__meta">
@@ -250,6 +256,8 @@ export interface ValidationStateProps {
   issues: ReadonlyArray<{ field: string; message: string; fieldId?: string }>;
   /** Confirms the operator's work was not lost. Required: the specification says draft retained. */
   draftRetained?: boolean;
+  /** Id for aria-describedby wiring from the invalid control to this summary. */
+  id?: string;
   className?: string;
 }
 
@@ -263,11 +271,12 @@ export interface ValidationStateProps {
 export const ValidationState: React.FC<ValidationStateProps> = React.forwardRef<
   HTMLDivElement,
   ValidationStateProps
->(function ValidationState({ issues, draftRetained = true, className }, ref) {
+>(function ValidationState({ issues, draftRetained = true, id, className }, ref) {
   if (issues.length === 0) return null;
   return (
     <div
       ref={ref}
+      id={id}
       className={['mn-state', 'mn-state--validation', className].filter(Boolean).join(' ')}
       role="alert"
       tabIndex={-1}
@@ -359,7 +368,11 @@ export interface UncertainWriteStateProps {
    * journal reference. Rendered verbatim and copyable, because the whole recovery path depends
    * on quoting it correctly.
    */
-  requestReference: string;
+  /**
+   * Omit only when the server returned no request identity at all. The state then says so
+   * explicitly rather than inventing a reference the operator cannot quote.
+   */
+  requestReference?: string;
   /** What was attempted, in the operator's words ("Agent funding of ₦50,000.00"). */
   attemptedAction: string;
   /**
@@ -368,6 +381,10 @@ export interface UncertainWriteStateProps {
    */
   onReconcile?: () => void;
   reconcileLabel?: string;
+  /** Extra recovery guidance (for example, that a fresh read cannot exclude a late commit). */
+  description?: string;
+  /** Review-acknowledgement control, when the caller locks further writes until review. */
+  actions?: React.ReactNode;
   className?: string;
 }
 
@@ -384,6 +401,8 @@ export const UncertainWriteState: React.FC<UncertainWriteStateProps> = ({
   attemptedAction,
   onReconcile,
   reconcileLabel = 'Check whether it was applied',
+  description,
+  actions,
   className,
 }) => (
   <div
@@ -394,20 +413,31 @@ export const UncertainWriteState: React.FC<UncertainWriteStateProps> = ({
     <p className="mn-state__description">
       {attemptedAction} was submitted, but no definitive response arrived. It may have been
       applied. Do not submit it again until you have checked.
+      {description ? ` ${description}` : ''}
     </p>
-    <dl className="mn-state__facts">
-      <div className="mn-state__fact">
-        <dt>Request reference</dt>
-        <dd>
-          <code className="mn-state__code">{requestReference}</code>
-        </dd>
-      </div>
-    </dl>
-    {onReconcile ? (
+    {requestReference ? (
+      <dl className="mn-state__facts">
+        <div className="mn-state__fact">
+          <dt>Request reference</dt>
+          <dd>
+            <code className="mn-state__code">{requestReference}</code>
+          </dd>
+        </div>
+      </dl>
+    ) : (
+      <p className="mn-state__meta">
+        No request reference was returned, so there is no reference to quote. Reconcile from the
+        authorized record and audit trail instead.
+      </p>
+    )}
+    {onReconcile || actions ? (
       <div className="mn-state__action">
-        <button type="button" className="mn-btn mn-btn--primary mn-btn--sm" onClick={onReconcile}>
-          <span className="mn-btn__label">{reconcileLabel}</span>
-        </button>
+        {onReconcile ? (
+          <button type="button" className="mn-btn mn-btn--primary mn-btn--sm" onClick={onReconcile}>
+            <span className="mn-btn__label">{reconcileLabel}</span>
+          </button>
+        ) : null}
+        {actions}
       </div>
     ) : null}
   </div>

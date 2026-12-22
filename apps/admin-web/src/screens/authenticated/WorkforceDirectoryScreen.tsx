@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
-import { Alert, Button, Field, PageHeader } from '../../design-system/primitives';
+import { Button, Field, PageHeader } from '../../design-system/primitives';
 import {
   StructuredColumn,
   StructuredKeyValueList,
@@ -13,7 +13,7 @@ import {
   type WorkforcePrincipalDetail,
 } from '../../services/arena4-operations-api';
 import { useAuthStore } from '../../store/auth-store';
-import { EmptyState, LoadingState } from '../../design-system/workflow-states';
+import { DeniedState, EmptyState, ErrorState, LoadingState } from '../../design-system/workflow-states';
 import './arena4-operations.css';
 
 /**
@@ -98,9 +98,11 @@ export const WorkforceDirectoryScreen: React.FC<{
   return canView ? (
     <WorkforceDirectoryWorkspace canGovern={canGovern} onGovernAccess={onGovernAccess} />
   ) : (
-    <Alert tone="danger" title="Workforce directory unavailable">
-      This workspace requires the <code>workforce.role.view</code> authorization function.
-    </Alert>
+    <DeniedState
+      title="Workforce directory unavailable"
+      description="This workspace requires the workforce.role.view authorization function. No staff records are shown here."
+      requiredFunction="workforce.role.view"
+    />
   );
 };
 
@@ -306,17 +308,14 @@ const WorkforceDirectoryWorkspace: React.FC<{
       {loading ? <LoadingState label="Loading workforce directory…" rows={5} /> : null}
 
       {!loading && error ? (
-        <Alert tone="danger" title="Unable to load the workforce directory">
-          <div data-testid="a4-workforce-read-error">
-            <p>{error}</p>
-            <p className="a4-ops__muted">
-              Check your connection or sign in again if your session expired, then retry.
-            </p>
-            <Button type="button" variant="secondary" onClick={() => void load(applied)}>
-              Retry
-            </Button>
-          </div>
-        </Alert>
+        <div data-testid="a4-workforce-read-error">
+          <ErrorState
+            title="Unable to load the workforce directory"
+            description={`${error} Check your connection or sign in again if your session expired, then retry. This failed read is not an empty directory.`}
+            onRetry={() => void load(applied)}
+            retryLabel="Retry"
+          />
+        </div>
       ) : null}
 
       {!loading && !error && page && page.total === 0 && !hasActiveFilters ? (
@@ -389,14 +388,23 @@ const WorkforceDirectoryWorkspace: React.FC<{
       ) : null}
 
       {detailError ? (
-        <Alert tone="danger" title="Staff record unavailable">
-          <div data-testid="a4-workforce-detail-error">
-            <p>{detailError}</p>
-            <Button type="button" variant="secondary" onClick={() => void load(applied)}>
-              Refresh directory
-            </Button>
-          </div>
-        </Alert>
+        <div data-testid="a4-workforce-detail-error">
+          {detailError === scopeRevokedMessage ? (
+            <DeniedState
+              title="Staff record unavailable"
+              description={detailError}
+              onBack={() => void load(applied)}
+              backLabel="Refresh directory"
+            />
+          ) : (
+            <ErrorState
+              title="Staff record unavailable"
+              description={detailError}
+              onRetry={() => void load(applied)}
+              retryLabel="Refresh directory"
+            />
+          )}
+        </div>
       ) : null}
 
       {detail ? (
