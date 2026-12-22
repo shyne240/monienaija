@@ -1,4 +1,9 @@
-import { BadRequestException, ForbiddenException, HttpException, InternalServerErrorException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { AdminNotificationProviderController } from './admin-notification-provider.controller';
 
 /**
@@ -7,7 +12,14 @@ import { AdminNotificationProviderController } from './admin-notification-provid
  * a provider call must not be reported as a pre-dispatch refusal.
  */
 
-type Snap = { provider: string; enabled: boolean; source: string; misconfigurationCode: string | null; gates: { configured: boolean }; version: number };
+type Snap = {
+  provider: string;
+  enabled: boolean;
+  source: string;
+  misconfigurationCode: string | null;
+  gates: { configured: boolean };
+  version: number;
+};
 
 function snap(overrides: Partial<Snap> = {}): Snap {
   return {
@@ -76,7 +88,12 @@ function build(options: {
     providerConfigService as never,
   );
   const req = {
-    authorizationPrincipal: { principalId: 'principal-1', readOnlyPrincipal: false, roles: ['SUPER_ADMIN'], scopes: ['notification.test_send'] },
+    authorizationPrincipal: {
+      principalId: 'principal-1',
+      readOnlyPrincipal: false,
+      roles: ['SUPER_ADMIN'],
+      scopes: ['notification.test_send'],
+    },
   };
   return { controller, req, sendCalls, dataSource, providerConfigService };
 }
@@ -96,7 +113,9 @@ describe('controlled test-send dispatch evidence', () => {
 
   it('refuses a missing governed configuration before any send', async () => {
     const h = build({ email: { provider: 'none', source: 'ENVIRONMENT', enabled: false } });
-    await expect(h.controller.testSend(h.req as never, body)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(h.controller.testSend(h.req as never, body)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
     expect(h.sendCalls).toHaveLength(0);
   });
 
@@ -111,7 +130,9 @@ describe('controlled test-send dispatch evidence', () => {
 
   it('a failed quota reservation returns 500 and does not send (refusal not provable from the code)', async () => {
     const h = build({ reserveFails: true });
-    await expect(h.controller.testSend(h.req as never, body)).rejects.toBeInstanceOf(InternalServerErrorException);
+    await expect(h.controller.testSend(h.req as never, body)).rejects.toBeInstanceOf(
+      InternalServerErrorException,
+    );
     expect(h.sendCalls).toHaveLength(0);
   });
 
@@ -122,11 +143,17 @@ describe('controlled test-send dispatch evidence', () => {
     });
     const result = await h.controller.testSend(h.req as never, body);
     expect(h.sendCalls).toHaveLength(1);
-    expect(result).toMatchObject({ status: 'FAILED', errorCode: 'PROVIDER_FAILURE', providerRef: null });
+    expect(result).toMatchObject({
+      status: 'FAILED',
+      errorCode: 'PROVIDER_FAILURE',
+      providerRef: null,
+    });
   });
 
   it('a thrown provider error after the call is reported as FAILED (may have reached the provider)', async () => {
-    const h = build({ sendImpl: (): Promise<never> => Promise.reject(new Error('socket hang up')) });
+    const h = build({
+      sendImpl: (): Promise<never> => Promise.reject(new Error('socket hang up')),
+    });
     const result = await h.controller.testSend(h.req as never, body);
     expect(h.sendCalls).toHaveLength(1);
     expect(result).toMatchObject({ status: 'FAILED' });
@@ -142,15 +169,17 @@ describe('controlled test-send dispatch evidence', () => {
 
   it('a read-only principal is refused before any send (only via the authorization path)', async () => {
     const h = build({});
-    (h.req as { authorizationPrincipal: { readOnlyPrincipal: boolean } }).authorizationPrincipal.readOnlyPrincipal = true;
-    await expect(h.controller.testSend(h.req as never, body)).rejects.toBeInstanceOf(ForbiddenException);
+    (
+      h.req as { authorizationPrincipal: { readOnlyPrincipal: boolean } }
+    ).authorizationPrincipal.readOnlyPrincipal = true;
+    await expect(h.controller.testSend(h.req as never, body)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
     expect(h.sendCalls).toHaveLength(0);
   });
 
   it('exposes HttpException for every pre-dispatch refusal so the client can classify by code', async () => {
     const h = build({ email: { enabled: false } });
-    await expect(h.controller.testSend(h.req as never, body)).rejects.toBeInstanceOf(
-      HttpException,
-    );
+    await expect(h.controller.testSend(h.req as never, body)).rejects.toBeInstanceOf(HttpException);
   });
 });

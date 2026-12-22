@@ -86,15 +86,13 @@ import { AgentStatus } from '../src/agent/agent.enums';
 import { WalletService } from '../src/wallet/wallet.service';
 import { LedgerService } from '../src/ledger/ledger.service';
 import { LedgerEntryDirection } from '../src/ledger/ledger.enums';
-import {
-  createIntegrationDataSource,
-  destroyIntegrationDataSource,
-} from './support/pg-harness';
+import { createIntegrationDataSource, destroyIntegrationDataSource } from './support/pg-harness';
 
 const seed = require('../scripts/local-dev-seed-11-roles.js');
 
 const OUT = resolve(process.env.G01_G02_OUT || 'data/validation/g01-g02-agent-record');
-const ORIGIN = process.env.G01_G02_ORIGIN || process.env.HISTORY_MATRIX_ORIGIN || 'http://127.0.0.1:5173';
+const ORIGIN =
+  process.env.G01_G02_ORIGIN || process.env.HISTORY_MATRIX_ORIGIN || 'http://127.0.0.1:5173';
 const API_PORT = 3099; // the port CI's Vite dev server proxies to; see header.
 const WIDTHS = [390, 1440] as const;
 
@@ -293,7 +291,10 @@ describe('G01/G02 Agent directory and record workspace (real browser, real Postg
         `UPDATE agent_applications SET status='APPROVED', reviewed_at=NOW(), approved_at=NOW() WHERE id=$1`,
         [application.id],
       );
-      const agent = await lifecycleService.activateFromApplication(application.id, 'g01g02-fixture');
+      const agent = await lifecycleService.activateFromApplication(
+        application.id,
+        'g01g02-fixture',
+      );
       expect(agent.status).toBe(AgentStatus.ACTIVE);
       expect(agent.reference).toBe(reference);
       return agent;
@@ -457,7 +458,9 @@ describe('G01/G02 Agent directory and record workspace (real browser, real Postg
     await page.getByRole('button', { name: 'Search agents', exact: true }).click();
     expect((await filtered).status()).toBe(200);
 
-    const row = page.getByRole('row').filter({ has: page.getByText(businessName, { exact: true }) });
+    const row = page
+      .getByRole('row')
+      .filter({ has: page.getByText(businessName, { exact: true }) });
     await row.getByText(agentReference, { exact: true }).waitFor({ timeout: 30000 });
     expect(await row.count()).toBe(1);
     await shot(page, `${label}-${width}-directory-filtered`);
@@ -505,9 +508,8 @@ describe('G01/G02 Agent directory and record workspace (real browser, real Postg
     await activityTab.click();
     await page.waitForFunction(
       () =>
-        document
-          .getElementById('agent-record-tab-activity')
-          ?.getAttribute('aria-selected') === 'true',
+        document.getElementById('agent-record-tab-activity')?.getAttribute('aria-selected') ===
+        'true',
       undefined,
       { timeout: 30000 },
     );
@@ -541,7 +543,11 @@ describe('G01/G02 Agent directory and record workspace (real browser, real Postg
     }, 240000);
 
     it(`G01/G02 at ${width}px: restricted principal (no transaction.view) gets restricted Activity with no activity text/response leak`, async () => {
-      const { context, page, responseBodies } = await driveToActivity(restricted, width, 'restricted');
+      const { context, page, responseBodies } = await driveToActivity(
+        restricted,
+        width,
+        'restricted',
+      );
       try {
         // Give any auto-loading activity read a chance to land before judging leak.
         await page.waitForTimeout(1500);
