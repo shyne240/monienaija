@@ -739,17 +739,27 @@ describe('product catalogue request-time & execute-time validation (real HTTP + 
     const mutatingRequests = [
       { method: 'post' as const, path: PRODUCTS_PATH },
       { method: 'patch' as const, path: `${PRODUCTS_PATH}/WALLET_TRANSFER` },
-      { method: 'post' as const, path: `${PRODUCTS_PATH}/changes/${fakeApprovalId}/execute-create` },
-      { method: 'post' as const, path: `${PRODUCTS_PATH}/changes/${fakeApprovalId}/execute-modify` },
+      {
+        method: 'post' as const,
+        path: `${PRODUCTS_PATH}/changes/${fakeApprovalId}/execute-create`,
+      },
+      {
+        method: 'post' as const,
+        path: `${PRODUCTS_PATH}/changes/${fakeApprovalId}/execute-modify`,
+      },
     ];
 
     for (const target of mutatingRequests) {
       // Unauthenticated malformed request -> 401 before ValidationPipe.
-      const unauthRes = await request(app.getHttpServer())[target.method](target.path).send(malformed);
-      expect({ label: `unauth ${target.method} ${target.path}`, status: unauthRes.status }).toEqual({
-        label: `unauth ${target.method} ${target.path}`,
-        status: 401,
-      });
+      const unauthRes = await request(app.getHttpServer())
+        [target.method](target.path)
+        .send(malformed);
+      expect({ label: `unauth ${target.method} ${target.path}`, status: unauthRes.status }).toEqual(
+        {
+          label: `unauth ${target.method} ${target.path}`,
+          status: 401,
+        },
+      );
       expect(unauthRes.body.code).not.toBe('VALIDATION_ERROR');
 
       // Read-only role (FINANCE_AUDITOR) malformed request -> 403 before ValidationPipe.
@@ -757,12 +767,13 @@ describe('product catalogue request-time & execute-time validation (real HTTP + 
         [target.method](target.path)
         .set(auth(auditor.token))
         .send(malformed);
-      expect({ label: `auditor ${target.method} ${target.path}`, status: auditorRes.status }).toEqual(
-        {
-          label: `auditor ${target.method} ${target.path}`,
-          status: 403,
-        },
-      );
+      expect({
+        label: `auditor ${target.method} ${target.path}`,
+        status: auditorRes.status,
+      }).toEqual({
+        label: `auditor ${target.method} ${target.path}`,
+        status: 403,
+      });
       expect(auditorRes.body.code).not.toBe('VALIDATION_ERROR');
 
       // Non-read-only workforce role lacking product.modify (ADMINISTRATOR) malformed request ->

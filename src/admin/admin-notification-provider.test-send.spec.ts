@@ -57,10 +57,11 @@ function build(options: {
         return Promise.reject(new Error('connection reset'));
       }
       const manager = {
-        query: jest.fn((sql: string): Promise<Array<{ count: string }>> =>
-          Promise.resolve(
-            sql.includes('count(*)') ? [{ count: String(options.quotaCount ?? 0) }] : [],
-          ),
+        query: jest.fn(
+          (sql: string): Promise<Array<{ count: string }>> =>
+            Promise.resolve(
+              sql.includes('count(*)') ? [{ count: String(options.quotaCount ?? 0) }] : [],
+            ),
         ),
       };
       return work(manager);
@@ -71,11 +72,12 @@ function build(options: {
     authorize: jest.fn((): Promise<{ allowed: boolean }> => Promise.resolve({ allowed: true })),
   };
   const providerConfigService = {
-    getOverview: jest.fn((): Promise<{ email: Snap; sms: Snap }> =>
-      Promise.resolve({
-        email: snap({ provider: 'console', source: 'DATABASE', ...options.email }),
-        sms: snap({ provider: 'console', source: 'DATABASE', ...options.sms }),
-      }),
+    getOverview: jest.fn(
+      (): Promise<{ email: Snap; sms: Snap }> =>
+        Promise.resolve({
+          email: snap({ provider: 'console', source: 'DATABASE', ...options.email }),
+          sms: snap({ provider: 'console', source: 'DATABASE', ...options.sms }),
+        }),
     ),
     recordTestSendOutcome: jest.fn((): Promise<undefined> => Promise.resolve(undefined)),
   };

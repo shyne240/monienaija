@@ -11,11 +11,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 
-import {
-  ProductConfigurationStatus,
-  ProductDomain,
-  ProductStatus,
-} from '../product-catalog.enums';
+import { ProductConfigurationStatus, ProductDomain, ProductStatus } from '../product-catalog.enums';
 
 function trim(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
