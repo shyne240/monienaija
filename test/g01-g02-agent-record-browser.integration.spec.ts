@@ -548,9 +548,7 @@ describe('G01/G02 Agent directory and record workspace (real browser, real Postg
         await activityItem
           .getByText(activityReference, { exact: true })
           .waitFor({ timeout: 30000 });
-        await activityItem
-          .getByText('AGENT_FUNDING', { exact: true })
-          .waitFor({ timeout: 30000 });
+        await activityItem.getByText('AGENT_FUNDING', { exact: true }).waitFor({ timeout: 30000 });
         await shot(page, `entitled-${width}-activity`);
         checks[`entitled${width}`] = 'PASS';
       } catch (error) {

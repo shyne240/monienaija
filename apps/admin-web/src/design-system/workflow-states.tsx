@@ -222,7 +222,10 @@ export const DeniedState: React.FC<DeniedStateProps> = ({
   backLabel = 'Go back',
   className,
 }) => (
-  <div className={['mn-state', 'mn-state--denied', className].filter(Boolean).join(' ')} role="alert">
+  <div
+    className={['mn-state', 'mn-state--denied', className].filter(Boolean).join(' ')}
+    role="alert"
+  >
     <p className="mn-state__title">{title}</p>
     <p className="mn-state__description">
       {description ??
@@ -301,7 +304,9 @@ export const ValidationState: React.FC<ValidationStateProps> = React.forwardRef<
         ))}
       </ul>
       {draftRetained ? (
-        <p className="mn-state__meta">Everything you entered has been kept. Correct the items above and submit again.</p>
+        <p className="mn-state__meta">
+          Everything you entered has been kept. Correct the items above and submit again.
+        </p>
       ) : null}
     </div>
   );
@@ -411,8 +416,8 @@ export const UncertainWriteState: React.FC<UncertainWriteStateProps> = ({
   >
     <p className="mn-state__title">We could not confirm whether this was applied</p>
     <p className="mn-state__description">
-      {attemptedAction} was submitted, but no definitive response arrived. It may have been
-      applied. Do not submit it again until you have checked.
+      {attemptedAction} was submitted, but no definitive response arrived. It may have been applied.
+      Do not submit it again until you have checked.
       {description ? ` ${description}` : ''}
     </p>
     {requestReference ? (

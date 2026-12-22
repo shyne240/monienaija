@@ -13,7 +13,12 @@ import {
   type WorkforcePrincipalDetail,
 } from '../../services/arena4-operations-api';
 import { useAuthStore } from '../../store/auth-store';
-import { DeniedState, EmptyState, ErrorState, LoadingState } from '../../design-system/workflow-states';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from '../../design-system/workflow-states';
 import './arena4-operations.css';
 
 /**

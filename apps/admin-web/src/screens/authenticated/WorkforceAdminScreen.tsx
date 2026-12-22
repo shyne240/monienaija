@@ -470,7 +470,9 @@ const WorkforceWorkspace: React.FC<{
                       : 'No active role assignments were returned.'
                   }
                   description="The workforce overview read succeeded and returned no role assignments for this view."
-                  appliedFilters={roleSearch.trim() ? [`Role search: ${roleSearch.trim()}`] : undefined}
+                  appliedFilters={
+                    roleSearch.trim() ? [`Role search: ${roleSearch.trim()}`] : undefined
+                  }
                 />
               ) : (
                 <StructuredRecordTable rows={roleRows} columns={ROLE_COLUMNS} showDetails={false} />
