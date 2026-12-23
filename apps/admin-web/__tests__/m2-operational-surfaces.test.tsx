@@ -113,7 +113,9 @@ test('fraud search distinguishes an empty response from an error', async () => {
     .mockRejectedValueOnce(new Error('Fraud service unavailable'))
     .mockResolvedValueOnce([]);
   render(<RiskFraudScreen />);
-  fireEvent.change(screen.getByLabelText('Customer UUID'), { target: { value: 'synthetic' } });
+  fireEvent.change(screen.getByLabelText('Customer UUID'), {
+    target: { value: '11111111-1111-4111-8111-111111111111' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Search FRAUD cases' }));
   expect(await screen.findByText('Fraud service unavailable')).toBeTruthy();
   expect(screen.queryByText(/No FRAUD cases/)).toBeNull();

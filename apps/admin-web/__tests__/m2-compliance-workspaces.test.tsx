@@ -46,10 +46,12 @@ test('KYC response for a previous lookup cannot appear after changing the custom
 test('switching the fraud customer clears prior results and ignores obsolete responses', async () => {
   principal(['risk_fraud.manage_fraud_case']);
   const old = deferred();
+  const oldCustomerId = '11111111-1111-4111-8111-111111111111';
+  const newCustomerId = '22222222-2222-4222-8222-222222222222';
   (ApiClient.get as jest.Mock).mockReturnValueOnce(old.promise).mockResolvedValueOnce([
     {
       id: 'new-fraud',
-      customerId: 'new',
+      customerId: newCustomerId,
       caseNumber: 'new case',
       category: 'FRAUD',
       severity: 'HIGH',
@@ -57,16 +59,16 @@ test('switching the fraud customer clears prior results and ignores obsolete res
     },
   ]);
   render(<RiskFraudScreen />);
-  fireEvent.change(screen.getByLabelText('Customer UUID'), { target: { value: 'old' } });
+  fireEvent.change(screen.getByLabelText('Customer UUID'), { target: { value: oldCustomerId } });
   fireEvent.click(screen.getByRole('button', { name: 'Search FRAUD cases' }));
-  fireEvent.change(screen.getByLabelText('Customer UUID'), { target: { value: 'new' } });
+  fireEvent.change(screen.getByLabelText('Customer UUID'), { target: { value: newCustomerId } });
   fireEvent.click(screen.getByRole('button', { name: 'Search FRAUD cases' }));
   expect(await screen.findByText('new case')).toBeTruthy();
   await act(async () => {
     old.resolve([
       {
         id: 'old-fraud',
-        customerId: 'old',
+        customerId: oldCustomerId,
         caseNumber: 'old case',
         category: 'FRAUD',
         severity: 'HIGH',

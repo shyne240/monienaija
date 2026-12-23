@@ -168,13 +168,8 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
       target: { value: 'AGT-NO-CLASS-01' },
     });
     fireEvent.click(view.getByRole('button', { name: 'Save draft' }));
-    expect(
-      await view.findByText(/An active Agent Class selection .* is required/i),
-    ).toBeTruthy();
-    expect(ApiClient.post).not.toHaveBeenCalledWith(
-      '/agents/applications',
-      expect.anything(),
-    );
+    expect(await view.findByText(/An active Agent Class selection .* is required/i)).toBeTruthy();
+    expect(ApiClient.post).not.toHaveBeenCalledWith('/agents/applications', expect.anything());
 
     // Choosing a class is what reveals its declared requirements.
     fireEvent.change(classSelect, { target: { value: CLASS_ID } });
@@ -468,7 +463,11 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
         `/internal/admin/agents/${AGENT_ID}/sessions/revoke`,
       ),
     );
-    expect((await credView.findByRole('status')).textContent).toContain(
+    const revokeStatus = await credView.findByText(
+      'Active Agent sessions invalidated (2 sessions revoked).',
+    );
+    expect(revokeStatus.getAttribute('role')).toBe('status');
+    expect(revokeStatus.textContent).toContain(
       'Active Agent sessions invalidated (2 sessions revoked).',
     );
   });

@@ -47,9 +47,13 @@ test('compliance case search submits with the form and filters only non-fraud re
 
 test('fraud lookup displays only returned fraud rows and keeps category boundary explicit', async () => {
   principal(['risk_fraud.manage_fraud_case']);
-  (ApiClient.get as jest.Mock).mockResolvedValue([row('AML'), row('FRAUD')]);
+  const customerId = 'a123e456-e89b-42d3-a456-426614174000';
+  (ApiClient.get as jest.Mock).mockResolvedValue([
+    { ...row('AML'), customerId },
+    { ...row('FRAUD'), customerId },
+  ]);
   render(<RiskFraudScreen />);
-  fireEvent.change(screen.getByLabelText('Customer UUID'), { target: { value: 'customer' } });
+  fireEvent.change(screen.getByLabelText('Customer UUID'), { target: { value: customerId } });
   fireEvent.submit(screen.getByRole('button', { name: 'Search FRAUD cases' }).closest('form')!);
   expect(await screen.findByText('FRAUD-1')).toBeTruthy();
   expect(screen.queryByText('AML-1')).toBeNull();
@@ -134,12 +138,13 @@ test.each([
   '%s drawer shows only the authorized customer case and restores focus',
   async (mode, scope, category) => {
     principal([scope]);
+    const customerId = mode === 'fraud' ? 'a123e456-e89b-42d3-a456-426614174000' : 'customer';
     (ApiClient.get as jest.Mock).mockResolvedValue([
-      row(category),
-      row(category === 'AML' ? 'FRAUD' : 'AML'),
+      { ...row(category), customerId },
+      { ...row(category === 'AML' ? 'FRAUD' : 'AML'), customerId },
     ]);
     render(mode === 'cases' ? <ComplianceScreen mode="cases" /> : <RiskFraudScreen />);
-    fireEvent.change(screen.getByLabelText('Customer UUID'), { target: { value: 'customer' } });
+    fireEvent.change(screen.getByLabelText('Customer UUID'), { target: { value: customerId } });
     fireEvent.click(
       screen.getByRole('button', { name: mode === 'cases' ? 'Search' : 'Search FRAUD cases' }),
     );
@@ -148,7 +153,7 @@ test.each([
     fireEvent.click(trigger);
     const dialog = screen.getByRole('dialog', { name: 'Case details' });
     expect(dialog.textContent).toContain(`${category}-1`);
-    expect(dialog.textContent).toContain('customer');
+    expect(dialog.textContent).toContain(customerId);
     expect(
       screen.queryByRole('button', { name: `View case ${category === 'AML' ? 'FRAUD' : 'AML'}-1` }),
     ).toBeNull();
