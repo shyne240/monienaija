@@ -33,9 +33,19 @@ export interface TestSendErrorLike {
   message?: string;
 }
 
-export function classifyTestSendError(err: TestSendErrorLike | null | undefined): TestSendClassification {
-  const status = typeof err?.status === 'number' ? err.status : undefined;
-  const code = typeof err?.message === 'string' ? err.message.trim() : '';
+export function classifyTestSendError(
+  err: TestSendErrorLike | null | undefined,
+): TestSendClassification {
+  const status =
+    typeof err?.status === 'number' &&
+    Number.isSafeInteger(err.status) &&
+    err.status >= 100 &&
+    err.status <= 599
+      ? err.status
+      : undefined;
+  // Only a structured code is read back; arbitrary message text is never echoed as a code.
+  const rawCode = typeof err?.message === 'string' ? err.message.trim() : '';
+  const code = /^[A-Z][A-Z0-9_]*$/.test(rawCode) ? rawCode : '';
 
   if (status === undefined) {
     return { kind: 'UNCERTAIN', reason: 'no HTTP response (network error or timeout)' };
@@ -55,7 +65,13 @@ export function classifyTestSendError(err: TestSendErrorLike | null | undefined)
   return { kind: 'UNCERTAIN', reason: `HTTP ${status}` };
 }
 
-export function classifyTestSendResponse(data: { status?: string } | null | undefined): TestSendClassification {
+export function classifyTestSendResponse(
+  data: { status?: string } | null | undefined,
+): TestSendClassification {
   if (data?.status === 'SENT') return { kind: 'SENT' };
-  return { kind: 'UNCERTAIN', reason: `provider result ${data?.status ?? 'missing'} after dispatch` };
+  const recorded =
+    typeof data?.status === 'string' && /^[A-Z][A-Z0-9_]*$/.test(data.status)
+      ? data.status
+      : 'missing or unrecognised';
+  return { kind: 'UNCERTAIN', reason: `provider result ${recorded} after dispatch` };
 }

@@ -47,7 +47,8 @@ const KNOWN: Record<string, Omit<DeliveryOutcomeView, 'status'>> = {
     classification: 'UNKNOWN',
     label: 'Unknown',
     meaning: 'The submission outcome could not be confirmed.',
-    recoveryNote: 'Do not send another. Worker policy owns recovery. Unknown is not a confirmed failure.',
+    recoveryNote:
+      'Do not send another. Worker policy owns recovery. Unknown is not a confirmed failure.',
     providerCallRecordedAsNotMade: false,
   },
   DEAD: {
@@ -82,7 +83,7 @@ const KNOWN: Record<string, Omit<DeliveryOutcomeView, 'status'>> = {
 
 export function describeDeliveryOutcome(status: string | null | undefined): DeliveryOutcomeView {
   const key = typeof status === 'string' ? status.trim().toUpperCase() : '';
-  const known = KNOWN[key];
+  const known = Object.hasOwn(KNOWN, key) ? KNOWN[key] : undefined;
   if (known) return { status: key, ...known };
   return {
     status: key || 'UNRECOGNISED',

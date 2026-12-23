@@ -94,7 +94,8 @@ export const WINDOW_STATES = ['In window', 'Scheduled', 'Ended', 'Window unavail
  * not read.
  */
 export function operationalStatus(row: DataRecord, at: number): string {
-  if (row.isActive !== true) return 'Not applied: flag off';
+  if (row.isActive === false) return 'Not applied: flag off';
+  if (row.isActive !== true) return 'Not applied: active flag unavailable';
   switch (windowState(row, at)) {
     case 'In window':
       return 'Active and in date window';
@@ -115,7 +116,8 @@ export function windowState(row: DataRecord, at: number): (typeof WINDOW_STATES)
       : typeof row.effectiveTo === 'string'
         ? Date.parse(row.effectiveTo)
         : NaN;
-  if (!Number.isFinite(from) || Number.isNaN(to) || to <= from) return 'Window unavailable';
+  if (!Number.isFinite(at) || !Number.isFinite(from) || Number.isNaN(to) || to <= from)
+    return 'Window unavailable';
   if (at < from) return 'Scheduled';
   return at >= to ? 'Ended' : 'In window';
 }
@@ -219,36 +221,135 @@ function assignmentIsValid(row: DataRecord) {
   return segmentCode === null && typeof subjectId === 'string' && RULE_ID.test(subjectId);
 }
 
+const MINOR_FIELDS = [
+  'flatFeeMinor',
+  'minimumFeeMinor',
+  'maximumFeeMinor',
+  'vatBps',
+  'flatCommissionMinor',
+  'minimumCommissionMinor',
+  'maximumCommissionMinor',
+  'flatRewardMinor',
+  'minimumRewardMinor',
+  'maximumRewardMinor',
+];
+const validDate = (value: unknown) =>
+  typeof value === 'string' && value.trim() !== '' && Number.isFinite(Date.parse(value));
+const validMinor = (value: unknown) =>
+  (typeof value === 'string' && /^\d+$/.test(value)) ||
+  (Number.isSafeInteger(value) && (value as number) >= 0);
+
+/** Present detail fields must carry their recorded type; a malformed value is not dropped
+ * silently and then read as absent. Null stays allowed where the record may carry none. */
+function detailFieldsValid(row: DataRecord, endpoint: string): boolean {
+  for (const key of DETAIL_FIELDS[endpoint]) {
+    const value = row[key];
+    if (value === undefined || value === null || key === 'tiers') continue;
+    if (!scalar(value)) return false;
+    if (MINOR_FIELDS.includes(key) || key === 'percentageBps' || key === 'priority') {
+      if (!validMinor(value)) return false;
+    } else if (key === 'version') {
+      if (!Number.isSafeInteger(value) || (value as number) < 1) return false;
+    } else if (key === 'isActive' || key === 'enabled') {
+      if (typeof value !== 'boolean') return false;
+    } else if (key === 'currency') {
+      if (typeof value !== 'string' || !/^[A-Za-z]{3}$/.test(value)) return false;
+    } else if (key === 'effectiveFrom' || key === 'createdAt' || key === 'updatedAt') {
+      if (!validDate(value)) return false;
+    } else if (key === 'effectiveTo') {
+      if (!validDate(value)) return false;
+    }
+  }
+  if (
+    validDate(row.effectiveFrom) &&
+    validDate(row.effectiveTo) &&
+    Date.parse(row.effectiveTo as string) <= Date.parse(row.effectiveFrom as string)
+  )
+    return false;
+  if (endpoint === '/internal/products') {
+    if (row.status != null && !STATUS.includes(row.status as string)) return false;
+    if (
+      row.configurationStatus != null &&
+      !CONFIGURATION.includes(row.configurationStatus as string)
+    )
+      return false;
+    if (
+      row.domain != null &&
+      !['CUSTOMER', 'AGENT', 'AGGREGATOR', 'FINANCE', 'SUPPORT', 'PLATFORM'].includes(
+        row.domain as string,
+      )
+    )
+      return false;
+    if (row.productScope != null && !['V1', 'V2'].includes(row.productScope as string))
+      return false;
+  }
+  if (
+    endpoint === '/internal/commission-rules' &&
+    row.recipientType != null &&
+    !['AGENT', 'AGGREGATOR', 'PLATFORM'].includes(row.recipientType as string)
+  )
+    return false;
+  if (
+    endpoint === '/internal/reward-rules' &&
+    row.beneficiaryType != null &&
+    !['CUSTOMER', 'AGENT'].includes(row.beneficiaryType as string)
+  )
+    return false;
+  return true;
+}
+
 export function registryRows(rows: DataRecord[], endpoint: string): DataRecord[] | null {
   const fields = DETAIL_FIELDS[endpoint];
   if (!fields) return rows; // Profiles and rules already have dedicated validation/projection.
+  if (!Array.isArray(rows)) return null;
   const seen = new Set<string>();
   const result: DataRecord[] = [];
   for (const row of rows) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) return null;
     const id = endpoint === '/internal/products' ? row.code : row.id;
-    if (typeof id !== 'string' || !id.trim() || seen.has(id)) return null;
+    if (typeof id !== 'string' || !id.trim() || id !== id.trim() || seen.has(id)) return null;
     seen.add(id);
+    if (!detailFieldsValid(row, endpoint)) return null;
     if (endpoint === '/internal/limit-assignments' && !assignmentIsValid(row)) return null;
     const projected = Object.fromEntries(
       fields.filter((key) => scalar(row[key])).map((key) => [key, row[key]]),
     );
-    if (fields.includes('tiers') && Array.isArray(row.tiers)) {
-      projected.tiers = row.tiers.map((tier: unknown) => {
+    if (fields.includes('tiers') && row.tiers !== undefined && row.tiers !== null) {
+      if (!Array.isArray(row.tiers)) return null;
+      const tiers: DataRecord[] = [];
+      for (const tier of row.tiers as unknown[]) {
         if (!tier || typeof tier !== 'object' || Array.isArray(tier)) return null;
         const record = tier as DataRecord;
-        return Object.fromEntries(
-          ['upToMinor', 'bps', 'flatMinor']
-            .filter((key) => scalar(record[key]))
-            .map((key) => [key, record[key]]),
+        for (const key of ['upToMinor', 'bps', 'flatMinor']) {
+          if (record[key] !== undefined && record[key] !== null && !validMinor(record[key]))
+            return null;
+        }
+        if (record.bps == null && record.flatMinor == null) return null;
+        tiers.push(
+          Object.fromEntries(
+            ['upToMinor', 'bps', 'flatMinor']
+              .filter((key) => scalar(record[key]))
+              .map((key) => [key, record[key]]),
+          ),
         );
-      });
+      }
+      projected.tiers = tiers;
     }
-    if (endpoint === '/internal/commission-rules' && row.names && typeof row.names === 'object') {
+    if (
+      endpoint === '/internal/commission-rules' &&
+      row.names !== undefined &&
+      row.names !== null
+    ) {
+      if (typeof row.names !== 'object' || Array.isArray(row.names)) return null;
       const names = row.names as DataRecord;
+      for (const k of ['product', 'agent', 'agentClass', 'aggregator']) {
+        if (names[k] !== undefined && names[k] !== null && typeof names[k] !== 'string')
+          return null;
+      }
       projected.names = Object.fromEntries(
         ['product', 'agent', 'agentClass', 'aggregator'].map((k) => [
           k,
-          typeof names[k] === 'string' ? names[k] : null,
+          typeof names[k] === 'string' && (names[k] as string).trim() ? names[k] : null,
         ]),
       );
     }
@@ -259,10 +360,18 @@ export function registryRows(rows: DataRecord[], endpoint: string): DataRecord[]
 
 export function targetingScope(row: DataRecord, family: 'commission' | 'reward'): string {
   const fields = family === 'commission' ? COMMISSION_TARGETS : REWARD_TARGETS;
-  const targets = Object.entries(fields).filter(
-    ([key]) => typeof row[key] === 'string' && row[key],
+  const malformed = Object.keys(fields).some(
+    (key) =>
+      row[key] !== undefined &&
+      row[key] !== null &&
+      !(typeof row[key] === 'string' && (row[key] as string).trim()),
   );
-  if (targets.length) return targets.map(([key, label]) => `${label}: ${row[key]}`).join(' · ');
+  if (malformed) return 'Targeting unavailable';
+  const targets = Object.entries(fields).filter(
+    ([key]) => typeof row[key] === 'string' && (row[key] as string).trim(),
+  );
+  if (targets.length)
+    return targets.map(([key, label]) => `${label}: ${(row[key] as string).trim()}`).join(' · ');
   return Object.keys(fields).every((key) => row[key] === null)
     ? 'Untargeted within group'
     : 'Targeting unavailable';

@@ -39,28 +39,49 @@ const time = (value: unknown): string | null => {
 };
 
 /** Returns null when the body does not match the contract. */
+const plain = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === 'object' && !Array.isArray(value);
+
 export function parseDeliveryDetail(value: unknown): NotificationDeliveryDetailView | null {
-  if (!value || typeof value !== 'object') return null;
-  const body = value as Record<string, unknown>;
-  if (!body.delivery || typeof body.delivery !== 'object') return null;
+  if (!plain(value)) return null;
+  const body = value;
+  if (!plain(body.delivery)) return null;
   if (!Array.isArray(body.attempts)) return null;
   const retry = body.retry as Record<string, unknown> | undefined;
-  if (!retry || typeof retry.manualRetrySupported !== 'boolean') return null;
+  if (!plain(retry) || typeof retry.manualRetrySupported !== 'boolean') return null;
   const provider = body.provider as Record<string, unknown> | undefined;
-  if (!provider || typeof provider !== 'object') return null;
+  if (!plain(provider)) return null;
 
   const attempts: NotificationDeliveryAttemptView[] = [];
+  const seenAttempts = new Set<number>();
   for (const raw of body.attempts) {
-    if (!raw || typeof raw !== 'object') return null;
-    const a = raw as Record<string, unknown>;
-    if (!Number.isSafeInteger(a.attemptNumber) || typeof a.status !== 'string') return null;
+    if (!plain(raw)) return null;
+    const a = raw;
+    if (
+      !Number.isSafeInteger(a.attemptNumber) ||
+      (a.attemptNumber as number) < 1 ||
+      seenAttempts.has(a.attemptNumber as number) ||
+      typeof a.status !== 'string' ||
+      a.status.trim() === ''
+    )
+      return null;
+    seenAttempts.add(a.attemptNumber as number);
+    const claimedAt = time(a.claimedAt);
+    const startedAt = time(a.startedAt);
+    const finishedAt = time(a.finishedAt);
+    // A present-but-malformed timestamp, or a finish before its start, is not a recorded fact.
+    for (const stamp of [a.claimedAt, a.startedAt, a.finishedAt]) {
+      if (stamp !== undefined && stamp !== null && time(stamp) === null) return null;
+    }
+    if (claimedAt && startedAt && Date.parse(startedAt) < Date.parse(claimedAt)) return null;
+    if (startedAt && finishedAt && Date.parse(finishedAt) < Date.parse(startedAt)) return null;
     attempts.push({
       attemptNumber: a.attemptNumber as number,
       status: a.status,
       reason: str(a.reason),
-      claimedAt: time(a.claimedAt),
-      startedAt: time(a.startedAt),
-      finishedAt: time(a.finishedAt),
+      claimedAt,
+      startedAt,
+      finishedAt,
     });
   }
 
