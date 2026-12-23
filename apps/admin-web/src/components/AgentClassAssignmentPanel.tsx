@@ -8,6 +8,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  ResultReceipt,
   ValidationState,
 } from '../design-system/workflow-states';
 
@@ -83,33 +84,34 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [validation, setValidation] = useState<string[]>([]);
-  const [message, setMessage] = useState('');
+  const [receipt, setReceipt] = useState<{
+    agentId: string;
+    targetClassId: string;
+    targetClassName: string;
+    targetClassCode: string;
+    reason: string;
+  } | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
   const generation = useRef(0);
-  /**
-   * The class this panel itself just switched the Agent to. When the parent re-renders with that
-   * exact class, the reset effect must NOT wipe the success message — that class change IS our own
-   * confirmed result. Any other class change (another operator, a different Agent) still resets.
-   */
-  const ownSwitchTarget = useRef<string | null>(null);
   const context = useRef({ agentId, canManageClasses });
   context.current = { agentId, canManageClasses };
+  const previousContext = useRef({ agentId, canManageClasses });
 
   useEffect(() => {
-    const isOwnConfirmedSwitch =
-      ownSwitchTarget.current !== null && currentClassId === ownSwitchTarget.current;
-    ownSwitchTarget.current = null;
+    const contextChanged =
+      previousContext.current.agentId !== agentId ||
+      previousContext.current.canManageClasses !== canManageClasses;
+    previousContext.current = { agentId, canManageClasses };
     setTargetClassId(currentClassId ?? '');
     setAcknowledged(false);
     setBusy(false);
-    if (isOwnConfirmedSwitch) return;
-    setReason('');
-    setError('');
-    setValidation([]);
-    setMessage('');
-    return () => {
-      generation.current += 1;
-    };
+    if (contextChanged) {
+      // A receipt belongs to one Agent and one permission context; never carry it across either.
+      setReason('');
+      setError('');
+      setValidation([]);
+      setReceipt(null);
+    }
   }, [agentId, currentClassId, canManageClasses]);
 
   const classesValid =
@@ -134,6 +136,33 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
       ) &&
       typeof readiness.canOperate === 'boolean' &&
       (!readiness.canOperate || readiness.deniedServices.length === 0) &&
+      new Set(readiness.allowedServices).size === readiness.allowedServices.length &&
+      new Set(readiness.deniedServices.map((denial) => denial.service)).size ===
+        readiness.deniedServices.length &&
+      !readiness.allowedServices.some((service) =>
+        readiness.deniedServices.some((denial) => denial.service === service),
+      ) &&
+      (readiness.blockedBy === undefined ||
+        readiness.blockedBy === null ||
+        typeof readiness.blockedBy === 'string') &&
+      (readiness.currentClass === undefined ||
+        readiness.currentClass === null ||
+        (typeof readiness.currentClass.name === 'string' &&
+          readiness.currentClass.name.trim() !== '')) &&
+      (readiness.missingConfiguration === undefined ||
+        (Array.isArray(readiness.missingConfiguration) &&
+          readiness.missingConfiguration.every(
+            (gap) =>
+              gap &&
+              typeof gap.code === 'string' &&
+              gap.code.trim() !== '' &&
+              typeof gap.surface === 'string' &&
+              gap.surface.trim() !== '' &&
+              typeof gap.detail === 'string' &&
+              gap.detail.trim() !== '',
+          ) &&
+          new Set(readiness.missingConfiguration.map((gap) => gap.code)).size ===
+            readiness.missingConfiguration.length)) &&
       typeof readiness.evaluatedAt === 'string' &&
       Number.isFinite(Date.parse(readiness.evaluatedAt)));
   const previewApplicable = Boolean(targetClassId) && !isSameClass;
@@ -190,14 +219,20 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
       context.current.canManageClasses;
     setBusy(true);
     setError('');
-    setMessage('');
+    setReceipt(null);
     try {
+      const targetClass = activeChoices.find((cls) => cls.id === targetClassId);
       await onReclassify(agentId, targetClassId, reason.trim());
       if (!valid()) return;
-      ownSwitchTarget.current = targetClassId;
+      setReceipt({
+        agentId,
+        targetClassId,
+        targetClassName: targetClass?.name ?? 'Selected class',
+        targetClassCode: targetClass?.code ?? targetClassId,
+        reason: reason.trim(),
+      });
       setReason('');
       setAcknowledged(false);
-      setMessage('Agent class updated.');
     } catch (err) {
       if (valid()) setError(err instanceof Error ? err.message : 'Unable to update Agent class.');
     } finally {
@@ -226,7 +261,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
           {/* Class name only; the technical code is in the record's Diagnostics disclosure. */}
           {currentClass
             ? currentClass.name
-            : readiness?.currentClass
+            : readinessValid && readiness?.currentClass
               ? readiness.currentClass.name
               : currentClassId
                 ? 'Class name unavailable'
@@ -453,21 +488,34 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
               refused rather than overwritten.
             </p>
           ) : null}
-          {error ? (
-            <div
-              className="agent-governance__feedback agent-governance__feedback--error"
-              role="alert"
-            >
-              {error}
-            </div>
-          ) : null}
-          {message ? (
-            <div
-              className="agent-governance__feedback agent-governance__feedback--success"
-              role="status"
-            >
-              {message}
-            </div>
+          {error ? <ErrorState description={error} /> : null}
+          {receipt && receipt.agentId === agentId ? (
+            currentClassId === receipt.targetClassId ? (
+              <ResultReceipt
+                title="Agent class updated."
+                description="Agent class configuration saved and confirmed on the reopened Agent record."
+                facts={[
+                  {
+                    label: 'Saved class',
+                    value: `${receipt.targetClassName} (${receipt.targetClassCode})`,
+                  },
+                  { label: 'Governance reason', value: receipt.reason },
+                ]}
+              />
+            ) : (
+              <ResultReceipt
+                tone="warning"
+                title="Agent class change submitted"
+                description="The write returned, but the reopened Agent record has not confirmed this class yet. Do not treat the configuration as saved until the current assigned class matches; reload or reopen the Agent to verify."
+                facts={[
+                  {
+                    label: 'Submitted class',
+                    value: `${receipt.targetClassName} (${receipt.targetClassCode})`,
+                  },
+                  { label: 'Governance reason', value: receipt.reason },
+                ]}
+              />
+            )
           ) : null}
         </form>
       )}

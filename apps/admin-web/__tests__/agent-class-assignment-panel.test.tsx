@@ -95,3 +95,54 @@ test('G26 readiness for another Agent is unverified, never permitted services', 
   expect(screen.queryByText(/All 1 Agent services are permitted/)).toBeNull();
   expect(screen.getByText(/Reclassification requires agent\.manage_classes/)).toBeTruthy();
 });
+
+test('G27 a returned write is not saved until the reopened record confirms the class', async () => {
+  const onReclassify = jest.fn().mockResolvedValue(undefined);
+  const props = {
+    agentId: 'agent-1',
+    availableClasses: classes,
+    canManageClasses: true,
+    onReclassify,
+    impactPreview: preview({ losses: [] }),
+  };
+  const { rerender } = render(<AgentClassAssignmentPanel {...props} currentClassId="class-1" />);
+  fireEvent.change(screen.getByLabelText('Target Agent class'), { target: { value: 'class-2' } });
+  fireEvent.change(screen.getByLabelText('Class change reason'), {
+    target: { value: 'Move to premium' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Reclassify Agent' }));
+  expect(await screen.findByText('Agent class change submitted')).toBeTruthy();
+  expect(screen.queryByText('Agent class updated.')).toBeNull();
+  expect(screen.getByText(/has not confirmed this class yet/)).toBeTruthy();
+
+  rerender(<AgentClassAssignmentPanel {...props} currentClassId="class-2" />);
+  expect(await screen.findByText('Agent class updated.')).toBeTruthy();
+  expect(screen.getByText(/configuration saved and confirmed/)).toBeTruthy();
+  expect(screen.getByText('Premium (PREMIUM)')).toBeTruthy();
+});
+
+test('G27 malformed missing-configuration readiness is unverified, never rendered as fact', () => {
+  render(
+    <AgentClassAssignmentPanel
+      agentId="agent-1"
+      currentClassId="class-1"
+      availableClasses={classes}
+      canManageClasses={false}
+      onReclassify={jest.fn()}
+      readiness={
+        {
+          agentId: 'agent-1',
+          currentClassId: 'class-1',
+          currentClass: null,
+          allowedServices: ['CASH_IN'],
+          deniedServices: [],
+          canOperate: true,
+          evaluatedAt: '2026-12-23T00:00:00.000Z',
+          missingConfiguration: [{ code: 'LIMIT', surface: 42, detail: 'Missing' }],
+        } as never
+      }
+    />,
+  );
+  expect(screen.getByText(/readiness could not be verified/)).toBeTruthy();
+  expect(screen.queryByTestId('agent-class-missing-configuration')).toBeNull();
+});

@@ -3,6 +3,10 @@ import React from 'react';
 import { normalizeIsoCountryCode } from '../../../../../src/customer/customer-validation';
 import { CountrySelect } from './CountrySelect';
 
+function text(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
 export interface CustomerCountrySelectProps {
   id: string;
   label: string;
@@ -26,25 +30,32 @@ export const CustomerCountrySelect: React.FC<CustomerCountrySelectProps> = ({
   disabled = false,
   showCallingCode = false,
 }) => {
-  const selected = normalizeIsoCountryCode(value) ?? value.trim().toUpperCase();
-  const errorId = `${id}-error`;
+  const fieldId = text(id) || 'customer-country';
+  const fieldLabel = text(label) || 'Country';
+  const rawValue = text(value);
+  const normalized = rawValue ? normalizeIsoCountryCode(rawValue) : null;
+  // An unrecognised country code is never passed through as if it were a selected country.
+  const selected = normalized ?? '';
+  const invalidCountry = Boolean(rawValue) && normalized === null;
+  const message = text(error) || (invalidCountry ? 'Select a valid country.' : '');
+  const errorId = `${fieldId}-error`;
   return (
     <div className="cm-country-select-field">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={fieldId}>{fieldLabel}</label>
       <CountrySelect
-        inputId={id}
-        name={id}
+        inputId={fieldId}
+        name={fieldId}
         value={selected}
         onChange={onChange}
         required={required}
         clearable={allowEmpty}
         disabled={disabled}
-        ariaLabel={label}
-        ariaDescribedBy={error ? errorId : undefined}
-        ariaInvalid={Boolean(error)}
+        ariaLabel={fieldLabel}
+        ariaDescribedBy={message ? errorId : undefined}
+        ariaInvalid={Boolean(message)}
         showCallingCode={showCallingCode}
       />
-      {error && <CustomerFieldError id={errorId} message={error} />}
+      {message ? <CustomerFieldError id={errorId} message={message} /> : null}
     </div>
   );
 };
@@ -76,15 +87,19 @@ export const CustomerPhoneField: React.FC<CustomerPhoneFieldProps> = ({
   autoComplete = 'tel',
   helpText,
 }) => {
-  const countryId = `${id}-country`;
-  const inputId = `${id}-number`;
-  const errorId = `${id}-error`;
+  const fieldId = text(id) || 'customer-phone';
+  const fieldLabel = text(label) || 'Phone number';
+  const countryId = `${fieldId}-country`;
+  const inputId = `${fieldId}-number`;
+  const errorId = `${fieldId}-error`;
+  const message = text(error);
+  const help = text(helpText);
   return (
     <div className="cm-phone-field">
       <CustomerCountrySelect
         id={countryId}
         label="Phone country"
-        value={country}
+        value={text(country)}
         onChange={onCountryChange}
         required
         disabled={disabled}
@@ -92,30 +107,30 @@ export const CustomerPhoneField: React.FC<CustomerPhoneFieldProps> = ({
       />
       <div className="cm-phone-number-field">
         <label htmlFor={inputId}>
-          {label}
+          {fieldLabel}
           {required && <span className="cm-required-indicator">Required</span>}
         </label>
         <input
           id={inputId}
           type="tel"
-          value={value}
+          value={typeof value === 'string' ? value : ''}
           onChange={(event) => onChange(event.target.value)}
-          autoComplete={autoComplete}
+          autoComplete={text(autoComplete) || 'tel'}
           placeholder="Local number or +country code"
-          aria-invalid={Boolean(error)}
+          aria-invalid={Boolean(message)}
           aria-describedby={
-            [error ? errorId : null, helpText ? `${id}-help` : null].filter(Boolean).join(' ') ||
+            [message ? errorId : null, help ? `${fieldId}-help` : null].filter(Boolean).join(' ') ||
             undefined
           }
           aria-required={required}
           disabled={disabled}
         />
-        {error && <CustomerFieldError id={errorId} message={error} />}
-        {helpText && (
-          <small id={`${id}-help`} className="cm-form-help">
-            {helpText}
+        {message ? <CustomerFieldError id={errorId} message={message} /> : null}
+        {help ? (
+          <small id={`${fieldId}-help`} className="cm-form-help">
+            {help}
           </small>
-        )}
+        ) : null}
       </div>
     </div>
   );
@@ -126,9 +141,11 @@ export interface CustomerFieldErrorProps {
   message?: string;
 }
 
-export const CustomerFieldError: React.FC<CustomerFieldErrorProps> = ({ id, message }) =>
-  message ? (
-    <span id={id} className="cm-field-error" aria-live="polite">
-      {message}
+export const CustomerFieldError: React.FC<CustomerFieldErrorProps> = ({ id, message }) => {
+  const copy = text(message) || (message ? 'This field needs attention.' : '');
+  return copy ? (
+    <span id={text(id) || undefined} className="cm-field-error" role="alert">
+      {copy}
     </span>
   ) : null;
+};

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 
+import { ErrorState, LoadingState } from '../../design-system/workflow-states';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import type { DirectoryCustomer } from './Customer360Workspace';
@@ -59,9 +60,35 @@ async function safeGet<T>(path: string): Promise<Safe<T>> {
   }
 }
 
-function isRecordArray(value: unknown): value is unknown[] {
-  return Array.isArray(value);
+function text(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
 }
+
+function isRow(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * A list read is verified only when every row is an object with a unique non-empty id and the
+ * typed fields this card reads. A malformed row must never count as a saved address, contact or
+ * identity document.
+ */
+function verifiedRows<T extends { id?: string }>(
+  value: unknown,
+  check: (row: Record<string, unknown>) => boolean,
+): T[] | null {
+  if (!Array.isArray(value)) return null;
+  const ids = new Set<string>();
+  for (const row of value) {
+    if (!isRow(row) || !text(row.id) || ids.has(text(row.id)) || !check(row)) return null;
+    ids.add(text(row.id));
+  }
+  return value as T[];
+}
+
+const optionalBoolean = (value: unknown) => value === undefined || typeof value === 'boolean';
+const optionalText = (value: unknown) =>
+  value === undefined || value === null || typeof value === 'string';
 
 export interface CustomerDraftOverviewCardsProps {
   customer: DirectoryCustomer;
@@ -105,10 +132,14 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
   const canViewContacts = scopes.includes('customer.view_contact_methods');
   const canViewIdentity = scopes.includes('customer.view_identity_documents');
 
-  const [profile, setProfile] = useState<Safe<ProfileRead> | null>(null);
-  const [addresses, setAddresses] = useState<Safe<unknown[] | null> | null>(null);
-  const [contacts, setContacts] = useState<Safe<unknown[] | null> | null>(null);
-  const [identity, setIdentity] = useState<Safe<unknown[] | null> | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [result, setResult] = useState<{
+    key: string;
+    profile: Safe<ProfileRead>;
+    addresses: Safe<AddressRead[] | null> | null;
+    contacts: Safe<ContactRead[] | null> | null;
+    identity: Safe<IdentityRead[] | null> | null;
+  } | null>(null);
 
   const mounted = useRef(true);
   useEffect(() => {
@@ -118,18 +149,23 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
     };
   }, []);
 
+  const customerId = text(customer.id);
+  const readKey = [
+    customerId,
+    customer.status,
+    canView,
+    canViewAddress,
+    canViewContacts,
+    canViewIdentity,
+    reloadNonce,
+  ].join('|');
+
   useEffect(() => {
-    if (customer.status !== 'DRAFT' || !canView) {
-      setProfile(null);
-      setAddresses(null);
-      setContacts(null);
-      setIdentity(null);
-      return;
-    }
-    const id = encodeURIComponent(customer.id);
+    if (customer.status !== 'DRAFT' || !canView || !customerId) return;
+    const id = encodeURIComponent(customerId);
     let active = true;
     Promise.all([
-      safeGet<ProfileRead>(`/customers/${id}/profile`),
+      safeGet<unknown>(`/customers/${id}/profile`),
       canViewAddress ? safeGet<unknown>(`/customers/${id}/addresses`) : Promise.resolve(null),
       canViewContacts
         ? safeGet<unknown>(`/customers/${id}/contact-methods`)
@@ -139,100 +175,183 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
         : Promise.resolve(null),
     ]).then(([profileResult, addressResult, contactResult, identityResult]) => {
       if (!active || !mounted.current) return;
-      setProfile(profileResult);
-      setAddresses(
-        addressResult
+      const profileValue = profileResult.value;
+      const profileVerified =
+        isRow(profileValue) &&
+        optionalText(profileValue.displayName) &&
+        optionalText(profileValue.legalName)
+          ? (profileValue as ProfileRead)
+          : null;
+      const addressRows = addressResult
+        ? verifiedRows<AddressRead>(addressResult.value, (row) => optionalBoolean(row.isPrimary))
+        : null;
+      const contactRows = contactResult
+        ? verifiedRows<ContactRead>(
+            contactResult.value,
+            (row) =>
+              optionalBoolean(row.isPrimary) &&
+              optionalText(row.type) &&
+              (row.verifiedAt === undefined ||
+                row.verifiedAt === null ||
+                (typeof row.verifiedAt === 'string' &&
+                  Number.isFinite(Date.parse(row.verifiedAt)))),
+          )
+        : null;
+      const identityRows = identityResult
+        ? verifiedRows<IdentityRead>(
+            identityResult.value,
+            (row) => optionalText(row.maskedDocumentNumber) && optionalText(row.type),
+          )
+        : null;
+      const primaryCount = (rows: Array<{ isPrimary?: boolean }> | null) =>
+        rows?.filter((row) => row.isPrimary).length ?? 0;
+      setResult({
+        key: readKey,
+        profile: { value: profileVerified, status: profileResult.status },
+        addresses: addressResult
           ? {
-              value: isRecordArray(addressResult.value) ? addressResult.value : null,
+              value: primaryCount(addressRows) > 1 ? null : addressRows,
               status: addressResult.status,
             }
           : null,
-      );
-      setContacts(
-        contactResult
+        contacts: contactResult
           ? {
-              value: isRecordArray(contactResult.value) ? contactResult.value : null,
+              value: contactRows,
               status: contactResult.status,
             }
           : null,
-      );
-      setIdentity(
-        identityResult
-          ? {
-              value: isRecordArray(identityResult.value) ? identityResult.value : null,
-              status: identityResult.status,
-            }
-          : null,
-      );
+        identity: identityResult ? { value: identityRows, status: identityResult.status } : null,
+      });
     });
     return () => {
       active = false;
     };
-  }, [customer.id, customer.status, canView, canViewAddress, canViewContacts, canViewIdentity]);
+  }, [
+    customerId,
+    customer.status,
+    canView,
+    canViewAddress,
+    canViewContacts,
+    canViewIdentity,
+    readKey,
+  ]);
 
   if (customer.status !== 'DRAFT') return null;
 
-  const profileName = profile?.value?.displayName?.trim() || profile?.value?.legalName?.trim() || '';
-  const customerName = customer.displayName?.trim() || customer.legalName?.trim() || '';
-  const addressList = (addresses?.value ?? []) as AddressRead[];
-  const contactList = (contacts?.value ?? []) as ContactRead[];
-  const identityList = (identity?.value ?? []) as IdentityRead[];
-  const hasPrimaryContact = contactList.length > 0 || phoneVerified !== null;
+  const current = result?.key === readKey ? result : null;
+  const loading = canView && Boolean(customerId) && current === null;
+  const profile = current?.profile ?? null;
+  const addresses = current?.addresses ?? null;
+  const contacts = current?.contacts ?? null;
+  const identity = current?.identity ?? null;
+
+  const profileName = text(profile?.value?.displayName) || text(profile?.value?.legalName);
+  const customerName = text(customer.displayName) || text(customer.legalName);
+  const addressList = addresses?.value ?? null;
+  const contactList = contacts?.value ?? null;
+  const identityList = identity?.value ?? null;
+  const hasPhoneContact =
+    contactList?.some((contact) => text(contact.type).toUpperCase().startsWith('PHONE')) ?? false;
+  const readFailed =
+    Boolean(customerId) &&
+    current !== null &&
+    ((profile !== null && profile.value === null && profile.status !== 404) ||
+      (canViewAddress && addresses?.value === null) ||
+      (canViewContacts && contacts?.value === null) ||
+      (canViewIdentity && identity?.value === null));
 
   const profileStatus = !canView
-    ? 'Restricted for this role'
-    : profile?.status === 404
-      ? 'Not recorded'
-      : profile?.value
-        ? profileName || customerName
-          ? 'Saved'
-          : 'Not saved'
-        : 'Unavailable';
+    ? 'Restricted for this role (customer.view)'
+    : !customerId
+      ? 'Could not be verified'
+      : loading
+        ? 'Loading…'
+        : profile?.status === 404
+          ? 'Not recorded'
+          : profile?.value
+            ? profileName
+              ? 'Saved'
+              : 'Saved — name not recorded'
+            : 'Could not be verified';
 
   const phoneOwnership = !canView
-    ? 'Restricted for this role'
+    ? 'Restricted for this role (customer.view)'
     : phoneVerified === true
       ? 'Verified'
       : phoneVerified === false
         ? 'Not verified'
-        : hasPrimaryContact
-          ? 'Not verified'
-          : 'Not recorded';
+        : loading
+          ? 'Loading…'
+          : !canViewContacts
+            ? 'Restricted for this role (customer.view_contact_methods)'
+            : contactList === null
+              ? 'Could not be verified'
+              : hasPhoneContact
+                ? 'Not verified'
+                : 'Not recorded';
 
   const addressStatus = !canViewAddress
-    ? 'Restricted for this role'
-    : addresses === null
-      ? 'Unavailable'
-      : addresses.value === null
-        ? 'Unavailable'
+    ? 'Restricted for this role (customer.view_address)'
+    : loading
+      ? 'Loading…'
+      : addressList === null
+        ? 'Could not be verified'
         : addressList.length > 0
           ? 'Saved as data only'
           : 'Not recorded';
 
   const identityStatus = !canViewIdentity
-    ? 'Restricted for this role'
-    : identity === null
-      ? 'Unavailable'
-      : identity.value === null
-        ? 'Unavailable'
+    ? 'Restricted for this role (customer.view_identity_documents)'
+    : loading
+      ? 'Loading…'
+      : identityList === null
+        ? 'Could not be verified'
         : identityList.length > 0
-          ? `${identityList.length} document metadat${identityList.length === 1 ? 'a' : 'a'} · not proof of verification`
+          ? `${identityList.length} document metadata item${identityList.length === 1 ? '' : 's'} · not proof of verification`
           : 'Not recorded';
 
   const displayName = profileName || customerName || 'Name not recorded';
 
   const walletCopy =
-    walletCount === null ? 'Unavailable' : walletCount > 0 ? `${walletCount} wallet${walletCount === 1 ? '' : 's'}` : 'Not created / not returned';
+    walletCount === null ||
+    typeof walletCount !== 'number' ||
+    !Number.isInteger(walletCount) ||
+    walletCount < 0
+      ? 'Unavailable'
+      : walletCount > 0
+        ? `${walletCount} wallet${walletCount === 1 ? '' : 's'}`
+        : 'Not created / not returned';
   const balanceCopy = 'Unavailable';
   const eligibilityCopy =
-    eligibilityStatus !== null && eligibilityStatus.trim()
-      ? eligibilityStatus
-      : operatingRefusal
-        ? 'Restricted'
-        : 'No financial approval';
+    eligibilityStatus !== null && typeof eligibilityStatus !== 'string'
+      ? 'Unavailable'
+      : text(eligibilityStatus)
+        ? text(eligibilityStatus)
+        : operatingRefusal
+          ? 'Restricted'
+          : 'No financial approval';
+
+  const transactionVerified =
+    transactionRead.state === 'nonEmpty'
+      ? Number.isInteger(transactionRead.rowCount) &&
+        transactionRead.rowCount > 0 &&
+        (transactionRead.total === null ||
+          (Number.isInteger(transactionRead.total) &&
+            transactionRead.total >= transactionRead.rowCount))
+      : ['loading', 'restricted', 'failed', 'unavailable', 'empty'].includes(transactionRead.state);
 
   return (
     <>
+      {loading ? <LoadingState label="Loading the saved draft…" rows={2} /> : null}
+      {!customerId ? (
+        <ErrorState description="The saved draft record could not be verified, so its saved profile is not shown." />
+      ) : readFailed ? (
+        <ErrorState
+          description="Part of the saved draft could not be verified. Unverified sections are not shown as saved or empty."
+          onRetry={() => setReloadNonce((nonce) => nonce + 1)}
+          retryLabel="Reload saved draft"
+        />
+      ) : null}
       <div className="cm-overview-grid cm-draft-overview-grid">
         <article className="cm-card cm-card-wide" aria-label="Saved profile">
           <div className="cm-card-heading">
@@ -333,6 +452,11 @@ export const CustomerDraftOverviewCards: React.FC<CustomerDraftOverviewCardsProp
             <p className="cm-muted" role="status">
               Transaction activity is unavailable for this draft. An unavailable read does not mean
               there is no activity.
+            </p>
+          ) : !transactionVerified ? (
+            <p className="cm-muted" role="alert">
+              Transaction activity could not be verified for this draft. An unverified read does not
+              mean there is no activity.
             </p>
           ) : transactionRead.state === 'nonEmpty' ? (
             <p className="cm-supporting-text">
