@@ -221,14 +221,22 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
         if (offset) params.set('offset', String(offset));
         if (institutionFilter.trim()) params.set('institutionId', institutionFilter.trim());
         const qs = params.toString();
-        const page = await ApiClient.get<{ items: AppliedFeeItem[]; total: number }>(
+        const page = await ApiClient.get<{ items?: AppliedFeeItem[]; total?: number }>(
           `/internal/fee-rules/changes/applied${qs ? `?${qs}` : ''}`,
         );
         if (seq !== loadVersion.current) return;
-        if (!Array.isArray(page?.items) || !Number.isSafeInteger(page.total))
+        // Extract before validating: Number.isSafeInteger does not narrow `number | undefined`,
+        // so the typeof check on the local is what proves a verified total to the compiler.
+        const verifiedItems = page?.items;
+        const verifiedTotal = page?.total;
+        if (
+          !Array.isArray(verifiedItems) ||
+          typeof verifiedTotal !== 'number' ||
+          !Number.isSafeInteger(verifiedTotal)
+        )
           throw new Error('Applied fee rules could not be loaded. Refresh to try again.');
-        setAppliedPage(page.items);
-        setTotal(page.total);
+        setAppliedPage(verifiedItems);
+        setTotal(verifiedTotal);
         return;
       }
       if (focusId) {
@@ -259,12 +267,23 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
         `/internal/a2/workforce/approvals${qs ? `?${qs}` : ''}`,
       );
       if (seq !== loadVersion.current) return;
-      if (!Array.isArray(res?.items) || !Number.isSafeInteger(res.total) || res.total < 0)
+      // Extract before validating: Number.isSafeInteger does not narrow `number | undefined`,
+      // so the typeof check on the local is what proves a verified total to the compiler.
+      // A malformed response still throws here and settles as unverified (total stays null),
+      // never as a verified empty inbox.
+      const verifiedItems = res?.items;
+      const verifiedTotal = res?.total;
+      if (
+        !Array.isArray(verifiedItems) ||
+        typeof verifiedTotal !== 'number' ||
+        !Number.isSafeInteger(verifiedTotal) ||
+        verifiedTotal < 0
+      )
         throw new Error(
           'Commercial approval proposals could not be verified. Refresh to try again.',
         );
-      setItems(res.items);
-      setTotal(res.total);
+      setItems(verifiedItems);
+      setTotal(verifiedTotal);
     } catch (err) {
       if (seq === loadVersion.current) {
         setItems([]);
