@@ -78,3 +78,13 @@ describe('CountrySelect', () => {
     expect(await view.findByText('No matching country')).toBeTruthy();
   });
 });
+
+describe('CountrySelect verified codes (batch11 C12)', () => {
+  test('an unrecognised code is not passed through as a valid selection', () => {
+    expect(normalizeCountryCode('XX')).toBe('');
+    expect(normalizeCountryCode('ZZZ')).toBe('');
+    expect(normalizeCountryCode(42 as never)).toBe('');
+    expect(countryNameForCode('XX')).toBe('Unrecognized country (XX)');
+    expect(normalizeCountryCode('NGA')).toBe('NG');
+  });
+});

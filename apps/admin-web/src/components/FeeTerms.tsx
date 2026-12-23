@@ -4,7 +4,9 @@ import { instantToFeeWallTime } from '../utils/fee-operator-time';
 import './fee-workflow.css';
 
 export const feeRef = (kind: 'proposal' | 'rule', id: string) =>
-  `#fee/${kind}/${encodeURIComponent(id)}`;
+  (kind === 'proposal' || kind === 'rule') && typeof id === 'string' && id.trim()
+    ? `#fee/${kind}/${encodeURIComponent(id.trim())}`
+    : '#fee/unavailable';
 export const feeState = (status: string) =>
   ({
     REQUESTED: 'Awaiting review',
@@ -13,15 +15,21 @@ export const feeState = (status: string) =>
     REJECTED: 'Rejected',
     EXPIRED: 'Expired',
     CANCELLED: 'Cancelled',
-  })[status] ?? status;
+  })[typeof status === 'string' ? status.trim() : ''] ?? 'State could not be verified';
 export const isFeeAction = (action: string) =>
   action === 'FEE_RULE_CREATE' || action === 'FEE_RULE_MODIFY';
 export type FeeNames = Partial<
   Record<'product' | 'customerClass' | 'agentClass' | 'institution', string | null>
 >;
 export const feeActionLabel = (action: string) =>
-  action === 'FEE_RULE_CREATE' ? 'Create fee rule' : 'Change fee rule';
+  action === 'FEE_RULE_CREATE'
+    ? 'Create fee rule'
+    : action === 'FEE_RULE_MODIFY'
+      ? 'Change fee rule'
+      : 'Fee rule action could not be verified';
 export function FeeClocks({ instant }: { instant: string }) {
+  if (typeof instant !== 'string' || !instant.trim() || !Number.isFinite(Date.parse(instant)))
+    return <>Invalid schedule — check the stored value</>;
   try {
     return (
       <span className="fee-clocks">
@@ -46,22 +54,36 @@ export function FeeTerms({
   partial?: boolean;
   names?: FeeNames;
 }) {
+  const safeTerms: Record<string, unknown> =
+    terms && typeof terms === 'object' && !Array.isArray(terms) ? terms : {};
+  const termsUnverified = safeTerms !== terms;
   const unset = partial ? 'Unchanged' : 'Not set';
-  const text = (key: string, fallback = unset) =>
-    terms[key] == null || terms[key] === '' ? fallback : String(terms[key]);
+  const text = (key: string, fallback = unset) => {
+    const value = safeTerms[key];
+    if (value == null || value === '') return fallback;
+    return typeof value === 'string' && value.trim()
+      ? value.trim()
+      : typeof value === 'number' && Number.isFinite(value)
+        ? String(value)
+        : 'Invalid value';
+  };
   const amount = (key: string) => {
-    const v = terms[key];
-    if (v == null) return unset;
+    const v = safeTerms[key];
+    if (v == null || v === '') return unset;
+    if (typeof v !== 'number' && typeof v !== 'string') return 'Invalid amount';
     try {
       const raw = integerInput(typeof v === 'number' ? v : String(v));
-      return terms.currency === 'NGN' ? `₦${minorToNairaInput(raw)}` : `${raw} minor units`;
+      return safeTerms.currency === 'NGN'
+        ? `₦${minorToNairaInput(raw)}`
+        : `${raw} minor units${typeof safeTerms.currency === 'string' && /^[A-Z]{3}$/.test(safeTerms.currency) ? ' · ' + safeTerms.currency : ''}`;
     } catch {
       return 'Invalid amount';
     }
   };
   const rate = (key: string) => {
-    const v = terms[key];
-    if (v == null) return unset;
+    const v = safeTerms[key];
+    if (v == null || v === '') return unset;
+    if (typeof v !== 'number' && typeof v !== 'string') return 'Invalid rate';
     try {
       return `${bpsToPercentInput(typeof v === 'number' ? v : String(v))}%`;
     } catch {
@@ -69,16 +91,24 @@ export function FeeTerms({
     }
   };
   const clock = (key: string, empty: string) =>
-    typeof terms[key] === 'string' ? (
-      <FeeClocks instant={terms[key] as string} />
-    ) : partial ? (
-      'Unchanged'
+    typeof safeTerms[key] === 'string' && (safeTerms[key] as string).trim() ? (
+      <FeeClocks instant={safeTerms[key] as string} />
+    ) : safeTerms[key] == null || safeTerms[key] === '' ? (
+      partial ? (
+        'Unchanged'
+      ) : (
+        empty
+      )
     ) : (
-      empty
+      'Invalid schedule — check the stored value'
     );
-  const labels = names ?? (terms.names as FeeNames | undefined);
+  const rawLabels = names ?? (safeTerms.names as FeeNames | undefined);
+  const labels: FeeNames =
+    rawLabels && typeof rawLabels === 'object' && !Array.isArray(rawLabels) ? rawLabels : {};
   const target = (key: string, label: keyof FeeNames, wildcard: string) => {
-    if (!terms[key]) return partial ? 'Unchanged' : wildcard;
+    if (safeTerms[key] == null || safeTerms[key] === '') return partial ? 'Unchanged' : wildcard;
+    if (typeof safeTerms[key] !== 'string' || !(safeTerms[key] as string).trim())
+      return 'Target could not be verified';
     const name = labels?.[label];
     return typeof name === 'string' && name.trim()
       ? name
@@ -89,20 +119,39 @@ export function FeeTerms({
     ['Customer class code', 'customerClassCode'],
     ['Agent class ID', 'agentClassId'],
     ['Institution ID', 'institutionId'],
-  ].filter(([, key]) => terms[key]);
+  ].filter(([, key]) => safeTerms[key] != null && safeTerms[key] !== '');
   const rows: [string, React.ReactNode][] = [
     ['Product', target('productCode', 'product', 'Not supplied')],
-    ['Currency', text('currency')],
+    [
+      'Currency',
+      safeTerms.currency == null || safeTerms.currency === ''
+        ? unset
+        : typeof safeTerms.currency === 'string' && /^[A-Z]{3}$/.test(safeTerms.currency)
+          ? safeTerms.currency
+          : 'Invalid currency',
+    ],
     ['Flat fee', amount('flatFeeMinor')],
     ['Fee rate', rate('percentageBps')],
     ['VAT', rate('vatBps')],
-    ['Priority', text('priority')],
+    [
+      'Priority',
+      safeTerms.priority == null || safeTerms.priority === ''
+        ? unset
+        : Number.isSafeInteger(safeTerms.priority) && Number(safeTerms.priority) >= 0
+          ? String(safeTerms.priority)
+          : typeof safeTerms.priority === 'string' && /^\d+$/.test(safeTerms.priority)
+            ? safeTerms.priority
+            : 'Invalid priority',
+    ],
     ['Customer class', target('customerClassCode', 'customerClass', 'All customer classes')],
     ['Agent class', target('agentClassId', 'agentClass', 'All agent classes')],
     ['Institution', target('institutionId', 'institution', 'All institutions')],
     ['Minimum fee', amount('minimumFeeMinor')],
     ['Maximum fee', amount('maximumFeeMinor')],
-    ['Active', typeof terms.isActive === 'boolean' ? (terms.isActive ? 'Yes' : 'No') : unset],
+    [
+      'Active',
+      typeof safeTerms.isActive === 'boolean' ? (safeTerms.isActive ? 'Yes' : 'No') : unset,
+    ],
   ];
   return (
     <section className="fee-terms" aria-label="Fee terms">
@@ -132,13 +181,31 @@ export function FeeTerms({
               <div key={key}>
                 <dt>{label}</dt>
                 <dd>
-                  <code>{String(terms[key])}</code>
+                  <code>{text(key, 'Invalid value')}</code>
                 </dd>
               </div>
             ))}
           </dl>
         </details>
       )}
+      {termsUnverified ? <p role="note">Fee terms could not be verified.</p> : null}
+      {typeof safeTerms.effectiveFrom === 'string' &&
+      typeof safeTerms.effectiveTo === 'string' &&
+      Number.isFinite(Date.parse(safeTerms.effectiveFrom)) &&
+      Number.isFinite(Date.parse(safeTerms.effectiveTo)) &&
+      Date.parse(safeTerms.effectiveTo) <= Date.parse(safeTerms.effectiveFrom) ? (
+        <p role="note">Effective window is invalid: effective until is not after effective from.</p>
+      ) : null}
+      {(() => {
+        const min = safeTerms.minimumFeeMinor;
+        const max = safeTerms.maximumFeeMinor;
+        const valid = (v: unknown) =>
+          (typeof v === 'string' && /^\d+$/.test(v)) ||
+          (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0);
+        return valid(min) && valid(max) && BigInt(String(min)) > BigInt(String(max)) ? (
+          <p role="note">Minimum fee exceeds maximum fee; the fee terms could not be verified.</p>
+        ) : null;
+      })()}
     </section>
   );
 }

@@ -43,15 +43,20 @@ export const COUNTRY_OPTIONS: CountryOption[] = Object.entries(commonNames)
 
 const COUNTRY_OPTIONS_BY_CODE = new Map(COUNTRY_OPTIONS.map((option) => [option.value, option]));
 
+const safeText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
 export function normalizeCountryCode(value: string | null | undefined): string {
-  const normalized = value?.trim().toUpperCase() ?? '';
+  const normalized = safeText(value).toUpperCase();
   if (!normalized) return '';
   if (COUNTRY_OPTIONS_BY_CODE.has(normalized)) return normalized;
-  return countries.alpha3ToAlpha2(normalized) ?? normalized;
+  const alpha2 = countries.alpha3ToAlpha2(normalized);
+  // An unrecognised code is not a country selection; never pass it through
+  // as though it were valid for a caller to save.
+  return alpha2 && COUNTRY_OPTIONS_BY_CODE.has(alpha2) ? alpha2 : '';
 }
 
 export function countryNameForCode(value: string | null | undefined): string {
-  const raw = value?.trim() ?? '';
+  const raw = safeText(value);
   if (!raw) return 'Not recorded';
   const normalized = normalizeCountryCode(raw);
   const option = COUNTRY_OPTIONS_BY_CODE.get(normalized);
@@ -59,11 +64,11 @@ export function countryNameForCode(value: string | null | undefined): string {
 }
 
 export function isNigeriaIdentityType(type: string): boolean {
-  return type === 'NIN' || type === 'BVN';
+  return safeText(type) === 'NIN' || safeText(type) === 'BVN';
 }
 
 function optionForValue(value: string | null | undefined): CountryOption | null {
-  const raw = value?.trim() ?? '';
+  const raw = safeText(value);
   if (!raw) return null;
   const normalized = normalizeCountryCode(raw);
   return (
@@ -161,8 +166,8 @@ export const CountrySelect: React.FC<CountrySelectProps> = ({
   showCallingCode = false,
 }) => (
   <Select<CountryOption, false>
-    inputId={inputId}
-    name={name}
+    inputId={safeText(inputId) || undefined}
+    name={safeText(name) || undefined}
     value={optionForValue(value)}
     options={COUNTRY_OPTIONS}
     onChange={(option) => onChange(option?.value ?? '')}
@@ -177,11 +182,11 @@ export const CountrySelect: React.FC<CountrySelectProps> = ({
     isClearable={clearable && !disabled}
     isDisabled={disabled}
     required={required}
-    aria-label={ariaLabel}
-    aria-describedby={ariaDescribedBy}
-    aria-invalid={ariaInvalid}
+    aria-label={safeText(ariaLabel) || 'Country'}
+    aria-describedby={safeText(ariaDescribedBy) || undefined}
+    aria-invalid={ariaInvalid === true}
     classNamePrefix="cm-country-select"
-    placeholder={placeholder}
+    placeholder={safeText(placeholder) || 'Search by country name or ISO code…'}
     noOptionsMessage={({ inputValue }) =>
       inputValue ? 'No matching country' : 'No countries available'
     }

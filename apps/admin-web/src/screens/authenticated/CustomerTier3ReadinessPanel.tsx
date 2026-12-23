@@ -11,9 +11,13 @@ interface CustomerTier3ReadinessPanelProps {
   signalsLoading?: boolean;
 }
 
+const verifiedText = (value: unknown, fallback = 'Unavailable'): string =>
+  typeof value === 'string' && value.trim() ? value.trim() : fallback;
+
 function labelForSignal(value: boolean | null): string {
-  if (value === null) return 'Unavailable';
-  return value ? 'Verified primary phone' : 'Not verified';
+  if (value === true) return 'Verified primary phone';
+  if (value === false) return 'Not verified';
+  return 'Unavailable';
 }
 
 interface Signal {
@@ -47,22 +51,25 @@ export const CustomerTier3ReadinessPanel: React.FC<CustomerTier3ReadinessPanelPr
   const accountSignals: Signal[] = [
     {
       label: 'Customer activation',
-      value: customerStatus,
+      value: verifiedText(customerStatus),
       explanation: 'Lifecycle status only; separate from phone verification.',
     },
     {
       label: 'Phone verification',
-      value: signalsLoading ? 'Loading…' : labelForSignal(phoneVerified),
+      value: signalsLoading === true ? 'Loading…' : labelForSignal(phoneVerified),
       explanation: 'Does not itself establish identity or Tier 3 eligibility.',
     },
     {
       label: 'KYC assessment',
-      value: `${kycLevel} · ${kycStatus}`,
+      value: `${verifiedText(kycLevel)} · ${verifiedText(kycStatus)}`,
       explanation: 'Assessment state is shown separately from identity verification.',
     },
     {
       label: 'Financial eligibility',
-      value: signalsLoading ? 'Loading…' : (financialEligibility ?? 'Not recorded / unavailable'),
+      value:
+        signalsLoading === true
+          ? 'Loading…'
+          : verifiedText(financialEligibility, 'Not recorded / unavailable'),
       explanation: 'Existing operating eligibility is not a wallet-tier decision.',
     },
   ];
@@ -86,7 +93,7 @@ export const CustomerTier3ReadinessPanel: React.FC<CustomerTier3ReadinessPanelPr
     {
       label: 'Wallet-tier change',
       value: 'No action',
-      explanation: `Customer type: ${customerType}. No tier mutation or privilege activation occurs here.`,
+      explanation: `Customer type: ${verifiedText(customerType)}. No tier mutation or privilege activation occurs here.`,
     },
   ];
   return (

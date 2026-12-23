@@ -32,7 +32,8 @@ export function FeeClassTargetField({
 }) {
   const principal = useAuthStore((s) => s.principal);
   const allowed =
-    principal?.scopes.includes('fee_rule.create') &&
+    Array.isArray(principal?.scopes) &&
+    principal.scopes.includes('fee_rule.create') &&
     !principal.readOnlyPrincipal &&
     principal.assuranceLevel === 'MFA';
   const [search, setSearch] = useState(''),
@@ -57,9 +58,13 @@ export function FeeClassTargetField({
                 (o) =>
                   !o ||
                   typeof o.name !== 'string' ||
+                  !o.name.trim() ||
                   typeof o.reference !== 'string' ||
-                  typeof o.code !== 'string',
-              )
+                  !o.reference.trim() ||
+                  typeof o.code !== 'string' ||
+                  !o.code.trim(),
+              ) ||
+              new Set(data.items.map((o) => o.code)).size !== data.items.length
             )
               throw new Error('Invalid fee choices');
             if (current) setResult({ key, data });
@@ -96,7 +101,12 @@ export function FeeClassTargetField({
         )}
         <option value="">Any (untargeted)</option>
         {value && data && !data.items.some((o) => o.code === value) && (
-          <option value={value}>{selectedName || 'Previously selected class'}</option>
+          <option disabled value={value}>
+            {typeof selectedName === 'string' && selectedName.trim()
+              ? selectedName.trim()
+              : 'Previously selected class'}{' '}
+            — unavailable, choose again
+          </option>
         )}
         {data?.items.map((o) => (
           <option key={o.code} value={o.code}>

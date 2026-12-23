@@ -38,8 +38,18 @@ export function CommissionTargetField({
         )
           .then((r) => {
             if (
+              !r ||
               !Array.isArray(r.items) ||
-              r.items.some((o) => !RULE_ID.test(o.id) || typeof o.name !== 'string' || !o.name)
+              typeof r.hasMore !== 'boolean' ||
+              r.items.some(
+                (o) =>
+                  !o ||
+                  typeof o.id !== 'string' ||
+                  !RULE_ID.test(o.id) ||
+                  typeof o.name !== 'string' ||
+                  !o.name.trim(),
+              ) ||
+              new Set(r.items.map((o) => o.id)).size !== r.items.length
             )
               throw Error();
             if (current) setResults({ term, items: r.items, more: r.hasMore });
@@ -54,11 +64,26 @@ export function CommissionTargetField({
       clearTimeout(timer);
     };
   }, [term, key, immutable, disabled]);
+  const safeValues: Record<string, unknown> =
+    values && typeof values === 'object' && !Array.isArray(values) ? values : {};
+  const safeNames: CommissionNames =
+    names && typeof names === 'object' && !Array.isArray(names) ? names : {};
+  const recordedTargets = targetKeys.filter(
+    (targetKey) => safeValues[targetKey] != null && safeValues[targetKey] !== '',
+  );
+  const multipleTargets = recordedTargets.length > 1;
   if (immutable)
     return (
       <div className="commercial-authoring__field">
         <strong>Target (fixed at creation)</strong>
-        <span>{targetText(values, names)}</span>
+        <span>
+          {multipleTargets ? 'Target could not be verified' : targetText(safeValues, safeNames)}
+        </span>
+        {multipleTargets ? (
+          <small role="alert">
+            More than one target is recorded; the target could not be verified.
+          </small>
+        ) : null}
       </div>
     );
   const options = results?.term === term ? results : undefined;
@@ -70,10 +95,13 @@ export function CommissionTargetField({
         value={key}
         disabled={disabled}
         onChange={(e) => {
-          setKey(e.target.value as Key);
+          const next = (targetKeys as readonly string[]).includes(e.target.value)
+            ? (e.target.value as Key)
+            : '';
+          setKey(next);
           setQuery('');
           setResults(undefined);
-          onChange(e.target.value as Key, '');
+          onChange(next, '');
         }}
       >
         <option value="">No specific target</option>
@@ -81,6 +109,9 @@ export function CommissionTargetField({
         <option value="agentClassId">One agent class</option>
         <option value="aggregatorId">One aggregator</option>
       </select>
+      {multipleTargets ? (
+        <small role="alert">More than one target is recorded; choose one target again.</small>
+      ) : null}
       {key === 'agentId' ? (
         <>
           <label htmlFor="commission-agent-search">Search agent businesses</label>
@@ -99,7 +130,7 @@ export function CommissionTargetField({
           <label htmlFor="authoring-agentId">Agent business *</label>
           <select
             id="authoring-agentId"
-            value={String(values.agentId ?? '')}
+            value={typeof safeValues.agentId === 'string' ? safeValues.agentId : ''}
             disabled={disabled}
             required
             onChange={(e) =>
@@ -111,8 +142,14 @@ export function CommissionTargetField({
             }
           >
             <option value="">Choose an agent</option>
-            {values.agentId && !options?.items.some((o) => o.id === values.agentId) ? (
-              <option value={String(values.agentId)}>{names.agent || 'Selected agent'}</option>
+            {typeof safeValues.agentId === 'string' &&
+            safeValues.agentId &&
+            !options?.items.some((o) => o.id === safeValues.agentId) ? (
+              <option value={safeValues.agentId as string}>
+                {typeof safeNames.agent === 'string' && safeNames.agent.trim()
+                  ? safeNames.agent
+                  : 'Selected agent'}
+              </option>
             ) : null}
             {options?.items.map((o) => (
               <option key={o.id} value={o.id}>
@@ -122,7 +159,7 @@ export function CommissionTargetField({
             ))}
           </select>
           {term.length >= 2 && (
-            <small role="status">
+            <small role={options?.error ? 'alert' : 'status'}>
               {!options
                 ? 'Searching…'
                 : options.error
@@ -142,10 +179,22 @@ export function CommissionTargetField({
             id={'authoring-' + key}
             required
             disabled={disabled}
-            value={String(values[key] ?? '')}
+            value={typeof safeValues[key] === 'string' ? (safeValues[key] as string) : ''}
             pattern="[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"
-            onChange={(e) => onChange(key, e.target.value)}
+            aria-invalid={
+              typeof safeValues[key] === 'string' &&
+              safeValues[key] !== '' &&
+              !RULE_ID.test(safeValues[key] as string)
+            }
+            onChange={(e) => onChange(key, e.target.value.trim())}
           />
+          {typeof safeValues[key] === 'string' &&
+          safeValues[key] !== '' &&
+          !RULE_ID.test(safeValues[key] as string) ? (
+            <small role="alert">
+              Enter a valid {key === 'agentClassId' ? 'agent class' : 'aggregator'} ID.
+            </small>
+          ) : null}
         </>
       ) : null}
     </div>

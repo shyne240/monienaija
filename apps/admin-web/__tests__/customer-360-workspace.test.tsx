@@ -1258,6 +1258,31 @@ describe('B02 — activation refusals and post-activation refresh', () => {
     return null;
   }
 
+  /**
+   * C22: the saved-draft overview verifies its reads too, so the B02 draft
+   * fixture must answer them in contract shape. The old default
+   * `{ items: [], data: [], total: 0 }` envelope has no `pagination.total`,
+   * so the workspace cannot prove the transaction read empty and passes a
+   * nonEmpty read with zero rows; batch10 correctly renders that as an
+   * unverified-read alert ("Transaction activity could not be verified…")
+   * beside the lifecycle alert, which made the singular findByRole('alert')
+   * below match two alerts — the same failure mode as the C16 class reads
+   * above. The profile envelope was likewise not a profile. Answer all
+   * three reads as the real endpoints do: a named profile, an authoritative
+   * empty transaction page, and no wallets.
+   */
+  function mockDraftOverviewRead(path: string) {
+    if (path.endsWith('/profile'))
+      return Promise.resolve({ displayName: draft.displayName, legalName: draft.legalName });
+    if (path.includes('/transactions?'))
+      return Promise.resolve({
+        items: [],
+        pagination: { page: 1, limit: 5, total: 0, totalPages: 0, hasNextPage: false },
+      });
+    if (path.endsWith('/wallets')) return Promise.resolve({ data: [], total: 0 });
+    return null;
+  }
+
   function mockActivatedCustomerReads() {
     (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
       if (path.endsWith('/phone-verification')) {
@@ -1313,6 +1338,8 @@ describe('B02 — activation refusals and post-activation refresh', () => {
       if (path.endsWith('/registration-review')) return Promise.resolve(activationReview);
       if (path.endsWith('/eligibility'))
         return Promise.resolve({ status: 'ELIGIBLE', statusChangedAt: '2026-11-01T00:00:00.000Z' });
+      const overviewRead = mockDraftOverviewRead(path);
+      if (overviewRead) return overviewRead;
       const classRead = mockCustomerClassRead(path);
       if (classRead) return classRead;
       return Promise.resolve({ items: [], data: [], total: 0 });
@@ -1344,8 +1371,14 @@ describe('B02 — activation refusals and post-activation refresh', () => {
     fireEvent.click(await view.findByRole('button', { name: 'Activate' }));
     // The dialog warns before the attempt, because the review already knows the phone is missing.
     expect(await view.findByTestId('b02-confirm-phone-missing')).toBeTruthy();
+    // The C22 draft overview settled on its verified reads (authoritative
+    // empty activity), so no unverified-read alert is on screen before the
+    // attempt: the refusal below must be the only alert.
+    expect(await view.findByRole('note', { name: 'No recorded financial activity' })).toBeTruthy();
+    expect(view.queryAllByRole('alert')).toHaveLength(0);
     fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
     const alert = await view.findByRole('alert');
+    expect(view.getAllByRole('alert')).toHaveLength(1);
     expect(alert.textContent).toMatch(/verified primary phone/i);
     expect(alert.textContent).toMatch(/Personal information & contact/i);
     expect(alert.textContent).toMatch(/Nothing was changed/i);
@@ -1365,8 +1398,13 @@ describe('B02 — activation refusals and post-activation refresh', () => {
       <Customer360Workspace customer={draft} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
     );
     fireEvent.click(await view.findByRole('button', { name: 'Activate' }));
+    // As above: the verified C22 overview raises no alert of its own, so
+    // the lifecycle refusal must be the only alert.
+    expect(await view.findByRole('note', { name: 'No recorded financial activity' })).toBeTruthy();
+    expect(view.queryAllByRole('alert')).toHaveLength(0);
     fireEvent.click(view.getByRole('button', { name: 'Confirm change' }));
     const alert = await view.findByRole('alert');
+    expect(view.getAllByRole('alert')).toHaveLength(1);
     expect(alert.textContent).toMatch(/lifecycle rule/i);
     expect(alert.textContent).not.toMatch(/verified primary phone/i);
   });
@@ -1955,10 +1993,26 @@ test('C22 draft overview reports unavailable reads as unavailable rather than em
     <Customer360Workspace customer={draft} onBack={jest.fn()} onCustomerUpdated={jest.fn()} />,
   );
   const saved = await view.findByRole('article', { name: 'Saved profile' });
-  await waitFor(() => expect(saved.textContent).toMatch(/Profile\s*Unavailable/));
-  expect(saved.textContent).toMatch(/Address\s*Restricted for this role/);
+  // Batch10 verified reads: a failed profile read is "Could not be
+  // verified" (never Saved, Not recorded, or a bare Unavailable), with a
+  // shared ErrorState and a reload retry. Restricted cells name the scope.
+  await waitFor(() => expect(saved.textContent).toMatch(/Profile\s*Could not be verified/));
+  expect(saved.textContent).not.toMatch(/Profile\s*(Saved|Not recorded|Unavailable)/);
+  expect(view.getByText(/Part of the saved draft could not be verified/)).toBeTruthy();
+  expect(view.getByText(/not shown as saved or empty/)).toBeTruthy();
+  expect(view.getByRole('button', { name: 'Reload saved draft' })).toBeTruthy();
+  expect(saved.textContent).toMatch(
+    /Address\s*Restricted for this role \(customer\.view_address\)/,
+  );
+  expect(saved.textContent).toMatch(
+    /Phone ownership\s*Restricted for this role \(customer\.view_contact_methods\)/,
+  );
+  expect(saved.textContent).toMatch(
+    /Identity metadata\s*Restricted for this role \(customer\.view_identity_documents\)/,
+  );
   const wallet = view.getByRole('complementary', { name: 'Wallet & operating decision' });
   expect(wallet.textContent).toMatch(/Wallet\s*Unavailable/);
+  expect(wallet.textContent).toMatch(/Balance\s*Unavailable/);
 });
 
 test('C07 Recorded activity filters only the returned page and keeps the customer context on Inspect', async () => {

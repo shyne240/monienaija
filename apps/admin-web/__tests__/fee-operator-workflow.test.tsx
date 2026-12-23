@@ -287,3 +287,26 @@ test('P15 a saved rule missing its recorded terms is unverified, never rendered'
   ).toBeTruthy();
   expect(screen.queryByText('Rule version 3')).toBeNull();
 });
+
+test('batch11 P04: duplicate or blank fee class choices are unverified, not selectable', async () => {
+  principal(['fee_rule.create']);
+  (ApiClient.get as jest.Mock).mockResolvedValue({
+    items: [
+      { name: 'Class seven', reference: 'CLASS-7', code: 'TEST_CLASS' },
+      { name: ' ', reference: 'CLASS-8', code: 'TEST_CLASS' },
+    ],
+    hasMore: false,
+  });
+  render(
+    <FeeClassTargetField
+      institutionId="inst-a"
+      value=""
+      disabled={false}
+      needsChoice={false}
+      onChange={jest.fn()}
+    />,
+  );
+  await screen.findByRole('alert');
+  expect(screen.queryByRole('option', { name: 'Class seven' })).toBeNull();
+  expect((screen.getByRole('combobox') as HTMLSelectElement).disabled).toBe(true);
+});

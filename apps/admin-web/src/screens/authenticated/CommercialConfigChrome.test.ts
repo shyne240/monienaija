@@ -8,7 +8,11 @@
  * The stage mapper is the other risk: overstating progress would let an operator believe a rule is
  * live when only a proposal exists.
  */
-import { basisPointsToPercent, minorToNaira, stageFromApprovalStatus } from './CommercialConfigChrome';
+import {
+  basisPointsToPercent,
+  minorToNaira,
+  stageFromApprovalStatus,
+} from './CommercialConfigChrome';
 
 describe('minorToNaira', () => {
   it('converts the pack\u2019s own worked example exactly', () => {
@@ -77,7 +81,15 @@ describe('basisPointsToPercent', () => {
 
 describe('stageFromApprovalStatus', () => {
   it('never claims a change is applied before it is', () => {
-    for (const status of ['REQUESTED', 'PENDING', 'APPROVED', 'REJECTED', 'EXPIRED', null, undefined]) {
+    for (const status of [
+      'REQUESTED',
+      'PENDING',
+      'APPROVED',
+      'REJECTED',
+      'EXPIRED',
+      null,
+      undefined,
+    ]) {
       expect(stageFromApprovalStatus(status)).not.toBe('saved');
     }
   });
@@ -105,5 +117,16 @@ describe('stageFromApprovalStatus', () => {
   it('falls back to the earliest stage for anything unrecognised', () => {
     // Conservative by design: unknown progress must not read as progress.
     expect(stageFromApprovalStatus('SOMETHING_NEW')).toBe('prepare');
+  });
+});
+
+describe('verified conversions (batch11 P03/P04)', () => {
+  it('does not guess a currency or lose precision on large basis points', () => {
+    expect(minorToNaira('2500', 'NG')).toBeNull();
+    expect(minorToNaira('2500', '')).toBeNull();
+    expect(minorToNaira(Number.MAX_SAFE_INTEGER + 1)).toBeNull();
+    expect(basisPointsToPercent('123456789012345678')).toBe('1,234,567,890,123,456.78%');
+    expect(basisPointsToPercent('-0')).toBe('0.00%');
+    expect(stageFromApprovalStatus(42 as never)).toBe('prepare');
   });
 });

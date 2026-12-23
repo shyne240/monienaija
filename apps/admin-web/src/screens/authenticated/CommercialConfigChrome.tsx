@@ -30,30 +30,37 @@ export function CommercialStageStrip({
   savedResultLabel?: string;
 }) {
   const currentIndex = STAGE_ORDER.indexOf(current);
+  const savedLabel =
+    typeof savedResultLabel === 'string' && savedResultLabel.trim()
+      ? savedResultLabel.trim()
+      : STAGE_LABEL.saved;
 
   return (
-    <ol className="mn-cfg__stages" aria-label="Commercial change workflow stage">
-      {STAGE_ORDER.map((stage, index) => {
-        const done = index < currentIndex;
-        const active = index === currentIndex;
-        return (
-          <li
-            key={stage}
-            className={`mn-cfg__stage${done ? ' mn-cfg__stage--done' : ''}${
-              active ? ' mn-cfg__stage--active' : ''
-            }`}
-            aria-current={active ? 'step' : undefined}
-          >
-            <span className="mn-cfg__stage-n" aria-hidden="true">
-              {done ? '✓' : index + 1}
-            </span>
-            <span className="mn-cfg__stage-label">
-              {stage === 'saved' && active && savedResultLabel ? savedResultLabel : STAGE_LABEL[stage]}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+    <>
+      {currentIndex < 0 ? <p role="note">Workflow stage could not be verified.</p> : null}
+      <ol className="mn-cfg__stages" aria-label="Commercial change workflow stage">
+        {STAGE_ORDER.map((stage, index) => {
+          const done = index < currentIndex;
+          const active = index === currentIndex;
+          return (
+            <li
+              key={stage}
+              className={`mn-cfg__stage${done ? ' mn-cfg__stage--done' : ''}${
+                active ? ' mn-cfg__stage--active' : ''
+              }`}
+              aria-current={active ? 'step' : undefined}
+            >
+              <span className="mn-cfg__stage-n" aria-hidden="true">
+                {done ? '✓' : index + 1}
+              </span>
+              <span className="mn-cfg__stage-label">
+                {stage === 'saved' && active ? savedLabel : STAGE_LABEL[stage]}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </>
   );
 }
 
@@ -65,7 +72,7 @@ export function CommercialStageStrip({
  * rule is live when only a proposal exists.
  */
 export function stageFromApprovalStatus(status: string | null | undefined): CommercialStage {
-  switch ((status ?? '').toUpperCase()) {
+  switch ((typeof status === 'string' ? status.trim() : '').toUpperCase()) {
     case 'APPLIED':
     case 'EXECUTED':
     case 'CONSUMED':
@@ -105,14 +112,32 @@ export function CommercialRuleFacts({
   diagnostics?: React.ReactNode;
   conversionNote?: React.ReactNode;
 }) {
+  const safeHeading =
+    typeof heading === 'string' && heading.trim() ? heading.trim() : 'Rule details';
+  const rawFacts = Array.isArray(facts) ? facts : [];
+  const verifiedFacts = rawFacts.filter(
+    (fact) =>
+      fact &&
+      typeof fact.label === 'string' &&
+      fact.label.trim() &&
+      typeof fact.value === 'string' &&
+      fact.value.trim(),
+  );
+  const unverifiedFacts = verifiedFacts.length !== rawFacts.length;
+  const duplicateLabels =
+    new Set(verifiedFacts.map((fact) => fact.label.trim())).size !== verifiedFacts.length;
   return (
     <div className="mn-cfg__columns">
       <div className="mn-cfg__main">
-        <section className="mn-cfg__aside-card" aria-label={heading}>
-          <h3 className="mn-cfg__aside-title">{heading}</h3>
+        <section className="mn-cfg__aside-card" aria-label={safeHeading}>
+          <h3 className="mn-cfg__aside-title">{safeHeading}</h3>
+          {unverifiedFacts || duplicateLabels ? (
+            <p role="note">Some rule facts could not be verified.</p>
+          ) : null}
+          {verifiedFacts.length === 0 ? <p role="note">No verified rule facts recorded.</p> : null}
           <dl className="mn-cfg__facts">
-            {facts.map((fact) => (
-              <div key={fact.label} className="mn-cfg__fact">
+            {verifiedFacts.map((fact, index) => (
+              <div key={`${fact.label}-${index}`} className="mn-cfg__fact">
                 <dt>{fact.label}</dt>
                 <dd>{fact.value}</dd>
               </div>
@@ -139,14 +164,20 @@ export function CommercialRuleFacts({
  * Returns null rather than 0 for anything that is not a digit string. "Not configured" and "zero"
  * are different facts, and the pack is explicit that unconfigured is not zero or unlimited.
  */
-export function minorToNaira(minor: string | number | null | undefined, currency = 'NGN'): string | null {
+export function minorToNaira(
+  minor: string | number | null | undefined,
+  currency = 'NGN',
+): string | null {
   if (minor === null || minor === undefined) return null;
+  if (typeof minor === 'number' && !Number.isSafeInteger(minor)) return null;
+  const code = typeof currency === 'string' ? currency.trim().toUpperCase() : '';
+  if (!/^[A-Z]{3}$/.test(code)) return null;
   const raw = String(minor).trim();
   if (!/^-?\d+$/.test(raw)) return null;
   const negative = raw.startsWith('-');
   const digits = (negative ? raw.slice(1) : raw).padStart(3, '0');
   const whole = digits.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  const symbol = currency === 'NGN' ? '₦' : `${currency} `;
+  const symbol = code === 'NGN' ? '₦' : `${code} `;
   return `${negative ? '-' : ''}${symbol}${whole}.${digits.slice(-2)}`;
 }
 
@@ -158,9 +189,11 @@ export function minorToNaira(minor: string | number | null | undefined, currency
  */
 export function basisPointsToPercent(bp: string | number | null | undefined): string | null {
   if (bp === null || bp === undefined) return null;
+  if (typeof bp === 'number' && !Number.isSafeInteger(bp)) return null;
   const raw = String(bp).trim();
   if (!/^-?\d+$/.test(raw)) return null;
-  const value = Number(raw);
-  const percent = value / 100;
-  return `${percent.toFixed(2)}%`;
+  const negative = raw.startsWith('-');
+  const digits = (negative ? raw.slice(1) : raw).replace(/^0+(?=\d)/, '').padStart(3, '0');
+  const whole = digits.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${negative && digits !== '000' ? '-' : ''}${whole}.${digits.slice(-2)}%`;
 }
