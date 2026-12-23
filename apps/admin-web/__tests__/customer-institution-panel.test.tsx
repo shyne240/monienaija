@@ -50,9 +50,7 @@ describe('C08 Customer institution relationships', () => {
     const forbidden = Object.assign(new Error('Forbidden'), { status: 403 });
     mockCustomerEnrolments.mockRejectedValueOnce(forbidden);
     render(<CustomerInstitutionPanel customerId={customerId} />);
-    expect(
-      await screen.findByText(/requires the institution enrolment view grant/i),
-    ).toBeTruthy();
+    expect(await screen.findByText(/requires the institution enrolment view grant/i)).toBeTruthy();
     // A bare empty list would be indistinguishable from a permitted customer with no enrolments.
     expect(screen.queryByText(/No institution enrolments are recorded/i)).toBeNull();
   });
@@ -105,7 +103,9 @@ describe('C08 Customer institution relationships', () => {
         status: 'ACTIVE',
       },
     ]);
-    render(<CustomerInstitutionPanel customerId={customerId} onManageEnrolment={onManageEnrolment} />);
+    render(
+      <CustomerInstitutionPanel customerId={customerId} onManageEnrolment={onManageEnrolment} />,
+    );
     expect(await screen.findByRole('heading', { name: 'Institution enrolments' })).toBeTruthy();
     expect(await screen.findByText('Irewole Microfinance Bank')).toBeTruthy();
     expect(screen.getByText('Pending')).toBeTruthy();
@@ -133,7 +133,9 @@ describe('C08 Customer institution relationships', () => {
         version: 1,
       },
     ]);
-    mockListInstitutions.mockRejectedValueOnce(Object.assign(new Error('Forbidden'), { status: 403 }));
+    mockListInstitutions.mockRejectedValueOnce(
+      Object.assign(new Error('Forbidden'), { status: 403 }),
+    );
     render(<CustomerInstitutionPanel customerId={customerId} />);
     expect(await screen.findByText('Institution name not loaded')).toBeTruthy();
     expect(screen.getByText('irewole-mfb')).toBeTruthy();
@@ -141,5 +143,31 @@ describe('C08 Customer institution relationships', () => {
     expect(screen.getByText('Eligible')).toBeTruthy();
     // No navigation handler → no dead Manage enrolment button.
     expect(screen.queryByRole('button', { name: 'Manage enrolment' })).toBeNull();
+  });
+
+  test('C08 a failed relationship read is not empty and retry recovers', async () => {
+    mockCustomerEnrolments
+      .mockRejectedValueOnce(Object.assign(new Error('boom'), { status: 500 }))
+      .mockResolvedValueOnce([]);
+    render(<CustomerInstitutionPanel customerId={customerId} />);
+    expect(await screen.findByText(/institution relationships could not be loaded/i)).toBeTruthy();
+    expect(screen.queryByText(/No institution enrolments are recorded/i)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Reload institution relationships' }));
+    expect(await screen.findByText(/No institution enrolments are recorded/i)).toBeTruthy();
+  });
+
+  test('C08 a malformed or cross-customer read is an error, never empty', async () => {
+    mockCustomerEnrolments.mockResolvedValueOnce([
+      {
+        id: 'enr-x',
+        customerId: 'another-customer',
+        institutionId: 'inst-1',
+        status: 'ACTIVE',
+        financialEligibility: 'ELIGIBLE',
+      },
+    ]);
+    render(<CustomerInstitutionPanel customerId={customerId} />);
+    expect(await screen.findByText(/institution relationships could not be loaded/i)).toBeTruthy();
+    expect(screen.queryByText(/No institution enrolments are recorded/i)).toBeNull();
   });
 });

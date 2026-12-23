@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import './customer-institution.css';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from '../../design-system/workflow-states';
 import { InstitutionAdminApi, type CustomerEnrolment } from '../../services/institution-admin-api';
 
 /**
@@ -32,14 +38,19 @@ function loadErrorText(error: unknown): string {
   if (error && typeof error === 'object' && 'status' in error) {
     const status = Number((error as { status?: unknown }).status);
     if (status === 401) return 'Your session has expired. Sign in again to continue.';
-    if (status === 403) return 'Reading this customer’s institution relationships requires the institution enrolment view grant.';
-    if (status === 404) return 'No institution relationships are available in your institution scope.';
+    if (status === 403)
+      return 'Reading this customer’s institution relationships requires the institution enrolment view grant.';
+    if (status === 404)
+      return 'No institution relationships are available in your institution scope.';
   }
   return 'The customer’s institution relationships could not be loaded. Try again.';
 }
 
 function label(value: string): string {
-  return value.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+  return value
+    .replace(/_/g, ' ')
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 function relationshipChipClass(status: string): string {
@@ -63,14 +74,37 @@ export const CustomerInstitutionPanel: React.FC<CustomerInstitutionPanelProps> =
   const [institutionNames, setInstitutionNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     const current = ++generation.current;
     setLoading(true);
     setError('');
+    setErrorStatus(null);
+    // Never let a previous customer's rows or institution names label this read.
+    setEnrolments(null);
+    setInstitutionNames({});
     try {
       const rows = await InstitutionAdminApi.customerEnrolments(customerId);
       if (current !== generation.current) return;
+      if (
+        !Array.isArray(rows) ||
+        rows.some(
+          (row) =>
+            !row ||
+            typeof row.id !== 'string' ||
+            !row.id ||
+            row.customerId !== customerId ||
+            typeof row.institutionId !== 'string' ||
+            !row.institutionId ||
+            typeof row.status !== 'string' ||
+            !row.status ||
+            typeof row.financialEligibility !== 'string' ||
+            !row.financialEligibility,
+        )
+      ) {
+        throw new Error('The institution relationship read was not in the expected shape.');
+      }
       setEnrolments(rows);
       // Institution display names are a separate, optional read: the enrolment contract carries
       // only the institution id. A refusal (e.g. a viewer without institution.view) falls back to
@@ -79,6 +113,7 @@ export const CustomerInstitutionPanel: React.FC<CustomerInstitutionPanelProps> =
         try {
           const institutions = await InstitutionAdminApi.listInstitutions();
           if (current !== generation.current) return;
+          if (!Array.isArray(institutions)) throw new Error('Institution list unavailable.');
           const names: Record<string, string> = {};
           for (const institution of institutions) {
             names[institution.id] =
@@ -90,7 +125,14 @@ export const CustomerInstitutionPanel: React.FC<CustomerInstitutionPanelProps> =
         }
       }
     } catch (loadError) {
-      if (current === generation.current) setError(loadErrorText(loadError));
+      if (current === generation.current) {
+        setError(loadErrorText(loadError));
+        const status =
+          loadError && typeof loadError === 'object' && 'status' in loadError
+            ? Number((loadError as { status?: unknown }).status)
+            : NaN;
+        setErrorStatus(Number.isFinite(status) ? status : null);
+      }
     } finally {
       if (current === generation.current) setLoading(false);
     }
@@ -123,21 +165,28 @@ export const CustomerInstitutionPanel: React.FC<CustomerInstitutionPanelProps> =
           {loading ? 'Refreshing…' : 'Refresh'}
         </button>
       </div>
-      <p className="cm-muted">An active enrolment does not itself make the customer financially eligible.</p>
+      <p className="cm-muted">
+        An active enrolment does not itself make the customer financially eligible.
+      </p>
 
       {loading ? (
-        <p className="cm-muted" role="status">
-          Loading institution relationships…
-        </p>
+        <LoadingState label="Loading institution relationships…" rows={3} />
       ) : error ? (
-        <div className="cm-error" role="alert">
-          {error}
-        </div>
+        errorStatus === 403 ? (
+          <DeniedState title="Institution relationships are not available" description={error} />
+        ) : (
+          <ErrorState
+            title="Institution relationships could not be loaded"
+            description={error}
+            onRetry={() => void load()}
+            retryLabel="Reload institution relationships"
+          />
+        )
       ) : !enrolments || enrolments.length === 0 ? (
-        <p className="cm-empty-state">
-          No institution enrolments are recorded for this customer. Institution relationships attach
-          to the existing customer — never register a duplicate to add one.
-        </p>
+        <EmptyState
+          title="No institution enrolments are recorded for this customer"
+          description="The institution relationship read completed successfully. Institution relationships attach to the existing customer — never register a duplicate to add one."
+        />
       ) : (
         <table className="cm-institution-panel__table">
           <thead>
@@ -165,7 +214,9 @@ export const CustomerInstitutionPanel: React.FC<CustomerInstitutionPanelProps> =
                   )}
                   <span className="cm-secondary-line">
                     Effective from{' '}
-                    {item.effectiveFrom ? new Date(item.effectiveFrom).toLocaleString() : 'not recorded'}
+                    {item.effectiveFrom
+                      ? new Date(item.effectiveFrom).toLocaleString()
+                      : 'not recorded'}
                   </span>
                 </td>
                 <td>

@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button, StatusBadge } from '../../design-system/primitives';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from '../../design-system/workflow-states';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 
@@ -189,6 +195,13 @@ export const RewardProposalPanel: React.FC<{
   const principal = useAuthStore((state) => state.principal);
   const [own, setOwn] = useState<RewardProposal[] | null>(null);
   const [queue, setQueue] = useState<RewardProposal[] | null>(null);
+  const [ownError, setOwnError] = useState('');
+  const [ownDenied, setOwnDenied] = useState(false);
+  const [queueError, setQueueError] = useState('');
+  const [queueDenied, setQueueDenied] = useState(false);
+  const [appliedAwaitingReload, setAppliedAwaitingReload] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -206,34 +219,56 @@ export const RewardProposalPanel: React.FC<{
     const id = ++requestId.current;
     setLoading(true);
     setError('');
-    try {
-      const ownResponse = await ApiClient.get<unknown>(
-        '/internal/reward-proposals?scope=own&limit=50',
+    // Own and queue are independent reads: one failing must not discard
+    // the other, and neither failure may render as an empty list.
+    const readList = async (scope: 'own' | 'queue') => {
+      const response = await ApiClient.get<unknown>(
+        `/internal/reward-proposals?scope=${scope}&limit=50`,
       );
-      const parsedOwn = parseProposalList(ownResponse);
-      if (!parsedOwn) throw new Error('The proposal list was not in the expected shape.');
-      let parsedQueue: ReturnType<typeof parseProposalList> = null;
-      if (canApprove) {
-        const queueResponse = await ApiClient.get<unknown>(
-          '/internal/reward-proposals?scope=queue&limit=50',
-        );
-        parsedQueue = parseProposalList(queueResponse);
-        if (!parsedQueue) throw new Error('The approval queue was not in the expected shape.');
-      }
-      if (id !== requestId.current) return;
-      setOwn(parsedOwn.items);
-      setQueue(parsedQueue ? parsedQueue.items : null);
-    } catch (err) {
-      if (id === requestId.current) {
-        setError(
-          err && typeof err === 'object' && 'status' in err && err.status === 403
-            ? 'The API denied access to reward proposals for this session.'
-            : `Reward proposals could not be loaded: ${messageOf(err)}`,
+      const parsed = parseProposalList(response);
+      if (!parsed) {
+        throw new Error(
+          scope === 'own'
+            ? 'The proposal list was not in the expected shape.'
+            : 'The approval queue was not in the expected shape.',
         );
       }
-    } finally {
-      if (id === requestId.current) setLoading(false);
+      return parsed.items;
+    };
+    const describe = (err: unknown) => ({
+      denied: Boolean(err && typeof err === 'object' && 'status' in err && err.status === 403),
+      message:
+        err && typeof err === 'object' && 'status' in err && err.status === 403
+          ? 'The API denied access to reward proposals for this session.'
+          : `Reward proposals could not be loaded: ${messageOf(err)}`,
+    });
+    const [ownResult, queueResult] = await Promise.allSettled([
+      readList('own'),
+      canApprove ? readList('queue') : Promise.resolve(null),
+    ]);
+    if (id !== requestId.current) return;
+    if (ownResult.status === 'fulfilled') {
+      setOwn(ownResult.value);
+      setOwnError('');
+      setOwnDenied(false);
+    } else {
+      setOwn(null);
+      const failure = describe(ownResult.reason);
+      setOwnError(failure.message);
+      setOwnDenied(failure.denied);
     }
+    if (queueResult.status === 'fulfilled') {
+      setQueue(queueResult.value);
+      setQueueError('');
+      setQueueDenied(false);
+      if (queueResult.value) setAppliedAwaitingReload(new Set());
+    } else {
+      setQueue(null);
+      const failure = describe(queueResult.reason);
+      setQueueError(failure.message);
+      setQueueDenied(failure.denied);
+    }
+    setLoading(false);
   }, [canApprove]);
 
   useEffect(() => {
@@ -268,6 +303,9 @@ export const RewardProposalPanel: React.FC<{
       setNotice(
         `Reward rule${version} saved. Applying configures the rule — it does not earn, credit or pay any reward.`,
       );
+      // Until a reload verifies the queue, the stale card must not offer
+      // Apply again for a proposal that has already been applied.
+      setAppliedAwaitingReload((current) => new Set(current).add(proposal.approvalId));
       await load();
       onApplied?.();
     } catch (err) {
@@ -311,7 +349,11 @@ export const RewardProposalPanel: React.FC<{
           <p className="reward-proposal__receipt-status">
             {receiptProposal
               ? proposalStatusCopy(receiptProposal).label
-              : 'Status is loading from the approval ledger…'}
+              : ownError
+                ? 'Status could not be loaded from the approval ledger. Reload your proposals to verify it.'
+                : own
+                  ? 'Status is not in your latest proposal list. Reload your proposals to verify it.'
+                  : 'Status is loading from the approval ledger…'}
           </p>
           {onReceiptDismissed && (
             <Button size="sm" onClick={onReceiptDismissed}>
@@ -338,12 +380,24 @@ export const RewardProposalPanel: React.FC<{
           Scoped by the API to proposals you requested from this workforce identity. Another
           preparer&rsquo;s proposals are not readable here.
         </p>
-        {loading && own === null ? (
-          <p className="commercial-state">Loading your proposals…</p>
+        {loading && own === null && !ownError ? (
+          <LoadingState label="Loading your proposals…" rows={3} />
+        ) : ownError ? (
+          ownDenied ? (
+            <DeniedState title={ownError} description="" />
+          ) : (
+            <ErrorState
+              title="Your reward proposals could not be loaded"
+              description={ownError}
+              onRetry={() => void load()}
+              retryLabel="Reload reward proposals"
+            />
+          )
         ) : own && own.length === 0 ? (
-          <p className="commercial-state">
-            You have no reward proposals yet. Use <strong>New reward rule</strong> to draft one.
-          </p>
+          <EmptyState
+            title="You have no reward proposals yet"
+            description="The proposal read completed successfully. Use New reward rule to draft one."
+          />
         ) : (
           <div className="reward-proposal__list">
             {(own ?? []).map((proposal) => (
@@ -361,24 +415,46 @@ export const RewardProposalPanel: React.FC<{
             still need to be applied. Approving records the decision only; applying saves the rule.
             Neither action earns, credits or pays a reward.
           </p>
-          {loading && queue === null ? (
-            <p className="commercial-state">Loading the reward approval queue…</p>
-          ) : openQueue.length === 0 && doneQueue.length === 0 ? (
-            <p className="commercial-state">
-              No reward proposals are awaiting a decision or an application.
-            </p>
+          {loading && queue === null && !queueError ? (
+            <LoadingState label="Loading the reward approval queue…" rows={3} />
+          ) : queueError ? (
+            queueDenied ? (
+              <DeniedState title={queueError} description="" />
+            ) : (
+              <ErrorState
+                title="The reward approval queue could not be loaded"
+                description={queueError}
+                onRetry={() => void load()}
+                retryLabel="Reload reward approval queue"
+              />
+            )
+          ) : queue && openQueue.length === 0 && doneQueue.length === 0 ? (
+            <EmptyState
+              title="No reward proposals are awaiting a decision or an application"
+              description="The approval queue read completed successfully and returned no proposals."
+            />
           ) : (
             <>
               {openQueue.length > 0 ? (
                 <div className="reward-proposal__list">
-                  {openQueue.map((proposal) => (
-                    <ProposalCard
-                      key={proposal.approvalId}
-                      proposal={proposal}
-                      onApply={(candidate) => void apply(candidate)}
-                      busy={busyId === proposal.approvalId}
-                    />
-                  ))}
+                  {openQueue.map((proposal) =>
+                    appliedAwaitingReload.has(proposal.approvalId) ? (
+                      <div key={proposal.approvalId}>
+                        <ProposalCard proposal={proposal} />
+                        <p className="commercial-state" role="status">
+                          Applied — reload the queue to verify the saved rule before taking any
+                          further action on this proposal.
+                        </p>
+                      </div>
+                    ) : (
+                      <ProposalCard
+                        key={proposal.approvalId}
+                        proposal={proposal}
+                        onApply={(candidate) => void apply(candidate)}
+                        busy={busyId === proposal.approvalId}
+                      />
+                    ),
+                  )}
                 </div>
               ) : (
                 <p className="commercial-state">

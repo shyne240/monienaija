@@ -219,3 +219,48 @@ it('says so when the API refuses proposal access instead of showing an empty suc
     'The API denied access to reward proposals for this session.',
   );
 });
+
+it('P09 a failed queue read does not discard own proposals or claim an empty queue', async () => {
+  principal(
+    ['FINANCE_CONTROLLER'],
+    ['reward_rule.view', 'reward_rule.create', 'privileged:approve'],
+  );
+  const get = ApiClient.get as jest.Mock;
+  get.mockImplementation(async (url: string) => {
+    if (url.startsWith('/internal/reward-proposals?scope=own')) {
+      return {
+        scope: 'own',
+        generatedAt: '2026-12-04T18:10:00.000Z',
+        items: [{ ...awaiting, canApply: false, execution: null }],
+      };
+    }
+    throw Object.assign(new Error('queue boom'), { status: 500 });
+  });
+  render(<RewardProposalPanel />);
+  expect(await screen.findByLabelText(`Reward proposal ${id}`)).toBeTruthy();
+  expect(await screen.findByText(/reward approval queue could not be loaded/i)).toBeTruthy();
+  expect(
+    screen.queryByText(/No reward proposals are awaiting a decision or an application/i),
+  ).toBeNull();
+  get.mockImplementation(async (url: string) => ({
+    scope: url.includes('scope=queue') ? 'queue' : 'own',
+    generatedAt: '2026-12-04T18:11:00.000Z',
+    items: [],
+  }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reload reward approval queue' }));
+  expect(
+    await screen.findByText(/No reward proposals are awaiting a decision or an application/i),
+  ).toBeTruthy();
+});
+
+it('P09 a receipt absent from the loaded list does not sit on loading forever', async () => {
+  principal(['FINANCE_PREPARER'], ['reward_rule.view', 'reward_rule.create']);
+  (ApiClient.get as jest.Mock).mockResolvedValue({
+    scope: 'own',
+    generatedAt: '2026-12-04T18:10:00.000Z',
+    items: [],
+  });
+  render(<RewardProposalPanel receipt={{ approvalId: id, status: 'REQUESTED' }} />);
+  expect(await screen.findByText(/not in your latest proposal list/i)).toBeTruthy();
+  expect(screen.queryByText(/loading from the approval ledger/i)).toBeNull();
+});

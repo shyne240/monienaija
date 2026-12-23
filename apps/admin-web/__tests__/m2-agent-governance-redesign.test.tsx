@@ -76,3 +76,40 @@ test('panels preserve their permission restrictions', () => {
   ).toBeNull();
   expect(reclassify).not.toHaveBeenCalled();
 });
+
+test('G15 unlock success with a failed refresh is not reported as a failed unlock', async () => {
+  const load = jest
+    .fn()
+    .mockResolvedValueOnce({ agentId: 'agent', status: 'LOCKED' })
+    .mockRejectedValueOnce(new Error('refresh boom'))
+    .mockResolvedValueOnce({ agentId: 'agent', status: 'ACTIVE' });
+  const unlock = jest.fn().mockResolvedValue(undefined);
+  render(
+    <AgentTransactionPinSupportPanel
+      agentId="agent"
+      canManageSupport
+      loadPinStatus={load}
+      onUnlockPin={unlock}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Inspect PIN state' }));
+  expect(await screen.findByText('LOCKED')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('PIN unlock audit reason'), {
+    target: { value: 'Verified identity on SUP-1' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Clear PIN Lockout' }));
+  expect(await screen.findByText(/lockout cleared for Agent agent/i)).toBeTruthy();
+  expect(await screen.findByText(/could not be refreshed/i)).toBeTruthy();
+  expect(screen.queryByText(/Unable to unlock/i)).toBeNull();
+  expect(unlock).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Inspect PIN state again' }));
+  expect(await screen.findByText('ACTIVE')).toBeTruthy();
+});
+
+test('G15 an unverified PIN status is an error, not a rendered status', async () => {
+  const load = jest.fn().mockResolvedValue({ agentId: 'agent', status: 'SOMETHING_ELSE' });
+  render(<AgentTransactionPinSupportPanel agentId="agent" canManageSupport loadPinStatus={load} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Inspect PIN state' }));
+  expect(await screen.findByText(/did not match the selected Agent/i)).toBeTruthy();
+  expect(screen.queryByText('SOMETHING_ELSE')).toBeNull();
+});

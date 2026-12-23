@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './agent-workspaces.css';
 import './agent-governance.css';
+import { ErrorState, LoadingState, ValidationState } from '../design-system/workflow-states';
 
 export interface AgentAdminPinStatus {
   agentId: string;
@@ -28,6 +29,7 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
   const [unlockBusy, setUnlockBusy] = useState(false);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
+  const [validationError, setValidationError] = useState('');
   const [message, setMessage] = useState('');
   const generation = useRef(0);
   const context = useRef({ agentId, canManageSupport });
@@ -37,6 +39,7 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
     setPinState(null);
     setReason('');
     setError('');
+    setValidationError('');
     setMessage('');
     setLoading(false);
     setUnlockBusy(false);
@@ -47,6 +50,17 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
 
   if (!canManageSupport || !agentId) return null;
 
+  const verifyPinStatus = (status: AgentAdminPinStatus): AgentAdminPinStatus => {
+    if (
+      !status ||
+      status.agentId !== agentId ||
+      !['NOT_SET', 'ACTIVE', 'LOCKED'].includes(status.status)
+    ) {
+      throw new Error('PIN status did not match the selected Agent.');
+    }
+    return status;
+  };
+
   const inspectStatus = async () => {
     if (!loadPinStatus || loading || unlockBusy) return;
     const current = ++generation.current;
@@ -56,13 +70,12 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
       context.current.canManageSupport;
     setLoading(true);
     setError('');
+    setValidationError('');
     setMessage('');
     try {
       const status = await loadPinStatus(agentId);
       if (!valid()) return;
-      if (!status || status.agentId !== agentId)
-        throw new Error('PIN status did not match the selected Agent.');
-      setPinState(status);
+      setPinState(verifyPinStatus(status));
     } catch (err) {
       if (valid()) {
         setPinState(null);
@@ -79,7 +92,9 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
     event.preventDefault();
     if (!onUnlockPin || unlockBusy || loading) return;
     if (!reason.trim()) {
-      setError('Audit reason is required before unlocking a locked Agent Transaction PIN.');
+      setValidationError(
+        'Audit reason is required before unlocking a locked Agent Transaction PIN.',
+      );
       return;
     }
     const current = ++generation.current;
@@ -89,22 +104,33 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
       context.current.canManageSupport;
     setUnlockBusy(true);
     setError('');
+    setValidationError('');
     setMessage('');
+    let unlocked = false;
     try {
       await onUnlockPin(agentId, reason.trim());
+      unlocked = true;
       if (!valid()) return;
       setPinState(null);
       setReason('');
       setMessage(`Transaction PIN lockout cleared for Agent ${agentId}.`);
       if (loadPinStatus) {
-        const refreshed = await loadPinStatus(agentId);
-        if (!valid()) return;
-        if (!refreshed || refreshed.agentId !== agentId)
-          throw new Error('PIN status did not match the selected Agent.');
-        setPinState(refreshed);
+        // The unlock already succeeded: a failed refresh must never be
+        // reported as a failed unlock, or the operator may unlock again.
+        try {
+          const refreshed = await loadPinStatus(agentId);
+          if (!valid()) return;
+          setPinState(verifyPinStatus(refreshed));
+        } catch {
+          if (valid()) {
+            setError(
+              'The lockout was cleared, but the PIN status could not be refreshed. Inspect the PIN state before taking any further action.',
+            );
+          }
+        }
       }
     } catch (err) {
-      if (valid())
+      if (valid() && !unlocked)
         setError(err instanceof Error ? err.message : 'Unable to unlock Agent Transaction PIN.');
     } finally {
       if (valid()) setUnlockBusy(false);
@@ -166,14 +192,25 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
         </div>
       ) : (
         <>
-          {error && (
-            <div
-              className="agent-governance__feedback agent-governance__feedback--error"
-              role="alert"
-            >
-              {error}
-            </div>
+          {validationError && (
+            <ValidationState
+              issues={[
+                {
+                  field: 'Support verification & unlock audit reason',
+                  message: validationError,
+                },
+              ]}
+            />
           )}
+          {error && (
+            <ErrorState
+              title="Agent Transaction PIN support could not be completed"
+              description={error}
+              onRetry={loadPinStatus ? () => void inspectStatus() : undefined}
+              retryLabel="Inspect PIN state again"
+            />
+          )}
+          {loading && !pinState && <LoadingState label="Loading PIN state…" rows={2} />}
           {message && (
             <div
               className="agent-governance__feedback agent-governance__feedback--success"
@@ -238,6 +275,7 @@ export const AgentTransactionPinSupportPanel: React.FC<AgentTransactionPinSuppor
                       onChange={(e) => {
                         setReason(e.target.value);
                         setError('');
+                        setValidationError('');
                       }}
                       className="mn-agent-workspace__input"
                       disabled={unlockBusy || loading}

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { WorkspaceDrawer } from '../design-system/WorkspaceDrawer';
+import { EmptyState, ErrorState, LoadingState } from '../design-system/workflow-states';
 import { ApiClient } from '../services/api-client';
 import { CustomerComplianceCaseRow, validCustomerCase } from '../utils/compliance-case';
 
@@ -71,10 +72,12 @@ export function ComplianceCaseDrawer({
   onNavigateToSupport?: (customerId: string) => void;
 }) {
   const [activeRecord, setActiveRecord] = useState<CustomerComplianceCaseRow>(record);
-  const [comments, setComments] = useState<CaseCommentItem[]>([]);
-  const [evidence, setEvidence] = useState<CaseEvidenceItem[]>([]);
-  const [assignments, setAssignments] = useState<CaseAssignmentItem[]>([]);
-  const [history, setHistory] = useState<CaseHistoryItem[]>([]);
+  const [comments, setComments] = useState<CaseCommentItem[] | null>(null);
+  const [evidence, setEvidence] = useState<CaseEvidenceItem[] | null>(null);
+  const [assignments, setAssignments] = useState<CaseAssignmentItem[] | null>(null);
+  const [history, setHistory] = useState<CaseHistoryItem[] | null>(null);
+  const [detailError, setDetailError] = useState('');
+  const [subresourceErrors, setSubresourceErrors] = useState<Record<string, string>>({});
   const [subresourceLoading, setSubresourceLoading] = useState(false);
 
   const [nextStatus, setNextStatus] = useState(record.status);
@@ -102,15 +105,53 @@ export function ComplianceCaseDrawer({
     const gen = ++reqGen.current;
     setSubresourceLoading(true);
     const base = `/customers/${encodeURIComponent(customerId)}/compliance-cases/${encodeURIComponent(caseId)}`;
+    // Each subresource is an independent read. A failure is an error for
+    // that section only — never "none recorded yet" — and a previous
+    // case's rows are cleared before this read starts.
+    setComments(null);
+    setEvidence(null);
+    setAssignments(null);
+    setHistory(null);
+    setDetailError('');
+    setSubresourceErrors({});
+    const read = async (path: string) => {
+      try {
+        return { value: await ApiClient.get(path), error: '' };
+      } catch (err: any) {
+        return { value: null, error: err?.message || 'This record could not be loaded.' };
+      }
+    };
+    const verifiedList = <T extends { id: string; caseId: string }>(result: {
+      value: unknown;
+      error: string;
+    }): { items: T[] | null; error: string } => {
+      if (result.error) return { items: null, error: result.error };
+      if (
+        !Array.isArray(result.value) ||
+        result.value.some(
+          (item) =>
+            !item ||
+            typeof item !== 'object' ||
+            typeof item.id !== 'string' ||
+            !item.id ||
+            item.caseId !== caseId,
+        )
+      ) {
+        return { items: null, error: 'This record could not be verified. Try again.' };
+      }
+      return { items: result.value as T[], error: '' };
+    };
     try {
-      const [detailRes, commentsRes, evidenceRes, assignmentsRes, historyRes] = await Promise.all([
-        Promise.resolve(ApiClient.get(base)).catch(() => null),
-        Promise.resolve(ApiClient.get(`${base}/comments`)).catch(() => null),
-        Promise.resolve(ApiClient.get(`${base}/evidence`)).catch(() => null),
-        Promise.resolve(ApiClient.get(`${base}/assignments`)).catch(() => null),
-        Promise.resolve(ApiClient.get(`${base}/history`)).catch(() => null),
-      ]);
+      const [detailResult, commentsResult, evidenceResult, assignmentsResult, historyResult] =
+        await Promise.all([
+          read(base),
+          read(`${base}/comments`),
+          read(`${base}/evidence`),
+          read(`${base}/assignments`),
+          read(`${base}/history`),
+        ]);
       if (gen !== reqGen.current) return;
+      const detailRes = detailResult.value;
       if (
         validCustomerCase(detailRes, customerId) &&
         detailRes.id === caseId &&
@@ -137,11 +178,25 @@ export function ComplianceCaseDrawer({
         }
       } else {
         setActiveRecord((prev) => ({ ...prev, allowedNextStatuses: undefined }));
+        setDetailError(
+          detailResult.error ||
+            'The case detail could not be verified, so allowed transitions are not shown.',
+        );
       }
-      if (Array.isArray(commentsRes)) setComments(commentsRes as CaseCommentItem[]);
-      if (Array.isArray(evidenceRes)) setEvidence(evidenceRes as CaseEvidenceItem[]);
-      if (Array.isArray(assignmentsRes)) setAssignments(assignmentsRes as CaseAssignmentItem[]);
-      if (Array.isArray(historyRes)) setHistory(historyRes as CaseHistoryItem[]);
+      const commentsList = verifiedList<CaseCommentItem>(commentsResult);
+      const evidenceList = verifiedList<CaseEvidenceItem>(evidenceResult);
+      const assignmentsList = verifiedList<CaseAssignmentItem>(assignmentsResult);
+      const historyList = verifiedList<CaseHistoryItem>(historyResult);
+      setComments(commentsList.items);
+      setEvidence(evidenceList.items);
+      setAssignments(assignmentsList.items);
+      setHistory(historyList.items);
+      setSubresourceErrors({
+        comments: commentsList.error,
+        evidence: evidenceList.error,
+        assignments: assignmentsList.error,
+        history: historyList.error,
+      });
     } finally {
       if (gen === reqGen.current) setSubresourceLoading(false);
     }
@@ -154,6 +209,12 @@ export function ComplianceCaseDrawer({
     setAssigneeInput(record.assignedTo ?? '');
     setActionMsg('');
     setActionErr('');
+    setComments(null);
+    setEvidence(null);
+    setAssignments(null);
+    setHistory(null);
+    setDetailError('');
+    setSubresourceErrors({});
     if (isPersistedUuidCase) {
       void loadSubresources(record.customerId, record.id);
     }
@@ -428,6 +489,15 @@ export function ComplianceCaseDrawer({
           </div>
         )}
 
+        {detailError && isPersistedUuidCase && (
+          <ErrorState
+            title="Case detail could not be verified"
+            description={detailError}
+            onRetry={() => void loadSubresources(record.customerId, record.id)}
+            retryLabel="Reload case detail"
+          />
+        )}
+
         <div className="compliance-case-drawer__workspace">
           {allowCaseEdits && (
             <section
@@ -622,14 +692,26 @@ export function ComplianceCaseDrawer({
               aria-label="Case evidence and activity"
             >
               {subresourceLoading && (
-                <p style={{ fontSize: 12, color: '#64748B' }}>Loading case activity &amp; trail…</p>
+                <LoadingState label="Loading case activity & trail…" rows={3} />
               )}
 
               <section style={cardStyle} aria-label="Case evidence records">
-                <h3 style={subheadStyle}>Attached evidence ({evidence.length})</h3>
-                {evidence.length === 0 ? (
-                  <p style={mutedStyle}>No evidence references attached yet.</p>
-                ) : (
+                <h3 style={subheadStyle}>
+                  Attached evidence{evidence ? ` (${evidence.length})` : ''}
+                </h3>
+                {subresourceErrors.evidence ? (
+                  <ErrorState
+                    title="Case evidence could not be loaded"
+                    description={subresourceErrors.evidence}
+                    onRetry={() => void loadSubresources(record.customerId, record.id)}
+                    retryLabel="Reload case evidence"
+                  />
+                ) : evidence && evidence.length === 0 ? (
+                  <EmptyState
+                    title="No evidence references attached yet"
+                    description="The case evidence read completed successfully and returned no evidence references."
+                  />
+                ) : evidence ? (
                   <ul style={listStyle}>
                     {evidence.map((ev) => (
                       <li key={ev.id} style={itemStyle}>
@@ -641,14 +723,26 @@ export function ComplianceCaseDrawer({
                       </li>
                     ))}
                   </ul>
-                )}
+                ) : null}
               </section>
 
               <section style={cardStyle} aria-label="Case investigation comments">
-                <h3 style={subheadStyle}>Investigation comments ({comments.length})</h3>
-                {comments.length === 0 ? (
-                  <p style={mutedStyle}>No investigation comments recorded yet.</p>
-                ) : (
+                <h3 style={subheadStyle}>
+                  Investigation comments{comments ? ` (${comments.length})` : ''}
+                </h3>
+                {subresourceErrors.comments ? (
+                  <ErrorState
+                    title="Investigation comments could not be loaded"
+                    description={subresourceErrors.comments}
+                    onRetry={() => void loadSubresources(record.customerId, record.id)}
+                    retryLabel="Reload investigation comments"
+                  />
+                ) : comments && comments.length === 0 ? (
+                  <EmptyState
+                    title="No investigation comments recorded yet"
+                    description="The investigation comments read completed successfully and returned no comments."
+                  />
+                ) : comments ? (
                   <ul style={listStyle}>
                     {comments.map((cm) => (
                       <li key={cm.id} style={itemStyle}>
@@ -659,14 +753,26 @@ export function ComplianceCaseDrawer({
                       </li>
                     ))}
                   </ul>
-                )}
+                ) : null}
               </section>
 
               <section style={cardStyle} aria-label="Case assignment log">
-                <h3 style={subheadStyle}>Assignment history ({assignments.length})</h3>
-                {assignments.length === 0 ? (
-                  <p style={mutedStyle}>No investigator assignments recorded yet.</p>
-                ) : (
+                <h3 style={subheadStyle}>
+                  Assignment history{assignments ? ` (${assignments.length})` : ''}
+                </h3>
+                {subresourceErrors.assignments ? (
+                  <ErrorState
+                    title="Assignment history could not be loaded"
+                    description={subresourceErrors.assignments}
+                    onRetry={() => void loadSubresources(record.customerId, record.id)}
+                    retryLabel="Reload assignment history"
+                  />
+                ) : assignments && assignments.length === 0 ? (
+                  <EmptyState
+                    title="No investigator assignments recorded yet"
+                    description="The assignment history read completed successfully and returned no assignments."
+                  />
+                ) : assignments ? (
                   <ul style={listStyle}>
                     {assignments.map((asgn) => (
                       <li key={asgn.id} style={itemStyle}>
@@ -675,14 +781,26 @@ export function ComplianceCaseDrawer({
                       </li>
                     ))}
                   </ul>
-                )}
+                ) : null}
               </section>
 
               <section style={cardStyle} aria-label="Case audit timeline">
-                <h3 style={subheadStyle}>Immutable case history ({history.length})</h3>
-                {history.length === 0 ? (
-                  <p style={mutedStyle}>No history events returned.</p>
-                ) : (
+                <h3 style={subheadStyle}>
+                  Immutable case history{history ? ` (${history.length})` : ''}
+                </h3>
+                {subresourceErrors.history ? (
+                  <ErrorState
+                    title="Case history could not be loaded"
+                    description={subresourceErrors.history}
+                    onRetry={() => void loadSubresources(record.customerId, record.id)}
+                    retryLabel="Reload case history"
+                  />
+                ) : history && history.length === 0 ? (
+                  <EmptyState
+                    title="No history events returned"
+                    description="The case history read completed successfully and returned no history events."
+                  />
+                ) : history ? (
                   <ul style={listStyle}>
                     {history.map((h) => (
                       <li key={h.id} style={itemStyle}>
@@ -696,7 +814,7 @@ export function ComplianceCaseDrawer({
                       </li>
                     ))}
                   </ul>
-                )}
+                ) : null}
               </section>
             </aside>
           )}

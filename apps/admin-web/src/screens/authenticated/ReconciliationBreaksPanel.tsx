@@ -6,6 +6,13 @@ import {
   type ReconciliationBreaksResponse,
 } from '../../services/finance-operations-api';
 import { BankingAdminApi } from '../../services/banking-admin-api';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  ValidationState,
+} from '../../design-system/workflow-states';
 
 export interface ReconciliationBreaksPanelProps {
   /** Open the ledger journal behind an internal break. */
@@ -30,6 +37,123 @@ const severityStyle = (severity: string): React.CSSProperties => {
   return { color: 'var(--mn-text-secondary, #52655f)', fontWeight: 600 };
 };
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+function verifiedInstitutions(value: unknown): FinanceInstitutionSummary[] | null {
+  if (!isRecord(value) || !Array.isArray(value.items)) return null;
+  if (
+    value.items.some(
+      (item) =>
+        !isRecord(item) ||
+        !isText(item.id) ||
+        !isText(item.code) ||
+        !isText(item.name) ||
+        !isText(item.status),
+    )
+  ) {
+    return null;
+  }
+  return value.items as FinanceInstitutionSummary[];
+}
+
+function verifiedBreaks(
+  value: unknown,
+  institutionId: string,
+): ReconciliationBreaksResponse | null {
+  if (!isRecord(value) || typeof value.reconciliationEstablished !== 'boolean') return null;
+  if (!isRecord(value.institution) || value.institution.id !== institutionId) return null;
+  if (!isRecord(value.summary)) return null;
+  const summary = value.summary;
+  if (
+    ![
+      summary.breaks,
+      summary.errors,
+      summary.warnings,
+      summary.unavailableSources,
+      summary.checksRun,
+      summary.checksPassed,
+      summary.externalExceptionsOpen,
+    ].every(isCount) ||
+    (summary.checksPassed as number) > (summary.checksRun as number)
+  ) {
+    return null;
+  }
+  // Internal agreement is never settlement: an established claim that
+  // coexists with errors or unread sources is contradictory, not a pass.
+  if (
+    value.reconciliationEstablished &&
+    ((summary.errors as number) > 0 || (summary.unavailableSources as number) > 0)
+  ) {
+    return null;
+  }
+  if (
+    !Array.isArray(value.sources) ||
+    value.sources.some(
+      (item) =>
+        !isRecord(item) ||
+        !isText(item.source) ||
+        !isText(item.label) ||
+        !isText(item.availability) ||
+        !isText(item.result) ||
+        !isText(item.detail) ||
+        !isText(item.evidenceKind) ||
+        !Array.isArray(item.providerKeys) ||
+        item.providerKeys.some((key) => !isText(key)),
+    ) ||
+    !Array.isArray(value.checks) ||
+    value.checks.some(
+      (item) =>
+        !isRecord(item) ||
+        !isText(item.name) ||
+        !isText(item.label) ||
+        !isText(item.status) ||
+        !isText(item.checkedAt) ||
+        !isText(item.detail),
+    ) ||
+    !Array.isArray(value.providerReadiness) ||
+    value.providerReadiness.some(
+      (item) =>
+        !isRecord(item) ||
+        !isText(item.providerKey) ||
+        !isText(item.environment) ||
+        !isText(item.state) ||
+        !isText(item.summary) ||
+        (item.reconciliationCapability !== null &&
+          (!isRecord(item.reconciliationCapability) ||
+            !isText(item.reconciliationCapability.state) ||
+            typeof item.reconciliationCapability.usable !== 'boolean')),
+    ) ||
+    !Array.isArray(value.breaks) ||
+    value.breaks.some(
+      (item) =>
+        !isRecord(item) ||
+        !isText(item.id) ||
+        !isText(item.source) ||
+        !isText(item.checkName) ||
+        !isText(item.title) ||
+        !isText(item.state) ||
+        !isText(item.severity) ||
+        !isText(item.detail) ||
+        !isText(item.checkedAt) ||
+        !isRecord(item.institution) ||
+        !isText(item.institution.name) ||
+        !isText(item.institution.code) ||
+        !isRecord(item.nextAction) ||
+        !isText(item.nextAction.label) ||
+        !isText(item.nextAction.reason) ||
+        typeof item.nextAction.permitted !== 'boolean' ||
+        !isText(item.nextAction.targetKind),
+    )
+  ) {
+    return null;
+  }
+  return value as unknown as ReconciliationBreaksResponse;
+}
+
 /**
  * Reconciliation break triage.
  *
@@ -45,6 +169,9 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
   const [institutions, setInstitutions] = useState<FinanceInstitutionSummary[]>([]);
   const [institutionId, setInstitutionId] = useState(initialInstitutionId ?? '');
   const [institutionsError, setInstitutionsError] = useState('');
+  const [institutionsDenied, setInstitutionsDenied] = useState(false);
+  const [appliedFilters, setAppliedFilters] = useState<string[]>([]);
+  const [resolveValidation, setResolveValidation] = useState('');
   const [institutionsLoading, setInstitutionsLoading] = useState(true);
 
   const [source, setSource] = useState('');
@@ -63,6 +190,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
   const [resolveError, setResolveError] = useState('');
   const [resolveSuccess, setResolveSuccess] = useState('');
 
+  const [institutionsReload, setInstitutionsReload] = useState(0);
   const generation = useRef(0);
   useEffect(
     () => () => {
@@ -77,24 +205,33 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
     FinanceOperationsApi.reconciliationInstitutions()
       .then((response) => {
         if (cancelled) return;
-        setInstitutions(response.items);
+        const items = verifiedInstitutions(response);
+        if (!items) {
+          setInstitutions([]);
+          setInstitutionsDenied(false);
+          setInstitutionsError('Institution scope could not be verified. Try again.');
+          return;
+        }
+        setInstitutions(items);
         setInstitutionsError('');
+        setInstitutionsDenied(false);
         setInstitutionId((current) => {
-          if (current && response.items.some((item) => item.id === current)) return current;
-          if (
-            initialInstitutionId &&
-            response.items.some((item) => item.id === initialInstitutionId)
-          )
+          if (current && items.some((item) => item.id === current)) return current;
+          if (initialInstitutionId && items.some((item) => item.id === initialInstitutionId))
             return initialInstitutionId;
-          return response.items[0]?.id ?? '';
+          return items[0]?.id ?? '';
         });
       })
       .catch((err: any) => {
-        if (!cancelled)
+        if (!cancelled) {
+          const denied = err?.status === 403;
+          setInstitutionsDenied(denied);
           setInstitutionsError(
-            err?.message ||
-              'Institution scope is unavailable. Reconciliation requires reconciliation.view.',
+            denied
+              ? 'Institution scope is unavailable. Reconciliation requires reconciliation.view.'
+              : err?.message || 'Institution scope could not be loaded. Try again.',
           );
+        }
       })
       .finally(() => {
         if (!cancelled) setInstitutionsLoading(false);
@@ -102,7 +239,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
     return () => {
       cancelled = true;
     };
-  }, [initialInstitutionId]);
+  }, [initialInstitutionId, institutionsReload]);
 
   const load = useCallback(async () => {
     if (!institutionId) {
@@ -112,7 +249,18 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
     const request = ++generation.current;
     setLoading(true);
     setError('');
-    setResolveSuccess('');
+    // A previous institution/filter result must never sit under the new
+    // selection while this read is in flight or after it fails.
+    setResult(null);
+    setAppliedFilters(
+      [
+        source ? `Source: ${source}` : '',
+        state ? `State: ${state}` : '',
+        reference.trim() ? `Reference: ${reference.trim()}` : '',
+        from ? `From: ${from}` : '',
+        to ? `To: ${to}` : '',
+      ].filter(Boolean),
+    );
     try {
       const response = await FinanceOperationsApi.reconciliationBreaks({
         institutionId,
@@ -124,7 +272,13 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
         limit: 200,
       });
       if (request !== generation.current) return;
-      setResult(response);
+      const verified = verifiedBreaks(response, institutionId);
+      if (!verified) {
+        setResult(null);
+        setError('Reconciliation breaks could not be verified. Try again.');
+        return;
+      }
+      setResult(verified);
     } catch (err: any) {
       if (request !== generation.current) return;
       setResult(null);
@@ -148,23 +302,27 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
     )
       return;
     if (resolveNote.trim().length < 3) {
-      setResolveError('A resolution note of at least 3 characters is required.');
+      setResolveValidation('A resolution note of at least 3 characters is required.');
       return;
     }
     setResolveBusy(true);
     setResolveError('');
+    setResolveValidation('');
+    setResolveSuccess('');
     try {
       await BankingAdminApi.resolveException(
         breaker.nextAction.targetId,
         'ESCALATED',
         resolveNote.trim(),
       );
-      setResolveSuccess(
-        `Recorded an escalation for ${breaker.checkName}. This records a decision; it does not move money or establish agreement.`,
-      );
       setResolvingId('');
       setResolveNote('');
       await load();
+      // Set after the reload so a failed reload cannot erase the fact
+      // that the escalation was recorded (and invite recording it again).
+      setResolveSuccess(
+        `Recorded an escalation for ${breaker.checkName}. This records a decision; it does not move money or establish agreement.`,
+      );
     } catch (err: any) {
       setResolveError(err?.message || 'The escalation could not be recorded.');
     } finally {
@@ -189,10 +347,23 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
         performed. Institution scope is applied by the server from your active assignments.
       </p>
 
-      {institutionsLoading && <p style={styles.muted}>Loading institution scope…</p>}
+      {institutionsLoading && <LoadingState label="Loading institution scope…" rows={2} />}
       {institutionsError && (
-        <div role="alert" style={styles.error} data-testid="reconciliation-scope-error">
-          {institutionsError}
+        <div data-testid="reconciliation-scope-error">
+          {institutionsDenied ? (
+            <DeniedState
+              title="Reconciliation is not available"
+              description={institutionsError}
+              requiredFunction="reconciliation.view"
+            />
+          ) : (
+            <ErrorState
+              title="Institution scope could not be loaded"
+              description={institutionsError}
+              onRetry={() => setInstitutionsReload((current) => current + 1)}
+              retryLabel="Reload institution scope"
+            />
+          )}
         </div>
       )}
       {!institutionsLoading && !institutionsError && institutions.length === 0 && (
@@ -300,15 +471,22 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
         </div>
       )}
 
+      {loading && !result && <LoadingState label="Loading reconciliation breaks…" rows={4} />}
       {error && (
-        <div role="alert" style={styles.error} data-testid="reconciliation-breaks-error">
-          {error}
+        <div data-testid="reconciliation-breaks-error">
+          <ErrorState
+            title="Reconciliation breaks could not be loaded"
+            description={error}
+            onRetry={() => void load()}
+            retryLabel="Reload reconciliation breaks"
+          />
         </div>
       )}
+      {resolveValidation && (
+        <ValidationState issues={[{ field: 'Resolution note', message: resolveValidation }]} />
+      )}
       {resolveError && (
-        <div role="alert" style={styles.error}>
-          {resolveError}
-        </div>
+        <ErrorState title="The escalation could not be recorded" description={resolveError} />
       )}
       {resolveSuccess && (
         <div role="status" style={styles.success}>
@@ -346,8 +524,8 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
               >
                 <p style={styles.sourceLabel}>{item.label}</p>
                 <p style={styles.sourceValue}>
-                  <span style={availabilityStyle(item.availability)}>{item.availability}</span>{' '}
-                  · {item.result.replace(/_/g, ' ')}
+                  <span style={availabilityStyle(item.availability)}>{item.availability}</span> ·{' '}
+                  {item.result.replace(/_/g, ' ')}
                 </p>
                 <p style={styles.sourceDetail}>{item.detail}</p>
                 <p style={styles.sourceMeta}>
@@ -425,14 +603,15 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
           </div>
 
           <div style={styles.block}>
-            <h3 style={styles.subheading}>
-              Breaks and exceptions ({result.breaks.length})
-            </h3>
+            <h3 style={styles.subheading}>Breaks and exceptions ({result.breaks.length})</h3>
             {result.breaks.length === 0 ? (
-              <p style={styles.muted} data-testid="reconciliation-breaks-empty">
-                No break matches these filters. An empty list with an unavailable source above is
-                still not evidence of agreement.
-              </p>
+              <div data-testid="reconciliation-breaks-empty">
+                <EmptyState
+                  title="No break matches these filters"
+                  description="The reconciliation read completed successfully. An empty list with an unavailable source above is still not evidence of agreement."
+                  appliedFilters={appliedFilters}
+                />
+              </div>
             ) : (
               <table style={styles.table} data-testid="reconciliation-breaks-table">
                 <thead>
@@ -474,7 +653,10 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
                               } provider ${breaker.amounts.currency}`
                             : '—'}
                         </td>
-                        <td style={styles.td} data-testid={`reconciliation-break-detail-${breaker.id}`}>
+                        <td
+                          style={styles.td}
+                          data-testid={`reconciliation-break-detail-${breaker.id}`}
+                        >
                           {breaker.detail}
                           <div style={styles.rowSub}>
                             Checked {new Date(breaker.checkedAt).toLocaleString()}
@@ -493,9 +675,7 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
                                 type="button"
                                 style={styles.secondary}
                                 data-testid={`open-break-journal-${breaker.id}`}
-                                onClick={() =>
-                                  onOpenJournal(breaker.nextAction.targetId as string)
-                                }
+                                onClick={() => onOpenJournal(breaker.nextAction.targetId as string)}
                               >
                                 Inspect journal record
                               </button>
@@ -514,7 +694,10 @@ export const ReconciliationBreaksPanel: React.FC<ReconciliationBreaksPanelProps>
                                         style={styles.textarea}
                                         rows={2}
                                         value={resolveNote}
-                                        onChange={(e) => setResolveNote(e.target.value)}
+                                        onChange={(e) => {
+                                          setResolveNote(e.target.value);
+                                          setResolveValidation('');
+                                        }}
                                         disabled={resolveBusy}
                                       />
                                       <div style={styles.resolveActions}>
