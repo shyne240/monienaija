@@ -1,5 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../services/api-client';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  ValidationState,
+} from '../design-system/workflow-states';
 
 interface ClassOption {
   code: string;
@@ -53,7 +60,47 @@ function isEffectiveClass(value: unknown): value is Effective {
     candidate.classCode.trim() !== '' &&
     typeof candidate.className === 'string' &&
     candidate.className.trim() !== '' &&
-    typeof candidate.version === 'number'
+    Number.isSafeInteger(candidate.version) &&
+    Number(candidate.version) >= 0 &&
+    (candidate.source === undefined ||
+      candidate.source === null ||
+      typeof candidate.source === 'string') &&
+    (candidate.resolution === undefined ||
+      candidate.resolution === null ||
+      candidate.resolution === 'ASSIGNMENT' ||
+      candidate.resolution === 'TIER_DEFAULT') &&
+    (candidate.explicitStaffAssignment === undefined ||
+      candidate.explicitStaffAssignment === null ||
+      typeof candidate.explicitStaffAssignment === 'boolean')
+  );
+}
+
+function isClassOption(value: unknown): value is ClassOption {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.code === 'string' &&
+    candidate.code.trim() !== '' &&
+    typeof candidate.name === 'string' &&
+    candidate.name.trim() !== '' &&
+    typeof candidate.status === 'string' &&
+    typeof candidate.enabled === 'boolean' &&
+    typeof candidate.configurationStatus === 'string'
+  );
+}
+
+function isAssignment(value: unknown): value is Assignment {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.classCode === 'string' &&
+    candidate.classCode.trim() !== '' &&
+    Number.isSafeInteger(candidate.assignmentVersion) &&
+    Number(candidate.assignmentVersion) >= 0 &&
+    typeof candidate.isActive === 'boolean' &&
+    (candidate.reason === null || typeof candidate.reason === 'string') &&
+    typeof candidate.createdAt === 'string' &&
+    candidate.createdAt.trim() !== ''
   );
 }
 
@@ -124,7 +171,10 @@ export const CustomerClassAssignmentPanel: React.FC<{
   const [history, setHistory] = useState<Assignment[]>([]);
   const [target, setTarget] = useState('');
   const [reason, setReason] = useState('');
-  const [state, setState] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
+  const [state, setState] = useState<'loading' | 'ready' | 'saving' | 'error' | 'denied'>(
+    'loading',
+  );
+  const [validation, setValidation] = useState<string[]>([]);
   const [error, setError] = useState('');
   const generation = useRef(0);
   const load = useCallback(
@@ -136,11 +186,19 @@ export const CustomerClassAssignmentPanel: React.FC<{
         ApiClient.get<Assignment[]>(`${base}/history`),
       ]);
       if (request !== generation.current) return;
-      setClasses(Array.isArray(c) ? c : []);
+      if (!Array.isArray(c) || c.some((row) => !isClassOption(row)))
+        throw new Error('Customer class catalogue returned an invalid response.');
+      if (!Array.isArray(h) || h.some((row) => !isAssignment(row)))
+        throw new Error('Customer class history returned an invalid response.');
+      if (new Set(c.map((row) => row.code)).size !== c.length)
+        throw new Error('Customer class catalogue returned duplicate classes.');
+      if (h.filter((row) => row.isActive).length > 1)
+        throw new Error('Customer class history returned more than one current assignment.');
+      setClasses(c);
       // A response that is not a class projection becomes `null`, which the panel already renders
       // as "Unresolved class — no class is in force". `null` over a guessed object, always.
       setEffective(isEffectiveClass(e) ? e : null);
-      setHistory(Array.isArray(h) ? h : []);
+      setHistory(h);
       setState('ready');
     },
     [customerId],
@@ -151,10 +209,15 @@ export const CustomerClassAssignmentPanel: React.FC<{
     setTarget('');
     setReason('');
     setError('');
-    load(request).catch(() => {
+    setValidation([]);
+    load(request).catch((loadError: unknown) => {
       if (request === generation.current) {
+        const status =
+          loadError && typeof loadError === 'object' && 'status' in loadError
+            ? Number((loadError as { status?: unknown }).status)
+            : null;
         setError('Class information is unavailable.');
-        setState('error');
+        setState(status === 403 ? 'denied' : 'error');
       }
     });
     return () => {
@@ -163,7 +226,28 @@ export const CustomerClassAssignmentPanel: React.FC<{
   }, [load, canManage]);
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!canManage || state !== 'ready' || !target || reason.trim().length < 3) return;
+    if (!canManage || state !== 'ready') return;
+    const issues: string[] = [];
+    if (!target) issues.push('Select a target class before assigning.');
+    else if (
+      !classes.some(
+        (row) =>
+          row.code === target &&
+          row.enabled &&
+          row.status === 'ACTIVE' &&
+          row.configurationStatus === 'CONFIGURED',
+      )
+    )
+      issues.push(
+        'The selected class is no longer an available configured class. Reload class information.',
+      );
+    if (reason.trim().length < 3)
+      issues.push('Enter a reason of at least 3 characters before assigning.');
+    if (issues.length > 0) {
+      setValidation(issues);
+      return;
+    }
+    setValidation([]);
     const request = generation.current;
     setState('saving');
     setError('');
@@ -191,26 +275,31 @@ export const CustomerClassAssignmentPanel: React.FC<{
       <h2>Class of service</h2>
       <p className="cm-muted">Customer class is independent of KYC tier.</p>
       {state === 'loading' ? (
-        <p>Loading class…</p>
+        <LoadingState label="Loading class…" rows={3} />
+      ) : state === 'denied' ? (
+        <DeniedState
+          title="Customer class information is not available to this workforce role"
+          description={error}
+        />
       ) : state === 'error' ? (
-        <>
-          <p role="alert">{error}</p>
-          <button
-            type="button"
-            onClick={() => {
-              setState('loading');
-              const request = generation.current;
-              load(request).catch(() => {
-                if (request === generation.current) {
-                  setState('error');
-                  setError('Class information is unavailable.');
-                }
-              });
-            }}
-          >
-            Reload
-          </button>
-        </>
+        <ErrorState
+          description={error}
+          retryLabel="Reload"
+          onRetry={() => {
+            setState('loading');
+            const request = generation.current;
+            load(request).catch((loadError: unknown) => {
+              if (request === generation.current) {
+                const status =
+                  loadError && typeof loadError === 'object' && 'status' in loadError
+                    ? Number((loadError as { status?: unknown }).status)
+                    : null;
+                setError('Class information is unavailable.');
+                setState(status === 403 ? 'denied' : 'error');
+              }
+            });
+          }}
+        />
       ) : (
         <>
           {/*
@@ -226,6 +315,16 @@ export const CustomerClassAssignmentPanel: React.FC<{
           </p>
           {effective && <p className="cm-muted">{provenanceNote(effective)}</p>}
           <p className="cm-muted">{actionNote(effective)}</p>
+          {canManage &&
+          !classes.some(
+            (row) =>
+              row.enabled && row.status === 'ACTIVE' && row.configurationStatus === 'CONFIGURED',
+          ) ? (
+            <EmptyState
+              title="No configured customer class is available for reassignment."
+              description="The class catalogue read succeeded and returned no enabled, active, configured class."
+            />
+          ) : null}
           {canManage && (
             <form onSubmit={submit}>
               <label>
@@ -270,7 +369,9 @@ export const CustomerClassAssignmentPanel: React.FC<{
                   <div>
                     <dt>Current class</dt>
                     <dd>
-                      {effective ? `${effective.className} (${effective.classCode})` : 'Not assigned'}
+                      {effective
+                        ? `${effective.className} (${effective.classCode})`
+                        : 'Not assigned'}
                     </dd>
                   </div>
                   <div>
@@ -299,10 +400,15 @@ export const CustomerClassAssignmentPanel: React.FC<{
                   scope, account state or service availability.
                 </p>
               </div>
-              <button
-                type="submit"
-                disabled={state === 'saving' || !target || reason.trim().length < 3}
-              >
+              {validation.length > 0 ? (
+                <ValidationState
+                  issues={validation.map((message) => ({
+                    field: 'Class assignment',
+                    message,
+                  }))}
+                />
+              ) : null}
+              <button type="submit" disabled={state === 'saving'}>
                 {state === 'saving' ? 'Updating…' : 'Assign class'}
               </button>
             </form>
@@ -319,7 +425,10 @@ export const CustomerClassAssignmentPanel: React.FC<{
                 ))}
               </ul>
             ) : (
-              <p>No assignments recorded.</p>
+              <EmptyState
+                title="No assignments recorded."
+                description="The assignment history read succeeded and returned no assignments for this customer."
+              />
             )}
           </details>
         </>

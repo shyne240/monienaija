@@ -397,13 +397,82 @@ test('F11 executed reversal keeps both journals inspectable in a recorded card',
   fireEvent.change(getByPlaceholderText('e.g. Correct posting duplicate entry'), {
     target: { value: 'Verified accounting correction' },
   });
-  fireEvent.change(
-    getByPlaceholderText('e.g. 3f2c1a00-... (from the approved reversal request)'),
-    { target: { value: 'approval-uuid-1' } },
-  );
+  fireEvent.change(getByPlaceholderText('e.g. 3f2c1a00-... (from the approved reversal request)'), {
+    target: { value: 'approval-uuid-1' },
+  });
   fireEvent.click(getByText('Execute Approved Reversal'));
   fireEvent.click(getByText('Confirm reversal execution'));
   expect(await findByTestId('reversal-recorded')).toBeTruthy();
   expect(getByText('Accounting compensation only')).toBeTruthy();
   expect(getByText('Inspect original journal')).toBeTruthy();
+});
+
+describe('F07 ledger record search truthful states', () => {
+  const searchResponse = (items: unknown[]) => ({
+    items,
+    total: items.length,
+    hasMore: false,
+    limit: 50,
+    offset: 0,
+    range: { from: '2026-01-01T00:00:00.000Z', to: '2026-01-31T00:00:00.000Z' },
+    scope: { mode: 'PLATFORM', institutionIds: [], platformFunctionGranted: true },
+    supportedReferenceForms: [],
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockEligibility();
+    useAuthStore.setState({
+      isAuthenticated: true,
+      isLoading: false,
+      token: 'synthetic-token',
+      sessionId: 'controller-sess',
+      principal: {
+        type: 'OPERATOR',
+        principalId: 'iss:back-office-controller',
+        sessionId: 'controller-sess',
+        audience: 'workforce-admin',
+        roles: ['SUPER_ADMIN'],
+        scopes: ['ledger.view', 'transaction.view', 'privileged:execute'],
+        customerAccess: 'NONE',
+        assuranceLevel: 'MFA',
+      },
+    });
+  });
+
+  test('malformed search response is an error with retry, never an empty result', async () => {
+    let malformed = true;
+    (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+      if (path.includes('finance-operations/ledger/journals'))
+        return Promise.resolve(malformed ? { items: [{ id: 'x' }], total: 1 } : searchResponse([]));
+      if (path === '/ledger/accounts') return Promise.resolve([]);
+      return Promise.resolve(DASHBOARD_FETCH_STUB);
+    });
+    const { getByText, getByTestId, findByTestId, queryByTestId } = render(<App />);
+    fireEvent.click(getByText('Ledger & reversals'));
+    fireEvent.click(getByTestId('ledger-record-search-submit'));
+    expect(await findByTestId('ledger-record-error')).toBeTruthy();
+    expect(queryByTestId('ledger-record-empty')).toBeNull();
+    malformed = false;
+    fireEvent.click(getByText('Search ledger records again'));
+    expect(await findByTestId('ledger-record-empty')).toBeTruthy();
+    expect(getByText(/search succeeded and returned no records/)).toBeTruthy();
+  });
+
+  test('reversed posted date range is validation and sends no search', async () => {
+    (ApiClient.get as jest.Mock).mockImplementation((path: string) =>
+      Promise.resolve(path === '/ledger/accounts' ? [] : DASHBOARD_FETCH_STUB),
+    );
+    const { getByText, getByTestId, findByText } = render(<App />);
+    fireEvent.click(getByText('Ledger & reversals'));
+    fireEvent.change(getByTestId('ledger-record-from'), { target: { value: '2026-02-01' } });
+    fireEvent.change(getByTestId('ledger-record-to'), { target: { value: '2026-01-01' } });
+    fireEvent.click(getByTestId('ledger-record-search-submit'));
+    expect(await findByText(/Posted from must be on or before posted to/)).toBeTruthy();
+    expect(
+      (ApiClient.get as jest.Mock).mock.calls.some(([path]) =>
+        String(path).includes('finance-operations/ledger/journals'),
+      ),
+    ).toBe(false);
+  });
 });

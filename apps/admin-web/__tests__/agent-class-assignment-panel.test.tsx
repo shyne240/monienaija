@@ -1,0 +1,97 @@
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { AgentClassAssignmentPanel } from '../src/components/AgentClassAssignmentPanel';
+
+const classes = [
+  { id: 'class-1', code: 'STANDARD', name: 'Standard', isActive: true },
+  { id: 'class-2', code: 'PREMIUM', name: 'Premium', isActive: true },
+];
+
+const preview = (overrides: Record<string, unknown> = {}) =>
+  ({
+    agentId: 'agent-1',
+    currentClass: null,
+    targetClass: { id: 'class-2', code: 'PREMIUM', name: 'Premium', isActive: true },
+    gains: [],
+    losses: [
+      { service: 'CASH_OUT', currentReason: 'ALLOWED', targetReason: 'SERVICE_NOT_PERMITTED' },
+    ],
+    unchanged: [],
+    warnings: [],
+    blockingReasons: [],
+    canSwitch: true,
+    writesPerformed: [],
+    financialMutations: [],
+    readonly: true,
+    evaluatedAt: '2026-12-23T00:00:00.000Z',
+    ...overrides,
+  }) as never;
+
+test('G26 a preview for another Agent or class is not shown and cannot be submitted from', () => {
+  const onReclassify = jest.fn().mockResolvedValue(undefined);
+  render(
+    <AgentClassAssignmentPanel
+      agentId="agent-1"
+      currentClassId="class-1"
+      availableClasses={classes}
+      canManageClasses
+      onReclassify={onReclassify}
+      impactPreview={preview({ agentId: 'agent-2' })}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText('Target Agent class'), { target: { value: 'class-2' } });
+  fireEvent.change(screen.getByLabelText('Class change reason'), {
+    target: { value: 'Move to premium' },
+  });
+  expect(screen.queryByTestId('agent-class-impact-preview')).toBeNull();
+  expect(screen.getByText(/did not match this Agent and selected class/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Reclassify Agent' }));
+  expect(onReclassify).not.toHaveBeenCalled();
+});
+
+test('G26 a failed impact preview blocks submission instead of bypassing acknowledgement', () => {
+  const onReclassify = jest.fn().mockResolvedValue(undefined);
+  render(
+    <AgentClassAssignmentPanel
+      agentId="agent-1"
+      currentClassId="class-1"
+      availableClasses={classes}
+      canManageClasses
+      onReclassify={onReclassify}
+      impactPreviewError="Impact preview unavailable."
+    />,
+  );
+  fireEvent.change(screen.getByLabelText('Target Agent class'), { target: { value: 'class-2' } });
+  fireEvent.change(screen.getByLabelText('Class change reason'), {
+    target: { value: 'Move to premium' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Reclassify Agent' }));
+  expect(screen.getByText(/could not be verified/)).toBeTruthy();
+  expect(onReclassify).not.toHaveBeenCalled();
+});
+
+test('G26 readiness for another Agent is unverified, never permitted services', () => {
+  render(
+    <AgentClassAssignmentPanel
+      agentId="agent-1"
+      currentClassId="class-1"
+      availableClasses={classes}
+      canManageClasses={false}
+      onReclassify={jest.fn()}
+      readiness={
+        {
+          agentId: 'agent-2',
+          currentClassId: 'class-1',
+          currentClass: null,
+          allowedServices: ['CASH_IN'],
+          deniedServices: [],
+          canOperate: true,
+          evaluatedAt: '2026-12-23T00:00:00.000Z',
+        } as never
+      }
+    />,
+  );
+  expect(screen.getByText(/readiness could not be verified/)).toBeTruthy();
+  expect(screen.queryByText(/All 1 Agent services are permitted/)).toBeNull();
+  expect(screen.getByText(/Reclassification requires agent\.manage_classes/)).toBeTruthy();
+});

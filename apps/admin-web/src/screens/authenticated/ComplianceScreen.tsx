@@ -15,6 +15,13 @@ import {
 import { ServicingTargetPicker, contextualTarget } from '../../components/ServicingTargetPicker';
 import { ComplianceCaseDrawer } from '../../components/ComplianceCaseDrawer';
 import { Tier3AddressReviewPanel } from './Tier3AddressReviewPanel';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  ValidationState,
+} from '../../design-system/workflow-states';
 
 interface ComplianceScreenProps {
   initialCustomerId?: string;
@@ -98,6 +105,43 @@ function isKycTierReviewRow(value: unknown): value is KycTierReviewRow {
     Number.isFinite(Date.parse(row.created_at)) &&
     (row.hold_reason === null || typeof row.hold_reason === 'string')
   );
+}
+
+function isOperationalKycQueue(value: unknown, page: number): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const res = value as Record<string, any>;
+  if (!Array.isArray(res.items)) return false;
+  const count = (v: unknown) => Number.isSafeInteger(v) && Number(v) >= 0;
+  const counts = res.counts;
+  if (!counts || typeof counts !== 'object' || Array.isArray(counts)) return false;
+  if (!count(counts.actionable ?? counts.total)) return false;
+  if (!count(counts.pending ?? counts.pendingReview)) return false;
+  if (!count(counts.rejected) || !count(counts.notStarted) || !count(counts.approved)) return false;
+  if (!count(counts.tierReviewHolds ?? counts.manualHolds)) return false;
+  const totalPages = res.pagination?.totalPages;
+  if (!Number.isSafeInteger(totalPages) || totalPages < 1) return false;
+  if (res.pagination?.page !== undefined && res.pagination.page !== page) return false;
+  const ids = new Set<string>();
+  const optionalText = (v: unknown) => v === undefined || v === null || typeof v === 'string';
+  return res.items.every((row: any) => {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) return false;
+    if (typeof row.customerId !== 'string' || !row.customerId.trim() || ids.has(row.customerId))
+      return false;
+    ids.add(row.customerId);
+    return (
+      optionalText(row.displayName) &&
+      optionalText(row.reference) &&
+      typeof row.kycStatus === 'string' &&
+      row.kycStatus.trim() !== '' &&
+      typeof row.kycLevel === 'string' &&
+      row.kycLevel.trim() !== '' &&
+      optionalText(row.manualHoldReason) &&
+      optionalText(row.tierReviewReason) &&
+      optionalText(row.assessmentReason) &&
+      optionalText(row.poaStatus) &&
+      optionalText(row.priorityBand)
+    );
+  });
 }
 
 function fmtShortDate(val?: string | null): string {
@@ -245,6 +289,7 @@ const ComplianceWorkspace: React.FC<
   const [opQueueStatus, setOpQueueStatus] = useState('ACTIONABLE');
   const [opQueueLevel, setOpQueueLevel] = useState('ALL');
   const [opQueueSearch, setOpQueueSearch] = useState('');
+  const [appliedOpQueueSearch, setAppliedOpQueueSearch] = useState('');
   const [opQueuePage, setOpQueuePage] = useState(1);
   const [opQueueTotalPages, setOpQueueTotalPages] = useState(1);
 
@@ -289,6 +334,7 @@ const ComplianceWorkspace: React.FC<
   const [caseCategory, setCaseCategory] = useState(initialCategory || 'ALL');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [lookupValidation, setLookupValidation] = useState<string[]>([]);
   const [searched, setSearched] = useState(false);
   const defaultStatus = availableKycStatuses[0] ?? '';
   const [kycLevel, setKycLevel] = useState(defaultStatus === 'APPROVED' ? 'LEVEL_1' : 'NONE');
@@ -455,10 +501,14 @@ const ComplianceWorkspace: React.FC<
     const gen = ++opQueueGeneration.current;
     setOpQueueLoading(true);
     setOpQueueError('');
+    setOpQueueItems([]);
+    setOpQueueCounts(null);
+    setOpQueueLoaded(false);
     const nextStatus = overrides?.status ?? opQueueStatus;
     const nextLevel = overrides?.level ?? opQueueLevel;
     const nextSearch = overrides?.search ?? opQueueSearch;
     const nextPage = overrides?.page ?? opQueuePage;
+    setAppliedOpQueueSearch(nextSearch.trim());
     try {
       const qs = new URLSearchParams({
         status: nextStatus,
@@ -471,12 +521,12 @@ const ComplianceWorkspace: React.FC<
         ApiClient.get(`/internal/kyc/review-workspace/queue?${qs.toString()}`),
       );
       if (gen !== opQueueGeneration.current) return;
-      if (res && Array.isArray(res.items)) {
-        setOpQueueItems(res.items as OperationalKycQueueItem[]);
-        setOpQueueCounts(res.counts ?? null);
-        setOpQueueTotalPages(Math.max(1, Number(res.pagination?.totalPages ?? 1)));
-        setOpQueueLoaded(true);
-      }
+      if (!isOperationalKycQueue(res, nextPage))
+        throw new Error('Operational KYC review queue returned an invalid response.');
+      setOpQueueItems(res.items as OperationalKycQueueItem[]);
+      setOpQueueCounts(res.counts);
+      setOpQueueTotalPages(res.pagination.totalPages);
+      setOpQueueLoaded(true);
     } catch (err: any) {
       if (gen === opQueueGeneration.current) {
         setOpQueueError(err?.message || 'Operational KYC review queue is unavailable.');
@@ -552,9 +602,10 @@ const ComplianceWorkspace: React.FC<
   ) => {
     const id = requestedCustomerId.trim();
     if (!id) {
-      setError('Enter a customer UUID');
+      setLookupValidation(['Enter a customer UUID']);
       return;
     }
+    setLookupValidation([]);
     if (!canAccess) return;
     const request = ++lookupGeneration.current;
     const valid = () => request === lookupGeneration.current;
@@ -902,12 +953,19 @@ const ComplianceWorkspace: React.FC<
 
   if (!canAccess) {
     return (
-      <div className="mn-operational" style={wrap} role="alert">
-        <div style={denied}>
-          {mode === 'cases'
-            ? 'Compliance case lookup requires compliance.manage_case.'
-            : 'KYC assessment lookup or action requires kyc.view, kyc.review, kyc.approve, or kyc.reject.'}
-        </div>
+      <div className="mn-operational" style={wrap}>
+        <DeniedState
+          title={
+            mode === 'cases'
+              ? 'Compliance case lookup is not available to this workforce role'
+              : 'KYC assessment lookup is not available to this workforce role'
+          }
+          description={
+            mode === 'cases'
+              ? 'Compliance case lookup requires compliance.manage_case.'
+              : 'KYC assessment lookup or action requires kyc.view, kyc.review, kyc.approve, or kyc.reject.'
+          }
+        />
       </div>
     );
   }
@@ -1109,18 +1167,24 @@ const ComplianceWorkspace: React.FC<
                 </button>
               </div>
 
+              {opQueueLoading && <LoadingState label="Loading operational KYC queue…" rows={3} />}
               {opQueueError && (
-                <div
-                  className="compliance-workspace__state compliance-workspace__state--error"
-                  role="alert"
-                >
-                  {opQueueError}
-                </div>
+                <ErrorState
+                  description={opQueueError}
+                  retryLabel="Reload operational KYC queue"
+                  onRetry={() => void loadOperationalKycQueue()}
+                />
               )}
               {opQueueLoaded && !opQueueError && opQueueItems.length === 0 && (
-                <div className="compliance-workspace__state">
-                  No customers match the selected operational KYC queue filter.
-                </div>
+                <EmptyState
+                  title="No customers match the selected operational KYC queue filter."
+                  description="The operational KYC queue read succeeded and returned no customers."
+                  appliedFilters={[
+                    `Queue slice: ${opQueueStatus}`,
+                    `Tier: ${opQueueLevel}`,
+                    opQueueSearch.trim() ? `Search: ${opQueueSearch.trim()}` : 'Search: none',
+                  ]}
+                />
               )}
               {opQueueItems.length > 0 && !opQueueError && (
                 <>
@@ -1250,15 +1314,21 @@ const ComplianceWorkspace: React.FC<
                   {reviewQueueLoading ? 'Loading queue…' : 'Refresh review queue'}
                 </Button>
               </div>
+              {reviewQueueLoading ? (
+                <LoadingState label="Loading KYC review queue…" rows={3} />
+              ) : null}
               {reviewQueueError ? (
-                <div className="compliance-workspace__state" role="alert">
-                  {reviewQueueError}
-                </div>
+                <ErrorState
+                  description={reviewQueueError}
+                  retryLabel="Reload KYC review queue"
+                  onRetry={() => void refreshReviewQueue()}
+                />
               ) : null}
               {reviewQueueLoaded && !reviewQueueError && reviewQueue.length === 0 ? (
-                <div className="compliance-workspace__state">
-                  No current KYC tier items are awaiting review.
-                </div>
+                <EmptyState
+                  title="No current KYC tier items are awaiting review."
+                  description="The KYC review queue read succeeded and returned no items."
+                />
               ) : null}
               {reviewQueue.length > 0 && !reviewQueueError ? (
                 <ScrollRegion
@@ -1819,6 +1889,15 @@ const ComplianceWorkspace: React.FC<
             </Button>
           )}
         </form>
+        {lookupValidation.length > 0 && (
+          <ValidationState
+            issues={lookupValidation.map((message) => ({
+              field: 'Customer UUID',
+              message,
+              fieldId: 'compliance-customer-id',
+            }))}
+          />
+        )}
         {initialCustomerId && (
           <p className="compliance-workspace__hint">
             Customer context carried from Customer 360°; the customer ID is passed to the scoped
@@ -1846,18 +1925,13 @@ const ComplianceWorkspace: React.FC<
           )}
         </div>
         {error && (
-          <div
-            className="compliance-workspace__state compliance-workspace__state--error"
-            role="alert"
-          >
-            {error}
-          </div>
+          <ErrorState
+            description={error}
+            retryLabel="Search again"
+            onRetry={() => void fetchForCustomer()}
+          />
         )}
-        {loading && (
-          <div className="compliance-workspace__state" role="status">
-            Loading customer records…
-          </div>
-        )}
+        {loading && <LoadingState label="Loading customer records…" rows={3} />}
         {!loading && !error && !searched && (mode === 'cases' || canViewKyc) && (
           <div className="compliance-workspace__state">Search for a customer to view records.</div>
         )}
@@ -1888,9 +1962,10 @@ const ComplianceWorkspace: React.FC<
           </div>
         )}
         {mode === 'kyc' && canViewKyc && !loading && searched && !error && !kyc && (
-          <div className="compliance-workspace__state">
-            No KYC assessment found for this customer.
-          </div>
+          <EmptyState
+            title="No KYC assessment found for this customer."
+            description="The KYC assessment read succeeded and returned no assessment for this customer."
+          />
         )}
 
         {mode === 'kyc' && kycDossierError && (
@@ -2567,14 +2642,6 @@ const ComplianceWorkspace: React.FC<
 };
 
 const wrap: React.CSSProperties = { padding: 'clamp(16px, 3vw, 32px)', maxWidth: 1440 };
-const denied: React.CSSProperties = {
-  background: '#FFF7ED',
-  border: '1px solid #FDBA74',
-  color: '#92400E',
-  padding: 12,
-  borderRadius: 8,
-  fontSize: 13,
-};
 const kpiGridStyle: React.CSSProperties = {
   display: 'grid',
   gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))',

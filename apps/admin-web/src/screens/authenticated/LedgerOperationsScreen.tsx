@@ -17,6 +17,13 @@ import {
 } from '../../services/finance-operations-api';
 import { resolveTransactionHistoryLink, transactionHistoryLink } from './transaction-history-link';
 import { walletToBankStatusCopy } from './wallet-to-bank-presentation';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  ValidationState,
+} from '../../design-system/workflow-states';
 
 interface LedgerAccount {
   id: string;
@@ -107,6 +114,41 @@ function validEligibility(value: any): value is ReversalEligibility {
   );
 }
 
+function validJournalSearch(value: any): value is JournalSearchResponse {
+  const text = (v: unknown) => typeof v === 'string' && v.trim() !== '';
+  const date = (v: unknown) => text(v) && Number.isFinite(Date.parse(v as string));
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  if (!Array.isArray(value.items)) return false;
+  if (!Number.isSafeInteger(value.total) || value.total < value.items.length) return false;
+  if (!date(value.range?.from) || !date(value.range?.to)) return false;
+  if (Date.parse(value.range.to) < Date.parse(value.range.from)) return false;
+  if (!['PLATFORM', 'INSTITUTIONS', 'NONE'].includes(value.scope?.mode)) return false;
+  if (!Array.isArray(value.scope?.institutionIds)) return false;
+  if (!value.scope.institutionIds.every(text)) return false;
+  if (value.scope.mode === 'NONE' && value.scope.institutionIds.length > 0) return false;
+  const ids = new Set<string>();
+  return value.items.every((record: any) => {
+    if (!record || typeof record !== 'object' || Array.isArray(record)) return false;
+    if (!text(record.id) || ids.has(record.id)) return false;
+    ids.add(record.id);
+    return (
+      (record.reference === null || text(record.reference)) &&
+      text(record.status) &&
+      text(record.currency) &&
+      typeof record.totalMinor === 'string' &&
+      /^\d+$/.test(record.totalMinor) &&
+      (record.institution === null ||
+        (text(record.institution?.name) && text(record.institution?.code))) &&
+      (record.source === null ||
+        (text(record.source?.type) &&
+          text(record.source?.id) &&
+          (record.source.reference === null || text(record.source.reference)))) &&
+      ['NORMAL', 'IS_REVERSAL', 'REVERSED'].includes(record.reversal?.kind) &&
+      date(record.postedAt)
+    );
+  });
+}
+
 /** Source links are server-labelled; an absent link stays explicit rather than guessed. */
 export function describeSource(source: JournalSourceLink | null): string {
   if (!source) return 'No source transaction linked';
@@ -174,12 +216,13 @@ const LedgerWorkspace: React.FC<{
   initialJournalId?: string;
   initialReference?: string;
 }> = ({ principal, onLedgerGuardChange, initialJournalId, initialReference }) => {
-  const generations = useRef({ accounts: 0, journal: 0, reversal: 0 });
+  const generations = useRef({ accounts: 0, journal: 0, reversal: 0, recordSearch: 0 });
   useEffect(
     () => () => {
       generations.current.accounts++;
       generations.current.journal++;
       generations.current.reversal++;
+      generations.current.recordSearch++;
     },
     [],
   );
@@ -207,6 +250,8 @@ const LedgerWorkspace: React.FC<{
   const [recordResults, setRecordResults] = useState<JournalSearchResponse | null>(null);
   const [recordSearchError, setRecordSearchError] = useState('');
   const [recordSearchLoading, setRecordSearchLoading] = useState(false);
+  const [recordSearchValidation, setRecordSearchValidation] = useState<string[]>([]);
+  const [appliedRecordSearch, setAppliedRecordSearch] = useState<string[]>([]);
 
   // Reversal Form State
   const [reversalReason, setReversalReason] = useState('');
@@ -329,11 +374,18 @@ const LedgerWorkspace: React.FC<{
             typeof a.name !== 'string' ||
             typeof a.code !== 'string' ||
             typeof a.currency !== 'string' ||
+            a.code.trim() === '' ||
+            a.name.trim() === '' ||
+            typeof a.accountType !== 'string' ||
+            typeof a.normalBalance !== 'string' ||
+            (searchCurrency !== '' && a.currency !== searchCurrency) ||
             (a.balanceMinor !== undefined &&
               (typeof a.balanceMinor !== 'string' || !/^-?\d+$/.test(a.balanceMinor))),
         )
       )
         throw new Error('Ledger account list returned an invalid response.');
+      if (new Set(list.map((a) => a.id)).size !== list.length)
+        throw new Error('Ledger account list returned duplicate accounts.');
       setAccounts(list);
     } catch (err: any) {
       if (request === generations.current.accounts)
@@ -449,8 +501,8 @@ const LedgerWorkspace: React.FC<{
     void loadJournal(record.id);
   };
 
-  const handleRecordSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleRecordSearch = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (
       !canViewLedger ||
       recordSearchLoading ||
@@ -466,6 +518,17 @@ const LedgerWorkspace: React.FC<{
         setRecordSearchError('Clear the local reversal details before searching ledger records.');
       return;
     }
+    if (recordFrom && recordTo && recordFrom > recordTo) {
+      setRecordSearchValidation(['Posted from must be on or before posted to.']);
+      return;
+    }
+    setRecordSearchValidation([]);
+    const request = ++generations.current.recordSearch;
+    setAppliedRecordSearch([
+      recordReference.trim() ? `Reference: ${recordReference.trim()}` : 'Reference: any',
+      recordFrom ? `Posted from: ${recordFrom}` : 'Posted from: any',
+      recordTo ? `Posted to: ${recordTo}` : 'Posted to: any',
+    ]);
     setRecordSearchLoading(true);
     setRecordSearchError('');
     setRecordResults(null);
@@ -476,11 +539,15 @@ const LedgerWorkspace: React.FC<{
         to: recordTo || undefined,
         limit: 50,
       });
+      if (request !== generations.current.recordSearch) return;
+      if (!validJournalSearch(response))
+        throw new Error('Ledger record search returned an invalid response.');
       setRecordResults(response);
     } catch (err: any) {
-      setRecordSearchError(err?.message || 'Ledger record search failed.');
+      if (request === generations.current.recordSearch)
+        setRecordSearchError(err?.message || 'Ledger record search failed.');
     } finally {
-      setRecordSearchLoading(false);
+      if (request === generations.current.recordSearch) setRecordSearchLoading(false);
     }
   };
 
@@ -697,10 +764,12 @@ const LedgerWorkspace: React.FC<{
 
   if (!canViewLedger) {
     return (
-      <div className="mn-operational" style={styles.container} role="alert">
-        <div style={styles.errorBox}>
-          Ledger account and journal lookup requires <code>ledger.view</code>.
-        </div>
+      <div className="mn-operational" style={styles.container}>
+        <DeniedState
+          title="Ledger account and journal lookup is not available to this workforce role"
+          description="Ledger account and journal lookup requires ledger.view."
+          requiredFunction="ledger.view"
+        />
       </div>
     );
   }
@@ -770,8 +839,8 @@ const LedgerWorkspace: React.FC<{
       <div className="mn-cfg__note" role="note">
         <strong>No general journal list assumed</strong>
         <span>
-          Open a linked journal from a financial record or use its exact identifier. The search below
-          is scoped to your institution and assignments; it is not a global journal listing.
+          Open a linked journal from a financial record or use its exact identifier. The search
+          below is scoped to your institution and assignments; it is not a global journal listing.
         </span>
       </div>
       {Object.keys(reversalReviews).length > 0 && (
@@ -786,9 +855,11 @@ const LedgerWorkspace: React.FC<{
       )}
 
       {error && (
-        <div style={styles.errorBox} role="alert">
-          {error}
-        </div>
+        <ErrorState
+          description={error}
+          retryLabel="Reload ledger accounts"
+          onRetry={() => void fetchAccounts()}
+        />
       )}
 
       <section
@@ -817,7 +888,12 @@ const LedgerWorkspace: React.FC<{
               style={styles.input}
               placeholder="e.g. TRF-2026-000123 or a journal UUID"
               value={recordReference}
-              onChange={(e) => setRecordReference(e.target.value)}
+              onChange={(e) => {
+                setRecordReference(e.target.value);
+                setRecordResults(null);
+                setRecordSearchError('');
+                setRecordSearchValidation([]);
+              }}
               disabled={recordSearchLoading}
             />
           </div>
@@ -831,7 +907,12 @@ const LedgerWorkspace: React.FC<{
               type="date"
               style={styles.input}
               value={recordFrom}
-              onChange={(e) => setRecordFrom(e.target.value)}
+              onChange={(e) => {
+                setRecordFrom(e.target.value);
+                setRecordResults(null);
+                setRecordSearchError('');
+                setRecordSearchValidation([]);
+              }}
               disabled={recordSearchLoading}
             />
           </div>
@@ -845,7 +926,12 @@ const LedgerWorkspace: React.FC<{
               type="date"
               style={styles.input}
               value={recordTo}
-              onChange={(e) => setRecordTo(e.target.value)}
+              onChange={(e) => {
+                setRecordTo(e.target.value);
+                setRecordResults(null);
+                setRecordSearchError('');
+                setRecordSearchValidation([]);
+              }}
               disabled={recordSearchLoading}
             />
           </div>
@@ -864,9 +950,23 @@ const LedgerWorkspace: React.FC<{
             Ledger record search requires the <code>ledger.view</code> function.
           </div>
         )}
+        {recordSearchValidation.length > 0 && (
+          <ValidationState
+            issues={recordSearchValidation.map((message) => ({
+              field: 'Posted date range',
+              message,
+              fieldId: 'ledger-record-from',
+            }))}
+          />
+        )}
+        {recordSearchLoading && <LoadingState label="Searching ledger records…" rows={3} />}
         {recordSearchError && (
-          <div style={styles.errorBox} role="alert" data-testid="ledger-record-error">
-            {recordSearchError}
+          <div data-testid="ledger-record-error">
+            <ErrorState
+              description={recordSearchError}
+              retryLabel="Search ledger records again"
+              onRetry={() => void handleRecordSearch()}
+            />
           </div>
         )}
 
@@ -886,9 +986,13 @@ const LedgerWorkspace: React.FC<{
               </div>
             )}
             {recordResults.items.length === 0 ? (
-              <p style={styles.gapText} data-testid="ledger-record-empty">
-                No journal record matches this reference and date range inside your scope.
-              </p>
+              <div data-testid="ledger-record-empty">
+                <EmptyState
+                  title="No journal record matches this reference and date range inside your scope."
+                  description="The ledger record search succeeded and returned no records in scope."
+                  appliedFilters={appliedRecordSearch}
+                />
+              </div>
             ) : (
               <div
                 style={styles.linesTableWrapper}
@@ -992,11 +1096,19 @@ const LedgerWorkspace: React.FC<{
             Search filters the accounts returned for the selected currency.
           </p>
           {isLoading ? (
-            <p style={styles.loadingText}>Fetching ledger accounts...</p>
+            <LoadingState label="Fetching ledger accounts..." rows={3} />
           ) : error ? null : accounts.length === 0 ? (
-            <p style={styles.emptyText}>No ledger accounts found.</p>
+            <EmptyState
+              title="No ledger accounts found."
+              description="The ledger account read succeeded and returned no accounts."
+              appliedFilters={[searchCurrency ? `Currency: ${searchCurrency}` : 'Currency: all']}
+            />
           ) : matchingAccounts.length === 0 ? (
-            <p style={styles.emptyText}>No returned accounts match this search.</p>
+            <EmptyState
+              title="No returned accounts match this search."
+              description="The ledger account read succeeded; the applied search matched none of the returned accounts."
+              appliedFilters={[`Search: ${accountQuery.trim()}`]}
+            />
           ) : (
             <>
               <p className="mn-ledger__count">
@@ -1178,7 +1290,9 @@ const LedgerWorkspace: React.FC<{
                   <div>
                     <dt>Original journal</dt>
                     <dd>
-                      <code>{reversalRecord.originalReference || reversalRecord.originalJournalId}</code>{' '}
+                      <code>
+                        {reversalRecord.originalReference || reversalRecord.originalJournalId}
+                      </code>{' '}
                       <span className="mn-ledger__recorded-note">unchanged</span>
                     </dd>
                   </div>
@@ -1204,10 +1318,7 @@ const LedgerWorkspace: React.FC<{
                       {reversalRecord.kind === 'executed' &&
                       reversalRecord.amountMinor &&
                       reversalRecord.currency
-                        ? formatFinancialAmount(
-                            reversalRecord.amountMinor,
-                            reversalRecord.currency,
-                          )
+                        ? formatFinancialAmount(reversalRecord.amountMinor, reversalRecord.currency)
                         : 'Recorded on execution'}
                     </dd>
                   </div>
@@ -1286,9 +1397,7 @@ const LedgerWorkspace: React.FC<{
                     <dd>
                       <span
                         style={
-                          journal.status === 'POSTED'
-                            ? styles.postedStatus
-                            : styles.reversedStatus
+                          journal.status === 'POSTED' ? styles.postedStatus : styles.reversedStatus
                         }
                       >
                         {journal.status}

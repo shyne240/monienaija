@@ -1,5 +1,6 @@
 import React from 'react';
 import { FeeClocks } from './FeeTerms';
+import { EmptyState } from '../design-system/workflow-states';
 
 import {
   MAXIMUM_LABEL,
@@ -90,9 +91,12 @@ export function RewardTerms({
   if (basis) rows.push(['Calculation basis', basis]);
   const percent = percentText(terms.percentageBps);
   if (percent) rows.push(['Percentage', percent]);
+  else if (terms.percentageBps != null && terms.percentageBps !== '')
+    rows.push(['Percentage', 'Invalid percentage']);
   for (const key of REWARD_AMOUNT_KEYS) {
     const amount = amountText(terms[key], currency);
     if (amount) rows.push([LABELS[key]!, amount]);
+    else if (terms[key] != null && terms[key] !== '') rows.push([LABELS[key]!, 'Invalid amount']);
   }
   if (!partial) {
     const targeting = [
@@ -106,9 +110,30 @@ export function RewardTerms({
       typeof terms.agentId === 'string' && terms.agentId ? 'one agent' : null,
       typeof terms.agentClassId === 'string' && terms.agentClassId ? 'one agent class' : null,
     ].filter(Boolean) as string[];
-    rows.push(['Targeting', targeting.length ? targeting.join(' · ') : 'Untargeted (any match)']);
+    const targetingUnverified = (
+      ['customerId', 'customerKycLevel', 'campaignCode', 'agentId', 'agentClassId'] as const
+    ).some(
+      (key) =>
+        terms[key] != null &&
+        terms[key] !== '' &&
+        !(typeof terms[key] === 'string' && terms[key].trim()),
+    );
+    rows.push([
+      'Targeting',
+      targetingUnverified
+        ? 'Targeting could not be verified'
+        : targeting.length
+          ? targeting.join(' · ')
+          : 'Untargeted (any match)',
+    ]);
   }
-  if (rows.length === 0) return null;
+  if (rows.length === 0)
+    return (
+      <EmptyState
+        title="No reward terms recorded."
+        description="The reward rule read succeeded and returned no terms to show."
+      />
+    );
   return (
     <dl className="reward-terms" data-testid="reward-terms">
       {rows.map(([label, value]) => (
@@ -132,13 +157,25 @@ export function RewardWindowTerms({ terms }: { terms: Record<string, unknown> })
         {terms.priority != null && (
           <div>
             <dt>Priority</dt>
-            <dd>{String(terms.priority)}</dd>
+            <dd>
+              {Number.isSafeInteger(terms.priority) && Number(terms.priority) >= 0
+                ? String(terms.priority)
+                : typeof terms.priority === 'string' && /^\d+$/.test(terms.priority)
+                  ? terms.priority
+                  : 'Invalid priority'}
+            </dd>
           </div>
         )}
         {terms.isActive != null && (
           <div>
             <dt>Active</dt>
-            <dd>{terms.isActive === true ? 'Yes' : 'No'}</dd>
+            <dd>
+              {typeof terms.isActive === 'boolean'
+                ? terms.isActive
+                  ? 'Yes'
+                  : 'No'
+                : 'Not supplied'}
+            </dd>
           </div>
         )}
       </dl>
@@ -146,24 +183,35 @@ export function RewardWindowTerms({ terms }: { terms: Record<string, unknown> })
         <div>
           <dt>Effective from · inclusive</dt>
           <dd>
-            {typeof terms.effectiveFrom === 'string' ? (
+            {typeof terms.effectiveFrom === 'string' && terms.effectiveFrom ? (
               <FeeClocks instant={terms.effectiveFrom} />
-            ) : (
+            ) : terms.effectiveFrom == null ? (
               'Not supplied'
+            ) : (
+              'Invalid schedule — check the stored value'
             )}
           </dd>
         </div>
         <div>
           <dt>Effective until · exclusive</dt>
           <dd>
-            {typeof terms.effectiveTo === 'string' ? (
+            {typeof terms.effectiveTo === 'string' && terms.effectiveTo ? (
               <FeeClocks instant={terms.effectiveTo} />
-            ) : (
+            ) : terms.effectiveTo == null ? (
               'Open-ended'
+            ) : (
+              'Invalid schedule — check the stored value'
             )}
           </dd>
         </div>
       </dl>
+      {typeof terms.effectiveFrom === 'string' &&
+      typeof terms.effectiveTo === 'string' &&
+      Number.isFinite(Date.parse(terms.effectiveFrom)) &&
+      Number.isFinite(Date.parse(terms.effectiveTo)) &&
+      Date.parse(terms.effectiveTo) <= Date.parse(terms.effectiveFrom) ? (
+        <p role="note">Effective window is invalid: effective until is not after effective from.</p>
+      ) : null}
     </section>
   );
 }

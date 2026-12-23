@@ -65,3 +65,27 @@ describe('RewardTerms', () => {
     expect(screen.getByText('₦0.05')).toBeTruthy();
   });
 });
+
+describe('P21 reward rule details unverified values', () => {
+  it('shows invalid percentage and amount instead of omitting them', () => {
+    render(
+      <RewardTerms
+        terms={{ ...terms, percentageBps: 'not-a-rate', maximumRewardMinor: 'not-an-amount' }}
+        productName="Wallet Transfer"
+      />,
+    );
+    expect(screen.getByText('Invalid percentage')).toBeTruthy();
+    expect(screen.getByText('Invalid amount')).toBeTruthy();
+  });
+
+  it('does not call a malformed target untargeted', () => {
+    render(<RewardTerms terms={{ ...terms, customerId: 42 }} productName="Wallet Transfer" />);
+    expect(screen.getByText('Targeting could not be verified')).toBeTruthy();
+    expect(screen.queryByText(/Untargeted/)).toBeNull();
+  });
+
+  it('empty terms are a truthful empty state, not a blank panel', () => {
+    render(<RewardTerms terms={{}} partial />);
+    expect(screen.getByText('No reward terms recorded.')).toBeTruthy();
+  });
+});

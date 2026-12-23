@@ -171,7 +171,9 @@ test('a successful switch tells the workspace to reload the panels that resolve 
   // Without this the card would show the new class while the registration review kept the old one.
   (ApiClient.post as jest.Mock).mockResolvedValue({});
   const onClassChanged = jest.fn();
-  render(<CustomerClassAssignmentPanel customerId="one" canManage onClassChanged={onClassChanged} />);
+  render(
+    <CustomerClassAssignmentPanel customerId="one" canManage onClassChanged={onClassChanged} />,
+  );
   await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
   fireEvent.change(screen.getByLabelText(/Target class/), { target: { value: 'PREMIUM' } });
   fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Upgrade' } });
@@ -182,7 +184,9 @@ test('a successful switch tells the workspace to reload the panels that resolve 
 test('a refused switch does not claim the class changed', async () => {
   (ApiClient.post as jest.Mock).mockRejectedValue(new Error('conflict'));
   const onClassChanged = jest.fn();
-  render(<CustomerClassAssignmentPanel customerId="one" canManage onClassChanged={onClassChanged} />);
+  render(
+    <CustomerClassAssignmentPanel customerId="one" canManage onClassChanged={onClassChanged} />,
+  );
   await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
   fireEvent.change(screen.getByLabelText(/Target class/), { target: { value: 'PREMIUM' } });
   fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Upgrade' } });
@@ -213,7 +217,6 @@ test('an unexpected effective-class envelope is reported as unresolved, never pr
   expect(document.body.textContent).not.toContain('undefined');
 });
 
-
 test('C16 review keeps current class, requested class and effect together before sending', async () => {
   render(<CustomerClassAssignmentPanel customerId="one" canManage />);
   await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
@@ -227,4 +230,45 @@ test('C16 review keeps current class, requested class and effect together before
   expect(review.textContent).toMatch(/No default limits or fees/);
   // Selecting a class alone must never write.
   expect(ApiClient.post as jest.Mock).not.toHaveBeenCalled();
+});
+
+test('C16 malformed catalogue or history is an error with reload, never an empty class list', async () => {
+  let malformed = true;
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) =>
+    Promise.resolve(
+      path.endsWith('/history')
+        ? malformed
+          ? [{ classCode: 'STANDARD' }]
+          : history
+        : path.endsWith('/class')
+          ? current
+          : options,
+    ),
+  );
+  render(<CustomerClassAssignmentPanel customerId="one" canManage />);
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  expect(screen.queryByText('No assignments recorded.')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Assign class' })).toBeNull();
+  malformed = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+  expect(await screen.findByRole('button', { name: 'Assign class' })).toBeTruthy();
+});
+
+test('C16 a denied class read is denied, not a generic failure with retry', async () => {
+  (ApiClient.get as jest.Mock).mockRejectedValue(
+    Object.assign(new Error('Forbidden'), { status: 403 }),
+  );
+  render(<CustomerClassAssignmentPanel customerId="one" canManage={false} />);
+  expect(await screen.findByText(/not available to this workforce role/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull();
+  expect(screen.queryByText(/Unresolved class/)).toBeNull();
+});
+
+test('C16 submitting without a target or reason is validation and sends no write', async () => {
+  render(<CustomerClassAssignmentPanel customerId="one" canManage />);
+  await screen.findByText('Currently: Standard (STANDARD)', { selector: 'p' });
+  fireEvent.click(screen.getByRole('button', { name: 'Assign class' }));
+  expect(await screen.findByText(/Select a target class/)).toBeTruthy();
+  expect(screen.getByText(/reason of at least 3 characters/)).toBeTruthy();
+  expect(ApiClient.post).not.toHaveBeenCalled();
 });

@@ -42,13 +42,21 @@ export function CommissionTerms({
   names?: CommissionNames;
   partial?: boolean;
 }) {
-  const n = names ?? (terms.names as CommissionNames | undefined) ?? {};
+  const rawNames = names ?? (terms.names as CommissionNames | undefined) ?? {};
+  const n: CommissionNames =
+    rawNames && typeof rawNames === 'object' && !Array.isArray(rawNames) ? rawNames : {};
+  const textValue = (value: unknown) =>
+    typeof value === 'string' && value.trim() ? value : 'Invalid value';
   const rows: [string, React.ReactNode][] = [];
   const add = (k: string, label: string, display: React.ReactNode) => {
     if (terms[k] != null) rows.push([label, display]);
   };
-  add('productCode', 'Product', n.product || String(terms.productCode));
-  add('currency', 'Currency', String(terms.currency));
+  add(
+    'productCode',
+    'Product',
+    typeof n.product === 'string' && n.product.trim() ? n.product : textValue(terms.productCode),
+  );
+  add('currency', 'Currency', textValue(terms.currency));
   add('recipientType', 'Recipient type', commissionLabel(terms.recipientType));
   if (!partial) rows.push(['Target', targetText(terms, n)]);
   add('calculationModel', 'Calculation', commissionLabel(terms.calculationModel));
@@ -60,13 +68,16 @@ export function CommissionTerms({
     ['maximumCommissionMinor', 'Maximum commission'],
   ])
     add(key, label, commissionAmount(terms[key], terms.currency));
-  if (Array.isArray(terms.tiers))
+  if (Array.isArray(terms.tiers) && terms.tiers.length === 0)
+    rows.push(['Tier bands', 'No tier bands recorded']);
+  else if (Array.isArray(terms.tiers))
     rows.push([
       'Tier bands',
       <ol>
         {terms.tiers.map((tier: unknown, i) => {
           if (!tier || typeof tier !== 'object') return <li key={i}>Invalid tier</li>;
           const t = tier as Record<string, unknown>;
+          if (t.bps == null && t.flatMinor == null) return <li key={i}>Invalid tier</li>;
           return (
             <li key={i}>
               Up to{' '}
@@ -78,8 +89,20 @@ export function CommissionTerms({
         })}
       </ol>,
     ]);
-  add('priority', 'Priority', String(terms.priority));
-  add('isActive', 'Active', terms.isActive === true ? 'Yes' : 'No');
+  add(
+    'priority',
+    'Priority',
+    Number.isSafeInteger(terms.priority) && Number(terms.priority) >= 0
+      ? String(terms.priority)
+      : typeof terms.priority === 'string' && /^\d+$/.test(terms.priority)
+        ? terms.priority
+        : 'Invalid priority',
+  );
+  add(
+    'isActive',
+    'Active',
+    typeof terms.isActive === 'boolean' ? (terms.isActive ? 'Yes' : 'No') : 'Not supplied',
+  );
   return (
     <section className="fee-terms" aria-label="Commission terms">
       <dl className="fee-facts">
@@ -96,10 +119,12 @@ export function CommissionTerms({
             <div>
               <dt>Effective from · inclusive</dt>
               <dd>
-                {typeof terms.effectiveFrom === 'string' ? (
+                {typeof terms.effectiveFrom === 'string' && terms.effectiveFrom ? (
                   <FeeClocks instant={terms.effectiveFrom} />
-                ) : (
+                ) : terms.effectiveFrom == null ? (
                   'Not supplied'
+                ) : (
+                  'Invalid schedule — check the stored value'
                 )}
               </dd>
             </div>
@@ -108,10 +133,12 @@ export function CommissionTerms({
             <div>
               <dt>Effective until · exclusive</dt>
               <dd>
-                {typeof terms.effectiveTo === 'string' ? (
+                {typeof terms.effectiveTo === 'string' && terms.effectiveTo ? (
                   <FeeClocks instant={terms.effectiveTo} />
-                ) : (
+                ) : terms.effectiveTo == null ? (
                   'Open-ended'
+                ) : (
+                  'Invalid schedule — check the stored value'
                 )}
               </dd>
             </div>
@@ -121,8 +148,24 @@ export function CommissionTerms({
       {terms.agentClassId || terms.aggregatorId || terms.agentId ? (
         <details className="fee-technical">
           <summary>Target reference</summary>
-          <code>{String(terms.agentClassId || terms.aggregatorId || terms.agentId)}</code>
+          {(['agentId', 'agentClassId', 'aggregatorId'] as const)
+            .filter((key) => terms[key])
+            .map((key) => (
+              <div key={key}>
+                {key}: <code>{textValue(terms[key])}</code>
+              </div>
+            ))}
+          {['agentId', 'agentClassId', 'aggregatorId'].filter((key) => terms[key]).length > 1 ? (
+            <p role="note">More than one target is recorded; the target could not be verified.</p>
+          ) : null}
         </details>
+      ) : null}
+      {typeof terms.effectiveFrom === 'string' &&
+      typeof terms.effectiveTo === 'string' &&
+      Number.isFinite(Date.parse(terms.effectiveFrom)) &&
+      Number.isFinite(Date.parse(terms.effectiveTo)) &&
+      Date.parse(terms.effectiveTo) <= Date.parse(terms.effectiveFrom) ? (
+        <p role="note">Effective window is invalid: effective until is not after effective from.</p>
       ) : null}
     </section>
   );

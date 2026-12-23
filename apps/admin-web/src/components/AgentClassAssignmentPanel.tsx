@@ -3,6 +3,13 @@ import type { AgentClassImpact, AgentClassReadiness } from '../services/agent-cl
 import { describeCapabilityReason } from '../services/agent-class-lifecycle-api';
 import './agent-workspaces.css';
 import './agent-governance.css';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  ValidationState,
+} from '../design-system/workflow-states';
 
 export interface AgentClassOption {
   id: string;
@@ -40,6 +47,24 @@ export interface AgentClassAssignmentPanelProps {
   onPreviewTargetClass?: (targetClassId: string) => void;
 }
 
+function isClassOption(value: unknown): value is AgentClassOption {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  return (
+    typeof row.id === 'string' &&
+    row.id.trim() !== '' &&
+    typeof row.code === 'string' &&
+    row.code.trim() !== '' &&
+    typeof row.name === 'string' &&
+    row.name.trim() !== '' &&
+    typeof row.isActive === 'boolean'
+  );
+}
+
+function isStringList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
 export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps> = ({
   agentId,
   currentClassId,
@@ -57,6 +82,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [validation, setValidation] = useState<string[]>([]);
   const [message, setMessage] = useState('');
   const [acknowledged, setAcknowledged] = useState(false);
   const generation = useRef(0);
@@ -79,39 +105,84 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
     if (isOwnConfirmedSwitch) return;
     setReason('');
     setError('');
+    setValidation([]);
     setMessage('');
     return () => {
       generation.current += 1;
     };
   }, [agentId, currentClassId, canManageClasses]);
 
-  const currentClass = availableClasses.find((cls) => cls.id === currentClassId) ?? null;
-  const activeChoices = availableClasses.filter((cls) => cls.isActive);
+  const classesValid =
+    Array.isArray(availableClasses) &&
+    availableClasses.every(isClassOption) &&
+    new Set(availableClasses.map((cls) => cls.id)).size === availableClasses.length;
+  const currentClass = classesValid
+    ? (availableClasses.find((cls) => cls.id === currentClassId) ?? null)
+    : null;
+  const activeChoices = classesValid ? availableClasses.filter((cls) => cls.isActive) : [];
   const isSameClass = Boolean(targetClassId) && targetClassId === currentClassId;
-  const withdrawalCount = impactPreview?.losses.length ?? 0;
-  const previewBlocks = impactPreview ? !impactPreview.canSwitch : false;
+  const readinessValid =
+    !readiness ||
+    (readiness.agentId === agentId &&
+      (readiness.currentClassId === currentClassId ||
+        readiness.currentClass?.id === currentClassId) &&
+      isStringList(readiness.allowedServices) &&
+      Array.isArray(readiness.deniedServices) &&
+      readiness.deniedServices.every(
+        (denial) =>
+          denial && typeof denial.service === 'string' && typeof denial.reason === 'string',
+      ) &&
+      typeof readiness.canOperate === 'boolean' &&
+      (!readiness.canOperate || readiness.deniedServices.length === 0) &&
+      typeof readiness.evaluatedAt === 'string' &&
+      Number.isFinite(Date.parse(readiness.evaluatedAt)));
+  const previewApplicable = Boolean(targetClassId) && !isSameClass;
+  const previewValid =
+    !previewApplicable ||
+    !impactPreview ||
+    (impactPreview.agentId === agentId &&
+      impactPreview.targetClass?.id === targetClassId &&
+      typeof impactPreview.targetClass?.code === 'string' &&
+      Array.isArray(impactPreview.gains) &&
+      impactPreview.gains.every((gain) => gain && typeof gain.service === 'string') &&
+      Array.isArray(impactPreview.losses) &&
+      impactPreview.losses.every((loss) => loss && typeof loss.service === 'string') &&
+      isStringList(impactPreview.blockingReasons) &&
+      isStringList(impactPreview.warnings) &&
+      typeof impactPreview.canSwitch === 'boolean' &&
+      impactPreview.readonly === true &&
+      isStringList(impactPreview.writesPerformed) &&
+      impactPreview.writesPerformed.length === 0 &&
+      isStringList(impactPreview.financialMutations) &&
+      impactPreview.financialMutations.length === 0);
+  const matchedPreview = previewApplicable && previewValid ? impactPreview : null;
+  const withdrawalCount = matchedPreview?.losses.length ?? 0;
   // A switch that withdraws services is the one case where "are you sure?" is not ceremony.
   const needsAcknowledgement = withdrawalCount > 0;
-  const canSubmit =
-    canManageClasses &&
-    Boolean(onReclassify) &&
-    Boolean(targetClassId) &&
-    !isSameClass &&
-    Boolean(reason.trim()) &&
-    !previewBlocks &&
-    (!needsAcknowledgement || acknowledged);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!canManageClasses || !onReclassify || busy) return;
-    if (!targetClassId || targetClassId === currentClassId) {
-      setError('Select a different active Agent class before submitting.');
+    const issues: string[] = [];
+    if (!classesValid) issues.push('Agent class catalogue could not be verified.');
+    if (!targetClassId || targetClassId === currentClassId)
+      issues.push('Select a different active Agent class before submitting.');
+    else if (!activeChoices.some((cls) => cls.id === targetClassId))
+      issues.push('Select a different active Agent class before submitting.');
+    if (!reason.trim()) issues.push('Audit reason is required before reclassifying an Agent.');
+    if (impactPreviewLoading)
+      issues.push('Wait for the impact preview for the selected class before submitting.');
+    else if (impactPreviewError || !previewValid)
+      issues.push('The impact preview for the selected class could not be verified.');
+    else if (matchedPreview && !matchedPreview.canSwitch)
+      issues.push('The selected class switch is blocked by the impact preview.');
+    if (needsAcknowledgement && !acknowledged)
+      issues.push('Acknowledge the withdrawn services before submitting.');
+    if (issues.length > 0) {
+      setValidation(issues);
       return;
     }
-    if (!reason.trim()) {
-      setError('Audit reason is required before reclassifying an Agent.');
-      return;
-    }
+    setValidation([]);
     const request = ++generation.current;
     const valid = () =>
       request === generation.current &&
@@ -164,7 +235,9 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
       </div>
 
       {/* Readiness — what the LIVE gate says right now, service by service. */}
-      {readiness ? (
+      {readiness && !readinessValid ? (
+        <ErrorState description="Agent class readiness could not be verified for this Agent and current class. Nothing is assumed to be permitted." />
+      ) : readiness ? (
         <div className="agent-governance__fact" data-testid="agent-class-readiness">
           <span>Operating readiness</span>
           <div>
@@ -243,14 +316,24 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
           </button>
         </div>
       ) : !canManageClasses ? (
-        <div className="agent-governance__boundary">
-          Reclassification requires <code>agent.manage_classes</code>.
-        </div>
+        <DeniedState
+          title="Agent class reclassification is not available to this workforce role"
+          description="Reclassification requires agent.manage_classes."
+          requiredFunction="agent.manage_classes"
+        />
       ) : (
         <form
           onSubmit={handleSubmit}
           className="mn-agent-workspace__controls agent-governance__form"
         >
+          {!classesValid ? (
+            <ErrorState description="Agent class catalogue could not be verified. Reclassification is unavailable until the catalogue is reloaded." />
+          ) : activeChoices.length === 0 ? (
+            <EmptyState
+              title="No active Agent class is available for reclassification."
+              description="The class catalogue read succeeded and returned no active class."
+            />
+          ) : null}
           <label className="mn-agent-workspace__field">
             Target active class
             <select
@@ -260,6 +343,7 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
                 setTargetClassId(e.target.value);
                 setAcknowledged(false);
                 setError('');
+                setValidation([]);
                 onPreviewTargetClass?.(e.target.value);
               }}
               className="mn-agent-workspace__input"
@@ -276,48 +360,42 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
 
           {/* Impact preview: read-only, server-computed, and explicit about what it did NOT do. */}
           {impactPreviewLoading ? (
-            <div className="agent-governance__state" role="status">
-              Reading the impact of this change…
-            </div>
+            <LoadingState label="Reading the impact of this change…" rows={2} />
           ) : null}
-          {impactPreviewError ? (
-            <div
-              className="agent-governance__feedback agent-governance__feedback--error"
-              role="alert"
-            >
-              {impactPreviewError}
-            </div>
+          {impactPreviewError ? <ErrorState description={impactPreviewError} /> : null}
+          {previewApplicable && impactPreview && !previewValid ? (
+            <ErrorState description="The impact preview did not match this Agent and selected class, so it is not shown and the switch cannot be submitted from it." />
           ) : null}
-          {impactPreview ? (
+          {matchedPreview ? (
             <div className="agent-governance__boundary" data-testid="agent-class-impact-preview">
               <strong>Impact preview (read-only):</strong> moving this Agent to{' '}
-              <code>{impactPreview.targetClass.code}</code>
-              {impactPreview.canSwitch ? '' : ' is blocked'}.
-              {impactPreview.blockingReasons.length > 0 ? (
+              <code>{matchedPreview.targetClass.code}</code>
+              {matchedPreview.canSwitch ? '' : ' is blocked'}.
+              {matchedPreview.blockingReasons.length > 0 ? (
                 <ul className="agent-governance__list">
-                  {impactPreview.blockingReasons.map((block) => (
+                  {matchedPreview.blockingReasons.map((block) => (
                     <li key={block} data-testid={`agent-class-blocked-${block}`}>
                       {describeCapabilityReason(block)} (<code>{block}</code>)
                     </li>
                   ))}
                 </ul>
               ) : null}
-              {impactPreview.gains.length > 0 ? (
+              {matchedPreview.gains.length > 0 ? (
                 <div>
                   <strong>Would permit:</strong>{' '}
-                  {impactPreview.gains.map((gain) => gain.service).join(', ')}
+                  {matchedPreview.gains.map((gain) => gain.service).join(', ')}
                 </div>
               ) : null}
-              {impactPreview.losses.length > 0 ? (
+              {matchedPreview.losses.length > 0 ? (
                 <div data-testid="agent-class-impact-losses">
                   <strong>Would WITHDRAW:</strong>{' '}
-                  {impactPreview.losses.map((loss) => loss.service).join(', ')}
+                  {matchedPreview.losses.map((loss) => loss.service).join(', ')}
                 </div>
               ) : null}
-              {impactPreview.gains.length === 0 && impactPreview.losses.length === 0 ? (
+              {matchedPreview.gains.length === 0 && matchedPreview.losses.length === 0 ? (
                 <div>No service entitlement changes; only the recorded class would differ.</div>
               ) : null}
-              {impactPreview.warnings.map((warning) => (
+              {matchedPreview.warnings.map((warning) => (
                 <p key={warning} className="mn-agent-workspace__description">
                   {warning}
                 </p>
@@ -351,15 +429,21 @@ export const AgentClassAssignmentPanel: React.FC<AgentClassAssignmentPanelProps>
               onChange={(e) => {
                 setReason(e.target.value);
                 setError('');
+                setValidation([]);
               }}
               className="mn-agent-workspace__input"
               disabled={busy}
             />
           </label>
+          {validation.length > 0 ? (
+            <ValidationState
+              issues={validation.map((message) => ({ field: 'Agent class', message }))}
+            />
+          ) : null}
           <button
             type="submit"
             className="mn-agent-workspace__button mn-agent-workspace__button--primary"
-            disabled={busy || !canSubmit}
+            disabled={busy}
           >
             {busy ? 'Updating…' : 'Reclassify Agent'}
           </button>
