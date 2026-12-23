@@ -48,12 +48,23 @@ export const FinanceMoneyWorkspace: React.FC<FinanceMoneyWorkspaceProps> = ({
   const { principal } = useAuthStore();
   const canTrace = Boolean(
     principal &&
+      typeof principal === 'object' &&
       ['OPERATOR', 'SERVICE', 'PRIVILEGED'].includes(principal.type) &&
+      Array.isArray(principal.scopes) &&
       principal.scopes.includes('transaction.view'),
   );
-  const [tab, setTab] = useState<FinanceMoneyTab>(
-    initialTransactionId ? 'trace' : 'history',
+  const deepLinkId =
+    typeof initialTransactionId === 'string' && initialTransactionId.trim()
+      ? initialTransactionId.trim()
+      : undefined;
+  const deepLinkType =
+    typeof initialTransactionType === 'string' && initialTransactionType.trim()
+      ? initialTransactionType.trim()
+      : 'TRANSFER';
+  const [selectedTab, setTab] = useState<FinanceMoneyTab>(
+    canTrace && deepLinkId ? 'trace' : 'history',
   );
+  const tab: FinanceMoneyTab = canTrace ? selectedTab : 'history';
 
   const tabs: Array<{ key: FinanceMoneyTab; label: string }> = [
     { key: 'history', label: 'History list' },
@@ -74,6 +85,8 @@ export const FinanceMoneyWorkspace: React.FC<FinanceMoneyWorkspaceProps> = ({
               key={entry.key}
               type="button"
               role="tab"
+              id={`finance-money-tab-${entry.key}`}
+              aria-controls="finance-money-panel"
               aria-selected={tab === entry.key}
               className={
                 tab === entry.key
@@ -87,14 +100,19 @@ export const FinanceMoneyWorkspace: React.FC<FinanceMoneyWorkspaceProps> = ({
           ))}
         </div>
       )}
-      <div role="tabpanel" aria-label={tabs.find((entry) => entry.key === tab)?.label}>
+      <div
+        role="tabpanel"
+        id="finance-money-panel"
+        aria-labelledby={canTrace ? `finance-money-tab-${tab}` : undefined}
+        aria-label={canTrace ? undefined : tabs.find((entry) => entry.key === tab)?.label}
+      >
         {tab === 'history' && <TransactionHistoryScreen onOpenJournal={onOpenJournal} />}
         {tab === 'trace' && (
           <TransactionObservabilityScreen
-            initialType={initialTransactionType || 'TRANSFER'}
+            initialType={deepLinkType}
             onNavigate={onNavigate}
             onOpenHistory={() => setTab('history')}
-            initialTransactionId={initialTransactionId}
+            initialTransactionId={deepLinkId}
             onOpenJournal={onOpenJournal}
             onOpenSupport={onOpenSupport}
             onOpenCustomerActivity={onOpenCustomerActivity}

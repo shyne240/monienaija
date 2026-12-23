@@ -94,3 +94,33 @@ it('distinguishes unauthorized or unrecorded labels and dates from true wildcard
   expect(screen.queryByText('All customer classes')).toBeNull();
   expect(screen.getByText(/terms are unavailable/)).toBeTruthy();
 });
+
+it('P07 does not claim wildcard, version, date or link from malformed values', () => {
+  render(
+    <AppliedFeeCard
+      item={
+        {
+          id: ' ',
+          version: 1.5,
+          consumedAt: 'not-a-date',
+          reason: { text: 'x' },
+          terms: {
+            product: ' ',
+            customerClass: 'Standard',
+            allCustomerClasses: 'yes',
+            institution: 'Demo MMO',
+            allInstitutions: false,
+            effectiveFrom: 42,
+          },
+        } as never
+      }
+    />,
+  );
+  expect(screen.getByText('Applied · proposal version unavailable')).toBeTruthy();
+  expect(screen.getByText('Target could not be verified')).toBeTruthy();
+  expect(screen.queryByText('All customer classes')).toBeNull();
+  expect(screen.getByText('Invalid schedule — check the stored value')).toBeTruthy();
+  expect(screen.getByText('Fee proposal link unavailable')).toBeTruthy();
+  expect(screen.getByText('Applied time could not be verified')).toBeTruthy();
+  expect(screen.queryByText(/Invalid Date/)).toBeNull();
+});

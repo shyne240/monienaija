@@ -33,6 +33,18 @@ export interface CurrentProposedRow {
 
 const NOT_LOADED = 'Not loaded';
 const NOT_PROPOSED = 'Not in this proposal';
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const KNOWN_STATUSES = [
+  'PENDING_APPROVAL',
+  'APPROVED',
+  'APPLIED',
+  'REJECTED',
+  'CANCELLED',
+  'EXPIRED',
+];
+const versionText = (value: unknown): string | null =>
+  Number.isSafeInteger(value) && Number(value) >= 1 ? String(Number(value)) : null;
 
 function gateText(value: boolean | null | undefined): string {
   if (typeof value !== 'boolean') return NOT_LOADED;
@@ -40,6 +52,7 @@ function gateText(value: boolean | null | undefined): string {
 }
 
 function channelOf(record: NotificationChangeRequestRecord): ReviewChannel | null {
+  if (!isRecord(record)) return null;
   if (record.channel === 'EVENT' || record.channel === 'SMS' || record.channel === 'EMAIL') {
     return record.channel;
   }
@@ -53,14 +66,20 @@ export function currentSavedGate(
   eventsLive: boolean,
   channel: ReviewChannel,
 ): boolean | null {
-  if (!eventsLive) return null;
-  const event = events.find((item) => item.eventType === record.eventType);
-  if (!event) return null;
-  const snapshot = getNotificationConfigurationSnapshot(event, channel);
-  return snapshot ? snapshot.enabled : null;
+  if (eventsLive !== true || !isRecord(record) || !Array.isArray(events)) return null;
+  const matches = events.filter(
+    (item) =>
+      isRecord(item) && typeof record.eventType === 'string' && item.eventType === record.eventType,
+  );
+  if (matches.length !== 1) return null;
+  const snapshot = getNotificationConfigurationSnapshot(matches[0]!, channel);
+  return snapshot && typeof snapshot.enabled === 'boolean' ? snapshot.enabled : null;
 }
 
-function proposedGate(record: NotificationChangeRequestRecord, channel: ReviewChannel): boolean | undefined {
+function proposedGate(
+  record: NotificationChangeRequestRecord,
+  channel: ReviewChannel,
+): boolean | undefined {
   if (channel === 'EVENT') return record.proposedEventEnabled;
   if (channel === 'SMS') return record.proposedSmsEnabled;
   return record.proposedEmailEnabled;
@@ -72,9 +91,11 @@ export function gateComparisonRows(
   events: NotificationEventCatalogueItem[],
   eventsLive: boolean,
 ): CurrentProposedRow[] {
-  if (record.changeType !== 'EVENT_TRIGGER_CONFIG') return [];
+  if (!isRecord(record) || record.changeType !== 'EVENT_TRIGGER_CONFIG') return [];
   const channels: ReviewChannel[] =
-    record.channel === 'MULTI' ? ['EVENT', 'SMS', 'EMAIL'] : [channelOf(record)].filter(Boolean) as ReviewChannel[];
+    record.channel === 'MULTI'
+      ? ['EVENT', 'SMS', 'EMAIL']
+      : ([channelOf(record)].filter(Boolean) as ReviewChannel[]);
   return channels.map((channel) => {
     const proposed = proposedGate(record, channel);
     const current = currentSavedGate(record, events, eventsLive, channel);
@@ -83,7 +104,8 @@ export function gateComparisonRows(
       label,
       current: gateText(current),
       proposed: typeof proposed === 'boolean' ? gateText(proposed) : NOT_PROPOSED,
-      changed: typeof proposed === 'boolean' && typeof current === 'boolean' ? proposed !== current : null,
+      changed:
+        typeof proposed === 'boolean' && typeof current === 'boolean' ? proposed !== current : null,
     };
   });
 }
@@ -94,14 +116,17 @@ export function currentActiveTemplate(
   templates: NotificationTemplateVersion[],
   loadedChannel: boolean,
 ): NotificationTemplateVersion | null {
-  if (!loadedChannel) return null;
+  if (loadedChannel !== true || !isRecord(record) || !Array.isArray(templates)) return null;
   const channel = channelOf(record);
   if (!channel || channel === 'EVENT') return null;
-  return (
-    templates.find(
-      (t) => t.eventType === record.eventType && t.channel === channel && t.isActive,
-    ) ?? null
+  const matches = templates.filter(
+    (t) =>
+      isRecord(t) &&
+      t.eventType === record.eventType &&
+      t.channel === channel &&
+      t.isActive === true,
   );
+  return matches.length === 1 ? matches[0]! : null;
 }
 
 /** Rows for CURRENT | PROPOSED on a template change (subject and body). */
@@ -110,25 +135,54 @@ export function templateComparisonRows(
   templates: NotificationTemplateVersion[],
   loadedChannel: boolean,
 ): CurrentProposedRow[] {
-  if (record.changeType !== 'TEMPLATE_CREATE' && record.changeType !== 'TEMPLATE_ACTIVATE') return [];
+  if (
+    !isRecord(record) ||
+    (record.changeType !== 'TEMPLATE_CREATE' && record.changeType !== 'TEMPLATE_ACTIVATE')
+  )
+    return [];
   const active = currentActiveTemplate(record, templates, loadedChannel);
   const rows: CurrentProposedRow[] = [];
-  const subjectProposed = record.proposedSubject ?? null;
-  const bodyProposed = record.proposedBody ?? null;
+  const proposedText = (value: unknown): string | null =>
+    value == null
+      ? null
+      : typeof value === 'string'
+        ? value
+        : 'Proposed value could not be verified';
+  const subjectProposed = proposedText(record.proposedSubject);
+  const bodyProposed = proposedText(record.proposedBody);
   if (subjectProposed !== null) {
+    const current =
+      active && (active.subject == null || typeof active.subject === 'string')
+        ? (active.subject ?? 'No subject')
+        : active
+          ? 'Current value could not be verified'
+          : NOT_LOADED;
     rows.push({
       label: 'Subject',
-      current: active ? (active.subject ?? 'No subject') : NOT_LOADED,
+      current,
       proposed: subjectProposed,
-      changed: active ? (active.subject ?? null) !== subjectProposed : null,
+      changed:
+        active &&
+        typeof record.proposedSubject === 'string' &&
+        current !== 'Current value could not be verified'
+          ? (active.subject ?? null) !== record.proposedSubject
+          : null,
     });
   }
   if (bodyProposed !== null) {
+    const current = active
+      ? typeof active.body === 'string'
+        ? active.body
+        : 'Current value could not be verified'
+      : NOT_LOADED;
     rows.push({
       label: 'Body',
-      current: active ? active.body : NOT_LOADED,
+      current,
       proposed: bodyProposed,
-      changed: active ? active.body !== bodyProposed : null,
+      changed:
+        active && typeof record.proposedBody === 'string' && typeof active.body === 'string'
+          ? active.body !== record.proposedBody
+          : null,
     });
   }
   return rows;
@@ -142,30 +196,48 @@ export interface ChangeStage {
 
 /** Three distinct stages, from the recorded status only. Delivery is never implied by approval. */
 export function changeStages(record: NotificationChangeRequestRecord): ChangeStage[] {
-  const status = record.status;
+  const status = isRecord(record) ? record.status : undefined;
+  const decided =
+    isRecord(record) &&
+    typeof record.decidedAt === 'string' &&
+    Number.isFinite(Date.parse(record.decidedAt))
+      ? `Decided ${record.decidedAt}.`
+      : 'Decision recorded.';
   const approval: ChangeStage = (() => {
     switch (status) {
       case 'PENDING_APPROVAL':
-        return { stage: 'Approval', state: 'Awaiting checker decision', detail: 'No decision recorded yet.' };
+        return {
+          stage: 'Approval',
+          state: 'Awaiting checker decision',
+          detail: 'No decision recorded yet.',
+        };
       case 'APPROVED':
         return {
           stage: 'Approval',
           state: 'Approved',
-          detail: record.decidedAt ? `Decided ${record.decidedAt}.` : 'Decision recorded.',
+          detail: decided,
         };
       case 'APPLIED':
         return {
           stage: 'Approval',
           state: 'Approved',
-          detail: record.decidedAt ? `Decided ${record.decidedAt}.` : 'Decision recorded.',
+          detail: decided,
         };
       case 'REJECTED':
         return { stage: 'Approval', state: 'Rejected', detail: 'Nothing was applied.' };
       case 'CANCELLED':
       case 'EXPIRED':
-        return { stage: 'Approval', state: status === 'CANCELLED' ? 'Cancelled' : 'Expired', detail: 'Nothing was applied.' };
+        return {
+          stage: 'Approval',
+          state: status === 'CANCELLED' ? 'Cancelled' : 'Expired',
+          detail: 'Nothing was applied.',
+        };
       default:
-        return { stage: 'Approval', state: 'Not confirmed', detail: 'Status could not be confirmed. Refresh the queue.' };
+        return {
+          stage: 'Approval',
+          state: 'Not confirmed',
+          detail: 'Status could not be confirmed. Refresh the queue.',
+        };
     }
   })();
   const application: ChangeStage =
@@ -179,13 +251,20 @@ export function changeStages(record: NotificationChangeRequestRecord): ChangeSta
         ? {
             stage: 'Application',
             state: 'Not applied',
-            detail: 'Execute is a separate step. Approval alone does not change the saved configuration.',
+            detail:
+              'Execute is a separate step. Approval alone does not change the saved configuration.',
           }
-        : {
-            stage: 'Application',
-            state: 'Not applied',
-            detail: 'The saved configuration is unchanged by this proposal.',
-          };
+        : KNOWN_STATUSES.includes(status as string)
+          ? {
+              stage: 'Application',
+              state: 'Not applied',
+              detail: 'The saved configuration is unchanged by this proposal.',
+            }
+          : {
+              stage: 'Application',
+              state: 'Not confirmed',
+              detail: 'Application could not be confirmed from the recorded status.',
+            };
   const delivery: ChangeStage = {
     stage: 'Delivery',
     state: 'No message sent by this change',
@@ -214,16 +293,30 @@ export function changeResultRows(
   templates: NotificationTemplateVersion[],
   loadedChannel: boolean,
 ): ResultRow[] {
-  const applied = record.status === 'APPLIED';
+  const applied = isRecord(record) && record.status === 'APPLIED';
   const rows: ResultRow[] = [
-    { label: 'Applied to saved configuration', value: applied ? 'Yes, the server reports it applied' : 'No' },
+    {
+      label: 'Applied to saved configuration',
+      value: applied
+        ? 'Yes, the server reports it applied'
+        : isRecord(record) && KNOWN_STATUSES.includes(record.status as string)
+          ? 'No'
+          : 'Could not be verified',
+    },
     { label: 'Message sent', value: 'No' },
   ];
-  if (record.changeType === 'TEMPLATE_CREATE' || record.changeType === 'TEMPLATE_ACTIVATE') {
+  if (
+    isRecord(record) &&
+    (record.changeType === 'TEMPLATE_CREATE' || record.changeType === 'TEMPLATE_ACTIVATE')
+  ) {
     const active = currentActiveTemplate(record, templates, loadedChannel);
     rows.push({
       label: 'Active version now',
-      value: active ? `Version ${active.version}` : 'Not loaded',
+      value: active
+        ? versionText(active.version)
+          ? `Version ${versionText(active.version)}`
+          : 'Version could not be verified'
+        : 'Not loaded',
     });
   }
   rows.push({
@@ -252,7 +345,11 @@ export interface ReopenTarget {
  * read), not a backend action. Null when the record does not map to a single tab.
  */
 export function reopenTarget(record: NotificationChangeRequestRecord): ReopenTarget | null {
-  if (record.changeType === 'EVENT_TRIGGER_CONFIG') return { tab: 'events', label: 'event catalogue' };
+  if (!isRecord(record)) return null;
+  if (record.changeType === 'EVENT_TRIGGER_CONFIG')
+    return { tab: 'events', label: 'event catalogue' };
+  if (record.changeType !== 'TEMPLATE_CREATE' && record.changeType !== 'TEMPLATE_ACTIVATE')
+    return null;
   if (record.channel === 'SMS') return { tab: 'smsTemplates', label: 'SMS template' };
   if (record.channel === 'EMAIL') return { tab: 'emailTemplates', label: 'Email template' };
   return null;
@@ -269,6 +366,7 @@ export interface ActivationAside {
  * Neither offers Revalidate, replay, or a provider action. Null for other statuses.
  */
 export function activationAside(record: NotificationChangeRequestRecord): ActivationAside | null {
+  if (!isRecord(record)) return null;
   if (record.status === 'APPROVED') {
     return {
       title: 'No delivery side effect',
@@ -302,9 +400,16 @@ export function basedOnLine(
   templates: NotificationTemplateVersion[],
   loadedChannel: boolean,
 ): string | null {
-  if (record.changeType !== 'TEMPLATE_CREATE' && record.changeType !== 'TEMPLATE_ACTIVATE') return null;
+  if (
+    !isRecord(record) ||
+    (record.changeType !== 'TEMPLATE_CREATE' && record.changeType !== 'TEMPLATE_ACTIVATE')
+  )
+    return null;
   const active = currentActiveTemplate(record, templates, loadedChannel);
-  return active
-    ? `Active version loaded in this browser: version ${active.version}. This is not the proposal's original base version and has not been revalidated.`
-    : 'Active version loaded in this browser: Not loaded. This is not the proposal\'s original base version.';
+  if (!active)
+    return "Active version loaded in this browser: Not loaded. This is not the proposal's original base version.";
+  const version = versionText(active.version);
+  return version
+    ? `Active version loaded in this browser: version ${version}. This is not the proposal's original base version and has not been revalidated.`
+    : "Active version loaded in this browser: version could not be verified. This is not the proposal's original base version.";
 }

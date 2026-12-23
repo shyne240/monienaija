@@ -89,3 +89,27 @@ describe('P21 reward rule details unverified values', () => {
     expect(screen.getByText('No reward terms recorded.')).toBeTruthy();
   });
 });
+
+describe('P18 reward terms unverified values', () => {
+  it('names invalid currency, enum and min-above-max instead of guessing naira', () => {
+    render(
+      <RewardTerms
+        terms={{
+          ...terms,
+          currency: 'naira!',
+          beneficiaryType: { kind: 'CUSTOMER' },
+          minimumRewardMinor: '30000',
+          maximumRewardMinor: '20000',
+        }}
+        productName="Wallet Transfer"
+        productState={'SOMETHING' as never}
+      />,
+    );
+    expect(screen.getByText('Invalid currency')).toBeTruthy();
+    expect(screen.getByText('Beneficiary could not be verified')).toBeTruthy();
+    expect(screen.getByText(/Product availability could not be verified/)).toBeTruthy();
+    expect(screen.getAllByText('Amount currency could not be verified').length).toBeGreaterThan(0);
+    expect(screen.getByText(/Minimum per reward is above maximum per reward/)).toBeTruthy();
+    expect(screen.queryByText('₦200.00')).toBeNull();
+  });
+});

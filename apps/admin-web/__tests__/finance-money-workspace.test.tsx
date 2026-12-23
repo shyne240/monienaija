@@ -36,7 +36,13 @@ beforeEach(() => {
       return Promise.resolve({ data: [], total: 0, page: 1, limit: 20, totalPages: 0 });
     if (path.startsWith('/internal/finance-operations/transactions/'))
       return Promise.resolve({
-        transaction: { id: 'txn-1', type: 'TRANSFER', reference: 'REF-1', status: 'COMPLETED', createdAt: '2026-01-01' },
+        transaction: {
+          id: 'txn-1',
+          type: 'TRANSFER',
+          reference: 'REF-1',
+          status: 'COMPLETED',
+          createdAt: '2026-01-01',
+        },
         ledgerAccess: 'DENIED_LEDGER_VIEW',
         journal: null,
         outcome: 'LEDGER_ACCESS_DENIED',
@@ -66,4 +72,18 @@ test('workspace tabs are withheld without transaction.view', async () => {
   principal([]);
   render(<FinanceMoneyWorkspace />);
   expect(screen.queryByRole('tablist')).toBeNull();
+});
+
+test('F17/F19 deep link does not open the trace without transaction.view', async () => {
+  principal([]);
+  render(<FinanceMoneyWorkspace initialTransactionId="txn-1" />);
+  expect(screen.queryByRole('tablist')).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Transaction investigation' })).toBeNull();
+});
+
+test('F17/F19 a scope string is not an exact transaction.view grant', () => {
+  principal('transaction.view.extra' as never);
+  render(<FinanceMoneyWorkspace initialTransactionId=" txn-1 " />);
+  expect(screen.queryByRole('tablist')).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Transaction investigation' })).toBeNull();
 });

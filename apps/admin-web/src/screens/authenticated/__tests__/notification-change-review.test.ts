@@ -44,11 +44,7 @@ const event = (over: Record<string, unknown>) =>
 
 describe('gate comparison (CURRENT | PROPOSED)', () => {
   it('compares the saved SMS gate with the proposed value when the catalogue is live', () => {
-    const rows = gateComparisonRows(
-      base({ proposedSmsEnabled: true }),
-      [event({})],
-      true,
-    );
+    const rows = gateComparisonRows(base({ proposedSmsEnabled: true }), [event({})], true);
     expect(rows).toEqual([
       { label: 'SMS gate', current: 'Disabled', proposed: 'Enabled', changed: true },
     ]);
@@ -71,7 +67,9 @@ describe('gate comparison (CURRENT | PROPOSED)', () => {
   });
 
   it('returns no gate rows for a template change', () => {
-    expect(gateComparisonRows(base({ changeType: 'TEMPLATE_CREATE' }), [event({})], true)).toEqual([]);
+    expect(gateComparisonRows(base({ changeType: 'TEMPLATE_CREATE' }), [event({})], true)).toEqual(
+      [],
+    );
   });
 });
 
@@ -107,7 +105,12 @@ describe('template comparison (CURRENT | PROPOSED)', () => {
       [active],
       false,
     );
-    expect(rows[0]).toEqual({ label: 'Body', current: 'Not loaded', proposed: 'New body', changed: null });
+    expect(rows[0]).toEqual({
+      label: 'Body',
+      current: 'Not loaded',
+      proposed: 'New body',
+      changed: null,
+    });
   });
 });
 
@@ -165,12 +168,12 @@ describe('change result card', () => {
       subject: null,
       body: 'b',
     } as unknown as NotificationTemplateVersion;
-    expect(changeResultRows(rec, [tpl], true).find((r) => r.label === 'Active version now')?.value).toBe(
-      'Version 4',
-    );
-    expect(changeResultRows(rec, [tpl], false).find((r) => r.label === 'Active version now')?.value).toBe(
-      'Not loaded',
-    );
+    expect(
+      changeResultRows(rec, [tpl], true).find((r) => r.label === 'Active version now')?.value,
+    ).toBe('Version 4');
+    expect(
+      changeResultRows(rec, [tpl], false).find((r) => r.label === 'Active version now')?.value,
+    ).toBe('Not loaded');
   });
 
   it('offers navigation reopen for an applied record, and no revalidate action', () => {
@@ -192,10 +195,25 @@ describe('change result card', () => {
 
 describe('active version line', () => {
   it('names the loaded active version for a template proposal', () => {
-    const rec = base({ changeType: 'TEMPLATE_CREATE', channel: 'EMAIL', status: 'PENDING_APPROVAL' });
-    const tpl = { eventType: 'customer.funding.approved', channel: 'EMAIL', version: 1, isActive: true, subject: 's', body: 'b' } as unknown as NotificationTemplateVersion;
-    expect(basedOnLine(rec, [tpl], true)).toBe('Active version loaded in this browser: version 1. This is not the proposal\'s original base version and has not been revalidated.');
-    expect(basedOnLine(rec, [tpl], false)).toBe('Active version loaded in this browser: Not loaded. This is not the proposal\'s original base version.');
+    const rec = base({
+      changeType: 'TEMPLATE_CREATE',
+      channel: 'EMAIL',
+      status: 'PENDING_APPROVAL',
+    });
+    const tpl = {
+      eventType: 'customer.funding.approved',
+      channel: 'EMAIL',
+      version: 1,
+      isActive: true,
+      subject: 's',
+      body: 'b',
+    } as unknown as NotificationTemplateVersion;
+    expect(basedOnLine(rec, [tpl], true)).toBe(
+      "Active version loaded in this browser: version 1. This is not the proposal's original base version and has not been revalidated.",
+    );
+    expect(basedOnLine(rec, [tpl], false)).toBe(
+      "Active version loaded in this browser: Not loaded. This is not the proposal's original base version.",
+    );
   });
 
   it('is null for an event gate change', () => {
@@ -206,8 +224,12 @@ describe('active version line', () => {
 describe('activation aside and reopen target (group 3)', () => {
   it('maps the record to its existing tab only', () => {
     expect(reopenTarget(base({ changeType: 'EVENT_TRIGGER_CONFIG' }))?.tab).toBe('events');
-    expect(reopenTarget(base({ changeType: 'TEMPLATE_CREATE', channel: 'SMS' }))?.tab).toBe('smsTemplates');
-    expect(reopenTarget(base({ changeType: 'TEMPLATE_ACTIVATE', channel: 'EMAIL' }))?.tab).toBe('emailTemplates');
+    expect(reopenTarget(base({ changeType: 'TEMPLATE_CREATE', channel: 'SMS' }))?.tab).toBe(
+      'smsTemplates',
+    );
+    expect(reopenTarget(base({ changeType: 'TEMPLATE_ACTIVATE', channel: 'EMAIL' }))?.tab).toBe(
+      'emailTemplates',
+    );
     expect(reopenTarget(base({ changeType: 'TEMPLATE_CREATE', channel: 'MULTI' }))).toBeNull();
   });
 
@@ -222,5 +244,33 @@ describe('activation aside and reopen target (group 3)', () => {
   it('gives verification guidance for an applied record and none for pending', () => {
     expect(activationAside(base({ status: 'APPLIED' }))?.title).toBe('Verification');
     expect(activationAside(base({ status: 'PENDING_APPROVAL' }))).toBeNull();
+  });
+});
+
+describe('N05/N15 unverified change records', () => {
+  it('does not claim not-applied for an unrecognised status', () => {
+    const stages = changeStages(base({ status: 'SOMETHING_NEW' as never }));
+    expect(stages[1].state).toBe('Not confirmed');
+    const rows = changeResultRows(base({ status: 'SOMETHING_NEW' as never }), [], false);
+    expect(rows.find((r) => r.label === 'Applied to saved configuration')?.value).toBe(
+      'Could not be verified',
+    );
+  });
+
+  it('duplicate active templates and malformed proposed values are unverified', () => {
+    const tpl = {
+      eventType: 'customer.funding.approved',
+      channel: 'SMS',
+      version: 'four',
+      isActive: true,
+      subject: null,
+      body: 'Old body',
+    } as unknown as NotificationTemplateVersion;
+    const rec = base({ changeType: 'TEMPLATE_CREATE', proposedBody: { text: 'x' } as never });
+    const rows = templateComparisonRows(rec, [tpl, tpl], true);
+    expect(rows[0].current).toBe('Not loaded');
+    expect(rows[0].proposed).toBe('Proposed value could not be verified');
+    expect(rows[0].changed).toBeNull();
+    expect(reopenTarget(base({ changeType: 'OTHER' as never, channel: 'SMS' }))).toBeNull();
   });
 });

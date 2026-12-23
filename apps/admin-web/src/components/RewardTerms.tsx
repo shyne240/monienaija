@@ -33,7 +33,7 @@ const LABELS: Record<string, string> = {
 };
 
 const humanize = (value: unknown): string | null => {
-  if (typeof value !== 'string' || !value.trim()) return null;
+  if (typeof value !== 'string' || !/^[A-Za-z][A-Za-z0-9_ -]*$/.test(value.trim())) return null;
   return value
     .trim()
     .toLowerCase()
@@ -55,6 +55,13 @@ export function RewardTerms({
   productState?: ProductAvailability | null;
   partial?: boolean;
 }) {
+  if (!terms || typeof terms !== 'object' || Array.isArray(terms))
+    return (
+      <EmptyState
+        title="Reward terms could not be verified."
+        description="The reward rule read did not return terms in a form that can be shown."
+      />
+    );
   const rows: Array<[string, React.ReactNode]> = [];
   const product = productText(terms.productCode, productName ?? (terms.productName as string));
   if (product) {
@@ -65,7 +72,11 @@ export function RewardTerms({
       ? 'Not in the product catalogue — shown as recorded.'
       : productState === 'INACTIVE'
         ? 'Inactive in the catalogue — a reward rule cannot be submitted for it.'
-        : null;
+        : productState === 'MISSING'
+          ? 'Not in the product catalogue — shown as recorded.'
+          : productState === 'UNKNOWN' || (productState != null && productState !== 'ACTIVE')
+            ? 'Product availability could not be verified.'
+            : null;
     rows.push([
       'Product',
       note ? (
@@ -79,26 +90,47 @@ export function RewardTerms({
       ),
     ]);
   }
-  const currency = typeof terms.currency === 'string' ? terms.currency.toUpperCase() : null;
+  const currency =
+    typeof terms.currency === 'string' && /^[A-Za-z]{3}$/.test(terms.currency.trim())
+      ? terms.currency.trim().toUpperCase()
+      : null;
   if (currency) rows.push(['Currency', currency]);
-  const beneficiary = humanize(terms.beneficiaryType);
-  if (beneficiary) rows.push(['Beneficiary', beneficiary]);
-  const rewardType = humanize(terms.rewardType);
-  if (rewardType) rows.push(['Reward type', rewardType]);
-  const model = humanize(terms.calculationModel);
-  if (model) rows.push(['Calculation', model]);
-  const basis = humanize(terms.calculationBasis);
-  if (basis) rows.push(['Calculation basis', basis]);
+  else if (terms.currency != null && terms.currency !== '')
+    rows.push(['Currency', 'Invalid currency']);
+  for (const [key, label] of [
+    ['beneficiaryType', 'Beneficiary'],
+    ['rewardType', 'Reward type'],
+    ['calculationModel', 'Calculation'],
+    ['calculationBasis', 'Calculation basis'],
+  ] as const) {
+    const value = humanize(terms[key]);
+    if (value) rows.push([label, value]);
+    else if (terms[key] != null && terms[key] !== '')
+      rows.push([label, `${label} could not be verified`]);
+  }
   const percent = percentText(terms.percentageBps);
   if (percent) rows.push(['Percentage', percent]);
   else if (terms.percentageBps != null && terms.percentageBps !== '')
     rows.push(['Percentage', 'Invalid percentage']);
   for (const key of REWARD_AMOUNT_KEYS) {
-    const amount = amountText(terms[key], currency);
+    const amount = currency ? amountText(terms[key], currency) : null;
     if (amount) rows.push([LABELS[key]!, amount]);
-    else if (terms[key] != null && terms[key] !== '') rows.push([LABELS[key]!, 'Invalid amount']);
+    else if (terms[key] != null && terms[key] !== '')
+      rows.push([
+        LABELS[key]!,
+        currency ? 'Invalid amount' : 'Amount currency could not be verified',
+      ]);
   }
-  if (!partial) {
+  const minorValue = (value: unknown): bigint | null =>
+    typeof value === 'string' && /^\d+$/.test(value) ? BigInt(value) : null;
+  const minimum = minorValue(terms.minimumRewardMinor);
+  const maximum = minorValue(terms.maximumRewardMinor);
+  if (minimum !== null && maximum !== null && minimum > maximum)
+    rows.push([
+      'Amount check',
+      'Minimum per reward is above maximum per reward — check the stored values',
+    ]);
+  if (partial !== true) {
     const targeting = [
       typeof terms.customerId === 'string' && terms.customerId ? 'one customer' : null,
       typeof terms.customerKycLevel === 'string' && terms.customerKycLevel
@@ -150,7 +182,9 @@ export function RewardTerms({
  * Priority, active flag and the effective window for a saved reward rule. Mirrors the window block in
  * CommissionTerms so that operators read both rule types the same way. Dates use FeeClocks (Lagos + UTC).
  */
-export function RewardWindowTerms({ terms }: { terms: Record<string, unknown> }) {
+export function RewardWindowTerms({ terms: rawTerms }: { terms: Record<string, unknown> }) {
+  const terms: Record<string, unknown> =
+    rawTerms && typeof rawTerms === 'object' && !Array.isArray(rawTerms) ? rawTerms : {};
   return (
     <section className="fee-terms" aria-label="Reward window">
       <dl className="fee-facts">
