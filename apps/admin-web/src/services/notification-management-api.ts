@@ -556,18 +556,84 @@ function extractArray<T>(raw: unknown): T[] {
   return [];
 }
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const optionalBoolean = (value: unknown): boolean =>
+  value === undefined || typeof value === 'boolean';
+const optionalVersion = (value: unknown): boolean =>
+  value === undefined || (Number.isSafeInteger(value) && Number(value) >= 1);
+const optionalNullableVersion = (value: unknown): boolean =>
+  value === undefined || value === null || (Number.isSafeInteger(value) && Number(value) >= 1);
+const optionalNullableText = (value: unknown): boolean =>
+  value === undefined || value === null || typeof value === 'string';
+
+function validRegistryChannelState(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (!isPlainObject(value)) return false;
+  return (
+    optionalBoolean(value.enabled) &&
+    optionalBoolean(value.locked) &&
+    optionalVersion(value.configurationVersion) &&
+    optionalNullableVersion(value.activeTemplateVersion)
+  );
+}
+
+/**
+ * N02: a registry row is usable only when every field it actually carries is
+ * well-formed. An unknown delivery class, a truthy non-boolean editable flag,
+ * duplicate/malformed approved variables or a malformed channel state must
+ * fail the read closed instead of being cast into the catalogue, where an
+ * unknown class would read as non-SECURITY and editable. Absent optional
+ * fields stay absent (unverified), never invented.
+ */
+export function validRegistryEventItem(value: unknown): value is RegistryEventItem {
+  if (!isPlainObject(value)) return false;
+  if (typeof value.eventType !== 'string' || value.eventType.trim() === '') return false;
+  if (
+    value.deliveryClass !== undefined &&
+    value.deliveryClass !== 'SECURITY' &&
+    value.deliveryClass !== 'TRANSACTIONAL' &&
+    value.deliveryClass !== 'INFORMATIONAL'
+  ) {
+    return false;
+  }
+  if (!optionalBoolean(value.editable)) return false;
+  if (!optionalBoolean(value.eventEnabled) || !optionalBoolean(value.eventLocked)) return false;
+  if (!optionalVersion(value.eventConfigurationVersion)) return false;
+  if (value.variables !== undefined) {
+    if (!Array.isArray(value.variables)) return false;
+    const names = new Set<string>();
+    for (const name of value.variables) {
+      if (typeof name !== 'string' || name.trim() === '' || /\s/.test(name) || names.has(name)) {
+        return false;
+      }
+      names.add(name);
+    }
+  }
+  if (value.channels !== undefined) {
+    if (!isPlainObject(value.channels)) return false;
+    if (!validRegistryChannelState(value.channels.SMS)) return false;
+    if (!validRegistryChannelState(value.channels.EMAIL)) return false;
+  }
+  return true;
+}
+
 function mapRegistryEvent(item: RegistryEventItem): NotificationEventCatalogueItem {
   const baseline = BASELINE_CODE_EVENT_CATALOGUE.find(
     (entry) => entry.eventType === item.eventType,
   );
   const sms = item.channels?.SMS;
   const email = item.channels?.EMAIL;
-  const registryLocked = Boolean(sms?.locked || email?.locked) || !item.editable;
+  const registryLocked =
+    Boolean(sms?.locked || email?.locked) ||
+    item.editable !== true ||
+    (item.deliveryClass !== 'TRANSACTIONAL' && item.deliveryClass !== 'INFORMATIONAL');
   // EVENT, SMS and EMAIL have independent locks. A lock on one target must not
   // disable the other targets; SECURITY and non-editable events remain locked.
   const locked =
-    !item.editable ||
+    item.editable !== true ||
     item.deliveryClass === 'SECURITY' ||
+    (item.deliveryClass !== 'TRANSACTIONAL' && item.deliveryClass !== 'INFORMATIONAL') ||
     SECURITY_LOCKED_EVENT_TYPES.has(item.eventType) ||
     (item.eventLocked === true && sms?.locked === true && email?.locked === true);
   const approvedVariables = (item.variables ?? []).map((name) => {
@@ -603,7 +669,7 @@ function mapRegistryEvent(item: RegistryEventItem): NotificationEventCatalogueIt
     lockReason: locked
       ? (baseline?.lockReason ?? 'This event is locked against configuration changes.')
       : null,
-    templateEditable: item.editable && !registryLocked,
+    templateEditable: item.editable === true && !registryLocked,
     securityNotes: baseline?.securityNotes ?? null,
     approvedVariables,
     activeSmsVersion: sms?.activeTemplateVersion ?? null,
@@ -670,7 +736,20 @@ function mapChangeType(type: string): NotificationChangeRequestRecord['changeTyp
 
 async function fetchRegistryEvents(): Promise<RegistryEventItem[]> {
   const res = await ApiClient.get<unknown>('/internal/notifications/events');
-  return extractArray<RegistryEventItem>(res);
+  const container =
+    Array.isArray(res) ||
+    (isPlainObject(res) &&
+      ['data', 'items', 'events', 'templates'].some((key) => Array.isArray(res[key])));
+  if (!container) throw new Error('Event registry returned an invalid list.');
+  const rows = extractArray<RegistryEventItem>(res);
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (!validRegistryEventItem(row) || seen.has(row.eventType)) {
+      throw new Error('Event registry returned invalid or duplicate events.');
+    }
+    seen.add(row.eventType);
+  }
+  return rows;
 }
 
 async function fetchTemplatePage(
@@ -712,6 +791,78 @@ async function fetchTemplatePage(
   return rows;
 }
 
+const PROVIDER_LIFECYCLE_STATES = [
+  'NOT_CONFIGURED',
+  'CONSOLE_ONLY',
+  'MISCONFIGURED',
+  'CONFIGURED',
+  'VERIFIED',
+  'ENABLED',
+  'DELIVERY_TESTED',
+  'PRODUCTION_READY',
+] as const;
+
+function validProviderGates(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (!isPlainObject(value)) return false;
+  return ['configured', 'verified', 'enabled', 'deliveryTested', 'productionReady'].every(
+    (key) => typeof value[key] === 'boolean',
+  );
+}
+
+function validProviderLastTest(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (!isPlainObject(value)) return false;
+  return (
+    (value.status === undefined ||
+      value.status === null ||
+      value.status === 'SENT' ||
+      value.status === 'FAILED' ||
+      value.status === 'CONSOLE_SIMULATED') &&
+    optionalNullableText(value.destinationMasked) &&
+    optionalNullableText(value.providerRef) &&
+    optionalNullableText(value.errorCode) &&
+    (value.testedAt === undefined ||
+      value.testedAt === null ||
+      validDiagnosticTime(value.testedAt)) &&
+    (value.deliveryTestedAt === undefined ||
+      value.deliveryTestedAt === null ||
+      validDiagnosticTime(value.deliveryTestedAt)) &&
+    optionalNullableText(value.deliveryTestedBy)
+  );
+}
+
+/**
+ * N07: optional provider-status fields, when present, must be recorded values
+ * of the documented shape. A gates/last-test object with truthy non-boolean
+ * flags or a non-text sender/from/fingerprint would otherwise render as
+ * readiness fact on the provider status frame.
+ */
+export function validProviderStatusChannel(value: unknown): boolean {
+  if (!isPlainObject(value)) return false;
+  return (
+    optionalBoolean(value.available) &&
+    optionalBoolean(value.verified) &&
+    optionalBoolean(value.productionReady) &&
+    (value.lifecycleState === undefined ||
+      PROVIDER_LIFECYCLE_STATES.includes(
+        value.lifecycleState as (typeof PROVIDER_LIFECYCLE_STATES)[number],
+      )) &&
+    validProviderGates(value.gates) &&
+    validProviderLastTest(value.lastTest) &&
+    optionalNullableText(value.baseUrl) &&
+    optionalNullableText(value.senderId) &&
+    optionalNullableText(value.misconfigurationCode) &&
+    optionalNullableText(value.keyFingerprint) &&
+    optionalNullableText(value.from) &&
+    optionalNullableText(value.fromName) &&
+    optionalNullableText(value.replyTo) &&
+    (value.timeoutMs === undefined ||
+      value.timeoutMs === null ||
+      (Number.isSafeInteger(value.timeoutMs) && Number(value.timeoutMs) > 0))
+  );
+}
+
 export const NotificationManagementApi = {
   /**
    * ARENA 1 registry — event catalogue & trigger configuration read boundary.
@@ -749,10 +900,33 @@ export const NotificationManagementApi = {
       blockedExplanation:
         'The change request or endpoint was unavailable (404/501). Refresh the registry and check integration; submission was not confirmed.',
       run: async () => {
+        if (typeof eventType !== 'string' || eventType.trim() === '') {
+          throw new Error('A verified notification event is required.');
+        }
         if (SECURITY_LOCKED_EVENT_TYPES.has(eventType)) {
           throw new Error('SECURITY events cannot be changed through notification configuration.');
         }
-        if (!Number.isInteger(payload.expectedVersion) || payload.expectedVersion < 1) {
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+          throw new Error('Configuration change proposal could not be verified.');
+        }
+        if (
+          payload.channel !== 'EVENT' &&
+          payload.channel !== 'SMS' &&
+          payload.channel !== 'EMAIL'
+        ) {
+          throw new Error('Configuration change channel must be EVENT, SMS or EMAIL.');
+        }
+        if (typeof payload.enabled !== 'boolean') {
+          throw new Error('Configuration change must explicitly enable or disable the target.');
+        }
+        if (
+          typeof payload.reason !== 'string' ||
+          payload.reason.trim().length < 10 ||
+          payload.reason.trim().length > 500
+        ) {
+          throw new Error('Operational audit reason must be 10 to 500 characters.');
+        }
+        if (!Number.isSafeInteger(payload.expectedVersion) || payload.expectedVersion < 1) {
           throw new Error('A valid snapshot configuration version is required.');
         }
         const created = await ApiClient.post<RegistryChangeCreation>(
@@ -1067,9 +1241,10 @@ export const NotificationManagementApi = {
         if (
           !raw ||
           !Array.isArray(raw.channels) ||
-          !raw.channels.every((channel) => typeof channel === 'string') ||
-          !raw.sms ||
-          !raw.email ||
+          !raw.channels.every((channel) => typeof channel === 'string' && channel.trim() !== '') ||
+          new Set(raw.channels).size !== raw.channels.length ||
+          !validProviderStatusChannel(raw.sms) ||
+          !validProviderStatusChannel(raw.email) ||
           !['MINIMAL', 'FULL'].includes(raw.projectionScope ?? '')
         ) {
           throw new Error('Provider status response could not be verified.');
@@ -1666,7 +1841,8 @@ export const NotificationManagementApi = {
           method: 'GET',
           endpoint,
           httpStatus: 200,
-          message: 'Delivery detail response did not match the contract. Attempt history is not shown.',
+          message:
+            'Delivery detail response did not match the contract. Attempt history is not shown.',
         };
       }
       return { status: 'LIVE', data: view };

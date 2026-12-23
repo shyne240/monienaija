@@ -144,6 +144,69 @@ function isOperationalKycQueue(value: unknown, page: number): boolean {
   });
 }
 
+export const KYC_ASSESSMENT_LEVELS = ['NONE', 'LEVEL_1', 'LEVEL_2', 'LEVEL_3'] as const;
+export const KYC_ASSESSMENT_STATUSES = ['NOT_STARTED', 'PENDING', 'APPROVED', 'REJECTED'] as const;
+
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const optionalRecordedText = (value: unknown): boolean =>
+  value === undefined || value === null || typeof value === 'string';
+const optionalRecordedTime = (value: unknown): boolean =>
+  value === undefined ||
+  value === null ||
+  (typeof value === 'string' && Number.isFinite(Date.parse(value)));
+
+/**
+ * K02: the current-assessment read is only usable when it names the requested
+ * customer and carries a known level/status pair. Rendered assessor/reason and
+ * any recorded timestamps must be recorded text/time, never coerced objects.
+ * No level/status pairing is inferred beyond the known enums.
+ */
+export function validKycAssessmentRecord(value: unknown, customerId: string): boolean {
+  if (!isPlainRecord(value) || typeof customerId !== 'string' || !customerId.trim()) return false;
+  if (value.customerId !== customerId) return false;
+  if (!KYC_ASSESSMENT_LEVELS.includes(value.level as (typeof KYC_ASSESSMENT_LEVELS)[number]))
+    return false;
+  if (!KYC_ASSESSMENT_STATUSES.includes(value.status as (typeof KYC_ASSESSMENT_STATUSES)[number]))
+    return false;
+  return (
+    optionalRecordedText(value.assessedBy) &&
+    optionalRecordedText(value.reason) &&
+    optionalRecordedTime(value.createdAt) &&
+    optionalRecordedTime(value.updatedAt) &&
+    (value.isCurrent === undefined || typeof value.isCurrent === 'boolean')
+  );
+}
+
+/**
+ * K03: a submitted decision is only "recorded" when the receipt echoes the
+ * exact customer, level and status submitted. Assessor/reason/current flags,
+ * when the server returns them, must agree with the submission; a receipt
+ * naming another assessor or a superseded record is not this decision.
+ */
+export function validKycAssessmentReceipt(
+  value: unknown,
+  decision: { id: string; level: string; status: string; reason: string },
+  principalId: string,
+): boolean {
+  if (!isPlainRecord(value) || !isPlainRecord(decision)) return false;
+  if (typeof principalId !== 'string' || !principalId.trim()) return false;
+  return (
+    typeof value.id === 'string' &&
+    value.id.trim() !== '' &&
+    value.customerId === decision.id &&
+    KYC_ASSESSMENT_LEVELS.includes(value.level as (typeof KYC_ASSESSMENT_LEVELS)[number]) &&
+    KYC_ASSESSMENT_STATUSES.includes(value.status as (typeof KYC_ASSESSMENT_STATUSES)[number]) &&
+    value.level === decision.level &&
+    value.status === decision.status &&
+    (value.assessedBy === undefined || value.assessedBy === principalId) &&
+    (value.reason === undefined || (value.reason ?? '') === decision.reason) &&
+    (value.isCurrent === undefined || value.isCurrent === true) &&
+    optionalRecordedTime(value.createdAt) &&
+    optionalRecordedTime(value.updatedAt)
+  );
+}
+
 function fmtShortDate(val?: string | null): string {
   if (typeof val === 'string' && Number.isFinite(Date.parse(val))) {
     return new Date(val).toLocaleString();
@@ -626,14 +689,7 @@ const ComplianceWorkspace: React.FC<
       requests.push(
         Promise.resolve(ApiClient.get(`/customers/${encodeURIComponent(id)}/kyc`))
           .then((record: any) => {
-            if (
-              !record ||
-              typeof record !== 'object' ||
-              Array.isArray(record) ||
-              typeof record.level !== 'string' ||
-              typeof record.status !== 'string' ||
-              record.customerId !== id
-            )
+            if (!validKycAssessmentRecord(record, id))
               throw new Error('KYC lookup returned an invalid response.');
             if (valid()) setKyc(record);
           })
@@ -847,12 +903,7 @@ const ComplianceWorkspace: React.FC<
     try {
       const record: any = await ApiClient.get(`/customers/${encodeURIComponent(uncertain.id)}/kyc`);
       if (request !== lookupGeneration.current) return;
-      if (
-        !record ||
-        record.customerId !== uncertain.id ||
-        !['NONE', 'LEVEL_1', 'LEVEL_2', 'LEVEL_3'].includes(record.level) ||
-        !['NOT_STARTED', 'PENDING', 'APPROVED', 'REJECTED'].includes(record.status)
-      )
+      if (!validKycAssessmentRecord(record, uncertain.id))
         throw new Error('KYC review response did not match the customer.');
       setKyc(record);
       setSearched(true);
@@ -901,17 +952,7 @@ const ComplianceWorkspace: React.FC<
         },
       );
       if (request !== mutationGeneration.current) return;
-      if (
-        !receipt ||
-        typeof receipt.id !== 'string' ||
-        !receipt.id.trim() ||
-        receipt.customerId !== decision.id ||
-        receipt.level !== decision.level ||
-        receipt.status !== decision.status ||
-        (receipt.assessedBy !== undefined && receipt.assessedBy !== principal.principalId) ||
-        (receipt.reason !== undefined && (receipt.reason ?? '') !== decision.reason) ||
-        (receipt.isCurrent !== undefined && receipt.isCurrent !== true)
-      )
+      if (!validKycAssessmentReceipt(receipt, decision, principal.principalId))
         throw new Error('Assessment receipt did not match the decision.');
       setDecisionDirty(false);
       setKycReason('');

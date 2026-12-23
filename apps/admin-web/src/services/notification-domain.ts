@@ -699,6 +699,10 @@ export function getNotificationConfigurationSnapshot(
   event: NotificationEventCatalogueItem,
   target: NotificationConfigurationTarget,
 ): NotificationConfigurationSnapshot | null {
+  // An unknown target must never fall through to the EMAIL branch: a snapshot
+  // for the wrong channel would seed a proposal against the wrong version.
+  if (!event || typeof event !== 'object' || Array.isArray(event)) return null;
+  if (target !== 'EVENT' && target !== 'SMS' && target !== 'EMAIL') return null;
   const enabled =
     target === 'EVENT'
       ? event.eventEnabled
@@ -717,7 +721,7 @@ export function getNotificationConfigurationSnapshot(
     typeof enabled !== 'boolean' ||
     typeof locked !== 'boolean' ||
     typeof version !== 'number' ||
-    !Number.isInteger(version) ||
+    !Number.isSafeInteger(version) ||
     version < 1
   ) {
     return null;
@@ -727,6 +731,14 @@ export function getNotificationConfigurationSnapshot(
 
 /** Configuration gates only; actual delivery also depends on recipients and providers. */
 export function effectiveConfiguredChannels(event: NotificationEventCatalogueItem): string {
+  if (!event || typeof event !== 'object' || Array.isArray(event)) return 'Unavailable';
+  if (
+    event.deliveryClass !== 'SECURITY' &&
+    event.deliveryClass !== 'TRANSACTIONAL' &&
+    event.deliveryClass !== 'INFORMATIONAL'
+  ) {
+    return 'Unavailable';
+  }
   if (event.deliveryClass === 'SECURITY') return 'Managed separately';
   if (typeof event.eventEnabled !== 'boolean') return 'Unavailable';
   if (!event.eventEnabled) return 'Event disabled';
@@ -749,10 +761,25 @@ export interface TriggerConfigValidationInput {
 
 export function validateTriggerConfigurationChange(input: TriggerConfigValidationInput): string[] {
   const errors: string[] = [];
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return ['Select a notification event to configure.'];
+  }
   const { event, eventEnabled, smsEnabled, emailEnabled, reason } = input;
 
-  if (!event) {
+  if (!event || typeof event !== 'object' || Array.isArray(event)) {
     errors.push('Select a notification event to configure.');
+    return errors;
+  }
+  if (
+    typeof eventEnabled !== 'boolean' ||
+    typeof smsEnabled !== 'boolean' ||
+    typeof emailEnabled !== 'boolean'
+  ) {
+    errors.push('Event, SMS and Email controls must each be explicitly enabled or disabled.');
+    return errors;
+  }
+  if (typeof event.eventType !== 'string' || event.eventType.trim() === '') {
+    errors.push('The selected notification event could not be verified; refresh the registry.');
     return errors;
   }
 
@@ -762,8 +789,9 @@ export function validateTriggerConfigurationChange(input: TriggerConfigValidatio
     event.toggleLocked
   ) {
     errors.push(
-      event.lockReason ||
-        `Event "${event.eventType}" is trigger-locked by security/governance policy and cannot be toggled.`,
+      typeof event.lockReason === 'string' && event.lockReason.trim() !== ''
+        ? event.lockReason
+        : `Event "${event.eventType}" is trigger-locked by security/governance policy and cannot be toggled.`,
     );
     return errors;
   }
@@ -781,7 +809,14 @@ export function validateTriggerConfigurationChange(input: TriggerConfigValidatio
     ({ current, desired }) => typeof current === 'boolean' && current !== desired,
   );
   if (changed.length === 0) {
-    errors.push('Modify at least one Event, SMS or Email control before submitting a change.');
+    // With no verified current state there is nothing a proposal can be
+    // checked against; say so instead of asking for a modification.
+    const unverified = targets.filter(({ current }) => typeof current !== 'boolean');
+    errors.push(
+      unverified.length === targets.length
+        ? 'Event configuration is unavailable; refresh the registry.'
+        : 'Modify at least one Event, SMS or Email control before submitting a change.',
+    );
   }
   for (const { target } of changed) {
     const snapshot = getNotificationConfigurationSnapshot(event, target);
@@ -792,7 +827,7 @@ export function validateTriggerConfigurationChange(input: TriggerConfigValidatio
     }
   }
 
-  const trimmedReason = reason.trim();
+  const trimmedReason = typeof reason === 'string' ? reason.trim() : '';
   if (trimmedReason.length < 10) {
     errors.push('Operational audit reason must be at least 10 characters.');
   } else if (trimmedReason.length > 500) {
@@ -877,7 +912,7 @@ const SAFE_CREDENTIAL_METADATA_KEYS = new Set([
 ]);
 
 const SECRET_KEY_PATTERN =
-  /(api[_-]?key|encrypted[_-]?api[_-]?key|secret|password|private[_-]?key|bearer|smtp[_-]?pass|auth[_-]?token)/i;
+  /(api[_-]?key|encrypted[_-]?api[_-]?key|secret|password|private[_-]?key|bearer|smtp[_-]?pass|token|credential|encryption[_-]?key|signing[_-]?key|master[_-]?key)/i;
 
 const RAW_SECRET_VALUE_PATTERN =
   /\b(robe_[0-9a-zA-Z_-]{4,}|xkeysib-[0-9a-zA-Z_-]{4,}|xsmtpsib-[0-9a-zA-Z_-]{4,}|re_[0-9a-zA-Z_-]{8,}|MNNPS1:[A-Za-z0-9._-]+:[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+)/g;
@@ -888,40 +923,48 @@ const RAW_SECRET_VALUE_PATTERN =
  * prefixes (`robe_`, `xkeysib-`, `xsmtpsib-`, `re_`) or `MNNPS1:` encrypted envelopes.
  */
 export function sanitizeProviderStatusForDisplay<T>(input: T): T {
-  if (input === null || input === undefined) return input;
-  if (typeof input === 'string') {
-    return input.replace(RAW_SECRET_VALUE_PATTERN, '[REDACTED_KEY]') as unknown as T;
-  }
-  if (Array.isArray(input)) {
-    return input.map((item) => sanitizeProviderStatusForDisplay(item)) as unknown as T;
-  }
-  if (typeof input === 'object') {
-    const out: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
-      if (!SAFE_CREDENTIAL_METADATA_KEYS.has(key) && SECRET_KEY_PATTERN.test(key)) {
-        continue;
-      }
-      if (
-        (key === 'apiKeyLast4Fingerprint' || key === 'credentialFingerprint') &&
-        typeof value === 'string' &&
-        value.length > 8
-      ) {
-        out[key] = value.slice(-4);
-        continue;
-      }
-      if (
-        (key === 'keyFingerprint' || key === 'proposedKeyFingerprint') &&
-        typeof value === 'string' &&
-        value.length > 8
-      ) {
-        out[key] = `****${value.slice(-4)}`;
-        continue;
-      }
-      out[key] = sanitizeProviderStatusForDisplay(value);
+  const seen = new WeakSet<object>();
+  const walk = (value: unknown): unknown => {
+    if (value === null || value === undefined) return value;
+    if (typeof value === 'string') {
+      return value.replace(RAW_SECRET_VALUE_PATTERN, '[REDACTED_KEY]');
     }
-    return out as T;
-  }
-  return input;
+    if (Array.isArray(value)) {
+      if (seen.has(value)) return '[REDACTED_KEY]';
+      seen.add(value);
+      return value.map((item) => walk(item));
+    }
+    if (typeof value === 'object') {
+      if (seen.has(value)) return '[REDACTED_KEY]';
+      seen.add(value);
+      const out: Record<string, unknown> = {};
+      for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+        if (!SAFE_CREDENTIAL_METADATA_KEYS.has(key) && SECRET_KEY_PATTERN.test(key)) {
+          continue;
+        }
+        if (
+          (key === 'apiKeyLast4Fingerprint' || key === 'credentialFingerprint') &&
+          typeof entry === 'string' &&
+          entry.length > 4
+        ) {
+          out[key] = entry.slice(-4);
+          continue;
+        }
+        if (
+          (key === 'keyFingerprint' || key === 'proposedKeyFingerprint') &&
+          typeof entry === 'string' &&
+          entry.length > 4
+        ) {
+          out[key] = `****${entry.slice(-4)}`;
+          continue;
+        }
+        out[key] = walk(entry);
+      }
+      return out;
+    }
+    return value;
+  };
+  return walk(input) as T;
 }
 
 export type ManagedProviderChannel = 'SMS' | 'EMAIL';
@@ -1085,7 +1128,30 @@ export function validateProviderConfigProposalDraft(
   hasExistingStoredCredential: boolean,
 ): string[] {
   const errors: string[] = [];
-  const provider = draft.provider.trim();
+  if (!draft || typeof draft !== 'object' || Array.isArray(draft)) {
+    return ['Provider configuration proposal could not be verified.'];
+  }
+  if (draft.channel !== 'SMS' && draft.channel !== 'EMAIL') {
+    errors.push('Provider channel must be SMS or EMAIL.');
+  }
+  if (typeof draft.enabled !== 'boolean') {
+    errors.push('Provider enabled state must be explicitly true or false.');
+  }
+  if (!Number.isSafeInteger(draft.expectedVersion) || draft.expectedVersion < 1) {
+    errors.push('A verified current provider configuration version is required.');
+  }
+  if (
+    draft.credentialAction !== 'KEEP_EXISTING' &&
+    draft.credentialAction !== 'SET_ENCRYPTED' &&
+    draft.credentialAction !== 'USE_ENV_SECRET' &&
+    draft.credentialAction !== 'CLEAR'
+  ) {
+    errors.push('Credential action could not be verified.');
+  }
+  const provider = typeof draft.provider === 'string' ? draft.provider.trim() : '';
+  if (!provider) {
+    errors.push('Select a provider.');
+  }
   const isExternal = provider === 'robase' || provider === 'brevo' || provider === 'resend';
 
   if (draft.channel === 'SMS' && provider !== 'console' && provider !== 'robase') {
@@ -1105,7 +1171,9 @@ export function validateProviderConfigProposalDraft(
   }
 
   if (isExternal) {
-    const rawUrl = (draft.baseUrl ?? '').trim().replace(/\/+$/, '');
+    const rawUrl = (typeof draft.baseUrl === 'string' ? draft.baseUrl : '')
+      .trim()
+      .replace(/\/+$/, '');
     const pinnedOrigin =
       provider === 'robase'
         ? 'https://api.robase.dev'
@@ -1121,14 +1189,18 @@ export function validateProviderConfigProposalDraft(
     }
   }
 
-  if (draft.channel === 'SMS' && draft.senderId && draft.senderId.trim().length > 0) {
+  if (
+    draft.channel === 'SMS' &&
+    typeof draft.senderId === 'string' &&
+    draft.senderId.trim().length > 0
+  ) {
     if (!/^[A-Za-z0-9][A-Za-z0-9 -]{1,9}[A-Za-z0-9]$/.test(draft.senderId.trim())) {
       errors.push('SMS Sender ID must be 3 to 11 alphanumeric characters.');
     }
   }
 
   if (draft.channel === 'EMAIL' && (provider === 'brevo' || provider === 'resend')) {
-    const fromEmail = (draft.fromEmail ?? '').trim();
+    const fromEmail = (typeof draft.fromEmail === 'string' ? draft.fromEmail : '').trim();
     if (
       !fromEmail ||
       !/^[^@\s,;"'<>()\\]+@[^@\s,;"'<>()\\]+\.[^@\s,;"'<>()\\]{2,63}$/.test(fromEmail)
@@ -1137,7 +1209,7 @@ export function validateProviderConfigProposalDraft(
         'Enter a valid verified sender email address (e.g. notifications@monienaija.ng).',
       );
     }
-    if (draft.replyToEmail && draft.replyToEmail.trim().length > 0) {
+    if (typeof draft.replyToEmail === 'string' && draft.replyToEmail.trim().length > 0) {
       if (
         !/^[^@\s,;"'<>()\\]+@[^@\s,;"'<>()\\]+\.[^@\s,;"'<>()\\]{2,63}$/.test(
           draft.replyToEmail.trim(),
@@ -1164,7 +1236,7 @@ export function validateProviderConfigProposalDraft(
         'Encrypted API keys can only be configured for external providers (Robase, Brevo, Resend).',
       );
     } else {
-      const key = (draft.apiKey ?? '').trim();
+      const key = (typeof draft.apiKey === 'string' ? draft.apiKey : '').trim();
       if (!key) {
         errors.push('Enter the provider API key to encrypt at rest.');
       } else if (/\s/.test(key)) {
@@ -1190,7 +1262,7 @@ export function validateProviderConfigProposalDraft(
   } else if (
     draft.credentialAction === 'KEEP_EXISTING' &&
     isExternal &&
-    !hasExistingStoredCredential
+    hasExistingStoredCredential !== true
   ) {
     errors.push(
       'No stored credential exists yet for this channel; select "Set / Rotate Encrypted API Key" or "Use Server Environment Secret".',
@@ -1199,12 +1271,22 @@ export function validateProviderConfigProposalDraft(
     errors.push('Cannot clear credentials while the external provider is enabled.');
   }
 
+  if (
+    draft.fromName !== undefined &&
+    draft.fromName !== null &&
+    (typeof draft.fromName !== 'string' ||
+      draft.fromName.trim().length > 100 ||
+      /[\r\n]/.test(draft.fromName))
+  ) {
+    errors.push('Sender name must be a single line of at most 100 characters.');
+  }
+
   const timeout = draft.requestTimeoutMs ?? 10000;
   if (!Number.isInteger(timeout) || timeout < 1000 || timeout > 60000) {
     errors.push('Request timeout must be an integer between 1,000 ms and 60,000 ms.');
   }
 
-  const trimmedReason = draft.reason.trim();
+  const trimmedReason = typeof draft.reason === 'string' ? draft.reason.trim() : '';
   if (trimmedReason.length < 10) {
     errors.push('Governance audit reason must be at least 10 characters.');
   } else if (trimmedReason.length > 500) {
