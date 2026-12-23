@@ -418,19 +418,70 @@ export interface TemplateDraftValidationInput {
   changeSummary: string;
 }
 
+/** Sequential delimiter scan: equal counts in the wrong order are still unbalanced. */
+function hasUnbalancedTemplateDelimiters(text: string): boolean {
+  let index = 0;
+  while (index < text.length) {
+    const open = text.indexOf('{{', index);
+    const close = text.indexOf('}}', index);
+    if (close !== -1 && (open === -1 || close < open)) return true;
+    if (open === -1) return false;
+    const end = text.indexOf('}}', open + 2);
+    if (end === -1) return true;
+    if (text.slice(open + 2, end).includes('{{')) return true;
+    index = end + 2;
+  }
+  return false;
+}
+
 export function validateTemplateDraft(input: TemplateDraftValidationInput): string[] {
   const errors: string[] = [];
   const { event, channel, subject, body, changeSummary } = input;
 
-  if (!event) {
+  if (!event || typeof event !== 'object' || Array.isArray(event)) {
     errors.push('Select a notification event from the catalogue.');
     return errors;
+  }
+  if (channel !== 'SMS' && channel !== 'EMAIL') {
+    errors.push('Select a managed notification channel (SMS or Email).');
+    return errors;
+  }
+  if (
+    typeof subject !== 'string' ||
+    typeof body !== 'string' ||
+    typeof changeSummary !== 'string'
+  ) {
+    errors.push('Template subject, body and change summary must be text.');
+    return errors;
+  }
+  if (typeof event.eventType !== 'string' || event.eventType.trim() === '') {
+    errors.push('The selected notification event could not be verified.');
+    return errors;
+  }
+  if (!Array.isArray(event.approvedVariables)) {
+    errors.push('The approved variable list for this event could not be verified.');
+    return errors;
+  }
+  const approvedNamesSeen = new Set<string>();
+  for (const variable of event.approvedVariables) {
+    if (
+      !variable ||
+      typeof variable !== 'object' ||
+      typeof variable.name !== 'string' ||
+      !/^[a-z][a-z0-9_]*$/.test(variable.name) ||
+      approvedNamesSeen.has(variable.name)
+    ) {
+      errors.push('The approved variable list for this event could not be verified.');
+      return errors;
+    }
+    approvedNamesSeen.add(variable.name);
   }
 
   if (
     event.deliveryClass === 'SECURITY' ||
+    !['SECURITY', 'TRANSACTIONAL', 'INFORMATIONAL'].includes(event.deliveryClass) ||
     SECURITY_LOCKED_EVENT_TYPES.has(event.eventType) ||
-    !event.templateEditable
+    event.templateEditable !== true
   ) {
     errors.push(
       `Event "${event.eventType}" is a mandatory SECURITY direct-send flow. Templates for OTP and credential events are fixed in code so secrets can never be persisted.`,
@@ -472,9 +523,7 @@ export function validateTemplateDraft(input: TemplateDraftValidationInput): stri
 
   // Unbalanced mustache braces check
   const combined = channel === 'EMAIL' ? `${subject}\n${body}` : body;
-  const openCount = (combined.match(/\{\{/g) ?? []).length;
-  const closeCount = (combined.match(/\}\}/g) ?? []).length;
-  if (openCount !== closeCount) {
+  if (hasUnbalancedTemplateDelimiters(combined)) {
     errors.push('Template contains unbalanced "{{" or "}}" variable delimiters.');
   }
 
@@ -556,10 +605,37 @@ export function renderSafeTemplatePreview(
   sampleOverrides: Record<string, string> = {},
 ): SafePreviewResult {
   const warnings: string[] = [];
+  const warn = (message: string) => {
+    if (!warnings.includes(message)) warnings.push(message);
+  };
   const approvedMap = new Map<string, string>();
-  for (const variable of event.approvedVariables) {
-    const candidate = sampleOverrides[variable.name] ?? variable.sampleValue;
-    approvedMap.set(variable.name, scrubSampleValue(candidate));
+  const variables = Array.isArray(event?.approvedVariables) ? event.approvedVariables : [];
+  if (!Array.isArray(event?.approvedVariables)) {
+    warn('The approved variable list could not be verified; no variables were substituted.');
+  }
+  for (const variable of variables) {
+    if (!variable || typeof variable !== 'object' || typeof variable.name !== 'string') {
+      warn('An approved variable entry could not be verified and was omitted.');
+      continue;
+    }
+    if (approvedMap.has(variable.name)) {
+      warn(
+        `Approved variable "{{${variable.name}}}" is listed more than once; the first entry was used.`,
+      );
+      continue;
+    }
+    if (
+      FORBIDDEN_VARIABLE_NAMES.has(variable.name.toLowerCase().replace(/[\s-]+/g, '_')) ||
+      !/^[a-z][a-z0-9_]*$/.test(variable.name)
+    ) {
+      warn(`Variable "{{${variable.name}}}" is not permitted in a safe preview and was omitted.`);
+      continue;
+    }
+    const override =
+      sampleOverrides && typeof sampleOverrides === 'object'
+        ? sampleOverrides[variable.name]
+        : undefined;
+    approvedMap.set(variable.name, scrubSampleValue(override ?? variable.sampleValue));
   }
 
   const resolvedVariables: Record<string, string> = {};
@@ -567,21 +643,27 @@ export function renderSafeTemplatePreview(
     source.replace(/\{\{([^{}]*)\}\}/g, (_full, rawName: string) => {
       const name = rawName.trim();
       if (!approvedMap.has(name)) {
-        warnings.push(
-          `Unapproved or unknown variable "{{${name}}}" was omitted during safe rendering.`,
-        );
+        warn(`Unapproved or unknown variable "{{${name}}}" was omitted during safe rendering.`);
         return '';
       }
       const value = approvedMap.get(name) ?? '';
       if (!value) {
-        warnings.push(`Approved variable "{{${name}}}" has an empty sample value.`);
+        warn(`Approved variable "{{${name}}}" has an empty sample value.`);
       }
       resolvedVariables[name] = value;
       return value;
     });
 
-  const renderedSubject = channel === 'EMAIL' ? substitute(subject ?? '') : null;
-  const renderedBody = substitute(body);
+  const subjectText = typeof subject === 'string' ? subject : '';
+  const bodyText = typeof body === 'string' ? body : '';
+  if (typeof body !== 'string') warn('The template body could not be verified.');
+  if (
+    hasUnbalancedTemplateDelimiters(channel === 'EMAIL' ? `${subjectText}\n${bodyText}` : bodyText)
+  ) {
+    warn('Template contains unbalanced "{{" or "}}" variable delimiters.');
+  }
+  const renderedSubject = channel === 'EMAIL' ? substitute(subjectText) : null;
+  const renderedBody = substitute(bodyText);
 
   return {
     renderedSubject,
@@ -593,9 +675,14 @@ export function renderSafeTemplatePreview(
   };
 }
 
-function scrubSampleValue(value: string): string {
+function scrubSampleValue(value: unknown): string {
+  if (typeof value !== 'string') return '';
   const trimmed = value.slice(0, 200);
-  if (/\brobe_[0-9a-f]{4,}\b/i.test(trimmed)) {
+  if (
+    /\b(robe_[0-9a-zA-Z_-]{4,}|xkeysib-[0-9a-zA-Z_-]{4,}|xsmtpsib-[0-9a-zA-Z_-]{4,}|re_[0-9a-zA-Z_-]{8,}|MNNPS1:[A-Za-z0-9._-]+:[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+)/.test(
+      trimmed,
+    )
+  ) {
     return '[REDACTED_CREDENTIAL]';
   }
   return trimmed;

@@ -57,94 +57,257 @@ interface Journal {
   lines: JournalLine[];
 }
 
-const validJournal = (value: any, id: string): value is Journal =>
-  value &&
-  value.id === id &&
-  typeof value.status === 'string' &&
-  typeof value.currency === 'string' &&
-  typeof value.accountingUnit === 'string' &&
-  Array.isArray(value.lines) &&
-  value.lines.every(
-    (line: any) =>
-      line &&
-      typeof line.id === 'string' &&
-      typeof line.accountId === 'string' &&
-      ['DEBIT', 'CREDIT'].includes(line.direction) &&
-      typeof line.amountMinor === 'string' &&
-      /^\d+$/.test(line.amountMinor),
+const isRecord = (value: unknown): value is Record<string, any> =>
+  !!value && typeof value === 'object' && !Array.isArray(value);
+const isText = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim() !== '' && value === value.trim();
+const isTextOrNull = (value: unknown): value is string | null => value === null || isText(value);
+const isDateText = (value: unknown): value is string =>
+  isText(value) && Number.isFinite(Date.parse(value));
+const isCurrency = (value: unknown): value is string =>
+  typeof value === 'string' && /^[A-Z]{3}$/.test(value);
+const isMinor = (value: unknown): value is string =>
+  typeof value === 'string' && /^\d+$/.test(value);
+const isPositiveMinor = (value: unknown): value is string => isMinor(value) && BigInt(value) > 0n;
+
+/** Reversal kind and its journal links must agree; a kind alone is not a recorded fact. */
+function validReversalState(value: unknown, journalId: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (value.kind === 'NORMAL')
+    return value.reversalOfJournalId === null && value.reversedByJournalId === null;
+  if (value.kind === 'IS_REVERSAL')
+    return (
+      isText(value.reversalOfJournalId) &&
+      value.reversalOfJournalId !== journalId &&
+      value.reversedByJournalId === null
+    );
+  if (value.kind === 'REVERSED')
+    return (
+      value.reversalOfJournalId === null &&
+      isText(value.reversedByJournalId) &&
+      value.reversedByJournalId !== journalId
+    );
+  return false;
+}
+
+function validInstitution(value: unknown): boolean {
+  return (
+    value === null ||
+    (isRecord(value) &&
+      isText(value.id) &&
+      isText(value.code) &&
+      isText(value.name) &&
+      isText(value.status))
   );
+}
+
+function validSourceLink(value: unknown): boolean {
+  return (
+    value === null ||
+    (isRecord(value) &&
+      isText(value.type) &&
+      isText(value.id) &&
+      isTextOrNull(value.reference) &&
+      isText(value.status) &&
+      [
+        'JOURNAL_ID',
+        'CLAIM_JOURNAL_ID',
+        'DURABLE_INBOUND_LINK',
+        'LEGACY_RECEIPT_JOURNAL',
+        'DIRECT_CREDIT_JOURNAL',
+      ].includes(value.linkedBy) &&
+      typeof value.navigable === 'boolean')
+  );
+}
+
+/** Double-entry lines: unique ids, positive minor amounts, debits equal credits. */
+function validBalancedLines(lines: unknown, detailed: boolean): boolean {
+  if (!Array.isArray(lines) || lines.length < 2) return false;
+  const ids = new Set<string>();
+  const numbers = new Set<number>();
+  let debit = 0n;
+  let credit = 0n;
+  for (const line of lines) {
+    if (!isRecord(line) || !isText(line.id) || ids.has(line.id)) return false;
+    ids.add(line.id);
+    if (!isText(line.accountId)) return false;
+    if (line.direction !== 'DEBIT' && line.direction !== 'CREDIT') return false;
+    if (!isPositiveMinor(line.amountMinor)) return false;
+    if (line.direction === 'DEBIT') debit += BigInt(line.amountMinor);
+    else credit += BigInt(line.amountMinor);
+    if (detailed) {
+      if (!Number.isSafeInteger(line.lineNumber) || line.lineNumber < 1) return false;
+      if (numbers.has(line.lineNumber)) return false;
+      numbers.add(line.lineNumber);
+      if (
+        !isText(line.accountCode) ||
+        !isText(line.accountName) ||
+        !isText(line.accountType) ||
+        !isText(line.institutionalScope) ||
+        !isTextOrNull(line.institutionId) ||
+        !isCurrency(line.currency) ||
+        !isText(line.accountingUnit)
+      )
+        return false;
+    }
+  }
+  return debit > 0n && debit === credit;
+}
+
+export const validJournal = (value: any, id: string): value is Journal =>
+  isRecord(value) &&
+  isText(id) &&
+  value.id === id &&
+  isText(value.status) &&
+  isCurrency(value.currency) &&
+  isText(value.accountingUnit) &&
+  (value.reference === undefined || isTextOrNull(value.reference)) &&
+  (value.description === undefined || isTextOrNull(value.description)) &&
+  (value.createdAt === undefined || isDateText(value.createdAt)) &&
+  (value.reversalOfJournalId === undefined || isTextOrNull(value.reversalOfJournalId)) &&
+  (value.reversalOfJournalId === undefined ||
+    value.reversalOfJournalId === null ||
+    value.reversalOfJournalId !== id) &&
+  (value.idempotencyKey === undefined || isText(value.idempotencyKey)) &&
+  validBalancedLines(value.lines, false);
 
 /**
  * Finance-operations payloads are validated before they reach the render tree. A screen that
  * assumed the shape would throw on a partial response and take the whole ledger desk down with it;
  * an unreadable payload is reported instead, and the governed reversal workflow above is untouched.
  */
-function validJournalDetail(value: any): value is LedgerJournalDetail {
+export function validJournalDetail(value: any): value is LedgerJournalDetail {
   return (
-    !!value &&
-    ['NORMAL', 'IS_REVERSAL', 'REVERSED'].includes(value.reversal?.kind) &&
-    (value.institution === null || typeof value.institution?.name === 'string') &&
-    (value.source === null ||
-      (typeof value.source?.type === 'string' && typeof value.source?.navigable === 'boolean')) &&
+    isRecord(value) &&
+    isText(value.id) &&
+    isTextOrNull(value.reference) &&
+    isTextOrNull(value.description) &&
+    isText(value.status) &&
+    isCurrency(value.currency) &&
+    isText(value.accountingUnit) &&
+    isMinor(value.totalMinor) &&
+    Number.isSafeInteger(value.lineCount) &&
     Array.isArray(value.lines) &&
-    value.lines.every(
-      (line: any) =>
-        line &&
-        typeof line.id === 'string' &&
-        typeof line.accountCode === 'string' &&
-        typeof line.accountName === 'string' &&
-        typeof line.direction === 'string' &&
-        typeof line.amountMinor === 'string' &&
-        typeof line.currency === 'string',
+    value.lineCount === value.lines.length &&
+    validInstitution(value.institution) &&
+    validSourceLink(value.source) &&
+    validReversalState(value.reversal, value.id) &&
+    isDateText(value.createdAt) &&
+    isDateText(value.postedAt) &&
+    Date.parse(value.postedAt) >= Date.parse(value.createdAt) &&
+    isText(value.idempotencyKey) &&
+    isTextOrNull(value.correlationId) &&
+    isRecord(value.metadata) &&
+    validBalancedLines(value.lines, true)
+  );
+}
+
+export function validEligibility(value: any): value is ReversalEligibility {
+  if (!isRecord(value)) return false;
+  if (
+    !isText(value.journalId) ||
+    typeof value.eligible !== 'boolean' ||
+    !['REQUEST_REVERSAL', 'AWAIT_APPROVAL', 'EXECUTE_REVERSAL', 'NONE'].includes(
+      value.nextAction,
+    ) ||
+    !isText(value.nextActionLabel) ||
+    !isText(value.reasonCode) ||
+    !isText(value.reason)
+  )
+    return false;
+  if (
+    !isRecord(value.permissions) ||
+    typeof value.permissions.canView !== 'boolean' ||
+    typeof value.permissions.canRequest !== 'boolean' ||
+    typeof value.permissions.canExecute !== 'boolean'
+  )
+    return false;
+  // A named write step must carry the matching server permission; the UI never
+  // offers a reversal step the eligibility read itself does not permit.
+  if (value.nextAction === 'REQUEST_REVERSAL' && !value.permissions.canRequest) return false;
+  if (value.nextAction === 'EXECUTE_REVERSAL' && !value.permissions.canExecute) return false;
+  if (
+    value.approval !== null &&
+    !(
+      isRecord(value.approval) &&
+      isText(value.approval.approvalId) &&
+      isText(value.approval.status) &&
+      isDateText(value.approval.requestedAt) &&
+      isDateText(value.approval.expiresAt) &&
+      Date.parse(value.approval.expiresAt) > Date.parse(value.approval.requestedAt) &&
+      isText(value.approval.requestedBy) &&
+      isTextOrNull(value.approval.approvedBy) &&
+      isText(value.approval.actionType) &&
+      isText(value.approval.resourceType) &&
+      isText(value.approval.reason)
     )
-  );
-}
-
-function validEligibility(value: any): value is ReversalEligibility {
+  )
+    return false;
+  if (
+    !Array.isArray(value.blockers) ||
+    !value.blockers.every(
+      (blocker: any) =>
+        isRecord(blocker) &&
+        isText(blocker.code) &&
+        isText(blocker.message) &&
+        isText(blocker.action),
+    )
+  )
+    return false;
   return (
-    !!value &&
-    typeof value.nextActionLabel === 'string' &&
-    Array.isArray(value.blockers) &&
-    typeof value.permissions?.canExecute === 'boolean' &&
-    typeof value.governance?.note === 'string' &&
-    (value.approval === null ||
-      (typeof value.approval?.approvalId === 'string' &&
-        typeof value.approval?.reason === 'string' &&
-        typeof value.approval?.expiresAt === 'string'))
+    isRecord(value.governance) &&
+    isText(value.governance.actionType) &&
+    isText(value.governance.resourceType) &&
+    isText(value.governance.makerRole) &&
+    isText(value.governance.checkerRole) &&
+    isText(value.governance.note)
   );
 }
 
-function validJournalSearch(value: any): value is JournalSearchResponse {
-  const text = (v: unknown) => typeof v === 'string' && v.trim() !== '';
-  const date = (v: unknown) => text(v) && Number.isFinite(Date.parse(v as string));
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  if (!Array.isArray(value.items)) return false;
-  if (!Number.isSafeInteger(value.total) || value.total < value.items.length) return false;
-  if (!date(value.range?.from) || !date(value.range?.to)) return false;
+export function validJournalSearch(value: any): value is JournalSearchResponse {
+  if (!isRecord(value) || !Array.isArray(value.items)) return false;
+  if (!Number.isSafeInteger(value.total) || value.total < 0) return false;
+  if (!Number.isSafeInteger(value.limit) || value.limit < 1) return false;
+  if (!Number.isSafeInteger(value.offset) || value.offset < 0) return false;
+  if (value.items.length > value.limit) return false;
+  if (value.offset + value.items.length > value.total) return false;
+  if (typeof value.hasMore !== 'boolean') return false;
+  if (value.hasMore !== value.offset + value.items.length < value.total) return false;
+  if (!isRecord(value.range) || !isDateText(value.range.from) || !isDateText(value.range.to))
+    return false;
   if (Date.parse(value.range.to) < Date.parse(value.range.from)) return false;
-  if (!['PLATFORM', 'INSTITUTIONS', 'NONE'].includes(value.scope?.mode)) return false;
-  if (!Array.isArray(value.scope?.institutionIds)) return false;
-  if (!value.scope.institutionIds.every(text)) return false;
+  if (!isRecord(value.scope)) return false;
+  if (!['PLATFORM', 'INSTITUTIONS', 'NONE'].includes(value.scope.mode)) return false;
+  if (!Array.isArray(value.scope.institutionIds)) return false;
+  if (!value.scope.institutionIds.every(isText)) return false;
+  if (new Set(value.scope.institutionIds).size !== value.scope.institutionIds.length) return false;
   if (value.scope.mode === 'NONE' && value.scope.institutionIds.length > 0) return false;
+  if (typeof value.scope.platformFunctionGranted !== 'boolean') return false;
+  if (
+    !Array.isArray(value.supportedReferenceForms) ||
+    !value.supportedReferenceForms.every(isText) ||
+    new Set(value.supportedReferenceForms).size !== value.supportedReferenceForms.length
+  )
+    return false;
   const ids = new Set<string>();
   return value.items.every((record: any) => {
-    if (!record || typeof record !== 'object' || Array.isArray(record)) return false;
-    if (!text(record.id) || ids.has(record.id)) return false;
+    if (!isRecord(record) || !isText(record.id) || ids.has(record.id)) return false;
     ids.add(record.id);
     return (
-      (record.reference === null || text(record.reference)) &&
-      text(record.status) &&
-      text(record.currency) &&
-      typeof record.totalMinor === 'string' &&
-      /^\d+$/.test(record.totalMinor) &&
-      (record.institution === null ||
-        (text(record.institution?.name) && text(record.institution?.code))) &&
-      (record.source === null ||
-        (text(record.source?.type) &&
-          text(record.source?.id) &&
-          (record.source.reference === null || text(record.source.reference)))) &&
-      ['NORMAL', 'IS_REVERSAL', 'REVERSED'].includes(record.reversal?.kind) &&
-      date(record.postedAt)
+      isTextOrNull(record.reference) &&
+      isTextOrNull(record.description) &&
+      isText(record.status) &&
+      isCurrency(record.currency) &&
+      isText(record.accountingUnit) &&
+      isMinor(record.totalMinor) &&
+      Number.isSafeInteger(record.lineCount) &&
+      record.lineCount >= 2 &&
+      validInstitution(record.institution) &&
+      validSourceLink(record.source) &&
+      validReversalState(record.reversal, record.id) &&
+      isDateText(record.createdAt) &&
+      isDateText(record.postedAt) &&
+      Date.parse(record.postedAt) >= Date.parse(record.createdAt)
     );
   });
 }

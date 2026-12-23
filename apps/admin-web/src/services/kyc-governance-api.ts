@@ -209,9 +209,129 @@ export const PremblyCredentialApi = {
     ),
 };
 
+export const TIER_EVIDENCE_CODES: readonly TierEvidenceCode[] = [
+  'BVN',
+  'NIN',
+  'PHONE',
+  'BIOMETRIC',
+  'ADDRESS',
+  'ADDRESS_VERIFICATION',
+  'UTILITY_BILL',
+  'GPS',
+  'IDENTITY_DOCUMENT',
+  'DATE_OF_BIRTH',
+  'OCCUPATION',
+  'SOURCE_OF_FUNDS',
+  'SOURCE_OF_WEALTH',
+  'BUSINESS_PURPOSE',
+  'PEP_SCREENING',
+  'SANCTIONS_SCREENING',
+  'CUSTOMER_RISK_ASSESSMENT',
+  'ENHANCED_DUE_DILIGENCE',
+];
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === 'object' && !Array.isArray(value);
+const isText = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim() !== '' && value === value.trim();
+const isDateText = (value: unknown): value is string =>
+  isText(value) && Number.isFinite(Date.parse(value));
+
+function validEvidenceList(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.every((code) => TIER_EVIDENCE_CODES.includes(code as TierEvidenceCode)) &&
+    new Set(value).size === value.length
+  );
+}
+
+function validRequirements(value: unknown): boolean {
+  if (!isRecord(value) || !validEvidenceList(value.all)) return false;
+  if (!Array.isArray(value.any)) return false;
+  const groups = new Set<string>();
+  for (const group of value.any) {
+    if (!Array.isArray(group) || group.length === 0 || !validEvidenceList(group)) return false;
+    const key = [...group].sort().join('|');
+    if (groups.has(key)) return false;
+    groups.add(key);
+  }
+  return true;
+}
+
+function validTierLevels(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    validRequirements(value.LEVEL_1) &&
+    validRequirements(value.LEVEL_2) &&
+    validRequirements(value.LEVEL_3)
+  );
+}
+
+/**
+ * A recorded tier-policy definition is only usable as the editor baseline when
+ * every level carries documented evidence codes and a coherent effective
+ * window. Anything else fails the read closed instead of seeding a proposal
+ * from a partially understood policy.
+ */
+export function validKycTierPolicyDefinition(value: unknown): value is KycTierPolicyDefinition {
+  return (
+    isRecord(value) &&
+    value.regulatoryRequirementsConfirmed === true &&
+    isDateText(value.effectiveFrom) &&
+    (value.effectiveUntil === null ||
+      (isDateText(value.effectiveUntil) &&
+        Date.parse(value.effectiveUntil) > Date.parse(value.effectiveFrom))) &&
+    validTierLevels(value.regulatory) &&
+    validTierLevels(value.operator)
+  );
+}
+
+export function validKycTierPolicyVersions(value: unknown): value is KycTierPolicyVersion[] {
+  if (!Array.isArray(value)) return false;
+  let previous = Number.POSITIVE_INFINITY;
+  for (const item of value) {
+    if (!isRecord(item)) return false;
+    if (!Number.isSafeInteger(item.version) || (item.version as number) < 1) return false;
+    // The editor treats the first row as the head version, so the read must
+    // actually be in strictly descending version order.
+    if ((item.version as number) >= previous) return false;
+    previous = item.version as number;
+    if (!validKycTierPolicyDefinition(item.definition)) return false;
+    if (!isText(item.maker_id) || !isText(item.checker_id) || !isDateText(item.approved_at))
+      return false;
+  }
+  return true;
+}
+
+export function validKycTierPolicyProposals(value: unknown): value is KycTierPolicyProposal[] {
+  if (!Array.isArray(value)) return false;
+  const ids = new Set<string>();
+  for (const item of value) {
+    if (!isRecord(item) || !isText(item.id) || ids.has(item.id)) return false;
+    ids.add(item.id);
+    if (!validKycTierPolicyDefinition(item.definition)) return false;
+    if (!['REQUESTED', 'APPROVED', 'REJECTED'].includes(item.state as string)) return false;
+    if (!isText(item.maker_id)) return false;
+    if (!Number.isSafeInteger(item.expected_version) || (item.expected_version as number) < 0)
+      return false;
+    if (!isDateText(item.expires_at)) return false;
+  }
+  return true;
+}
+
 export const KycTierPolicyApi = {
-  versions: () => ApiClient.get<KycTierPolicyVersion[]>('/internal/kyc/tier-policies'),
-  proposals: () => ApiClient.get<KycTierPolicyProposal[]>('/internal/kyc/tier-policies/proposals'),
+  versions: async (): Promise<KycTierPolicyVersion[]> => {
+    const value: unknown = await ApiClient.get('/internal/kyc/tier-policies');
+    if (!validKycTierPolicyVersions(value))
+      throw new Error('Published tier-policy versions could not be verified.');
+    return value;
+  },
+  proposals: async (): Promise<KycTierPolicyProposal[]> => {
+    const value: unknown = await ApiClient.get('/internal/kyc/tier-policies/proposals');
+    if (!validKycTierPolicyProposals(value))
+      throw new Error('Tier-policy proposals could not be verified.');
+    return value;
+  },
   propose: (input: {
     requestId: string;
     expectedVersion: number;
