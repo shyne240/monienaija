@@ -9,6 +9,17 @@ jest.mock('../src/services/api-client', () => ({
 const get = ApiClient.get as jest.Mock;
 const post = ApiClient.post as jest.Mock;
 
+// jsdom's crypto (jest-environment-jsdom 29.7 / jsdom 20) has getRandomValues
+// but no randomUUID, which createKycRequestId requires before proposing; in a
+// secure browser context it exists. Stub a deterministic UUID for this suite
+// so the propose path reaches the (mocked) POST instead of failing locally.
+if (typeof globalThis.crypto.randomUUID !== 'function') {
+  Object.defineProperty(globalThis.crypto, 'randomUUID', {
+    configurable: true,
+    value: () => '11111111-1111-4111-8111-111111111111',
+  });
+}
+
 const status = {
   provider: 'PREMBLY',
   encryptionAvailable: true,
@@ -101,4 +112,13 @@ test('K10 a recorded proposal survives a failed refresh and is not reported as f
   ).toBeTruthy();
   expect(screen.queryByText(/proposal outcome is not confirmed/)).toBeNull();
   expect(post).toHaveBeenCalledTimes(1);
+  expect(post).toHaveBeenCalledWith(
+    '/internal/kyc/providers/prembly/credential-proposals',
+    expect.objectContaining({
+      requestId: '11111111-1111-4111-8111-111111111111',
+      environment: 'sandbox',
+      operation: 'SET',
+      apiKey: 'synthetic-key-value',
+    }),
+  );
 });

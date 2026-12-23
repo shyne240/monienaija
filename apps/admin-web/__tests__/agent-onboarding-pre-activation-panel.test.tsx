@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { AgentOnboardingPreActivationPanel } from '../src/components/AgentOnboardingPreActivationPanel';
 import { ApiClient } from '../src/services/api-client';
 
@@ -34,7 +34,13 @@ test('G07 a malformed limits read is an error, never no-limit-profile, and reloa
   expect(screen.queryByText(/No active limit profile is assigned/)).toBeNull();
   expect(screen.queryByTestId('pre-activation-gaps')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Reload effective limits' }));
-  expect(await screen.findByText(/No active limit profile is assigned/)).toBeTruthy();
+  // Exact EmptyState title: the NO_EFFECTIVE_LIMITS gap detail repeats the same
+  // sentence, so a substring regex matches both elements.
+  expect(
+    await screen.findByText(
+      'No active limit profile is assigned to this class. Limit-governed operations cannot resolve a profile — this is NOT the same as unlimited.',
+    ),
+  ).toBeTruthy();
   expect(screen.getByText(/limit-assignment read succeeded/)).toBeTruthy();
   expect(screen.getByTestId('pre-activation-gaps').textContent).toContain('NO_EFFECTIVE_LIMITS');
 });
@@ -47,9 +53,18 @@ test('G07 an unverified fee preview errors instead of reading forever', async ()
   );
   render(<AgentOnboardingPreActivationPanel agentClassId="cls-1" agentClass={agentClass} />);
   fireEvent.click(screen.getByRole('button', { name: 'Show configuration detail' }));
-  expect(await screen.findByText(/Preview response could not be verified/)).toBeTruthy();
+  // The unverified-preview error renders in both the fee and commission cells,
+  // so scope the query to the fee cell instead of matching the whole panel.
+  expect(
+    await within(screen.getByTestId('pre-activation-fee-CASH_TO_WALLET')).findByText(
+      /Preview response could not be verified/,
+    ),
+  ).toBeTruthy();
   expect(screen.getByTestId('pre-activation-fee-CASH_TO_WALLET').textContent).not.toContain(
     'reading…',
+  );
+  expect(screen.getByTestId('pre-activation-commission-CASH_TO_WALLET').textContent).toContain(
+    'Preview response could not be verified.',
   );
 });
 
