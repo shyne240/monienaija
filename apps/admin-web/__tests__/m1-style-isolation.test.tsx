@@ -253,7 +253,15 @@ describe('M1 style isolation — embedded workflows keep their own presentation'
     });
 
     const workspace = view.container.querySelector('.cm-workspace')!;
-    expect(collectMnClasses(workspace)).toEqual([]);
+    // C16: the class panel inside Customer 360 now reports its states through the
+    // shared workflow-states design system (mn-state*/mn-btn*), which is app-wide
+    // shared chrome, not pilot styling. Pilot-owned scopes (mn-dir-*, mn-shell,
+    // mn-login, …) must still never paint the workspace.
+    expect(
+      collectMnClasses(workspace).filter(
+        (name) => !name.startsWith('mn-state') && !name.startsWith('mn-btn'),
+      ),
+    ).toEqual([]);
     expect(view.container.querySelector('.mn-dir-panel')).toBeNull();
     expect(view.queryByRole('heading', { name: 'Customer directory' })).toBeNull();
   });

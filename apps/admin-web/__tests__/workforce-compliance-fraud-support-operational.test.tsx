@@ -54,6 +54,9 @@ describe('Workforce Compliance, Fraud, KYC Review & Support Operational Surfaces
           total: 1,
           page: 1,
           limit: 15,
+          // K01 verifies the queue envelope, pagination included; a queue
+          // without it is an unverified read, never a rendered queue.
+          pagination: { page: 1, limit: 15, total: 1, totalPages: 1 },
           counts: {
             total: 1,
             pendingReview: 1,

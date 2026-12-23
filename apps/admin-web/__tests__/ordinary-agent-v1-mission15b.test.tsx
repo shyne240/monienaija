@@ -970,10 +970,18 @@ describe('Mission 15B — Ordinary Agent V1 Admin Web Completion', () => {
     fireEvent.click(shell.getByRole('button', { name: 'Open Agent' }));
     expect(await shell.findByLabelText('Target Agent class')).toBeTruthy();
     expect(shell.queryByRole('button', { name: 'Reclassify Agent (Policy blocked)' })).toBeNull();
-    // The submit button stays disabled until a DIFFERENT class and a reason are supplied.
+    // Until a DIFFERENT class and a reason are supplied the switch cannot be
+    // sent: G26 reports both as a ValidationState on submit instead of a
+    // silently disabled button, and no class write is issued.
+    fireEvent.click(shell.getByRole('button', { name: 'Reclassify Agent' }));
     expect(
-      (shell.getByRole('button', { name: 'Reclassify Agent' }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+      await shell.findByText('Select a different active Agent class before submitting.'),
+    ).toBeTruthy();
+    expect(shell.getByText('Audit reason is required before reclassifying an Agent.')).toBeTruthy();
+    expect(ApiClient.post).not.toHaveBeenCalledWith(
+      `/internal/agents/${AGENT_ID}/class`,
+      expect.anything(),
+    );
     // D6 (PIN unlock) remains genuinely policy-blocked — no unlock action exists in V1.
     expect(
       (

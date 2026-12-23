@@ -211,11 +211,16 @@ test('drawer shows live readiness, previews withdrawn services, and submits the 
   fireEvent.change(screen.getByLabelText('Class change reason'), {
     target: { value: 'Outlet downgraded after review' },
   });
-  // Submitting is gated on acknowledging the withdrawal.
+  // Submitting is gated on acknowledging the withdrawal. G26 reports that as a
+  // ValidationState on submit instead of a silently disabled button, and no
+  // switch is sent until the acknowledgement is given.
   const submit = screen.getByRole('button', { name: 'Reclassify Agent' }) as HTMLButtonElement;
-  expect(submit.disabled).toBe(true);
+  fireEvent.click(submit);
+  expect(
+    await screen.findByText('Acknowledge the withdrawn services before submitting.'),
+  ).toBeTruthy();
+  expect(switched).toHaveLength(0);
   fireEvent.click(screen.getByLabelText('Acknowledge withdrawn services'));
-  await waitFor(() => expect(submit.disabled).toBe(false));
   fireEvent.click(submit);
 
   await waitFor(() => expect(switched).toHaveLength(1));
@@ -279,9 +284,12 @@ test('a blocked target class disables the switch and names every blocking reason
   fireEvent.change(screen.getByLabelText('Class change reason'), {
     target: { value: 'Attempt a blocked switch' },
   });
+  // G26: a blocking preview is a ValidationState on submit, not a silently
+  // disabled button — and the switch is still never sent.
+  fireEvent.click(screen.getByRole('button', { name: 'Reclassify Agent' }));
   expect(
-    (screen.getByRole('button', { name: 'Reclassify Agent' }) as HTMLButtonElement).disabled,
-  ).toBe(true);
+    await screen.findByText('The selected class switch is blocked by the impact preview.'),
+  ).toBeTruthy();
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 
@@ -317,8 +325,10 @@ test('a late class projection for the previous Agent never lands in the new draw
   await screen.findByText('AG-400');
   const views = screen.getAllByRole('button', { name: 'Open Agent' });
   fireEvent.click(views[0]);
-  if (screen.queryByRole('button', { name: 'Back to directory' })) fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
-  if (screen.queryByRole('button', { name: 'Back to directory' })) fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
+  if (screen.queryByRole('button', { name: 'Back to directory' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
+  if (screen.queryByRole('button', { name: 'Back to directory' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to directory' }));
   fireEvent.click(screen.getAllByRole('button', { name: 'Open Agent' })[1]);
 
   const panel = await screen.findByTestId('agent-class-readiness');
