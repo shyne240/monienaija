@@ -1,5 +1,6 @@
 import './agent-funding-request-form.css';
 import React, { useMemo, useState } from 'react';
+import { ValidationState } from '../../design-system/workflow-states';
 
 /**
  * Approved frame B2 — "Prepare a funding request".
@@ -95,14 +96,73 @@ export function AgentFundingRequestForm({
   // can seed it without reformatting on every keystroke and moving the caret.
   const amountMinor = useMemo(() => nairaToMinor(amount), [amount]);
   const amountInvalid = amount.trim().length > 0 && amountMinor === null;
+  const amountZero = amountMinor !== null && !/^[1-9]\d*$/.test(amountMinor);
   const reasonRemaining = REASON_MAX - reason.length;
+  const [attempted, setAttempted] = useState(false);
+  // G16: missing/zero amount and a missing reason are a reachable validation
+  // state on submit, not a silently disabled button. Parent-imposed blocks
+  // (submitDisabled/disabled: permission, MFA, lock, storage) stay disabled.
+  const issues = [
+    ...(amount.trim().length === 0
+      ? [{ field: 'Amount', message: 'Enter the amount in naira.', fieldId: 'funding-amount' }]
+      : amountInvalid
+        ? [
+            {
+              field: 'Amount',
+              message: 'Enter a whole naira amount with at most two decimal places.',
+              fieldId: 'funding-amount',
+            },
+          ]
+        : amountZero
+          ? [
+              {
+                field: 'Amount',
+                message: 'Enter an amount greater than zero.',
+                fieldId: 'funding-amount',
+              },
+            ]
+          : []),
+    ...(reason.trim().length === 0
+      ? [
+          {
+            field: 'Business reason',
+            message: 'Enter the business reason the approver will read.',
+            fieldId: 'funding-reason',
+          },
+        ]
+      : []),
+    ...(reason.length > REASON_MAX
+      ? [
+          {
+            field: 'Business reason',
+            message: `Shorten the reason to ${REASON_MAX} characters or fewer; it is not truncated for you.`,
+            fieldId: 'funding-reason',
+          },
+        ]
+      : []),
+    ...(reference.length > 120
+      ? [
+          {
+            field: 'Internal reference',
+            message:
+              'Shorten the reference to 120 characters or fewer; it is not truncated for you.',
+            fieldId: 'funding-reference',
+          },
+        ]
+      : []),
+  ];
+  const handleSubmit = () => {
+    setAttempted(true);
+    if (issues.length > 0) return;
+    onSubmit();
+  };
 
   const previewRows: Array<[string, string]> = [
     ['Agent', agentBusinessName?.trim() || 'Business name not recorded'],
     ['Reference', agentReference ?? '—'],
-    ['Direction', direction],
-    ['Amount', amountMinor ? minorToNaira(amountMinor) : '—'],
-    ['Minor units', amountMinor ?? '—'],
+    ['Direction', direction === 'FUND' || direction === 'DEFUND' ? direction : 'Not verified'],
+    ['Amount', amountMinor && !amountZero ? minorToNaira(amountMinor) : '—'],
+    ['Minor units', amountMinor && !amountZero ? amountMinor : '—'],
     ['Currency', 'NGN'],
     ['Fee', 'Not estimated here'],
     ['Commission', 'Not estimated here'],
@@ -126,20 +186,18 @@ export function AgentFundingRequestForm({
             <fieldset className="mn-freq__fieldset" disabled={disabled}>
               <legend className="mn-freq__label">Direction</legend>
               <div className="mn-freq__directions">
-                {(
-                  [
-                    {
-                      value: 'FUND' as const,
-                      title: 'Fund the Agent',
-                      help: 'Credits the Agent float from the platform funding pool.',
-                    },
-                    {
-                      value: 'DEFUND' as const,
-                      title: 'Defund the Agent',
-                      help: 'Debits the Agent float back to the pool.',
-                    },
-                  ]
-                ).map((option) => (
+                {[
+                  {
+                    value: 'FUND' as const,
+                    title: 'Fund the Agent',
+                    help: 'Credits the Agent float from the platform funding pool.',
+                  },
+                  {
+                    value: 'DEFUND' as const,
+                    title: 'Defund the Agent',
+                    help: 'Debits the Agent float back to the pool.',
+                  },
+                ].map((option) => (
                   <label
                     key={option.value}
                     className={[
@@ -171,8 +229,13 @@ export function AgentFundingRequestForm({
               <span className="mn-freq__label">Amount</span>
               <span className="mn-freq__amount-row">
                 <input
+                  id="funding-amount"
                   className="mn-freq__amount"
                   aria-label="Funding amount in naira"
+                  aria-invalid={attempted && issues.some((issue) => issue.field === 'Amount')}
+                  aria-describedby={
+                    attempted && issues.length > 0 ? 'funding-form-validation' : undefined
+                  }
                   value={amount}
                   onChange={(event) => onAmountChange(event.target.value)}
                   disabled={disabled}
@@ -187,9 +250,11 @@ export function AgentFundingRequestForm({
               >
                 {amountInvalid
                   ? 'Enter a whole naira amount with at most two decimal places. Nothing is submitted while this is unreadable.'
-                  : amountMinor
-                    ? `Sent as ${Number(amountMinor).toLocaleString('en-NG')} minor units. The request never carries a float.`
-                    : 'Entered in naira; sent as minor units. The request never carries a float.'}
+                  : amountZero
+                    ? 'Enter an amount greater than zero. Nothing is submitted for a zero amount.'
+                    : amountMinor
+                      ? `Sent as ${amountMinor.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} minor units. The request never carries a float.`
+                      : 'Entered in naira; sent as minor units. The request never carries a float.'}
               </span>
             </label>
 
@@ -219,16 +284,29 @@ export function AgentFundingRequestForm({
                 </span>
               </span>
               <textarea
+                id="funding-reason"
                 className="mn-freq__textarea"
                 aria-label="Funding reason"
+                aria-invalid={
+                  attempted && issues.some((issue) => issue.field === 'Business reason')
+                }
+                aria-describedby={
+                  attempted && issues.length > 0 ? 'funding-form-validation' : undefined
+                }
                 value={reason}
-                onChange={(event) => onReasonChange(event.target.value.slice(0, REASON_MAX))}
+                onChange={(event) => onReasonChange(event.target.value)}
                 disabled={disabled}
                 rows={4}
-                maxLength={REASON_MAX}
               />
-              {reasonRemaining < 60 ? (
-                <span className="mn-freq__amount-note">{reasonRemaining} characters remaining.</span>
+              {reasonRemaining < 0 ? (
+                <span className="mn-freq__amount-note mn-freq__amount-note--error" role="alert">
+                  {Math.abs(reasonRemaining)} characters over the {REASON_MAX} limit. Shorten it;
+                  nothing is truncated for you.
+                </span>
+              ) : reasonRemaining < 60 ? (
+                <span className="mn-freq__amount-note">
+                  {reasonRemaining} characters remaining.
+                </span>
               ) : null}
             </label>
 
@@ -236,12 +314,15 @@ export function AgentFundingRequestForm({
               <label className="mn-freq__field">
                 <span className="mn-freq__label">Internal reference (optional)</span>
                 <input
+                  id="funding-reference"
                   className="mn-freq__input"
                   aria-label="Internal reference"
+                  aria-invalid={
+                    attempted && issues.some((issue) => issue.field === 'Internal reference')
+                  }
                   value={reference}
                   onChange={(event) => onReferenceChange(event.target.value)}
                   disabled={disabled}
-                  maxLength={120}
                 />
                 <span className="mn-freq__amount-note">
                   Stored on the request and searchable later. Nothing is inferred from it.
@@ -315,6 +396,10 @@ export function AgentFundingRequestForm({
         </aside>
       </div>
 
+      {attempted && issues.length > 0 ? (
+        <ValidationState id="funding-form-validation" issues={issues} />
+      ) : null}
+
       <div className="mn-freq__footer">
         <p className="mn-freq__footer-note">
           <span className="mn-freq__dot mn-freq__dot--gold" aria-hidden="true" />
@@ -324,8 +409,8 @@ export function AgentFundingRequestForm({
         <button
           type="button"
           className="mn-freq__submit"
-          onClick={onSubmit}
-          disabled={submitDisabled || disabled || amountInvalid || !amountMinor}
+          onClick={handleSubmit}
+          disabled={submitDisabled || disabled}
         >
           {submitLabel}
         </button>

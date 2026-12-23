@@ -1,5 +1,6 @@
 import './agent-funding-detail.css';
 import React from 'react';
+import { ErrorState } from '../../design-system/workflow-states';
 
 /**
  * Approved frame C2 — "Request detail" for the checker.
@@ -53,20 +54,59 @@ export interface VerificationLine {
   state: CheckState;
 }
 
+const isText = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0;
+
+/** G12/G13/G18: a state is only verified when its fields agree with each other. */
+export function fundingRecordConflicts(request: FundingDetailRequest): string[] {
+  const conflicts: string[] = [];
+  if (request.direction !== 'FUND' && request.direction !== 'DEFUND') {
+    conflicts.push(
+      'The direction is neither FUND nor DEFUND, so no fund or defund action is assumed.',
+    );
+  }
+  if (!/^\d+$/.test(request.amountMinor ?? '') || !isText(request.currency)) {
+    conflicts.push('The amount or currency could not be verified.');
+  }
+  const rejected = request.approvalStatus === 'REJECTED' || request.status === 'REJECTED';
+  const executedClaim = request.status === 'EXECUTED' || request.approvalStatus === 'CONSUMED';
+  if (
+    rejected &&
+    (isText(request.approvalApprovedBy) || isText(request.journalId) || executedClaim)
+  ) {
+    conflicts.push(
+      'The record is rejected but also carries an approver, journal or executed state.',
+    );
+  }
+  if (executedClaim && !isText(request.journalId)) {
+    conflicts.push('Execution is claimed without a journal receipt.');
+  }
+  if (isText(request.journalId) && !executedClaim) {
+    conflicts.push('A journal is present but the request state does not confirm execution.');
+  }
+  if (
+    isText(request.approvalApprovedBy) &&
+    !['APPROVED', 'CONSUMED'].includes(request.approvalStatus)
+  ) {
+    conflicts.push('An approver is recorded but the approval state is not approved or consumed.');
+  }
+  return conflicts;
+}
+
 /**
  * Masks a hex digest the way the approved frame does: first four and last four characters.
  * A digest is evidence of identity, not a value anyone types, so the full string is not shown and
  * the short form still lets two people confirm they are looking at the same request.
  */
 export function maskDigest(digest: string): string {
-  if (!digest) return '—';
+  if (!isText(digest)) return '—';
   if (digest.length <= 10) return digest;
   return `${digest.slice(0, 4)}••••••••${digest.slice(-4)}`;
 }
 
 /** Shortens a principal id to its trailing credential segment, which is the part that distinguishes it. */
 export function shortPrincipal(principalId: string): string {
-  if (!principalId) return '—';
+  if (!isText(principalId)) return '—';
   const segment = principalId.split(':').pop() ?? principalId;
   return segment.length > 12 ? `${segment.slice(0, 8)}…` : segment;
 }
@@ -79,42 +119,54 @@ export function deriveVerification(
   request: FundingDetailRequest,
   callerPrincipalId: string | null,
 ): VerificationLine[] {
-  const decided = Boolean(request.approvalApprovedBy);
-  const executed = Boolean(request.journalId);
-  const expired = request.approvalStatus === 'EXPIRED';
   const rejected = request.approvalStatus === 'REJECTED' || request.status === 'REJECTED';
+  const expired = request.approvalStatus === 'EXPIRED';
+  const decided =
+    isText(request.approvalApprovedBy) &&
+    ['APPROVED', 'CONSUMED'].includes(request.approvalStatus) &&
+    !rejected;
+  const executedClaim = request.status === 'EXECUTED' || request.approvalStatus === 'CONSUMED';
+  const executed = executedClaim && isText(request.journalId) && !rejected;
+  const callerKnown = isText(callerPrincipalId) && isText(request.requesterPrincipalId);
 
   return [
     {
       label: 'Maker ≠ checker',
       value:
-        callerPrincipalId && request.requesterPrincipalId === callerPrincipalId
+        callerKnown && request.requesterPrincipalId === callerPrincipalId
           ? 'You submitted this request'
-          : 'You did not submit this request',
+          : callerKnown
+            ? 'You did not submit this request'
+            : 'Not verified — you did not submit this request is not confirmed without a caller identity',
       // A Controller viewing their OWN request is the one case that must read as a failure, because
       // the server will refuse the decision. Telling them before they click is the point.
-      state:
-        callerPrincipalId && request.requesterPrincipalId === callerPrincipalId ? 'failed' : 'verified',
+      state: !callerKnown
+        ? 'pending'
+        : request.requesterPrincipalId === callerPrincipalId
+          ? 'failed'
+          : 'verified',
     },
     {
       label: 'Request fingerprint',
       value: maskDigest(request.requestHash),
-      state: request.requestHash ? 'verified' : 'pending',
+      state: isText(request.requestHash) ? 'verified' : 'pending',
     },
     {
       label: 'Approval fingerprint',
       value: maskDigest(request.approvalFingerprint),
-      state: request.approvalFingerprint ? 'verified' : 'pending',
+      state: isText(request.approvalFingerprint) ? 'verified' : 'pending',
     },
     {
       label: 'Decision recorded',
       value: decided
         ? `By ${shortPrincipal(request.approvalApprovedBy ?? '')}`
-        : rejected
-          ? 'Rejected'
-          : expired
-            ? 'Window closed — no decision'
-            : 'No decision recorded yet',
+        : isText(request.approvalApprovedBy) && !rejected
+          ? 'Approver recorded, but the approval state does not confirm the decision'
+          : rejected
+            ? 'Rejected'
+            : expired
+              ? 'Window closed — no decision'
+              : 'No decision recorded yet',
       state: decided ? 'verified' : rejected || expired ? 'failed' : 'pending',
     },
     {
@@ -126,7 +178,11 @@ export function deriveVerification(
     },
     {
       label: 'Posted to ledger',
-      value: executed ? `Journal ${shortPrincipal(request.journalId ?? '')}` : 'Not posted',
+      value: executed
+        ? `Journal ${shortPrincipal(request.journalId ?? '')}`
+        : executedClaim || isText(request.journalId)
+          ? 'Execution and journal receipt do not agree — posting is not verified'
+          : 'Not posted',
       state: executed ? 'verified' : 'pending',
     },
   ];
@@ -148,8 +204,27 @@ export function AgentFundingDetail({
   onBack: () => void;
 }) {
   const verification = deriveVerification(request, callerPrincipalId);
-  const approved = Boolean(request.approvalApprovedBy);
-  const executed = Boolean(request.journalId);
+  const conflicts = fundingRecordConflicts(request);
+  const rejected = request.approvalStatus === 'REJECTED' || request.status === 'REJECTED';
+  const approved =
+    isText(request.approvalApprovedBy) &&
+    ['APPROVED', 'CONSUMED'].includes(request.approvalStatus) &&
+    !rejected;
+  const executed =
+    (request.status === 'EXECUTED' || request.approvalStatus === 'CONSUMED') &&
+    isText(request.journalId) &&
+    !rejected;
+  const directionLabel =
+    request.direction === 'FUND'
+      ? 'Fund'
+      : request.direction === 'DEFUND'
+        ? 'Defund'
+        : 'Direction not verified for';
+  const statusLabel = isText(request.approvalStatus)
+    ? request.approvalStatus === 'REQUESTED'
+      ? 'AWAITING APPROVAL'
+      : request.approvalStatus
+    : 'STATUS NOT VERIFIED';
 
   return (
     <section className="mn-fdet" aria-label="Funding request detail">
@@ -162,19 +237,39 @@ export function AgentFundingDetail({
       <div className="mn-fdet__title-row">
         <div>
           <h2 className="mn-fdet__title">
-            {request.direction === 'FUND' ? 'Fund' : 'Defund'}{' '}
-            {agentBusinessName?.trim() || (agentReference ? agentReference : `Agent ${request.agentId.slice(0, 8)}…`)}
+            {directionLabel}{' '}
+            {agentBusinessName?.trim() ||
+              (agentReference
+                ? agentReference
+                : `Agent ${isText(request.agentId) ? `${request.agentId.slice(0, 8)}…` : 'not verified'}`)}
           </h2>
           <p className="mn-fdet__meta">
-            <span className={`mn-fdet__pill mn-fdet__pill--${request.approvalStatus.toLowerCase()}`}>
-              {request.approvalStatus === 'REQUESTED' ? 'AWAITING APPROVAL' : request.approvalStatus}
+            <span
+              className={`mn-fdet__pill mn-fdet__pill--${isText(request.approvalStatus) ? request.approvalStatus.toLowerCase().replace(/[^a-z0-9-]/g, '-') : 'unknown'}`}
+            >
+              {statusLabel}
             </span>{' '}
-            Request <code>{request.reference || request.id}</code> · prepared by{' '}
-            {shortPrincipal(request.requesterPrincipalId)} · {formatTimestamp(request.createdAt)}
+            Request{' '}
+            <code>
+              {isText(request.reference)
+                ? request.reference
+                : isText(request.id)
+                  ? request.id
+                  : 'not verified'}
+            </code>{' '}
+            · prepared by {shortPrincipal(request.requesterPrincipalId)} ·{' '}
+            {formatTimestamp(request.createdAt)}
           </p>
         </div>
         <p className="mn-fdet__big-amount">{formatMinor(request.amountMinor, request.currency)}</p>
       </div>
+
+      {conflicts.length > 0 ? (
+        <ErrorState
+          title="This funding record could not be verified"
+          description={conflicts.join(' ')}
+        />
+      ) : null}
 
       <div className="mn-fdet__columns">
         <div className="mn-fdet__main">
@@ -186,7 +281,9 @@ export function AgentFundingDetail({
                 value={
                   request.direction === 'FUND'
                     ? 'FUND — credit the Agent float from the platform pool'
-                    : 'DEFUND — debit the Agent float back to the pool'
+                    : request.direction === 'DEFUND'
+                      ? 'DEFUND — debit the Agent float back to the pool'
+                      : 'Not verified — the direction is neither FUND nor DEFUND'
                 }
               />
               <Row
@@ -194,23 +291,39 @@ export function AgentFundingDetail({
                 value={
                   agentBusinessName?.trim()
                     ? `${agentBusinessName.trim()}${agentReference ? ` · ${agentReference}` : ''}`
-                    : `Agent ${request.agentId} · business name withheld (reading the Agent directory needs agent.view, which this inbox does not require)`
+                    : `Agent ${isText(request.agentId) ? request.agentId : 'not verified'} · business name withheld (reading the Agent directory needs agent.view, which this inbox does not require)`
                 }
               />
               <Row label="Amount" value={formatMinor(request.amountMinor, request.currency)} />
               <Row
                 label="Minor units"
-                value={`${Number(request.amountMinor).toLocaleString('en-NG')} · ${request.currency}`}
+                value={
+                  /^\d+$/.test(request.amountMinor ?? '') && isText(request.currency)
+                    ? `${request.amountMinor.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} · ${request.currency}`
+                    : 'Not verified'
+                }
               />
               <Row
                 label="Agent float now → after posting"
                 value="Not shown — a projected figure would invite arithmetic that fees may change at execution"
               />
-              <Row label="Fees and commission" value="Computed by the posting, not by this request" />
-              <Row label="Internal reference" value={request.reference || 'None'} />
-              <Row label="Reason given by the maker" value={request.reason} stacked />
-              {request.rejectionReason ? (
+              <Row
+                label="Fees and commission"
+                value="Computed by the posting, not by this request"
+              />
+              <Row
+                label="Internal reference"
+                value={isText(request.reference) ? request.reference : 'None'}
+              />
+              <Row
+                label="Reason given by the maker"
+                value={isText(request.reason) ? request.reason : 'No reason recorded'}
+                stacked
+              />
+              {isText(request.rejectionReason) ? (
                 <Row label="Rejection reason" value={request.rejectionReason} stacked />
+              ) : rejected ? (
+                <Row label="Rejection reason" value="No rejection reason recorded" stacked />
               ) : null}
             </dl>
           </section>
@@ -243,14 +356,18 @@ export function AgentFundingDetail({
           <section className="mn-fdet__card">
             <h3 className="mn-fdet__card-title">Two steps, one decision-maker</h3>
             <ol className="mn-fdet__steps">
-              <li className={`mn-fdet__step ${approved ? 'mn-fdet__step--done' : 'mn-fdet__step--active'}`}>
+              <li
+                className={`mn-fdet__step ${approved || rejected ? 'mn-fdet__step--done' : 'mn-fdet__step--active'}`}
+              >
                 <span className="mn-fdet__step-n">1</span>
                 <span>
                   <strong>Approve or reject</strong>
                   <span className="mn-fdet__step-detail">
                     {approved
                       ? 'Decision recorded. No journal was posted by this step.'
-                      : 'Your decision is recorded against this request. No journal is posted.'}
+                      : rejected
+                        ? 'Rejection recorded. No journal was posted by this step.'
+                        : 'Your decision is recorded against this request. No journal is posted.'}
                   </span>
                 </span>
               </li>
@@ -269,9 +386,9 @@ export function AgentFundingDetail({
               </li>
             </ol>
             <p className="mn-fdet__note">
-              Approval expires {formatTimestamp(request.approvalExpiresAt)} — {remaining(request.approvalExpiresAt, now)}.
-              If it lapses before execution, the approved request can no longer be executed and a new
-              request is needed.
+              Approval expires {formatTimestamp(request.approvalExpiresAt)} —{' '}
+              {remaining(request.approvalExpiresAt, now)}. If it lapses before execution, the
+              approved request can no longer be executed and a new request is needed.
             </p>
           </section>
         </aside>
@@ -301,7 +418,7 @@ export function remaining(expiresAt: string, now: number): string {
 }
 
 function formatMinor(minor: string, currency: string): string {
-  if (!/^\d+$/.test(minor)) return '—';
+  if (!isText(currency) || !/^\d+$/.test(minor ?? '')) return '—';
   const padded = minor.padStart(3, '0');
   const whole = padded.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return `${currency === 'NGN' ? '₦' : `${currency} `}${whole}.${padded.slice(-2)}`;

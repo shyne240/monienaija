@@ -98,3 +98,29 @@ describe('remainingLabel', () => {
     expect(remainingLabel('not-a-date', NOW)).toBe('Expiry unreadable');
   });
 });
+
+describe('G12/G13/G18 verified ladder states', () => {
+  it('does not mark the ledger done for execution claimed without a journal', () => {
+    const ladder = deriveLadder(at({ status: 'EXECUTED', approvalStatus: 'CONSUMED' }));
+    expect(ladder[2].state).toBe('current');
+    expect(ladder[3].state).toBe('pending');
+  });
+
+  it('does not mark execution or ledger done on a rejected record with a journal', () => {
+    const ladder = deriveLadder(
+      at({ status: 'REJECTED', approvalStatus: 'REJECTED', journalId: 'journal-1' }),
+    );
+    expect(ladder[1].state).toBe('failed');
+    expect(ladder[2].state).toBe('pending');
+    expect(ladder[3].state).toBe('pending');
+  });
+
+  it('marks execution failed when an approved request passes its window', () => {
+    const ladder = deriveLadder(
+      at({ approvalStatus: 'APPROVED', approvalExpiresAt: '2020-01-01T00:00:00.000Z' }),
+    );
+    expect(ladder[1].state).toBe('done');
+    expect(ladder[2].state).toBe('failed');
+    expect(ladder[3].state).toBe('pending');
+  });
+});

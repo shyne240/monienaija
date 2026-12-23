@@ -1,5 +1,6 @@
 import './agent-funding-submitted.css';
 import React from 'react';
+import { ErrorState } from '../../design-system/workflow-states';
 
 /**
  * Approved frame B4 — "Request submitted — waiting on Finance".
@@ -49,13 +50,21 @@ interface LadderStep {
  * rather than guessing that they succeeded. A ladder that overstates progress is worse than one
  * that stalls visibly.
  */
+const isText = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0;
+
 export function deriveLadder(request: SubmittedFundingRequest): LadderStep[] {
   const approval = request.approvalStatus;
-  const executed = request.status === 'EXECUTED' || approval === 'CONSUMED';
   const rejected = request.status === 'REJECTED' || approval === 'REJECTED';
-  const approved = approval === 'APPROVED' || executed;
+  const executedClaim = request.status === 'EXECUTED' || approval === 'CONSUMED';
+  // G13: execution is only done when the state and the journal receipt agree,
+  // and never on a rejected record (G18).
+  const executed = executedClaim && isText(request.journalId) && !rejected;
+  const journalConflict = !rejected && executedClaim !== isText(request.journalId);
+  const approved = !rejected && (approval === 'APPROVED' || approval === 'CONSUMED');
   const expired =
     approval === 'EXPIRED' || (approval === 'REQUESTED' && isPast(request.approvalExpiresAt));
+  const executionWindowClosed = approved && !executed && isPast(request.approvalExpiresAt);
 
   return [
     {
@@ -67,19 +76,44 @@ export function deriveLadder(request: SubmittedFundingRequest): LadderStep[] {
     {
       key: 'approval',
       title: 'Awaiting approval',
-      detail: rejected ? 'Rejected by the Controller' : expired ? 'Window closed' : 'Finance Controller, independent',
+      detail: rejected
+        ? 'Rejected by the Controller'
+        : expired
+          ? 'Window closed'
+          : approved
+            ? 'Approved by the Controller'
+            : 'Finance Controller, independent',
       state: rejected || expired ? 'failed' : approved ? 'done' : 'current',
     },
     {
       key: 'execution',
       title: 'Awaiting execution',
-      detail: executed ? 'Posted by the approving Controller' : 'Same Controller, separate step',
-      state: rejected || expired ? 'pending' : executed ? 'done' : approved ? 'current' : 'pending',
+      detail: executed
+        ? 'Posted by the approving Controller'
+        : journalConflict
+          ? 'Execution and journal receipt do not agree — not verified'
+          : executionWindowClosed
+            ? 'Window closed before execution'
+            : 'Same Controller, separate step',
+      state:
+        rejected || expired
+          ? 'pending'
+          : executed
+            ? 'done'
+            : executionWindowClosed
+              ? 'failed'
+              : approved
+                ? 'current'
+                : 'pending',
     },
     {
       key: 'ledger',
       title: 'Posted to ledger',
-      detail: request.journalId ? 'Journal receipt issued' : 'Only execution creates a journal',
+      detail: executed
+        ? 'Journal receipt issued'
+        : journalConflict
+          ? 'Journal receipt could not be verified against the request state'
+          : 'Only execution creates a journal',
       state: executed ? 'done' : 'pending',
     },
   ];
@@ -121,17 +155,61 @@ export function AgentFundingSubmittedCard({
   busy: boolean;
 }) {
   const ladder = deriveLadder(request);
-  const expired = request.approvalStatus === 'EXPIRED';
-  const awaiting = request.approvalStatus === 'REQUESTED';
+  const rejected = request.status === 'REJECTED' || request.approvalStatus === 'REJECTED';
+  const executed =
+    (request.status === 'EXECUTED' || request.approvalStatus === 'CONSUMED') &&
+    isText(request.journalId) &&
+    !rejected;
+  const approved = !rejected && request.approvalStatus === 'APPROVED' && !executed;
+  const expired =
+    request.approvalStatus === 'EXPIRED' ||
+    (request.approvalStatus === 'REQUESTED' && isPast(request.approvalExpiresAt));
+  const awaiting = request.approvalStatus === 'REQUESTED' && !expired;
+  const conflicts: string[] = [];
+  if (request.direction !== 'FUND' && request.direction !== 'DEFUND') {
+    conflicts.push(
+      'The direction is neither FUND nor DEFUND, so no fund or defund action is assumed.',
+    );
+  }
+  if (
+    !rejected &&
+    (request.status === 'EXECUTED' || request.approvalStatus === 'CONSUMED') !==
+      isText(request.journalId)
+  ) {
+    conflicts.push('Execution and journal receipt do not agree, so posting is not verified.');
+  }
+  if (rejected && isText(request.journalId)) {
+    conflicts.push('The record is rejected but also carries a journal receipt.');
+  }
+  const title = rejected
+    ? 'Funding request rejected'
+    : executed
+      ? 'Funding request executed'
+      : approved
+        ? 'Funding approved — awaiting execution'
+        : expired
+          ? 'Funding request expired'
+          : 'Request submitted — waiting on Finance';
+  const directionLabel =
+    request.direction === 'FUND'
+      ? 'Fund'
+      : request.direction === 'DEFUND'
+        ? 'Defund'
+        : 'Direction not verified for';
 
   return (
     <section className="mn-fsub" aria-label="Funding request submitted">
       <div className="mn-fsub__head">
         <div>
-          <h3 className="mn-fsub__title">Request submitted — waiting on Finance</h3>
+          <h3 className="mn-fsub__title">{title}</h3>
           <p className="mn-fsub__lede">
-            Nothing has moved. The request is stored and is visible only to an independent Finance
-            Controller, in their approval queue.
+            {executed
+              ? 'The approved request has been executed and a journal receipt is attached.'
+              : rejected
+                ? 'The independent Finance Controller rejected this request. Nothing has moved.'
+                : approved
+                  ? 'Approval is recorded. Nothing has moved until the same Controller executes it as a separate step.'
+                  : 'Nothing has moved. The request is stored and is visible only to an independent Finance Controller, in their approval queue.'}
           </p>
         </div>
       </div>
@@ -142,19 +220,32 @@ export function AgentFundingSubmittedCard({
             <div className="mn-fsub__summary">
               <div>
                 <p className="mn-fsub__summary-title">
-                  {request.direction === 'FUND' ? 'Fund' : 'Defund'}{' '}
+                  {directionLabel}{' '}
                   {agentBusinessName?.trim() || 'an Agent without a recorded business name'}
                 </p>
                 <p className="mn-fsub__summary-meta">
-                  Request <code>{request.reference || request.id}</code>
+                  Request{' '}
+                  <code>
+                    {isText(request.reference)
+                      ? request.reference
+                      : isText(request.id)
+                        ? request.id
+                        : 'not verified'}
+                  </code>
                   {agentReference ? ` · ${agentReference}` : ''}
                 </p>
               </div>
               <div className="mn-fsub__summary-right">
                 <span className={`mn-fsub__pill mn-fsub__pill--${statusTone(request)}`}>
-                  {request.approvalStatus || request.status}
+                  {isText(request.approvalStatus)
+                    ? request.approvalStatus
+                    : isText(request.status)
+                      ? request.status
+                      : 'STATUS NOT VERIFIED'}
                 </span>
-                <p className="mn-fsub__summary-amount">{formatMinor(request.amountMinor, request.currency)}</p>
+                <p className="mn-fsub__summary-amount">
+                  {formatMinor(request.amountMinor, request.currency)}
+                </p>
               </div>
             </div>
 
@@ -172,12 +263,31 @@ export function AgentFundingSubmittedCard({
               ))}
             </ol>
 
+            {conflicts.length > 0 ? (
+              <ErrorState
+                title="This funding record could not be verified"
+                description={conflicts.join(' ')}
+              />
+            ) : null}
+            {rejected ? (
+              <p className="mn-fsub__muted" data-testid="funding-rejection-reason">
+                Rejection reason:{' '}
+                {isText(request.rejectionReason)
+                  ? request.rejectionReason
+                  : 'No rejection reason recorded.'}
+              </p>
+            ) : null}
+
             <div className="mn-fsub__note" role="note">
               <strong>Your job on this request is finished.</strong>
               <span>
-                {expired
-                  ? 'The approval window closed. This request can be neither approved nor executed — prepare a new one.'
-                  : 'You may read it at any time, and a rejection reason is shown here. If the approval window closes first, the request expires and you prepare a new one.'}
+                {executed
+                  ? 'Execution is complete. Read the request for its journal receipt.'
+                  : rejected
+                    ? 'This request cannot be executed. Prepare a new one if the need remains.'
+                    : expired
+                      ? 'The approval window closed. This request can be neither approved nor executed — prepare a new one.'
+                      : 'You may read it at any time, and a rejection reason is shown here. If the approval window closes first, the request expires and you prepare a new one.'}
               </span>
             </div>
           </section>
@@ -194,7 +304,12 @@ export function AgentFundingSubmittedCard({
               A last-7-days list across Agents is not available: this revision exposes prepared
               requests per Agent only. Open the request below to read its current state.
             </p>
-            <button type="button" className="mn-fsub__secondary" onClick={onOpenRequest} disabled={busy}>
+            <button
+              type="button"
+              className="mn-fsub__secondary"
+              onClick={onOpenRequest}
+              disabled={busy}
+            >
               Read this request
             </button>
           </section>
@@ -204,7 +319,11 @@ export function AgentFundingSubmittedCard({
           <section className="mn-fsub__card">
             <h4 className="mn-fsub__card-title">Approval window</h4>
             <p className="mn-fsub__window" data-testid="funding-window-remaining">
-              {awaiting ? remainingLabel(request.approvalExpiresAt, now) : request.approvalStatus}
+              {awaiting || approved
+                ? remainingLabel(request.approvalExpiresAt, now)
+                : isText(request.approvalStatus)
+                  ? request.approvalStatus
+                  : 'STATUS NOT VERIFIED'}
             </p>
             <p className="mn-fsub__muted">
               The clock starts at submission and cannot be extended. Shown to you and to the
@@ -220,7 +339,12 @@ export function AgentFundingSubmittedCard({
                   <strong>Read the request</strong>
                   <span className="mn-fsub__muted">Immutable once submitted.</span>
                 </span>
-                <button type="button" className="mn-fsub__link" onClick={onOpenRequest} disabled={busy}>
+                <button
+                  type="button"
+                  className="mn-fsub__link"
+                  onClick={onOpenRequest}
+                  disabled={busy}
+                >
                   Open
                 </button>
               </li>
@@ -229,7 +353,12 @@ export function AgentFundingSubmittedCard({
                   <strong>Prepare another request</strong>
                   <span className="mn-fsub__muted">For a different Agent, or this one later.</span>
                 </span>
-                <button type="button" className="mn-fsub__link" onClick={onPrepareAnother} disabled={busy}>
+                <button
+                  type="button"
+                  className="mn-fsub__link"
+                  onClick={onPrepareAnother}
+                  disabled={busy}
+                >
                   Open
                 </button>
               </li>
@@ -247,14 +376,20 @@ export function AgentFundingSubmittedCard({
 }
 
 function statusTone(request: SubmittedFundingRequest): string {
-  if (request.status === 'EXECUTED' || request.approvalStatus === 'CONSUMED') return 'done';
+  if (
+    (request.status === 'EXECUTED' || request.approvalStatus === 'CONSUMED') &&
+    isText(request.journalId) &&
+    request.status !== 'REJECTED' &&
+    request.approvalStatus !== 'REJECTED'
+  )
+    return 'done';
   if (request.status === 'REJECTED' || request.approvalStatus === 'REJECTED') return 'failed';
   if (request.approvalStatus === 'EXPIRED') return 'failed';
   return 'pending';
 }
 
 function formatMinor(minor: string, currency: string): string {
-  if (!/^\d+$/.test(minor)) return '—';
+  if (!isText(currency) || !/^\d+$/.test(minor ?? '')) return '—';
   const padded = minor.padStart(3, '0');
   const whole = padded.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return `${currency === 'NGN' ? '₦' : `${currency} `}${whole}.${padded.slice(-2)}`;

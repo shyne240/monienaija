@@ -3,10 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import { AgentFundingEligibilitySelector } from './AgentFundingEligibilitySelector';
-import {
-  AgentFundingRequestForm,
-  nairaToMinor,
-} from './AgentFundingRequestForm';
+import { AgentFundingRequestForm, nairaToMinor } from './AgentFundingRequestForm';
 import { AgentFundingReviewStep } from './AgentFundingReviewStep';
 import { AgentFundingSubmittedCard } from './AgentFundingSubmittedCard';
 
@@ -916,10 +913,7 @@ function AgentFundingWorkspace({
       )}
       {/* Choosing an Agent in the picker loads its instructions immediately; this button remains as
           the recovery path after a failed read and for the direct-entry field above. */}
-      <button
-        disabled={busy || !trimmedAgentId || !mfa}
-        onClick={() => void guarded(() => load())}
-      >
+      <button disabled={busy || !trimmedAgentId || !mfa} onClick={() => void guarded(() => load())}>
         {selected ? 'Reload funding instructions' : 'Load funding instructions'}
       </button>
 
@@ -1058,15 +1052,19 @@ function AgentFundingWorkspace({
               !hasFunction(direction) ||
               !!draft ||
               storageError ||
-              !trimmedAgentId ||
-              !reason.trim() ||
-              !nairaToMinor(amountNaira)
+              !trimmedAgentId
+              // G16: amount/reason problems are the form's reachable
+              // ValidationState, not a silently disabled Review button.
+              // Permission, MFA, lock, draft and storage blocks above stay.
             }
             // The form's own submit opens the review step; nothing is stored or sent until the
             // operator has seen the exact instruction and answered the three attestations.
             onSubmit={() => setShowReview(true)}
           />
-          {showReview && !draft && nairaToMinor(amountNaira) ? (
+          {showReview &&
+          !draft &&
+          /^[1-9]\d*$/.test(nairaToMinor(amountNaira) ?? '') &&
+          reason.trim() ? (
             <AgentFundingReviewStep
               direction={direction}
               amountNaira={amountNaira}
@@ -1079,7 +1077,7 @@ function AgentFundingWorkspace({
               submitterLabel={
                 principal?.roles.includes('AGENT_NETWORK_MANAGER')
                   ? 'this Agent Network Manager'
-                  : principal?.roles[0] ?? 'this operator'
+                  : (principal?.roles[0] ?? 'this operator')
               }
               onBack={() => setShowReview(false)}
               onSubmit={() => {
@@ -1088,7 +1086,12 @@ function AgentFundingWorkspace({
               }}
               busy={busy}
               disabled={
-                Boolean(reviewLock) || externalMutationBlocked || !canWrite || !mfa || !!draft || storageError
+                Boolean(reviewLock) ||
+                externalMutationBlocked ||
+                !canWrite ||
+                !mfa ||
+                !!draft ||
+                storageError
               }
             />
           ) : null}
@@ -1278,8 +1281,8 @@ function AgentFundingWorkspace({
                    workspace; only this surface does not link it. Never tell a session that its
                    access is missing when the missing piece is the handoff, not the function. */
                 <p role="note" data-testid="funding-journal-handoff-unwired">
-                  This session holds the <code>ledger.view</code> function. Open the journal in
-                  the Ledger workspace using the reference above.
+                  This session holds the <code>ledger.view</code> function. Open the journal in the
+                  Ledger workspace using the reference above.
                 </p>
               ) : (
                 /* No journal details beyond the reference already shown, and no claim about what

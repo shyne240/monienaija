@@ -75,12 +75,21 @@ describe('deriveVerification', () => {
   });
 
   it('reports rejection and expiry as failed rather than still pending', () => {
-    expect(line(deriveVerification(at({ approvalStatus: 'REJECTED' }), CHECKER), 'Decision recorded')?.state).toBe('failed');
-    expect(line(deriveVerification(at({ approvalStatus: 'EXPIRED' }), CHECKER), 'Decision recorded')?.state).toBe('failed');
+    expect(
+      line(deriveVerification(at({ approvalStatus: 'REJECTED' }), CHECKER), 'Decision recorded')
+        ?.state,
+    ).toBe('failed');
+    expect(
+      line(deriveVerification(at({ approvalStatus: 'EXPIRED' }), CHECKER), 'Decision recorded')
+        ?.state,
+    ).toBe('failed');
   });
 
   it('never claims a posting before a journal exists', () => {
-    for (const request of [at({}), at({ approvalStatus: 'APPROVED', approvalApprovedBy: CHECKER })]) {
+    for (const request of [
+      at({}),
+      at({ approvalStatus: 'APPROVED', approvalApprovedBy: CHECKER }),
+    ]) {
       const lines = deriveVerification(request, CHECKER);
       expect(line(lines, 'Posted to ledger')?.state).toBe('pending');
       expect(line(lines, 'Posted to ledger')?.value).toMatch(/Not posted/i);
@@ -89,7 +98,11 @@ describe('deriveVerification', () => {
 
   it('reports a posting once the journal exists', () => {
     const lines = deriveVerification(
-      at({ status: 'EXECUTED', approvalStatus: 'CONSUMED', journalId: 'a31e536e-389a-4a8a-85ac-d4a1a67426f5' }),
+      at({
+        status: 'EXECUTED',
+        approvalStatus: 'CONSUMED',
+        journalId: 'a31e536e-389a-4a8a-85ac-d4a1a67426f5',
+      }),
       CHECKER,
     );
     expect(line(lines, 'Posted to ledger')?.state).toBe('verified');
@@ -120,8 +133,14 @@ describe('shortPrincipal', () => {
   it('reduces a principal id to its distinguishing tail', () => {
     // Short tails are returned whole — truncating a 10-character id would remove information
     // without saving space.
-    expect(shortPrincipal('https://idp.example.com:local-admin-credential:maker0001')).toBe('maker0001');
-    expect(shortPrincipal('https://idp.example.com:local-admin-credential:287e947a9ed20b7e3cfd99ad8e7ffd04')).toBe('287e947a…');
+    expect(shortPrincipal('https://idp.example.com:local-admin-credential:maker0001')).toBe(
+      'maker0001',
+    );
+    expect(
+      shortPrincipal(
+        'https://idp.example.com:local-admin-credential:287e947a9ed20b7e3cfd99ad8e7ffd04',
+      ),
+    ).toBe('287e947a…');
   });
 
   it('handles an empty principal without throwing', () => {
@@ -140,5 +159,29 @@ describe('remaining', () => {
 
   it('reports seconds in the last minute rather than "0 min left"', () => {
     expect(remaining('2026-12-13T22:42:30.000Z', NOW)).toBe('30 s left');
+  });
+});
+
+describe('G12/G13/G18 verified funding states', () => {
+  it('does not verify maker separation without a caller identity', () => {
+    expect(line(deriveVerification(at({}), null), 'Maker ≠ checker')?.state).toBe('pending');
+  });
+
+  it('does not verify a posting on a rejected record carrying a journal', () => {
+    const lines = deriveVerification(
+      at({ status: 'REJECTED', approvalStatus: 'REJECTED', journalId: 'journal-1' }),
+      CHECKER,
+    );
+    expect(line(lines, 'Posted to ledger')?.state).toBe('pending');
+    expect(line(lines, 'Decision recorded')?.state).toBe('failed');
+  });
+
+  it('does not verify execution claimed without a journal receipt', () => {
+    const lines = deriveVerification(
+      at({ status: 'EXECUTED', approvalStatus: 'CONSUMED', journalId: null }),
+      CHECKER,
+    );
+    expect(line(lines, 'Posted to ledger')?.state).toBe('pending');
+    expect(line(lines, 'Posted to ledger')?.value).toMatch(/not verified/i);
   });
 });

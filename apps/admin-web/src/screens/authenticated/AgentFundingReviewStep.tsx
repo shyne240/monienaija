@@ -1,5 +1,6 @@
 import './agent-funding-review.css';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { ErrorState, ValidationState } from '../../design-system/workflow-states';
 
 /**
  * Approved frame B3 — "Review before you submit".
@@ -62,20 +63,81 @@ export function AgentFundingReviewStep({
     checkedReason: false,
   });
   const allAttested = attested.checkedBusiness && attested.checkedAmount && attested.checkedReason;
+  const [attempted, setAttempted] = useState(false);
+  // G19: attestations belong to the exact instruction shown. If direction,
+  // amount, reason, reference or Agent changes, they must be answered again.
+  useEffect(() => {
+    setAttested({ checkedBusiness: false, checkedAmount: false, checkedReason: false });
+    setAttempted(false);
+  }, [direction, amountNaira, amountMinor, reason, reference, agentBusinessName, agentReference]);
+  const amountMinorValid = /^[1-9]\d*$/.test(amountMinor ?? '');
+  const amountNairaValid = /^\d+(\.\d{1,2})?$/.test((amountNaira ?? '').trim().replace(/,/g, ''));
+  const amountPairConsistent = (() => {
+    if (!amountMinorValid || !amountNairaValid) return false;
+    const cleaned = amountNaira.trim().replace(/,/g, '');
+    const [whole, fraction = ''] = cleaned.split('.');
+    const derived = `${whole}${fraction.padEnd(2, '0')}`.replace(/^0+(?=\d)/, '') || '0';
+    return derived === amountMinor;
+  })();
+  const instructionIssues = [
+    ...(direction !== 'FUND' && direction !== 'DEFUND'
+      ? ['The direction is neither FUND nor DEFUND, so no defund instruction is assumed.']
+      : []),
+    ...(!amountPairConsistent
+      ? ['The naira amount and minor units do not agree, so the amount cannot be attested.']
+      : []),
+    ...(reason.trim().length === 0 ? ['No business reason is recorded for this instruction.'] : []),
+    ...(!Number.isSafeInteger(approvalTtlSeconds) || approvalTtlSeconds <= 0
+      ? ['The approval window could not be verified.']
+      : []),
+  ];
+  const handleSubmit = () => {
+    setAttempted(true);
+    if (!allAttested || instructionIssues.length > 0) return;
+    onSubmit();
+  };
 
   const rows: Array<[string, string]> = [
-    ['Direction', direction === 'FUND' ? 'Fund — credit the Agent float from the pool' : 'Defund — debit the Agent float back to the pool'],
-    ['Amount', `₦${amountNaira}`],
-    ['Amount sent to the API', `${Number(amountMinor).toLocaleString('en-NG')} minor units (kobo) · NGN`],
+    [
+      'Direction',
+      direction === 'FUND'
+        ? 'Fund — credit the Agent float from the pool'
+        : direction === 'DEFUND'
+          ? 'Defund — debit the Agent float back to the pool'
+          : 'Not verified — neither FUND nor DEFUND',
+    ],
+    ['Amount', amountPairConsistent ? `₦${amountNaira}` : 'Not verified'],
+    [
+      'Amount sent to the API',
+      amountMinorValid
+        ? `${amountMinor.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} minor units (kobo) · NGN`
+        : 'Not verified',
+    ],
     ['Agent float after posting', 'Not shown — see note'],
     ['Internal reference', reference.trim() || 'None'],
   ];
 
   const steps = [
-    ['1', 'Your request is stored, not executed', 'The API persists the instruction and links an approval. No journal is posted.'],
-    ['2', 'A Finance Controller decides independently', 'A Controller who is not you sees this reason and this amount.'],
-    ['3', 'The same Controller executes it', 'Approval and execution are separate postings, by the same Controller.'],
-    ['4', 'The ledger posts, and you get a receipt', 'A journal id is attached; fees are computed then.'],
+    [
+      '1',
+      'Your request is stored, not executed',
+      'The API persists the instruction and links an approval. No journal is posted.',
+    ],
+    [
+      '2',
+      'A Finance Controller decides independently',
+      'A Controller who is not you sees this reason and this amount.',
+    ],
+    [
+      '3',
+      'The same Controller executes it',
+      'Approval and execution are separate postings, by the same Controller.',
+    ],
+    [
+      '4',
+      'The ledger posts, and you get a receipt',
+      'A journal id is attached; fees are computed then.',
+    ],
   ];
 
   return (
@@ -92,13 +154,23 @@ export function AgentFundingReviewStep({
         <div className="mn-frev__headline">
           <div>
             <p className="mn-frev__agent">
-              {direction === 'FUND' ? 'Fund' : 'Defund'}{' '}
+              {direction === 'FUND'
+                ? 'Fund'
+                : direction === 'DEFUND'
+                  ? 'Defund'
+                  : 'Direction not verified for'}{' '}
               {agentBusinessName?.trim() || 'an Agent without a recorded business name'}
-              <span className={`mn-frev__tag mn-frev__tag--${direction.toLowerCase()}`}>{direction}</span>
+              <span
+                className={`mn-frev__tag mn-frev__tag--${direction === 'FUND' || direction === 'DEFUND' ? direction.toLowerCase() : 'unknown'}`}
+              >
+                {direction === 'FUND' || direction === 'DEFUND' ? direction : 'NOT VERIFIED'}
+              </span>
             </p>
             <p className="mn-frev__agent-meta">{agentReference ?? 'Reference unavailable'}</p>
           </div>
-          <p className="mn-frev__big-amount">₦{amountNaira}</p>
+          <p className="mn-frev__big-amount">
+            {amountPairConsistent ? `₦${amountNaira}` : 'Amount not verified'}
+          </p>
         </div>
 
         <dl className="mn-frev__rows">
@@ -114,10 +186,17 @@ export function AgentFundingReviewStep({
           </div>
         </dl>
 
+        {instructionIssues.length > 0 ? (
+          <ErrorState
+            title="This instruction could not be verified"
+            description={instructionIssues.join(' ')}
+          />
+        ) : null}
+
         <p className="mn-frev__note">
           Agent float after posting is not shown. The current balance is readable, but a projected
-          balance would be arithmetic on a number that fees may change at execution, and a figure the
-          posting contradicts is worse than none.
+          balance would be arithmetic on a number that fees may change at execution, and a figure
+          the posting contradicts is worse than none.
         </p>
       </section>
 
@@ -150,9 +229,15 @@ export function AgentFundingReviewStep({
           <div className="mn-frev__attestations">
             {(
               [
-                ['checkedBusiness', 'I checked the Agent is the business I mean, not a similarly named one.'],
+                [
+                  'checkedBusiness',
+                  'I checked the Agent is the business I mean, not a similarly named one.',
+                ],
                 ['checkedAmount', 'The amount is the amount I intend, in naira, not kobo.'],
-                ['checkedReason', 'The reason states the operational need, so an independent Controller can judge it.'],
+                [
+                  'checkedReason',
+                  'The reason states the operational need, so an independent Controller can judge it.',
+                ],
               ] as Array<[keyof FundingReviewAttestations, string]>
             ).map(([field, label]) => (
               <label key={field} className="mn-frev__attestation">
@@ -183,7 +268,11 @@ export function AgentFundingReviewStep({
         <div>
           <strong>2 Approval</strong>
           <span>
-            Opened at the same instant · TTL {approvalTtlSeconds} s · one decision required
+            Opened at the same instant · TTL{' '}
+            {Number.isSafeInteger(approvalTtlSeconds) && approvalTtlSeconds > 0
+              ? `${approvalTtlSeconds} s`
+              : 'not verified'}{' '}
+            · one decision required
           </span>
         </div>
         <div>
@@ -192,21 +281,36 @@ export function AgentFundingReviewStep({
         </div>
       </div>
 
+      {attempted && (!allAttested || instructionIssues.length > 0) ? (
+        <ValidationState
+          id="funding-review-validation"
+          issues={[
+            ...(allAttested
+              ? []
+              : [
+                  {
+                    field: 'Attestations',
+                    message: 'Answer all three checks to submit.',
+                  },
+                ]),
+            ...instructionIssues.map((message) => ({ field: 'Instruction', message })),
+          ]}
+        />
+      ) : null}
+
       <div className="mn-frev__footer">
         <button type="button" className="mn-frev__back" onClick={onBack} disabled={busy}>
           ← Back to details
         </button>
         <div className="mn-frev__footer-right">
           <span className="mn-frev__footer-note">
-            {allAttested
-              ? `Submits as ${submitterLabel}`
-              : 'Answer all three checks to submit.'}
+            {allAttested ? `Submits as ${submitterLabel}` : 'Answer all three checks to submit.'}
           </span>
           <button
             type="button"
             className="mn-frev__submit"
-            onClick={onSubmit}
-            disabled={!allAttested || busy || disabled}
+            onClick={handleSubmit}
+            disabled={busy || disabled}
           >
             Submit for independent approval
           </button>
