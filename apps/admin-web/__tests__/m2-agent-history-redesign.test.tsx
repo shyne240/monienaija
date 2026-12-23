@@ -59,7 +59,14 @@ test('redesigned activity cards preserve exact amount, status and reference; emp
       items: [item],
       pagination: { page: 1, limit: 20, total: 1, totalPages: 1, hasNextPage: false },
     });
-  render(<AgentUnifiedHistoryPanel agentId="agent" canViewAgent canViewTransactions loadTransactions={load} />);
+  render(
+    <AgentUnifiedHistoryPanel
+      agentId="agent"
+      canViewAgent
+      canViewTransactions
+      loadTransactions={load}
+    />,
+  );
   expect(screen.getByText(/This view does not initiate transactions/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
   expect(await screen.findByText('NGN 9,007,199,254,740,993.01')).toBeTruthy();
@@ -93,7 +100,14 @@ test('filters issue page one requests and malformed counterparty data is rejecte
       ],
       pagination: { page: 1, limit: 20, total: 1, totalPages: 1, hasNextPage: false },
     });
-  render(<AgentUnifiedHistoryPanel agentId="agent" canViewAgent canViewTransactions loadTransactions={load} />);
+  render(
+    <AgentUnifiedHistoryPanel
+      agentId="agent"
+      canViewAgent
+      canViewTransactions
+      loadTransactions={load}
+    />,
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
   await screen.findByText('TX-1');
   fireEvent.change(screen.getByLabelText('Unified history service filter'), {
@@ -107,7 +121,14 @@ test('filters issue page one requests and malformed counterparty data is rejecte
 test('session change hides old stream and ignores late results', async () => {
   const late = deferred<AdminAgentUnifiedHistoryResponse>();
   const load = jest.fn().mockReturnValue(late.promise);
-  render(<AgentUnifiedHistoryPanel agentId="agent" canViewAgent canViewTransactions loadTransactions={load} />);
+  render(
+    <AgentUnifiedHistoryPanel
+      agentId="agent"
+      canViewAgent
+      canViewTransactions
+      loadTransactions={load}
+    />,
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
   act(() => session('two'));
   await act(async () => {
@@ -119,4 +140,43 @@ test('session change hides old stream and ignores late results', async () => {
   });
   expect(screen.queryByText('TX-1')).toBeNull();
   expect(screen.getByRole('button', { name: 'Load unified stream' })).toBeTruthy();
+});
+
+test('G17 failed stream load is not empty and retry recovers', async () => {
+  const load = jest
+    .fn()
+    .mockRejectedValueOnce(new Error('stream unavailable'))
+    .mockResolvedValueOnce({
+      items: [item],
+      pagination: { page: 1, limit: 20, total: 1, totalPages: 1, hasNextPage: false },
+    });
+  render(
+    <AgentUnifiedHistoryPanel
+      agentId="agent"
+      canViewAgent
+      canViewTransactions
+      loadTransactions={load}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
+  expect(await screen.findByText('stream unavailable')).toBeTruthy();
+  expect(screen.queryByText(/No unified Agent history entries/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Load unified stream again' }));
+  expect(await screen.findByText('TX-1')).toBeTruthy();
+});
+
+test('G17 forbidden stream names transaction.view and shows no entries', async () => {
+  const load = jest.fn().mockRejectedValue(Object.assign(new Error('denied'), { status: 403 }));
+  render(
+    <AgentUnifiedHistoryPanel
+      agentId="agent"
+      canViewAgent
+      canViewTransactions
+      loadTransactions={load}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Load unified stream' }));
+  const forbidden = await screen.findByTestId('agent-unified-history-forbidden');
+  expect(forbidden.textContent).toMatch(/transaction\.view/);
+  expect(screen.queryByText('TX-1')).toBeNull();
 });

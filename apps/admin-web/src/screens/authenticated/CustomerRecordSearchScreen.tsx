@@ -3,6 +3,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import { PageHeader } from '../../design-system/primitives';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from '../../design-system/workflow-states';
 import { maskCustomerReference } from './customer-masking';
 import './customer-management.css';
 
@@ -42,17 +48,19 @@ function matchesValid(value: unknown, query: string): value is { data: ScopedCus
   const response = value as { data?: unknown; page?: unknown; limit?: unknown };
   if (!Array.isArray(response.data)) return false;
   if (response.page !== 1 || response.limit !== 5) return false;
-  return response.data.every(
-    (item: any) =>
-      item &&
-      typeof item.id === 'string' &&
-      Boolean(item.id.trim()) &&
-      typeof item.reference === 'string' &&
-      (item.displayName == null || typeof item.displayName === 'string') &&
-      (item.legalName == null || typeof item.legalName === 'string') &&
-      (item.status == null || typeof item.status === 'string') &&
-      (item.type == null || typeof item.type === 'string'),
-  ) && query.length > 0;
+  return (
+    response.data.every(
+      (item: any) =>
+        item &&
+        typeof item.id === 'string' &&
+        Boolean(item.id.trim()) &&
+        typeof item.reference === 'string' &&
+        (item.displayName == null || typeof item.displayName === 'string') &&
+        (item.legalName == null || typeof item.legalName === 'string') &&
+        (item.status == null || typeof item.status === 'string') &&
+        (item.type == null || typeof item.type === 'string'),
+    ) && query.length > 0
+  );
 }
 
 export interface CustomerRecordSearchScreenProps {
@@ -67,13 +75,14 @@ export const CustomerRecordSearchScreen: React.FC<CustomerRecordSearchScreenProp
   const canUse = Boolean(principal && (principal.scopes ?? []).includes('customer.view'));
   const [query, setQuery] = useState('');
   const [state, setState] = useState<SearchState | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
   const requestSequence = useRef(0);
   const normalized = query.trim().slice(0, 120);
 
   useEffect(() => {
     requestSequence.current += 1;
     const sequence = requestSequence.current;
-    if (normalized.length < MIN_QUERY) {
+    if (!canUse || normalized.length < MIN_QUERY) {
       setState(null);
       return;
     }
@@ -94,7 +103,7 @@ export const CustomerRecordSearchScreen: React.FC<CustomerRecordSearchScreenProp
     return () => {
       window.clearTimeout(timer);
     };
-  }, [normalized]);
+  }, [normalized, canUse, retryNonce]);
 
   return (
     <main className="customer-management cm-record-search">
@@ -111,10 +120,10 @@ export const CustomerRecordSearchScreen: React.FC<CustomerRecordSearchScreenProp
           </div>
         </div>
         {!canUse ? (
-          <p className="cm-muted" role="alert">
-            Scoped record search is not available to this workforce role. Use a permitted
-            destination instead.
-          </p>
+          <DeniedState
+            description="Scoped record search is not available to this workforce role. Use a permitted destination instead."
+            requiredFunction="customer.view"
+          />
         ) : (
           <>
             <label htmlFor="cm-record-search-input" className="cm-record-search__label">
@@ -141,19 +150,20 @@ export const CustomerRecordSearchScreen: React.FC<CustomerRecordSearchScreenProp
               ) : normalized.length < MIN_QUERY ? (
                 <p className="cm-muted">Enter at least {MIN_QUERY} characters.</p>
               ) : !state || state.query !== normalized || state.status === 'loading' ? (
-                <p className="cm-muted" role="status">
-                  Searching authorized records…
-                </p>
+                <LoadingState label="Searching authorized records…" rows={3} />
               ) : state.status === 'error' ? (
-                <p className="cm-error" role="alert">
-                  Search is unavailable right now. Retry, or use the customer directory, which is
-                  the scoped fallback when search cannot be completed.
-                </p>
+                <ErrorState
+                  title="Search is unavailable right now"
+                  description="Retry, or use the customer directory, which is the scoped fallback when search cannot be completed. No result is claimed for this search."
+                  onRetry={() => setRetryNonce((value) => value + 1)}
+                  retryLabel="Retry search"
+                />
               ) : state.results.length === 0 ? (
-                <p className="cm-muted">
-                  No permitted record matches “{normalized}”. The search completed and returned no
-                  customers.
-                </p>
+                <EmptyState
+                  title={`No permitted record matches “${normalized}”.`}
+                  description="The search completed and returned no customers."
+                  appliedFilters={[`Search: ${normalized}`]}
+                />
               ) : (
                 <table className="cm-table">
                   <thead>

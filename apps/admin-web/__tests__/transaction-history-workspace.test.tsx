@@ -413,3 +413,23 @@ describe('Agent Funding return target needs both reads (B03)', () => {
     expect(within(dialog).getByText('Agent Defunding')).toBeTruthy();
   });
 });
+
+test('F02 failed detail read offers retry and recovers the same record', async () => {
+  window.location.hash = transactionDetailLink(row.type, row.id);
+  let detailCalls = 0;
+  get.mockImplementation((url: string) => {
+    if (String(url).includes(`/${row.type}/${row.id}`)) {
+      detailCalls += 1;
+      return detailCalls === 1
+        ? Promise.reject(new Error('detail unavailable'))
+        : Promise.resolve(row);
+    }
+    return Promise.resolve({ items: [row], nextCursor: null });
+  });
+  render(<TransactionHistoryScreen />);
+  expect(await screen.findByText('detail unavailable')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Reload transaction details' }));
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByText(/SYN-C2C/)).toBeTruthy();
+  expect(detailCalls).toBe(2);
+});

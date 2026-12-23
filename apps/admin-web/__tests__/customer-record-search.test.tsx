@@ -49,9 +49,7 @@ test('U03 searches the scoped customer endpoint and states the search-integratio
     target: { value: 'Adaeze' },
   });
   await waitFor(() =>
-    expect(ApiClient.get).toHaveBeenCalledWith(
-      '/internal/customers?page=1&limit=5&search=Adaeze',
-    ),
+    expect(ApiClient.get).toHaveBeenCalledWith('/internal/customers?page=1&limit=5&search=Adaeze'),
   );
   expect(await view.findByText('Adaeze N. Okonkwo')).toBeTruthy();
   expect(view.getByText(/Customer · Active · INDIVIDUAL/)).toBeTruthy();
@@ -67,7 +65,9 @@ test('U03 never fabricates results: an error offers the directory fallback inste
   (ApiClient.get as jest.Mock).mockRejectedValue(new Error('unavailable'));
   const view = render(<CustomerRecordSearchScreen />);
   fireEvent.change(view.getByLabelText(/Name, business reference/), { target: { value: 'Ad' } });
-  expect(await view.findByText(/use the customer directory, which is\s+the scoped fallback/)).toBeTruthy();
+  expect(
+    await view.findByText(/use the customer directory, which is\s+the scoped fallback/),
+  ).toBeTruthy();
 });
 
 test('U03 denies itself without the customer.view function', () => {
@@ -75,4 +75,27 @@ test('U03 denies itself without the customer.view function', () => {
   const view = render(<CustomerRecordSearchScreen />);
   expect(view.getByRole('alert').textContent).toMatch(/not available to this workforce role/);
   expect(ApiClient.get).not.toHaveBeenCalled();
+});
+
+test('U03 failed search offers a working retry and never claims no match', async () => {
+  setPrincipal(['customer.view']);
+  (ApiClient.get as jest.Mock)
+    .mockRejectedValueOnce(new Error('unavailable'))
+    .mockResolvedValueOnce({ data: [match], page: 1, limit: 5, total: 1 });
+  const view = render(<CustomerRecordSearchScreen />);
+  fireEvent.change(view.getByLabelText(/Name, business reference/), { target: { value: 'Ad' } });
+  fireEvent.click(await view.findByRole('button', { name: 'Retry search' }));
+  expect(await view.findByText('Adaeze N. Okonkwo')).toBeTruthy();
+  expect(view.queryByText(/No permitted record matches/)).toBeNull();
+});
+
+test('U03 successful empty search names the applied search term', async () => {
+  setPrincipal(['customer.view']);
+  (ApiClient.get as jest.Mock).mockResolvedValue({ data: [], page: 1, limit: 5, total: 0 });
+  const view = render(<CustomerRecordSearchScreen />);
+  fireEvent.change(view.getByLabelText(/Name, business reference/), {
+    target: { value: 'Zzz' },
+  });
+  expect(await view.findByText('No permitted record matches “Zzz”.')).toBeTruthy();
+  expect(view.getByText('Search: Zzz')).toBeTruthy();
 });

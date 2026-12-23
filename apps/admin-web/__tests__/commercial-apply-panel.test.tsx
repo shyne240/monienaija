@@ -30,7 +30,12 @@ const feeApproval = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-const nonCommercial = { ...feeApproval(), id: 'x-9', actionType: 'USER_ROLE_CHANGE', resourceType: 'ROLE' };
+const nonCommercial = {
+  ...feeApproval(),
+  id: 'x-9',
+  actionType: 'USER_ROLE_CHANGE',
+  resourceType: 'ROLE',
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -38,7 +43,13 @@ beforeEach(() => {
 
 test('lists only approved commercial changes and shows the approved apply layout', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValueOnce({ items: [feeApproval(), nonCommercial] });
-  render(<CommercialApplyPanel scopes={['fee_rule.modify']} readOnly={false} currentPrincipalId="p-checker" />);
+  render(
+    <CommercialApplyPanel
+      scopes={['fee_rule.modify']}
+      readOnly={false}
+      currentPrincipalId="p-checker"
+    />,
+  );
   expect(await screen.findByText('Approved change')).toBeTruthy();
   expect(screen.queryByText('USER_ROLE_CHANGE')).toBeNull();
   expect(screen.getByText('Version conflict stops application')).toBeTruthy();
@@ -49,7 +60,13 @@ test('lists only approved commercial changes and shows the approved apply layout
 
 test('the requester never sees Apply, even holding the function', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValueOnce({ items: [feeApproval()] });
-  render(<CommercialApplyPanel scopes={['fee_rule.modify']} readOnly={false} currentPrincipalId="p-requester" />);
+  render(
+    <CommercialApplyPanel
+      scopes={['fee_rule.modify']}
+      readOnly={false}
+      currentPrincipalId="p-requester"
+    />,
+  );
   const btn = await screen.findByRole('button', { name: 'Apply approved change' });
   expect((btn as HTMLButtonElement).disabled).toBe(true);
   expect(ApiClient.post).not.toHaveBeenCalled();
@@ -57,7 +74,13 @@ test('the requester never sees Apply, even holding the function', async () => {
 
 test('Apply is withheld without the required function and never calls the server', async () => {
   (ApiClient.get as jest.Mock).mockResolvedValueOnce({ items: [feeApproval()] });
-  render(<CommercialApplyPanel scopes={['reward_rule.modify']} readOnly={false} currentPrincipalId="p-checker" />);
+  render(
+    <CommercialApplyPanel
+      scopes={['reward_rule.modify']}
+      readOnly={false}
+      currentPrincipalId="p-checker"
+    />,
+  );
   const btn = await screen.findByRole('button', { name: 'Apply approved change' });
   expect((btn as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByText('Requires fee_rule.modify.')).toBeTruthy();
@@ -68,10 +91,19 @@ test('applies through the execute route and shows applied only after the approva
   const onApplied = jest.fn();
   (ApiClient.get as jest.Mock)
     .mockResolvedValueOnce({ items: [feeApproval()] }) // initial list
-    .mockResolvedValueOnce(feeApproval({ status: 'CONSUMED', consumedAt: '2026-12-13T12:00:00.000Z' })) // re-read
+    .mockResolvedValueOnce(
+      feeApproval({ status: 'CONSUMED', consumedAt: '2026-12-13T12:00:00.000Z' }),
+    ) // re-read
     .mockResolvedValueOnce({ items: [] }); // list after apply
   (ApiClient.post as jest.Mock).mockResolvedValueOnce({ ok: true });
-  render(<CommercialApplyPanel scopes={['fee_rule.modify']} readOnly={false} currentPrincipalId="p-checker" onApplied={onApplied} />);
+  render(
+    <CommercialApplyPanel
+      scopes={['fee_rule.modify']}
+      readOnly={false}
+      currentPrincipalId="p-checker"
+      onApplied={onApplied}
+    />,
+  );
   fireEvent.click(await screen.findByRole('button', { name: 'Apply approved change' }));
   expect(await screen.findByText('Commercial change applied')).toBeTruthy();
   expect(ApiClient.post).toHaveBeenCalledWith(
@@ -89,13 +121,58 @@ test('a refused application is not reported as applied and the approval stays op
     .mockResolvedValueOnce(feeApproval()) // still APPROVED on re-read
     .mockResolvedValueOnce({ items: [feeApproval()] });
   (ApiClient.post as jest.Mock).mockRejectedValueOnce(new Error('version conflict'));
-  render(<CommercialApplyPanel scopes={['fee_rule.modify']} readOnly={false} currentPrincipalId="p-checker" onApplied={onApplied} />);
+  render(
+    <CommercialApplyPanel
+      scopes={['fee_rule.modify']}
+      readOnly={false}
+      currentPrincipalId="p-checker"
+      onApplied={onApplied}
+    />,
+  );
   fireEvent.click(await screen.findByRole('button', { name: 'Apply approved change' }));
   const refusal = await screen.findByTestId('commercial-apply-refusal');
   expect(refusal.textContent).toMatch(/refused/);
   expect(screen.queryByText('Commercial change applied')).toBeNull();
   expect(onApplied).not.toHaveBeenCalled();
   await waitFor(() =>
-    expect((screen.getByRole('button', { name: 'Apply approved change' }) as HTMLButtonElement).disabled).toBe(false),
+    expect(
+      (screen.getByRole('button', { name: 'Apply approved change' }) as HTMLButtonElement).disabled,
+    ).toBe(false),
   );
+});
+
+test('P06 failed approved-changes read is not empty and retry recovers to truthful empty', async () => {
+  (ApiClient.get as jest.Mock)
+    .mockRejectedValueOnce(new Error('approvals unavailable'))
+    .mockResolvedValueOnce({ items: [] });
+  render(
+    <CommercialApplyPanel
+      scopes={['fee_rule.modify']}
+      readOnly={false}
+      currentPrincipalId="p-checker"
+    />,
+  );
+  expect(await screen.findByText('approvals unavailable')).toBeTruthy();
+  expect(screen.queryByText('No approved commercial change is waiting to be applied.')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Reload approved changes' }));
+  expect(
+    await screen.findByText('No approved commercial change is waiting to be applied.'),
+  ).toBeTruthy();
+});
+
+test('P06 malformed approved-changes response is unverified, not empty', async () => {
+  (ApiClient.get as jest.Mock).mockResolvedValueOnce({
+    items: [{ actionType: 'FEE_RULE_MODIFY' }],
+  });
+  render(
+    <CommercialApplyPanel
+      scopes={['fee_rule.modify']}
+      readOnly={false}
+      currentPrincipalId="p-checker"
+    />,
+  );
+  expect(
+    await screen.findByText('Approved changes could not be verified. Reload to try again.'),
+  ).toBeTruthy();
+  expect(screen.queryByText('No approved commercial change is waiting to be applied.')).toBeNull();
 });

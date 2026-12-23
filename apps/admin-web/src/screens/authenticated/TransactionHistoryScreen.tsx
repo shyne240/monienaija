@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { PageHeader } from '../../design-system/primitives';
-import { EmptyState, ErrorState, LoadingState } from '../../design-system/workflow-states';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from '../../design-system/workflow-states';
 import { WorkspaceDrawer } from '../../design-system/WorkspaceDrawer';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
@@ -129,6 +134,8 @@ function History({
   const [page, setPage] = useState(false);
   const [detail, setDetail] = useState<Row | null>(null);
   const [detailError, setDetailError] = useState('');
+  const [detailDenied, setDetailDenied] = useState('');
+  const [detailRevision, setDetailRevision] = useState(0);
   // Export state is deliberately separate from list loading: a slow export must not make the
   // table look like it is reloading, and a list reload must not cancel a running export.
   const [exporting, setExporting] = useState(false);
@@ -179,6 +186,7 @@ function History({
   useEffect(() => {
     setDetail(null);
     setDetailError('');
+    setDetailDenied('');
     if (!key || !allowed) return;
     // Arena 3 / B03: both reads are enforced before the detail read, not after rendering it.
     // A target whose type needs `ledger.view` is refused here, so a principal holding only one of
@@ -186,7 +194,7 @@ function History({
     const [type] = key.split('/');
     const missing = missingHistoryScopes(type, scopes);
     if (missing.length) {
-      setDetailError(`This funding instruction needs ${missing.join(' and ')} access to open.`);
+      setDetailDenied(`This funding instruction needs ${missing.join(' and ')} access to open.`);
       return;
     }
     let active = true;
@@ -201,7 +209,7 @@ function History({
     return () => {
       active = false;
     };
-  }, [key, allowed, scopes]);
+  }, [key, allowed, scopes, detailRevision]);
   const runExport = async () => {
     setExporting(true);
     setExportError('');
@@ -240,175 +248,179 @@ function History({
 
   if (!allowed)
     return (
-      <div className="th-workspace" role="alert">
-        Permission required: transaction.view. Contact your workforce administrator.
+      <div className="th-workspace">
+        <DeniedState
+          description="Permission required: transaction.view. Contact your workforce administrator."
+          requiredFunction="transaction.view"
+        />
       </div>
     );
   const close = () => {
     window.location.hash = '';
     setKey('');
   };
-  const detailBody = (
-  detailError ? (
-              <p role="alert">{detailError}</p>
-            ) : !detail ? (
-              <p role="status">Loading transaction details…</p>
-            ) : detail.type === 'WALLET_TO_BANK' ? (
-              /*
+  const detailBody = detailDenied ? (
+    <DeniedState description={detailDenied} />
+  ) : detailError ? (
+    <ErrorState
+      title="Transaction details could not be loaded"
+      description={detailError}
+      onRetry={() => setDetailRevision((value) => value + 1)}
+      retryLabel="Reload transaction details"
+    />
+  ) : !detail ? (
+    <LoadingState label="Loading transaction details…" rows={3} />
+  ) : detail.type === 'WALLET_TO_BANK' ? (
+    /*
                 Arena 3 / B11 usability slice. Wallet to Bank leads with the transfer type, the total
                 debited and a plain-language status; raw ids and lifecycle codes move behind
                 "Technical details". The journal affordance and its ledger.view gate are unchanged,
                 and every other History type keeps the rendering below.
               */
-              <WalletToBankDetail
-                detail={detail}
-                canViewLedger={canViewLedger}
-                onOpenJournal={onOpenJournal}
-              />
-            ) : (
-              <>
-                {/*
+    <WalletToBankDetail
+      detail={detail}
+      canViewLedger={canViewLedger}
+      onOpenJournal={onOpenJournal}
+    />
+  ) : (
+    <>
+      {/*
                   F02 (approved frame `proposed/F02.png`). Summary first, then the recorded state, a
                   trace built only from recorded timestamps and flags, a no-replay statement, and
                   the raw identifiers in a labelled diagnostics disclosure. Maker and checker are
                   shown as roles: the History contract returns only principal identifiers, and no
                   display name exists in it, so none is invented here.
                 */}
-                <section className="th-trace-summary" aria-label="Recorded transaction">
-                  <p className="th-muted">
-                    {types[detail.type as keyof typeof types] || detail.type}
-                  </p>
-                  <h3>{detail.reference}</h3>
-                  <span className={`th-status th-status--${detail.status.toLowerCase()}`}>
-                    {detail.status.replaceAll('_', ' ')}
-                  </span>
-                </section>
-                <section aria-label="Recorded details">
-                  <h4>Recorded transaction</h4>
-                  <dl>
-                    {Object.entries({
-                      Amount: formatFinancialAmount(detail.amountMinor, detail.currency),
-                      Status: detail.status.replaceAll('_', ' '),
-                      'Created · Lagos': date(detail.createdAt),
-                      'Completed · Lagos': detail.completedAt
-                        ? date(detail.completedAt)
-                        : 'Not recorded',
-                      Fee:
-                        detail.feeMinor == null
-                          ? 'Not recorded'
-                          : formatFinancialAmount(detail.feeMinor, detail.currency),
-                      VAT:
-                        detail.vatMinor == null
-                          ? 'Not recorded'
-                          : formatFinancialAmount(detail.vatMinor, detail.currency),
-                      Institution: detail.institutionId || 'Unattributed',
-                      'Recorded maker': detail.investigation?.makerId
-                        ? 'Recorded (identifier in diagnostics)'
-                        : 'Not recorded',
-                      'Recorded checker': detail.investigation?.checkerId
-                        ? 'Recorded (identifier in diagnostics)'
-                        : 'Not recorded',
-                      ...(detail.investigation?.rejectionReason
-                        ? { 'Rejection reason': detail.investigation.rejectionReason }
-                        : {}),
-                    }).map(([label, value]) => (
-                      <div key={label}>
-                        <dt>{label}</dt>
-                        <dd>{value || 'Not recorded'}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </section>
-                <section aria-label="Trace events">
-                  <h4>Trace events</h4>
-                  <ol className="th-trace-events">
-                    <li>
-                      <strong>Request accepted</strong>
-                      <span className="th-muted"> · {date(detail.createdAt)}</span>
-                    </li>
-                    {detail.investigation?.checkerId && (
-                      <li>
-                        <strong>Checker recorded</strong>
-                        <span className="th-muted"> · time not recorded</span>
-                      </li>
-                    )}
-                    {canViewLedger && detail.journals?.some(Boolean) && (
-                      <li>
-                        <strong>Posted</strong>
-                        <span className="th-muted"> · journal linked by the service</span>
-                      </li>
-                    )}
-                    {detail.investigation?.rejectionReason ? (
-                      <li>
-                        <strong>Rejected</strong>
-                        <span className="th-muted"> · see rejection reason above</span>
-                      </li>
-                    ) : (
-                      detail.completedAt && (
-                        <li>
-                          <strong>Completed</strong>
-                          <span className="th-muted"> · {date(detail.completedAt)}</span>
-                        </li>
-                      )
-                    )}
-                  </ol>
-                </section>
-                <p role="note" className="th-no-replay">
-                  <strong>No manual replay.</strong> This investigation screen is read-only. It does
-                  not resubmit or re-execute the transaction.
-                </p>
-                <section aria-label="Receipt and ledger references">
-                  <h4>Receipt &amp; ledger references</h4>
-                  <p>
-                    Reference: <code>{detail.reference}</code>
-                  </p>
-                  {canViewLedger && detail.journals ? (
-                    detail.journals.filter(Boolean).length ? (
-                      detail.journals.filter(Boolean).map((id) => (
-                        <p key={id}>
-                          <code>{id}</code>
-                          {onOpenJournal && (
-                            <button type="button" onClick={() => onOpenJournal(id!)}>
-                              Open posted journal
-                            </button>
-                          )}
-                        </p>
-                      ))
-                    ) : (
-                      <p>No journal recorded.</p>
-                    )
-                  ) : (
-                    <p>Ledger information requires ledger.view.</p>
-                  )}
-                </section>
-                <details className="th-diagnostics">
-                  <summary>Diagnostics · raw identifiers</summary>
-                  <dl>
-                    {Object.entries({
-                      'Business transaction ID': detail.id,
-                      'Maker principal': detail.investigation?.makerId,
-                      'Checker principal': detail.investigation?.checkerId,
-                      'Approval ID': detail.investigation?.approvalId,
-                      'Agent ID': detail.investigation?.agentId,
-                      'Customer ID': detail.investigation?.customerId,
-                      Channel: detail.investigation?.channel,
-                      'External reference': detail.investigation?.externalReference,
-                      'Scope evidence ID': detail.investigation?.scopeEvidenceId,
-                      'Scope captured': detail.investigation?.scopeCapturedAt,
-                    }).map(([label, value]) => (
-                      <div key={label}>
-                        <dt>{label}</dt>
-                        <dd>{value || 'Not recorded'}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </details>
-                <p className="th-muted">
-                  A recorded lifecycle state is not proof of external settlement. Transfer codes
-                  and security credentials are never displayed.
-                </p>
-              </>
+      <section className="th-trace-summary" aria-label="Recorded transaction">
+        <p className="th-muted">{types[detail.type as keyof typeof types] || detail.type}</p>
+        <h3>{detail.reference}</h3>
+        <span className={`th-status th-status--${detail.status.toLowerCase()}`}>
+          {detail.status.replaceAll('_', ' ')}
+        </span>
+      </section>
+      <section aria-label="Recorded details">
+        <h4>Recorded transaction</h4>
+        <dl>
+          {Object.entries({
+            Amount: formatFinancialAmount(detail.amountMinor, detail.currency),
+            Status: detail.status.replaceAll('_', ' '),
+            'Created · Lagos': date(detail.createdAt),
+            'Completed · Lagos': detail.completedAt ? date(detail.completedAt) : 'Not recorded',
+            Fee:
+              detail.feeMinor == null
+                ? 'Not recorded'
+                : formatFinancialAmount(detail.feeMinor, detail.currency),
+            VAT:
+              detail.vatMinor == null
+                ? 'Not recorded'
+                : formatFinancialAmount(detail.vatMinor, detail.currency),
+            Institution: detail.institutionId || 'Unattributed',
+            'Recorded maker': detail.investigation?.makerId
+              ? 'Recorded (identifier in diagnostics)'
+              : 'Not recorded',
+            'Recorded checker': detail.investigation?.checkerId
+              ? 'Recorded (identifier in diagnostics)'
+              : 'Not recorded',
+            ...(detail.investigation?.rejectionReason
+              ? { 'Rejection reason': detail.investigation.rejectionReason }
+              : {}),
+          }).map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value || 'Not recorded'}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      <section aria-label="Trace events">
+        <h4>Trace events</h4>
+        <ol className="th-trace-events">
+          <li>
+            <strong>Request accepted</strong>
+            <span className="th-muted"> · {date(detail.createdAt)}</span>
+          </li>
+          {detail.investigation?.checkerId && (
+            <li>
+              <strong>Checker recorded</strong>
+              <span className="th-muted"> · time not recorded</span>
+            </li>
+          )}
+          {canViewLedger && detail.journals?.some(Boolean) && (
+            <li>
+              <strong>Posted</strong>
+              <span className="th-muted"> · journal linked by the service</span>
+            </li>
+          )}
+          {detail.investigation?.rejectionReason ? (
+            <li>
+              <strong>Rejected</strong>
+              <span className="th-muted"> · see rejection reason above</span>
+            </li>
+          ) : (
+            detail.completedAt && (
+              <li>
+                <strong>Completed</strong>
+                <span className="th-muted"> · {date(detail.completedAt)}</span>
+              </li>
             )
+          )}
+        </ol>
+      </section>
+      <p role="note" className="th-no-replay">
+        <strong>No manual replay.</strong> This investigation screen is read-only. It does not
+        resubmit or re-execute the transaction.
+      </p>
+      <section aria-label="Receipt and ledger references">
+        <h4>Receipt &amp; ledger references</h4>
+        <p>
+          Reference: <code>{detail.reference}</code>
+        </p>
+        {canViewLedger && detail.journals ? (
+          detail.journals.filter(Boolean).length ? (
+            detail.journals.filter(Boolean).map((id) => (
+              <p key={id}>
+                <code>{id}</code>
+                {onOpenJournal && (
+                  <button type="button" onClick={() => onOpenJournal(id!)}>
+                    Open posted journal
+                  </button>
+                )}
+              </p>
+            ))
+          ) : (
+            <p>No journal recorded.</p>
+          )
+        ) : (
+          <p>Ledger information requires ledger.view.</p>
+        )}
+      </section>
+      <details className="th-diagnostics">
+        <summary>Diagnostics · raw identifiers</summary>
+        <dl>
+          {Object.entries({
+            'Business transaction ID': detail.id,
+            'Maker principal': detail.investigation?.makerId,
+            'Checker principal': detail.investigation?.checkerId,
+            'Approval ID': detail.investigation?.approvalId,
+            'Agent ID': detail.investigation?.agentId,
+            'Customer ID': detail.investigation?.customerId,
+            Channel: detail.investigation?.channel,
+            'External reference': detail.investigation?.externalReference,
+            'Scope evidence ID': detail.investigation?.scopeEvidenceId,
+            'Scope captured': detail.investigation?.scopeCapturedAt,
+          }).map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value || 'Not recorded'}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+      <p className="th-muted">
+        A recorded lifecycle state is not proof of external settlement. Transfer codes and security
+        credentials are never displayed.
+      </p>
+    </>
   );
   if (key && page)
     return (
@@ -469,15 +481,10 @@ function History({
           </p>
         )}
         {exportError && (
-          <div role="alert" className="th-export-error">
-            <strong>Export CSV failed</strong>
-            <p>{exportError}</p>
-            <p className="th-muted">
-              No file was produced. The export covers every record matching the applied filters,
-              across all pages; if the result set is above the supported size, narrow the date range
-              or add a product, status or reference filter.
-            </p>
-          </div>
+          <ErrorState
+            title="Export CSV failed"
+            description={`${exportError} No file was produced. The export covers every record matching the applied filters, across all pages; if the result set is above the supported size, narrow the date range or add a product, status or reference filter.`}
+          />
         )}
         <p className="th-muted" id="th-export-note">
           Export CSV writes every record matching the applied filters — all pages, not just the page
@@ -603,7 +610,9 @@ function History({
         {loading ? (
           <LoadingState
             label="Loading scoped transaction history…"
-            retainedContext={<span>The applied filters and institution scope remain in effect.</span>}
+            retainedContext={
+              <span>The applied filters and institution scope remain in effect.</span>
+            }
             rows={4}
           />
         ) : error ? (
@@ -618,7 +627,9 @@ function History({
             title="No matching transactions"
             description="The scoped history read succeeded and returned no records for the applied filters."
             appliedFilters={[
-              ...(query.type ? [`Type: ${types[query.type as keyof typeof types] || 'selected'}`] : []),
+              ...(query.type
+                ? [`Type: ${types[query.type as keyof typeof types] || 'selected'}`]
+                : []),
               ...(query.status ? [`Status: ${query.status}`] : []),
               ...(query.reference ? ['Exact reference filter applied'] : []),
               ...(query.from || query.to ? ['Date range applied'] : []),

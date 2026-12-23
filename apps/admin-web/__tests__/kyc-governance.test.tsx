@@ -331,3 +331,82 @@ test('K08 failed tier-policy read is unknown head version, never unconfigured or
   ).toBeTruthy();
   expect(screen.getByText(/Policy head version 0/)).toBeTruthy();
 });
+
+test('K07 proposals failure does not discard the workspace or claim no proposals', async () => {
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path === '/internal/kyc/providers') return Promise.resolve(providerWorkspace);
+    if (path === '/internal/kyc/providers/proposals')
+      return Promise.reject(new Error('proposals unavailable'));
+    if (path === '/internal/kyc/providers/history') return Promise.resolve([]);
+    if (path === '/internal/kyc/providers/prembly/credentials')
+      return Promise.resolve({
+        provider: 'PREMBLY',
+        encryptionAvailable: false,
+        sandboxTestEnabled: false,
+        productionReleased: false,
+        sandbox: {
+          configured: false,
+          version: 0,
+          fingerprint: null,
+          keyVersion: null,
+          updatedAt: null,
+        },
+        production: {
+          configured: false,
+          version: 0,
+          fingerprint: null,
+          keyVersion: null,
+          updatedAt: null,
+        },
+      });
+    if (path === '/internal/kyc/providers/prembly/credential-proposals') return Promise.resolve([]);
+    throw new Error(`Unexpected KYC governance API path: ${path}`);
+  });
+  render(<KycProviderManagementScreen />);
+  expect(await screen.findByRole('heading', { name: 'KYC provider management' })).toBeTruthy();
+  expect(await screen.findByText('proposals unavailable')).toBeTruthy();
+  expect(screen.queryByText('No provider proposals.')).toBeNull();
+  expect(screen.getByText('No approved provider configuration versions.')).toBeTruthy();
+});
+
+test('K07 failed workspace read claims no configuration and retry recovers', async () => {
+  let workspaceCalls = 0;
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path === '/internal/kyc/providers') {
+      workspaceCalls += 1;
+      return workspaceCalls === 1
+        ? Promise.reject(new Error('workspace unavailable'))
+        : Promise.resolve(providerWorkspace);
+    }
+    if (path === '/internal/kyc/providers/proposals') return Promise.resolve([]);
+    if (path === '/internal/kyc/providers/history') return Promise.resolve([]);
+    if (path === '/internal/kyc/providers/prembly/credentials')
+      return Promise.resolve({
+        provider: 'PREMBLY',
+        encryptionAvailable: false,
+        sandboxTestEnabled: false,
+        productionReleased: false,
+        sandbox: {
+          configured: false,
+          version: 0,
+          fingerprint: null,
+          keyVersion: null,
+          updatedAt: null,
+        },
+        production: {
+          configured: false,
+          version: 0,
+          fingerprint: null,
+          keyVersion: null,
+          updatedAt: null,
+        },
+      });
+    if (path === '/internal/kyc/providers/prembly/credential-proposals') return Promise.resolve([]);
+    throw new Error(`Unexpected KYC governance API path: ${path}`);
+  });
+  render(<KycProviderManagementScreen />);
+  expect(await screen.findByText(/workspace unavailable/)).toBeTruthy();
+  expect(screen.queryByText('No provider proposals.')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByText('No provider proposals.')).toBeTruthy();
+});

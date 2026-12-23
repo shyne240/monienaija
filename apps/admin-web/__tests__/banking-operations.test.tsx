@@ -292,9 +292,14 @@ describe('Admin Web banking operations workspace', () => {
   });
 
   it('F15 a failed institution load is not presented as no runs or no exceptions', async () => {
+    // A real server failure reaches the screen as an ApiError, and describeError surfaces its
+    // message. A plain Error is deliberately sanitised to a generic message, so rejecting with
+    // one here would never render 'Banking down' and the findBy below would time out even though
+    // the failure state itself (runs/exceptions left unloaded, not empty) is correct.
+    const { ApiError } = jest.requireActual('../src/services/api-client');
     api.get.mockImplementation((endpoint: string) => {
       if (endpoint.includes('/internal/banking/capabilities')) return Promise.resolve([]);
-      return Promise.reject(new Error('Banking down'));
+      return Promise.reject(new ApiError('Banking down', 500));
     });
     await openWorkspace();
     fireEvent.change(screen.getByLabelText('Institution ID'), {
@@ -302,7 +307,10 @@ describe('Admin Web banking operations workspace', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Load' }));
     expect(await screen.findByText(/Banking down/)).toBeTruthy();
-    expect(screen.getByText(/Reconciliation runs have not been loaded/)).toBeTruthy();
+    // Wait for the settled failure state (busy cleared), not the transient loading state, then
+    // assert failure is presented as not-loaded for both reads — never as a successful empty read.
+    expect(await screen.findByText(/Reconciliation runs have not been loaded/)).toBeTruthy();
+    expect(await screen.findByText(/Open exceptions have not been loaded/)).toBeTruthy();
     expect(screen.queryByText('No reconciliation runs recorded for this institution.')).toBeNull();
     expect(screen.queryByText('No open exceptions.')).toBeNull();
   });

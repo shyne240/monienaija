@@ -4,6 +4,12 @@ import './agent-history.css';
 import { formatMinorUnits } from '../utils/financial-display';
 import { ApiClient } from '../services/api-client';
 import { useAuthStore } from '../store/auth-store';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from '../design-system/workflow-states';
 
 export const ADMIN_AGENT_UNIFIED_HISTORY_TYPES = [
   'CASH_IN',
@@ -325,8 +331,8 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
           role="note"
           data-testid="agent-unified-history-restricted"
         >
-          Recent activity is restricted. Viewing this Agent&rsquo;s unified transaction
-          history requires the transaction.view permission in addition to agent.view.
+          Recent activity is restricted. Viewing this Agent&rsquo;s unified transaction history
+          requires the transaction.view permission in addition to agent.view.
         </div>
       </section>
     );
@@ -441,30 +447,26 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
         </p>
       )}
       {loading && (
-        <div
-          className="agent-history__state"
-          role="status"
-          data-testid="agent-unified-history-loading"
-        >
-          Loading unified Agent transaction history…
+        <div data-testid="agent-unified-history-loading">
+          <LoadingState label="Loading unified Agent transaction history…" rows={3} />
         </div>
       )}
       {forbidden && (
-        <div
-          className="agent-history__state agent-history__state--error"
-          role="alert"
-          data-testid="agent-unified-history-forbidden"
-        >
-          You are not authorized to view unified transaction history for this Agent (403 Forbidden).
+        <div data-testid="agent-unified-history-forbidden">
+          <DeniedState
+            description="You are not authorized to view unified transaction history for this Agent (403 Forbidden)."
+            requiredFunction="transaction.view"
+          />
         </div>
       )}
       {!forbidden && error && (
-        <div
-          className="agent-history__state agent-history__state--error"
-          role="alert"
-          data-testid="agent-unified-history-error"
-        >
-          {error}
+        <div data-testid="agent-unified-history-error">
+          <ErrorState
+            title="Unified Agent history could not be loaded"
+            description={error}
+            onRetry={() => void fetchPage(page, limit, typeFilter)}
+            retryLabel="Load unified stream again"
+          />
         </div>
       )}
       {!loading && !forbidden && data && (
@@ -476,10 +478,20 @@ const AgentHistoryWorkspace: React.FC<AgentUnifiedHistoryPanelProps> = ({
             </span>
           </div>
           {data.items.length === 0 ? (
-            <div className="agent-history__state" data-testid="agent-unified-history-empty">
-              {data.pagination.page === 1 && data.pagination.total === 0
-                ? 'No unified Agent history entries found.'
-                : 'No unified Agent history entries found on this page.'}
+            <div data-testid="agent-unified-history-empty">
+              <EmptyState
+                title={
+                  data.pagination.page === 1 && data.pagination.total === 0
+                    ? 'No unified Agent history entries found.'
+                    : 'No unified Agent history entries found on this page.'
+                }
+                description="The unified history read succeeded and returned no entries for this page. Missing entries prove nothing about activity outside the applied filters."
+                appliedFilters={[
+                  typeFilter ? `Service: ${typeFilter}` : 'Service: all services',
+                  `Page: ${data.pagination.page}`,
+                  `Page size: ${limit}`,
+                ]}
+              />
             </div>
           ) : (
             <ol className="agent-history__list" aria-label="Agent transactions">

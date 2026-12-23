@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Field, PageHeader, StatusBadge } from '../../design-system/primitives';
 import { PremblyCredentialSettings } from '../../components/PremblyCredentialSettings';
+import { EmptyState, ErrorState, LoadingState } from '../../design-system/workflow-states';
 import { useAuthStore, type WorkforcePrincipal } from '../../store/auth-store';
 import {
   createKycRequestId,
@@ -113,8 +114,11 @@ const KycProviderManagementWorkspace: React.FC<
   const [workspace, setWorkspace] = useState<KycProviderWorkspace | null>(null);
   const [draft, setDraft] = useState<KycProviderConfiguration | null>(null);
   const [baseline, setBaseline] = useState<KycProviderConfiguration | null>(null);
-  const [proposals, setProposals] = useState<KycProviderProposal[]>([]);
-  const [history, setHistory] = useState<KycProviderHistory[]>([]);
+  const [proposals, setProposals] = useState<KycProviderProposal[] | null>(null);
+  const [history, setHistory] = useState<KycProviderHistory[] | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const [proposalsError, setProposalsError] = useState('');
+  const [historyError, setHistoryError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -161,16 +165,53 @@ const KycProviderManagementWorkspace: React.FC<
   }, [baseline]);
 
   const refresh = useCallback(async (resetDraft = false) => {
+    const [workspaceResult, proposalsResult, historyResult] = await Promise.allSettled([
+      KycProviderGovernanceApi.workspace(),
+      KycProviderGovernanceApi.proposals(),
+      KycProviderGovernanceApi.history(),
+    ]);
+    if (!alive.current) return;
     try {
-      const [nextWorkspace, nextProposals, nextHistory] = await Promise.all([
-        KycProviderGovernanceApi.workspace(),
-        KycProviderGovernanceApi.proposals(),
-        KycProviderGovernanceApi.history(),
-      ]);
-      if (!alive.current) return;
+      if (proposalsResult.status === 'fulfilled' && Array.isArray(proposalsResult.value)) {
+        setProposals(proposalsResult.value);
+        setProposalsError('');
+      } else {
+        setProposals(null);
+        setProposalsError(
+          proposalsResult.status === 'rejected' && proposalsResult.reason instanceof Error
+            ? proposalsResult.reason.message
+            : 'Provider proposals could not be verified.',
+        );
+      }
+      if (historyResult.status === 'fulfilled' && Array.isArray(historyResult.value)) {
+        setHistory(historyResult.value);
+        setHistoryError('');
+      } else {
+        setHistory(null);
+        setHistoryError(
+          historyResult.status === 'rejected' && historyResult.reason instanceof Error
+            ? historyResult.reason.message
+            : 'Published provider history could not be verified.',
+        );
+      }
+      if (workspaceResult.status === 'rejected') throw workspaceResult.reason;
+      const nextWorkspace = workspaceResult.value;
+      if (
+        !nextWorkspace ||
+        typeof nextWorkspace.version !== 'number' ||
+        !Array.isArray(nextWorkspace.catalogue) ||
+        !nextWorkspace.configuration?.providers?.MONNIFY ||
+        !nextWorkspace.configuration?.providers?.DOJAH ||
+        !nextWorkspace.configuration?.providers?.PREMBLY ||
+        !nextWorkspace.configuration?.providers?.SYNTHETIC ||
+        !nextWorkspace.configuration?.routes
+      ) {
+        throw new Error('Provider workspace could not be verified.');
+      }
+      // Verify the configuration is copyable before presenting any of it as current.
+      copyConfiguration(nextWorkspace.configuration);
       setWorkspace(nextWorkspace);
-      setProposals(nextProposals);
-      setHistory(nextHistory);
+      setLoadError('');
       const currentDraft = draftRef.current;
       const currentBaseline = baselineRef.current;
       if (
@@ -187,8 +228,12 @@ const KycProviderManagementWorkspace: React.FC<
         setBaseline(nextBaseline);
       }
     } catch (e) {
-      if (alive.current)
-        setError(e instanceof Error ? e.message : 'Could not load provider governance.');
+      if (alive.current) {
+        // A failed refresh must not keep presenting the stale workspace or its
+        // version-bound editor as current. Draft/baseline are retained for recovery.
+        setWorkspace(null);
+        setLoadError(e instanceof Error ? e.message : 'Could not load provider governance.');
+      }
     } finally {
       if (alive.current) setLoading(false);
     }
@@ -339,7 +384,7 @@ const KycProviderManagementWorkspace: React.FC<
   if (loading && !workspace) {
     return (
       <div className="kyc-governance-screen" aria-busy="true">
-        <p>Loading provider governance…</p>
+        <LoadingState label="Loading provider governance…" rows={4} />
       </div>
     );
   }
@@ -388,15 +433,19 @@ const KycProviderManagementWorkspace: React.FC<
       </div>
       {!workspace || !draft ? (
         <section className="kyc-governance-card">
-          <p>Provider configuration is unavailable. No provider will be selected.</p>
-          <Button
-            onClick={() => {
+          <ErrorState
+            title="Provider configuration is unavailable."
+            description={
+              loadError
+                ? `${loadError} No provider will be selected, and no configuration is claimed until the workspace read succeeds.`
+                : 'No provider will be selected, and no configuration is claimed until the workspace read succeeds.'
+            }
+            onRetry={() => {
               setLoading(true);
-              void refresh(true);
+              void refresh(false);
             }}
-          >
-            Retry
-          </Button>
+            retryLabel="Retry"
+          />
         </section>
       ) : (
         <>
@@ -687,8 +736,18 @@ const KycProviderManagementWorkspace: React.FC<
                 <p>Approval/rejection is single-use. A proposal cannot be checked by its maker.</p>
               </div>
             </div>
-            {proposals.length === 0 ? (
-              <p>No provider proposals.</p>
+            {proposalsError || proposals === null ? (
+              <ErrorState
+                title="Provider proposals could not be loaded"
+                description={proposalsError || 'Provider proposals have not been loaded.'}
+                onRetry={() => void refresh(false)}
+                retryLabel="Reload provider proposals"
+              />
+            ) : proposals.length === 0 ? (
+              <EmptyState
+                title="No provider proposals."
+                description="The proposals read succeeded and returned no provider change proposals."
+              />
             ) : (
               <div className="kyc-governance-list">
                 {proposals.map((proposal) => (
@@ -782,8 +841,18 @@ const KycProviderManagementWorkspace: React.FC<
                 <p>Non-secret configuration history is read-only.</p>
               </div>
             </div>
-            {history.length === 0 ? (
-              <p>No approved provider configuration versions.</p>
+            {historyError || history === null ? (
+              <ErrorState
+                title="Published provider history could not be loaded"
+                description={historyError || 'Published provider history has not been loaded.'}
+                onRetry={() => void refresh(false)}
+                retryLabel="Reload published history"
+              />
+            ) : history.length === 0 ? (
+              <EmptyState
+                title="No approved provider configuration versions."
+                description="The published-history read succeeded and returned no approved provider configuration versions."
+              />
             ) : (
               <div className="kyc-governance-list">
                 {history.map((entry) => (

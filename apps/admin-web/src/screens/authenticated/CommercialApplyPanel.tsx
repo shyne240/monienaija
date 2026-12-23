@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../../services/api-client';
 import {
   resolveCommercialExecutionTarget,
   type PrivilegedApprovalItem,
 } from '../../components/CommercialApprovalInbox';
+import { EmptyState, ErrorState, LoadingState } from '../../design-system/workflow-states';
 import './commercial-apply.css';
 
 /**
@@ -62,7 +63,9 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
   onApplied,
 }) => {
   const [items, setItems] = useState<PrivilegedApprovalItem[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const loadSequence = useRef(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,26 +74,43 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
   const [unconfirmed, setUnconfirmed] = useState(false);
 
   const load = useCallback(async () => {
+    const sequence = ++loadSequence.current;
     setLoading(true);
     setLoadError(null);
     try {
       const res = await ApiClient.get<{ items?: PrivilegedApprovalItem[] }>(
         '/internal/a2/workforce/approvals?status=APPROVED',
       );
-      if (!res || !Array.isArray(res.items)) {
+      if (sequence !== loadSequence.current) return;
+      if (
+        !res ||
+        !Array.isArray(res.items) ||
+        !res.items.every(
+          (item) =>
+            item &&
+            typeof item.id === 'string' &&
+            Boolean(item.id.trim()) &&
+            typeof item.actionType === 'string',
+        )
+      ) {
         throw new Error('Approved changes could not be verified. Reload to try again.');
       }
-      const commercial = res.items.filter((item) => resolveCommercialExecutionTarget(item) !== null);
+      const commercial = res.items.filter(
+        (item) => resolveCommercialExecutionTarget(item) !== null,
+      );
       setItems(commercial);
+      setLoaded(true);
       setSelectedId((cur) =>
         cur && commercial.some((item) => item.id === cur) ? cur : (commercial[0]?.id ?? null),
       );
     } catch (e: any) {
+      if (sequence !== loadSequence.current) return;
       setItems([]);
+      setLoaded(false);
       setSelectedId(null);
       setLoadError(e?.message || 'Approved changes could not be loaded.');
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current) setLoading(false);
     }
   }, []);
 
@@ -103,12 +123,14 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
   const shown = selected ?? applied;
   const target = selected ? resolveCommercialExecutionTarget(selected) : null;
   const holdsFunction = !!target && scopes.includes(target.requiredFunction);
-  const isRequester = !!selected && !!currentPrincipalId && selected.requesterPrincipalId === currentPrincipalId;
+  const isRequester =
+    !!selected && !!currentPrincipalId && selected.requesterPrincipalId === currentPrincipalId;
   const isApprover =
     !!selected &&
     !!currentPrincipalId &&
     (selected.approvedBy === currentPrincipalId || scopes.includes('privileged:execute'));
-  const canApply = holdsFunction && isApprover && !isRequester && !readOnly && !busy && !unconfirmed;
+  const canApply =
+    holdsFunction && isApprover && !isRequester && !readOnly && !busy && !unconfirmed;
   const effectiveFrom = effectiveFromOf(shown);
   const scheduled = effectiveFrom ? new Date(effectiveFrom).getTime() > Date.now() : false;
 
@@ -140,11 +162,15 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
         );
       } else {
         setUnconfirmed(true);
-        setRefusal('Application outcome not confirmed. Reload approved changes before any further action.');
+        setRefusal(
+          'Application outcome not confirmed. Reload approved changes before any further action.',
+        );
       }
     } catch {
       setUnconfirmed(true);
-      setRefusal('Application outcome could not be confirmed. Reload approved changes before any further action.');
+      setRefusal(
+        'Application outcome could not be confirmed. Reload approved changes before any further action.',
+      );
     } finally {
       setBusy(false);
     }
@@ -155,17 +181,31 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
     <section className="commercial-apply" aria-label="Apply approved commercial change">
       <div className="commercial-apply__head">
         <strong>Approved change · apply</strong>
-        <button type="button" className="commercial-apply__btn" onClick={() => void load()} disabled={loading || busy}>
+        <button
+          type="button"
+          className="commercial-apply__btn"
+          onClick={() => void load()}
+          disabled={loading || busy}
+        >
           {loading ? 'Loading…' : 'Refresh approved changes'}
         </button>
       </div>
       {loadError && (
-        <p role="alert" className="commercial-apply__error">
-          {loadError}
-        </p>
+        <ErrorState
+          title="Approved changes could not be loaded"
+          description={loadError}
+          onRetry={() => void load()}
+          retryLabel="Reload approved changes"
+        />
       )}
-      {!loadError && !loading && items.length === 0 && !applied && (
-        <p className="commercial-apply__muted">No approved commercial change is waiting to be applied.</p>
+      {loading && !loaded && !loadError && !applied && (
+        <LoadingState label="Loading approved commercial changes…" rows={3} />
+      )}
+      {!loadError && loaded && !loading && items.length === 0 && !applied && (
+        <EmptyState
+          title="No approved commercial change is waiting to be applied."
+          description="The approved-changes read succeeded and returned no commercial change awaiting application."
+        />
       )}
       {(items.length > 0 || applied) && (
         <div className="commercial-apply__body">
@@ -220,7 +260,9 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
                       {applied ? (
                         <span className="commercial-apply__badge">Applied</span>
                       ) : (
-                        <span className="commercial-apply__badge commercial-apply__badge--pending">Approved, not applied</span>
+                        <span className="commercial-apply__badge commercial-apply__badge--pending">
+                          Approved, not applied
+                        </span>
                       )}
                     </dd>
                   </div>
@@ -228,13 +270,19 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
                 {!applied && (
                   <div className="commercial-apply__callout" role="note">
                     <strong>Version conflict stops application</strong>
-                    <p>Retain the proposal, reload the record and obtain matching approval for a changed payload.</p>
+                    <p>
+                      Retain the proposal, reload the record and obtain matching approval for a
+                      changed payload.
+                    </p>
                   </div>
                 )}
                 {refusal && (
-                  <p role="alert" className="commercial-apply__error" data-testid="commercial-apply-refusal">
-                    {refusal}
-                  </p>
+                  <div data-testid="commercial-apply-refusal">
+                    <ErrorState
+                      title="Application not confirmed as applied"
+                      description={refusal}
+                    />
+                  </div>
                 )}
                 {!applied && (
                   <div className="commercial-apply__actions">
@@ -279,18 +327,24 @@ export const CommercialApplyPanel: React.FC<CommercialApplyPanelProps> = ({
                     <dt>Current clock</dt>
                     <dd>
                       {WAT(new Date().toISOString())}
-                      {effectiveFrom ? (scheduled ? ' · scheduled, not yet effective' : ' · effective') : ''}
+                      {effectiveFrom
+                        ? scheduled
+                          ? ' · scheduled, not yet effective'
+                          : ' · effective'
+                        : ''}
                     </dd>
                   </div>
                 </dl>
               ) : (
                 <p className="commercial-apply__muted">
-                  Server-confirmed saved version and effective instant appear here after application. Nothing is shown as applied until the approval record confirms it.
+                  Server-confirmed saved version and effective instant appear here after
+                  application. Nothing is shown as applied until the approval record confirms it.
                 </p>
               )}
               {applied && (
                 <p className="commercial-apply__muted">
-                  Refresh the registry and selected rule. A saved future version does not replace today's effective rule.
+                  Refresh the registry and selected rule. A saved future version does not replace
+                  today's effective rule.
                 </p>
               )}
             </aside>
