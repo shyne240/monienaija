@@ -10,6 +10,80 @@ import {
   FinanceOperationsApi,
   type TransactionJournalLink,
 } from '../../services/finance-operations-api';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  ValidationState,
+} from '../../design-system/workflow-states';
+
+const statusOf = (caught: unknown): number | undefined =>
+  caught && typeof caught === 'object' && 'status' in caught
+    ? Number((caught as { status?: unknown }).status)
+    : undefined;
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const isMinor = (value: unknown): value is string =>
+  typeof value === 'string' && /^-?\d+$/.test(value);
+
+/**
+ * The journal link is dereferenced (reversal kind, institution, totals) and its journal
+ * can be opened, so it is verified against the traced transaction before rendering: a
+ * link for another transaction, a journal returned despite a denied/no-journal outcome,
+ * or a FOUND outcome with no journal is unverified, never shown as this trace's posting.
+ */
+function verifiedJournalLink(value: unknown, requestedId: string): TransactionJournalLink | null {
+  if (!isRecord(value) || typeof value.message !== 'string') return null;
+  if (
+    value.outcome !== 'FOUND' &&
+    value.outcome !== 'NO_JOURNAL_POSTED' &&
+    value.outcome !== 'SOURCE_NOT_FOUND' &&
+    value.outcome !== 'LEDGER_ACCESS_DENIED'
+  )
+    return null;
+  if (value.ledgerAccess !== 'GRANTED' && value.ledgerAccess !== 'DENIED_LEDGER_VIEW') return null;
+  const transaction = value.transaction;
+  if (
+    !isRecord(transaction) ||
+    transaction.id !== requestedId ||
+    typeof transaction.type !== 'string' ||
+    (transaction.reference !== null && typeof transaction.reference !== 'string') ||
+    typeof transaction.status !== 'string' ||
+    typeof transaction.createdAt !== 'string'
+  )
+    return null;
+  const journal = value.journal;
+  if (value.outcome === 'FOUND' || value.ledgerAccess === 'GRANTED') {
+    if (value.outcome !== 'FOUND' && journal !== null) return null;
+  }
+  if (value.ledgerAccess === 'DENIED_LEDGER_VIEW') {
+    if (value.outcome !== 'LEDGER_ACCESS_DENIED' || journal !== null) return null;
+  }
+  if (value.outcome === 'FOUND') {
+    if (!isRecord(journal)) return null;
+    const institution = journal.institution;
+    const reversal = journal.reversal;
+    if (
+      typeof journal.id !== 'string' ||
+      !journal.id ||
+      (journal.reference !== null && typeof journal.reference !== 'string') ||
+      typeof journal.status !== 'string' ||
+      typeof journal.currency !== 'string' ||
+      !isMinor(journal.totalMinor) ||
+      (institution !== null &&
+        (!isRecord(institution) ||
+          typeof institution.name !== 'string' ||
+          typeof institution.code !== 'string')) ||
+      !isRecord(reversal) ||
+      typeof reversal.kind !== 'string'
+    )
+      return null;
+  } else if (journal !== null) {
+    return null;
+  }
+  return value as unknown as TransactionJournalLink;
+}
 
 interface TransactionDetail {
   id: string;
@@ -192,6 +266,13 @@ const TransactionWorkspace: React.FC<
   const [txDetail, setTxDetail] = useState<TransactionDetail | null>(null);
   const [txLoading, setTxLoading] = useState(false);
   const [txError, setTxError] = useState('');
+  const [txDenied, setTxDenied] = useState(false);
+  const [txValidation, setTxValidation] = useState('');
+  const [lastTrace, setLastTrace] = useState<{
+    id: string;
+    type: 'DEPOSIT' | 'WITHDRAWAL' | 'TRANSFER';
+    request: number;
+  } | null>(null);
   const [journalLink, setJournalLink] = useState<TransactionJournalLink | null>(null);
   const [journalLinkError, setJournalLinkError] = useState('');
   const [journalLinkLoading, setJournalLinkLoading] = useState(false);
@@ -204,6 +285,7 @@ const TransactionWorkspace: React.FC<
   const [vatBpsStr, setVatBpsStr] = useState('750'); // 7.50% VAT
   const [feeResult, setFeeResult] = useState<FeeResult | null>(null);
   const [feeError, setFeeError] = useState('');
+  const [feeValidation, setFeeValidation] = useState('');
   const [feeLoading, setFeeLoading] = useState(false);
 
   // Customer 360° uses the implemented customer-scoped unified history endpoint; a customer UUID
@@ -216,6 +298,8 @@ const TransactionWorkspace: React.FC<
   const [historyTotalPages, setHistoryTotalPages] = useState(0);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
+  const [historyDenied, setHistoryDenied] = useState(false);
+  const [historyReload, setHistoryReload] = useState(0);
 
   useEffect(() => {
     if (!isCustomerHistoryView || !initialCustomerId) return;
@@ -225,6 +309,7 @@ const TransactionWorkspace: React.FC<
     setSelectedHistory(null);
     setHistoryLoading(true);
     setHistoryError('');
+    setHistoryDenied(false);
     setHistoryItems([]);
     setHistoryTotal(0);
     setHistoryTotalPages(0);
@@ -266,7 +351,9 @@ const TransactionWorkspace: React.FC<
         setHistoryTotalPages(response?.pagination?.totalPages ?? 0);
       })
       .catch((err: any) => {
-        if (active) setHistoryError(err?.message || 'Failed to load customer transaction history.');
+        if (!active) return;
+        setHistoryDenied(statusOf(err) === 403);
+        setHistoryError(err?.message || 'Failed to load customer transaction history.');
       })
       .finally(() => {
         if (active) setHistoryLoading(false);
@@ -274,7 +361,7 @@ const TransactionWorkspace: React.FC<
     return () => {
       active = false;
     };
-  }, [isCustomerHistoryView, initialCustomerId, historyPage, historyType]);
+  }, [isCustomerHistoryView, initialCustomerId, historyPage, historyType, historyReload]);
 
   /** Resolve the ledger journal that recorded this transaction, via the server's read model. */
   const loadJournalLink = async (transactionId: string, type: string, request: number) => {
@@ -282,9 +369,11 @@ const TransactionWorkspace: React.FC<
     setJournalLinkLoading(true);
     setJournalLinkError('');
     try {
-      const link = await FinanceOperationsApi.transactionJournal(transactionId, type);
+      const raw = await FinanceOperationsApi.transactionJournal(transactionId, type);
       if (linkRequest !== journalLinkGeneration.current || request !== traceGeneration.current)
         return;
+      const link = verifiedJournalLink(raw, transactionId);
+      if (!link) throw new Error('Ledger posting link returned an unverified record.');
       setJournalLink(link);
     } catch (err: any) {
       if (linkRequest === journalLinkGeneration.current && request === traceGeneration.current)
@@ -299,13 +388,15 @@ const TransactionWorkspace: React.FC<
   const traceTransaction = async (rawId: string, type: typeof txType) => {
     if (!canViewGlobalTransactions || traceLock.current) return;
     if (!rawId.trim()) {
-      setTxError('Transaction ID (UUID) is required');
+      setTxValidation('Transaction ID (UUID) is required');
       return;
     }
     traceLock.current = true;
     const request = ++traceGeneration.current;
     const requestedId = rawId.trim();
     setTxError('');
+    setTxDenied(false);
+    setTxValidation('');
     setTxDetail(null);
     setJournalLink(null);
     setJournalLinkError('');
@@ -314,8 +405,7 @@ const TransactionWorkspace: React.FC<
     try {
       let endpoint = '';
       if (type === 'DEPOSIT') endpoint = `/deposits/${encodeURIComponent(requestedId)}`;
-      else if (type === 'WITHDRAWAL')
-        endpoint = `/withdrawals/${encodeURIComponent(requestedId)}`;
+      else if (type === 'WITHDRAWAL') endpoint = `/withdrawals/${encodeURIComponent(requestedId)}`;
       else endpoint = `/transfers/${encodeURIComponent(requestedId)}`;
 
       const res = await ApiClient.get<TransactionDetail>(endpoint);
@@ -331,10 +421,14 @@ const TransactionWorkspace: React.FC<
       )
         throw new Error('Transaction lookup returned an invalid or mismatched record.');
       setTxDetail(res);
+      setLastTrace({ id: requestedId, type, request });
       void loadJournalLink(requestedId, type, request);
     } catch (err: any) {
-      if (request === traceGeneration.current)
+      if (request === traceGeneration.current) {
+        setTxDenied(statusOf(err) === 403);
+        setLastTrace({ id: requestedId, type, request });
         setTxError(err?.message || 'Transaction record not found.');
+      }
     } finally {
       traceLock.current = false;
       if (request === traceGeneration.current) setTxLoading(false);
@@ -361,12 +455,18 @@ const TransactionWorkspace: React.FC<
     feeLock.current = true;
     const request = ++feeGeneration.current;
     setFeeError('');
+    setFeeValidation('');
     setFeeResult(null);
     setFeeLoading(true);
 
+    let amountMinor: string;
+    let flatFeeMinor: string;
+    let expectedFee: bigint;
+    let expectedVat: bigint;
+    let expectedTotal: bigint;
     try {
-      const amountMinor = parseNaira(amountStr, 'Transaction amount');
-      const flatFeeMinor = parseNaira(flatFeeStr, 'Flat fee');
+      amountMinor = parseNaira(amountStr, 'Transaction amount');
+      flatFeeMinor = parseNaira(flatFeeStr, 'Flat fee');
       if (BigInt(amountMinor) <= 0n)
         throw new Error('Transaction amount must be greater than zero.');
       if (!/^\d+$/.test(percentBpsStr.trim()) || !/^\d+$/.test(vatBpsStr.trim()))
@@ -379,12 +479,21 @@ const TransactionWorkspace: React.FC<
         )
       )
         throw new Error('Simulation values exceed supported integer limits.');
-      const expectedFee =
+      expectedFee =
         BigInt(flatFeeMinor) + (BigInt(amountMinor) * BigInt(percentBpsStr.trim())) / 10000n;
-      const expectedVat = (expectedFee * BigInt(vatBpsStr.trim())) / 10000n;
-      const expectedTotal = BigInt(amountMinor) + expectedFee + expectedVat;
+      expectedVat = (expectedFee * BigInt(vatBpsStr.trim())) / 10000n;
+      expectedTotal = BigInt(amountMinor) + expectedFee + expectedVat;
       if (expectedTotal > max)
         throw new Error('Simulation total exceeds supported integer limits.');
+    } catch (err: any) {
+      feeLock.current = false;
+      if (request === feeGeneration.current) {
+        setFeeValidation(err?.message || 'Check the simulation values and submit again.');
+        setFeeLoading(false);
+      }
+      return;
+    }
+    try {
       // POST /fees/calculate
       const res = await ApiClient.post<FeeResult>('/fees/calculate', {
         amountMinor,
@@ -419,12 +528,15 @@ const TransactionWorkspace: React.FC<
 
   if (initialCustomerId ? !canViewCustomerTransactions : !canViewGlobalTransactions) {
     return (
-      <div className="mn-operational" style={styles.container} role="alert">
-        <div style={styles.errorBox}>
-          {initialCustomerId
-            ? 'Customer transaction history requires customer.view_transactions.'
-            : 'Transaction tracing requires transaction.view.'}
-        </div>
+      <div className="mn-operational" style={styles.container}>
+        <DeniedState
+          description={
+            initialCustomerId
+              ? 'Customer transaction history requires customer.view_transactions.'
+              : 'Transaction tracing requires transaction.view.'
+          }
+          requiredFunction={initialCustomerId ? 'customer.view_transactions' : 'transaction.view'}
+        />
       </div>
     );
   }
@@ -492,19 +604,33 @@ const TransactionWorkspace: React.FC<
               </select>
             </label>
           </div>
-          {historyError && (
-            <div style={styles.errorBox} role="alert">
-              {historyError}
-            </div>
-          )}
+          {historyError && historyDenied ? (
+            <DeniedState
+              title="Customer transaction history access is not granted"
+              description={historyError}
+            />
+          ) : historyError ? (
+            <ErrorState
+              description={historyError}
+              onRetry={() => setHistoryReload((value) => value + 1)}
+              retryLabel="Reload transaction history"
+            />
+          ) : null}
           {historyLoading ? (
-            <p style={styles.historyEmpty}>Loading transaction history…</p>
+            <LoadingState label="Loading transaction history…" rows={3} />
           ) : historyError ? null : historyItems.length === 0 ? (
-            <p style={styles.historyEmpty}>
-              {historyTotal > 0
-                ? 'No transactions on this page. Return to an earlier page.'
-                : 'No transactions found for this customer and type filter.'}
-            </p>
+            <EmptyState
+              title={
+                historyTotal > 0
+                  ? 'No transactions on this page. Return to an earlier page.'
+                  : 'No transactions found for this customer and type filter.'
+              }
+              description="The customer transaction history read succeeded and returned no transactions for this page."
+              appliedFilters={[
+                historyType ? `Type: ${historyType}` : 'All transaction types',
+                `Page ${historyPage}`,
+              ]}
+            />
           ) : (
             <div
               style={styles.historyTableWrap}
@@ -612,12 +738,20 @@ const TransactionWorkspace: React.FC<
                   </button>
                 )}
                 {onNavigate && canViewCustomerDirectory && (
-                  <button type="button" style={styles.searchBtn} onClick={() => onNavigate('customers')}>
+                  <button
+                    type="button"
+                    style={styles.searchBtn}
+                    onClick={() => onNavigate('customers')}
+                  >
                     Customer directory
                   </button>
                 )}
                 {onNavigate && canViewAgentDirectory && (
-                  <button type="button" style={styles.searchBtn} onClick={() => onNavigate('agents')}>
+                  <button
+                    type="button"
+                    style={styles.searchBtn}
+                    onClick={() => onNavigate('agents')}
+                  >
                     Agent directory
                   </button>
                 )}
@@ -648,12 +782,14 @@ const TransactionWorkspace: React.FC<
                   setTxType(value as typeof txType);
                   setTxDetail(null);
                   setTxError('');
+                  setTxDenied(false);
+                  setTxValidation('');
                 }}
               />
               <p className="mn-transactions__description">
-                Optional. Use this only when you already hold the exact transaction UUID, for example
-                from a receipt, ticket or journal link. Category changes select the matching trace
-                endpoint.
+                Optional. Use this only when you already hold the exact transaction UUID, for
+                example from a receipt, ticket or journal link. Category changes select the matching
+                trace endpoint.
               </p>
               <form onSubmit={handleSearchTx} style={styles.searchForm}>
                 <div style={styles.grid}>
@@ -672,6 +808,8 @@ const TransactionWorkspace: React.FC<
                           setSearchTxId(e.target.value);
                           setTxDetail(null);
                           setTxError('');
+                          setTxDenied(false);
+                          setTxValidation('');
                         }}
                         disabled={txLoading}
                       />
@@ -683,11 +821,34 @@ const TransactionWorkspace: React.FC<
                 </div>
               </form>
 
-              {txError && (
-                <div style={styles.errorBox} role="alert">
-                  {txError}
-                </div>
+              {txValidation && (
+                <ValidationState
+                  issues={[
+                    {
+                      field: 'Transaction ID (UUID)',
+                      message: txValidation,
+                      fieldId: 'transaction-id',
+                    },
+                  ]}
+                />
               )}
+              {txLoading && <LoadingState label="Inspecting transaction…" rows={2} />}
+              {txError && txDenied ? (
+                <DeniedState
+                  title="Transaction trace access is not granted"
+                  description={txError}
+                />
+              ) : txError ? (
+                <ErrorState
+                  description={txError}
+                  onRetry={
+                    lastTrace
+                      ? () => void traceTransaction(lastTrace.id, lastTrace.type)
+                      : undefined
+                  }
+                  retryLabel="Inspect transaction again"
+                />
+              ) : null}
 
               {txDetail && (
                 <div style={styles.txCard} data-testid="transaction-trace-card">
@@ -768,7 +929,12 @@ const TransactionWorkspace: React.FC<
                     {txDetail.status === 'FAILED' && (
                       <div style={styles.traceRow}>
                         <dt style={styles.traceLabel}>Failure reason</dt>
-                        <dd style={{ ...styles.traceValue, color: 'var(--mn-status-danger, #b3261e)' }}>
+                        <dd
+                          style={{
+                            ...styles.traceValue,
+                            color: 'var(--mn-status-danger, #b3261e)',
+                          }}
+                        >
                           {txDetail.failureReason ||
                             txDetail.failureMessage ||
                             txDetail.failureCode ||
@@ -798,7 +964,9 @@ const TransactionWorkspace: React.FC<
                   </dl>
 
                   <details style={styles.techDetails}>
-                    <summary style={styles.techSummary}>Technical identifiers &amp; request context</summary>
+                    <summary style={styles.techSummary}>
+                      Technical identifiers &amp; request context
+                    </summary>
                     <div style={styles.txMetaGrid}>
                       <p style={styles.metaItem}>
                         <strong>ID:</strong> {txDetail.id}
@@ -836,12 +1004,25 @@ const TransactionWorkspace: React.FC<
                   <div style={styles.journalLinkBox} data-testid="transaction-journal-link">
                     <p style={styles.journalLinkHead}>Ledger posting</p>
                     {journalLinkLoading && (
-                      <p style={styles.journalLinkText}>Resolving the ledger journal…</p>
+                      <LoadingState label="Resolving the ledger journal…" rows={1} />
                     )}
                     {journalLinkError && (
-                      <p style={styles.errorBox} role="alert" data-testid="transaction-journal-error">
-                        {journalLinkError}
-                      </p>
+                      <div data-testid="transaction-journal-error">
+                        <ErrorState
+                          description={journalLinkError}
+                          onRetry={
+                            lastTrace
+                              ? () =>
+                                  void loadJournalLink(
+                                    lastTrace.id,
+                                    lastTrace.type,
+                                    lastTrace.request,
+                                  )
+                              : undefined
+                          }
+                          retryLabel="Reload ledger posting"
+                        />
+                      </div>
                     )}
                     {journalLink && (
                       <>
@@ -924,7 +1105,9 @@ const TransactionWorkspace: React.FC<
                         )}
                         {txDetail.completedAt && (
                           <li style={styles.traceEvent}>
-                            <strong>{txDetail.status === 'COMPLETED' ? 'Completed' : 'Recorded outcome'}</strong>
+                            <strong>
+                              {txDetail.status === 'COMPLETED' ? 'Completed' : 'Recorded outcome'}
+                            </strong>
                             <span>{new Date(txDetail.completedAt).toLocaleString()}</span>
                           </li>
                         )}
@@ -950,8 +1133,9 @@ const TransactionWorkspace: React.FC<
                     <div style={styles.nextAction} role="note" aria-label="Next action">
                       <strong>Do not mark success from elapsed time</strong>
                       <p>
-                        Provider acceptance, settlement and customer receipt are different facts. Use
-                        authorized operational endpoints only when the chosen revision supports them.
+                        Provider acceptance, settlement and customer receipt are different facts.
+                        Use authorized operational endpoints only when the chosen revision supports
+                        them.
                       </p>
                       {onOpenSupport && (
                         <button
@@ -980,7 +1164,9 @@ const TransactionWorkspace: React.FC<
                     </div>
                   )}
 
-                  {(onOpenSupport || onOpenCustomerActivity || (txDetail.status === 'FAILED' && onBackToReconciliation)) && (
+                  {(onOpenSupport ||
+                    onOpenCustomerActivity ||
+                    (txDetail.status === 'FAILED' && onBackToReconciliation)) && (
                     <div style={styles.traceActions}>
                       {txDetail.status === 'FAILED' && onBackToReconciliation && (
                         <button
@@ -1029,136 +1215,148 @@ const TransactionWorkspace: React.FC<
               aria-label="Fee simulation"
             >
               <details>
-              <summary style={styles.sectionTitle}>
-                Pricing Fee Simulator Tool · hypothetical, separate from lookup (closed by default)
-              </summary>
-              <p style={styles.infoText}>
-                Calculates an NGN virtual-account scenario using the values entered below. These
-                example inputs are not active pricing, a quote, or evidence of a charged fee.
-              </p>
-              {!canSimulate && (
-                <div role="note" style={styles.readOnlyNotice}>
-                  This read-only session cannot run the POST simulation endpoint.
-                </div>
-              )}
+                <summary style={styles.sectionTitle}>
+                  Pricing Fee Simulator Tool · hypothetical, separate from lookup (closed by
+                  default)
+                </summary>
+                <p style={styles.infoText}>
+                  Calculates an NGN virtual-account scenario using the values entered below. These
+                  example inputs are not active pricing, a quote, or evidence of a charged fee.
+                </p>
+                {!canSimulate && (
+                  <div role="note" style={styles.readOnlyNotice}>
+                    This read-only session cannot run the POST simulation endpoint.
+                  </div>
+                )}
 
-              {feeError && (
-                <div style={styles.errorBox} role="alert">
-                  {feeError}
-                </div>
-              )}
-
-              <form onSubmit={handleCalculateFee} style={styles.form}>
-                <div style={styles.inputGroup}>
-                  <label htmlFor="fee-amount" style={styles.label}>
-                    Transaction Amount (NGN)
-                  </label>
-                  <input
-                    id="fee-amount"
-                    type="text"
-                    inputMode="decimal"
-                    style={styles.input}
-                    value={amountStr}
-                    onChange={(e) => {
-                      setAmountStr(e.target.value);
-                      setFeeResult(null);
-                      setFeeError('');
-                    }}
-                    disabled={feeLoading}
+                {feeValidation && (
+                  <ValidationState issues={[{ field: 'Fee simulation', message: feeValidation }]} />
+                )}
+                {feeError && (
+                  <ErrorState
+                    description={feeError}
+                    onRetry={() =>
+                      void handleCalculateFee({ preventDefault: () => {} } as React.FormEvent)
+                    }
+                    retryLabel="Run simulation again"
                   />
-                </div>
+                )}
 
-                <div style={styles.grid}>
+                <form onSubmit={handleCalculateFee} style={styles.form}>
                   <div style={styles.inputGroup}>
-                    <label htmlFor="fee-flat" style={styles.label}>
-                      Flat Fee Rule (NGN)
+                    <label htmlFor="fee-amount" style={styles.label}>
+                      Transaction Amount (NGN)
                     </label>
                     <input
-                      id="fee-flat"
+                      id="fee-amount"
                       type="text"
                       inputMode="decimal"
                       style={styles.input}
-                      value={flatFeeStr}
+                      value={amountStr}
                       onChange={(e) => {
-                        setFlatFeeStr(e.target.value);
+                        setAmountStr(e.target.value);
                         setFeeResult(null);
                         setFeeError('');
+                        setFeeValidation('');
                       }}
                       disabled={feeLoading}
                     />
+                  </div>
+
+                  <div style={styles.grid}>
+                    <div style={styles.inputGroup}>
+                      <label htmlFor="fee-flat" style={styles.label}>
+                        Flat Fee Rule (NGN)
+                      </label>
+                      <input
+                        id="fee-flat"
+                        type="text"
+                        inputMode="decimal"
+                        style={styles.input}
+                        value={flatFeeStr}
+                        onChange={(e) => {
+                          setFlatFeeStr(e.target.value);
+                          setFeeResult(null);
+                          setFeeError('');
+                          setFeeValidation('');
+                        }}
+                        disabled={feeLoading}
+                      />
+                    </div>
+
+                    <div style={styles.inputGroup}>
+                      <label htmlFor="fee-percent" style={styles.label}>
+                        Variable Fee (BPS)
+                      </label>
+                      <input
+                        id="fee-percent"
+                        type="number"
+                        style={styles.input}
+                        value={percentBpsStr}
+                        onChange={(e) => {
+                          setPercentBpsStr(e.target.value);
+                          setFeeResult(null);
+                          setFeeError('');
+                          setFeeValidation('');
+                        }}
+                        disabled={feeLoading}
+                      />
+                    </div>
                   </div>
 
                   <div style={styles.inputGroup}>
-                    <label htmlFor="fee-percent" style={styles.label}>
-                      Variable Fee (BPS)
+                    <label htmlFor="fee-vat" style={styles.label}>
+                      VAT Tax Rate (BPS)
                     </label>
                     <input
-                      id="fee-percent"
+                      id="fee-vat"
                       type="number"
                       style={styles.input}
-                      value={percentBpsStr}
+                      value={vatBpsStr}
                       onChange={(e) => {
-                        setPercentBpsStr(e.target.value);
+                        setVatBpsStr(e.target.value);
                         setFeeResult(null);
                         setFeeError('');
+                        setFeeValidation('');
                       }}
                       disabled={feeLoading}
                     />
                   </div>
-                </div>
 
-                <div style={styles.inputGroup}>
-                  <label htmlFor="fee-vat" style={styles.label}>
-                    VAT Tax Rate (BPS)
-                  </label>
-                  <input
-                    id="fee-vat"
-                    type="number"
-                    style={styles.input}
-                    value={vatBpsStr}
-                    onChange={(e) => {
-                      setVatBpsStr(e.target.value);
-                      setFeeResult(null);
-                      setFeeError('');
-                    }}
-                    disabled={feeLoading}
-                  />
-                </div>
+                  <button
+                    type="submit"
+                    disabled={feeLoading || !canSimulate}
+                    style={styles.submitBtn}
+                  >
+                    {feeLoading ? 'Calculating...' : 'Run Simulation'}
+                  </button>
+                </form>
 
-                <button
-                  type="submit"
-                  disabled={feeLoading || !canSimulate}
-                  style={styles.submitBtn}
-                >
-                  {feeLoading ? 'Calculating...' : 'Run Simulation'}
-                </button>
-              </form>
-
-              {feeResult && (
-                <div style={styles.feeCard}>
-                  <h4 style={styles.feeTitle}>Fee Calculation Results</h4>
-                  <div style={styles.feeMetaGrid}>
-                    <div style={styles.feeRow}>
-                      <span style={styles.feeLabel}>Calculated Net Fee:</span>
-                      <span style={styles.feeValue}>
-                        {formatFinancialAmount(feeResult.feeMinor, 'NGN')}
-                      </span>
-                    </div>
-                    <div style={styles.feeRow}>
-                      <span style={styles.feeLabel}>Calculated Tax (VAT):</span>
-                      <span style={styles.feeValue}>
-                        {formatFinancialAmount(feeResult.vatMinor, 'NGN')}
-                      </span>
-                    </div>
-                    <div style={styles.feeRow}>
-                      <span style={styles.feeLabel}>Total Gross Outflow:</span>
-                      <span style={styles.feeValue}>
-                        {formatFinancialAmount(feeResult.totalMinor, 'NGN')}
-                      </span>
+                {feeResult && (
+                  <div style={styles.feeCard}>
+                    <h4 style={styles.feeTitle}>Fee Calculation Results</h4>
+                    <div style={styles.feeMetaGrid}>
+                      <div style={styles.feeRow}>
+                        <span style={styles.feeLabel}>Calculated Net Fee:</span>
+                        <span style={styles.feeValue}>
+                          {formatFinancialAmount(feeResult.feeMinor, 'NGN')}
+                        </span>
+                      </div>
+                      <div style={styles.feeRow}>
+                        <span style={styles.feeLabel}>Calculated Tax (VAT):</span>
+                        <span style={styles.feeValue}>
+                          {formatFinancialAmount(feeResult.vatMinor, 'NGN')}
+                        </span>
+                      </div>
+                      <div style={styles.feeRow}>
+                        <span style={styles.feeLabel}>Total Gross Outflow:</span>
+                        <span style={styles.feeValue}>
+                          {formatFinancialAmount(feeResult.totalMinor, 'NGN')}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
               </details>
             </section>
           )}

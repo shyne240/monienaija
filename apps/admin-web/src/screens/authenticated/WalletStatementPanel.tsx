@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { ApiClient } from '../../services/api-client';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from '../../design-system/workflow-states';
 
 /**
  * Wallet statement panel: pick a period, see exactly what the document will say, download the PDF.
@@ -111,10 +117,17 @@ export function validateStatementPreview(
     typeof preview.walletNumberLabel !== 'string' ||
     (preview.walletNumber !== null && typeof preview.walletNumber !== 'string') ||
     typeof preview.currency !== 'string' ||
+    !preview.currency ||
+    typeof preview.walletStatus !== 'string' ||
     typeof preview.periodFrom !== 'string' ||
     typeof preview.periodTo !== 'string' ||
+    typeof preview.timeZone !== 'string' ||
     !preview.balances ||
     typeof preview.balances.openingLabel !== 'string' ||
+    typeof preview.balances.closingLabel !== 'string' ||
+    typeof preview.balances.creditsLabel !== 'string' ||
+    typeof preview.balances.debitsLabel !== 'string' ||
+    typeof preview.balances.currentLabel !== 'string' ||
     !Array.isArray(preview.rows)
   ) {
     return null;
@@ -125,17 +138,22 @@ export function validateStatementPreview(
     preview.balances.creditsMinor,
     preview.balances.debitsMinor,
     preview.balances.currentMinor,
-  ].every((value) => value === null || typeof value === 'string');
+  ].every((value) => value === null || (typeof value === 'string' && /^-?\d+$/.test(value)));
   if (!balancesValid) return null;
   const rowsValid = preview.rows.every(
     (row) =>
       row &&
       typeof row.postedAt === 'string' &&
+      (row.reference === null || typeof row.reference === 'string') &&
+      (row.description === null || typeof row.description === 'string') &&
       typeof row.amountMinor === 'string' &&
+      /^-?\d+$/.test(row.amountMinor) &&
       typeof row.transactionTypeLabel === 'string' &&
       (row.transactionType === null || typeof row.transactionType === 'string') &&
       (row.direction === 'DEBIT' || row.direction === 'CREDIT') &&
-      (row.runningMinor === null || typeof row.runningMinor === 'string'),
+      typeof row.runningLabel === 'string' &&
+      (row.runningMinor === null ||
+        (typeof row.runningMinor === 'string' && /^-?\d+$/.test(row.runningMinor))),
   );
   return rowsValid ? preview : null;
 }
@@ -163,48 +181,73 @@ export const WalletStatementPanel: React.FC<{
   const [preview, setPreview] = useState<StatementPreview | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [denied, setDenied] = useState('');
   const [downloading, setDownloading] = useState(false);
   const [downloadMessage, setDownloadMessage] = useState('');
   const [downloadError, setDownloadError] = useState('');
   const activeRequest = useRef(0);
+  const activeDownload = useRef(0);
 
   const load = useCallback(async () => {
     const request = activeRequest.current + 1;
     activeRequest.current = request;
     setLoading(true);
     setError('');
+    setDenied('');
     setPreview(null);
     try {
       const urls = statementUrls(customerId, walletId, from, to);
       const value = await ApiClient.get<unknown>(urls.preview);
       if (activeRequest.current !== request) return;
       const validated = validateStatementPreview(value, walletId, customerId);
-      if (!validated) {
+      if (!validated || validated.currency !== currency) {
         setError('The statement preview could not be read. No document will be produced from it.');
         return;
       }
       setPreview(validated);
     } catch (e) {
       if (activeRequest.current !== request) return;
-      setError((e as Error).message || 'The statement preview is unavailable.');
+      const status =
+        e && typeof e === 'object' && 'status' in e
+          ? Number((e as { status?: unknown }).status)
+          : undefined;
+      if (status === 403) {
+        setDenied(
+          (e as Error).message ||
+            'Your current access does not include this wallet statement. No statement content is shown.',
+        );
+      } else {
+        setError((e as Error).message || 'The statement preview is unavailable.');
+      }
     } finally {
       if (activeRequest.current === request) setLoading(false);
     }
-  }, [customerId, walletId, from, to]);
+  }, [customerId, walletId, currency, from, to]);
 
   useEffect(() => {
+    // A new customer, wallet or period is a new statement: a late preview or PDF for the
+    // previous selection must never land under it, and its error must not stay on screen.
+    activeRequest.current += 1;
+    activeDownload.current += 1;
     setPreview(null);
+    setError('');
+    setDenied('');
+    setLoading(false);
+    setDownloading(false);
     setDownloadMessage('');
     setDownloadError('');
-  }, [walletId, from, to]);
+  }, [customerId, walletId, from, to]);
 
   const download = async () => {
+    const request = activeDownload.current + 1;
+    activeDownload.current = request;
     setDownloading(true);
     setDownloadError('');
     setDownloadMessage('');
     try {
       const { pdf } = statementUrls(customerId, walletId, from, to);
       const file = await ApiClient.getPdf(pdf);
+      if (activeDownload.current !== request) return;
       // The browser owns the save dialog; the server owns the file name.
       const url = URL.createObjectURL(file.blob);
       const anchor = window.document.createElement('a');
@@ -223,12 +266,13 @@ export const WalletStatementPanel: React.FC<{
         }. The statement covers posted activity only.`,
       );
     } catch (e) {
+      if (activeDownload.current !== request) return;
       setDownloadError(
         (e as Error).message ||
           'The statement could not be generated. No document was produced. Try again or shorten the period.',
       );
     } finally {
-      setDownloading(false);
+      if (activeDownload.current === request) setDownloading(false);
     }
   };
 
@@ -288,10 +332,16 @@ export const WalletStatementPanel: React.FC<{
         </button>
       </div>
 
+      {loading && <LoadingState label="Loading statement preview" rows={3} />}
+      {denied && (
+        <DeniedState title="Wallet statement access is not granted" description={denied} />
+      )}
       {error && (
-        <p className="cm-statement__error" role="alert">
-          {error}
-        </p>
+        <ErrorState
+          description={error}
+          onRetry={() => void load()}
+          retryLabel="Reload statement preview"
+        />
       )}
       {downloadError && (
         <p className="cm-statement__error" role="alert">
@@ -353,7 +403,11 @@ export const WalletStatementPanel: React.FC<{
             ({debitTotal} out, {creditTotal} in).
           </p>
           {rows.length === 0 ? (
-            <p className="cm-empty-state">No posted wallet activity in this period.</p>
+            <EmptyState
+              title="No posted wallet activity in this period."
+              description="The statement preview read succeeded and returned no posted entries for the selected period."
+              appliedFilters={[`${from} to ${to} (Africa/Lagos)`]}
+            />
           ) : (
             <div className="cm-statement__table-wrap">
               <table className="cm-statement__table">

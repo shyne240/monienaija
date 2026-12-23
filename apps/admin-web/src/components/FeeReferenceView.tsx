@@ -6,6 +6,7 @@ import { FeeTerms, feeRef } from './FeeTerms';
 import { CommercialApprovalInbox } from './CommercialApprovalInbox';
 import { canAccessAdminView } from '../screens/authenticated/navigation-access';
 import { RULE_ID } from '../screens/authenticated/commercial-registry-contract';
+import { DeniedState, ErrorState, LoadingState } from '../design-system/workflow-states';
 
 /** A bookmark reads one authoritative record after login. No cached terms or new decision path: checkers use the existing inbox card. */
 export function FeeReferenceBoundary({ children }: { children: React.ReactNode }) {
@@ -58,11 +59,14 @@ export function FeeReferenceBoundary({ children }: { children: React.ReactNode }
           />
         )
       ) : (
-        <p role="alert">
-          {rule
-            ? `${commission ? 'Commission' : 'Fee'} rule read access is required.`
-            : 'This reference is for an authorized independent checker. The maker receipt does not give checker access.'}
-        </p>
+        <DeniedState
+          title="You do not have access to this reference"
+          description={
+            rule
+              ? `${commission ? 'Commission' : 'Fee'} rule read access is required.`
+              : 'This reference is for an authorized independent checker. The maker receipt does not give checker access.'
+          }
+        />
       )}
       <a href="#">Return to the console</a>
     </main>
@@ -71,26 +75,64 @@ export function FeeReferenceBoundary({ children }: { children: React.ReactNode }
 function ReadRule({ id, commission }: { id: string; commission: boolean }) {
   const kind = commission ? 'commission' : 'fee';
   const [data, setData] = useState<Record<string, unknown> | null>(null),
-    [error, setError] = useState('');
+    [error, setError] = useState(''),
+    [denied, setDenied] = useState(false),
+    [reload, setReload] = useState(0);
   useEffect(() => {
     let active = true;
+    setData(null);
+    setError('');
+    setDenied(false);
     ApiClient.get<Record<string, unknown>>(`/internal/${kind}-rules/${encodeURIComponent(id)}`)
       .then((row) => {
-        if (row?.id !== id || !Number.isSafeInteger(row.version) || Number(row.version) < 1)
+        if (
+          !row ||
+          typeof row !== 'object' ||
+          row.id !== id ||
+          !Number.isSafeInteger(row.version) ||
+          Number(row.version) < 1 ||
+          typeof row.productCode !== 'string' ||
+          !row.productCode ||
+          typeof row.currency !== 'string' ||
+          !row.currency ||
+          typeof row.effectiveFrom !== 'string' ||
+          typeof row.isActive !== 'boolean' ||
+          !Number.isSafeInteger(row.priority) ||
+          Number(row.priority) < 0 ||
+          (row.createdByProposal !== undefined && typeof row.createdByProposal !== 'boolean') ||
+          (row.creationProposalId !== undefined &&
+            row.creationProposalId !== null &&
+            typeof row.creationProposalId !== 'string')
+        )
           throw new Error('Invalid saved-rule reference');
         if (active) setData(row);
       })
-      .catch(() => {
-        if (active)
-          setError(
-            `This ${kind} reference could not be loaded in your current session. Check access and refresh.`,
-          );
+      .catch((caught: unknown) => {
+        if (!active) return;
+        const status =
+          caught && typeof caught === 'object' && 'status' in caught
+            ? Number((caught as { status?: unknown }).status)
+            : undefined;
+        setDenied(status === 403);
+        setError(
+          `This ${kind} reference could not be loaded in your current session. Check access and refresh.`,
+        );
       });
     return () => {
       active = false;
     };
-  }, [id, kind]);
-  if (!data) return <p role={error ? 'alert' : 'status'}>{error || 'Reading saved record…'}</p>;
+  }, [id, kind, reload]);
+  if (!data && denied)
+    return <DeniedState title="You do not have access to this reference" description={error} />;
+  if (!data && error)
+    return (
+      <ErrorState
+        description={error}
+        onRetry={() => setReload((value) => value + 1)}
+        retryLabel="Reload saved record"
+      />
+    );
+  if (!data) return <LoadingState label="Reading saved record…" rows={3} />;
   return (
     <section aria-label={`Authoritative ${kind} reference`}>
       {!commission && data.createdByProposal === true && (

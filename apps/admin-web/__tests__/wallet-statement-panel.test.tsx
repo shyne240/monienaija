@@ -315,3 +315,93 @@ test('a wallet identifier is masked wherever Customer 360 shows it', () => {
       : 'unreachable',
   );
 });
+
+test('C06 a failed preview is not an empty statement and reload recovers', async () => {
+  get
+    .mockRejectedValueOnce(new Error('Statement service unavailable'))
+    .mockResolvedValueOnce({ ...preview, rows: [] });
+  render(
+    <WalletStatementPanel
+      customerId={customerId}
+      walletId={walletId}
+      currency="NGN"
+      now={new Date('2026-11-24T12:00:00.000Z')}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Preview statement' }));
+  expect(await screen.findByText('Statement service unavailable')).toBeTruthy();
+  expect(screen.queryByText('No posted wallet activity in this period.')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Reload statement preview' }));
+  expect(await screen.findByText('No posted wallet activity in this period.')).toBeTruthy();
+  expect(screen.getByText(/preview read succeeded/)).toBeTruthy();
+  expect(screen.getByText('2026-11-01 to 2026-11-24 (Africa/Lagos)')).toBeTruthy();
+});
+
+test('C06 a 403 preview is denied, never empty, and shows no statement content', async () => {
+  get.mockRejectedValue(
+    Object.assign(new Error('Statement access is not granted for this wallet.'), { status: 403 }),
+  );
+  render(
+    <WalletStatementPanel
+      customerId={customerId}
+      walletId={walletId}
+      currency="NGN"
+      now={new Date('2026-11-24T12:00:00.000Z')}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Preview statement' }));
+  expect(await screen.findByText('Wallet statement access is not granted')).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toContain('not granted for this wallet');
+  expect(screen.queryByText('No posted wallet activity in this period.')).toBeNull();
+  expect(screen.queryByText(preview.customerName)).toBeNull();
+});
+
+test('C06 a late preview for the previous wallet never lands under the new wallet', async () => {
+  let resolve!: (value: unknown) => void;
+  get.mockReturnValue(new Promise((done) => (resolve = done)));
+  const view = render(
+    <WalletStatementPanel
+      customerId={customerId}
+      walletId={walletId}
+      currency="NGN"
+      now={new Date('2026-11-24T12:00:00.000Z')}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Preview statement' }));
+  view.rerender(
+    <WalletStatementPanel
+      customerId={customerId}
+      walletId="33333333-3333-4333-8333-333333333333"
+      currency="NGN"
+      now={new Date('2026-11-24T12:00:00.000Z')}
+    />,
+  );
+  resolve(preview);
+  await waitFor(() => expect(screen.queryByText('Loading statement preview')).toBeNull());
+  expect(screen.queryByText(preview.customerName)).toBeNull();
+  expect(screen.queryByRole('table')).toBeNull();
+});
+
+test('C06 unverified balance labels and row running labels are refused', () => {
+  expect(
+    validateStatementPreview(
+      { ...preview, balances: { ...preview.balances, closingLabel: undefined } },
+      walletId,
+      customerId,
+    ),
+  ).toBeNull();
+  expect(
+    validateStatementPreview(
+      { ...preview, rows: [{ ...preview.rows[0], runningLabel: undefined }] },
+      walletId,
+      customerId,
+    ),
+  ).toBeNull();
+  expect(
+    validateStatementPreview(
+      { ...preview, rows: [{ ...preview.rows[0], amountMinor: '12.5' }] },
+      walletId,
+      customerId,
+    ),
+  ).toBeNull();
+});

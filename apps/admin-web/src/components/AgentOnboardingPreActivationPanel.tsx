@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiClient } from '../services/api-client';
 import type { AgentClassMissingConfiguration } from '../services/agent-class-lifecycle-api';
+import { EmptyState, ErrorState, LoadingState } from '../design-system/workflow-states';
 
 /**
  * Pre-activation configuration review.
@@ -95,9 +96,84 @@ interface LimitAssignment {
 
 function formatMinor(value: string | null | undefined): string {
   if (value === null || value === undefined) return '—';
-  const n = Number(value);
-  if (!Number.isFinite(n)) return value;
-  return `₦${(n / 100).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (!/^-?\d+$/.test(value)) return value;
+  const negative = value.startsWith('-');
+  const digits = (negative ? value.slice(1) : value).padStart(3, '0');
+  const whole = digits.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${negative ? '-' : ''}₦${whole}.${digits.slice(-2)}`;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const isMinor = (value: unknown): value is string =>
+  typeof value === 'string' && /^-?\d+$/.test(value);
+
+/** A malformed limits read is an error, never "no limit profile assigned". */
+function verifiedLimits(value: unknown): LimitAssignment[] | null {
+  const rows = Array.isArray(value) ? value : isRecord(value) ? value.data : undefined;
+  if (!Array.isArray(rows)) return null;
+  const valid = rows.every(
+    (row) =>
+      isRecord(row) &&
+      typeof row.limitProfileCode === 'string' &&
+      row.limitProfileCode.length > 0 &&
+      (row.isActive === undefined || typeof row.isActive === 'boolean') &&
+      (row.effectiveTo === undefined ||
+        row.effectiveTo === null ||
+        typeof row.effectiveTo === 'string'),
+  );
+  return valid ? (rows as LimitAssignment[]).filter((row) => row.isActive !== false) : null;
+}
+
+function verifiedPreviewSection(value: unknown): PreviewSection | null {
+  if (!isRecord(value) || typeof value.status !== 'string' || !value.status) return null;
+  if (value.note !== undefined && value.note !== null && typeof value.note !== 'string')
+    return null;
+  const computed = value.computed;
+  if (computed !== undefined && computed !== null) {
+    if (!isRecord(computed)) return null;
+    if (
+      (computed.status !== undefined &&
+        computed.status !== null &&
+        typeof computed.status !== 'string') ||
+      (computed.feeMinor !== undefined &&
+        computed.feeMinor !== null &&
+        !isMinor(computed.feeMinor)) ||
+      (computed.vatMinor !== undefined &&
+        computed.vatMinor !== null &&
+        !isMinor(computed.vatMinor)) ||
+      (computed.totalMinor !== undefined &&
+        computed.totalMinor !== null &&
+        !isMinor(computed.totalMinor)) ||
+      (computed.calculationModel !== undefined &&
+        computed.calculationModel !== null &&
+        typeof computed.calculationModel !== 'string')
+    )
+      return null;
+  }
+  const rule = value.rule;
+  if (rule !== undefined && rule !== null) {
+    if (!isRecord(rule)) return null;
+    if (
+      (rule.percentageBps !== undefined &&
+        rule.percentageBps !== null &&
+        (typeof rule.percentageBps !== 'number' || !Number.isFinite(rule.percentageBps))) ||
+      (rule.flatFeeMinor !== undefined && rule.flatFeeMinor !== null && !isMinor(rule.flatFeeMinor))
+    )
+      return null;
+  }
+  const resolved =
+    value.status === 'RESOLVED' || (isRecord(computed) && computed.status === 'APPLIED');
+  if (resolved && !(isRecord(computed) && isMinor(computed.feeMinor))) return null;
+  return value as PreviewSection;
+}
+
+/** Both sections must verify, or the cell errors instead of sitting on "reading…" forever. */
+function verifiedPreview(value: unknown): ProductPreview | null {
+  if (!isRecord(value)) return null;
+  const fee = verifiedPreviewSection(value.fee);
+  const commission = verifiedPreviewSection(value.commission);
+  return fee && commission ? { fee, commission } : null;
 }
 
 const box: React.CSSProperties = {
@@ -137,70 +213,73 @@ export const AgentOnboardingPreActivationPanel: React.FC<
   const [expanded, setExpanded] = useState(false);
   const generation = useRef(0);
 
-  const load = useCallback(async (classId: string) => {
-    const gen = ++generation.current;
-    const valid = () => generation.current === gen;
-    setLoading(true);
-    setLimitsError('');
-    setLimits(null);
-    setPreviews({});
+  const resolvedClass = agentClass && agentClass.id === agentClassId ? agentClass : null;
 
-    try {
-      const res: any = await ApiClient.get(
-        `/internal/limit-assignments/agent-class/${encodeURIComponent(classId)}`,
-      );
-      if (!valid()) return;
-      const rows = Array.isArray(res) ? res : (res?.data ?? []);
-      setLimits(
-        (Array.isArray(rows) ? rows : []).filter(
-          (row: LimitAssignment) => row.isActive !== false,
-        ) as LimitAssignment[],
-      );
-    } catch (e: any) {
-      if (!valid()) return;
+  const load = useCallback(
+    async (classId: string) => {
+      const gen = ++generation.current;
+      const valid = () => generation.current === gen;
+      setLoading(true);
+      setLimitsError('');
       setLimits(null);
-      setLimitsError(e?.message || 'Effective limits could not be read.');
-    }
+      setPreviews({});
 
-    /*
-     * One preview per product code the class actually permits. Sequential-on-purpose is avoided:
-     * these are independent reads and the operator is waiting, but each result is written through
-     * the generation guard so a late response for a previous class cannot land.
-     */
-    const services = normalizeServices(agentClass?.applicableServices);
-    const productCodes = Array.from(
-      new Set(services.flatMap((service) => PRODUCT_CODES_BY_SERVICE[service] ?? [])),
-    );
-    await Promise.all(
-      productCodes.map(async (productCode) => {
-        const params = new URLSearchParams({
-          productCode,
-          currency: CURRENCY,
-          principalType: 'AGENT',
-          agentClassId: classId,
-          direction: DIRECTION_BY_PRODUCT[productCode] ?? 'BOTH',
-          amountMinor: '50000',
-        });
-        try {
-          const body: any = await ApiClient.get(
-            `/internal/commercial-configuration/effective-preview?${params.toString()}`,
-          );
-          if (!valid()) return;
-          setPreviews((cur) => ({
-            ...cur,
-            [productCode]: { fee: body?.fee, commission: body?.commission } as ProductPreview,
-          }));
-        } catch (e: any) {
-          if (!valid()) return;
-          setPreviews((cur) => ({
-            ...cur,
-            [productCode]: { error: e?.message || 'Preview unavailable.' },
-          }));
-        }
-      }),
-    );
-    if (valid()) setLoading(false);
-  }, [agentClass?.applicableServices]);
+      try {
+        const res: unknown = await ApiClient.get(
+          `/internal/limit-assignments/agent-class/${encodeURIComponent(classId)}`,
+        );
+        if (!valid()) return;
+        const rows = verifiedLimits(res);
+        if (!rows) throw new Error('Effective limits response could not be verified.');
+        setLimits(rows);
+      } catch (e: any) {
+        if (!valid()) return;
+        setLimits(null);
+        setLimitsError(e?.message || 'Effective limits could not be read.');
+      }
+
+      /*
+       * One preview per product code the class actually permits. Sequential-on-purpose is avoided:
+       * these are independent reads and the operator is waiting, but each result is written through
+       * the generation guard so a late response for a previous class cannot land.
+       */
+      const services = normalizeServices(resolvedClass?.applicableServices);
+      const productCodes = Array.from(
+        new Set(services.flatMap((service) => PRODUCT_CODES_BY_SERVICE[service] ?? [])),
+      );
+      await Promise.all(
+        productCodes.map(async (productCode) => {
+          const params = new URLSearchParams({
+            productCode,
+            currency: CURRENCY,
+            principalType: 'AGENT',
+            agentClassId: classId,
+            direction: DIRECTION_BY_PRODUCT[productCode] ?? 'BOTH',
+            amountMinor: '50000',
+          });
+          try {
+            const body: unknown = await ApiClient.get(
+              `/internal/commercial-configuration/effective-preview?${params.toString()}`,
+            );
+            if (!valid()) return;
+            const preview = verifiedPreview(body);
+            setPreviews((cur) => ({
+              ...cur,
+              [productCode]: preview ?? { error: 'Preview response could not be verified.' },
+            }));
+          } catch (e: any) {
+            if (!valid()) return;
+            setPreviews((cur) => ({
+              ...cur,
+              [productCode]: { error: e?.message || 'Preview unavailable.' },
+            }));
+          }
+        }),
+      );
+      if (valid()) setLoading(false);
+    },
+    [resolvedClass?.applicableServices],
+  );
 
   useEffect(() => {
     if (!expanded || !agentClassId) return;
@@ -210,21 +289,21 @@ export const AgentOnboardingPreActivationPanel: React.FC<
     };
   }, [expanded, agentClassId, load]);
 
-  const services = normalizeServices(agentClass?.applicableServices);
+  const services = normalizeServices(resolvedClass?.applicableServices);
   const productCodes = Array.from(
     new Set(services.flatMap((service) => PRODUCT_CODES_BY_SERVICE[service] ?? [])),
   );
 
   /** Gaps derivable from what has already been read, in the same vocabulary as the backend. */
   const gaps: AgentClassMissingConfiguration[] = [];
-  if (agentClass && agentClass.isActive === false) {
+  if (resolvedClass && resolvedClass.isActive === false) {
     gaps.push({
       code: 'CLASS_INACTIVE',
       surface: 'AGENT_CLASSES',
       detail: 'This class is inactive; activation will be refused or produce an unusable Agent.',
     });
   }
-  if (agentClass && services.length === 0) {
+  if (resolvedClass && services.length === 0) {
     gaps.push({
       code: 'NO_APPLICABLE_SERVICES',
       surface: 'AGENT_CLASSES',
@@ -262,12 +341,12 @@ export const AgentOnboardingPreActivationPanel: React.FC<
         <div style={{ marginTop: 10 }}>
           <p style={heading}>Selected class</p>
           <p style={muted} data-testid="pre-activation-class">
-            {agentClass ? (
+            {resolvedClass ? (
               <>
                 <strong>
-                  {agentClass.name} ({agentClass.code})
+                  {resolvedClass.name} ({resolvedClass.code})
                 </strong>
-                {agentClass.isActive === false ? ' — INACTIVE' : ' — active'}
+                {resolvedClass.isActive === false ? ' — INACTIVE' : ' — active'}
               </>
             ) : (
               <>
@@ -289,12 +368,16 @@ export const AgentOnboardingPreActivationPanel: React.FC<
           )}
 
           <p style={heading}>Effective limits</p>
-          {loading && limits === null ? (
-            <p style={muted}>Reading limit assignments…</p>
+          {loading && limits === null && !limitsError ? (
+            <LoadingState label="Reading limit assignments…" rows={2} />
           ) : limitsError ? (
-            <p style={warn} data-testid="pre-activation-limits">
-              Limits could not be read: {limitsError} Treat them as unknown, not as unlimited.
-            </p>
+            <div data-testid="pre-activation-limits">
+              <ErrorState
+                description={`Limits could not be read: ${limitsError} Treat them as unknown, not as unlimited.`}
+                onRetry={() => void load(agentClassId)}
+                retryLabel="Reload effective limits"
+              />
+            </div>
           ) : limits && limits.length > 0 ? (
             <table style={table} data-testid="pre-activation-limits">
               <tbody>
@@ -314,10 +397,12 @@ export const AgentOnboardingPreActivationPanel: React.FC<
               </tbody>
             </table>
           ) : (
-            <p style={warn} data-testid="pre-activation-limits">
-              No active limit profile is assigned to this class. Limit-governed operations cannot
-              resolve a profile — this is NOT the same as unlimited.
-            </p>
+            <div data-testid="pre-activation-limits">
+              <EmptyState
+                title="No active limit profile is assigned to this class. Limit-governed operations cannot resolve a profile — this is NOT the same as unlimited."
+                description="The limit-assignment read succeeded and returned no active assignment for this class."
+              />
+            </div>
           )}
 
           <p style={heading}>Effective fees and commissions (per {CURRENCY})</p>
@@ -355,9 +440,7 @@ export const AgentOnboardingPreActivationPanel: React.FC<
                             {formatMinor(fee.computed?.feeMinor)}
                             {fee.computed?.totalMinor &&
                             fee.computed?.totalMinor !== fee.computed?.feeMinor ? (
-                              <div style={muted}>
-                                total {formatMinor(fee.computed?.totalMinor)}
-                              </div>
+                              <div style={muted}>total {formatMinor(fee.computed?.totalMinor)}</div>
                             ) : null}
                             <div style={muted}>
                               {fee.rule?.percentageBps

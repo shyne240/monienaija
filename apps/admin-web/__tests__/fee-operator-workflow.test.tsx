@@ -247,3 +247,43 @@ test('a saved-rule backlink comes from the authorized server result, never a sup
   expect(await screen.findByText('Wallet Transfer')).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Open proposal reference' })).toBeNull();
 });
+
+test('P15 a failed saved-rule read retries in place and then shows the verified record', async () => {
+  principal(['fee_rule.view']);
+  window.history.replaceState(null, '', `/#fee/rule/${ruleId}`);
+  (ApiClient.get as jest.Mock)
+    .mockRejectedValueOnce(new Error('service unavailable'))
+    .mockResolvedValueOnce({ ...row, names: { product: 'Wallet Transfer' } });
+  render(<FeeReferenceBoundary>Console</FeeReferenceBoundary>);
+  expect(
+    await screen.findByText(/This fee reference could not be loaded in your current session/),
+  ).toBeTruthy();
+  expect(screen.queryByText('Wallet Transfer')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Reload saved record' }));
+  expect(await screen.findByText('Wallet Transfer')).toBeTruthy();
+  expect(ApiClient.get).toHaveBeenCalledTimes(2);
+});
+
+test('P15 a 403 saved-rule read is denied with no retry and no terms shown', async () => {
+  principal(['fee_rule.view']);
+  window.history.replaceState(null, '', `/#fee/rule/${ruleId}`);
+  (ApiClient.get as jest.Mock).mockRejectedValue(
+    Object.assign(new Error('forbidden'), { status: 403 }),
+  );
+  render(<FeeReferenceBoundary>Console</FeeReferenceBoundary>);
+  expect(await screen.findByText('You do not have access to this reference')).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toContain('could not be loaded');
+  expect(screen.queryByRole('button', { name: 'Reload saved record' })).toBeNull();
+  expect(screen.queryByText('0.50%')).toBeNull();
+});
+
+test('P15 a saved rule missing its recorded terms is unverified, never rendered', async () => {
+  principal(['fee_rule.view']);
+  window.history.replaceState(null, '', `/#fee/rule/${ruleId}`);
+  (ApiClient.get as jest.Mock).mockResolvedValue({ id: ruleId, version: 3 });
+  render(<FeeReferenceBoundary>Console</FeeReferenceBoundary>);
+  expect(
+    await screen.findByText(/This fee reference could not be loaded in your current session/),
+  ).toBeTruthy();
+  expect(screen.queryByText('Rule version 3')).toBeNull();
+});

@@ -258,7 +258,19 @@ test('F03/F04 deposit and withdrawal traces lead with recorded status and never 
         createdAt: '2026-01-01T10:00:00Z',
         paymentReference: 'DEP-REF-1',
       });
-    return Promise.resolve({ outcome: 'NO_JOURNAL_POSTED', message: 'No journal posted yet.' });
+    return Promise.resolve({
+      transaction: {
+        id: 'dep-1',
+        type: 'DEPOSIT',
+        reference: 'DEP-REF-1',
+        status: 'PENDING',
+        createdAt: '2026-01-01T10:00:00Z',
+      },
+      ledgerAccess: 'GRANTED',
+      journal: null,
+      outcome: 'NO_JOURNAL_POSTED',
+      message: 'No journal posted yet.',
+    });
   });
   const onOpenSupport = jest.fn();
   render(
@@ -272,9 +284,7 @@ test('F03/F04 deposit and withdrawal traces lead with recorded status and never 
   expect(screen.getByText('Not yet confirmed')).toBeTruthy();
   expect(screen.getByText('Do not mark success from elapsed time')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Support case' }));
-  expect(onOpenSupport).toHaveBeenCalledWith(
-    expect.objectContaining({ reference: 'DEP-REF-1' }),
-  );
+  expect(onOpenSupport).toHaveBeenCalledWith(expect.objectContaining({ reference: 'DEP-REF-1' }));
   expect(ApiClient.post).not.toHaveBeenCalled();
 });
 
@@ -291,7 +301,19 @@ test('F19 failed transfer investigation shows a failure banner and no refund ins
         paymentReference: 'MN-FAIL-1',
         failureCode: 'INSUFFICIENT_FUNDS',
       });
-    return Promise.resolve({ outcome: 'NO_JOURNAL_POSTED', message: 'No journal posted.' });
+    return Promise.resolve({
+      transaction: {
+        id: 'fail-1',
+        type: 'TRANSFER',
+        reference: 'MN-FAIL-1',
+        status: 'FAILED',
+        createdAt: '2026-01-01T10:00:00Z',
+      },
+      ledgerAccess: 'GRANTED',
+      journal: null,
+      outcome: 'NO_JOURNAL_POSTED',
+      message: 'No journal posted.',
+    });
   });
   const onBackToReconciliation = jest.fn();
   render(
@@ -306,4 +328,108 @@ test('F19 failed transfer investigation shows a failure banner and no refund ins
   expect(screen.getByText('INSUFFICIENT_FUNDS')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Back to reconciliation' }));
   expect(onBackToReconciliation).toHaveBeenCalledTimes(1);
+});
+
+test('F03/F04 a journal link for another transaction is unverified and reload recovers', async () => {
+  let journalReads = 0;
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path === '/deposits/dep-9')
+      return Promise.resolve({
+        id: 'dep-9',
+        status: 'PENDING',
+        currency: 'NGN',
+        amountMinor: '500000',
+        createdAt: '2026-01-01T10:00:00Z',
+        paymentReference: 'DEP-REF-9',
+      });
+    journalReads += 1;
+    return Promise.resolve({
+      transaction: {
+        id: journalReads === 1 ? 'another-transaction' : 'dep-9',
+        type: 'DEPOSIT',
+        reference: 'DEP-REF-9',
+        status: 'PENDING',
+        createdAt: '2026-01-01T10:00:00Z',
+      },
+      ledgerAccess: 'GRANTED',
+      journal: null,
+      outcome: 'NO_JOURNAL_POSTED',
+      message: 'No journal posted yet.',
+    });
+  });
+  render(<TransactionObservabilityScreen initialType="DEPOSIT" initialTransactionId="dep-9" />);
+  expect(await screen.findByText(/Ledger posting link returned an unverified record/)).toBeTruthy();
+  expect(screen.queryByTestId('transaction-journal-status')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Reload ledger posting' }));
+  expect(await screen.findByTestId('transaction-journal-status')).toBeTruthy();
+  expect(screen.getByTestId('trace-linked-journal').textContent).toContain('No journal returned');
+});
+
+test('F03/F04 a denied journal outcome carrying a journal is never shown or opened', async () => {
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path === '/withdrawals/wd-9')
+      return Promise.resolve({
+        id: 'wd-9',
+        status: 'PENDING',
+        currency: 'NGN',
+        amountMinor: '500000',
+        createdAt: '2026-01-01T10:00:00Z',
+        paymentReference: 'WD-REF-9',
+      });
+    return Promise.resolve({
+      transaction: {
+        id: 'wd-9',
+        type: 'WITHDRAWAL',
+        reference: 'WD-REF-9',
+        status: 'PENDING',
+        createdAt: '2026-01-01T10:00:00Z',
+      },
+      ledgerAccess: 'DENIED_LEDGER_VIEW',
+      journal: {
+        id: 'journal-9',
+        reference: 'JRN-9',
+        status: 'POSTED',
+        currency: 'NGN',
+        totalMinor: '500000',
+        institution: null,
+        reversal: { kind: 'NORMAL' },
+      },
+      outcome: 'LEDGER_ACCESS_DENIED',
+      message: 'Withheld.',
+    });
+  });
+  render(<TransactionObservabilityScreen initialType="WITHDRAWAL" initialTransactionId="wd-9" />);
+  expect(await screen.findByText(/Ledger posting link returned an unverified record/)).toBeTruthy();
+  expect(screen.queryByText('JRN-9')).toBeNull();
+  expect(screen.queryByTestId('open-journal-record')).toBeNull();
+});
+
+test('customer history failure is not empty and reload recovers to a truthful empty', async () => {
+  principal('customer-reviewer', ['customer.view_transactions']);
+  let reads = 0;
+  (ApiClient.get as jest.Mock).mockImplementation(() => {
+    reads += 1;
+    return reads === 1
+      ? Promise.reject(new Error('history unavailable'))
+      : Promise.resolve({
+          items: [],
+          pagination: { page: 1, limit: 20, total: 0, totalPages: 0, hasNextPage: false },
+        });
+  });
+  render(<TransactionObservabilityScreen initialCustomerId="customer-1" />);
+  expect(await screen.findByText('history unavailable')).toBeTruthy();
+  expect(screen.queryByText(/No transactions found/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Reload transaction history' }));
+  expect(
+    await screen.findByText('No transactions found for this customer and type filter.'),
+  ).toBeTruthy();
+  expect(screen.getByText(/history read succeeded/)).toBeTruthy();
+});
+
+test('an empty trace id is validation, not a server error, and sends no read', async () => {
+  render(<TransactionObservabilityScreen />);
+  fireEvent.click(screen.getByRole('button', { name: 'Inspect known transaction' }));
+  expect(await screen.findByText('Transaction ID (UUID) is required')).toBeTruthy();
+  expect(screen.getByText('There is one problem to fix')).toBeTruthy();
+  expect(ApiClient.get).not.toHaveBeenCalled();
 });
