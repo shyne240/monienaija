@@ -45,6 +45,15 @@ const KNOWN_STATUSES = [
 ];
 const versionText = (value: unknown): string | null =>
   Number.isSafeInteger(value) && Number(value) >= 1 ? String(Number(value)) : null;
+/** An event identity is verified only as a single non-blank token; blank or
+ * whitespace-bearing values must never match a catalogue/template row (two
+ * absent eventTypes previously matched each other). */
+export const isVerifiedEventType = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0 && !/\s/.test(value);
+const isVerifiedTimestamp = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/.test(value) &&
+  Number.isFinite(Date.parse(value));
 
 function gateText(value: boolean | null | undefined): string {
   if (typeof value !== 'boolean') return NOT_LOADED;
@@ -67,9 +76,10 @@ export function currentSavedGate(
   channel: ReviewChannel,
 ): boolean | null {
   if (eventsLive !== true || !isRecord(record) || !Array.isArray(events)) return null;
+  if (!isVerifiedEventType(record.eventType)) return null;
   const matches = events.filter(
     (item) =>
-      isRecord(item) && typeof record.eventType === 'string' && item.eventType === record.eventType,
+      isRecord(item) && isVerifiedEventType(item.eventType) && item.eventType === record.eventType,
   );
   if (matches.length !== 1) return null;
   const snapshot = getNotificationConfigurationSnapshot(matches[0]!, channel);
@@ -92,10 +102,15 @@ export function gateComparisonRows(
   eventsLive: boolean,
 ): CurrentProposedRow[] {
   if (!isRecord(record) || record.changeType !== 'EVENT_TRIGGER_CONFIG') return [];
-  const channels: ReviewChannel[] =
+  const declared: ReviewChannel[] =
     record.channel === 'MULTI'
       ? ['EVENT', 'SMS', 'EMAIL']
       : ([channelOf(record)].filter(Boolean) as ReviewChannel[]);
+  // A recorded proposed gate on a channel the record does not declare is
+  // still part of what a checker would approve; never hide it from review.
+  const channels = (['EVENT', 'SMS', 'EMAIL'] as ReviewChannel[]).filter(
+    (channel) => declared.includes(channel) || typeof proposedGate(record, channel) === 'boolean',
+  );
   return channels.map((channel) => {
     const proposed = proposedGate(record, channel);
     const current = currentSavedGate(record, events, eventsLive, channel);
@@ -119,9 +134,11 @@ export function currentActiveTemplate(
   if (loadedChannel !== true || !isRecord(record) || !Array.isArray(templates)) return null;
   const channel = channelOf(record);
   if (!channel || channel === 'EVENT') return null;
+  if (!isVerifiedEventType(record.eventType)) return null;
   const matches = templates.filter(
     (t) =>
       isRecord(t) &&
+      isVerifiedEventType(t.eventType) &&
       t.eventType === record.eventType &&
       t.channel === channel &&
       t.isActive === true,
@@ -185,6 +202,14 @@ export function templateComparisonRows(
           : null,
     });
   }
+  if (rows.length === 0) {
+    rows.push({
+      label: 'Proposed template',
+      current: active ? 'Active version loaded' : NOT_LOADED,
+      proposed: NOT_PROPOSED,
+      changed: null,
+    });
+  }
   return rows;
 }
 
@@ -197,19 +222,20 @@ export interface ChangeStage {
 /** Three distinct stages, from the recorded status only. Delivery is never implied by approval. */
 export function changeStages(record: NotificationChangeRequestRecord): ChangeStage[] {
   const status = isRecord(record) ? record.status : undefined;
-  const decided =
-    isRecord(record) &&
-    typeof record.decidedAt === 'string' &&
-    Number.isFinite(Date.parse(record.decidedAt))
-      ? `Decided ${record.decidedAt}.`
-      : 'Decision recorded.';
+  const decidedAt = isRecord(record) ? record.decidedAt : undefined;
+  const decided = isVerifiedTimestamp(decidedAt)
+    ? `Decided ${decidedAt}.`
+    : 'Decision time could not be verified from the recorded fields.';
   const approval: ChangeStage = (() => {
     switch (status) {
       case 'PENDING_APPROVAL':
         return {
           stage: 'Approval',
           state: 'Awaiting checker decision',
-          detail: 'No decision recorded yet.',
+          detail:
+            decidedAt == null
+              ? 'No decision recorded yet.'
+              : 'A decision time is recorded but the status is still pending; refresh the queue.',
         };
       case 'APPROVED':
         return {
@@ -345,7 +371,7 @@ export interface ReopenTarget {
  * read), not a backend action. Null when the record does not map to a single tab.
  */
 export function reopenTarget(record: NotificationChangeRequestRecord): ReopenTarget | null {
-  if (!isRecord(record)) return null;
+  if (!isRecord(record) || !isVerifiedEventType(record.eventType)) return null;
   if (record.changeType === 'EVENT_TRIGGER_CONFIG')
     return { tab: 'events', label: 'event catalogue' };
   if (record.changeType !== 'TEMPLATE_CREATE' && record.changeType !== 'TEMPLATE_ACTIVATE')
@@ -366,7 +392,13 @@ export interface ActivationAside {
  * Neither offers Revalidate, replay, or a provider action. Null for other statuses.
  */
 export function activationAside(record: NotificationChangeRequestRecord): ActivationAside | null {
-  if (!isRecord(record)) return null;
+  if (
+    !isRecord(record) ||
+    (record.changeType !== 'EVENT_TRIGGER_CONFIG' &&
+      record.changeType !== 'TEMPLATE_CREATE' &&
+      record.changeType !== 'TEMPLATE_ACTIVATE')
+  )
+    return null;
   if (record.status === 'APPROVED') {
     return {
       title: 'No delivery side effect',

@@ -354,6 +354,180 @@ export interface RoleChangeApproval {
   expiresAt: string;
 }
 
+/**
+ * Verified-state boundary for the workforce directory (W10). These reads were
+ * unchecked casts: a malformed page/detail could crash the screen, hide
+ * institution assignments behind a contradictory scope mode, inflate counts
+ * with duplicate rows, or present a different staff member's record than the
+ * one requested. Anything unverified fails the read closed instead.
+ */
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const isNonBlankText = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0;
+const isTextOrNull = (value: unknown): boolean => value === null || typeof value === 'string';
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const isDateText = (value: unknown): boolean =>
+  typeof value === 'string' && value.trim().length > 0 && Number.isFinite(Date.parse(value));
+const isDateOrNull = (value: unknown): boolean => value === null || isDateText(value);
+const uniqueBy = (items: unknown[], key: (item: never) => string): boolean =>
+  new Set(items.map((item) => key(item as never))).size === items.length;
+
+function validWorkforceRoles(value: unknown, withWindow: boolean): boolean {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (role) =>
+        isPlainRecord(role) &&
+        isNonBlankText(role.roleKey) &&
+        isNonBlankText(role.status) &&
+        typeof role.readOnly === 'boolean' &&
+        (!withWindow ||
+          ((role.effectiveFrom === undefined || isDateText(role.effectiveFrom)) &&
+            (role.effectiveTo === undefined || isDateText(role.effectiveTo)) &&
+            (role.assignedBy === undefined || typeof role.assignedBy === 'string') &&
+            (role.assignedAt === undefined || isDateText(role.assignedAt)) &&
+            (role.revokedAt === undefined || isDateOrNull(role.revokedAt)) &&
+            (typeof role.effectiveFrom !== 'string' ||
+              typeof role.effectiveTo !== 'string' ||
+              Date.parse(role.effectiveFrom) <= Date.parse(role.effectiveTo)))),
+    ) &&
+    uniqueBy(value, (role: { roleKey: string; status: string }) => `${role.roleKey}|${role.status}`)
+  );
+}
+
+function validInstitutionScope(value: unknown): boolean {
+  if (!isPlainRecord(value)) return false;
+  if (
+    !isNonBlankText(value.mode) ||
+    typeof value.platformFunctionGranted !== 'boolean' ||
+    !Array.isArray(value.active) ||
+    !isCount(value.revokedCount)
+  )
+    return false;
+  // The screen reads any non-INSTITUTIONS mode as "no active assignment", so
+  // active assignments under another mode would be hidden, and an
+  // INSTITUTIONS mode with none would claim a scope that does not exist.
+  if (value.mode === 'INSTITUTIONS' ? value.active.length === 0 : value.active.length > 0)
+    return false;
+  return (
+    value.active.every(
+      (assignment) =>
+        isPlainRecord(assignment) &&
+        isNonBlankText(assignment.institutionId) &&
+        isTextOrNull(assignment.institutionName) &&
+        (assignment.code === undefined || isTextOrNull(assignment.code)),
+    ) && uniqueBy(value.active, (a: { institutionId: string }) => a.institutionId)
+  );
+}
+
+function validWorkforceIdentity(value: Record<string, unknown>): boolean {
+  return (
+    isNonBlankText(value.principalId) &&
+    (value.displayName === undefined || typeof value.displayName === 'string') &&
+    isNonBlankText(value.principalType) &&
+    isNonBlankText(value.accountStatus) &&
+    validInstitutionScope(value.institutionScope)
+  );
+}
+
+export function validWorkforceDirectoryPage(
+  value: unknown,
+  requestedPage: number,
+  requestedLimit: number,
+): value is WorkforceDirectoryPage {
+  if (!isPlainRecord(value) || value.accessMode !== 'READ_ONLY') return false;
+  const { data, total, page, limit, totalPages, hasNextPage } = value;
+  if (
+    !Array.isArray(data) ||
+    !isCount(total) ||
+    !isCount(page) ||
+    page < 1 ||
+    !isCount(limit) ||
+    limit < 1 ||
+    !isCount(totalPages) ||
+    page !== requestedPage ||
+    limit !== requestedLimit ||
+    data.length > limit ||
+    data.length > total ||
+    (total === 0 && (data.length > 0 || totalPages > 1)) ||
+    (total > 0 && (totalPages < 1 || page > totalPages)) ||
+    (hasNextPage !== undefined &&
+      (typeof hasNextPage !== 'boolean' || hasNextPage !== page < totalPages))
+  )
+    return false;
+  return (
+    data.every(
+      (row) =>
+        isPlainRecord(row) &&
+        validWorkforceIdentity(row) &&
+        validWorkforceRoles(row.roles, false) &&
+        typeof row.readOnlyPrincipal === 'boolean' &&
+        isCount(row.activeSessionCount) &&
+        isDateOrNull(row.lastSeenAt) &&
+        isCount(row.permissionCount) &&
+        isCount(row.privilegedPermissionCount) &&
+        (row.privilegedPermissionCount as number) <= (row.permissionCount as number),
+    ) && uniqueBy(data, (row: { principalId: string }) => row.principalId)
+  );
+}
+
+export function validWorkforcePrincipalDetail(
+  value: unknown,
+  principalId: string,
+): value is WorkforcePrincipalDetail {
+  if (!isPlainRecord(value) || value.principalId !== principalId) return false;
+  if (
+    !validWorkforceIdentity(value) ||
+    !validWorkforceRoles(value.roles, true) ||
+    (value.readOnlyPrincipal !== undefined && typeof value.readOnlyPrincipal !== 'boolean') ||
+    !Array.isArray(value.sessions) ||
+    !Array.isArray(value.effectivePermissions) ||
+    !Array.isArray(value.administrativeAuthorizations) ||
+    !isPlainRecord(value.boundaries) ||
+    value.boundaries.readOnly !== true ||
+    !isNonBlankText(value.boundaries.note)
+  )
+    return false;
+  const sessionsOk =
+    value.sessions.every(
+      (session) =>
+        isPlainRecord(session) &&
+        isNonBlankText(session.id) &&
+        isNonBlankText(session.status) &&
+        isTextOrNull(session.assuranceLevel) &&
+        isNonBlankText(session.audience) &&
+        isDateOrNull(session.lastSeenAt) &&
+        isDateOrNull(session.expiresAt) &&
+        isDateOrNull(session.revokedAt),
+    ) && uniqueBy(value.sessions, (s: { id: string }) => s.id);
+  const permissionsOk =
+    value.effectivePermissions.every(
+      (permission) =>
+        isPlainRecord(permission) &&
+        isNonBlankText(permission.functionCode) &&
+        isNonBlankText(permission.accessType) &&
+        isNonBlankText(permission.domain) &&
+        isNonBlankText(permission.name) &&
+        isNonBlankText(permission.sensitivity),
+    ) &&
+    uniqueBy(
+      value.effectivePermissions,
+      (p: { functionCode: string; accessType: string }) => `${p.functionCode}|${p.accessType}`,
+    );
+  const authorizationsOk =
+    value.administrativeAuthorizations.every(
+      (item) =>
+        isPlainRecord(item) &&
+        isNonBlankText(item.functionCode) &&
+        isNonBlankText(item.domain) &&
+        isNonBlankText(item.name),
+    ) &&
+    uniqueBy(value.administrativeAuthorizations, (a: { functionCode: string }) => a.functionCode);
+  return sessionsOk && permissionsOk && authorizationsOk;
+}
+
 export const Arena4OperationsApi = {
   notificationSummary(hours = 24): Promise<NotificationOperationsSummary> {
     return ApiClient.get<NotificationOperationsSummary>(
@@ -463,7 +637,7 @@ export const Arena4OperationsApi = {
     );
   },
 
-  workforceDirectory(filters: {
+  async workforceDirectory(filters: {
     search?: string;
     roleKey?: string;
     status?: string;
@@ -471,15 +645,23 @@ export const Arena4OperationsApi = {
     page?: number;
     limit?: number;
   }): Promise<WorkforceDirectoryPage> {
-    return ApiClient.get<WorkforceDirectoryPage>(
-      `/internal/workforce/directory?${queryString({ ...filters, page: filters.page ?? 1, limit: filters.limit ?? 20 })}`,
+    const page = filters.page ?? 1;
+    const limit = filters.limit ?? 20;
+    const data = await ApiClient.get<unknown>(
+      `/internal/workforce/directory?${queryString({ ...filters, page, limit })}`,
     );
+    if (!validWorkforceDirectoryPage(data, page, limit))
+      throw new Error('Invalid workforce directory response.');
+    return data;
   },
 
-  workforcePrincipal(principalId: string): Promise<WorkforcePrincipalDetail> {
-    return ApiClient.get<WorkforcePrincipalDetail>(
+  async workforcePrincipal(principalId: string): Promise<WorkforcePrincipalDetail> {
+    const data = await ApiClient.get<unknown>(
       `/internal/workforce/directory/${encodeURIComponent(principalId)}`,
     );
+    if (!validWorkforcePrincipalDetail(data, principalId))
+      throw new Error('Invalid workforce principal response.');
+    return data;
   },
 
   /**

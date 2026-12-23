@@ -166,7 +166,12 @@ describe('batch15 verified state', () => {
     expect(
       validateProviderConfigProposalDraft({ ...draft, channel: 'PUSH' as never }, false).length,
     ).toBeGreaterThan(0);
-    expect(validateProviderConfigProposalDraft({ ...draft, expectedVersion: 0 }, false)).toContain(
+    // Version 0 is the current version of a channel with no stored
+    // configuration row yet, so it is verified; negative is not.
+    expect(validateProviderConfigProposalDraft({ ...draft, expectedVersion: 0 }, false)).toEqual(
+      [],
+    );
+    expect(validateProviderConfigProposalDraft({ ...draft, expectedVersion: -1 }, false)).toContain(
       'A verified current provider configuration version is required.',
     );
     expect(

@@ -28,6 +28,58 @@ interface WorkforceOverview {
   activeSessionCount?: number;
 }
 
+/**
+ * Verified-state boundary for SUPPORT provisioning (W09). The overview read
+ * accepted blank/duplicate role rows, and the provisioning receipt accepted
+ * padded identifiers and a padded/control-bearing one-time password that the
+ * operator would then copy verbatim. Unverified state fails closed here.
+ */
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const isCount = (value: unknown): boolean =>
+  value === undefined || (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0);
+const hasControlOrSpace = (value: string): boolean => /[\s\u0000-\u001f\u007f]/.test(value);
+
+export function validWorkforceOverview(value: unknown): value is WorkforceOverview {
+  if (!isPlainRecord(value)) return false;
+  if (!isCount(value.activeWorkforceHeadcount) || !isCount(value.activeSessionCount)) return false;
+  if (!Array.isArray(value.roleDistribution)) return false;
+  const roleKeys = new Set<string>();
+  return value.roleDistribution.every((item) => {
+    if (!isPlainRecord(item)) return false;
+    if (typeof item.roleKey !== 'string' || !item.roleKey.trim() || hasControlOrSpace(item.roleKey))
+      return false;
+    if (roleKeys.has(item.roleKey)) return false;
+    roleKeys.add(item.roleKey);
+    return typeof item.count === 'number' && Number.isSafeInteger(item.count) && item.count >= 0;
+  });
+}
+
+export function validSupportProvisioningReceipt(value: unknown, username: string): boolean {
+  if (!isPlainRecord(value)) return false;
+  return (
+    value.username === username.toLowerCase() &&
+    typeof value.supportUserId === 'string' &&
+    value.supportUserId.trim().length > 0 &&
+    !hasControlOrSpace(value.supportUserId) &&
+    typeof value.temporaryPassword === 'string' &&
+    value.temporaryPassword.length > 0 &&
+    value.temporaryPassword === value.temporaryPassword.trim() &&
+    !/[\u0000-\u001f\u007f]/.test(value.temporaryPassword) &&
+    typeof value.passwordExpiresAt === 'string' &&
+    value.passwordExpiresAt.trim().length > 0 &&
+    Number.isFinite(Date.parse(value.passwordExpiresAt))
+  );
+}
+
+export function validSupportDisableReceipt(value: unknown, id: string): boolean {
+  return isPlainRecord(value) && value.id === id && value.status === 'DISABLED';
+}
+
+/** A SUPPORT username/email or user id is a single token, never free text. */
+export const isSingleTokenInput = (value: string): boolean =>
+  value.trim().length > 0 && !hasControlOrSpace(value.trim());
+
 const ROLE_COLUMNS: StructuredColumn[] = [
   { key: 'roleKey', label: 'Role' },
   { key: 'count', label: 'Active assignments' },
@@ -157,28 +209,11 @@ const WorkforceWorkspace: React.FC<{
     setError('');
     setOverview(null);
     try {
-      const data = await ApiClient.get<WorkforceOverview>(
+      const data = await ApiClient.get<unknown>(
         '/internal/a2/workforce/dashboard/widgets/workforce-overview',
       );
       if (request !== overviewRequest.current) return;
-      const validCount = (value: unknown) =>
-        value === undefined ||
-        (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0);
-      if (
-        !data ||
-        !validCount(data.activeWorkforceHeadcount) ||
-        !validCount(data.activeSessionCount) ||
-        !Array.isArray(data.roleDistribution) ||
-        data.roleDistribution.some(
-          (item) =>
-            !item ||
-            typeof item.roleKey !== 'string' ||
-            typeof item.count !== 'number' ||
-            !Number.isSafeInteger(item.count) ||
-            item.count < 0,
-        )
-      )
-        throw new Error('Invalid workforce overview response.');
+      if (!validWorkforceOverview(data)) throw new Error('Invalid workforce overview response.');
       setOverview(data);
     } catch (err: any) {
       if (request === overviewRequest.current)
@@ -215,6 +250,10 @@ const WorkforceWorkspace: React.FC<{
       setCreateErr('Support username is required.');
       return;
     }
+    if (!isSingleTokenInput(createUsername)) {
+      setCreateErr('Support username or email must be a single value without spaces.');
+      return;
+    }
 
     const username = createUsername.trim();
     const request = ++createRequest.current;
@@ -225,17 +264,7 @@ const WorkforceWorkspace: React.FC<{
         username,
       });
       if (request !== createRequest.current) return;
-      if (
-        !result ||
-        typeof result.username !== 'string' ||
-        typeof result.supportUserId !== 'string' ||
-        typeof result.temporaryPassword !== 'string' ||
-        typeof result.passwordExpiresAt !== 'string' ||
-        result.username !== username.toLowerCase() ||
-        !result.supportUserId.trim() ||
-        !result.temporaryPassword.trim() ||
-        !Number.isFinite(Date.parse(result.passwordExpiresAt))
-      ) {
+      if (!validSupportProvisioningReceipt(result, username)) {
         setUncertain({ action: 'provision', target: username });
         setCreateErr(
           'The provisioning response was incomplete. The outcome and credential are unconfirmed; check an authorized workforce record before retrying.',
@@ -279,6 +308,14 @@ const WorkforceWorkspace: React.FC<{
       setDisableErr('Support user ID is required.');
       return;
     }
+    if (!isSingleTokenInput(disableUserId)) {
+      setDisableErr('Support user ID must be a single value without spaces.');
+      return;
+    }
+    if (/[\u0000-\u001f\u007f]/.test(disableReason)) {
+      setDisableErr('Disable reason must be plain text without control characters.');
+      return;
+    }
     setPendingDisable({ id: disableUserId.trim(), reason: disableReason.trim() });
   };
 
@@ -304,7 +341,7 @@ const WorkforceWorkspace: React.FC<{
         { reason: reason || undefined },
       );
       if (request !== disableRequest.current) return;
-      if (!result || result.id !== id || result.status !== 'DISABLED') {
+      if (!validSupportDisableReceipt(result, id)) {
         setUncertain({ action: 'disable', target: id });
         setDisableErr(
           'Disable outcome not confirmed; check an authorized workforce record before retrying.',

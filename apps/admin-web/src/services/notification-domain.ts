@@ -1137,7 +1137,11 @@ export function validateProviderConfigProposalDraft(
   if (typeof draft.enabled !== 'boolean') {
     errors.push('Provider enabled state must be explicitly true or false.');
   }
-  if (!Number.isSafeInteger(draft.expectedVersion) || draft.expectedVersion < 1) {
+  // Version 0 is the verified current version of a channel with no stored
+  // configuration row yet (the backend accepts a non-negative integer and
+  // reports version 0 for unconfigured channels), so only negative or
+  // non-integer versions are unverified.
+  if (!Number.isSafeInteger(draft.expectedVersion) || draft.expectedVersion < 0) {
     errors.push('A verified current provider configuration version is required.');
   }
   if (
