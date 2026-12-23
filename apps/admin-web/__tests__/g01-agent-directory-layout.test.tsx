@@ -63,7 +63,12 @@ test('the directory precedes onboarding applications and funding in document ord
     ['agent.view', 'agent.fund', 'agent.review_application', 'agent.activate'],
   );
   const { container } = render(<AgentNetworkScreen />);
-  await screen.findByText(agentRow.reference);
+  // Wait on the directory row itself, not the bare reference text: this principal also
+  // holds agent.fund, so the funding picker below loads the same Agent (debounced) and
+  // renders the same reference a second time. A bare findByText(reference) races that
+  // debounce and throws "multiple elements" whenever the picker lands first.
+  const name = await screen.findByTestId(`agent-business-name-${agentRow.id}`);
+  expect(within(name.closest('tr')!).getByText(agentRow.reference)).toBeTruthy();
 
   const directory = container.querySelector('#agent-directory');
   const applications = container.querySelector('#agent-applications');
@@ -82,7 +87,9 @@ test('each row shows the business name with its reference, and no separate Refer
   expect(name.textContent).toBe('Bola Retail Services');
   const row = name.closest('tr')!;
   expect(within(row).getByText(agentRow.reference).tagName).toBe('CODE');
-  const headers = within(screen.getByRole('table')).getAllByRole('columnheader').map((h) => h.textContent);
+  const headers = within(screen.getByRole('table'))
+    .getAllByRole('columnheader')
+    .map((h) => h.textContent);
   expect(headers).toEqual(['Agent / business', 'Class', 'Status', 'Actions']);
   // Each cell sits under its header: the status badge is in the third cell, not the second.
   const cells = Array.from(row.querySelectorAll('td'));
