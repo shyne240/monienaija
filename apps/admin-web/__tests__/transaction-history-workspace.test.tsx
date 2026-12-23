@@ -430,6 +430,10 @@ test('F02 failed detail read offers retry and recovers the same record', async (
   expect(await screen.findByText('detail unavailable')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Reload transaction details' }));
   const dialog = await screen.findByRole('dialog');
-  expect(await within(dialog).findByText(/SYN-C2C/)).toBeTruthy();
+  // The recovered detail renders the reference twice (summary heading and the
+  // "Reference:" code row), so an unscoped text query matches both and throws.
+  // The heading is the same-record proof the other detail tests in this file use.
+  expect(await within(dialog).findByRole('heading', { name: row.reference })).toBeTruthy();
+  expect(within(dialog).queryByText('detail unavailable')).toBeNull();
   expect(detailCalls).toBe(2);
 });
