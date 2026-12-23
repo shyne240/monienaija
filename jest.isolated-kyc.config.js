@@ -15,6 +15,10 @@ module.exports = {
   rootDir: '.',
   testRegex: '.*\\.isolated-pg\\.test\\.ts$',
   transform: { '^.+\\.(t|j)s$': ['ts-jest', { tsconfig: 'tsconfig.json' }] },
+  // Keep the normal transcript and expose failing suite/test names plus the first error
+  // line via check annotations, as the Admin Web and real-PostgreSQL Jest runs already do.
+  // The reporter is a no-op outside GitHub Actions.
+  reporters: ['default', '<rootDir>/test/support/jest-annotations-reporter.cjs'],
   testEnvironment: 'node',
   testTimeout: 180000,
   maxWorkers: 1,

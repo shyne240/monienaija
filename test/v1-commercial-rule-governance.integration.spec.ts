@@ -873,11 +873,19 @@ describe('P0-A commercial rule maker-checker governance — real PostgreSQL + re
       {
         name: 'product.modify',
         path: PRODUCT_PATH,
+        // Complete CreateProductDto, mirroring VALID_CREATE in
+        // product-catalog-validation.integration.spec.ts: every required catalogue field
+        // must be supplied explicitly, and 'PAYMENTS' is not a ProductDomain.
         body: () => ({
           reason: 'P0-A product governed registration',
           code: `P0A_${randomUUID().slice(0, 8).toUpperCase()}`,
           name: 'P0-A synthetic product',
-          domain: 'PAYMENTS',
+          description: 'isolated regression fixture',
+          domain: 'CUSTOMER',
+          currency: 'NGN',
+          productScope: 'V1',
+          status: 'DISABLED',
+          configurationStatus: 'NOT_CONFIGURED',
         }),
         actionType: 'PRODUCT_MODIFY',
         resourceType: 'PRODUCT',

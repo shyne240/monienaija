@@ -788,8 +788,12 @@ describe('Arena 14 Admin Web reference-to-policy workflow (real browser + dispos
     expect(checkerSession.sessionId).not.toBe(preparerSession.sessionId);
     await openInstitutionPolicy(controllerPage);
     await assertProposedValuesVisible(controllerPage);
+    // EmptyState renders the successful-read sentence and the empty result as one
+    // description paragraph, so the exact text is the whole paragraph.
     await controllerPage
-      .getByText('No KYC tier-limit policy proposals.', { exact: true })
+      .getByText('The proposals read completed successfully. No KYC tier-limit policy proposals.', {
+        exact: true,
+      })
       .waitFor();
     await controllerPage.screenshot({
       path: path.join(EVIDENCE_DIR, '03-controller-independent-review-no-proposal.png'),
@@ -807,7 +811,11 @@ describe('Arena 14 Admin Web reference-to-policy workflow (real browser + dispos
     expect(freshSession.sessionId).not.toBe(checkerSession.sessionId);
     await openInstitutionPolicy(freshPage);
     await assertProposedValuesVisible(freshPage);
-    await freshPage.getByText('No KYC tier-limit policy proposals.', { exact: true }).waitFor();
+    await freshPage
+      .getByText('The proposals read completed successfully. No KYC tier-limit policy proposals.', {
+        exact: true,
+      })
+      .waitFor();
     await freshPage.screenshot({
       path: path.join(EVIDENCE_DIR, '04-fresh-controller-session-reopen.png'),
       fullPage: true,
@@ -1477,21 +1485,25 @@ describe('Arena 14 Admin Web reference-to-policy workflow (real browser + dispos
       page.waitForResponse((response) => new URL(response.url()).pathname === allowancePath, {
         timeout: 30_000,
       });
-    const initialAllowanceResponsePromise = waitForAllowance();
     await customerRow
       .getByRole('button', { name: `Open Customer 360° for ${displayName}` })
       .click();
     await page.getByRole('heading', { name: displayName, level: 1 }).waitFor();
+    // Customer 360 opens on Overview, which carries the configuration-recovery card; the
+    // allowance panel lives on the Wallets tab and only fetches once that tab mounts it.
+    // Assert recovery here, then open Wallets before waiting for the allowance response.
+    const recoveryPanel = page.getByTestId('c360-config-recovery');
+    await recoveryPanel.getByRole('heading', { name: 'Configuration recovery' }).waitFor();
+    await recoveryPanel.getByTestId('c360-config-recovery-state').waitFor({ state: 'visible' });
+    const initialAllowanceResponsePromise = waitForAllowance();
+    await page.getByRole('tab', { name: 'Wallets' }).click();
     const initialAllowanceResponse = await initialAllowanceResponsePromise;
     expect(initialAllowanceResponse.status()).toBe(200);
     const initialAllowance = (await initialAllowanceResponse.json()) as StaffCustomerAllowanceView;
     const allowancePanel = page.getByTestId('customer-allowance-panel');
-    const recoveryPanel = page.getByTestId('c360-config-recovery');
     await allowancePanel.getByRole('heading', { name: 'Current customer allowance' }).waitFor();
-    await recoveryPanel.getByRole('heading', { name: 'Configuration recovery' }).waitFor();
-    await recoveryPanel.getByTestId('c360-config-recovery-state').waitFor({ state: 'visible' });
-    expect(await allowancePanel.getByRole('button').allTextContents()).toEqual(['Refresh']);
     await allowancePanel.getByText('Not enforced — this policy is off.').waitFor();
+    expect(await allowancePanel.getByRole('button').allTextContents()).toEqual(['Refresh']);
     const initialTransfer = initialAllowance.products.find(
       (product) => product.product === 'WALLET_TRANSFER' && product.direction === 'OUTGOING',
     );
@@ -1739,7 +1751,7 @@ describe('Arena 14 Admin Web reference-to-policy workflow (real browser + dispos
           testedEnvironment:
             'real Admin Web session and API on marker-guarded socket-only disposable PostgreSQL',
           staffRole: 'FINANCE_AUDITOR · read-only customer.view + limit.view',
-          navigation: 'Admin Web → Customers & agents → Customers → Open Customer 360°',
+          navigation: 'Admin Web → Customers → Customers → Open Customer 360° → Wallets',
           resolvedProductLimit: {
             product: 'WALLET_TRANSFER · OUTGOING',
             profileResolved: true,
