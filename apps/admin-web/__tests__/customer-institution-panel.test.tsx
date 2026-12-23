@@ -150,7 +150,7 @@ describe('C08 Customer institution relationships', () => {
       .mockRejectedValueOnce(Object.assign(new Error('boom'), { status: 500 }))
       .mockResolvedValueOnce([]);
     render(<CustomerInstitutionPanel customerId={customerId} />);
-    expect(await screen.findByText(/institution relationships could not be loaded/i)).toBeTruthy();
+    expect(await screen.findByText('Institution relationships could not be loaded')).toBeTruthy();
     expect(screen.queryByText(/No institution enrolments are recorded/i)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Reload institution relationships' }));
     expect(await screen.findByText(/No institution enrolments are recorded/i)).toBeTruthy();
@@ -167,7 +167,7 @@ describe('C08 Customer institution relationships', () => {
       },
     ]);
     render(<CustomerInstitutionPanel customerId={customerId} />);
-    expect(await screen.findByText(/institution relationships could not be loaded/i)).toBeTruthy();
+    expect(await screen.findByText('Institution relationships could not be loaded')).toBeTruthy();
     expect(screen.queryByText(/No institution enrolments are recorded/i)).toBeNull();
   });
 });
