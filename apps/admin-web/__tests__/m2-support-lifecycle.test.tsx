@@ -703,3 +703,39 @@ test('S06/S07: resolution review can be cancelled, confirm posts no reason and s
   fireEvent.click(screen.getByRole('button', { name: 'Cancel closure' }));
   expect(ApiClient.post).toHaveBeenCalledTimes(1);
 });
+
+test('S01: without the support function the inbox is a denied state with no tickets', async () => {
+  useAuthStore.setState({
+    principal: {
+      type: 'OPERATOR',
+      principalId: 'operator',
+      sessionId: 'one',
+      audience: 'workforce-admin',
+      roles: ['OPERATIONS'],
+      scopes: [],
+      customerAccess: 'NONE',
+      assuranceLevel: 'MFA',
+    },
+    sessionId: 'one',
+    isAuthenticated: true,
+  } as never);
+  render(<SupportTicketsScreen />);
+  expect(screen.getByText('Support inbox is not available')).toBeTruthy();
+  expect(screen.getByText(/customer\.manage_support_case/)).toBeTruthy();
+  expect(screen.queryByText('Support inbox')).toBeNull();
+  expect(ApiClient.get).not.toHaveBeenCalled();
+});
+
+test('S02: a failed message-history read is an error, never an empty history', async () => {
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path.includes('?'))
+      return Promise.resolve({ items: [ticket('A')], pagination: { total: 1 } });
+    if (path.endsWith('/messages')) return Promise.reject(new Error('history unavailable'));
+    return Promise.resolve(ticket('A'));
+  });
+  render(<SupportTicketsScreen />);
+  await screen.findByText('T-A');
+  fireEvent.click(views()[0]);
+  expect(await screen.findByText('Message history could not be loaded')).toBeTruthy();
+  expect(screen.queryByText('No messages on this ticket.')).toBeNull();
+});

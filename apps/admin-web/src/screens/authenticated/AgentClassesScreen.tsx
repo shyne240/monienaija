@@ -1,6 +1,12 @@
 import './operational-surfaces.css';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../../design-system/primitives';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from '../../design-system/workflow-states';
 import { WorkspaceFilterTabs } from '../../design-system/WorkspaceDrawer';
 import './agent-classes-workspace.css';
 
@@ -736,11 +742,12 @@ const AgentClassesWorkspace: React.FC<{
 
   if (!canView) {
     return (
-      <div className="mn-operational" style={styles.wrap} role="alert">
-        <div style={styles.error}>
-          Agent class listing requires <code>agent.view</code>. Editing also requires{' '}
-          <code>agent.manage_classes</code>.
-        </div>
+      <div className="mn-operational" style={styles.wrap}>
+        <DeniedState
+          title="Agent classes & services is not available"
+          description="Agent class listing requires agent.view. Editing also requires agent.manage_classes. No Agent class content is shown or requested in this session."
+          requiredFunction="agent.view"
+        />
       </div>
     );
   }
@@ -847,10 +854,12 @@ const AgentClassesWorkspace: React.FC<{
         </div>
       )}
       {listError && (
-        <div style={styles.error} role="alert">
-          Agent class catalogue unavailable: {listError}. Draft values remain in this workspace;
-          refresh before taking action.
-        </div>
+        <ErrorState
+          title="Agent class catalogue unavailable"
+          description={`${listError}. Draft values remain in this workspace; refresh before taking action.`}
+          onRetry={() => void loadClasses()}
+          retryLabel="Retry catalogue"
+        />
       )}
       {error && (loading || Boolean(listError) || !(creating || selected)) && (
         <div style={styles.error} role="alert">
@@ -898,11 +907,21 @@ const AgentClassesWorkspace: React.FC<{
         </label>
       </div>
       {loading ? (
-        <div style={styles.loading}>Loading Agent classes…</div>
+        <LoadingState label="Loading Agent classes…" />
       ) : listError ? null : items.length === 0 ? (
-        <div style={styles.empty}>No Agent classes returned by the authorized API.</div>
+        <EmptyState
+          title="No Agent classes returned by the authorized API."
+          description="The catalogue read succeeded and returned no classes in your authorized scope."
+        />
       ) : matchingItems.length === 0 ? (
-        <div style={styles.empty}>No returned classes match these filters.</div>
+        <EmptyState
+          title="No returned classes match these filters."
+          description="The catalogue read succeeded; the applied filters returned no classes."
+          appliedFilters={[
+            ...(statusFilter !== 'all' ? [`Class state: ${statusFilter}`] : []),
+            ...(search.trim() ? [`Search: ${search.trim()}`] : []),
+          ]}
+        />
       ) : (
         <div style={styles.tableWrap} role="region" aria-label="Agent classes" tabIndex={0}>
           <table style={styles.table}>

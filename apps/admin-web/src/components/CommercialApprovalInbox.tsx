@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../services/api-client';
 import { Button } from '../design-system/primitives';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from '../design-system/workflow-states';
 
 import { AppliedFeeCard, type AppliedFeeItem } from './AppliedFeeCard';
 import { FeeProposalPresentation } from './FeeProposalPresentation';
@@ -176,7 +182,9 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
     rule: Record<string, unknown>;
   } | null>(null);
   const [items, setItems] = useState<PrivilegedApprovalItem[]>([]);
-  const [total, setTotal] = useState(0);
+  // null = no verified inbox read yet; 0 is only a successful empty read.
+  const [total, setTotal] = useState<number | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -203,11 +211,12 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
     if (!canApprove) return;
     setLoading(true);
     setError(null);
+    setLoadError(null);
     setAppliedPage([]);
     try {
       if (feeHistory) {
         setItems([]);
-        setTotal(0);
+        setTotal(null);
         const params = new URLSearchParams();
         if (offset) params.set('offset', String(offset));
         if (institutionFilter.trim()) params.set('institutionId', institutionFilter.trim());
@@ -250,13 +259,17 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
         `/internal/a2/workforce/approvals${qs ? `?${qs}` : ''}`,
       );
       if (seq !== loadVersion.current) return;
-      setItems(Array.isArray(res?.items) ? res.items : []);
-      setTotal(typeof res?.total === 'number' ? res.total : 0);
+      if (!Array.isArray(res?.items) || !Number.isSafeInteger(res.total) || res.total < 0)
+        throw new Error(
+          'Commercial approval proposals could not be verified. Refresh to try again.',
+        );
+      setItems(res.items);
+      setTotal(res.total);
     } catch (err) {
       if (seq === loadVersion.current) {
         setItems([]);
-        setTotal(0);
-        setError(err instanceof Error ? err.message : 'Failed to load commercial approvals');
+        setTotal(null);
+        setLoadError(err instanceof Error ? err.message : 'Failed to load commercial approvals');
       }
     } finally {
       if (seq === loadVersion.current) setLoading(false);
@@ -431,10 +444,10 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
         <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>
           Commercial &amp; Governance Approval Inbox
         </h2>
-        <p style={{ margin: '8px 0 0', fontSize: '13px', opacity: 0.78 }}>
-          Your account does not currently hold the required checker authorization to review
-          commercial or governance approval proposals.
-        </p>
+        <DeniedState
+          title="Commercial approval review is not available"
+          description="Your account does not currently hold the required checker authorization to review commercial or governance approval proposals. No proposal content is shown or requested in this session."
+        />
       </section>
     );
   }
@@ -460,7 +473,8 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
             Commercial &amp; Governance Approval Inbox
           </h2>
           <p style={{ margin: '4px 0 0', fontSize: '13px', opacity: 0.78 }}>
-            Permission-filtered maker-checker proposals ({total} matching)
+            Permission-filtered maker-checker proposals (
+            {total === null ? 'matching count unavailable' : `${total} matching`})
           </p>
         </div>
         <Button type="button" onClick={() => void loadInbox()} disabled={loading}>
@@ -561,6 +575,13 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
         </div>
       )}
 
+      {loadError && (
+        <ErrorState
+          title="Commercial approval proposals could not be loaded"
+          description={loadError}
+          onRetry={() => void loadInbox()}
+        />
+      )}
       {error && (
         <div role="alert" style={{ color: '#991B1B', marginBottom: '12px', fontSize: '13px' }}>
           {error}
@@ -613,18 +634,27 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
           </div>
         </section>
       )}
-      {feeHistory && error ? null : feeHistory && appliedPage.length > 0 ? (
+      {loadError ? null : feeHistory && appliedPage.length > 0 ? (
         <div className="fee-applied-list" aria-label="Applied fee rules" role="region">
           {appliedPage.map((item) => (
             <AppliedFeeCard key={item.id} item={item} />
           ))}
         </div>
       ) : feeHistory || items.length === 0 ? (
-        <p style={{ fontSize: '14px', opacity: 0.75 }}>
-          {loading
-            ? 'Loading proposals…'
-            : 'No matching approval proposals in your authorized scope.'}
-        </p>
+        loading || total === null ? (
+          <LoadingState label="Loading proposals…" />
+        ) : (
+          <EmptyState
+            title="No matching approval proposals in your authorized scope."
+            description="The approval inbox read succeeded and returned no proposals for the applied filters."
+            appliedFilters={[
+              ...(statusFilter ? [`Status: ${statusFilter}`] : []),
+              ...(actionFilter.trim() ? [`Action: ${actionFilter.trim()}`] : []),
+              ...(resourceFilter.trim() ? [`Resource: ${resourceFilter.trim()}`] : []),
+              ...(institutionFilter.trim() ? ['Institution filter applied'] : []),
+            ]}
+          />
+        )
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {items.map((item) => {
@@ -943,7 +973,7 @@ export const CommercialApprovalInbox: React.FC<CommercialApprovalInboxProps> = (
           })}
         </div>
       )}
-      {!focusId && (offset > 0 || total > 50) && (
+      {!focusId && total !== null && (offset > 0 || total > 50) && (
         <nav className="fee-history-nav" aria-label="Approval pages">
           <Button
             disabled={loading || offset === 0}

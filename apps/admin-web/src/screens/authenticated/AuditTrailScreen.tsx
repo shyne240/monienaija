@@ -1,5 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Field, PageHeader, ScrollRegion } from '../../design-system/primitives';
+import { Button, Field, PageHeader, ScrollRegion } from '../../design-system/primitives';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  ValidationState,
+} from '../../design-system/workflow-states';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import { WorkspaceDrawer } from '../../design-system/WorkspaceDrawer';
@@ -138,6 +145,12 @@ const AuditTrailWorkspace: React.FC<{
   const [events, setEvents] = useState<AuditRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [validation, setValidation] = useState<{
+    field: string;
+    message: string;
+    fieldId: string;
+  } | null>(null);
+  const [failedCriteria, setFailedCriteria] = useState<AuditFilter | null>(null);
   const [selected, setSelected] = useState<AuditRow | null>(null);
   const requestId = useRef(0);
 
@@ -152,22 +165,32 @@ const AuditTrailWorkspace: React.FC<{
     };
     setLoading(true);
     setError('');
+    setValidation(null);
+    setFailedCriteria(null);
     setEvents([]);
     setApplied(null);
     setSelected(null);
     if (submitted.correlationId.length > 255) {
       setLoading(false);
-      setError('Correlation ID must be 255 characters or fewer.');
+      setValidation({
+        field: 'Correlation ID',
+        message: 'Correlation ID must be 255 characters or fewer.',
+        fieldId: 'audit-correlation',
+      });
       return;
     }
     if (submitted.entityId && !ENTITY_ID_PATTERN.test(submitted.entityId)) {
       setLoading(false);
-      setError(ENTITY_ID_MESSAGE);
+      setValidation({ field: 'Entity ID', message: ENTITY_ID_MESSAGE, fieldId: 'audit-entity' });
       return;
     }
     if (submitted.limitProfileCode && !/^[A-Z0-9_]{3,80}$/.test(submitted.limitProfileCode)) {
       setLoading(false);
-      setError('Limit profile code must contain 3–80 letters, digits or underscores.');
+      setValidation({
+        field: 'Limit profile code',
+        message: 'Limit profile code must contain 3–80 letters, digits or underscores.',
+        fieldId: 'audit-limit-profile',
+      });
       return;
     }
     if (
@@ -175,7 +198,11 @@ const AuditTrailWorkspace: React.FC<{
       (submitted.entityId || (submitted.entityType && submitted.entityType !== 'LIMIT_PROFILE'))
     ) {
       setLoading(false);
-      setError('Limit profile code cannot be combined with another entity ID or type.');
+      setValidation({
+        field: 'Limit profile code',
+        message: 'Limit profile code cannot be combined with another entity ID or type.',
+        fieldId: 'audit-limit-profile',
+      });
       return;
     }
     try {
@@ -191,8 +218,10 @@ const AuditTrailWorkspace: React.FC<{
       setEvents(rows);
       setApplied(submitted);
     } catch (e: any) {
-      if (currentRequest === requestId.current)
+      if (currentRequest === requestId.current) {
         setError(e?.message || 'Failed to load audit trail');
+        setFailedCriteria(submitted);
+      }
     } finally {
       if (currentRequest === requestId.current) setLoading(false);
     }
@@ -203,6 +232,8 @@ const AuditTrailWorkspace: React.FC<{
     setEvents([]);
     setApplied(null);
     setError('');
+    setValidation(null);
+    setFailedCriteria(null);
     setLoading(false);
   };
   const updateFilter = (key: keyof AuditFilter, value: string) => {
@@ -218,6 +249,8 @@ const AuditTrailWorkspace: React.FC<{
       setEvents([]);
       setApplied(null);
       setError('');
+      setValidation(null);
+      setFailedCriteria(null);
       setLoading(false);
     }
     return () => {
@@ -228,9 +261,11 @@ const AuditTrailWorkspace: React.FC<{
   if (!canView)
     return (
       <div className="mn-audit">
-        <Alert>
-          Audit search requires the <code>audit.search</code> function.
-        </Alert>
+        <DeniedState
+          title="Audit search is not available"
+          description="Audit search requires the audit.search function. No audit records are shown here."
+          requiredFunction="audit.search"
+        />
       </div>
     );
   const activeFilters = applied
@@ -366,31 +401,38 @@ const AuditTrailWorkspace: React.FC<{
             ))}
           </div>
         )}
-        {error && (
+        {validation && (
           <div data-testid="audit-events-error">
-            <Alert title="Audit search failed">{error}</Alert>
+            <ValidationState issues={[validation]} />
           </div>
         )}
-        {loading && (
-          <p className="mn-audit__state" role="status">
-            Searching audit events…
-          </p>
+        {error && (
+          <div data-testid="audit-events-error">
+            <ErrorState
+              title="Audit search failed"
+              description={error}
+              onRetry={failedCriteria ? () => void fetchEvents(failedCriteria) : undefined}
+              retryLabel="Search again"
+            />
+          </div>
         )}
-        {!loading && !error && !applied && (
+        {loading && <LoadingState label="Searching audit events…" rows={3} />}
+        {!loading && !error && !validation && !applied && (
           <p className="mn-audit__state">Enter an entity ID or search all events.</p>
         )}
-        {!loading && !error && applied && events.length === 0 && (
-          <p className="mn-audit__state">
-            No audit events returned for this search — try different filters or a global search.
-            Missing events do not prove that no action occurred.
-          </p>
+        {!loading && !error && !validation && applied && events.length === 0 && (
+          <EmptyState
+            title="No audit events returned for this search"
+            description="The search succeeded and returned no events — try different filters or a global search. Missing events do not prove that no action occurred."
+            appliedFilters={activeFilters as string[]}
+          />
         )}
-        {!loading && !error && applied && events.length >= SEARCH_LIMIT && (
+        {!loading && !error && !validation && applied && events.length >= SEARCH_LIMIT && (
           <p className="mn-audit__limit" role="note">
             The result limit was reached. More matching events may exist; refine the filters.
           </p>
         )}
-        {!loading && !error && applied && events.length > 0 && (
+        {!loading && !error && !validation && applied && events.length > 0 && (
           <ScrollRegion label="Audit events" hint="Scroll horizontally to see all columns.">
             <table className="mn-audit__table">
               <thead>

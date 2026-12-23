@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PageHeader, ScrollRegion } from '../../design-system/primitives';
 import {
+  DeniedState,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -824,10 +825,14 @@ const SupportWorkspace: React.FC<SupportProps> = ({
 
   if (!canView) {
     return (
-      <div style={wrap} role="alert">
-        <div style={denied}>
-          Requires <code>customer.manage_support_case</code>. Roles: {principal?.roles.join(', ')}
-        </div>
+      <div style={wrap}>
+        <DeniedState
+          title="Support inbox is not available"
+          description={`Your current access does not include the function this workspace requires, so no support tickets are shown. Nothing has been changed. Roles: ${
+            principal?.roles.join(', ') || 'none recorded'
+          }`}
+          requiredFunction="customer.manage_support_case"
+        />
       </div>
     );
   }
@@ -1283,6 +1288,8 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               ...(categoryFilter ? [`Category: ${categoryFilter}`] : []),
               ...(assignedFilter ? [`Assignment: ${assignedFilter}`] : []),
               ...(appliedSearch ? ['Search term applied'] : []),
+              ...(appliedAgentFilter ? ['Agent filter applied'] : []),
+              ...(initialCustomerId ? ['Customer context applied'] : []),
             ]}
           />
         ) : (
@@ -1400,15 +1407,9 @@ const SupportWorkspace: React.FC<SupportProps> = ({
           </span>
         </div>
       </section>
-      {detailLoading && (
-        <div role="status" style={loadingBox}>
-          Loading ticket…
-        </div>
-      )}
+      {detailLoading && <LoadingState label="Loading ticket…" rows={3} />}
       {!selected && detailErr && (
-        <div style={errBox} role="alert">
-          {detailErr}
-        </div>
+        <ErrorState title="Ticket could not be loaded" description={detailErr} />
       )}
       {selected && (
         <WorkspaceDrawer
@@ -1746,8 +1747,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
               >
                 <p>
                   <strong>
-                    Review {statusReview === 'RESOLVED' ? 'resolution' : 'closure'} before
-                    applying
+                    Review {statusReview === 'RESOLVED' ? 'resolution' : 'closure'} before applying
                   </strong>
                 </p>
                 <p>
@@ -1759,12 +1759,10 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                       <code>{recipientId}</code>
                     </>
                   ) : null}
-                  . This changes the ticket status only — it sends no message to the{' '}
-                  {recipientKind}, and no {statusReview === 'RESOLVED' ? 'resolution' : 'closure'}{' '}
-                  reason is recorded by this action.
-                  {statusReview === 'CLOSED'
-                    ? ' Closed tickets cannot receive new messages.'
-                    : ''}
+                  . This changes the ticket status only — it sends no message to the {recipientKind}
+                  , and no {statusReview === 'RESOLVED' ? 'resolution' : 'closure'} reason is
+                  recorded by this action.
+                  {statusReview === 'CLOSED' ? ' Closed tickets cannot receive new messages.' : ''}
                 </p>
                 <button
                   type="button"
@@ -1798,16 +1796,18 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                 </button>
               </div>
               {messagesError && (
-                <div style={errBox} role="alert">
-                  {messagesError}
-                </div>
+                <ErrorState
+                  title="Message history could not be loaded"
+                  description={messagesError}
+                />
               )}
               {messagesLoading ? (
-                <div role="status" style={loadingBox}>
-                  Loading message history…
-                </div>
+                <LoadingState label="Loading message history…" rows={2} />
               ) : messagesError ? null : messages.length === 0 ? (
-                <div style={empty}>No messages on this ticket.</div>
+                <EmptyState
+                  title="No messages on this ticket."
+                  description="The message-history read succeeded and returned no messages for this ticket. A failed read is shown as an error above, never as an empty history."
+                />
               ) : (
                 <div style={messageList}>
                   {messages.map((message) => (
@@ -1889,7 +1889,9 @@ const SupportWorkspace: React.FC<SupportProps> = ({
             <form
               onSubmit={addMessage}
               style={formRow}
-              aria-label={isInternalNote ? 'Add internal note' : `Add ${recipientKind}-visible message`}
+              aria-label={
+                isInternalNote ? 'Add internal note' : `Add ${recipientKind}-visible message`
+              }
             >
               <input
                 disabled={
@@ -1906,9 +1908,7 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                 value={msgBody}
                 onChange={(event) => setMsgBody(event.target.value)}
                 placeholder={
-                  isInternalNote
-                    ? 'Add internal note…'
-                    : `Add ${recipientKind}-visible message…`
+                  isInternalNote ? 'Add internal note…' : `Add ${recipientKind}-visible message…`
                 }
                 style={input}
               />
@@ -1951,16 +1951,16 @@ const SupportWorkspace: React.FC<SupportProps> = ({
                 <p className="mn-cfg__note" role="note" style={{ flexBasis: '100%' }}>
                   <strong>Internal note</strong>
                   <span>
-                    Visible to operators only — never sent to the {recipientKind}, and not a
-                    reply. Untick to write a {recipientKind}-visible message instead.
+                    Visible to operators only — never sent to the {recipientKind}, and not a reply.
+                    Untick to write a {recipientKind}-visible message instead.
                   </span>
                 </p>
               ) : (
                 <p className="mn-cfg__note" role="note" style={{ flexBasis: '100%' }}>
                   <strong>{recipientVisibleLabel} reply</strong>
                   <span>
-                    The {recipientKind} will be able to read this. Use an internal note for
-                    anything about the investigation they should not see.
+                    The {recipientKind} will be able to read this. Use an internal note for anything
+                    about the investigation they should not see.
                   </span>
                 </p>
               )}
@@ -2169,20 +2169,6 @@ const successBox: React.CSSProperties = {
   marginBottom: 12,
   fontSize: 13,
 };
-const loadingBox: React.CSSProperties = {
-  padding: 20,
-  textAlign: 'center',
-  color: 'var(--mn-text-secondary, #52655f)',
-};
-const empty: React.CSSProperties = {
-  padding: 16,
-  textAlign: 'center',
-  color: 'var(--mn-text-secondary, #52655f)',
-  background: 'var(--mn-surface-canvas, #f5f8f6)',
-  borderRadius: 8,
-  border: '1px dashed var(--mn-border-subtle, #dde7e2)',
-  fontSize: 13,
-};
 const pager: React.CSSProperties = {
   marginTop: 12,
   display: 'flex',
@@ -2190,14 +2176,6 @@ const pager: React.CSSProperties = {
   alignItems: 'center',
   fontSize: 13,
   color: 'var(--mn-text-secondary, #52655f)',
-};
-const denied: React.CSSProperties = {
-  background: '#FFF7ED',
-  border: '1px solid #FDBA74',
-  color: '#92400E',
-  padding: 12,
-  borderRadius: 8,
-  fontSize: 13,
 };
 const drawer: React.CSSProperties = {
   marginTop: 16,

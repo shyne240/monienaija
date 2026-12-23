@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
-import { Alert, Button, Field, PageHeader } from '../../design-system/primitives';
+import { Button, Field, PageHeader } from '../../design-system/primitives';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from '../../design-system/workflow-states';
 import {
   StructuredColumn,
   StructuredKeyValueList,
@@ -104,6 +110,12 @@ const isVerifiedAuditPage = (value: unknown, limit: number): value is AuditInspe
   // The page must be internally consistent: `total` is the whole result set, so the rows on this
   // page can never outnumber it, and the last page must account for what `total` claims.
   if (candidate.data.length > candidate.total) return false;
+  if (typeof candidate.accessMode !== 'string' || !candidate.accessMode) return false;
+  if (
+    !Array.isArray(candidate.excludedCategories) ||
+    candidate.excludedCategories.some((entry) => typeof entry !== 'string')
+  )
+    return false;
   const expectedPages = candidate.total === 0 ? 0 : Math.ceil(candidate.total / limit);
   if (candidate.totalPages !== expectedPages) return false;
   return candidate.data.every(
@@ -122,10 +134,11 @@ export const AuditInspectionScreen: React.FC = () => {
   return canView ? (
     <AuditInspectionWorkspace />
   ) : (
-    <Alert tone="danger" title="Audit inspection unavailable">
-      This workspace requires both the <code>audit.view</code> and <code>audit.search</code>{' '}
-      authorization functions.
-    </Alert>
+    <DeniedState
+      title="Audit inspection unavailable"
+      description="This workspace requires both the audit.view and audit.search authorization functions. No audit records are shown here."
+      requiredFunction="audit.view"
+    />
   );
 };
 
@@ -139,6 +152,7 @@ const AuditInspectionWorkspace: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [detailError, setDetailError] = useState('');
+  const [detailLoading, setDetailLoading] = useState(false);
 
   /**
    * Every list read and every detail read carries the sequence number it was issued under
@@ -160,6 +174,7 @@ const AuditInspectionWorkspace: React.FC = () => {
     detailSequence.current += 1;
     setDetail(null);
     setDetailError('');
+    setDetailLoading(false);
     setPage(null);
     setLoading(true);
     setError('');
@@ -206,10 +221,16 @@ const AuditInspectionWorkspace: React.FC = () => {
     detailSequence.current = sequence;
     setDetail(null);
     setDetailError('');
+    setDetailLoading(true);
     try {
       const next = await Arena4OperationsApi.auditInspectionDetail(id);
       if (detailSequence.current !== sequence) return;
-      if (!next || next.event?.id !== id) {
+      if (
+        !next ||
+        next.event?.id !== id ||
+        !Array.isArray(next.approvalHistory) ||
+        !Array.isArray(next.relatedEvents)
+      ) {
         setDetailError(
           'The audit detail did not match the selected record, so it was not displayed. Open the record again to retry.',
         );
@@ -220,6 +241,8 @@ const AuditInspectionWorkspace: React.FC = () => {
       if (detailSequence.current !== sequence) return;
       setDetail(null);
       setDetailError(describeHttpError(detailFailure, 'This audit record could not be inspected.'));
+    } finally {
+      if (detailSequence.current === sequence) setDetailLoading(false);
     }
   };
 
@@ -238,9 +261,12 @@ const AuditInspectionWorkspace: React.FC = () => {
       </p>
 
       {error ? (
-        <Alert tone="danger" title="Unable to load audit records">
-          {error}
-        </Alert>
+        <ErrorState
+          title="Unable to load audit records"
+          description={error}
+          onRetry={() => void load(applied)}
+          retryLabel="Load audit records again"
+        />
       ) : null}
 
       <form
@@ -368,39 +394,45 @@ const AuditInspectionWorkspace: React.FC = () => {
       </p>
 
       {loading ? (
-        <p role="status" data-testid="a4-audit-loading">
-          Loading audit records…
-        </p>
+        <div data-testid="a4-audit-loading">
+          <LoadingState label="Loading audit records…" rows={3} />
+        </div>
       ) : page ? (
         <section
           data-testid="a4-audit-results"
           data-row-count={page.data.length}
           data-total={page.total}
         >
-          <StructuredRecordTable
-            rows={page.data}
-            columns={AUDIT_COLUMNS}
-            emptyMessage="No audit records match these filters."
-            onViewDetails={(row) => {
-              void openDetail(row);
-            }}
-          />
+          {page.data.length === 0 ? (
+            <EmptyState
+              title="No audit records match these filters."
+              description="The audit read succeeded and returned no records for the applied filters above. Missing records do not prove that no action occurred."
+            />
+          ) : (
+            <StructuredRecordTable
+              rows={page.data}
+              columns={AUDIT_COLUMNS}
+              emptyMessage="No audit records match these filters."
+              onViewDetails={(row) => {
+                void openDetail(row);
+              }}
+            />
+          )}
           <p className="a4-ops__muted">
             Showing {page.data.length} of {page.total} record{page.total === 1 ? '' : 's'} · page{' '}
             {page.page} of {page.totalPages || 1} · access mode {page.accessMode}
           </p>
           <p className="a4-ops__muted">Excluded by default: {page.excludedCategories.join(', ')}</p>
         </section>
-      ) : (
+      ) : error ? null : (
         <p className="a4-ops__muted" data-testid="a4-audit-no-results">
           No audit records are displayed. Run a search to load records.
         </p>
       )}
 
+      {detailLoading ? <LoadingState label="Loading audit record detail…" rows={2} /> : null}
       {detailError ? (
-        <Alert tone="danger" title="Audit detail unavailable">
-          {detailError}
-        </Alert>
+        <ErrorState title="Audit detail unavailable" description={detailError} />
       ) : null}
 
       {detail ? (

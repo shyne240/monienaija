@@ -294,3 +294,40 @@ test('proposal and decision wrappers match the provider and tier-policy controll
     '/internal/kyc/tier-policies/proposals/tier-proposal/reject',
   );
 });
+
+test('K08 failed tier-policy read is unknown head version, never unconfigured or version 0', async () => {
+  setPrincipal({
+    roles: ['SUPER_ADMIN'],
+    scopes: ['kyc.policy.view', 'kyc.policy.propose'],
+  });
+  let tierDown = true;
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path.startsWith('/internal/kyc/tier-policies'))
+      return tierDown ? Promise.reject(new Error('Tier policy down')) : Promise.resolve([]);
+    return Promise.resolve([]);
+  });
+  render(<KycTierPolicyManagementScreen />);
+  expect(
+    await screen.findByText('Published tier-policy versions could not be loaded'),
+  ).toBeTruthy();
+  expect(screen.getByText(/Policy head version is unknown/)).toBeTruthy();
+  expect(
+    screen.queryByText(
+      'No policy version is published. Tier evaluation stays unconfigured and fails closed.',
+    ),
+  ).toBeNull();
+  expect(screen.queryByText(/Policy head version 0/)).toBeNull();
+  expect(screen.getByLabelText(/Effective from/)).toHaveProperty('disabled', true);
+  expect(screen.getByRole('button', { name: 'Submit policy proposal' })).toHaveProperty(
+    'disabled',
+    true,
+  );
+  tierDown = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(
+    await screen.findByText(
+      'No policy version is published. Tier evaluation stays unconfigured and fails closed.',
+    ),
+  ).toBeTruthy();
+  expect(screen.getByText(/Policy head version 0/)).toBeTruthy();
+});

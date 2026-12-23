@@ -220,10 +220,9 @@ test('enforces independent checker UI for tier default proposals and executes ap
   render(<CustomerClassesScreen />);
   fireEvent.click(await screen.findByRole('button', { name: 'Approve proposal' }));
   await waitFor(() =>
-    expect(ApiClient.post).toHaveBeenCalledWith(
-      '/internal/a2/workforce/approvals/app-1/approve',
-      { comment: 'Approved via Tier Default Service Classes' },
-    ),
+    expect(ApiClient.post).toHaveBeenCalledWith('/internal/a2/workforce/approvals/app-1/approve', {
+      comment: 'Approved via Tier Default Service Classes',
+    }),
   );
 
   fireEvent.click(await screen.findByRole('button', { name: 'Apply approved proposal' }));
@@ -238,7 +237,6 @@ test('enforces independent checker UI for tier default proposals and executes ap
   );
 });
 
-
 test('C15 shows the dependency checklist and filters the class catalogue by search and status', async () => {
   principal(['customer.view', 'customer.manage_classes']);
   const second = {
@@ -250,7 +248,9 @@ test('C15 shows the dependency checklist and filters the class catalogue by sear
     isDefault: false,
   };
   (ApiClient.get as jest.Mock).mockImplementation((path: string) =>
-    path === '/internal/customer-classes' ? Promise.resolve([record, second]) : Promise.resolve(null),
+    path === '/internal/customer-classes'
+      ? Promise.resolve([record, second])
+      : Promise.resolve(null),
   );
   render(<CustomerClassesScreen />);
   expect(await screen.findByText(/Standard \(STANDARD\)/)).toBeTruthy();
@@ -272,7 +272,6 @@ test('C15 shows the dependency checklist and filters the class catalogue by sear
   await waitFor(() => expect(screen.queryByText(/Standard \(STANDARD\)/)).toBeNull());
   expect(screen.getByText(/Retail customer \(RETAIL\)/)).toBeTruthy();
 });
-
 
 test('C23 class configuration carries the Catalogue is not assignment note and review aside', async () => {
   principal(['customer.view', 'customer.manage_classes']);
@@ -301,4 +300,53 @@ test('C15 omits Review assignment when the directory is not reachable', async ()
   render(<CustomerClassesScreen />);
   await screen.findByRole('heading', { name: 'Class catalogue' });
   expect(screen.queryByRole('button', { name: 'Review assignment' })).toBeNull();
+});
+
+test('C15 failed catalogue read is an error with retry, never a loaded empty catalogue', async () => {
+  principal(['customer.view', 'customer.manage_classes']);
+  let catalogueDown = true;
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path === '/internal/customer-classes')
+      return catalogueDown
+        ? Promise.reject(new Error('Catalogue down'))
+        : Promise.resolve([record]);
+    if (path === '/internal/customer-classes/tier-defaults') return Promise.resolve(null);
+    return Promise.resolve({ items: [], total: 0 });
+  });
+  render(<CustomerClassesScreen />);
+  expect(await screen.findByText('Customer classes could not be loaded')).toBeTruthy();
+  expect(screen.getByText('Catalogue down')).toBeTruthy();
+  expect(screen.queryByText(/No customer classes returned/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Create' })).toBeNull();
+  catalogueDown = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText(/Standard \(STANDARD\)/)).toBeTruthy();
+});
+
+test('C15 failed tier-defaults read does not hide a loaded catalogue or claim unavailable defaults', async () => {
+  principal(['customer.view', 'customer.manage_classes']);
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path === '/internal/customer-classes') return Promise.resolve([record]);
+    if (path === '/internal/customer-classes/tier-defaults')
+      return Promise.reject(new Error('Tier defaults down'));
+    return Promise.resolve({ items: [], total: 0 });
+  });
+  render(<CustomerClassesScreen />);
+  expect(await screen.findByText(/Standard \(STANDARD\)/)).toBeTruthy();
+  expect(await screen.findByText('Tier defaults could not be loaded')).toBeTruthy();
+  expect(screen.queryByText('Tier defaults unavailable.')).toBeNull();
+});
+
+test('C15 no-match search is a successful empty state naming the filter', async () => {
+  principal(['customer.view']);
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) =>
+    path === '/internal/customer-classes' ? Promise.resolve([record]) : Promise.resolve(null),
+  );
+  render(<CustomerClassesScreen />);
+  expect(await screen.findByText(/Standard \(STANDARD\)/)).toBeTruthy();
+  fireEvent.change(screen.getByPlaceholderText('Search visible customer classes'), {
+    target: { value: 'missing-class' },
+  });
+  expect(await screen.findByText('No customer classes match these filters.')).toBeTruthy();
+  expect(screen.getByText('Search: missing-class')).toBeTruthy();
 });

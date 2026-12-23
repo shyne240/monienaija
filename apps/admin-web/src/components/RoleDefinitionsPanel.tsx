@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '../design-system/primitives';
+import { EmptyState, ErrorState, LoadingState } from '../design-system/workflow-states';
 import {
   Arena4OperationsApi,
   describeHttpError,
@@ -170,9 +171,21 @@ const styles = {
     borderRadius: '10px',
     border: '1px solid',
     borderColor:
-      tone === 'pending' ? '#e8cf7a' : tone === 'ok' ? '#9fd4b6' : tone === 'bad' ? '#f0b3ad' : '#d7e3dd',
+      tone === 'pending'
+        ? '#e8cf7a'
+        : tone === 'ok'
+          ? '#9fd4b6'
+          : tone === 'bad'
+            ? '#f0b3ad'
+            : '#d7e3dd',
     background:
-      tone === 'pending' ? '#fffaf0' : tone === 'ok' ? '#eaf5ef' : tone === 'bad' ? '#fdecea' : '#f7faf8',
+      tone === 'pending'
+        ? '#fffaf0'
+        : tone === 'ok'
+          ? '#eaf5ef'
+          : tone === 'bad'
+            ? '#fdecea'
+            : '#f7faf8',
     color: '#26322d',
     fontSize: '0.86rem',
   }),
@@ -187,9 +200,7 @@ const toneFor = (status: RoleDefinitionProposal['status']) =>
         ? ('bad' as const)
         : ('neutral' as const);
 
-type SubmitRoleDefinitionPayload = Parameters<
-  typeof Arena4OperationsApi.submitRoleDefinition
->[0];
+type SubmitRoleDefinitionPayload = Parameters<typeof Arena4OperationsApi.submitRoleDefinition>[0];
 
 type PendingProposalReview = {
   payload: SubmitRoleDefinitionPayload;
@@ -208,7 +219,12 @@ type PendingDecisionReview = {
  * catalogue, still not granted to anyone). Rejected/failed outcomes get their own stage so
  * they can never read as progress.
  */
-export type RoleDefinitionReceiptStage = 'recorded' | 'approved' | 'applied' | 'rejected' | 'failed';
+export type RoleDefinitionReceiptStage =
+  | 'recorded'
+  | 'approved'
+  | 'applied'
+  | 'rejected'
+  | 'failed';
 
 export type RoleDefinitionReceipt = {
   stage: RoleDefinitionReceiptStage;
@@ -268,7 +284,12 @@ export const RoleDefinitionResultReceipt: React.FC<{
       <span>{receipt.detail}</span>
       <span>{copy.meaning}</span>
       <div>
-        <Button type="button" variant="secondary" onClick={onDismiss} data-testid="rd-receipt-dismiss">
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={onDismiss}
+          data-testid="rd-receipt-dismiss"
+        >
           Dismiss receipt
         </Button>
       </div>
@@ -318,9 +339,13 @@ export const RoleDefinitionsPanel: React.FC<{
       setRoles(roleList);
       setProposals(proposalList);
     } catch (error) {
-      setFunctions([]);
-      setRoles([]);
-      setProposals([]);
+      // W01/X02: a failed read is not an empty catalogue. Clear to null (not [])
+      // so the proposals/function lists render the load error below, never the
+      // "none proposed / no function matches" empty states, and no stale
+      // catalogue from an earlier successful read is presented as current.
+      setFunctions(null);
+      setRoles(null);
+      setProposals(null);
       setLoadError(
         describeHttpError(
           error,
@@ -576,7 +601,7 @@ export const RoleDefinitionsPanel: React.FC<{
     <section style={styles.panel} data-testid="role-definitions-panel">
       <div style={styles.heading}>
         <div>
-          <h2 style={styles.title}>Configurable roles</h2>
+          <h2 style={styles.title}>Roles &amp; configured functions</h2>
           <p style={styles.muted}>
             Define a role from the function catalogue, have it approved by an independent checker,
             then apply it. Applying a definition does not grant it to anyone.
@@ -600,9 +625,12 @@ export const RoleDefinitionsPanel: React.FC<{
       </div>
 
       {loadError ? (
-        <p style={styles.error} role="alert">
-          {loadError}
-        </p>
+        <ErrorState
+          title="Role definitions could not be loaded"
+          description={loadError}
+          onRetry={() => void reload()}
+          retryLabel="Retry loading role definitions"
+        />
       ) : null}
       {actionError ? (
         <p style={styles.error} role="alert">
@@ -689,12 +717,28 @@ export const RoleDefinitionsPanel: React.FC<{
             />
             <div style={styles.functionList} data-testid="rd-function-list">
               {functions === null ? (
-                <p style={styles.muted}>Loading the function catalogue…</p>
+                loadError ? (
+                  <p style={styles.muted}>
+                    The function catalogue is unavailable because its read failed. Retry loading
+                    role definitions above; no function can be selected from a failed read.
+                  </p>
+                ) : (
+                  <LoadingState label="Loading the function catalogue…" rows={3} />
+                )
               ) : visibleFunctions.length === 0 ? (
-                <p style={styles.muted}>
-                  No function matches this filter. The catalogue offers no assignable function for
-                  this search.
-                </p>
+                <EmptyState
+                  title={
+                    functions.length === 0
+                      ? 'No assignable functions in the catalogue'
+                      : 'No function matches this filter'
+                  }
+                  description={
+                    functions.length === 0
+                      ? 'The catalogue read succeeded and returned no assignable function. This is an empty catalogue, not a failed read.'
+                      : 'The catalogue read succeeded. The catalogue offers no assignable function for this search.'
+                  }
+                  appliedFilters={filter.trim() ? [`Filter: ${filter.trim()}`] : undefined}
+                />
               ) : (
                 visibleFunctions.map((fn) => (
                   <label
@@ -783,7 +827,28 @@ export const RoleDefinitionsPanel: React.FC<{
               </p>
               <div style={styles.functionList} data-testid="rd-seeded-function-list">
                 {functions === null ? (
-                  <p style={styles.muted}>Loading the function catalogue…</p>
+                  loadError ? (
+                    <p style={styles.muted}>
+                      The function catalogue is unavailable because its read failed. Retry loading
+                      role definitions above; grants cannot be edited from a failed read.
+                    </p>
+                  ) : (
+                    <LoadingState label="Loading the function catalogue…" rows={3} />
+                  )
+                ) : visibleFunctions.length === 0 ? (
+                  <EmptyState
+                    title={
+                      functions.length === 0
+                        ? 'No assignable functions in the catalogue'
+                        : 'No function matches this filter'
+                    }
+                    description={
+                      functions.length === 0
+                        ? 'The catalogue read succeeded and returned no assignable function. Protected grants below, if any, are unchanged.'
+                        : 'The catalogue read succeeded. The catalogue offers no assignable function for this search; protected grants below, if any, are unchanged.'
+                    }
+                    appliedFilters={filter.trim() ? [`Filter: ${filter.trim()}`] : undefined}
+                  />
                 ) : (
                   visibleFunctions.map((fn) => (
                     <label
@@ -855,12 +920,16 @@ export const RoleDefinitionsPanel: React.FC<{
       {open ? (
         <div style={styles.grid} data-testid="rd-proposals">
           {proposals === null ? (
-            <p style={styles.muted}>Loading role definitions…</p>
+            // On a failed read the ErrorState above is the state; rendering a
+            // loading or empty list here would misstate the outcome (X02).
+            loadError ? null : (
+              <LoadingState label="Loading role definitions…" rows={3} />
+            )
           ) : proposals.length === 0 ? (
-            <p style={styles.muted}>
-              No role definition has been proposed yet. A definition is not a grant: nothing changes
-              until an approved definition is applied and then assigned.
-            </p>
+            <EmptyState
+              title="No role definition has been proposed yet"
+              description="The proposals read succeeded and returned no role definition. A definition is not a grant: nothing changes until an approved definition is applied and then assigned."
+            />
           ) : (
             proposals.map((proposal) => (
               <article
@@ -959,8 +1028,8 @@ export const RoleDefinitionsPanel: React.FC<{
             </h3>
             <p style={styles.muted}>
               Nothing has been sent yet. Confirming records this proposal for an independent
-              checker; it does not approve it, apply it to the catalogue, or grant it to anyone.
-              The proposer can never decide its own definition.
+              checker; it does not approve it, apply it to the catalogue, or grant it to anyone. The
+              proposer can never decide its own definition.
             </p>
             <ul style={styles.summaryList}>
               <li>
@@ -1035,7 +1104,8 @@ export const RoleDefinitionsPanel: React.FC<{
             </p>
             <ul style={styles.summaryList}>
               <li>
-                Decision: <strong>{pendingDecision.decision === 'approve' ? 'Approve' : 'Reject'}</strong>
+                Decision:{' '}
+                <strong>{pendingDecision.decision === 'approve' ? 'Approve' : 'Reject'}</strong>
               </li>
               <li>
                 Role key: <code style={styles.code}>{pendingDecision.proposal.targetRoleKey}</code>

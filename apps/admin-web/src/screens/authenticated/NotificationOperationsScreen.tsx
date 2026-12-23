@@ -1,6 +1,12 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
-import { Alert, Button, Field, PageHeader } from '../../design-system/primitives';
+import { Button, Field, PageHeader } from '../../design-system/primitives';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from '../../design-system/workflow-states';
 import {
   StructuredColumn,
   StructuredKeyValueList,
@@ -93,9 +99,11 @@ export const NotificationOperationsScreen: React.FC<{
       onOpenAuditSearch={onOpenAuditSearch}
     />
   ) : (
-    <Alert tone="danger" title="Notification operations unavailable">
-      This workspace requires the <code>notification.view_deliveries</code> authorization function.
-    </Alert>
+    <DeniedState
+      title="Notification operations unavailable"
+      description="This workspace requires the notification.view_deliveries authorization function. No delivery records are shown here."
+      requiredFunction="notification.view_deliveries"
+    />
   );
 };
 
@@ -132,32 +140,71 @@ const NotificationOperationsWorkspace: React.FC<{
    */
   const serverConfirmedExclusiveUpperBound = deliveries?.window?.upperBound === 'exclusive';
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [summaryError, setSummaryError] = useState('');
+  const [deliveriesError, setDeliveriesError] = useState('');
   const [detailError, setDetailError] = useState('');
+  const [detailLoading, setDetailLoading] = useState(false);
+  const loadSequence = useRef(0);
+  const detailSequence = useRef(0);
 
   const load = useCallback(async (criteria: Filters, exclusiveUpperBound: boolean) => {
+    const sequence = loadSequence.current + 1;
+    loadSequence.current = sequence;
+    detailSequence.current += 1;
     setLoading(true);
-    setError('');
-    try {
-      const [nextSummary, nextDeliveries] = await Promise.all([
-        Arena4OperationsApi.notificationSummary(24),
-        Arena4OperationsApi.notificationDeliveries({
-          ...criteria,
-          // ISO on the wire; the exclusive bound only travels with an upper bound to exclude.
-          from: toInstant(criteria.from) || undefined,
-          to: toInstant(criteria.to) || undefined,
-          toExclusive: exclusiveUpperBound && criteria.to ? true : undefined,
-          page: 1,
-          limit: 20,
-        }),
-      ]);
-      setSummary(nextSummary);
-      setDeliveries(nextDeliveries);
-    } catch (loadError) {
-      setError(describeHttpError(loadError, 'Notification operations could not be loaded.'));
-    } finally {
-      setLoading(false);
-    }
+    setSummaryError('');
+    setDeliveriesError('');
+    setSummary(null);
+    setDeliveries(null);
+    setDetail(null);
+    setDetailError('');
+    setDetailLoading(false);
+    // Summary and deliveries are separate reads: one failing must not discard
+    // or falsely empty the other, and stale results are never kept as current.
+    const [summaryResult, deliveriesResult] = await Promise.allSettled([
+      Arena4OperationsApi.notificationSummary(24),
+      Arena4OperationsApi.notificationDeliveries({
+        ...criteria,
+        // ISO on the wire; the exclusive bound only travels with an upper bound to exclude.
+        from: toInstant(criteria.from) || undefined,
+        to: toInstant(criteria.to) || undefined,
+        toExclusive: exclusiveUpperBound && criteria.to ? true : undefined,
+        page: 1,
+        limit: 20,
+      }),
+    ]);
+    if (loadSequence.current !== sequence) return;
+    if (summaryResult.status === 'fulfilled') {
+      const next = summaryResult.value as NotificationOperationsSummary;
+      if (
+        !next?.window ||
+        !next?.totals ||
+        !Array.isArray(next.totals.byStatus) ||
+        !next?.retryBacklog ||
+        !Array.isArray(next?.failureDiagnostics) ||
+        !Array.isArray(next?.provider?.channels)
+      )
+        setSummaryError('The notification summary response could not be verified.');
+      else setSummary(next);
+    } else
+      setSummaryError(
+        describeHttpError(summaryResult.reason, 'Notification summary could not be loaded.'),
+      );
+    if (deliveriesResult.status === 'fulfilled') {
+      const next = deliveriesResult.value as NotificationDeliveryPage;
+      if (
+        !Array.isArray(next?.data) ||
+        typeof next?.total !== 'number' ||
+        typeof next?.page !== 'number' ||
+        typeof next?.totalPages !== 'number'
+      )
+        setDeliveriesError('The notification deliveries response could not be verified.');
+      else setDeliveries(next);
+    } else
+      setDeliveriesError(
+        describeHttpError(deliveriesResult.reason, 'Notification deliveries could not be loaded.'),
+      );
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -176,12 +223,34 @@ const NotificationOperationsWorkspace: React.FC<{
   const openDetail = async (row: Record<string, unknown>) => {
     const id = typeof row.id === 'string' ? row.id : '';
     if (!id) return;
+    const sequence = detailSequence.current + 1;
+    detailSequence.current = sequence;
+    setDetail(null);
     setDetailError('');
+    setDetailLoading(true);
     try {
-      setDetail(await Arena4OperationsApi.notificationDelivery(id));
+      const next = await Arena4OperationsApi.notificationDelivery(id);
+      if (detailSequence.current !== sequence) return;
+      if (
+        !next ||
+        next.delivery?.id !== id ||
+        !Array.isArray(next.attempts) ||
+        !next.idempotency ||
+        !next.retry ||
+        !next.provider
+      ) {
+        setDetailError(
+          'The delivery detail did not match the selected record, so it was not displayed. Open the record again to load it.',
+        );
+        return;
+      }
+      setDetail(next);
     } catch (detailFailure) {
+      if (detailSequence.current !== sequence) return;
       setDetail(null);
       setDetailError(describeHttpError(detailFailure, 'Delivery detail could not be loaded.'));
+    } finally {
+      if (detailSequence.current === sequence) setDetailLoading(false);
     }
   };
 
@@ -198,12 +267,6 @@ const NotificationOperationsWorkspace: React.FC<{
         deliveries policy, so no retry request is available or issued. Recovery is the worker's
         bounded automatic retry.
       </p>
-
-      {error ? (
-        <Alert tone="danger" title="Unable to load notification operations">
-          {error}
-        </Alert>
-      ) : null}
 
       <form
         className="a4-ops__filters"
@@ -315,7 +378,14 @@ const NotificationOperationsWorkspace: React.FC<{
       ) : null}
 
       {loading ? (
-        <p role="status">Loading notification operations…</p>
+        <LoadingState label="Loading notification operations…" rows={3} />
+      ) : summaryError ? (
+        <ErrorState
+          title="Unable to load notification summary"
+          description={summaryError}
+          onRetry={() => void load(applied, appliedExclusive)}
+          retryLabel="Load notification operations again"
+        />
       ) : summary ? (
         <>
           <p className="a4-ops__muted" data-testid="a4-summary-generated-at">
@@ -412,27 +482,51 @@ const NotificationOperationsWorkspace: React.FC<{
               </table>
             )}
           </div>
+        </>
+      ) : null}
 
-          <StructuredRecordTable
-            rows={deliveries?.data ?? []}
-            columns={DELIVERY_COLUMNS}
-            emptyMessage="No deliveries match these filters."
-            onViewDetails={(row) => {
-              void openDetail(row);
-            }}
-          />
+      {!loading && deliveriesError ? (
+        <ErrorState
+          title="Unable to load notification deliveries"
+          description={deliveriesError}
+          onRetry={() => void load(applied, appliedExclusive)}
+          retryLabel="Load deliveries again"
+        />
+      ) : null}
+      {!loading && deliveries ? (
+        <>
+          {deliveries.data.length === 0 ? (
+            <EmptyState
+              title="No deliveries match these filters."
+              description="The delivery read succeeded and returned no records for the applied filters."
+              appliedFilters={
+                [
+                  applied.status && `Status: ${applied.status}`,
+                  applied.channel && `Channel: ${applied.channel}`,
+                  applied.search && 'Search term applied',
+                  (applied.from || applied.to) && 'Created window applied',
+                ].filter(Boolean) as string[]
+              }
+            />
+          ) : (
+            <StructuredRecordTable
+              rows={deliveries.data}
+              columns={DELIVERY_COLUMNS}
+              emptyMessage="No deliveries match these filters."
+              onViewDetails={(row) => {
+                void openDetail(row);
+              }}
+            />
+          )}
           <p className="a4-ops__muted">
-            {deliveries
-              ? `${deliveries.total} matching deliveries · page ${deliveries.page} of ${deliveries.totalPages || 1}`
-              : ''}
+            {`${deliveries.total} matching deliveries · page ${deliveries.page} of ${deliveries.totalPages || 1}`}
           </p>
         </>
       ) : null}
 
+      {detailLoading ? <LoadingState label="Loading delivery detail…" rows={2} /> : null}
       {detailError ? (
-        <Alert tone="danger" title="Delivery detail unavailable">
-          {detailError}
-        </Alert>
+        <ErrorState title="Delivery detail unavailable" description={detailError} />
       ) : null}
 
       {detail ? (

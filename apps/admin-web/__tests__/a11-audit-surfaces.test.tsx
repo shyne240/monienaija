@@ -283,3 +283,55 @@ describe('audit events entity id validation (Group 2.3)', () => {
     expect(alert.textContent).toContain('search them under Correlation ID');
   });
 });
+
+describe('Administration batch 3 audit states (W06/W07)', () => {
+  test('W06 local validation is not labelled a failed search and offers no retry', async () => {
+    render(<AuditTrailScreen />);
+    fireEvent.change(screen.getByLabelText('Entity ID (optional)'), {
+      target: { value: 'not-a-uuid' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    const alert = await screen.findByTestId('audit-events-error');
+    expect(alert.textContent).toContain('one problem to fix');
+    expect(alert.textContent).not.toContain('Audit search failed');
+    expect(screen.queryByRole('button', { name: 'Search again' })).toBeNull();
+    expect(ApiClient.get).not.toHaveBeenCalled();
+  });
+
+  test('W06 a failed search can be retried and then reports a truthful empty', async () => {
+    (ApiClient.get as jest.Mock)
+      .mockRejectedValueOnce(new Error('audit store unavailable'))
+      .mockResolvedValueOnce([]);
+    render(<AuditTrailScreen />);
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    expect(await screen.findByText('Audit search failed')).toBeTruthy();
+    expect(screen.queryByText(/No audit events returned/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Search again' }));
+    expect(await screen.findByText('No audit events returned for this search')).toBeTruthy();
+    expect(screen.getByText(/search succeeded/)).toBeTruthy();
+  });
+
+  test('W07 a page without excluded categories is unverified, not empty', async () => {
+    const { excludedCategories: _omitted, ...malformed } = pageOf([]);
+    (ApiClient.get as jest.Mock).mockResolvedValue(malformed);
+    render(<AuditInspectionScreen />);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('could not be verified');
+    expect(screen.queryByText('No audit records match these filters.')).toBeNull();
+    expect(screen.queryByTestId('a4-audit-no-results')).toBeNull();
+  });
+
+  test('W07 detail without approval history is not displayed', async () => {
+    (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+      if (path.includes('/internal/audit/inspection/'))
+        return Promise.resolve({ event: row(1), relatedEvents: [] });
+      return Promise.resolve(pageOf([row(1)]));
+    });
+    render(<AuditInspectionScreen />);
+    await screen.findByText('actor-1');
+    fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('did not match the selected record');
+    expect(screen.queryByText('Approval history')).toBeNull();
+  });
+});

@@ -334,3 +334,47 @@ test('a queue that does not report its bound warns, and does not also claim the 
   );
   expect(screen.queryByTestId('a4-applied-window-card-match')).toBeNull();
 });
+
+test('N09 a failed summary does not discard a successful delivery read', async () => {
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path.startsWith('/internal/notifications/operations/summary'))
+      return Promise.reject(new Error('summary unavailable'));
+    if (path.startsWith('/internal/notifications/deliveries?')) return Promise.resolve(deliveries);
+    return Promise.reject(new Error(`unexpected ${path}`));
+  });
+  render(<NotificationOperationsScreen />);
+  expect(await screen.findByText('Unable to load notification summary')).toBeTruthy();
+  expect(await screen.findByText('PAYMENT_RECEIVED')).toBeTruthy();
+  expect(screen.queryByText('No deliveries match these filters.')).toBeNull();
+});
+
+test('N09 a failed delivery read is not an empty queue and summary survives', async () => {
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path.startsWith('/internal/notifications/operations/summary'))
+      return Promise.resolve(summary);
+    if (path.startsWith('/internal/notifications/deliveries?'))
+      return Promise.reject(new Error('queue unavailable'));
+    return Promise.reject(new Error(`unexpected ${path}`));
+  });
+  render(<NotificationOperationsScreen />);
+  expect(await screen.findByText('Unable to load notification deliveries')).toBeTruthy();
+  expect(screen.getByTestId('a4-notification-provider-scope')).toBeTruthy();
+  expect(screen.queryByText('No deliveries match these filters.')).toBeNull();
+});
+
+test('N10 detail for a different delivery is not displayed', async () => {
+  (ApiClient.get as jest.Mock).mockImplementation((path: string) => {
+    if (path.startsWith('/internal/notifications/operations/summary'))
+      return Promise.resolve(summary);
+    if (path.startsWith('/internal/notifications/deliveries?')) return Promise.resolve(deliveries);
+    if (path.startsWith('/internal/notifications/deliveries/'))
+      return Promise.resolve({ ...detail, delivery: { ...detail.delivery, id: 'other' } });
+    return Promise.reject(new Error(`unexpected ${path}`));
+  });
+  render(<NotificationOperationsScreen />);
+  await screen.findByText('PAYMENT_RECEIVED');
+  fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toContain('did not match the selected record');
+  expect(screen.queryByText('Retry history')).toBeNull();
+});

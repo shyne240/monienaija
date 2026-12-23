@@ -7,6 +7,7 @@ import {
   ScrollRegion,
   StatusBadge,
 } from '../../design-system/primitives';
+import { EmptyState, LoadingState } from '../../design-system/workflow-states';
 import { ApiError, NetworkError } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import {
@@ -84,9 +85,10 @@ export const BankingOperationsScreen: React.FC<{
   const [institutionId, setInstitutionId] = useState(initialInstitutionId ?? '');
   const [readiness, setReadiness] = useState<ProviderReadiness[] | null>(null);
   const [registered, setRegistered] = useState<string[]>([]);
-  const [capabilities, setCapabilities] = useState<ProviderCapabilityDescriptor[]>([]);
-  const [runs, setRuns] = useState<ReconciliationRun[]>([]);
-  const [exceptions, setExceptions] = useState<ReconciliationException[]>([]);
+  // null = not loaded yet (or the read failed); [] is only a successful empty read.
+  const [capabilities, setCapabilities] = useState<ProviderCapabilityDescriptor[] | null>(null);
+  const [runs, setRuns] = useState<ReconciliationRun[] | null>(null);
+  const [exceptions, setExceptions] = useState<ReconciliationException[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -106,6 +108,7 @@ export const BankingOperationsScreen: React.FC<{
     try {
       setCapabilities(await BankingAdminApi.capabilities());
     } catch (caught) {
+      setCapabilities(null);
       setError(describeError(caught));
     }
   }, [canViewProviderConfiguration]);
@@ -124,8 +127,8 @@ export const BankingOperationsScreen: React.FC<{
       else setError(null);
       try {
         if (!canViewReconciliation) {
-          setRuns([]);
-          setExceptions([]);
+          setRuns(null);
+          setExceptions(null);
           setError('Reconciliation data requires reconciliation.view.');
           return;
         }
@@ -153,8 +156,8 @@ export const BankingOperationsScreen: React.FC<{
           setRegistered([]);
         }
       } catch (caught) {
-        setRuns([]);
-        setExceptions([]);
+        setRuns(null);
+        setExceptions(null);
         setError(describeError(caught));
       } finally {
         setBusy(false);
@@ -205,7 +208,7 @@ export const BankingOperationsScreen: React.FC<{
   // already loaded and never imply that unloaded exceptions do not exist.
   const visibleExceptions = useMemo(() => {
     const query = exceptionQuery.trim().toLowerCase();
-    return exceptions.filter((exception) => {
+    return (exceptions ?? []).filter((exception) => {
       if (exceptionSeverity && exception.severity !== exceptionSeverity) return false;
       if (!query) return true;
       return `${exception.kind} ${exception.operationReference ?? ''} ${exception.id}`
@@ -349,8 +352,20 @@ export const BankingOperationsScreen: React.FC<{
       )}
 
       <ScrollRegion label="Reconciliation runs">
-        {runs.length === 0 ? (
-          <p className="mn-muted">No reconciliation runs recorded for this institution.</p>
+        {runs === null ? (
+          busy ? (
+            <LoadingState label="Loading reconciliation runs…" />
+          ) : (
+            <p className="mn-muted">
+              Reconciliation runs have not been loaded. Load an institution to see its runs; nothing
+              is claimed about recorded runs until the server answers.
+            </p>
+          )
+        ) : runs.length === 0 ? (
+          <EmptyState
+            title="No reconciliation runs recorded for this institution."
+            description="The reconciliation read succeeded and returned no runs for this institution."
+          />
         ) : (
           <table className="mn-table">
             <caption className="mn-visually-hidden">Reconciliation runs</caption>
@@ -435,8 +450,20 @@ export const BankingOperationsScreen: React.FC<{
             </select>
           </label>
         </div>
-        {exceptions.length === 0 ? (
-          <p className="mn-muted">No open exceptions.</p>
+        {exceptions === null ? (
+          busy ? (
+            <LoadingState label="Loading open reconciliation exceptions…" />
+          ) : (
+            <p className="mn-muted">
+              Open exceptions have not been loaded. Load an institution to see its exceptions;
+              nothing is claimed about open exceptions until the server answers.
+            </p>
+          )
+        ) : exceptions.length === 0 ? (
+          <EmptyState
+            title="No open exceptions."
+            description="The exception read succeeded and returned no open exceptions for this institution."
+          />
         ) : visibleExceptions.length === 0 ? (
           <p className="mn-muted" data-testid="banking-exception-empty">
             No loaded open exception matches this filter. The institution still has{' '}
@@ -498,8 +525,16 @@ export const BankingOperationsScreen: React.FC<{
 
       {canViewProviderConfiguration ? (
         <ScrollRegion label="Adapter capabilities">
-          {capabilities.length === 0 ? (
-            <p className="mn-muted">No provider adapters are registered in this build.</p>
+          {capabilities === null ? (
+            <p className="mn-muted">
+              Adapter capabilities have not been loaded. Nothing is claimed about registered
+              adapters until the server answers.
+            </p>
+          ) : capabilities.length === 0 ? (
+            <EmptyState
+              title="No provider adapters are registered in this build."
+              description="The capability read succeeded and returned no registered adapters."
+            />
           ) : (
             <table className="mn-table">
               <caption className="mn-visually-hidden">Registered provider adapters</caption>

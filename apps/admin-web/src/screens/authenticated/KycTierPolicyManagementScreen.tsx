@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Field, PageHeader, StatusBadge } from '../../design-system/primitives';
+import { EmptyState, LoadingState, UnavailableState } from '../../design-system/workflow-states';
 import { useAuthStore, type WorkforcePrincipal } from '../../store/auth-store';
 import {
   createKycRequestId,
@@ -196,6 +197,10 @@ const KycTierPolicyManagementWorkspace: React.FC<
   const [editor, setEditor] = useState<TierPolicyEditor>({ ...EMPTY_EDITOR });
   const [baseline, setBaseline] = useState<TierPolicyEditor>({ ...EMPTY_EDITOR });
   const [loading, setLoading] = useState(true);
+  // Only a successful versions+proposals read may present an empty policy
+  // set, a head version, or an editable proposal against that head.
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -244,6 +249,8 @@ const KycTierPolicyManagementWorkspace: React.FC<
       if (!alive.current) return;
       setVersions(nextVersions);
       setProposals(nextProposals);
+      setLoaded(true);
+      setLoadError('');
       const currentEditor = editorRef.current;
       const currentBaseline = baselineRef.current;
       if (resetEditor || JSON.stringify(currentEditor) === JSON.stringify(currentBaseline)) {
@@ -255,8 +262,10 @@ const KycTierPolicyManagementWorkspace: React.FC<
         setBaseline(nextBaseline);
       }
     } catch (e) {
-      if (alive.current)
-        setError(e instanceof Error ? e.message : 'Could not load tier-policy governance.');
+      if (alive.current) {
+        setLoaded(false);
+        setLoadError(e instanceof Error ? e.message : 'Could not load tier-policy governance.');
+      }
     } finally {
       if (alive.current) setLoading(false);
     }
@@ -280,7 +289,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
   const setRequirementsText = (key: TierPolicyTextField, value: string) => change(key, value);
 
   const submitProposal = async () => {
-    if (!canPropose || busy) return;
+    if (!canPropose || busy || !loaded) return;
     setError('');
     setNotice('');
     if (!pendingProposal.current) {
@@ -324,6 +333,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
     if (
       !canReview ||
       busy ||
+      !loaded ||
       dirty ||
       proposal.state !== 'REQUESTED' ||
       proposal.maker_id === principal?.principalId
@@ -363,10 +373,10 @@ const KycTierPolicyManagementWorkspace: React.FC<
     setNotice('Draft reset to the latest approved policy version.');
   };
 
-  if (loading && versions.length === 0 && proposals.length === 0) {
+  if (loading && !loaded) {
     return (
       <div className="kyc-governance-screen" aria-busy="true">
-        <p>Loading tier-policy governance…</p>
+        <LoadingState label="Loading tier-policy governance…" />
       </div>
     );
   }
@@ -394,6 +404,11 @@ const KycTierPolicyManagementWorkspace: React.FC<
         </div>
       )}
       <div className="kyc-governance-notices">
+        {loadError && (
+          <Alert tone="danger" title="Tier-policy workspace error">
+            {loadError}
+          </Alert>
+        )}
         {error && (
           <Alert tone="danger" title="Tier-policy workspace error">
             {error}
@@ -417,7 +432,11 @@ const KycTierPolicyManagementWorkspace: React.FC<
         <div className="kyc-governance-card__heading">
           <div>
             <h2 id="kyc-tier-policy-version-heading">Published versions</h2>
-            <p>Policy head version {headVersion} · newest version shown first.</p>
+            <p>
+              {loaded
+                ? `Policy head version ${headVersion} · newest version shown first.`
+                : 'Policy head version is unknown until the published versions load successfully.'}
+            </p>
           </div>
           <Button
             size="sm"
@@ -429,10 +448,16 @@ const KycTierPolicyManagementWorkspace: React.FC<
             Refresh
           </Button>
         </div>
-        {versions.length === 0 ? (
-          <p>
-            No policy version is published. Tier evaluation stays unconfigured and fails closed.
-          </p>
+        {!loaded ? (
+          <UnavailableState
+            title="Published tier-policy versions could not be loaded"
+            description="The current policy head is unknown. This is not version 0 and does not mean that no policy version is published; refresh before proposing or deciding."
+          />
+        ) : versions.length === 0 ? (
+          <EmptyState
+            title="No policy version is published. Tier evaluation stays unconfigured and fails closed."
+            description="The published-versions read succeeded and returned no policy version."
+          />
         ) : (
           <div className="kyc-governance-list">
             {versions.map((version) => (
@@ -467,8 +492,9 @@ const KycTierPolicyManagementWorkspace: React.FC<
           <div>
             <h2 id="kyc-tier-policy-editor-heading">Policy proposal</h2>
             <p>
-              Expected head version: {headVersion}. A conflict must be resolved by reloading and
-              reviewing the current version.
+              {loaded
+                ? `Expected head version: ${headVersion}. A conflict must be resolved by reloading and reviewing the current version.`
+                : 'Expected head version is unknown until the published versions load successfully. Proposal submission is unavailable until then.'}
             </p>
           </div>
           <StatusBadge tone={dirty ? 'warning' : 'neutral'}>
@@ -487,7 +513,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
               type="datetime-local"
               step={0.001}
               value={editor.effectiveFrom}
-              disabled={!canPropose || busy || retryPending}
+              disabled={!canPropose || busy || retryPending || !loaded}
               onChange={(event) => change('effectiveFrom', event.target.value)}
             />
           </Field>
@@ -502,7 +528,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
               type="datetime-local"
               step={0.001}
               value={editor.effectiveUntil}
-              disabled={!canPropose || busy || retryPending}
+              disabled={!canPropose || busy || retryPending || !loaded}
               onChange={(event) => change('effectiveUntil', event.target.value)}
             />
           </Field>
@@ -531,7 +557,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
                           id={`kyc-policy-${allKey}`}
                           className="mn-input"
                           value={editor[allKey]}
-                          disabled={!canPropose || busy || retryPending}
+                          disabled={!canPropose || busy || retryPending || !loaded}
                           onChange={(event) => setRequirementsText(allKey, event.target.value)}
                         />
                       </Field>
@@ -544,7 +570,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
                           id={`kyc-policy-${anyKey}`}
                           className="mn-input"
                           value={editor[anyKey]}
-                          disabled={!canPropose || busy || retryPending}
+                          disabled={!canPropose || busy || retryPending || !loaded}
                           onChange={(event) => setRequirementsText(anyKey, event.target.value)}
                         />
                       </Field>
@@ -564,7 +590,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
           <input
             type="checkbox"
             checked={editor.regulatoryRequirementsConfirmed}
-            disabled={!canPropose || busy || retryPending}
+            disabled={!canPropose || busy || retryPending || !loaded}
             onChange={(event) => change('regulatoryRequirementsConfirmed', event.target.checked)}
           />
           I have verified that this policy exactly reflects separately approved regulatory and
@@ -581,7 +607,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
           {pendingProposal.current && (
             <Button
               variant="secondary"
-              disabled={!canPropose || busy}
+              disabled={!canPropose || busy || !loaded}
               onClick={() => void submitProposal()}
             >
               Retry same request
@@ -589,7 +615,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
           )}
           <Button
             variant="primary"
-            disabled={!canPropose || !dirty || busy || retryPending}
+            disabled={!canPropose || !dirty || busy || retryPending || !loaded}
             onClick={() => void submitProposal()}
           >
             {busy ? 'Submitting…' : 'Submit policy proposal'}
@@ -609,8 +635,16 @@ const KycTierPolicyManagementWorkspace: React.FC<
             <p>Only a different MFA COMPLIANCE checker may approve or reject a live proposal.</p>
           </div>
         </div>
-        {proposals.length === 0 ? (
-          <p>No tier-policy proposals.</p>
+        {!loaded ? (
+          <UnavailableState
+            title="Tier-policy proposals could not be loaded"
+            description="Whether any proposal is awaiting a decision is unknown until the proposals read succeeds; refresh before deciding."
+          />
+        ) : proposals.length === 0 ? (
+          <EmptyState
+            title="No tier-policy proposals."
+            description="The proposals read succeeded and returned no tier-policy proposals."
+          />
         ) : (
           <div className="kyc-governance-list">
             {proposals.map((proposal) => (
@@ -648,6 +682,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
                       variant="primary"
                       disabled={
                         busy ||
+                        !loaded ||
                         dirty ||
                         proposal.maker_id === principal?.principalId ||
                         Date.parse(proposal.expires_at) <= Date.now()
@@ -660,6 +695,7 @@ const KycTierPolicyManagementWorkspace: React.FC<
                       variant="danger"
                       disabled={
                         busy ||
+                        !loaded ||
                         dirty ||
                         proposal.maker_id === principal?.principalId ||
                         Date.parse(proposal.expires_at) <= Date.now()

@@ -278,4 +278,32 @@ describe('Admin Web banking operations workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Load' }));
     expect(await screen.findByText(/do not have the banking function required/i)).toBeTruthy();
   });
+
+  it('F15 claims no runs, exceptions or adapters before those reads succeed', async () => {
+    await openWorkspace();
+    expect(screen.getByText(/Reconciliation runs have not been loaded/)).toBeTruthy();
+    expect(screen.getByText(/Open exceptions have not been loaded/)).toBeTruthy();
+    expect(screen.queryByText('No reconciliation runs recorded for this institution.')).toBeNull();
+    expect(screen.queryByText('No open exceptions.')).toBeNull();
+    // The default capabilities read succeeds with [], so that empty claim is truthful.
+    expect(
+      await screen.findByText('No provider adapters are registered in this build.'),
+    ).toBeTruthy();
+  });
+
+  it('F15 a failed institution load is not presented as no runs or no exceptions', async () => {
+    api.get.mockImplementation((endpoint: string) => {
+      if (endpoint.includes('/internal/banking/capabilities')) return Promise.resolve([]);
+      return Promise.reject(new Error('Banking down'));
+    });
+    await openWorkspace();
+    fireEvent.change(screen.getByLabelText('Institution ID'), {
+      target: { value: '11111111-1111-1111-1111-111111111111' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Load' }));
+    expect(await screen.findByText(/Banking down/)).toBeTruthy();
+    expect(screen.getByText(/Reconciliation runs have not been loaded/)).toBeTruthy();
+    expect(screen.queryByText('No reconciliation runs recorded for this institution.')).toBeNull();
+    expect(screen.queryByText('No open exceptions.')).toBeNull();
+  });
 });

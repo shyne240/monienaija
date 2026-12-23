@@ -1,6 +1,7 @@
 import './operational-surfaces.css';
 import './system-health.css';
 import { Button, PageHeader } from '../../design-system/primitives';
+import { DeniedState, ErrorState, LoadingState } from '../../design-system/workflow-states';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiClient } from '../../services/api-client';
 import { NotificationManagementApi } from '../../services/notification-management-api';
@@ -256,17 +257,21 @@ const SystemHealthWorkspace: React.FC<{
       setPanelLoading((previous) => ({ ...previous, operationsCentre: true }));
       void ApiClient.get(HEALTH_SOURCE_PATHS.operationsCentre)
         .then((value: unknown) => {
-          if (!asRecord(value) || typeof value.clear !== 'boolean' || typeof value.partial !== 'boolean')
+          if (
+            !asRecord(value) ||
+            typeof value.clear !== 'boolean' ||
+            typeof value.partial !== 'boolean' ||
+            !isAttentionItemList(value.items) ||
+            !isUnavailableList(value.unavailable)
+          )
             throw new Error('The operations centre returned an unusable response.');
           if (centreGeneration !== generations.current.operationsCentre) return;
           setCentre({
             generatedAt: typeof value.generatedAt === 'string' ? value.generatedAt : '',
             clear: value.clear === true,
             partial: value.partial === true,
-            items: isAttentionItemList(value.items) ? value.items : [],
-            unavailable: (
-              isUnavailableList(value.unavailable) ? value.unavailable : []
-            ).map((entry) => ({
+            items: value.items,
+            unavailable: value.unavailable.map((entry) => ({
               area: entry.area,
               reason: entry.reason,
               source: `operations centre (${HEALTH_SOURCE_PATHS.operationsCentre})`,
@@ -296,17 +301,28 @@ const SystemHealthWorkspace: React.FC<{
       setPanelLoading((previous) => ({ ...previous, operationalMetrics: true }));
       void ApiClient.get(HEALTH_SOURCE_PATHS.operationalMetrics)
         .then((value: unknown) => {
-          if (!asRecord(value) || !Array.isArray(value.unavailable))
+          if (
+            !asRecord(value) ||
+            !Array.isArray(value.unavailable) ||
+            value.unavailable.some(
+              (entry: unknown) =>
+                !asRecord(entry) ||
+                typeof entry.signal !== 'string' ||
+                typeof entry.reason !== 'string',
+            ) ||
+            (value.samples !== undefined && !Array.isArray(value.samples))
+          )
             throw new Error(
               'The operational metrics snapshot did not include its unavailable list.',
             );
           if (operationalGeneration !== generations.current.operationalMetrics) return;
           setOperational({
             generatedAt: typeof value.generatedAt === 'string' ? value.generatedAt : '',
-            unavailable: value.unavailable
-              .filter((entry: unknown) => asRecord(entry))
-              .map((entry: any) => ({ signal: String(entry.signal), reason: String(entry.reason) })),
-            samples: Array.isArray(value.samples) ? value.samples : [],
+            unavailable: value.unavailable.map((entry: any) => ({
+              signal: entry.signal,
+              reason: entry.reason,
+            })),
+            samples: value.samples,
           });
         })
         .catch((error: any) => {
@@ -393,12 +409,11 @@ const SystemHealthWorkspace: React.FC<{
 
   if (!canViewAny) {
     return (
-      <div className="mn-operational" style={wrap} role="alert">
-        <div style={denied}>
-          This screen requires at least one of <code>metrics.view</code>,{' '}
-          <code>diagnostics.view</code>, <code>outbox.view</code>, or{' '}
-          <code>notification.view_deliveries</code>.
-        </div>
+      <div className="mn-operational" style={wrap}>
+        <DeniedState
+          title="System health is not available"
+          description="This screen requires at least one of metrics.view, diagnostics.view, outbox.view, or notification.view_deliveries. No health information is shown here."
+        />
       </div>
     );
   }
@@ -454,13 +469,14 @@ const SystemHealthWorkspace: React.FC<{
             is unknown — not healthy, and not zero.
           </p>
           {panelLoading.diagnostics ? (
-            <div className="health-redesign__state" role="status">
-              Loading component checks…
-            </div>
+            <LoadingState label="Loading component checks…" rows={2} />
           ) : loadErrors.diagnostics ? (
-            <div className="health-redesign__error" role="alert">
-              {loadErrors.diagnostics} — no component state can be shown for this refresh.
-            </div>
+            <ErrorState
+              title="Component checks could not be loaded"
+              description={`${loadErrors.diagnostics} — no component state can be shown for this refresh.`}
+              onRetry={refresh}
+              retryLabel="Reload component checks"
+            />
           ) : isHealthComponentArray(diagnostics?.components) &&
             diagnostics.components.length > 0 ? (
             <>
@@ -505,14 +521,15 @@ const SystemHealthWorkspace: React.FC<{
             rather than empty when they fail.
           </p>
           {componentsError ? (
-            <div className="health-redesign__error" role="alert">
-              {componentsError}
-            </div>
+            <ErrorState
+              title="Operations centre could not be loaded"
+              description={componentsError}
+              onRetry={refresh}
+              retryLabel="Reload source availability"
+            />
           ) : null}
           {panelLoading.operationsCentre ? (
-            <div className="health-redesign__state" role="status">
-              Loading operations centre view…
-            </div>
+            <LoadingState label="Loading operations centre view…" rows={2} />
           ) : centre ? (
             <HealthSourceAvailability
               clear={centre.clear}
@@ -568,13 +585,14 @@ const SystemHealthWorkspace: React.FC<{
             <p className="health-redesign__eyebrow">OPERATIONAL METRICS</p>
             <h2>Metrics</h2>
             {panelLoading.metrics ? (
-              <div className="health-redesign__state" role="status">
-                Loading metrics…
-              </div>
+              <LoadingState label="Loading metrics…" rows={2} />
             ) : loadErrors.metrics ? (
-              <div className="health-redesign__error" role="alert">
-                {loadErrors.metrics}
-              </div>
+              <ErrorState
+                title="Metrics could not be loaded"
+                description={loadErrors.metrics}
+                onRetry={refresh}
+                retryLabel="Reload metrics"
+              />
             ) : (
               <>
                 <p className="health-redesign__sub">
@@ -628,13 +646,14 @@ const SystemHealthWorkspace: React.FC<{
             <p className="health-redesign__eyebrow">SERVICE DIAGNOSTICS</p>
             <h2>Diagnostics</h2>
             {panelLoading.diagnostics ? (
-              <div className="health-redesign__state" role="status">
-                Loading diagnostics…
-              </div>
+              <LoadingState label="Loading diagnostics…" rows={2} />
             ) : loadErrors.diagnostics ? (
-              <div className="health-redesign__error" role="alert">
-                {loadErrors.diagnostics}
-              </div>
+              <ErrorState
+                title="Diagnostics could not be loaded"
+                description={loadErrors.diagnostics}
+                onRetry={refresh}
+                retryLabel="Reload diagnostics"
+              />
             ) : (
               <>
                 <p className="health-redesign__sub">
@@ -672,13 +691,14 @@ const SystemHealthWorkspace: React.FC<{
             <code>occurredAt</code> is the only time available.
           </p>
           {panelLoading.outbox ? (
-            <div className="health-redesign__state" role="status">
-              Loading outbox events…
-            </div>
+            <LoadingState label="Loading outbox events…" rows={2} />
           ) : loadErrors.outbox ? (
-            <div className="health-redesign__error" role="alert">
-              {loadErrors.outbox}
-            </div>
+            <ErrorState
+              title="Outbox events could not be loaded"
+              description={loadErrors.outbox}
+              onRetry={refresh}
+              retryLabel="Reload outbox events"
+            />
           ) : (
             <StructuredRecordTable
               rows={outboxRows}
@@ -775,13 +795,14 @@ const SystemHealthWorkspace: React.FC<{
             {draftChanged && <strong> · Filters changed; search to apply.</strong>}
           </p>
           {deliveryLoading ? (
-            <div className="health-redesign__state" role="status">
-              Loading notification deliveries…
-            </div>
+            <LoadingState label="Loading notification deliveries…" rows={2} />
           ) : loadErrors.deliveries ? (
-            <div className="health-redesign__error" role="alert">
-              {loadErrors.deliveries}
-            </div>
+            <ErrorState
+              title="Notification deliveries could not be loaded"
+              description={loadErrors.deliveries}
+              onRetry={() => void fetchDeliveries()}
+              retryLabel="Reload deliveries"
+            />
           ) : (
             deliveries && (
               <>
@@ -835,14 +856,15 @@ const SystemHealthWorkspace: React.FC<{
               </Button>
             </div>
             {outboxReceiptsLoading && (
-              <div className="health-redesign__state" role="status">
-                Loading notification outbox receipts…
-              </div>
+              <LoadingState label="Loading notification outbox receipts…" rows={2} />
             )}
             {outboxReceiptsError && (
-              <div role="alert" className="health-redesign__error">
-                {outboxReceiptsError}
-              </div>
+              <ErrorState
+                title="Notification outbox receipts could not be loaded"
+                description={outboxReceiptsError}
+                onRetry={() => void fetchOutboxReceiptsOnDemand()}
+                retryLabel="Reload outbox receipts"
+              />
             )}
             {outboxReceipts && (
               <div data-testid="system-health-outbox-receipts-panel">
@@ -869,14 +891,6 @@ const SystemHealthWorkspace: React.FC<{
 };
 
 const wrap: React.CSSProperties = { padding: 'clamp(16px, 3vw, 32px)', maxWidth: 1440 };
-const denied: React.CSSProperties = {
-  background: '#FFF7ED',
-  border: '1px solid #FDBA74',
-  color: '#92400E',
-  padding: 12,
-  borderRadius: 8,
-  fontSize: 13,
-};
 const note: React.CSSProperties = {
   marginTop: 16,
   fontSize: 12,

@@ -325,3 +325,37 @@ test('a rejected catalogue read is stated, not hidden behind an empty list', asy
   );
   expect(screen.getByTestId('rd-no-authoring')).toBeTruthy();
 });
+
+test('W01: a failed catalogue read never renders as empty, and retry recovers', async () => {
+  (ApiClient.get as jest.Mock).mockRejectedValue({ status: 500 });
+  render(<RoleDefinitionsPanel canDefine canDecide canApply />);
+  expect(screen.getByRole('heading', { name: 'Roles & configured functions' })).toBeTruthy();
+  fireEvent.click(screen.getByTestId('rd-open'));
+  expect(await screen.findByText('Role definitions could not be loaded')).toBeTruthy();
+  // X02: failure is not "none proposed" and not "no function matches".
+  expect(screen.queryByText(/No role definition has been proposed yet/)).toBeNull();
+  expect(screen.queryByText(/No function matches this filter/)).toBeNull();
+  expect(screen.getByText(/no function can be selected from a failed read/)).toBeTruthy();
+
+  (ApiClient.get as jest.Mock).mockImplementation((url: string) =>
+    Promise.resolve(url.includes('/functions') ? FUNCTIONS : []),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Retry loading role definitions' }));
+  expect(await screen.findByText(/No role definition has been proposed yet/)).toBeTruthy();
+  expect(screen.getByTestId('rd-function-fee_rule.view')).toBeTruthy();
+});
+
+test('W01: a filter with no match is an empty state naming the applied filter', async () => {
+  (ApiClient.get as jest.Mock).mockImplementation((url: string) =>
+    Promise.resolve(url.includes('/functions') ? FUNCTIONS : []),
+  );
+  render(<RoleDefinitionsPanel canDefine canDecide canApply />);
+  fireEvent.click(screen.getByTestId('rd-open'));
+  await waitFor(() => expect(screen.getByTestId('rd-function-fee_rule.view')).toBeTruthy());
+  fireEvent.change(screen.getByLabelText(/Permitted functions/), {
+    target: { value: 'no-such-function' },
+  });
+  expect(screen.getByText('No function matches this filter')).toBeTruthy();
+  expect(screen.getByText('Filter: no-such-function')).toBeTruthy();
+  expect(screen.queryByTestId('rd-function-fee_rule.view')).toBeNull();
+});

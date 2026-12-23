@@ -574,7 +574,13 @@ describe('Transaction History five-product real-workforce browser matrix', () =>
         } else {
           await dialog.getByRole('heading', { name: entry.reference, exact: true }).waitFor();
           await dialog.getByText(entry.label, { exact: true }).waitFor();
-          await dialog.getByText(entry.status, { exact: true }).waitFor();
+          // The status is rendered twice in the generic drawer: the summary pill in the
+          // "Recorded transaction" region and the Status row (dd) in "Recorded details".
+          // Scope to the summary region so the exact-text wait stays strict-mode safe.
+          await dialog
+            .getByRole('region', { name: 'Recorded transaction', exact: true })
+            .getByText(entry.status, { exact: true })
+            .waitFor();
           if (entry.type === 'CUSTOMER_FUNDING')
             await dialog
               .getByText('Ledger information requires ledger.view.', { exact: true })
@@ -613,7 +619,11 @@ describe('Transaction History five-product real-workforce browser matrix', () =>
             .getByRole('dialog')
             .getByRole('heading', { name: entry.reference, exact: true })
             .waitFor();
-          await page.getByRole('dialog').getByText(entry.status, { exact: true }).waitFor();
+          await page
+            .getByRole('dialog')
+            .getByRole('region', { name: 'Recorded transaction', exact: true })
+            .getByText(entry.status, { exact: true })
+            .waitFor();
         }
         browserChecks.push(
           `${entry.role}: ${entry.label}/${entry.status} type+status+reference filters, one row, detail and saved URL reopened`,

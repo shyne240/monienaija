@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { BankingCredentialSettings } from '../src/components/BankingCredentialSettings';
 import {
@@ -147,9 +147,7 @@ describe('Arena 9: Monnify Banking credential settings', () => {
     await waitFor(() => expect(screen.getByTestId('banking-credential-settings')).toBeTruthy());
 
     expect(screen.getByText('Live execution disabled')).toBeTruthy();
-    expect(
-      screen.getByText(/this deployment will not place Live calls/i),
-    ).toBeTruthy();
+    expect(screen.getByText(/this deployment will not place Live calls/i)).toBeTruthy();
     // Live is still editable, and the screen says so rather than hiding the card.
     expect(screen.getByTestId('banking-credential-card-production')).toBeTruthy();
   });
@@ -165,9 +163,7 @@ describe('Arena 9: Monnify Banking credential settings', () => {
 
   it('surfaces pending proposals with masked fingerprints only', async () => {
     render(<BankingCredentialSettings principal={proposer} />);
-    await waitFor(() =>
-      expect(screen.getByTestId('banking-credential-proposals')).toBeTruthy(),
-    );
+    await waitFor(() => expect(screen.getByTestId('banking-credential-proposals')).toBeTruthy());
     expect(
       screen.getByTestId('banking-credential-proposal-22222222-2222-4222-8222-222222222222'),
     ).toBeTruthy();
@@ -180,9 +176,25 @@ describe('Arena 9: Monnify Banking credential settings', () => {
     const ids = new Set(Array.from({ length: 50 }, () => bankingCredentialRequestId()));
     expect(ids.size).toBe(50);
     for (const id of ids) {
-      expect(id).toMatch(
-        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
-      );
+      expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     }
+  });
+});
+
+describe('F16 failed credential read', () => {
+  it('never presents a failed read as not configured, and retry recovers', async () => {
+    (BankingCredentialProfileApi.status as jest.Mock)
+      .mockRejectedValueOnce(new Error('credential store unavailable'))
+      .mockResolvedValue(MASKED);
+    render(<BankingCredentialSettings principal={proposer} />);
+    expect(await screen.findByText('Monnify credential profiles could not be loaded')).toBeTruthy();
+    expect(screen.getByText('Live execution unknown')).toBeTruthy();
+    expect(screen.queryByText('Not configured')).toBeNull();
+    expect(screen.queryByText('Live execution disabled')).toBeNull();
+    expect(screen.queryByText('No credential proposals yet.')).toBeNull();
+    expect(screen.queryByTestId('banking-credential-card-sandbox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Load credential profiles again' }));
+    await waitFor(() => expect(screen.getByTestId('banking-credential-card-sandbox')).toBeTruthy());
+    expect(screen.getByText('Live execution disabled')).toBeTruthy();
   });
 });

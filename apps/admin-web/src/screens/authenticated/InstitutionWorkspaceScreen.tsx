@@ -31,7 +31,12 @@ import {
   shortId,
 } from './institution-console-support';
 import { useConsoleData } from './institution-console-hooks';
-import { EmptyState, LoadingState } from '../../design-system/workflow-states';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  UnavailableState,
+} from '../../design-system/workflow-states';
 import { institutionLifecycleGuidance } from './InstitutionDirectoryScreen';
 import {
   InstitutionAccountsTab,
@@ -162,10 +167,15 @@ export const InstitutionWorkspaceScreen: React.FC<InstitutionWorkspaceScreenProp
           description="Institutional administration"
           actions={<Button onClick={onBackToDirectory}>Institution directory</Button>}
         />
-        <Alert tone="danger" title="Institution unavailable">
-          {detail.error ??
-            'This institution is not in your authorized scope, or it no longer exists.'}
-        </Alert>
+        <ErrorState
+          title="Institution unavailable"
+          description={
+            detail.error ??
+            'This institution is not in your authorized scope, or it no longer exists.'
+          }
+          onRetry={detail.reload}
+          retryLabel="Retry loading institution"
+        />
         <p className="mn-inst__hint">
           An institution outside your workforce scope is answered as not found; nothing about it is
           disclosed.
@@ -383,26 +393,36 @@ const OverviewTab: React.FC<{ institution: InstitutionSummary }> = ({ institutio
           recorded yet, not zero risk.
         </p>
         {coverage.error ? (
-          <p className="mn-inst__hint">{coverage.error}</p>
+          <ErrorState
+            title="Operational footprint could not be loaded"
+            description={coverage.error}
+            onRetry={coverage.reload}
+            retryLabel="Retry loading coverage"
+          />
         ) : coverage.loading && !coverage.data ? (
           <LoadingState label="Loading coverage…" rows={2} />
+        ) : !coverage.data ? (
+          <UnavailableState
+            title="No coverage row is recorded for this institution"
+            description="The coverage read succeeded but returned no row for this institution, so its affiliation, enrolment, wallet and ledger-account counts are unknown. They must not be read as zero, and a missing row is not evidence of zero risk."
+          />
         ) : (
           <dl className="mn-inst__stats">
             <div>
               <dt>Active affiliations</dt>
-              <dd>{coverage.data?.activeAffiliations ?? 0}</dd>
+              <dd>{coverage.data.activeAffiliations}</dd>
             </div>
             <div>
               <dt>Active enrolments</dt>
-              <dd>{coverage.data?.activeEnrolments ?? 0}</dd>
+              <dd>{coverage.data.activeEnrolments}</dd>
             </div>
             <div>
               <dt>Attributed wallets</dt>
-              <dd>{coverage.data?.attributedWallets ?? 0}</dd>
+              <dd>{coverage.data.attributedWallets}</dd>
             </div>
             <div>
               <dt>Institutional ledger accounts</dt>
-              <dd>{coverage.data?.institutionalLedgerAccounts ?? 0}</dd>
+              <dd>{coverage.data.institutionalLedgerAccounts}</dd>
             </div>
           </dl>
         )}
@@ -415,20 +435,46 @@ const OverviewTab: React.FC<{ institution: InstitutionSummary }> = ({ institutio
         <ul className="mn-inst__attention">
           <li>
             <span>Governed actions awaiting an independent checker</span>
-            <StatusBadge tone={openActions > 0 ? 'warning' : 'neutral'}>
-              {pending.error ? 'unavailable' : openActions}
+            <StatusBadge
+              tone={canSeePending && !pending.error && openActions > 0 ? 'warning' : 'neutral'}
+            >
+              {!canSeePending
+                ? 'not visible to this role'
+                : pending.error
+                  ? 'unavailable'
+                  : pending.loading && !pending.data
+                    ? 'loading…'
+                    : openActions}
             </StatusBadge>
           </li>
           <li>
             <span>Unresolved attribution gaps for this institution</span>
-            <StatusBadge tone={(gaps.data?.length ?? 0) > 0 ? 'warning' : 'neutral'}>
-              {gaps.error ? 'not visible to this role' : (gaps.data?.length ?? 0)}
+            <StatusBadge
+              tone={
+                canSeeAttribution && !gaps.error && (gaps.data?.length ?? 0) > 0
+                  ? 'warning'
+                  : 'neutral'
+              }
+            >
+              {!canSeeAttribution || gaps.error
+                ? 'not visible to this role'
+                : gaps.loading && !gaps.data
+                  ? 'loading…'
+                  : (gaps.data?.length ?? 0)}
             </StatusBadge>
           </li>
           <li>
             <span>Platform-wide unresolved gaps reported by the resolver</span>
-            <StatusBadge tone={platformGaps > 0 ? 'warning' : 'neutral'}>
-              {gapSummary.error ? 'not visible to this role' : platformGaps}
+            <StatusBadge
+              tone={
+                canSeeAttribution && !gapSummary.error && platformGaps > 0 ? 'warning' : 'neutral'
+              }
+            >
+              {!canSeeAttribution || gapSummary.error
+                ? 'not visible to this role'
+                : gapSummary.loading && !gapSummary.data
+                  ? 'loading…'
+                  : platformGaps}
             </StatusBadge>
           </li>
         </ul>
@@ -1030,8 +1076,8 @@ const LifecycleTab: React.FC<{
               <LoadingState label="Loading approved lifecycle changes…" rows={1} />
             ) : pending.error ? (
               <p className="mn-inst__hint">
-                Pending actions could not be loaded, so no approved change can be selected.
-                Refresh pending actions before executing.
+                Pending actions could not be loaded, so no approved change can be selected. Refresh
+                pending actions before executing.
               </p>
             ) : executableApprovals.length === 0 ? (
               <p className="mn-inst__hint">

@@ -2,6 +2,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import './commercial-config.css';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  UnavailableState,
+} from '../../design-system/workflow-states';
 import './operational-surfaces.css';
 
 interface CustomerClass {
@@ -101,6 +108,9 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const [catalogueError, setCatalogueError] = useState('');
+  const [tierDefaultsError, setTierDefaultsError] = useState('');
+  const [tierProposalsError, setTierProposalsError] = useState('');
   const [expandedCode, setExpandedCode] = useState<string | null>(null);
   const [classSearch, setClassSearch] = useState('');
   const [classStatusFilter, setClassStatusFilter] = useState('ALL');
@@ -120,7 +130,10 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
     const mappings = Array.isArray(v.mappings) ? v.mappings : [];
     return {
       mappings,
-      globalDefault: v.globalDefault && typeof v.globalDefault === 'object' ? v.globalDefault as TierDefaultsView['globalDefault'] : null,
+      globalDefault:
+        v.globalDefault && typeof v.globalDefault === 'object'
+          ? (v.globalDefault as TierDefaultsView['globalDefault'])
+          : null,
       allApproved: Boolean(v.allApproved),
       pendingApprovalCount: typeof v.pendingApprovalCount === 'number' ? v.pendingApprovalCount : 0,
     };
@@ -129,92 +142,89 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
     if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
     const items = (value as { items?: unknown }).items;
     if (!Array.isArray(items)) return [];
-    return items.filter(
-      (item): item is TierDefaultProposalRecord =>
-        Boolean(item && typeof item === 'object' && typeof (item as { id?: unknown }).id === 'string'),
+    return items.filter((item): item is TierDefaultProposalRecord =>
+      Boolean(
+        item && typeof item === 'object' && typeof (item as { id?: unknown }).id === 'string',
+      ),
     );
   };
 
   const loadTierProposals = useCallback(async () => {
     if (!canManage) {
       setTierProposals([]);
+      setTierProposalsError('');
       return;
     }
-    const result = await ApiClient.get<unknown>(
-      '/internal/a2/workforce/approvals?actionType=CUSTOMER_CLASS_TIER_DEFAULTS_CONFIGURE',
-    );
-    setTierProposals(
-      normalizeTierProposals(result).filter(
-        (item) => item.status === 'REQUESTED' || item.status === 'APPROVED',
-      ),
-    );
+    try {
+      const result = await ApiClient.get<unknown>(
+        '/internal/a2/workforce/approvals?actionType=CUSTOMER_CLASS_TIER_DEFAULTS_CONFIGURE',
+      );
+      setTierProposals(
+        normalizeTierProposals(result).filter(
+          (item) => item.status === 'REQUESTED' || item.status === 'APPROVED',
+        ),
+      );
+      setTierProposalsError('');
+    } catch (loadError) {
+      setTierProposals([]);
+      setTierProposalsError(
+        loadError instanceof Error
+          ? loadError.message
+          : 'Tier default proposals could not be loaded.',
+      );
+      throw loadError;
+    }
   }, [canManage]);
 
   const loadTierDefaults = useCallback(async () => {
-    const result = await ApiClient.get<TierDefaultsView>('/internal/customer-classes/tier-defaults');
-    const safe = normalizeTierDefaults(result);
-    setTierDefaults(safe);
-    if (safe) {
-      setTierDraft((prev) => ({
-        LEVEL_1: prev.LEVEL_1 || safe.mappings.find((m) => m.tier === 'LEVEL_1')?.classId || '',
-        LEVEL_2: prev.LEVEL_2 || safe.mappings.find((m) => m.tier === 'LEVEL_2')?.classId || '',
-        LEVEL_3: prev.LEVEL_3 || safe.mappings.find((m) => m.tier === 'LEVEL_3')?.classId || '',
-      }));
+    try {
+      const result = await ApiClient.get<TierDefaultsView>(
+        '/internal/customer-classes/tier-defaults',
+      );
+      const safe = normalizeTierDefaults(result);
+      setTierDefaults(safe);
+      setTierDefaultsError('');
+      if (safe) {
+        setTierDraft((prev) => ({
+          LEVEL_1: prev.LEVEL_1 || safe.mappings.find((m) => m.tier === 'LEVEL_1')?.classId || '',
+          LEVEL_2: prev.LEVEL_2 || safe.mappings.find((m) => m.tier === 'LEVEL_2')?.classId || '',
+          LEVEL_3: prev.LEVEL_3 || safe.mappings.find((m) => m.tier === 'LEVEL_3')?.classId || '',
+        }));
+      }
+    } catch (loadError) {
+      setTierDefaults(null);
+      setTierDefaultsError(
+        loadError instanceof Error ? loadError.message : 'Tier defaults could not be loaded.',
+      );
+      throw loadError;
     }
   }, []);
   const load = useCallback(async () => {
-    const [result] = await Promise.all([
-      ApiClient.get<CustomerClass[]>('/internal/customer-classes'),
-      loadTierDefaults().catch(() => undefined),
-      loadTierProposals().catch(() => undefined),
-    ]);
-    setClasses(Array.isArray(result) ? result : []);
-    setLoaded(true);
-    setError('');
+    try {
+      const [result] = await Promise.all([
+        ApiClient.get<CustomerClass[]>('/internal/customer-classes'),
+        loadTierDefaults().catch(() => undefined),
+        loadTierProposals().catch(() => undefined),
+      ]);
+      if (!Array.isArray(result)) throw new Error('Customer classes are unavailable.');
+      setClasses(result);
+      setLoaded(true);
+      setCatalogueError('');
+      setError('');
+    } catch (loadError) {
+      setClasses([]);
+      setLoaded(false);
+      setCatalogueError(
+        loadError instanceof Error ? loadError.message : 'Customer classes are unavailable.',
+      );
+      throw loadError;
+    }
   }, [loadTierDefaults, loadTierProposals]);
   useEffect(() => {
-    let mounted = true;
-    if (canView)
-      Promise.all([
-        ApiClient.get<CustomerClass[]>('/internal/customer-classes').catch(() => []),
-        ApiClient.get<TierDefaultsView>('/internal/customer-classes/tier-defaults').catch(() => null),
-        canManage
-          ? ApiClient.get<unknown>(
-              '/internal/a2/workforce/approvals?actionType=CUSTOMER_CLASS_TIER_DEFAULTS_CONFIGURE',
-            ).catch(() => null)
-          : Promise.resolve(null),
-      ])
-        .then(([result, defaults, proposals]) => {
-          if (mounted) {
-            setClasses(Array.isArray(result) ? result : []);
-            const safe = normalizeTierDefaults(defaults);
-            setTierDefaults(safe);
-            setTierProposals(
-              normalizeTierProposals(proposals).filter(
-                (item) => item.status === 'REQUESTED' || item.status === 'APPROVED',
-              ),
-            );
-            if (safe) {
-              setTierDraft({
-                LEVEL_1: safe.mappings.find((m) => m.tier === 'LEVEL_1')?.classId || '',
-                LEVEL_2: safe.mappings.find((m) => m.tier === 'LEVEL_2')?.classId || '',
-                LEVEL_3: safe.mappings.find((m) => m.tier === 'LEVEL_3')?.classId || '',
-              });
-            }
-            setLoaded(true);
-          }
-        })
-        .catch(() => {
-          if (mounted) {
-            setClasses([]);
-            setTierDefaults(null);
-            setError('Customer classes are unavailable.');
-          }
-        });
-    return () => {
-      mounted = false;
-    };
-  }, [canView, canManage]);
+    // A failed catalogue read must never settle as a loaded empty catalogue:
+    // load() records catalogueError and only a successful read sets loaded.
+    if (canView) void load().catch(() => undefined);
+  }, [canView, load]);
   const create = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!canManage || busy) return;
@@ -277,7 +287,9 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
         loadTierProposals().catch(() => undefined),
       ]);
     } catch {
-      setError('Tier default proposal could not be submitted. Check class usability and approval permissions.');
+      setError(
+        'Tier default proposal could not be submitted. Check class usability and approval permissions.',
+      );
     } finally {
       setBusy(false);
     }
@@ -322,7 +334,9 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
       setTierApprovalId('');
       await load();
     } catch {
-      setError('Tier default execution could not be confirmed. Ensure the approval is approved and payload matches.');
+      setError(
+        'Tier default execution could not be confirmed. Ensure the approval is approved and payload matches.',
+      );
     } finally {
       setBusy(false);
     }
@@ -341,7 +355,9 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
       setTierApprovalId('');
       await load();
     } catch {
-      setError('Tier default execution could not be confirmed. Ensure the approval is approved and payload matches.');
+      setError(
+        'Tier default execution could not be confirmed. Ensure the approval is approved and payload matches.',
+      );
     } finally {
       setBusy(false);
     }
@@ -357,9 +373,20 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
           <span>Customer classes</span>
         </nav>
         <h1>Customer classes</h1>
-        <p>Customer class information is restricted.</p>
+        <DeniedState
+          title="Customer classes is not available"
+          description="Customer class information is restricted. No customer class content is shown or requested in this session."
+          requiredFunction="customer.view"
+        />
       </section>
     );
+  const visibleClasses = classes.filter((item) => {
+    const term = classSearch.trim().toLowerCase();
+    const matchesTerm =
+      !term || item.name.toLowerCase().includes(term) || item.code.toLowerCase().includes(term);
+    const matchesStatus = classStatusFilter === 'ALL' || item.status === classStatusFilter;
+    return matchesTerm && matchesStatus;
+  });
   return (
     <section className="cm-card">
       <nav className="mn-cfg__crumbs" aria-label="Breadcrumb">
@@ -402,179 +429,216 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
           Current scope · all visible classes
         </span>
       </div>
+      {loaded && error ? (
+        <ErrorState title="Customer class action could not be confirmed" description={error} />
+      ) : null}
       <div className="cm-class-layout">
-      {!loaded ? (
-        <p>Class information unavailable or loading.</p>
-      ) : (
-        <section aria-labelledby="cm-class-catalogue-title" className="cm-class-catalogue-section">
-          <h2 id="cm-class-catalogue-title">Class catalogue</h2>
-          <div className="cm-class-catalogue-head" aria-hidden="true">
-            <span>Class</span>
-            <span>Configuration</span>
-            <span />
-          </div>
-          <ul className="cm-class-catalogue-list">
-          {classes
-            .filter((item) => {
-              const term = classSearch.trim().toLowerCase();
-              const matchesTerm =
-                !term ||
-                item.name.toLowerCase().includes(term) ||
-                item.code.toLowerCase().includes(term);
-              const matchesStatus =
-                classStatusFilter === 'ALL' || item.status === classStatusFilter;
-              return matchesTerm && matchesStatus;
-            })
-            .map((item) => (
-            <li key={item.id}>
-              <div className="cm-class-catalogue-row">
-                <div className="cm-class-catalogue-class">
-                  <strong>{item.name}</strong>
-                  <span className="cm-secondary-line">
-                    {item.name} ({item.code}) · {item.status} · {item.enabled ? 'enabled' : 'disabled'}
-                    {item.isDefault ? ' · default' : ''} · version {item.version}
-                  </span>
-                  {item.description ? (
-                    <span className="cm-secondary-line">{item.description}</span>
-                  ) : null}
-                </div>
-                <div className="cm-class-catalogue-config">
-                  <span>
-                    Configuration:{' '}
-                    <strong>
-                      {item.configurationStatus.replace(/_/g, ' ').toLowerCase()}
-                    </strong>
-                  </span>
-                  <span>
-                    Services &amp; limits: <strong>use Inspect limits &amp; policy below</strong>
-                  </span>
-                </div>
-                <div className="cm-class-catalogue-action">
-                  {onOpenCustomerDirectory && (
-                    <button
-                      type="button"
-                      className="cm-button cm-button-secondary"
-                      onClick={onOpenCustomerDirectory}
-                    >
-                      Review assignment
-                    </button>
-                  )}
-                </div>
-              </div>
-              <details className="cm-class-manage">
-                <summary>Manage class</summary>
-                {canManage && (
-                  <span>
-                    {' '}
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() =>
-                        update(item, {
-                          enabled: !item.enabled,
-                          configurationStatus: item.enabled ? item.configurationStatus : 'CONFIGURED',
-                        })
-                      }
-                    >
-                      {item.enabled ? 'Disable' : 'Configure and enable'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy || item.isDefault}
-                      onClick={() => update(item, { isDefault: true })}
-                    >
-                      Make default
-                    </button>
-                    {item.status !== 'DEPRECATED' && !item.isDefault && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          update(item, {
-                            status: 'DEPRECATED',
-                            enabled: false,
-                            configurationStatus: 'DISABLED',
-                          })
-                        }
-                      >
-                        Deprecate
-                      </button>
+        {!loaded ? (
+          catalogueError || error ? (
+            <ErrorState
+              title="Customer classes could not be loaded"
+              description={error || catalogueError}
+              onRetry={() => void load().catch(() => undefined)}
+            />
+          ) : (
+            <LoadingState label="Loading customer classes…" />
+          )
+        ) : (
+          <section
+            aria-labelledby="cm-class-catalogue-title"
+            className="cm-class-catalogue-section"
+          >
+            <h2 id="cm-class-catalogue-title">Class catalogue</h2>
+            <div className="cm-class-catalogue-head" aria-hidden="true">
+              <span>Class</span>
+              <span>Configuration</span>
+              <span />
+            </div>
+            {visibleClasses.length === 0 ? (
+              <EmptyState
+                title={
+                  classes.length === 0
+                    ? 'No customer classes returned by the authorized API.'
+                    : 'No customer classes match these filters.'
+                }
+                description="The catalogue read succeeded and returned no classes for the applied scope and filters."
+                appliedFilters={[
+                  ...(classStatusFilter !== 'ALL' ? [`Status: ${classStatusFilter}`] : []),
+                  ...(classSearch.trim() ? [`Search: ${classSearch.trim()}`] : []),
+                ]}
+              />
+            ) : null}
+            <ul className="cm-class-catalogue-list">
+              {visibleClasses.map((item) => (
+                <li key={item.id}>
+                  <div className="cm-class-catalogue-row">
+                    <div className="cm-class-catalogue-class">
+                      <strong>{item.name}</strong>
+                      <span className="cm-secondary-line">
+                        {item.name} ({item.code}) · {item.status} ·{' '}
+                        {item.enabled ? 'enabled' : 'disabled'}
+                        {item.isDefault ? ' · default' : ''} · version {item.version}
+                      </span>
+                      {item.description ? (
+                        <span className="cm-secondary-line">{item.description}</span>
+                      ) : null}
+                    </div>
+                    <div className="cm-class-catalogue-config">
+                      <span>
+                        Configuration:{' '}
+                        <strong>{item.configurationStatus.replace(/_/g, ' ').toLowerCase()}</strong>
+                      </span>
+                      <span>
+                        Services &amp; limits:{' '}
+                        <strong>use Inspect limits &amp; policy below</strong>
+                      </span>
+                    </div>
+                    <div className="cm-class-catalogue-action">
+                      {onOpenCustomerDirectory && (
+                        <button
+                          type="button"
+                          className="cm-button cm-button-secondary"
+                          onClick={onOpenCustomerDirectory}
+                        >
+                          Review assignment
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <details className="cm-class-manage">
+                    <summary>Manage class</summary>
+                    {canManage && (
+                      <span>
+                        {' '}
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            update(item, {
+                              enabled: !item.enabled,
+                              configurationStatus: item.enabled
+                                ? item.configurationStatus
+                                : 'CONFIGURED',
+                            })
+                          }
+                        >
+                          {item.enabled ? 'Disable' : 'Configure and enable'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy || item.isDefault}
+                          onClick={() => update(item, { isDefault: true })}
+                        >
+                          Make default
+                        </button>
+                        {item.status !== 'DEPRECATED' && !item.isDefault && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              update(item, {
+                                status: 'DEPRECATED',
+                                enabled: false,
+                                configurationStatus: 'DISABLED',
+                              })
+                            }
+                          >
+                            Deprecate
+                          </button>
+                        )}
+                      </span>
                     )}
-                  </span>
-                )}
-                {(canViewLimits || canModifyLimits || canViewFees) && (
-                  <span>
-                    {' '}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpandedCode((current) => (current === item.code ? null : item.code))
-                      }
-                    >
-                      {expandedCode === item.code
-                        ? `Hide limits & policy for ${item.code}`
-                        : `Inspect limits & policy for ${item.code}`}
-                    </button>
-                  </span>
-                )}
-                {canManage && (
-                  <CustomerClassNameEditor
-                    item={item}
-                    busy={busy}
-                    onSave={(name) => update(item, { name })}
-                  />
-                )}
-              </details>
-              {expandedCode === item.code && (
-                <CustomerClassPolicyPanel
-                  classCode={item.code}
-                  canViewLimits={canViewLimits}
-                  canModifyLimits={canModifyLimits}
-                  canViewFees={canViewFees}
-                />
-              )}
-            </li>
-          ))}
-          </ul>
-          <p className="cm-policy-note" role="note">
-            <strong>Configuration is not eligibility.</strong> Class membership does not override
-            KYC, institution scope, account state or service availability.
-          </p>
+                    {(canViewLimits || canModifyLimits || canViewFees) && (
+                      <span>
+                        {' '}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedCode((current) => (current === item.code ? null : item.code))
+                          }
+                        >
+                          {expandedCode === item.code
+                            ? `Hide limits & policy for ${item.code}`
+                            : `Inspect limits & policy for ${item.code}`}
+                        </button>
+                      </span>
+                    )}
+                    {canManage && (
+                      <CustomerClassNameEditor
+                        item={item}
+                        busy={busy}
+                        onSave={(name) => update(item, { name })}
+                      />
+                    )}
+                  </details>
+                  {expandedCode === item.code && (
+                    <CustomerClassPolicyPanel
+                      classCode={item.code}
+                      canViewLimits={canViewLimits}
+                      canModifyLimits={canModifyLimits}
+                      canViewFees={canViewFees}
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+            <p className="cm-policy-note" role="note">
+              <strong>Configuration is not eligibility.</strong> Class membership does not override
+              KYC, institution scope, account state or service availability.
+            </p>
+          </section>
+        )}
+        <section className="cm-card" aria-label="Dependency checklist">
+          <p className="cm-eyebrow">COMMERCIAL DEPENDENCIES</p>
+          <h2>Dependency checklist</h2>
+          <dl className="cm-detail-grid">
+            <div>
+              <dt>Products / services</dt>
+              <dd>Read from catalogue</dd>
+            </div>
+            <div>
+              <dt>Pricing</dt>
+              <dd>Resolve applicable rules</dd>
+            </div>
+            <div>
+              <dt>Limits</dt>
+              <dd>Named active profile</dd>
+            </div>
+            <div>
+              <dt>Eligibility</dt>
+              <dd>Separate current decision</dd>
+            </div>
+          </dl>
         </section>
-      )}
-      <section className="cm-card" aria-label="Dependency checklist">
-        <p className="cm-eyebrow">COMMERCIAL DEPENDENCIES</p>
-        <h2>Dependency checklist</h2>
-        <dl className="cm-detail-grid">
-          <div>
-            <dt>Products / services</dt>
-            <dd>Read from catalogue</dd>
-          </div>
-          <div>
-            <dt>Pricing</dt>
-            <dd>Resolve applicable rules</dd>
-          </div>
-          <div>
-            <dt>Limits</dt>
-            <dd>Named active profile</dd>
-          </div>
-          <div>
-            <dt>Eligibility</dt>
-            <dd>Separate current decision</dd>
-          </div>
-        </dl>
-      </section>
       </div>
-      <section className="cm-card cm-tier-defaults" aria-labelledby="cm-tier-defaults-title" style={{ marginBottom: 16 }}>
+      <section
+        className="cm-card cm-tier-defaults"
+        aria-labelledby="cm-tier-defaults-title"
+        style={{ marginBottom: 16 }}
+      >
         <h2 id="cm-tier-defaults-title">Tier default service classes</h2>
         <p>
-          Configure one effective default service class per KYC tier. Changes use existing approval and audit mechanisms.
+          Configure one effective default service class per KYC tier. Changes use existing approval
+          and audit mechanisms.
           {tierDefaults?.globalDefault
             ? ` Current global default at migration: ${tierDefaults.globalDefault.classCode} — ${tierDefaults.globalDefault.className}.`
             : ''}
         </p>
-        {!tierDefaults ? (
-          <p>Tier defaults unavailable.</p>
+        {tierDefaultsError ? (
+          <ErrorState
+            title="Tier defaults could not be loaded"
+            description={tierDefaultsError}
+            onRetry={() => void load().catch(() => undefined)}
+          />
+        ) : !tierDefaults ? (
+          loaded ? (
+            <UnavailableState
+              title="Tier defaults unavailable."
+              description="No tier-default mapping was returned by the successful catalogue read. This does not mean a default class is configured."
+            />
+          ) : (
+            <LoadingState label="Loading tier defaults…" />
+          )
         ) : (
           <>
             <table className="cm-table">
@@ -590,15 +654,24 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
                 {(Array.isArray(tierDefaults.mappings) ? tierDefaults.mappings : []).map((m) => (
                   <tr key={m.tier}>
                     <td>{m.tier}</td>
-                    <td>{m.classCode ? `${m.classCode} — ${m.className ?? ''}` : '—'}{m.classUsable ? '' : ' (not usable)'}</td>
+                    <td>
+                      {m.classCode ? `${m.classCode} — ${m.className ?? ''}` : '—'}
+                      {m.classUsable ? '' : ' (not usable)'}
+                    </td>
                     <td>{m.status}</td>
-                    <td>{m.approvalId ?? '—'}{m.approvedAt ? ` @ ${m.approvedAt}` : ''}</td>
+                    <td>
+                      {m.approvalId ?? '—'}
+                      {m.approvedAt ? ` @ ${m.approvedAt}` : ''}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {!tierDefaults.allApproved && (
-              <p role="status">Explicit approval is required for the three tier mappings before activation can use them.</p>
+              <p role="status">
+                Explicit approval is required for the three tier mappings before activation can use
+                them.
+              </p>
             )}
             {canManage && (
               <form onSubmit={proposeTierDefaults}>
@@ -612,7 +685,12 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
                     >
                       <option value="">Select class</option>
                       {classes
-                        .filter((c) => c.enabled && c.status === 'ACTIVE' && c.configurationStatus === 'CONFIGURED')
+                        .filter(
+                          (c) =>
+                            c.enabled &&
+                            c.status === 'ACTIVE' &&
+                            c.configurationStatus === 'CONFIGURED',
+                        )
                         .map((c) => (
                           <option key={c.id} value={c.id}>
                             {c.code} — {c.name}
@@ -641,15 +719,32 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
                     disabled={busy}
                   />
                 </label>
-                <button type="submit" disabled={busy}>Propose tier defaults</button>{' '}
-                <button type="button" disabled={busy || !tierApprovalId.trim()} onClick={() => void executeTierDefaults()}>
+                <button type="submit" disabled={busy}>
+                  Propose tier defaults
+                </button>{' '}
+                <button
+                  type="button"
+                  disabled={busy || !tierApprovalId.trim()}
+                  onClick={() => void executeTierDefaults()}
+                >
                   Execute approved proposal
                 </button>
-                {tierApprovalId ? <p>Approval ID: <code>{tierApprovalId}</code></p> : null}
+                {tierApprovalId ? (
+                  <p>
+                    Approval ID: <code>{tierApprovalId}</code>
+                  </p>
+                ) : null}
                 {tierMessage ? <p role="status">{tierMessage}</p> : null}
               </form>
             )}
-            {canManage && tierProposals.length > 0 && (
+            {canManage && tierProposalsError ? (
+              <ErrorState
+                title="Tier default proposals could not be loaded"
+                description={tierProposalsError}
+                onRetry={() => void load().catch(() => undefined)}
+              />
+            ) : null}
+            {canManage && !tierProposalsError && tierProposals.length > 0 && (
               <div style={{ marginTop: 12 }}>
                 <h3>Pending &amp; approved tier default proposals</h3>
                 <table className="cm-table">
@@ -670,7 +765,9 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
                       );
                       return (
                         <tr key={proposal.id}>
-                          <td><code>{proposal.id}</code></td>
+                          <td>
+                            <code>{proposal.id}</code>
+                          </td>
                           <td>{proposal.status}</td>
                           <td>{proposal.requesterPrincipalId}</td>
                           <td>{proposal.reason ?? '—'}</td>
@@ -709,65 +806,65 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
       </section>
       {canManage && loaded && (
         <div className="cm-class-config-grid">
-        <form onSubmit={create} aria-label="Prepare customer-class configuration">
-          <h2>Prepare customer-class configuration</h2>
-          <p className="cm-policy-note" role="note" aria-label="Catalogue is not assignment">
-            <strong>Catalogue is not assignment.</strong> Creating or editing a class does not
-            reassign existing customers or approve their KYC.
-          </p>
-          <label>
-            Code{' '}
-            <input
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              pattern="[A-Za-z0-9_]{3,80}"
-              required
-              maxLength={80}
-            />
-          </label>
-          <label>
-            Name{' '}
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-              maxLength={160}
-            />
-          </label>
-          <label>
-            Description{' '}
-            <input
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              maxLength={500}
-            />
-          </label>
-          <button type="submit" disabled={busy}>
-            Create
-          </button>
-        </form>
-        <aside className="cm-card cm-class-review" aria-label="Review and result">
-          <p className="cm-eyebrow">REVIEW AND RESULT</p>
-          <h2>Review and result</h2>
-          <dl className="cm-detail-grid">
-            <div>
-              <dt>Before / after</dt>
-              <dd>Compare the exact version and services</dd>
-            </div>
-            <div>
-              <dt>Approval</dt>
-              <dd>Use actual class governance</dd>
-            </div>
-            <div>
-              <dt>Result</dt>
-              <dd>Reopen saved class; assignments separate</dd>
-            </div>
-          </dl>
-          <p className="cm-muted">
-            Services, pricing context and limit profile are linked through approved configuration
-            records; creating a class record here does not attach or infer them.
-          </p>
-        </aside>
+          <form onSubmit={create} aria-label="Prepare customer-class configuration">
+            <h2>Prepare customer-class configuration</h2>
+            <p className="cm-policy-note" role="note" aria-label="Catalogue is not assignment">
+              <strong>Catalogue is not assignment.</strong> Creating or editing a class does not
+              reassign existing customers or approve their KYC.
+            </p>
+            <label>
+              Code{' '}
+              <input
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                pattern="[A-Za-z0-9_]{3,80}"
+                required
+                maxLength={80}
+              />
+            </label>
+            <label>
+              Name{' '}
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                maxLength={160}
+              />
+            </label>
+            <label>
+              Description{' '}
+              <input
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                maxLength={500}
+              />
+            </label>
+            <button type="submit" disabled={busy}>
+              Create
+            </button>
+          </form>
+          <aside className="cm-card cm-class-review" aria-label="Review and result">
+            <p className="cm-eyebrow">REVIEW AND RESULT</p>
+            <h2>Review and result</h2>
+            <dl className="cm-detail-grid">
+              <div>
+                <dt>Before / after</dt>
+                <dd>Compare the exact version and services</dd>
+              </div>
+              <div>
+                <dt>Approval</dt>
+                <dd>Use actual class governance</dd>
+              </div>
+              <div>
+                <dt>Result</dt>
+                <dd>Reopen saved class; assignments separate</dd>
+              </div>
+            </dl>
+            <p className="cm-muted">
+              Services, pricing context and limit profile are linked through approved configuration
+              records; creating a class record here does not attach or infer them.
+            </p>
+          </aside>
         </div>
       )}
     </section>
@@ -862,8 +959,8 @@ const CustomerClassPolicyPanel: React.FC<{
       </p>
       {err && <p role="alert">{err}</p>}
       {message && <p role="status">{message}</p>}
-      {loading && <p>Loading class policy…</p>}
-      {canViewLimits && !loading && (
+      {loading && <LoadingState label="Loading class policy…" />}
+      {canViewLimits && !loading && !err && (
         <div>
           <strong>Assigned limit profiles (SEGMENT = {classCode}):</strong>
           {assignments.length === 0 ? (
@@ -906,7 +1003,7 @@ const CustomerClassPolicyPanel: React.FC<{
           </button>
         </form>
       )}
-      {canViewFees && !loading && (
+      {canViewFees && !loading && !err && (
         <div style={{ marginTop: '8px' }}>
           <strong>Class-targeted fee rules (customerClassCode = {classCode}):</strong>
           {feeRules.length === 0 ? (

@@ -118,7 +118,9 @@ const centre = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-const snapshot = (unavailable: unknown[] = [{ signal: 'event_loop_lag', reason: 'not collected' }]) => ({
+const snapshot = (
+  unavailable: unknown[] = [{ signal: 'event_loop_lag', reason: 'not collected' }],
+) => ({
   generatedAt: '2026-11-05T10:00:00.500Z',
   unavailable,
   samples: [],
@@ -152,9 +154,13 @@ describe('ARENA 6 — health components and source availability', () => {
     expect(summary.textContent).toMatch(/readiness verdict: ok/);
     expect(summary.textContent).toMatch(/Reconciliation: degraded/);
     expect(summary.textContent).toMatch(/Worker supervision: UNAVAILABLE \(state unknown\)/);
-    expect(
-      within_rows(table).map((row) => row.querySelector('th')?.textContent),
-    ).toEqual(['Database', 'Migrations', 'Reconciliation', 'Outbox backlog', 'Worker supervision']);
+    expect(within_rows(table).map((row) => row.querySelector('th')?.textContent)).toEqual([
+      'Database',
+      'Migrations',
+      'Reconciliation',
+      'Outbox backlog',
+      'Worker supervision',
+    ]);
 
     // Each row states what the value means and when it was measured — not just a colour.
     expect(table.textContent).toContain('42 migrations are recorded as applied.');
@@ -178,7 +184,10 @@ describe('ARENA 6 — health components and source availability', () => {
       outbox: { items: [], total: 0 },
     });
     render(<SystemHealthScreen />);
-    const row = within_row(await screen.findByTestId('health-components-table'), 'Worker supervision');
+    const row = within_row(
+      await screen.findByTestId('health-components-table'),
+      'Worker supervision',
+    );
     expect(row.textContent).toContain('UNAVAILABLE');
     expect(row.querySelector('.health-redesign__chip--unknown')).toBeTruthy();
     expect(row.textContent).toContain('no completed tick observed in this process');
@@ -306,10 +315,41 @@ describe('ARENA 6 — health components and source availability', () => {
   });
 });
 
-const within_rows = (container: HTMLElement) =>
-  Array.from(container.querySelectorAll('tbody tr'));
+const within_rows = (container: HTMLElement) => Array.from(container.querySelectorAll('tbody tr'));
 const within_row = (container: HTMLElement, label: string) => {
   const row = within_rows(container).find((tr) => tr.querySelector('th')?.textContent === label);
   if (!row) throw new Error(`no health component row labelled ${label}`);
   return row;
 };
+
+describe('W08 malformed composed reads', () => {
+  it('a clear verdict with malformed items is unknown, never measured clear', async () => {
+    route({
+      diagnostics: diagnostics(fiveComponents),
+      'operations-centre': centre({ clear: true, partial: false, items: 'none', unavailable: [] }),
+      'operational-metrics': snapshot([]),
+      metrics: { metrics: {} },
+      outbox: { items: [], total: 0 },
+    });
+    render(<SystemHealthScreen />);
+    const verdict = await screen.findByTestId('health-centre-verdict');
+    expect(verdict.textContent).toMatch(/UNKNOWN/);
+    expect(verdict.textContent).not.toMatch(/CLEAR —/);
+    expect(screen.getByTestId('health-no-attention-items').textContent).toMatch(
+      /not a measured all-clear/i,
+    );
+  });
+
+  it('malformed operational unavailable entries make availability partly unknown', async () => {
+    route({
+      diagnostics: diagnostics(fiveComponents),
+      'operations-centre': centre({ clear: true, partial: false, items: [], unavailable: [] }),
+      'operational-metrics': snapshot([{ signal: 42 }]),
+      metrics: { metrics: {} },
+      outbox: { items: [], total: 0 },
+    });
+    render(<SystemHealthScreen />);
+    const sources = await screen.findByTestId('health-no-unavailable-sources');
+    expect(sources.textContent).toMatch(/metrics snapshot could not be read/);
+  });
+});

@@ -564,3 +564,30 @@ test('governed editor groups its existing controls and keeps errors visible in c
   expect(await within(editor).findByRole('alert')).toBeTruthy();
   expect(within(editor).getByLabelText('Class name')).toHaveProperty('value', 'Local draft');
 });
+
+test('G14 denied session shows the required function and requests no catalogue', async () => {
+  useAuthStore.setState({
+    principal: {
+      type: 'OPERATOR',
+      principalId: 'synthetic',
+      sessionId: 'synthetic',
+      audience: 'workforce-admin',
+      roles: [],
+      scopes: ['limit.view'],
+      customerAccess: 'NONE',
+      assuranceLevel: 'MFA',
+    },
+  });
+  render(<AgentClassesScreen />);
+  expect(screen.getByText('Agent classes & services is not available')).toBeTruthy();
+  expect(screen.getByText(/Agent class listing requires agent\.view/)).toBeTruthy();
+  expect(ApiClient.get).not.toHaveBeenCalled();
+});
+
+test('G14 successful empty catalogue is an empty state, not a failure', async () => {
+  (ApiClient.get as jest.Mock).mockResolvedValue([]);
+  render(<AgentClassesScreen />);
+  expect(await screen.findByText('No Agent classes returned by the authorized API.')).toBeTruthy();
+  expect(screen.getByText(/catalogue read succeeded/i)).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+});

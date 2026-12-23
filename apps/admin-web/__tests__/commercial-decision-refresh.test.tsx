@@ -180,3 +180,40 @@ it('executing an approved proposal still notifies, and still only after confirma
   await screen.findByText(/Apply response did not identify the saved rule/i);
   expect(onDecided).not.toHaveBeenCalled();
 });
+
+it('P05 a failed inbox read is an error with retry, never an empty inbox or a zero count', async () => {
+  (ApiClient.get as jest.Mock).mockRejectedValue(new Error('Inbox down'));
+  render(
+    <CommercialApprovalInbox
+      canApprove
+      canWrite
+      currentPrincipalId={APPROVER}
+      scopes={['privileged:approve']}
+    />,
+  );
+  expect(await screen.findByText('Commercial approval proposals could not be loaded')).toBeTruthy();
+  expect(screen.getByText(/matching count unavailable/)).toBeTruthy();
+  expect(screen.queryByText('No matching approval proposals in your authorized scope.')).toBeNull();
+  expect(screen.queryByText(/\(0 matching\)/)).toBeNull();
+  mockInbox([]);
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(
+    await screen.findByText('No matching approval proposals in your authorized scope.'),
+  ).toBeTruthy();
+});
+
+it('P05 a malformed inbox response is not verified as empty', async () => {
+  (ApiClient.get as jest.Mock).mockResolvedValue({ items: [] });
+  render(
+    <CommercialApprovalInbox
+      canApprove
+      canWrite
+      currentPrincipalId={APPROVER}
+      scopes={['privileged:approve']}
+    />,
+  );
+  expect(
+    await screen.findByText(/Commercial approval proposals could not be verified/),
+  ).toBeTruthy();
+  expect(screen.queryByText('No matching approval proposals in your authorized scope.')).toBeNull();
+});

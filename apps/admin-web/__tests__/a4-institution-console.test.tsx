@@ -1104,3 +1104,21 @@ describe('ARENA 4 institutional console — workspace', () => {
     );
   });
 });
+
+describe('I02 institution record — unavailable is not zero', () => {
+  test('a missing coverage row renders unavailable counts, not zeroes', async () => {
+    // Default mockRoutes returns [] for coverage: a successful read with no
+    // row for this institution. MAKER_SCOPES also lacks attribution.view.
+    render(
+      <InstitutionWorkspaceScreen institutionId={INSTITUTION_ID} onBackToDirectory={jest.fn()} />,
+    );
+    expect(await screen.findByRole('heading', { name: 'Example MMO' })).toBeTruthy();
+    expect(
+      await screen.findByText('No coverage row is recorded for this institution'),
+    ).toBeTruthy();
+    expect(screen.getByText(/must not be read as zero/)).toBeTruthy();
+    expect(screen.queryByText('Active affiliations')).toBeNull();
+    // Attribution badges the maker cannot see must not read as a zero count.
+    expect(screen.getAllByText('not visible to this role').length).toBeGreaterThan(0);
+  });
+});
