@@ -4,6 +4,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../../services/api-client';
 import { revokeAgentActiveSessions } from '../../services/ordinary-agent-admin-api';
 import { useAuthStore } from '../../store/auth-store';
+import {
+  ErrorState,
+  UnavailableState,
+  UncertainWriteState,
+} from '../../design-system/workflow-states';
 
 interface TemporaryCredential {
   agentId: string;
@@ -254,6 +259,7 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
       }
     } catch {
       setCopied(false);
+      setError('The one-time value could not be copied. Copy it manually before hiding it.');
     }
   };
 
@@ -269,9 +275,10 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
         value to the Agent out-of-band; it is not stored by this screen.
       </p>
       {agentStatus !== 'ACTIVE' ? (
-        <div className="mn-agent-workspace__description">
-          Credential issuance is available only for an ACTIVE Agent.
-        </div>
+        <UnavailableState
+          title="Credential issuance is unavailable for this Agent"
+          description="Credential issuance is available only for an ACTIVE Agent."
+        />
       ) : (
         <div className="mn-agent-workspace__actions">
           <button
@@ -313,33 +320,30 @@ const AgentCredentialWorkspace: React.FC<AgentCredentialPanelProps> = ({
       </div>
 
       {reviewRequired && (
-        <div style={styles.boundary} role="status">
-          <strong>Independent review required.</strong> The action may have completed, and a
-          one-time password may be unrecoverable. This panel has no credential or session status
-          read; inspect the authoritative Agent access records and audit trail elsewhere before
-          another action. This local lock is lost on leaving or session change; review cannot
-          exclude a late commit.{' '}
-          <button
-            type="button"
-            className="mn-agent-workspace__button"
-            onClick={() => {
-              setReviewRequired(false);
-              setError('');
-            }}
-          >
-            I reviewed Agent access and audit history
-          </button>
-        </div>
+        <UncertainWriteState
+          attemptedAction="The credential or session action"
+          description={`Independent review required. ${error} The action may have completed, and a one-time password may be unrecoverable. This panel has no credential or session status read; inspect the authoritative Agent access records and audit trail elsewhere before another action. This local lock is lost on leaving or session change; review cannot exclude a late commit.`}
+          actions={
+            <button
+              type="button"
+              className="mn-agent-workspace__button"
+              onClick={() => {
+                setReviewRequired(false);
+                setError('');
+              }}
+            >
+              I reviewed Agent access and audit history
+            </button>
+          }
+        />
       )}
       {boundaryNote && (
-        <div style={styles.boundary} role="note" data-testid="agent-session-revoke-arena1-boundary">
-          <strong>Session revocation unavailable:</strong> {boundaryNote}
+        <div data-testid="agent-session-revoke-arena1-boundary">
+          <UnavailableState title="Session revocation unavailable" description={boundaryNote} />
         </div>
       )}
-      {error && (
-        <div style={styles.error} role="alert">
-          {error}
-        </div>
+      {error && !reviewRequired && (
+        <ErrorState title="Credential action could not be completed" description={error} />
       )}
       {message && (
         <div style={styles.success} role="status">

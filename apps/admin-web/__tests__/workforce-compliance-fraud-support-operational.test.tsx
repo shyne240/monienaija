@@ -505,3 +505,29 @@ describe('Workforce Compliance, Fraud, KYC Review & Support Operational Surfaces
     expect(screen.getByText('PREMBLY — Governed BVN / NIN Adapter')).toBeTruthy();
   });
 });
+
+describe('K06 batch5 lookup truth', () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    setWorkforcePrincipal('RISK_FRAUD', ['risk_fraud.manage_fraud_case']);
+  });
+  test('an invalid customer UUID is validation, and no read is issued', async () => {
+    render(<RiskFraudScreen />);
+    fireEvent.change(screen.getByLabelText(/Customer UUID/), { target: { value: 'not-a-uuid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search FRAUD cases' }));
+    expect(await screen.findByText(/Enter a valid customer UUID/)).toBeTruthy();
+    expect(ApiClient.get).not.toHaveBeenCalled();
+  });
+  test('a failed lookup is not empty and its retry recovers to a truthful empty', async () => {
+    (ApiClient.get as jest.Mock)
+      .mockRejectedValueOnce(new Error('fraud lookup failed'))
+      .mockResolvedValue([]);
+    render(<RiskFraudScreen />);
+    fireEvent.change(screen.getByLabelText(/Customer UUID/), { target: { value: CUST_UUID } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search FRAUD cases' }));
+    expect(await screen.findByText('fraud lookup failed')).toBeTruthy();
+    expect(screen.queryByText('No FRAUD cases were returned for this customer.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Reload fraud cases' }));
+    expect(await screen.findByText('No FRAUD cases were returned for this customer.')).toBeTruthy();
+  });
+});

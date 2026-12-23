@@ -13,7 +13,12 @@ import {
   type StatusShape,
   type StatusTone,
 } from '../../design-system/primitives';
-import { EmptyState, ErrorState } from '../../design-system/workflow-states';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from '../../design-system/workflow-states';
 import {
   CustomerRegistrationWizard,
   type CustomerRegistrationWizardHandle,
@@ -107,6 +112,16 @@ function safeErrorMessage(error: unknown): string {
     if (status === 403) return 'Customer servicing is not available to this workforce role.';
   }
   return 'Customer records could not be loaded. Try again.';
+}
+
+function selectionErrorMessage(error: unknown, subject: string): string {
+  // Only a 403 is a denial; a 500/network failure must not be presented as one.
+  if (error && typeof error === 'object' && 'status' in error) {
+    const status = Number((error as { status?: unknown }).status);
+    if (status === 403) return `The ${subject} is not available to this workforce role.`;
+    if (status === 401) return 'Your session has expired. Sign in again to continue.';
+  }
+  return `The ${subject} could not be loaded. Try again.`;
 }
 
 /**
@@ -308,9 +323,9 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
           setSelectedCustomer(customer);
         }
       })
-      .catch(() => {
+      .catch((loadError: unknown) => {
         if (active && version === requestVersion.current) {
-          setSelectionError('The selected customer is not available to this workforce role.');
+          setSelectionError(selectionErrorMessage(loadError, 'selected customer'));
         }
       });
     return () => {
@@ -337,9 +352,9 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
       if (!isDirectoryCustomer(customer) || customer.id !== customerId)
         throw new Error('Mismatched customer');
       setSelectedCustomer(customer);
-    } catch {
+    } catch (loadError) {
       if (version !== requestVersion.current) return;
-      setSelectionError('The saved customer is not available to this workforce role.');
+      setSelectionError(selectionErrorMessage(loadError, 'saved customer'));
       setReloadVersion((value) => value + 1);
     }
   };
@@ -360,9 +375,11 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
   if (!canViewCustomer)
     return (
       <main className="customer-management">
-        <Alert tone="danger" title="Customer directory unavailable">
-          This session requires customer.view to access customer records.
-        </Alert>
+        <DeniedState
+          title="Customer directory unavailable"
+          description="This session requires customer.view to access customer records."
+          requiredFunction="customer.view"
+        />
       </main>
     );
 
@@ -404,7 +421,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
   // the operator sees "no customers" and cannot tell whether the scope is genuinely empty or one
   // dropdown is wrong.
   const appliedFilterLabels = [
-    searchInput.trim() ? `Search: “${searchInput.trim()}”` : null,
+    search.trim() ? `Search: “${search.trim()}”` : null,
     status ? `Status: ${status}` : null,
     type ? `Type: ${type}` : null,
     kycLevel ? `KYC level: ${kycLevel}` : null,
@@ -675,19 +692,12 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
           </div>
 
           {error && hasRows && (
-            <Alert
-              className="mn-dir-alert"
-              tone="danger"
+            <ErrorState
               title="Customer records unconfirmed"
-              action={
-                <Button variant="secondary" size="sm" onClick={retry}>
-                  Retry
-                </Button>
-              }
-            >
-              <span>{error}</span>{' '}
-              <span>Previously loaded records are still shown below and may be out of date.</span>
-            </Alert>
+              description={`${error} Previously loaded records are still shown below and may be out of date.`}
+              onRetry={retry}
+              retryLabel="Retry"
+            />
           )}
           {selectionError && (
             <Alert className="mn-dir-alert" tone="warning" live="assertive">
@@ -757,24 +767,28 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                     </td>
                   </tr>
                 )}
-                {!isLoading && !error && directory?.data?.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="mn-dir-table__empty">
-                      <EmptyState
-                        title="No customer records match these search criteria."
-                        description="The search completed successfully and returned no customers."
-                        appliedFilters={appliedFilterLabels}
-                        action={
-                          activeFilterCount > 0 ? (
-                            <Button variant="secondary" size="sm" onClick={clearFilters}>
-                              Clear filters
-                            </Button>
-                          ) : undefined
-                        }
-                      />
-                    </td>
-                  </tr>
-                )}
+                {!isLoading &&
+                  !error &&
+                  !filtersPending &&
+                  appliedQuery === queryString &&
+                  directory?.data?.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="mn-dir-table__empty">
+                        <EmptyState
+                          title="No customer records match these search criteria."
+                          description="The search completed successfully and returned no customers."
+                          appliedFilters={appliedFilterLabels}
+                          action={
+                            activeFilterCount > 0 ? (
+                              <Button variant="secondary" size="sm" onClick={clearFilters}>
+                                Clear filters
+                              </Button>
+                            ) : undefined
+                          }
+                        />
+                      </td>
+                    </tr>
+                  )}
                 {(directory?.data ?? []).map((customer) => {
                   const customerStatus = statusPresentation(customer.status);
                   const customerKyc = kycPresentation(customer.kycStatus);
@@ -862,10 +876,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                 {isLoading && !directory && (
                   <tr>
                     <td colSpan={7} className="mn-dir-table__empty">
-                      <span className="mn-dir-loading">
-                        <span className="mn-dir-loading__dot" aria-hidden="true" />
-                        <span>Loading customer records…</span>
-                      </span>
+                      <LoadingState label="Loading customer records…" rows={3} />
                     </td>
                   </tr>
                 )}

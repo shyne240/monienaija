@@ -3,7 +3,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import './compliance-workspace.css';
 import './compliance-redesign.css';
 import { Button, PageHeader, ScrollRegion } from '../../design-system/primitives';
-import { EmptyState, ErrorState, LoadingState } from '../../design-system/workflow-states';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  ValidationState,
+} from '../../design-system/workflow-states';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
 import {
@@ -95,6 +101,8 @@ const FraudWorkspace: React.FC<
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [searched, setSearched] = useState(false);
+  const [lookupValidation, setLookupValidation] = useState('');
+  const [appliedCustomerId, setAppliedCustomerId] = useState('');
 
   // Operational FRAUD Queue state
   const [queueCases, setQueueCases] = useState<CustomerComplianceCaseRow[]>([]);
@@ -168,7 +176,15 @@ const FraudWorkspace: React.FC<
       if (req !== queueGen.current) return;
       if (res && Array.isArray(res.items) && res.items.every(validQueueComplianceCase)) {
         setQueueCases(res.items.filter((r: CustomerComplianceCaseRow) => r.category === 'FRAUD'));
-        setQueueCounts(res.counts ?? null);
+        setQueueCounts(
+          res.counts &&
+            typeof res.counts === 'object' &&
+            Object.values(res.counts).every(
+              (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0,
+            )
+            ? res.counts
+            : null,
+        );
         setCanExecuteQueue(res.capabilities?.canExecute === true);
         setQueueTotalPages(Math.max(1, Number(res.pagination?.totalPages ?? 1)));
         setQueueLoaded(true);
@@ -176,6 +192,7 @@ const FraudWorkspace: React.FC<
     } catch (err: any) {
       if (req === queueGen.current) {
         setCanExecuteQueue(false);
+        setQueueLoaded(false);
         setQueueError(err?.message || 'Fraud case queue is unavailable.');
       }
     } finally {
@@ -186,10 +203,16 @@ const FraudWorkspace: React.FC<
   const fetchFraud = async (requestedId = customerId) => {
     if (!canView) return;
     if (!requestedId.trim()) {
-      setError('Enter customer UUID');
+      setLookupValidation('Enter customer UUID');
       return;
     }
     const id = requestedId.trim();
+    if (!CUSTOMER_UUID.test(id)) {
+      setLookupValidation('Enter a valid customer UUID');
+      return;
+    }
+    setLookupValidation('');
+    setAppliedCustomerId(id);
     const request = ++generation.current;
     setLoading(true);
     setError('');
@@ -287,10 +310,12 @@ const FraudWorkspace: React.FC<
 
   if (!canView)
     return (
-      <div className="mn-operational" style={wrap} role="alert">
-        <div style={denied}>
-          Fraud case lookup requires <code>risk_fraud.manage_fraud_case</code>.
-        </div>
+      <div className="mn-operational" style={wrap}>
+        <DeniedState
+          title="Fraud case lookup is not available"
+          description="Fraud case lookup requires risk_fraud.manage_fraud_case."
+          requiredFunction="risk_fraud.manage_fraud_case"
+        />
       </div>
     );
 
@@ -336,6 +361,7 @@ const FraudWorkspace: React.FC<
                 setSelectedCase(null);
                 setSearched(false);
                 setError('');
+                setLookupValidation('');
                 setLoading(false);
               }}
               placeholder={
@@ -362,19 +388,21 @@ const FraudWorkspace: React.FC<
             <span className="compliance-workspace__count">{cases.length} shown</span>
           )}
         </div>
+        {lookupValidation && (
+          <ValidationState
+            issues={[{ field: 'Customer UUID', message: lookupValidation }]}
+            draftRetained
+          />
+        )}
         {error && (
-          <div
-            className="compliance-workspace__state compliance-workspace__state--error"
-            role="alert"
-          >
-            {error}
-          </div>
+          <ErrorState
+            title="Fraud cases could not be loaded"
+            description={error}
+            onRetry={() => void fetchFraud(appliedCustomerId || customerId)}
+            retryLabel="Reload fraud cases"
+          />
         )}
-        {loading && (
-          <div className="compliance-workspace__state" role="status">
-            Loading fraud cases…
-          </div>
-        )}
+        {loading && <LoadingState label="Loading fraud cases…" rows={4} />}
         {!loading && !searched && !error && (
           <div className="compliance-workspace__state">Search for a customer to view records.</div>
         )}
@@ -424,9 +452,11 @@ const FraudWorkspace: React.FC<
           !loading &&
           searched &&
           !error && (
-            <div className="compliance-workspace__state">
-              No FRAUD cases were returned for this customer.
-            </div>
+            <EmptyState
+              title="No FRAUD cases were returned for this customer."
+              description="The customer lookup completed successfully and returned no FRAUD-category cases."
+              appliedFilters={appliedCustomerId ? [`Customer: ${appliedCustomerId}`] : []}
+            />
           )
         )}
       </section>
@@ -682,7 +712,10 @@ const FraudWorkspace: React.FC<
             <ErrorState
               title="FRAUD queue could not be loaded"
               description={queueError}
-              onRetry={() => void loadFraudQueue({ page: 1 })}
+              onRetry={() => {
+                setQueuePage(1);
+                void loadFraudQueue({ page: 1 });
+              }}
               retryLabel="Reload FRAUD queue"
             />
           )}
@@ -694,7 +727,7 @@ const FraudWorkspace: React.FC<
                 ...(queueStatus !== 'ALL' ? [`Status: ${queueStatus}`] : []),
                 ...(queueSeverity !== 'ALL' ? [`Severity: ${queueSeverity}`] : []),
                 ...(queueAssigned !== 'ALL' ? [`Assignment: ${queueAssigned}`] : []),
-                ...(queueSearch.trim() ? ['Search term applied'] : []),
+                ...(appliedCaseSearch.current.trim() ? ['Search term applied'] : []),
               ]}
             />
           )}
@@ -812,14 +845,6 @@ const FraudWorkspace: React.FC<
   );
 };
 const wrap: React.CSSProperties = { padding: 'clamp(16px, 3vw, 32px)', maxWidth: 1440 };
-const denied: React.CSSProperties = {
-  background: '#FFF7ED',
-  border: '1px solid #FDBA74',
-  color: '#92400E',
-  padding: 12,
-  borderRadius: 8,
-  fontSize: 13,
-};
 const kpiGridStyle: React.CSSProperties = {
   display: 'grid',
   gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))',

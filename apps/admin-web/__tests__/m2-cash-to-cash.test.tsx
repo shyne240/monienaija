@@ -223,3 +223,14 @@ test('receipt drawer Escape restores focus and invalidates an in-flight journal 
   });
   expect(screen.queryByTestId('c2c-inspected-journal')).toBeNull();
 });
+
+test('F05 a failed transfer read is not empty and its retry recovers', async () => {
+  (ApiClient.get as jest.Mock)
+    .mockRejectedValueOnce(new Error('transfer read failed'))
+    .mockResolvedValue({ data: [], total: 0, page: 1, limit: 20, totalPages: 0 });
+  render(<CashToCashOperationsScreen />);
+  expect(await screen.findByText('transfer read failed')).toBeTruthy();
+  expect(screen.queryByText('No Cash-to-Cash transfers match these filters.')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Reload transfers' }));
+  expect(await screen.findByText('No Cash-to-Cash transfers match these filters.')).toBeTruthy();
+});

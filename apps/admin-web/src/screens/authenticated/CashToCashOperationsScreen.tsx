@@ -3,6 +3,12 @@ import './cash-to-cash-workspace.css';
 import React, { useEffect, useRef, useState } from 'react';
 
 import { PageHeader, ScrollRegion } from '../../design-system/primitives';
+import {
+  DeniedState,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from '../../design-system/workflow-states';
 import { WorkspaceDrawer, WorkspaceFilterTabs } from '../../design-system/WorkspaceDrawer';
 import { formatMinorUnits } from '../../utils/financial-display';
 import { ApiClient } from '../../services/api-client';
@@ -139,7 +145,7 @@ const CashToCashWorkspace: React.FC = () => {
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<CashToCashResponse | null>(null);
   const [selected, setSelected] = useState<CashToCashOperation | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [inspectedJournal, setInspectedJournal] = useState<LedgerJournalView | null>(null);
   const [inspectedJournalLabel, setInspectedJournalLabel] = useState('');
@@ -366,10 +372,12 @@ const CashToCashWorkspace: React.FC = () => {
 
   if (!canView) {
     return (
-      <div className="mn-operational" style={styles.wrap} role="alert">
-        <div style={styles.error}>
-          Cash-to-Cash operations require <code>transaction.view</code>.
-        </div>
+      <div className="mn-operational" style={styles.wrap}>
+        <DeniedState
+          title="Cash-to-Cash operations are not available"
+          description="Cash-to-Cash operations require transaction.view."
+          requiredFunction="transaction.view"
+        />
       </div>
     );
   }
@@ -454,79 +462,78 @@ const CashToCashWorkspace: React.FC = () => {
       </section>
 
       {expiryError && (
-        <div className="mn-c2c__kpi-note" role="alert">
-          {expiryError}
-        </div>
+        <ErrorState
+          title="Expiry status could not be loaded"
+          description={expiryError}
+          onRetry={() => void loadExpiryStatus()}
+          retryLabel="Reload expiry status"
+        />
       )}
       {expiryBoundaryMsg && (
-        <div
-          className="mn-c2c__kpi-note"
-          role="note"
-          data-testid="c2c-expiry-arena1-boundary"
-        >
+        <div className="mn-c2c__kpi-note" role="note" data-testid="c2c-expiry-arena1-boundary">
           {expiryBoundaryMsg}
         </div>
       )}
 
       {expiryStatus && (
-          <details className="mn-c2c__kpi-details">
-            <summary>More expiry-worker detail</summary>
-            <div style={styles.expiryMetrics} data-testid="c2c-expiry-live-status">
-              {expiryStatus.workerEnabled !== undefined && (
-                <div style={styles.metricTile}>
-                  <span style={styles.metricLabel}>Expiry worker</span>
-                  <span
-                    style={
-                      expiryStatus.workerEnabled
-                        ? { ...styles.status, ...styles.claimed }
-                        : { ...styles.status, ...styles.unclaimed }
-                    }
-                  >
-                    {expiryStatus.workerEnabled ? 'ENABLED' : 'DISABLED'}
-                  </span>
-                </div>
-              )}
-              {expiryStatus.dueUnclaimedCount !== undefined && (
-                <div style={styles.metricTile}>
-                  <span style={styles.metricLabel}>Overdue unclaimed backlog</span>
-                  <strong style={styles.metricValue}>{expiryStatus.dueUnclaimedCount}</strong>
-                </div>
-              )}
-              {expiryStatus.totalUnclaimedCount !== undefined && (
-                <div style={styles.metricTile}>
-                  <span style={styles.metricLabel}>Total unclaimed</span>
-                  <strong style={styles.metricValue}>{expiryStatus.totalUnclaimedCount}</strong>
-                </div>
-              )}
-              {expiryStatus.oldestDueExpiresAt !== undefined && (
-                <div style={styles.metricTile}>
-                  <span style={styles.metricLabel}>Oldest due deadline</span>
-                  <strong style={styles.metricValue}>
-                    {formatDate(expiryStatus.oldestDueExpiresAt)}
-                  </strong>
-                </div>
-              )}
-              {expiryStatus.lastSweepAt !== undefined && (
-                <div style={styles.metricTile}>
-                  <span style={styles.metricLabel}>Last worker sweep</span>
-                  <strong style={styles.metricValue}>{formatDate(expiryStatus.lastSweepAt)}</strong>
-                </div>
-              )}
-              {expiryStatus.batchSize !== undefined && (
-                <div style={styles.metricTile}>
-                  <span style={styles.metricLabel}>Batch size</span>
-                  <strong style={styles.metricValue}>{expiryStatus.batchSize}</strong>
-                </div>
-              )}
-              {expiryStatus.pollIntervalMs !== undefined && (
-                <div style={styles.metricTile}>
-                  <span style={styles.metricLabel}>Poll interval</span>
-                  <strong style={styles.metricValue}>{expiryStatus.pollIntervalMs} ms</strong>
-                </div>
-              )}
-            </div>
-          </details>
-        )}
+        <details className="mn-c2c__kpi-details">
+          <summary>More expiry-worker detail</summary>
+          <div style={styles.expiryMetrics} data-testid="c2c-expiry-live-status">
+            {expiryStatus.workerEnabled !== undefined && (
+              <div style={styles.metricTile}>
+                <span style={styles.metricLabel}>Expiry worker</span>
+                <span
+                  style={
+                    expiryStatus.workerEnabled
+                      ? { ...styles.status, ...styles.claimed }
+                      : { ...styles.status, ...styles.unclaimed }
+                  }
+                >
+                  {expiryStatus.workerEnabled ? 'ENABLED' : 'DISABLED'}
+                </span>
+              </div>
+            )}
+            {expiryStatus.dueUnclaimedCount !== undefined && (
+              <div style={styles.metricTile}>
+                <span style={styles.metricLabel}>Overdue unclaimed backlog</span>
+                <strong style={styles.metricValue}>{expiryStatus.dueUnclaimedCount}</strong>
+              </div>
+            )}
+            {expiryStatus.totalUnclaimedCount !== undefined && (
+              <div style={styles.metricTile}>
+                <span style={styles.metricLabel}>Total unclaimed</span>
+                <strong style={styles.metricValue}>{expiryStatus.totalUnclaimedCount}</strong>
+              </div>
+            )}
+            {expiryStatus.oldestDueExpiresAt !== undefined && (
+              <div style={styles.metricTile}>
+                <span style={styles.metricLabel}>Oldest due deadline</span>
+                <strong style={styles.metricValue}>
+                  {formatDate(expiryStatus.oldestDueExpiresAt)}
+                </strong>
+              </div>
+            )}
+            {expiryStatus.lastSweepAt !== undefined && (
+              <div style={styles.metricTile}>
+                <span style={styles.metricLabel}>Last worker sweep</span>
+                <strong style={styles.metricValue}>{formatDate(expiryStatus.lastSweepAt)}</strong>
+              </div>
+            )}
+            {expiryStatus.batchSize !== undefined && (
+              <div style={styles.metricTile}>
+                <span style={styles.metricLabel}>Batch size</span>
+                <strong style={styles.metricValue}>{expiryStatus.batchSize}</strong>
+              </div>
+            )}
+            {expiryStatus.pollIntervalMs !== undefined && (
+              <div style={styles.metricTile}>
+                <span style={styles.metricLabel}>Poll interval</span>
+                <strong style={styles.metricValue}>{expiryStatus.pollIntervalMs} ms</strong>
+              </div>
+            )}
+          </div>
+        </details>
+      )}
 
       <section className="mn-c2c__investigation" aria-label="Transfer investigation">
         <WorkspaceFilterTabs
@@ -594,17 +601,20 @@ const CashToCashWorkspace: React.FC = () => {
             .join(' · ') || 'All transfers'}
         </p>
         {error && (
-          <div style={styles.error} role="alert">
-            {error}
-          </div>
+          <ErrorState
+            title="Cash-to-Cash transfers could not be loaded"
+            description={error}
+            onRetry={() => void load(page, appliedFilters)}
+            retryLabel="Reload transfers"
+          />
         )}
 
         <section className="mn-c2c__transfers" aria-label="Transfers">
           <h2 className="mn-c2c__transfers-title">Transfers</h2>
           {loading ? (
-            <div style={styles.empty}>Loading transfers…</div>
+            <LoadingState label="Loading transfers…" rows={4} />
           ) : error ? null : !result ? (
-            <div style={styles.empty}>Loading transfers…</div>
+            <LoadingState label="Loading transfers…" rows={4} />
           ) : result.data.length ? (
             <div
               style={styles.tableWrap}
@@ -658,9 +668,13 @@ const CashToCashWorkspace: React.FC = () => {
               </table>
             </div>
           ) : (
-            <div style={styles.empty}>
-              {loading ? 'Loading transfers…' : 'No Cash-to-Cash transfers match these filters.'}
-            </div>
+            <EmptyState
+              title="No Cash-to-Cash transfers match these filters."
+              description="The transfer read completed successfully and returned no transfers for the applied filters."
+              appliedFilters={Object.entries(appliedFilters)
+                .filter(([, value]) => value.trim())
+                .map(([key, value]) => `${key}: ${value.trim()}`)}
+            />
           )}
 
           <div className="mn-c2c__investigation-note" role="note">
@@ -747,7 +761,8 @@ const CashToCashWorkspace: React.FC = () => {
                   <div>
                     <dt>Agent</dt>
                     <dd>
-                      {selected.agentReference || selected.agentId} · <code>{selected.agentId}</code>
+                      {selected.agentReference || selected.agentId} ·{' '}
+                      <code>{selected.agentId}</code>
                     </dd>
                   </div>
                   <div>
@@ -882,11 +897,12 @@ const CashToCashWorkspace: React.FC = () => {
                 }}
                 data-testid="c2c-inspected-journal"
               >
-                {journalLoading && <div>Loading ledger journal…</div>}
+                {journalLoading && <LoadingState label="Loading ledger journal…" rows={3} />}
                 {journalError && (
-                  <div style={styles.error} role="alert">
-                    {journalError}
-                  </div>
+                  <ErrorState
+                    title="Ledger journal could not be loaded"
+                    description={journalError}
+                  />
                 )}
                 {inspectedJournal &&
                   (() => {

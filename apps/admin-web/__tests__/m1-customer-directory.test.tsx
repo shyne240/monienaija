@@ -223,7 +223,9 @@ describe('M1 Customer Directory — request contract and result truth', () => {
     expect(view.getByText('Customer records unavailable')).toBeTruthy();
     // The retry affordance lives inside the state, so recovery does not depend on the toolbar.
     expect(view.getAllByText('Retry').length).toBeGreaterThan(0);
-    expect(view.queryByText('The search completed successfully and returned no customers.')).toBeNull();
+    expect(
+      view.queryByText('The search completed successfully and returned no customers.'),
+    ).toBeNull();
   });
 
   test('the empty state names the filter that narrowed the scope to nothing', async () => {
@@ -233,7 +235,9 @@ describe('M1 Customer Directory — request contract and result truth', () => {
     await view.findByText('No customer records match these search criteria.');
 
     // Without the applied filters an operator cannot tell an empty scope from a wrong dropdown.
-    expect(view.getByText('The search completed successfully and returned no customers.')).toBeTruthy();
+    expect(
+      view.getByText('The search completed successfully and returned no customers.'),
+    ).toBeTruthy();
   });
 
   test('renders a distinct empty state for a successful zero-result response', async () => {
@@ -590,4 +594,29 @@ test('drawer does not offer contextual actions without the corresponding scopes'
   const drawer = view.getByRole('dialog', { name: 'Customer preview' });
   expect(within(drawer).queryByRole('button', { name: 'Transaction history' })).toBeNull();
   expect(within(drawer).queryByRole('button', { name: 'KYC assessment' })).toBeNull();
+});
+
+describe('C01 batch5 truthful states', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    setPrincipal(DIRECTORY_SCOPES);
+  });
+  test('a selected-customer server failure is not presented as a role denial', async () => {
+    (ApiClient.get as jest.Mock).mockImplementation((path: string) =>
+      path.includes('?') ? Promise.resolve(directoryResponse()) : Promise.reject({ status: 500 }),
+    );
+    const view = render(<CustomerDirectoryScreen selectedCustomerId="cust-synthetic-1" />);
+    expect(await view.findByText(/selected customer could not be loaded/)).toBeTruthy();
+    expect(view.queryByText(/not available to this workforce role/)).toBeNull();
+  });
+  test('the empty state does not name a search term that has not been applied yet', async () => {
+    (ApiClient.get as jest.Mock).mockResolvedValue(directoryResponse([], 1, false, 0));
+    const view = render(<CustomerDirectoryScreen />);
+    await view.findByText('No customer records match these search criteria.');
+    fireEvent.change(view.getByRole('searchbox', { name: 'Search customers' }), {
+      target: { value: 'unapplied-term' },
+    });
+    expect(view.queryByText(/Search: “unapplied-term”/)).toBeNull();
+    expect(view.queryByText('No customer records match these search criteria.')).toBeNull();
+  });
 });
