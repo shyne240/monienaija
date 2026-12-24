@@ -2494,7 +2494,7 @@ export const NotificationManagementApi = {
       id: proposalId,
       status: 'ACTIVATED',
     });
-    const configuration = raw?.configuration as Record<string, unknown> | undefined;
+    const configuration = raw?.configuration as unknown as Record<string, unknown> | undefined;
     if (
       !isPlainObject(configuration) ||
       (configuration.channel !== undefined && configuration.channel !== proposal.channel) ||
