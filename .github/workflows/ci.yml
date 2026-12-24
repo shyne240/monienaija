@@ -152,6 +152,14 @@ jobs:
           path: data/validation/g01-g02-agent-record/
           if-no-files-found: warn
 
+      - name: Attach Admin Web browser acceptance evidence
+        if: always() && steps.pg-suites.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-browser-acceptance-${{ github.sha }}
+          path: data/validation/browser-acceptance/
+          if-no-files-found: warn
+
       - name: Five-product real workforce browser acceptance
         env:
           PG_TEST_RUN_ID: historybrowser
