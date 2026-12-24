@@ -225,6 +225,318 @@ function matchesCustomerReceipt(
   );
 }
 
+// C03 read boundary: a section is shown only when every carried field is the
+// shape the panel renders. `customerId` may be omitted by the API (masked
+// contact reads do this), but a present value must echo the requested
+// customer; a malformed section reads as unavailable, never as empty.
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
+function isNonBlankText(value: unknown): value is string {
+  return typeof value === 'string' && Boolean(value.trim()) && !/[\x00-\x1f\x7f]/.test(value);
+}
+function isRecordId(value: unknown): value is string {
+  return isNonBlankText(value) && value === value.trim() && !/\s/.test(value);
+}
+function isOptionalText(value: unknown): boolean {
+  return value == null || isNonBlankText(value);
+}
+function isCountryCode(value: unknown): boolean {
+  return typeof value === 'string' && /^[A-Za-z]{2,3}$/.test(value);
+}
+export function isVerifiedCustomerDate(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/.exec(
+    value,
+  );
+  if (!match) return false;
+  const [, year, month, day] = match;
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  return (
+    date.getUTCFullYear() === Number(year) &&
+    date.getUTCMonth() === Number(month) - 1 &&
+    date.getUTCDate() === Number(day) &&
+    Number.isFinite(Date.parse(value))
+  );
+}
+function belongsToCustomer(record: Record<string, unknown>, customerId: string): boolean {
+  return !('customerId' in record) || record.customerId === customerId;
+}
+function hasUniqueIds(records: Array<Record<string, unknown>>): boolean {
+  return new Set(records.map((record) => record.id)).size === records.length;
+}
+
+export function validCustomerProfileRead(value: unknown, customerId: string): boolean {
+  if (!isPlainRecord(value) || !belongsToCustomer(value, customerId)) return false;
+  return Boolean(
+    (value.id == null || isRecordId(value.id)) &&
+      isNonBlankText(value.displayName) &&
+      isOptionalText(value.legalName) &&
+      isOptionalText(value.firstName) &&
+      isOptionalText(value.middleName) &&
+      isOptionalText(value.lastName) &&
+      (value.dateOfBirth == null || isVerifiedCustomerDate(value.dateOfBirth)) &&
+      (value.nationality == null || isCountryCode(value.nationality)),
+  );
+}
+
+export function validCustomerAddressesRead(value: unknown, customerId: string): boolean {
+  if (!Array.isArray(value) || !value.every(isPlainRecord)) return false;
+  const records = value as Array<Record<string, unknown>>;
+  return Boolean(
+    hasUniqueIds(records) &&
+      records.filter((record) => record.isPrimary === true).length <= 1 &&
+      records.every(
+        (record) =>
+          belongsToCustomer(record, customerId) &&
+          isRecordId(record.id) &&
+          ['RESIDENTIAL', 'BUSINESS', 'MAILING'].includes(record.type as string) &&
+          isNonBlankText(record.lineOne) &&
+          isOptionalText(record.lineTwo) &&
+          isNonBlankText(record.city) &&
+          isNonBlankText(record.state) &&
+          isCountryCode(record.country) &&
+          isOptionalText(record.postalCode) &&
+          typeof record.isPrimary === 'boolean',
+      ),
+  );
+}
+
+export function validCustomerContactsRead(value: unknown, customerId: string): boolean {
+  if (!Array.isArray(value) || !value.every(isPlainRecord)) return false;
+  const records = value as Array<Record<string, unknown>>;
+  const primaryTypes = records.filter((record) => record.isPrimary === true).map((r) => r.type);
+  return Boolean(
+    hasUniqueIds(records) &&
+      new Set(primaryTypes).size === primaryTypes.length &&
+      records.every(
+        (record) =>
+          belongsToCustomer(record, customerId) &&
+          isRecordId(record.id) &&
+          ['PHONE', 'EMAIL'].includes(record.type as string) &&
+          (isNonBlankText(record.value) || isNonBlankText(record.maskedValue)) &&
+          (record.value == null || isNonBlankText(record.value)) &&
+          (record.maskedValue == null || isNonBlankText(record.maskedValue)) &&
+          typeof record.isPrimary === 'boolean' &&
+          (record.verifiedAt == null || isVerifiedCustomerDate(record.verifiedAt)),
+      ),
+  );
+}
+
+export function validCustomerIdentityDocumentsRead(value: unknown, customerId: string): boolean {
+  if (!Array.isArray(value) || !value.every(isPlainRecord)) return false;
+  const records = value as Array<Record<string, unknown>>;
+  return Boolean(
+    hasUniqueIds(records) &&
+      records.every((record) => {
+        const issuedAt = record.issuedAt;
+        const expiresAt = record.expiresAt;
+        return Boolean(
+          belongsToCustomer(record, customerId) &&
+            isRecordId(record.id) &&
+            [
+              'BVN',
+              'NIN',
+              'INTERNATIONAL_PASSPORT',
+              'DRIVERS_LICENSE',
+              'VOTERS_CARD',
+              'BUSINESS_REGISTRATION',
+            ].includes(record.type as string) &&
+            isNonBlankText(record.maskedDocumentNumber) &&
+            isCountryCode(record.issuingCountry) &&
+            (issuedAt == null || isVerifiedCustomerDate(issuedAt)) &&
+            (expiresAt == null || isVerifiedCustomerDate(expiresAt)) &&
+            (issuedAt == null ||
+              expiresAt == null ||
+              Date.parse(issuedAt as string) <= Date.parse(expiresAt as string)),
+        );
+      }),
+  );
+}
+
+// C24/C25/C26/C27/C29 receipt boundary: a save is reported (and the C28
+// saved card shown) only when the receipt identifies this customer/record
+// and every field it carries agrees with what was submitted. Fields the
+// API omits stay omitted (existing minimal receipts still pass); a carried
+// field that contradicts the submission is an unconfirmed outcome, never
+// a saved section.
+function carriedTextMatches(
+  record: Record<string, unknown>,
+  field: string,
+  expected: unknown,
+): boolean {
+  if (!(field in record)) return true;
+  const value = record[field];
+  if (expected == null) return value == null;
+  return value === expected;
+}
+
+export function validCustomerProfileReceipt(
+  value: unknown,
+  customerId: string,
+  profileId: string | null | undefined,
+  submitted: Record<string, unknown>,
+): boolean {
+  if (!matchesCustomerReceipt(value, customerId, profileId)) return false;
+  const record = value as Record<string, unknown>;
+  if (!validCustomerProfileRead(record, customerId)) return false;
+  return ['displayName', 'legalName', 'firstName', 'middleName', 'lastName'].every((field) =>
+    field in submitted ? carriedTextMatches(record, field, submitted[field]) : true,
+  ) &&
+    (!('dateOfBirth' in submitted) ||
+      submitted.dateOfBirth == null ||
+      (typeof record.dateOfBirth === 'string' &&
+        record.dateOfBirth.slice(0, 10) === submitted.dateOfBirth)) &&
+    (!('nationality' in submitted) ||
+      submitted.nationality == null ||
+      (typeof record.nationality === 'string' &&
+        countryCodesMatch(record.nationality, String(submitted.nationality))));
+}
+
+export function validCustomerAddressReceipt(
+  value: unknown,
+  customerId: string,
+  addressId: string | null | undefined,
+  expected: Record<string, unknown>,
+): boolean {
+  if (!matchesCustomerReceipt(value, customerId, addressId)) return false;
+  const record = value as Record<string, unknown>;
+  if (
+    'type' in record &&
+    !['RESIDENTIAL', 'BUSINESS', 'MAILING'].includes(record.type as string)
+  )
+    return false;
+  if ('isPrimary' in record && typeof record.isPrimary !== 'boolean') return false;
+  if (
+    'country' in record &&
+    (!isCountryCode(record.country) ||
+      (typeof expected.country === 'string' &&
+        !countryCodesMatch(record.country as string, expected.country)))
+  )
+    return false;
+  return ['type', 'lineOne', 'lineTwo', 'city', 'state', 'postalCode', 'isPrimary'].every(
+    (field) => (field in expected ? carriedTextMatches(record, field, expected[field]) : true),
+  );
+}
+
+export function validCustomerContactReceipt(
+  value: unknown,
+  customerId: string,
+  contactId: string | null | undefined,
+  type: ContactType,
+  submitted: { isPrimary: boolean; value?: string },
+): boolean {
+  if (!matchesCustomerReceipt(value, customerId, contactId)) return false;
+  const record = value as Record<string, unknown>;
+  if (record.type !== type) return false;
+  if ('isPrimary' in record && record.isPrimary !== submitted.isPrimary) return false;
+  if (
+    ('value' in record && record.value != null && !isNonBlankText(record.value)) ||
+    ('maskedValue' in record && record.maskedValue != null && !isNonBlankText(record.maskedValue))
+  )
+    return false;
+  if (
+    'verifiedAt' in record &&
+    record.verifiedAt != null &&
+    !isVerifiedCustomerDate(record.verifiedAt)
+  )
+    return false;
+  // A replaced phone value has no verification proof yet; a receipt still
+  // carrying the old verifiedAt would present the new number as verified.
+  if (type === 'PHONE' && submitted.value && 'verifiedAt' in record && record.verifiedAt != null)
+    return false;
+  if (submitted.value && typeof record.value === 'string') {
+    const normalize = (text: string) =>
+      type === 'EMAIL' ? text.trim().toLowerCase() : text.replace(/[^\d+]/g, '');
+    if (normalize(record.value) !== normalize(submitted.value)) return false;
+  }
+  return true;
+}
+
+export function validCustomerIdentityReceipt(
+  value: unknown,
+  customerId: string,
+  identityId: string | null | undefined,
+  type: IdentityType,
+  submitted: Record<string, unknown>,
+  expectedCountry?: string,
+): boolean {
+  if (!matchesCustomerReceipt(value, customerId, identityId)) return false;
+  const record = value as Record<string, unknown>;
+  if (record.type !== type) return false;
+  if ('maskedDocumentNumber' in record && !isNonBlankText(record.maskedDocumentNumber))
+    return false;
+  if (
+    'issuingCountry' in record &&
+    (!isCountryCode(record.issuingCountry) ||
+      (expectedCountry !== undefined &&
+        !countryCodesMatch(record.issuingCountry as string, expectedCountry)))
+  )
+    return false;
+  for (const field of ['issuedAt', 'expiresAt'] as const) {
+    if (!(field in record)) continue;
+    const carried = record[field];
+    if (carried != null && !isVerifiedCustomerDate(carried)) return false;
+    if (field in submitted) {
+      const expected = submitted[field];
+      if (
+        expected == null
+          ? carried != null
+          : typeof carried !== 'string' || carried.slice(0, 10) !== expected
+      )
+        return false;
+    }
+  }
+  if (
+    typeof record.issuedAt === 'string' &&
+    typeof record.expiresAt === 'string' &&
+    Date.parse(record.issuedAt) > Date.parse(record.expiresAt)
+  )
+    return false;
+  return true;
+}
+
+export function validOtpRequestReceipt(value: unknown, phone: string): boolean {
+  if (!isPlainRecord(value) || value.status !== 'OTP_REQUEST_ACCEPTED') return false;
+  if ('phone' in value && value.phone !== phone) return false;
+  if ('expiresAt' in value && value.expiresAt != null && !isVerifiedCustomerDate(value.expiresAt))
+    return false;
+  return true;
+}
+
+export function validOtpVerificationReceipt(value: unknown, phone: string): string | null {
+  if (!isPlainRecord(value) || value.status !== 'PHONE_VERIFIED') return null;
+  if ('phone' in value && value.phone !== phone) return null;
+  const token = value.verificationToken;
+  // The proof is submitted verbatim; a padded or whitespace-bearing token
+  // is not the proof the server issued.
+  if (typeof token !== 'string' || !token || token !== token.trim() || /\s/.test(token))
+    return null;
+  return token;
+}
+
+export function validPhoneVerificationReceipt(
+  value: unknown,
+  customerId: string,
+  contactId: string,
+  submitted: { isPrimary: boolean; value: string },
+): boolean {
+  if (!matchesCustomerReceipt(value, customerId, contactId)) return false;
+  const record = value as Record<string, unknown>;
+  if (record.type !== 'PHONE') return false;
+  if (!isVerifiedCustomerDate(record.verifiedAt)) return false;
+  if ('isPrimary' in record && record.isPrimary !== submitted.isPrimary) return false;
+  if (
+    ('value' in record &&
+      record.value != null &&
+      (typeof record.value !== 'string' ||
+        record.value.replace(/[^\d+]/g, '') !== submitted.value.replace(/[^\d+]/g, ''))) ||
+    ('maskedValue' in record && record.maskedValue != null && !isNonBlankText(record.maskedValue))
+  )
+    return false;
+  return true;
+}
+
 function profileFormFrom(profile: ProfileRecord | null): ProfileFormState {
   if (!profile) return emptyProfile();
   return {
@@ -417,99 +729,50 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
     requests
       .then(([profileResult, addressResult, contactResult, identityResult]) => {
         if (!active) return;
-        const belongsToCustomer = (value: unknown) =>
-          Boolean(
-            value &&
-              typeof value === 'object' &&
-              !Array.isArray(value) &&
-              (!('customerId' in value) ||
-                (value as { customerId?: unknown }).customerId === customerId),
-          );
         setProfile(
-          profileResult?.value &&
-            belongsToCustomer(profileResult.value) &&
-            typeof profileResult.value.displayName === 'string'
-            ? profileResult.value
+          validCustomerProfileRead(profileResult?.value, customerId)
+            ? profileResult!.value
             : null,
         );
         setProfileStatus(profileResult?.status);
         setAddresses(
-          Array.isArray(addressResult?.value) && addressResult.value.every(belongsToCustomer)
-            ? addressResult.value
+          validCustomerAddressesRead(addressResult?.value, customerId)
+            ? addressResult!.value
             : null,
         );
         setAddressStatus(addressResult?.status);
         setContacts(
-          Array.isArray(contactResult?.value) && contactResult.value.every(belongsToCustomer)
-            ? contactResult.value
+          validCustomerContactsRead(contactResult?.value, customerId)
+            ? contactResult!.value
             : null,
         );
         setContactStatus(contactResult?.status);
         setIdentityDocuments(
-          Array.isArray(identityResult?.value) && identityResult.value.every(belongsToCustomer)
-            ? identityResult.value
+          validCustomerIdentityDocumentsRead(identityResult?.value, customerId)
+            ? identityResult!.value
             : null,
         );
         setIdentityStatus(identityResult?.status);
         if (preserveOnReload.current) {
-          const validProfile = Boolean(
-            profileResult?.value &&
-              matchesCustomerReceipt(profileResult.value, customerId) &&
-              typeof profileResult.value.displayName === 'string' &&
-              [
-                'legalName',
-                'firstName',
-                'middleName',
-                'lastName',
-                'dateOfBirth',
-                'nationality',
-              ].every((key) => {
-                const value = (profileResult.value as unknown as Record<string, unknown>)[key];
-                return value === null || typeof value === 'string';
-              }),
-          );
+          const echoesCustomer = (value: unknown) =>
+            Array.isArray(value)
+              ? value.every(
+                  (item) =>
+                    isPlainRecord(item) && item.customerId === customerId,
+                )
+              : isPlainRecord(value) && value.customerId === customerId;
+          const validProfile =
+            validCustomerProfileRead(profileResult?.value, customerId) &&
+            echoesCustomer(profileResult?.value);
           const validAddress =
-            Array.isArray(addressResult?.value) &&
-            addressResult.value.every(
-              (item) =>
-                item &&
-                (item as AddressRecord & { customerId?: string }).customerId === customerId &&
-                typeof item.id === 'string' &&
-                Boolean(item.id) &&
-                ['RESIDENTIAL', 'BUSINESS', 'MAILING'].includes(item.type) &&
-                typeof item.lineOne === 'string' &&
-                typeof item.city === 'string' &&
-                typeof item.state === 'string' &&
-                typeof item.country === 'string' &&
-                typeof item.isPrimary === 'boolean',
-            );
+            validCustomerAddressesRead(addressResult?.value, customerId) &&
+            echoesCustomer(addressResult?.value);
           const validContact =
-            Array.isArray(contactResult?.value) &&
-            contactResult.value.every(
-              (item) =>
-                item &&
-                (item as ContactRecord & { customerId?: string }).customerId === customerId &&
-                typeof item.id === 'string' &&
-                Boolean(item.id) &&
-                ['PHONE', 'EMAIL'].includes(item.type) &&
-                typeof item.isPrimary === 'boolean' &&
-                (typeof item.maskedValue === 'string' || typeof item.value === 'string') &&
-                (item.verifiedAt == null || typeof item.verifiedAt === 'string'),
-            );
+            validCustomerContactsRead(contactResult?.value, customerId) &&
+            echoesCustomer(contactResult?.value);
           const validIdentity =
-            Array.isArray(identityResult?.value) &&
-            identityResult.value.every(
-              (item) =>
-                item &&
-                (item as IdentityRecord & { customerId?: string }).customerId === customerId &&
-                typeof item.id === 'string' &&
-                Boolean(item.id) &&
-                typeof item.type === 'string' &&
-                typeof item.maskedDocumentNumber === 'string' &&
-                typeof item.issuingCountry === 'string' &&
-                (item.issuedAt == null || typeof item.issuedAt === 'string') &&
-                (item.expiresAt == null || typeof item.expiresAt === 'string'),
-            );
+            validCustomerIdentityDocumentsRead(identityResult?.value, customerId) &&
+            echoesCustomer(identityResult?.value);
           setReviewLoaded(
             uncertain === 'profile'
               ? validProfile
@@ -538,6 +801,8 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
     setReloadVersion((value) => value + 1);
   };
   const markUncertain = (kind: 'profile' | 'address' | 'contact' | 'identity' | 'otp') => {
+    // C28: an unconfirmed outcome must not sit beside a stale saved card.
+    setSavedSection(null);
     setUncertain(kind);
     setReviewLoaded(false);
   };
@@ -674,11 +939,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
             body,
           );
       if (!mounted.current) return;
-      if (
-        !matchesCustomerReceipt(saved, customerId, profile?.id) ||
-        typeof saved.displayName !== 'string' ||
-        (saved.legalName !== null && typeof saved.legalName !== 'string')
-      )
+      if (!validCustomerProfileReceipt(saved, customerId, profile?.id, body))
         throw new Error('Unconfirmed profile receipt');
       setProfile(saved);
       setProfileForm(profileFormFrom(saved));
@@ -819,7 +1080,12 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           )
         : await ApiClient.post(`/customers/${encodeURIComponent(customerId)}/address`, body);
       if (!mounted.current) return;
-      if (!matchesCustomerReceipt(saved, customerId, addressId))
+      if (
+        !validCustomerAddressReceipt(saved, customerId, addressId, {
+          ...(original ?? {}),
+          ...body,
+        })
+      )
         throw new Error('Unconfirmed address receipt');
       setAddressForm(null);
       setAddressId(null);
@@ -894,8 +1160,10 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           });
       if (!mounted.current) return;
       if (
-        !matchesCustomerReceipt(saved, customerId, contactForm.id) ||
-        saved.type !== contactForm.type
+        !validCustomerContactReceipt(saved, customerId, contactForm.id, contactForm.type, {
+          isPrimary: contactForm.isPrimary,
+          value: typeof body.value === 'string' ? body.value : undefined,
+        })
       )
         throw new Error('Unconfirmed contact receipt');
       setContactForm(null);
@@ -918,6 +1186,10 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
 
   const requestOtp = async (contact: ContactRecord) => {
     if (!canWriteContacts || busyRef.current || editorActive || uncertain) return;
+    if (contact.type !== 'PHONE') {
+      setError('Phone ownership verification applies to phone contacts only.');
+      return;
+    }
     if (!contact.value) {
       setError(
         'The contact value is masked by the API, so it cannot be submitted to the existing OTP flow.',
@@ -939,8 +1211,9 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
         phone: normalized.e164,
       });
       if (!mounted.current) return;
-      if (!receipt || receipt.status !== 'OTP_REQUEST_ACCEPTED')
+      if (!validOtpRequestReceipt(receipt, normalized.e164))
         throw new Error('Unconfirmed OTP request');
+      setSavedSection(null);
       setVerifyContactId(contact.id);
       setVerifyPhoneValue(normalized.e164);
       setOtpRequested(true);
@@ -983,15 +1256,11 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           { phone: normalized.e164, code: otpCode.trim() },
         );
         if (!mounted.current) return;
-        if (
-          !result ||
-          result.status !== 'PHONE_VERIFIED' ||
-          typeof result.verificationToken !== 'string' ||
-          !result.verificationToken.trim()
-        ) {
+        const proof = validOtpVerificationReceipt(result, normalized.e164);
+        if (!proof) {
           throw new Error('Verification token unavailable');
         }
-        token = result.verificationToken;
+        token = proof;
         setVerificationToken(token);
       }
       const contact = contacts?.find((item) => item.id === verifyContactId);
@@ -1007,10 +1276,10 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
       );
       if (!mounted.current) return;
       if (
-        !matchesCustomerReceipt(saved, customerId, verifyContactId) ||
-        saved.type !== 'PHONE' ||
-        typeof saved.verifiedAt !== 'string' ||
-        !Number.isFinite(Date.parse(saved.verifiedAt))
+        !validPhoneVerificationReceipt(saved, customerId, verifyContactId, {
+          isPrimary: Boolean(contact?.isPrimary),
+          value: normalized.e164,
+        })
       )
         throw new Error('Unconfirmed phone verification receipt');
       setOtpRequested(false);
@@ -1126,8 +1395,16 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
           );
       if (!mounted.current) return;
       if (
-        !matchesCustomerReceipt(saved, customerId, identityForm.id) ||
-        saved.type !== identityForm.type
+        !validCustomerIdentityReceipt(
+          saved,
+          customerId,
+          identityForm.id,
+          identityForm.type,
+          body,
+          typeof body.issuingCountry === 'string'
+            ? body.issuingCountry
+            : original?.issuingCountry,
+        )
       )
         throw new Error('Unconfirmed identity receipt');
       setIdentityForm(null);
@@ -1150,6 +1427,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
 
   const startAddressEdit = (address?: AddressRecord) => {
     if (editorActive || uncertain || busyRef.current || !addresses) return;
+    setSavedSection(null);
     setFieldErrors({});
     setAddressId(address?.id ?? null);
     setAddressForm(
@@ -1170,6 +1448,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
 
   const startContactEdit = (contact?: ContactRecord) => {
     if (editorActive || uncertain || busyRef.current || !contacts) return;
+    setSavedSection(null);
     setFieldErrors({});
     setContactForm(
       contact
@@ -1187,6 +1466,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
 
   const startIdentityEdit = (document?: IdentityRecord) => {
     if (editorActive || uncertain || busyRef.current || !identityDocuments) return;
+    setSavedSection(null);
     setFieldErrors({});
     setIdentityForm(
       document
@@ -1478,6 +1758,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                   return;
                 setProfileForm(profileFormFrom(profile));
                 setFieldErrors({});
+                setSavedSection(null);
                 setProfileEditing(true);
               }}
             >
@@ -2559,6 +2840,7 @@ const CustomerPersonalInformationWorkspace: React.FC<CustomerPersonalInformation
                   return;
                 setProfileForm(profileFormFrom(profile));
                 setFieldErrors({});
+                setSavedSection(null);
                 setProfileEditing(true);
               }}
             >

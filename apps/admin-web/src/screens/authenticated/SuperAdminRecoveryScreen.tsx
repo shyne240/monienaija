@@ -13,21 +13,43 @@ import {
   ValidationState,
 } from '../../design-system/workflow-states';
 
-/** A transport success without a recognizable receipt does not prove recovery occurred. */
+const isExactText = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  value.trim().length > 0 &&
+  value === value.trim() &&
+  !/[\u0000-\u001f\u007f]/.test(value);
+
+/** A transport success without a recognizable receipt does not prove recovery occurred.
+ * References are retained verbatim for audit verification, so padded values do not verify. */
 function isRecoveryReceipt(value: unknown): value is DataRecord {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const receipt = value as DataRecord;
   return (
     receipt.operation === 'REVOKE_SUPER_ADMIN' &&
-    typeof receipt.recoveryReference === 'string' &&
-    receipt.recoveryReference.trim().length > 0 &&
-    typeof receipt.targetPrincipalId === 'string' &&
-    receipt.targetPrincipalId.trim().length > 0 &&
-    typeof receipt.auditReference === 'string' &&
-    receipt.auditReference.trim().length > 0 &&
+    isExactText(receipt.recoveryReference) &&
+    isExactText(receipt.targetPrincipalId) &&
+    isExactText(receipt.auditReference) &&
     typeof receipt.revokedSessionCount === 'number' &&
     Number.isSafeInteger(receipt.revokedSessionCount) &&
     receipt.revokedSessionCount >= 0
+  );
+}
+
+/** The receipt must echo the reviewed claims and this operator, at a verified time. */
+export function validRecoveryReceipt(
+  value: unknown,
+  claims: RecoveryClaims,
+  principalId: string,
+): value is DataRecord {
+  return (
+    isRecoveryReceipt(value) &&
+    value.targetPrincipalId === claims.targetPrincipalId &&
+    value.targetAssignmentReference === claims.targetAssignmentReference &&
+    value.reason === claims.reason &&
+    value.consumedBy === principalId &&
+    typeof value.consumedAt === 'string' &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/.test(value.consumedAt) &&
+    Number.isFinite(Date.parse(value.consumedAt))
   );
 }
 
@@ -37,10 +59,15 @@ type RecoveryClaims = {
   reason: string;
 };
 // The payload is displayed only as unverified request context. The server alone verifies the signature.
-function decodeRecoveryClaims(compact: string): RecoveryClaims | null {
+export function decodeRecoveryClaims(compact: string): RecoveryClaims | null {
   try {
     const parts = compact.split('.');
-    if (parts.length !== 3 || parts.some((part) => !/^[A-Za-z0-9_-]+$/.test(part))) return null;
+    if (
+      parts.length !== 3 ||
+      parts.some((part) => !/^[A-Za-z0-9_-]+$/.test(part)) ||
+      parts[1].length % 4 === 1
+    )
+      return null;
     const bytes = atob(
       parts[1].replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (parts[1].length % 4)) % 4),
     );
@@ -48,21 +75,22 @@ function decodeRecoveryClaims(compact: string): RecoveryClaims | null {
       Array.from(bytes, (ch) => `%${ch.charCodeAt(0).toString(16).padStart(2, '0')}`).join(''),
     );
     const payload = JSON.parse(json);
+    // Claims are reviewed exactly as signed; trimming a padded claim would present a
+    // different target/reason than the statement carries.
     if (
       !payload ||
+      typeof payload !== 'object' ||
+      Array.isArray(payload) ||
       payload.operation !== 'REVOKE_SUPER_ADMIN' ||
-      typeof payload.targetPrincipalId !== 'string' ||
-      !payload.targetPrincipalId.trim() ||
-      typeof payload.targetAssignmentReference !== 'string' ||
-      !payload.targetAssignmentReference.trim() ||
-      typeof payload.reason !== 'string' ||
-      !payload.reason.trim()
+      !isExactText(payload.targetPrincipalId) ||
+      !isExactText(payload.targetAssignmentReference) ||
+      !isExactText(payload.reason)
     )
       return null;
     return {
-      targetPrincipalId: payload.targetPrincipalId.trim(),
-      targetAssignmentReference: payload.targetAssignmentReference.trim(),
-      reason: payload.reason.trim(),
+      targetPrincipalId: payload.targetPrincipalId,
+      targetAssignmentReference: payload.targetAssignmentReference,
+      reason: payload.reason,
     };
   } catch {
     return null;
@@ -222,15 +250,7 @@ const RecoveryWorkspace: React.FC<{
         statement: submittedStatement,
       });
       if (!valid()) return;
-      if (
-        !isRecoveryReceipt(res) ||
-        res.targetPrincipalId !== claims.targetPrincipalId ||
-        res.targetAssignmentReference !== claims.targetAssignmentReference ||
-        res.reason !== claims.reason ||
-        res.consumedBy !== principalId ||
-        typeof res.consumedAt !== 'string' ||
-        !Number.isFinite(Date.parse(res.consumedAt))
-      ) {
+      if (!validRecoveryReceipt(res, claims, principalId)) {
         setUncertain(claims);
         setError(
           'The server response did not include a matching recovery receipt. The outcome is unconfirmed; check the audit trail before attempting again.',

@@ -1,6 +1,6 @@
 /**
- * Pure helpers for the notification change inspector (Arena 21 matrix N05, N06, N15, N18,
- * N19, N21, N22, N23).
+ * Pure helpers for the notification change inspector (Arena 21 matrix N05, N06, N15, N16,
+ * N18, N19, N21, N22, N23, N24).
  *
  * Every value here comes from recorded fields only:
  *  - proposed values from the change request record (proposedSubject, proposedBody, proposed*Enabled);
@@ -141,9 +141,60 @@ export function currentActiveTemplate(
       isVerifiedEventType(t.eventType) &&
       t.eventType === record.eventType &&
       t.channel === channel &&
-      t.isActive === true,
+      t.isActive === true &&
+      isVerifiedActiveTemplate(t),
   );
   return matches.length === 1 ? matches[0]! : null;
+}
+
+/**
+ * N16/N24: a row flagged active is the reopened active version only when the
+ * content it carries is verified. A blank body, a blank or non-text subject,
+ * a padded identity/locale, duplicate or malformed variables, an approval
+ * status contradicting the active flag, or incoherent recorded times must
+ * not be presented as the saved active SMS/Email version. Fields a row does
+ * not carry stay unverified (reported as Not loaded by callers), never
+ * invented; the version number itself is reported through versionText.
+ */
+const isSingleToken = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0 && !/\s/.test(value);
+function isVerifiedActiveTemplate(t: Record<string, unknown>): boolean {
+  if (typeof t.body !== 'string' || t.body.trim().length === 0) return false;
+  if (
+    t.subject !== undefined &&
+    t.subject !== null &&
+    (typeof t.subject !== 'string' || t.subject.trim().length === 0 || /[\r\n]/.test(t.subject))
+  ) {
+    return false;
+  }
+  if (t.id !== undefined && !isSingleToken(t.id)) return false;
+  if (t.locale !== undefined && !isSingleToken(t.locale)) return false;
+  if (
+    t.approvalStatus !== undefined &&
+    t.approvalStatus !== 'ACTIVE' &&
+    t.approvalStatus !== 'APPROVED'
+  ) {
+    return false;
+  }
+  if (t.variables !== undefined) {
+    if (!Array.isArray(t.variables)) return false;
+    const seen = new Set<string>();
+    for (const name of t.variables) {
+      if (!isSingleToken(name) || seen.has(name)) return false;
+      seen.add(name);
+    }
+  }
+  for (const key of ['createdAt', 'updatedAt'] as const) {
+    if (t[key] !== undefined && t[key] !== null && !isVerifiedTimestamp(t[key])) return false;
+  }
+  if (
+    isVerifiedTimestamp(t.createdAt) &&
+    isVerifiedTimestamp(t.updatedAt) &&
+    Date.parse(t.updatedAt) < Date.parse(t.createdAt)
+  ) {
+    return false;
+  }
+  return true;
 }
 
 /** Rows for CURRENT | PROPOSED on a template change (subject and body). */

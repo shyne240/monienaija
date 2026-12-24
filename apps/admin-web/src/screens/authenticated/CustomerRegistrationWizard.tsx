@@ -152,6 +152,92 @@ function matchesCustomerReceipt(
   );
 }
 
+// C10/C13 receipt boundaries: a step is marked saved only when the receipt
+// echoes the customer/type/country it was submitted for and every carried
+// field is coherent. A blank masked number or a deleted DRAFT is not a save.
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
+function isNonBlankText(value: unknown): value is string {
+  return typeof value === 'string' && Boolean(value.trim()) && !/[\x00-\x1f\x7f]/.test(value);
+}
+function isToken(value: unknown): value is string {
+  return isNonBlankText(value) && value === value.trim() && !/\s/.test(value);
+}
+function isVerifiedDateValue(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/.exec(
+    value,
+  );
+  if (!match) return false;
+  const [, year, month, day] = match;
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  return (
+    date.getUTCFullYear() === Number(year) &&
+    date.getUTCMonth() === Number(month) - 1 &&
+    date.getUTCDate() === Number(day) &&
+    Number.isFinite(Date.parse(value))
+  );
+}
+
+export function validCreatedCustomerReceipt(value: unknown, customerType: CustomerType): boolean {
+  if (!isPlainRecord(value)) return false;
+  return Boolean(
+    isToken(value.id) &&
+      isToken(value.reference) &&
+      value.type === customerType &&
+      value.status === 'DRAFT' &&
+      isToken(value.kycLevel) &&
+      isToken(value.kycStatus) &&
+      Number.isSafeInteger(value.version) &&
+      (value.version as number) >= 1 &&
+      isVerifiedDateValue(value.createdAt) &&
+      isVerifiedDateValue(value.updatedAt) &&
+      Date.parse(value.createdAt as string) <= Date.parse(value.updatedAt as string) &&
+      value.deletedAt == null,
+  );
+}
+
+export function validRegistrationProfileReceipt(value: unknown, customerId: string): boolean {
+  if (!isPlainRecord(value) || !matchesCustomerReceipt(value, customerId)) return false;
+  const optionalText = ['legalName', 'firstName', 'middleName', 'lastName'];
+  return Boolean(
+    isNonBlankText(value.displayName) &&
+      optionalText.every((field) => value[field] == null || isNonBlankText(value[field])) &&
+      (value.dateOfBirth == null || isVerifiedDateValue(value.dateOfBirth)) &&
+      (value.nationality == null ||
+        (typeof value.nationality === 'string' && /^[A-Za-z]{2,3}$/.test(value.nationality))),
+  );
+}
+
+export function validIdentityDocumentReceipt(
+  value: unknown,
+  customerId: string,
+  expected: {
+    type: IdentityType;
+    issuingCountry: string;
+    issuedAt?: string;
+    expiresAt?: string;
+  },
+): boolean {
+  if (!isPlainRecord(value) || !matchesCustomerReceipt(value, customerId)) return false;
+  const dateEchoes = (receipt: unknown, submitted?: string) =>
+    receipt == null ||
+    (isVerifiedDateValue(receipt) &&
+      (!submitted || (receipt as string).slice(0, 10) === submitted.slice(0, 10)));
+  return Boolean(
+    value.type === expected.type &&
+      isNonBlankText(value.maskedDocumentNumber) &&
+      typeof value.issuingCountry === 'string' &&
+      value.issuingCountry.toUpperCase() === expected.issuingCountry.toUpperCase() &&
+      dateEchoes(value.issuedAt, expected.issuedAt) &&
+      dateEchoes(value.expiresAt, expected.expiresAt) &&
+      (value.issuedAt == null ||
+        value.expiresAt == null ||
+        Date.parse(value.issuedAt as string) <= Date.parse(value.expiresAt as string)),
+  );
+}
+
 function canonicalUiPhone(value: string, country = 'NG'): string {
   const parsed = normalizePhoneNumber(value, country);
   return parsed.valid ? (parsed.e164 ?? '') : '';
@@ -169,23 +255,96 @@ function fieldErrorsFrom(error: unknown): Record<string, string> {
   );
 }
 
+const REQUIREMENT_STATES = ['MET', 'OUTSTANDING', 'UNAVAILABLE', 'BLOCKED'];
+
+function isSingleToken(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() === value && value !== '' && !/\s/.test(value);
+}
+
+function isVerifiedTimestamp(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(
+      value,
+    ) &&
+    !Number.isNaN(Date.parse(value))
+  );
+}
+
+/**
+ * C14 read boundary: the saved-draft summary may only state requirement outcomes from a review
+ * that is structurally the DRAFT customer's own projection. A malformed, duplicated or
+ * non-DRAFT review is "unavailable", never a guessed Verified/Approved row or an Invalid Date.
+ */
+export function validDraftRegistrationReview(
+  value: unknown,
+  customerId: string,
+): RegistrationReview | null {
+  if (!isPlainRecord(value)) return null;
+  if (value.customerId !== customerId || value.customerStatus !== 'DRAFT') return null;
+  if (!isVerifiedTimestamp(value.evaluatedAt)) return null;
+  if (typeof value.activatable !== 'boolean') return null;
+  if (!Array.isArray(value.requirements) || !Array.isArray(value.outstanding)) return null;
+  const codes = new Set<string>();
+  for (const requirement of value.requirements) {
+    if (!isPlainRecord(requirement)) return null;
+    if (!isSingleToken(requirement.code) || codes.has(requirement.code)) return null;
+    codes.add(requirement.code);
+    if (typeof requirement.label !== 'string' || !requirement.label.trim()) return null;
+    if (!REQUIREMENT_STATES.includes(requirement.state as string)) return null;
+    if (
+      requirement.detail !== undefined &&
+      requirement.detail !== null &&
+      (typeof requirement.detail !== 'string' || !requirement.detail.trim())
+    )
+      return null;
+  }
+  const outstanding = new Set<string>();
+  for (const code of value.outstanding) {
+    if (!isSingleToken(code) || outstanding.has(code)) return null;
+    outstanding.add(code);
+  }
+  return value as unknown as RegistrationReview;
+}
+
+/**
+ * C14 saved-row state: a row is "saved" only when a save receipt exists AND the fields on
+ * screen are still the fields that were saved. Typed-but-unsaved or edited-after-save fields
+ * must never read as saved.
+ */
+export function savedDraftRowState(
+  hasSaveReceipt: boolean,
+  currentDraft: string,
+  savedDraft: string,
+): 'saved' | 'edited' | 'unsaved' {
+  if (!hasSaveReceipt) return 'unsaved';
+  return currentDraft === savedDraft ? 'saved' : 'edited';
+}
+
 /** Maps one registration-review requirement to the summary's expected copy. */
-function requirementCopy(review: RegistrationReview, code: string): string {
-  const requirement = review.requirements.find((item) => item.code === code);
-  if (!requirement) return 'Unavailable';
+export function requirementCopy(review: RegistrationReview, code: string): string {
+  const matches = (Array.isArray(review?.requirements) ? review.requirements : []).filter(
+    (item) => isPlainRecord(item) && item.code === code,
+  );
+  if (matches.length !== 1) return 'Unavailable';
+  const state = matches[0].state;
+  if (!REQUIREMENT_STATES.includes(state)) return 'Unavailable';
   if (code === 'phone_verified') {
-    if (requirement.state === 'MET') return 'Verified';
-    if (requirement.state === 'UNAVAILABLE') return 'Unavailable';
+    if (state === 'MET') return 'Verified';
+    if (state === 'UNAVAILABLE') return 'Unavailable';
+    if (state === 'BLOCKED') return 'Blocked';
     return 'Pending';
   }
   if (code === 'kyc_assessment') {
-    return requirement.state === 'MET'
+    return state === 'MET'
       ? 'Approved'
-      : requirement.state === 'UNAVAILABLE'
+      : state === 'UNAVAILABLE'
         ? 'Unavailable'
-        : 'Not approved';
+        : state === 'BLOCKED'
+          ? 'Blocked'
+          : 'Not approved';
   }
-  return requirement.state === 'MET' ? 'Met' : requirement.state;
+  return state === 'MET' ? 'Met' : state;
 }
 
 export const CustomerRegistrationWizard = forwardRef<
@@ -296,17 +455,14 @@ const CustomerRegistrationWorkspace = forwardRef<
     let active = true;
     setDraftReview({ status: 'loading' });
     Promise.resolve(
-      ApiClient.get<unknown>(`/internal/customers/${encodeURIComponent(customer.id)}/registration-review`),
+      ApiClient.get<unknown>(
+        `/internal/customers/${encodeURIComponent(customer.id)}/registration-review`,
+      ),
     )
       .then((value) => {
         if (!active) return;
-        const review = value as RegistrationReview | null;
-        if (
-          !review ||
-          typeof review !== 'object' ||
-          review.customerId !== customer.id ||
-          !Array.isArray(review.requirements)
-        ) {
+        const review = validDraftRegistrationReview(value, customer.id);
+        if (!review) {
           setDraftReview({ status: 'unavailable' });
           return;
         }
@@ -474,13 +630,7 @@ const CustomerRegistrationWorkspace = forwardRef<
       if (!savedCustomer) {
         savedCustomer = await ApiClient.post<CreatedCustomer>('/customers', { type: customerType });
         if (!mounted.current) return;
-        if (
-          !savedCustomer ||
-          typeof savedCustomer.id !== 'string' ||
-          !savedCustomer.id ||
-          savedCustomer.type !== customerType ||
-          savedCustomer.status !== 'DRAFT'
-        )
+        if (!validCreatedCustomerReceipt(savedCustomer, customerType))
           throw new Error('Unconfirmed customer receipt');
         setCustomer(savedCustomer);
         onCustomerCreated(savedCustomer);
@@ -520,10 +670,7 @@ const CustomerRegistrationWorkspace = forwardRef<
           );
       if (!mounted.current) return;
       // A 409 may reflect another operator's profile, not necessarily our retry. Never overwrite it blindly.
-      if (
-        !matchesCustomerReceipt(savedProfile, savedCustomer.id) ||
-        typeof savedProfile.displayName !== 'string'
-      ) {
+      if (!validRegistrationProfileReceipt(savedProfile, savedCustomer.id)) {
         throw new Error('Unconfirmed profile receipt');
       }
       setSavedProfileDraft(profileDraft);
@@ -1059,9 +1206,16 @@ const CustomerRegistrationWorkspace = forwardRef<
       );
       if (!mounted.current) return;
       if (
-        !matchesCustomerReceipt(saved, customer.id) ||
-        saved.type !== document.type ||
-        typeof saved.maskedDocumentNumber !== 'string'
+        !validIdentityDocumentReceipt(saved, customer.id, {
+          type: document.type,
+          issuingCountry,
+          issuedAt: supportsIdentityDates(document.type)
+            ? document.issuedAt || undefined
+            : undefined,
+          expiresAt: supportsIdentityDates(document.type)
+            ? document.expiresAt || undefined
+            : undefined,
+        })
       )
         throw new Error('Unconfirmed identity receipt');
       setIdentityDocuments((current) =>
@@ -1369,7 +1523,8 @@ const CustomerRegistrationWorkspace = forwardRef<
             wallet.
           </p>
           <p className="cm-form-help" aria-label="Saved phone state">
-            Saved phone state: <strong>{phoneContact?.verifiedAt ? 'Verified' : 'Unverified'}</strong>
+            Saved phone state:{' '}
+            <strong>{phoneContact?.verifiedAt ? 'Verified' : 'Unverified'}</strong>
           </p>
           <div className="cm-actions-row">
             <button
@@ -1958,7 +2113,13 @@ const CustomerRegistrationWorkspace = forwardRef<
         <dl className="cm-detail-grid cm-saved-draft-status">
           <div>
             <dt>Profile</dt>
-            <dd>{displayName || derivedDisplayName ? 'Saved' : 'Not saved'}</dd>
+            <dd>
+              {savedDraftRowState(profileSaved, profileDraft, savedProfileDraft) === 'saved'
+                ? 'Saved'
+                : savedDraftRowState(profileSaved, profileDraft, savedProfileDraft) === 'edited'
+                  ? 'Edits not saved'
+                  : 'Not saved'}
+            </dd>
           </div>
           <div>
             <dt>Phone ownership</dt>
@@ -1976,7 +2137,13 @@ const CustomerRegistrationWorkspace = forwardRef<
           </div>
           <div>
             <dt>Address</dt>
-            <dd>{address ? 'Saved as data only' : 'Not recorded'}</dd>
+            <dd>
+              {savedDraftRowState(Boolean(address), addressDraft, savedAddressDraft) === 'saved'
+                ? 'Saved as data only'
+                : savedDraftRowState(Boolean(address), addressDraft, savedAddressDraft) === 'edited'
+                  ? 'Edits not saved'
+                  : 'Not recorded'}
+            </dd>
           </div>
           <div>
             <dt>KYC / operating eligibility</dt>
@@ -2289,49 +2456,52 @@ const CustomerRegistrationWorkspace = forwardRef<
       )}
       {/* C10 — Draft context aside sits beside the step form, as in the approved frame. */}
       <div className="cm-wizard-split">
-      <aside className="cm-card cm-draft-context" aria-label="Draft context">
-        <p className="cm-eyebrow">DRAFT CONTEXT</p>
-        <h3>Draft context</h3>
-        <dl className="cm-detail-grid">
-          <div>
-            <dt>Customer</dt>
-            <dd>
-              {customer
-                ? `${displayName || derivedDisplayName || 'Customer'} · ${customer.reference}`
-                : displayName || derivedDisplayName || 'Not yet named'}
-            </dd>
-          </div>
-          <div>
-            <dt>Record state</dt>
-            <dd>{customer ? 'Draft' : 'Not created yet'}</dd>
-          </div>
-          <div>
-            <dt>Saved through</dt>
-            <dd>
-              {customer
-                ? ['Customer details', 'Contact & verification', 'Residential address', 'Identity metadata'][
-                    Math.min(step, 3)
-                  ]
-                : 'Not created yet'}
-            </dd>
-          </div>
-        </dl>
-        <p className="cm-policy-note" role="note">
-          <strong>Resume the saved record.</strong> If a request is uncertain, reopen its existing
-          draft before creating another.
-        </p>
-      </aside>
-      <fieldset
-        className="cm-wizard-content"
-        disabled={
-          Boolean(exitTarget) ||
-          isSaving ||
-          Boolean(uncertainAction) ||
-          Boolean(pendingIdentityDiscard)
-        }
-      >
-        {stepForm()}
-      </fieldset>
+        <aside className="cm-card cm-draft-context" aria-label="Draft context">
+          <p className="cm-eyebrow">DRAFT CONTEXT</p>
+          <h3>Draft context</h3>
+          <dl className="cm-detail-grid">
+            <div>
+              <dt>Customer</dt>
+              <dd>
+                {customer
+                  ? `${displayName || derivedDisplayName || 'Customer'} · ${customer.reference}`
+                  : displayName || derivedDisplayName || 'Not yet named'}
+              </dd>
+            </div>
+            <div>
+              <dt>Record state</dt>
+              <dd>{customer ? 'Draft' : 'Not created yet'}</dd>
+            </div>
+            <div>
+              <dt>Saved through</dt>
+              <dd>
+                {customer
+                  ? [
+                      'Customer details',
+                      'Contact & verification',
+                      'Residential address',
+                      'Identity metadata',
+                    ][Math.min(step, 3)]
+                  : 'Not created yet'}
+              </dd>
+            </div>
+          </dl>
+          <p className="cm-policy-note" role="note">
+            <strong>Resume the saved record.</strong> If a request is uncertain, reopen its existing
+            draft before creating another.
+          </p>
+        </aside>
+        <fieldset
+          className="cm-wizard-content"
+          disabled={
+            Boolean(exitTarget) ||
+            isSaving ||
+            Boolean(uncertainAction) ||
+            Boolean(pendingIdentityDiscard)
+          }
+        >
+          {stepForm()}
+        </fieldset>
       </div>
     </section>
   );

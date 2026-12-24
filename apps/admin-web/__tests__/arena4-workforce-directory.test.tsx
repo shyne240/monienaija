@@ -253,6 +253,10 @@ test('shows distinct states for failed read, empty directory and search with no 
 
 test('displays staff displayName and supports pagination', async () => {
   (ApiClient.get as jest.Mock)
+    // The screen's initial request is page 1 at its default limit of 20, so
+    // the first response must echo that limit (the batch16 directory
+    // validator refuses a page/limit that does not echo the request). The
+    // limit-5 page below is the response to choosing 5 rows per page.
     .mockResolvedValueOnce({
       data: [
         {
@@ -262,9 +266,9 @@ test('displays staff displayName and supports pagination', async () => {
       ],
       total: 2,
       page: 1,
-      limit: 5,
-      totalPages: 2,
-      hasNextPage: true,
+      limit: 20,
+      totalPages: 1,
+      hasNextPage: false,
       accessMode: 'READ_ONLY',
     })
     .mockResolvedValueOnce({

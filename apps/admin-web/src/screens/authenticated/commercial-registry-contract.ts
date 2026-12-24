@@ -267,6 +267,30 @@ function detailFieldsValid(row: DataRecord, endpoint: string): boolean {
   )
     return false;
   if (endpoint === '/internal/products') {
+    // The editor seeds from this projection and PATCHes by code, so a carried code, name,
+    // description or audit actor must be the recorded text, not a coerced scalar.
+    const text = (value: unknown) =>
+      typeof value === 'string' && value.trim() !== '' && value === value.trim();
+    if (
+      row.code != null &&
+      (typeof row.code !== 'string' || !/^[A-Za-z0-9_]{3,80}$/.test(row.code))
+    )
+      return false;
+    if (row.name != null && !text(row.name)) return false;
+    if (row.description != null && typeof row.description !== 'string') return false;
+    if (row.createdBy != null && !text(row.createdBy)) return false;
+    if (row.updatedBy != null && !text(row.updatedBy)) return false;
+    if (
+      row.currency != null &&
+      (typeof row.currency !== 'string' || !/^[A-Z]{3}$/.test(row.currency))
+    )
+      return false;
+    if (
+      validDate(row.createdAt) &&
+      validDate(row.updatedAt) &&
+      Date.parse(row.updatedAt as string) < Date.parse(row.createdAt as string)
+    )
+      return false;
     if (row.status != null && !STATUS.includes(row.status as string)) return false;
     if (
       row.configurationStatus != null &&

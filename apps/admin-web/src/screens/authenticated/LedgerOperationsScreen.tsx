@@ -90,6 +90,36 @@ function validReversalState(value: unknown, journalId: unknown): boolean {
   return false;
 }
 
+/** Trial-balance account rows: every carried field verifies before a balance is shown as fact.
+ * accountingUnit/status stay optional because older account projections omit them. */
+export function validLedgerAccountList(
+  value: unknown,
+  searchCurrency: string,
+): value is LedgerAccount[] {
+  if (!Array.isArray(value)) return false;
+  const ids = new Set<string>();
+  for (const account of value) {
+    if (!isRecord(account) || !isText(account.id) || ids.has(account.id)) return false;
+    ids.add(account.id);
+    if (
+      !isText(account.code) ||
+      !isText(account.name) ||
+      !isText(account.accountType) ||
+      (account.normalBalance !== 'DEBIT' && account.normalBalance !== 'CREDIT') ||
+      !isCurrency(account.currency) ||
+      (searchCurrency !== '' && account.currency !== searchCurrency) ||
+      (account.status !== undefined && !isText(account.status)) ||
+      (account.accountingUnit !== undefined && !isText(account.accountingUnit)) ||
+      (account.balanceMinor !== undefined &&
+        (typeof account.balanceMinor !== 'string' ||
+          !/^-?\d+$/.test(account.balanceMinor) ||
+          account.balanceMinor === '-0'))
+    )
+      return false;
+  }
+  return true;
+}
+
 function validInstitution(value: unknown): boolean {
   return (
     value === null ||
@@ -529,26 +559,13 @@ const LedgerWorkspace: React.FC<{
       const list = await ApiClient.get<LedgerAccount[]>(`/ledger/accounts${query}`);
       if (request !== generations.current.accounts) return;
       if (
-        !Array.isArray(list) ||
-        list.some(
-          (a) =>
-            !a ||
-            typeof a.id !== 'string' ||
-            typeof a.name !== 'string' ||
-            typeof a.code !== 'string' ||
-            typeof a.currency !== 'string' ||
-            a.code.trim() === '' ||
-            a.name.trim() === '' ||
-            typeof a.accountType !== 'string' ||
-            typeof a.normalBalance !== 'string' ||
-            (searchCurrency !== '' && a.currency !== searchCurrency) ||
-            (a.balanceMinor !== undefined &&
-              (typeof a.balanceMinor !== 'string' || !/^-?\d+$/.test(a.balanceMinor))),
-        )
+        Array.isArray(list) &&
+        new Set(list.map((a) => a?.id)).size !== list.length &&
+        list.every((a) => a && typeof a.id === 'string')
       )
-        throw new Error('Ledger account list returned an invalid response.');
-      if (new Set(list.map((a) => a.id)).size !== list.length)
         throw new Error('Ledger account list returned duplicate accounts.');
+      if (!validLedgerAccountList(list, searchCurrency))
+        throw new Error('Ledger account list returned an invalid response.');
       setAccounts(list);
     } catch (err: any) {
       if (request === generations.current.accounts)

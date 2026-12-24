@@ -171,6 +171,58 @@ export interface SafeRuntimeConfiguration {
   idempotencyRetentionSeconds?: number;
 }
 
+/** Overview service signals are shown as fact, so carried fields must verify; absent
+ * fields stay absent rather than being manufactured. Extra fields are preserved. */
+export function validDiagnosticsSummary(value: unknown): value is LiveDiagnosticsSummary {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const summary = value as Record<string, unknown>;
+  const text = (field: unknown) =>
+    field === undefined ||
+    (typeof field === 'string' && field.trim() !== '' && field === field.trim());
+  const count = (field: unknown) =>
+    field === undefined || (Number.isSafeInteger(field) && (field as number) >= 0);
+  const section = (field: unknown, withCount: boolean) =>
+    field === undefined ||
+    (!!field &&
+      typeof field === 'object' &&
+      !Array.isArray(field) &&
+      text((field as Record<string, unknown>).status) &&
+      (!withCount || count((field as Record<string, unknown>).appliedCount)));
+  return (
+    text(summary.status) &&
+    text(summary.version) &&
+    count(summary.pendingOutbox) &&
+    section(summary.database, false) &&
+    section(summary.migrations, true) &&
+    section(summary.reconciliation, false) &&
+    (summary.timestamp === undefined ||
+      (typeof summary.timestamp === 'string' &&
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/.test(
+          summary.timestamp,
+        ) &&
+        Number.isFinite(Date.parse(summary.timestamp))))
+  );
+}
+
+export function validSafeRuntimeConfiguration(value: unknown): value is SafeRuntimeConfiguration {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const config = value as Record<string, unknown>;
+  const text = (field: unknown) =>
+    field === undefined ||
+    (typeof field === 'string' && field.trim() !== '' && field === field.trim());
+  const seconds = (field: unknown) =>
+    field === undefined || (typeof field === 'number' && Number.isFinite(field) && field >= 0);
+  return (
+    text(config.environment) &&
+    text(config.version) &&
+    text(config.apiVersion) &&
+    seconds(config.outboxRetryDelaySeconds) &&
+    seconds(config.outboxRetentionSeconds) &&
+    seconds(config.auditRetentionSeconds) &&
+    seconds(config.idempotencyRetentionSeconds)
+  );
+}
+
 export interface LiveDiagnosticsSummary {
   status?: string;
   version?: string;
@@ -752,6 +804,195 @@ async function fetchRegistryEvents(): Promise<RegistryEventItem[]> {
   return rows;
 }
 
+const isSingleTokenText = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0 && !/\s/.test(value);
+const isNonBlankText = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0;
+const optionalNullableNonBlankText = (value: unknown): boolean =>
+  value === undefined || value === null || isNonBlankText(value);
+const optionalNullableRecordedTime = (value: unknown): boolean =>
+  value === undefined || value === null || validDiagnosticTime(value);
+
+/**
+ * N16/N24: a template version row is usable for the reopened active
+ * SMS/Email version and its history only when its identity echoes the
+ * requested event/channel and every field it carries is verified. A blank
+ * or padded id/locale, a blank body, a blank/non-text or multi-line
+ * subject, or malformed creator/time fields must fail the read closed
+ * instead of being mapped into a version the operator would reopen.
+ * Absent optional fields stay absent, never invented.
+ */
+export function validTemplateVersionRow(
+  value: unknown,
+  eventType: string,
+  channel: ManagedNotificationChannel,
+): value is RegistryTemplateRow {
+  if (!isPlainObject(value)) return false;
+  return (
+    isSingleTokenText(value.id) &&
+    value.eventType === eventType &&
+    value.channel === channel &&
+    isSingleTokenText(value.locale) &&
+    Number.isSafeInteger(value.version) &&
+    Number(value.version) >= 1 &&
+    typeof value.active === 'boolean' &&
+    isNonBlankText(value.body) &&
+    (value.subject === undefined ||
+      value.subject === null ||
+      (isNonBlankText(value.subject) && !/[\r\n]/.test(value.subject))) &&
+    optionalNullableNonBlankText(value.createdBy) &&
+    (value.createdAt === undefined || validDiagnosticTime(value.createdAt))
+  );
+}
+
+/**
+ * One event/channel page cannot carry two rows with the same id or version,
+ * or two active versions: the reopened active version would be ambiguous.
+ */
+export function validTemplateVersionPage(
+  rows: unknown,
+  eventType: string,
+  channel: ManagedNotificationChannel,
+): rows is RegistryTemplateRow[] {
+  if (!Array.isArray(rows)) return false;
+  const ids = new Set<string>();
+  const versions = new Set<number>();
+  let activeCount = 0;
+  for (const row of rows) {
+    if (!validTemplateVersionRow(row, eventType, channel)) return false;
+    if (ids.has(row.id) || versions.has(row.version)) return false;
+    ids.add(row.id);
+    versions.add(row.version);
+    if (row.active) activeCount += 1;
+  }
+  return activeCount <= 1;
+}
+
+const PROVIDER_PROPOSAL_STATUSES = ['REQUESTED', 'APPROVED', 'REJECTED', 'ACTIVATED'] as const;
+const PROVIDER_CREDENTIAL_ACTIONS = [
+  'KEEP_EXISTING',
+  'SET_ENCRYPTED',
+  'USE_ENV_SECRET',
+  'CLEAR',
+] as const;
+
+/**
+ * N20: a provider proposal is reviewable/activatable only as a verified
+ * recorded state. Unknown credential actions, blank reason/provider/
+ * identities, malformed proposed fields or decision/activation times, and
+ * status contradictions (a resulting version before activation, an
+ * activated proposal with no resulting version, decision or activation
+ * fields recorded before they can exist) must fail closed instead of
+ * rendering as a checker decision or an applied configuration. Fields a
+ * row does not carry stay unverified, never invented.
+ */
+export function validProviderConfigProposal(value: unknown): value is ProviderConfigProposal {
+  if (!isPlainObject(value)) return false;
+  const status = value.status as string;
+  if (!PROVIDER_PROPOSAL_STATUSES.includes(status as (typeof PROVIDER_PROPOSAL_STATUSES)[number])) {
+    return false;
+  }
+  const domainAuth = value.proposedDomainAuthentication;
+  const domainAuthValid =
+    domainAuth === undefined ||
+    domainAuth === null ||
+    (isPlainObject(domainAuth) &&
+      ['spfConfigured', 'dkimConfigured', 'dmarcConfigured'].every(
+        (key) => typeof domainAuth[key] === 'boolean',
+      ));
+  const resultingVersion = value.resultingVersion;
+  const resultingValid =
+    status === 'ACTIVATED'
+      ? Number.isSafeInteger(resultingVersion) && Number(resultingVersion) >= 1
+      : resultingVersion === undefined || resultingVersion === null;
+  const decidedValid =
+    status === 'REQUESTED'
+      ? (value.decidedBy === undefined || value.decidedBy === null) &&
+        (value.decidedAt === undefined || value.decidedAt === null)
+      : optionalNullableNonBlankText(value.decidedBy) &&
+        optionalNullableRecordedTime(value.decidedAt);
+  const activatedValid =
+    status === 'ACTIVATED'
+      ? optionalNullableNonBlankText(value.activatedBy) &&
+        optionalNullableRecordedTime(value.activatedAt)
+      : (value.activatedBy === undefined || value.activatedBy === null) &&
+        (value.activatedAt === undefined || value.activatedAt === null);
+  return (
+    isSingleTokenText(value.id) &&
+    (value.channel === 'SMS' || value.channel === 'EMAIL') &&
+    Number.isSafeInteger(value.expectedVersion) &&
+    Number(value.expectedVersion) >= 0 &&
+    isSingleTokenText(value.proposedProvider) &&
+    typeof value.proposedEnabled === 'boolean' &&
+    (value.proposedBaseUrl === undefined ||
+      value.proposedBaseUrl === null ||
+      (isNonBlankText(value.proposedBaseUrl) &&
+        value.proposedBaseUrl.startsWith('https://') &&
+        !/\s/.test(value.proposedBaseUrl))) &&
+    (value.proposedRequestTimeoutMs === undefined ||
+      (Number.isSafeInteger(value.proposedRequestTimeoutMs) &&
+        Number(value.proposedRequestTimeoutMs) > 0)) &&
+    optionalNullableNonBlankText(value.proposedSenderId) &&
+    optionalNullableNonBlankText(value.proposedFromEmail) &&
+    (value.proposedFromName === undefined ||
+      value.proposedFromName === null ||
+      (isNonBlankText(value.proposedFromName) && !/[\r\n]/.test(value.proposedFromName))) &&
+    optionalNullableNonBlankText(value.proposedReplyToEmail) &&
+    PROVIDER_CREDENTIAL_ACTIONS.includes(
+      value.credentialAction as (typeof PROVIDER_CREDENTIAL_ACTIONS)[number],
+    ) &&
+    optionalNullableNonBlankText(value.proposedKeyFingerprint) &&
+    optionalNullableNonBlankText(value.proposedEncryptionKeyVersion) &&
+    domainAuthValid &&
+    isNonBlankText(value.reason) &&
+    isSingleTokenText(value.proposerPrincipalId) &&
+    (value.approvalId === undefined || isSingleTokenText(value.approvalId)) &&
+    (value.actionFingerprint === undefined || isSingleTokenText(value.actionFingerprint)) &&
+    optionalNullableNonBlankText(value.decisionReason) &&
+    decidedValid &&
+    activatedValid &&
+    resultingValid &&
+    (value.createdAt === undefined || validDiagnosticTime(value.createdAt)) &&
+    (value.updatedAt === undefined || validDiagnosticTime(value.updatedAt)) &&
+    !(
+      validDiagnosticTime(value.createdAt) &&
+      validDiagnosticTime(value.updatedAt) &&
+      Date.parse(value.updatedAt as string) < Date.parse(value.createdAt as string)
+    )
+  );
+}
+
+function requireProviderProposalReceipt(
+  value: unknown,
+  expected: {
+    id?: string;
+    status: ProviderConfigProposal['status'];
+    channel?: ManagedProviderChannel;
+    provider?: string;
+    enabled?: boolean;
+    expectedVersion?: number;
+    credentialAction?: string;
+  },
+): ProviderConfigProposal {
+  if (
+    !validProviderConfigProposal(value) ||
+    value.status !== expected.status ||
+    (expected.id !== undefined && value.id !== expected.id) ||
+    (expected.channel !== undefined && value.channel !== expected.channel) ||
+    (expected.provider !== undefined && value.proposedProvider !== expected.provider) ||
+    (expected.enabled !== undefined && value.proposedEnabled !== expected.enabled) ||
+    (expected.expectedVersion !== undefined &&
+      value.expectedVersion !== expected.expectedVersion) ||
+    (expected.credentialAction !== undefined &&
+      value.credentialAction !== expected.credentialAction)
+  ) {
+    throw new Error(
+      'Provider proposal outcome not confirmed. Refresh the provider proposals before retrying.',
+    );
+  }
+  return value;
+}
+
 async function fetchTemplatePage(
   eventType: string,
   channel: ManagedNotificationChannel,
@@ -772,21 +1013,22 @@ async function fetchTemplatePage(
         ),
     );
   if (!validList) throw new Error('Template registry returned an invalid list.');
+  // An envelope that carries its own identity must echo the requested
+  // event/channel; a page for another event must not reopen as this one.
+  if (isPlainObject(res)) {
+    if (
+      (res.eventType !== undefined && res.eventType !== eventType) ||
+      (res.channel !== undefined && res.channel !== channel) ||
+      (res.locale !== undefined && !isSingleTokenText(res.locale)) ||
+      (res.nextBeforeVersion !== undefined &&
+        res.nextBeforeVersion !== null &&
+        !(Number.isSafeInteger(res.nextBeforeVersion) && Number(res.nextBeforeVersion) >= 1))
+    ) {
+      throw new Error('Template registry returned invalid or mismatched versions.');
+    }
+  }
   const rows = extractArray<RegistryTemplateRow>(res);
-  if (
-    rows.some(
-      (row) =>
-        !row ||
-        typeof row.id !== 'string' ||
-        row.eventType !== eventType ||
-        row.channel !== channel ||
-        typeof row.locale !== 'string' ||
-        !Number.isSafeInteger(row.version) ||
-        row.version < 1 ||
-        typeof row.active !== 'boolean' ||
-        typeof row.body !== 'string',
-    )
-  )
+  if (!validTemplateVersionPage(rows, eventType, channel))
     throw new Error('Template registry returned invalid or mismatched versions.');
   return rows;
 }
@@ -984,7 +1226,9 @@ export const NotificationManagementApi = {
           return rows.map(mapRegistryTemplate);
         }
         const editableEventTypes = params?.editableEventTypes
-          ? params.editableEventTypes.filter((et) => !SECURITY_LOCKED_EVENT_TYPES.has(et))
+          ? [...new Set(params.editableEventTypes)].filter(
+              (et) => isSingleTokenText(et) && !SECURITY_LOCKED_EVENT_TYPES.has(et),
+            )
           : (await fetchRegistryEvents())
               .filter(
                 (event) =>
@@ -1093,6 +1337,16 @@ export const NotificationManagementApi = {
         const expectedVersion = body.expectedVersion;
         if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1)
           throw new Error('A confirmed active template snapshot is required.');
+        if (
+          !isPlainObject(version) ||
+          !isSingleTokenText(version.eventType) ||
+          (version.channel !== 'SMS' && version.channel !== 'EMAIL') ||
+          !Number.isSafeInteger(version.version) ||
+          version.version < 1 ||
+          (body.comment !== undefined && typeof body.comment !== 'string')
+        ) {
+          throw new Error('A verified template version row is required.');
+        }
         const created = await ApiClient.post<RegistryChangeCreation>(
           '/internal/notifications/changes',
           {
@@ -1551,18 +1805,46 @@ export const NotificationManagementApi = {
         )
           throw new Error('Notification queue response could not be verified.');
         const rows = extractArray<RegistryChangeRow>(res);
+        // N16/N24: the queue row is the identity a reopen is offered from.
+        // A padded/duplicate approval id, a malformed event/channel/creator/
+        // time, or a row contradicting the requested status filter must not
+        // be mapped into a change record. An unrecognised status still maps
+        // to UNKNOWN (never applied) when no filter was requested.
+        const seenApprovalIds = new Set<string>();
+        const knownServerStatuses = [
+          'REQUESTED',
+          'APPROVED',
+          'REJECTED',
+          'CANCELLED',
+          'CONSUMED',
+          'EXPIRED',
+        ];
         if (
-          rows.some(
-            (row) =>
-              !row ||
-              typeof row.approvalId !== 'string' ||
-              !row.approvalId ||
-              !['TEMPLATE', 'TEMPLATE_ROLLBACK', 'CONFIGURATION'].includes(row.type) ||
-              typeof row.createdBy !== 'string' ||
-              !row.createdBy ||
-              typeof row.createdAt !== 'string' ||
-              typeof row.status !== 'string',
-          )
+          rows.some((row) => {
+            if (!isPlainObject(row)) return true;
+            if (!isSingleTokenText(row.approvalId) || seenApprovalIds.has(row.approvalId)) {
+              return true;
+            }
+            seenApprovalIds.add(row.approvalId);
+            return (
+              !['TEMPLATE', 'TEMPLATE_ROLLBACK', 'CONFIGURATION'].includes(row.type as string) ||
+              !isNonBlankText(row.createdBy) ||
+              !validDiagnosticTime(row.createdAt) ||
+              typeof row.status !== 'string' ||
+              row.status.trim() === '' ||
+              (mappedStatus !== undefined &&
+                knownServerStatuses.includes(mappedStatus) &&
+                row.status !== mappedStatus) ||
+              (row.eventType !== undefined &&
+                row.eventType !== null &&
+                !isSingleTokenText(row.eventType)) ||
+              (row.channel !== undefined &&
+                row.channel !== null &&
+                !['EVENT', 'SMS', 'EMAIL', 'MULTI'].includes(row.channel as string)) ||
+              !optionalNullableNonBlankText(row.approvedBy) ||
+              !optionalNullableRecordedTime(row.expiresAt)
+            );
+          })
         )
           throw new Error('Notification queue contains an invalid entry.');
         const enriched = await Promise.all(
@@ -1582,7 +1864,22 @@ export const NotificationManagementApi = {
             candidate?.approvalId === row.approvalId &&
             candidate.change?.type === row.type &&
             candidate.change.eventType === row.eventType &&
-            candidate.change.channel === row.channel
+            candidate.change.channel === row.channel &&
+            (candidate.status === undefined || candidate.status === row.status) &&
+            (candidate.createdBy === undefined || candidate.createdBy === row.createdBy) &&
+            (candidate.reason === undefined || typeof candidate.reason === 'string') &&
+            (candidate.change.subject === undefined ||
+              candidate.change.subject === null ||
+              typeof candidate.change.subject === 'string') &&
+            (candidate.change.body === undefined || typeof candidate.change.body === 'string') &&
+            (candidate.change.enabled === undefined ||
+              typeof candidate.change.enabled === 'boolean') &&
+            (candidate.change.sourceVersion === undefined ||
+              (Number.isSafeInteger(candidate.change.sourceVersion) &&
+                candidate.change.sourceVersion >= 1)) &&
+            (candidate.change.expectedVersion === undefined ||
+              (Number.isSafeInteger(candidate.change.expectedVersion) &&
+                candidate.change.expectedVersion >= 0))
               ? candidate
               : null;
           const change = detail?.change;
@@ -1900,14 +2197,19 @@ export const NotificationManagementApi = {
    * LIVE TODAY — Operational diagnostics (`OperationsController.getDiagnostics`, requires `diagnostics.view`).
    */
   async getDiagnostics(): Promise<LiveDiagnosticsSummary> {
-    return ApiClient.get<LiveDiagnosticsSummary>('/internal/diagnostics');
+    const raw = await ApiClient.get<unknown>('/internal/diagnostics');
+    if (!validDiagnosticsSummary(raw))
+      throw new Error('Diagnostics response could not be verified.');
+    return raw;
   },
 
   /**
    * LIVE TODAY — Safe non-secret runtime configuration (`ProductionController.getConfiguration`).
    */
   async getSafeRuntimeConfig(): Promise<SafeRuntimeConfiguration> {
-    const raw = await ApiClient.get<SafeRuntimeConfiguration>('/internal/configuration');
+    const raw = await ApiClient.get<unknown>('/internal/configuration');
+    if (!validSafeRuntimeConfiguration(raw))
+      throw new Error('Runtime configuration response could not be verified.');
     return sanitizeProviderStatusForDisplay(raw);
   },
 
@@ -2086,25 +2388,16 @@ export const NotificationManagementApi = {
             : Array.isArray(record?.items)
               ? record.items
               : null;
+        const seenProposalIds = new Set<string>();
         if (
           !rows ||
           rows.some((value: unknown) => {
-            if (!value || typeof value !== 'object' || Array.isArray(value)) return true;
-            const row = value as Partial<ProviderConfigProposal>;
+            if (!validProviderConfigProposal(value)) return true;
+            if (seenProposalIds.has(value.id)) return true;
+            seenProposalIds.add(value.id);
             return (
-              typeof row.id !== 'string' ||
-              !row.id.trim() ||
-              !['SMS', 'EMAIL'].includes(row.channel ?? '') ||
-              !['REQUESTED', 'APPROVED', 'REJECTED', 'ACTIVATED'].includes(row.status ?? '') ||
-              typeof row.proposerPrincipalId !== 'string' ||
-              !row.proposerPrincipalId.trim() ||
-              typeof row.proposedProvider !== 'string' ||
-              !row.proposedProvider.trim() ||
-              typeof row.proposedEnabled !== 'boolean' ||
-              !Number.isSafeInteger(row.expectedVersion) ||
-              (row.expectedVersion as number) < 0 ||
-              typeof row.credentialAction !== 'string' ||
-              typeof row.reason !== 'string'
+              (params?.channel !== undefined && value.channel !== params.channel) ||
+              (params?.status !== undefined && value.status !== params.status)
             );
           })
         )
@@ -2126,6 +2419,14 @@ export const NotificationManagementApi = {
       payload,
       { idempotencyKey },
     );
+    requireProviderProposalReceipt(raw, {
+      status: 'REQUESTED',
+      channel: payload.channel,
+      provider: payload.provider,
+      enabled: payload.enabled,
+      expectedVersion: payload.expectedVersion,
+      credentialAction: payload.credentialAction,
+    });
     return sanitizeProviderStatusForDisplay(raw);
   },
 
@@ -2137,11 +2438,15 @@ export const NotificationManagementApi = {
     comment?: string,
     idempotencyKey = generateNotificationIdempotencyKey(),
   ): Promise<ProviderConfigProposal> {
+    if (!isSingleTokenText(proposalId) || (comment !== undefined && typeof comment !== 'string')) {
+      throw new Error('A verified provider proposal is required.');
+    }
     const raw = await ApiClient.post<ProviderConfigProposal>(
       `/internal/notifications/provider-config/proposals/${encodeURIComponent(proposalId)}/approve`,
       comment ? { comment } : {},
       { idempotencyKey },
     );
+    requireProviderProposalReceipt(raw, { id: proposalId, status: 'APPROVED' });
     return sanitizeProviderStatusForDisplay(raw);
   },
 
@@ -2153,11 +2458,15 @@ export const NotificationManagementApi = {
     comment?: string,
     idempotencyKey = generateNotificationIdempotencyKey(),
   ): Promise<ProviderConfigProposal> {
+    if (!isSingleTokenText(proposalId) || (comment !== undefined && typeof comment !== 'string')) {
+      throw new Error('A verified provider proposal is required.');
+    }
     const raw = await ApiClient.post<ProviderConfigProposal>(
       `/internal/notifications/provider-config/proposals/${encodeURIComponent(proposalId)}/reject`,
       comment ? { comment } : {},
       { idempotencyKey },
     );
+    requireProviderProposalReceipt(raw, { id: proposalId, status: 'REJECTED' });
     return sanitizeProviderStatusForDisplay(raw);
   },
 
@@ -2168,6 +2477,9 @@ export const NotificationManagementApi = {
     proposalId: string,
     idempotencyKey = generateNotificationIdempotencyKey(),
   ): Promise<{ proposal: ProviderConfigProposal; configuration: ProviderChannelSnapshot }> {
+    if (!isSingleTokenText(proposalId)) {
+      throw new Error('A verified provider proposal is required.');
+    }
     const raw = await ApiClient.post<{
       proposal: ProviderConfigProposal;
       configuration: ProviderChannelSnapshot;
@@ -2176,6 +2488,22 @@ export const NotificationManagementApi = {
       {},
       { idempotencyKey },
     );
+    // Activation is applied only from the resulting version of this exact
+    // proposal, and the returned configuration must be that version/channel.
+    const proposal = requireProviderProposalReceipt(raw?.proposal, {
+      id: proposalId,
+      status: 'ACTIVATED',
+    });
+    const configuration = raw?.configuration as Record<string, unknown> | undefined;
+    if (
+      !isPlainObject(configuration) ||
+      (configuration.channel !== undefined && configuration.channel !== proposal.channel) ||
+      (configuration.version !== undefined && configuration.version !== proposal.resultingVersion)
+    ) {
+      throw new Error(
+        'Provider proposal outcome not confirmed. Refresh the provider proposals before retrying.',
+      );
+    }
     return sanitizeProviderStatusForDisplay(raw);
   },
 

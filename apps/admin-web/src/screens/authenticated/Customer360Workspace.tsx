@@ -268,6 +268,363 @@ function validateBalance(value: unknown, wallet: WalletSummary): WalletBalance |
   };
 }
 
+// C07/C09 read boundaries: activity, phone-verification and restriction
+// reads are verified before they are shown as recorded state. Pagination
+// and identity fields may be omitted by supported reads, but a present
+// field must echo the request; malformed reads stay unavailable.
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
+function isNonBlankText(value: unknown): value is string {
+  return typeof value === 'string' && Boolean(value.trim()) && !/[\x00-\x1f\x7f]/.test(value);
+}
+function isToken(value: unknown): value is string {
+  return isNonBlankText(value) && value === value.trim() && !/\s/.test(value);
+}
+function isVerifiedDateValue(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/.exec(
+    value,
+  );
+  if (!match) return false;
+  const [, year, month, day] = match;
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  return (
+    date.getUTCFullYear() === Number(year) &&
+    date.getUTCMonth() === Number(month) - 1 &&
+    date.getUTCDate() === Number(day) &&
+    Number.isFinite(Date.parse(value))
+  );
+}
+
+export function validCustomerTransactionList(value: unknown): boolean {
+  if (!isPlainRecord(value) || !Array.isArray(value.items)) return false;
+  const items = value.items as unknown[];
+  if (items.length > 5 || !items.every(isPlainRecord)) return false;
+  const records = items as Array<Record<string, unknown>>;
+  if (new Set(records.map((record) => record.id)).size !== records.length) return false;
+  const pagination = value.pagination;
+  if (pagination != null) {
+    if (!isPlainRecord(pagination)) return false;
+    const { page, limit, total, totalPages, hasNextPage } = pagination;
+    if (page !== undefined && page !== 1) return false;
+    if (limit !== undefined && limit !== 5) return false;
+    if (
+      total !== undefined &&
+      (!Number.isSafeInteger(total) || (total as number) < records.length)
+    )
+      return false;
+    if (
+      totalPages !== undefined &&
+      (!Number.isSafeInteger(totalPages) ||
+        (totalPages as number) < 0 ||
+        (total !== undefined &&
+          ((total === 0 && ![0, 1].includes(totalPages as number)) ||
+            ((total as number) > 0 && (totalPages as number) < 1))))
+    )
+      return false;
+    if (hasNextPage !== undefined && typeof hasNextPage !== 'boolean') return false;
+    if (
+      typeof hasNextPage === 'boolean' &&
+      total !== undefined &&
+      hasNextPage !== (total as number) > records.length &&
+      records.length === 5
+    )
+      return false;
+    if (
+      typeof hasNextPage === 'boolean' &&
+      totalPages !== undefined &&
+      hasNextPage !== (totalPages as number) > 1
+    )
+      return false;
+  }
+  return records.every(
+    (record) =>
+      isToken(record.id) &&
+      isToken(record.type) &&
+      isToken(record.status) &&
+      ((typeof record.amountMinor === 'string' && /^-?\d+$/.test(record.amountMinor)) ||
+        Number.isSafeInteger(record.amountMinor)) &&
+      typeof record.currency === 'string' &&
+      /^[A-Z]{3}$/.test(record.currency) &&
+      isToken(record.direction) &&
+      isVerifiedDateValue(record.createdAt) &&
+      (record.reference == null || isNonBlankText(record.reference)) &&
+      (record.narration == null || typeof record.narration === 'string'),
+  );
+}
+
+export function validCustomerPhoneVerification(value: unknown, customerId: string): boolean {
+  if (!isPlainRecord(value)) return false;
+  if ('customerId' in value && value.customerId !== customerId) return false;
+  if (value.customerStatus !== undefined && !isToken(value.customerStatus)) return false;
+  if (!Array.isArray(value.phones) || !value.phones.every(isPlainRecord)) return false;
+  const phones = value.phones as Array<Record<string, unknown>>;
+  return Boolean(
+    isPlainRecord(value.activationGate) &&
+      typeof value.activationGate.verifiedPrimaryPhone === 'boolean' &&
+      phones.filter((phone) => phone.isPrimary === true).length <= 1 &&
+      phones.every(
+        (phone) =>
+          typeof phone.isPrimary === 'boolean' &&
+          isNonBlankText(phone.maskedValue) &&
+          (phone.verifiedAt == null || isVerifiedDateValue(phone.verifiedAt)),
+      ),
+  );
+}
+
+export function validCustomerActiveRestrictions(value: unknown): string[] | null {
+  if (!Array.isArray(value) || !value.every(isPlainRecord)) return null;
+  const records = value as Array<Record<string, unknown>>;
+  if (
+    new Set(records.map((record) => record.id)).size !== records.length ||
+    !records.every(
+      (record) =>
+        isToken(record.id) && isToken(record.type) && typeof record.isActive === 'boolean',
+    )
+  )
+    return null;
+  const active = records
+    .filter((record) => record.isActive === true)
+    .map((record) => record.type as string);
+  return new Set(active).size === active.length ? active : null;
+}
+
+function isSingleToken(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() === value && value !== '' && !/\s/.test(value);
+}
+
+function isVerifiedTimestamp(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(
+      value,
+    ) &&
+    !Number.isNaN(Date.parse(value))
+  );
+}
+
+const LIFECYCLE_STATUSES = ['DRAFT', 'ACTIVE', 'SUSPENDED', 'CLOSED'];
+
+/**
+ * C17 — the exact lifecycle transitions this workspace may offer or confirm, with the grant each
+ * one needs. The review dialog and the confirm handler share this check, so a stale dialog (the
+ * customer's status moved, or the session is read-only) can never PATCH a transition the screen
+ * would no longer offer.
+ */
+export function lifecycleTransitionAllowed(
+  currentStatus: string,
+  nextStatus: string,
+  scopes: readonly string[],
+  readOnlyPrincipal: boolean,
+): boolean {
+  if (readOnlyPrincipal || currentStatus === nextStatus) return false;
+  if (nextStatus === 'ACTIVE')
+    return (
+      (currentStatus === 'DRAFT' || currentStatus === 'SUSPENDED') &&
+      scopes.includes('customer.activate')
+    );
+  if (nextStatus === 'SUSPENDED')
+    return currentStatus === 'ACTIVE' && scopes.includes('customer.suspend');
+  if (nextStatus === 'CLOSED')
+    return LIFECYCLE_STATUSES.includes(currentStatus) && scopes.includes('customer.close');
+  return false;
+}
+
+/**
+ * C18/C19/C20/C21 — a lifecycle receipt or reopened record is only verified state when every
+ * field the header and recorded-change panel render is present and well-formed for THIS
+ * customer. A receipt carrying only id+status must not overwrite the verified record, and a
+ * malformed reopened record must not read as "confirmed".
+ */
+export function validDirectoryCustomer(
+  value: unknown,
+  customerId: string,
+): DirectoryCustomer | null {
+  if (!isPlainRecord(value)) return null;
+  if (value.id !== customerId) return null;
+  if (!isNonBlankText(value.reference)) return null;
+  if (value.type !== 'INDIVIDUAL' && value.type !== 'BUSINESS') return null;
+  if (!LIFECYCLE_STATUSES.includes(value.status as string)) return null;
+  if (!isSingleToken(value.kycLevel) || !isSingleToken(value.kycStatus)) return null;
+  const createdAtOk =
+    isVerifiedTimestamp(value.createdAt) ||
+    (value.createdAt instanceof Date && !Number.isNaN(value.createdAt.getTime()));
+  if (!createdAtOk) return null;
+  for (const name of [value.displayName, value.legalName]) {
+    if (name !== undefined && name !== null && !isNonBlankText(name)) return null;
+  }
+  if (value.primaryContact !== undefined && value.primaryContact !== null) {
+    const contact = value.primaryContact;
+    if (
+      !isPlainRecord(contact) ||
+      !isSingleToken(contact.type) ||
+      !isNonBlankText(contact.maskedValue) ||
+      typeof contact.isVerified !== 'boolean'
+    )
+      return null;
+  }
+  return value as unknown as DirectoryCustomer;
+}
+
+/** C18/C19 actor label: only a well-formed recorded role may name the actor. */
+export function recordedChangeActor(roles: unknown): string {
+  const role = Array.isArray(roles) ? roles[0] : undefined;
+  return isSingleToken(role)
+    ? `${role.replace(/_/g, ' ').toLowerCase()} (authenticated operator)`
+    : 'Authenticated operator';
+}
+
+/**
+ * C20/C21 overview read boundaries. Each read is verified before the reopened Overview renders
+ * it; an unverified read is unavailable, never a guessed fact about this customer.
+ */
+export function validPhoneVerification(
+  value: unknown,
+  customerId: string,
+): PhoneVerificationSummary | null {
+  if (!isPlainRecord(value) || value.customerId !== customerId) return null;
+  if (
+    value.customerStatus !== undefined &&
+    !LIFECYCLE_STATUSES.includes(value.customerStatus as string)
+  )
+    return null;
+  if (!Array.isArray(value.phones)) return null;
+  if (
+    !isPlainRecord(value.activationGate) ||
+    typeof value.activationGate.verifiedPrimaryPhone !== 'boolean'
+  )
+    return null;
+  let primaries = 0;
+  let verifiedPrimary = false;
+  for (const phone of value.phones) {
+    if (!isPlainRecord(phone)) return null;
+    if (typeof phone.isPrimary !== 'boolean' || !isNonBlankText(phone.maskedValue)) return null;
+    if (phone.verifiedAt !== null && !isVerifiedTimestamp(phone.verifiedAt)) return null;
+    if (phone.isPrimary) {
+      primaries += 1;
+      if (phone.verifiedAt !== null) verifiedPrimary = true;
+    }
+  }
+  if (primaries > 1) return null;
+  // The gate may not claim a verified primary phone the same payload does not carry.
+  if (value.activationGate.verifiedPrimaryPhone && !verifiedPrimary) return null;
+  return value as unknown as PhoneVerificationSummary;
+}
+
+export function validReadiness(value: unknown): ReadinessSummary | null {
+  if (!isPlainRecord(value)) return null;
+  if (value.status !== 'READY' && value.status !== 'NOT_READY') return null;
+  if (
+    value.onboardingStatus !== undefined &&
+    value.onboardingStatus !== null &&
+    !isSingleToken(value.onboardingStatus)
+  )
+    return null;
+  if (!Array.isArray(value.missing)) return null;
+  const missing = new Set<string>();
+  for (const item of value.missing) {
+    if (!isSingleToken(item) || missing.has(item)) return null;
+    missing.add(item);
+  }
+  if (value.status === 'READY' && missing.size > 0) return null;
+  return value as unknown as ReadinessSummary;
+}
+
+export function validEligibility(value: unknown): EligibilitySummary | null {
+  if (!isPlainRecord(value)) return null;
+  if (value.status !== null && !isSingleToken(value.status)) return null;
+  if (
+    value.statusChangedAt !== null &&
+    value.statusChangedAt !== undefined &&
+    !isVerifiedTimestamp(value.statusChangedAt) &&
+    !(value.statusChangedAt instanceof Date && !Number.isNaN(value.statusChangedAt.getTime()))
+  )
+    return null;
+  if (value.decisionRecorded !== undefined && typeof value.decisionRecorded !== 'boolean')
+    return null;
+  // "No decision recorded" and a recorded status cannot both be true of one payload.
+  if (value.decisionRecorded === false && value.status !== null) return null;
+  if (value.decisionRecorded === true && value.status === null) return null;
+  return value as unknown as EligibilitySummary;
+}
+
+export function validOperatingStatus(
+  value: unknown,
+  customerId: string,
+): OperatingStatusSummary | null {
+  if (!isPlainRecord(value) || value.customerId !== customerId) return null;
+  if (!isSingleToken(value.status) || typeof value.canOperate !== 'boolean') return null;
+  if (value.eligibilityStatus !== null && !isSingleToken(value.eligibilityStatus)) return null;
+  if (value.decisionRecorded !== undefined && typeof value.decisionRecorded !== 'boolean')
+    return null;
+  if (value.status === 'NO_DECISION_RECORDED' && value.decisionRecorded === true) return null;
+  return value as unknown as OperatingStatusSummary;
+}
+
+/** Active restriction types, or null when the read is unverified (never an empty list). */
+export function activeRestrictionTypes(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const ids = new Set<string>();
+  const types: string[] = [];
+  for (const row of value) {
+    if (!isPlainRecord(row)) return null;
+    if (!isNonBlankText(row.id) || ids.has(row.id)) return null;
+    ids.add(row.id);
+    if (!isSingleToken(row.type) || typeof row.isActive !== 'boolean') return null;
+    if (row.isActive && !types.includes(row.type)) types.push(row.type);
+  }
+  return types;
+}
+
+export function validTransactionList(value: unknown): TransactionList | null {
+  if (!isPlainRecord(value) || !Array.isArray(value.items)) return null;
+  const ids = new Set<string>();
+  for (const item of value.items) {
+    if (!isPlainRecord(item)) return null;
+    if (!isNonBlankText(item.id) || ids.has(item.id)) return null;
+    ids.add(item.id);
+    if (!isSingleToken(item.type) || !isSingleToken(item.status)) return null;
+    if (!isSingleToken(item.direction)) return null;
+    const amountOk =
+      (typeof item.amountMinor === 'string' && /^-?\d+$/.test(item.amountMinor)) ||
+      (typeof item.amountMinor === 'number' && Number.isSafeInteger(item.amountMinor));
+    if (!amountOk) return null;
+    if (typeof item.currency !== 'string' || !/^[A-Z]{3}$/.test(item.currency)) return null;
+    const createdAtOk =
+      isVerifiedTimestamp(item.createdAt) ||
+      (item.createdAt instanceof Date && !Number.isNaN(item.createdAt.getTime()));
+    if (!createdAtOk) return null;
+    for (const text of [item.reference, item.narration]) {
+      if (text !== undefined && text !== null && typeof text !== 'string') return null;
+    }
+  }
+  if (value.pagination !== undefined && value.pagination !== null) {
+    const page = value.pagination;
+    if (!isPlainRecord(page)) return null;
+    // The request is page=1&limit=5; a different echo is a different page than the one shown.
+    if (page.page !== undefined && page.page !== 1) return null;
+    if (page.limit !== undefined && page.limit !== 5) return null;
+    if (page.total !== undefined) {
+      if (!Number.isSafeInteger(page.total) || (page.total as number) < value.items.length)
+        return null;
+    }
+    if (page.totalPages !== undefined) {
+      if (!Number.isSafeInteger(page.totalPages) || (page.totalPages as number) < 0) return null;
+    }
+    if (page.hasNextPage !== undefined) {
+      if (typeof page.hasNextPage !== 'boolean') return null;
+      if (
+        page.hasNextPage &&
+        Number.isSafeInteger(page.total) &&
+        (page.total as number) <= value.items.length
+      )
+        return null;
+    }
+  }
+  return value as unknown as TransactionList;
+}
+
 async function safeGet<T>(path: string): Promise<SafeResult<T>> {
   try {
     return { value: await ApiClient.get<T>(path) };
@@ -338,16 +695,158 @@ function activationRefusalMessage(status: number | undefined, message: string): 
   return null;
 }
 
-function normalizeRegistrationReview(
-  value: RegistrationReview | null,
+const REQUIREMENT_STATES = ['MET', 'OUTSTANDING', 'UNAVAILABLE', 'BLOCKED'];
+
+/**
+ * C20/C21 — the registration review is verified before the reopened Overview (and the review
+ * panel it feeds) renders it. Every field those surfaces dereference is checked; a malformed,
+ * duplicated or cross-customer payload is unavailable rather than a half-empty readiness table
+ * a reviewer could read as "requirement not met".
+ */
+export function normalizeRegistrationReview(
+  value: unknown,
   customerId: string,
 ): RegistrationReview | null {
-  if (!value || typeof value !== 'object') return null;
-  if (value.customerId !== customerId) return null;
-  if (!Array.isArray(value.requirements) || !Array.isArray(value.outstanding)) return null;
+  if (!isPlainRecord(value) || value.customerId !== customerId) return null;
+  if (!isNonBlankText(value.reference) || !isSingleToken(value.customerType)) return null;
+  if (!isSingleToken(value.customerStatus) || typeof value.isSynthetic !== 'boolean') return null;
+  if (!isSingleToken(value.financialEligibility)) return null;
+  for (const text of [value.financialEligibilityReason, value.financialEligibilityMessage]) {
+    if (text !== undefined && text !== null && typeof text !== 'string') return null;
+  }
+  if (!isNonBlankText(value.activationRoute) || !isVerifiedTimestamp(value.evaluatedAt))
+    return null;
   if (typeof value.activatable !== 'boolean') return null;
-  if (!value.requirements.every((requirement) => typeof requirement.code === 'string')) return null;
-  return value;
+  if (!Number.isSafeInteger(value.identityConflicts) || (value.identityConflicts as number) < 0)
+    return null;
+  if (!isPlainRecord(value.defaults)) return null;
+  const customerClass = value.defaults.customerClass;
+  if (!isPlainRecord(customerClass) || typeof customerClass.configured !== 'boolean') return null;
+  for (const text of [customerClass.classCode, customerClass.className, customerClass.source]) {
+    if (text !== undefined && text !== null && typeof text !== 'string') return null;
+  }
+  const kyc = value.defaults.kyc;
+  if (!isPlainRecord(kyc) || !isSingleToken(kyc.level)) return null;
+  if (kyc.status !== undefined && kyc.status !== null && !isSingleToken(kyc.status)) return null;
+  if (kyc.assessment !== undefined && kyc.assessment !== null) {
+    const assessment = kyc.assessment;
+    if (
+      !isPlainRecord(assessment) ||
+      !isSingleToken(assessment.level) ||
+      !isSingleToken(assessment.status)
+    )
+      return null;
+    if (
+      assessment.expiresAt !== null &&
+      assessment.expiresAt !== undefined &&
+      !isVerifiedTimestamp(assessment.expiresAt)
+    )
+      return null;
+    if (
+      assessment.reason !== undefined &&
+      assessment.reason !== null &&
+      typeof assessment.reason !== 'string'
+    )
+      return null;
+  }
+  if (!isPlainRecord(value.onboardingWorkflow)) return null;
+  for (const text of [value.onboardingWorkflow.status, value.onboardingWorkflow.eligibility]) {
+    if (text !== undefined && text !== null && !isSingleToken(text)) return null;
+  }
+  if (
+    value.onboardingWorkflow.completed !== undefined &&
+    typeof value.onboardingWorkflow.completed !== 'boolean'
+  )
+    return null;
+  if (!isPlainRecord(value.restrictions) || !Array.isArray(value.restrictions.active)) return null;
+  const restrictionTypes = new Set<string>();
+  for (const type of value.restrictions.active) {
+    if (!isSingleToken(type) || restrictionTypes.has(type)) return null;
+    restrictionTypes.add(type);
+  }
+  if (!isPlainRecord(value.trustedEvidence) || !isSingleToken(value.trustedEvidence.state))
+    return null;
+  if (!Array.isArray(value.trustedEvidence.verifiedKinds)) return null;
+  const verifiedKinds = new Set<string>();
+  for (const kind of value.trustedEvidence.verifiedKinds) {
+    if (!isSingleToken(kind) || verifiedKinds.has(kind)) return null;
+    verifiedKinds.add(kind);
+  }
+  if (value.wallet !== null && value.wallet !== undefined) {
+    const wallet = value.wallet;
+    if (
+      !isPlainRecord(wallet) ||
+      !isNonBlankText(wallet.walletId) ||
+      typeof wallet.currency !== 'string' ||
+      !/^[A-Z]{3}$/.test(wallet.currency) ||
+      !isSingleToken(wallet.status)
+    )
+      return null;
+  }
+  if (value.verifiedTier !== undefined && value.verifiedTier !== null) {
+    if (!isSingleToken(value.verifiedTier)) return null;
+  }
+  if (!Array.isArray(value.requirements) || !Array.isArray(value.outstanding)) return null;
+  const codes = new Set<string>();
+  for (const requirement of value.requirements) {
+    if (!isPlainRecord(requirement)) return null;
+    if (!isSingleToken(requirement.code) || codes.has(requirement.code)) return null;
+    codes.add(requirement.code);
+    if (!isNonBlankText(requirement.label)) return null;
+    if (!REQUIREMENT_STATES.includes(requirement.state as string)) return null;
+    if (
+      requirement.detail !== undefined &&
+      requirement.detail !== null &&
+      !isNonBlankText(requirement.detail)
+    )
+      return null;
+  }
+  const outstanding = new Set<string>();
+  for (const code of value.outstanding) {
+    if (!isSingleToken(code) || outstanding.has(code)) return null;
+    outstanding.add(code);
+  }
+  if (value.effectiveConfiguration !== undefined && value.effectiveConfiguration !== null) {
+    const configuration = value.effectiveConfiguration;
+    if (!isPlainRecord(configuration) || !Array.isArray(configuration.products)) return null;
+    if (configuration.customerId !== undefined && configuration.customerId !== customerId)
+      return null;
+    const productCodes = new Set<string>();
+    for (const product of configuration.products) {
+      if (!isPlainRecord(product)) return null;
+      if (!isSingleToken(product.productCode) || productCodes.has(product.productCode)) return null;
+      productCodes.add(product.productCode);
+      if (!isNonBlankText(product.productName)) return null;
+      if (typeof product.currency !== 'string' || !/^[A-Z]{3}$/.test(product.currency)) return null;
+      if (!isPlainRecord(product.fee)) return null;
+      if (
+        !['RESOLVED', 'ZERO', 'NOT_CONFIGURED', 'AMBIGUOUS'].includes(product.fee.status as string)
+      )
+        return null;
+      if (product.fee.quote !== undefined && product.fee.quote !== null) {
+        const quote = product.fee.quote;
+        if (!isPlainRecord(quote)) return null;
+        for (const amount of [
+          quote.amountMinor,
+          quote.feeMinor,
+          quote.vatMinor,
+          quote.totalMinor,
+        ]) {
+          if (typeof amount !== 'string' || !/^-?\d+$/.test(amount)) return null;
+        }
+      }
+      if (!Array.isArray(product.limits)) return null;
+      const dimensions = new Set<string>();
+      for (const limit of product.limits) {
+        if (!isPlainRecord(limit)) return null;
+        if (!isSingleToken(limit.dimension) || dimensions.has(limit.dimension)) return null;
+        dimensions.add(limit.dimension);
+        if (!['RESOLVED', 'UNLIMITED', 'MISSING'].includes(limit.status as string)) return null;
+        if (typeof limit.isUnlimited !== 'boolean') return null;
+      }
+    }
+  }
+  return value as unknown as RegistrationReview;
 }
 
 export const Customer360Workspace: React.FC<Customer360WorkspaceProps> = (props) => {
@@ -396,9 +895,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
     | 'access'
     | 'back'
     | null
-  >(
-    null,
-  );
+  >(null);
   const exitDialogRef = useRef<HTMLElement>(null);
   const reportPersonalGuard = useCallback((guarded: boolean, busy: boolean) => {
     setPersonalGuard(guarded);
@@ -565,9 +1062,11 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           wallets,
           review,
         ]) => {
-          const activeRestrictions = Array.isArray(restrictions.value)
-            ? restrictions.value.filter((row) => row.isActive === true).map((row) => row.type)
-            : null;
+          // Combined batch17+18: both restriction validators must verify the read.
+          const restrictions17 = validCustomerActiveRestrictions(restrictions.value);
+          const restrictions18 = activeRestrictionTypes(restrictions.value);
+          const activeRestrictions =
+            restrictions17 !== null && restrictions18 !== null ? restrictions17 : null;
           const validatedWallets = validateWallets(wallets.value, customer.id);
           const walletItems = validatedWallets?.data ?? [];
           const balancePairs = await Promise.all(
@@ -590,7 +1089,13 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
             eligibility,
             operatingStatus,
             activeRestrictions,
-            transactions,
+            transactions: {
+              ...transactions,
+              // Combined batch17+18: both transaction validators must verify the page.
+              value: validCustomerTransactionList(transactions.value)
+                ? validTransactionList(transactions.value)
+                : null,
+            },
             wallets: { ...wallets, value: validatedWallets },
             balances,
             registrationReview: normalizeRegistrationReview(review.value, customer.id),
@@ -625,33 +1130,22 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
   const recorded = recordedName(customer);
   const customerName = recorded ?? identifyWhenUnnamed(customer);
   const visibleOverview = overview?.customerId === customer.id ? overview : null;
-  const phoneData = visibleOverview?.phone.value;
+  // Combined batch17+18: both phone validators must verify; readiness/eligibility
+  // use batch18's validators, which strictly supersede batch17's inline checks.
+  const phone18 = validPhoneVerification(visibleOverview?.phone.value, customer.id);
   const phone =
-    phoneData &&
-    phoneData.customerId === customer.id &&
-    Array.isArray(phoneData.phones) &&
-    typeof phoneData.activationGate?.verifiedPrimaryPhone === 'boolean'
-      ? phoneData
+    phone18 && validCustomerPhoneVerification(visibleOverview?.phone.value, customer.id)
+      ? phone18
       : null;
-  const readinessData = visibleOverview?.readiness.value;
-  const readiness =
-    readinessData &&
-    ['READY', 'NOT_READY'].includes(readinessData.status) &&
-    Array.isArray(readinessData.missing)
-      ? readinessData
-      : null;
-  const eligibilityData = visibleOverview?.eligibility.value;
-  const eligibility =
-    eligibilityData && typeof eligibilityData.status === 'string' && eligibilityData.status
-      ? eligibilityData
-      : null;
+  const readiness = validReadiness(visibleOverview?.readiness.value);
+  const eligibilityRead = validEligibility(visibleOverview?.eligibility.value);
+  const eligibility = eligibilityRead?.status ? eligibilityRead : null;
   // Independent of the eligibility read: this is the only surface that names FROZEN / BLACKLISTED /
   // SUSPENDED, so a restriction that blocks a transaction is never shown as "no decision".
-  const operatingStatusData = visibleOverview?.operatingStatus.value;
-  const operatingDecision =
-    operatingStatusData && typeof operatingStatusData.status === 'string'
-      ? operatingStatusData
-      : null;
+  const operatingDecision = validOperatingStatus(
+    visibleOverview?.operatingStatus.value,
+    customer.id,
+  );
   // `NO_DECISION_RECORDED` is the projection's own name for "nothing was refused". Every other
   // non-operable status (FROZEN, BLACKLISTED, SUSPENDED, REVOKED, INELIGIBLE, RESTRICTED, closed)
   // is a real refusal — whether or not a `customer_eligibilities` row exists, because a restriction
@@ -772,14 +1266,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
     'customer-access-tab',
   ];
   const requestTab = (
-    tab:
-      | 'overview'
-      | 'personal'
-      | 'proof'
-      | 'wallets'
-      | 'activity'
-      | 'institutions'
-      | 'access',
+    tab: 'overview' | 'personal' | 'proof' | 'wallets' | 'activity' | 'institutions' | 'access',
   ) => {
     const guarded =
       activeTab === 'personal' ? personalGuard : activeTab === 'proof' ? proofGuard : false;
@@ -829,55 +1316,65 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
 
   const availableStatusActions = useMemo(() => {
     const actions: Array<{ status: string; label: string; tone?: string }> = [];
-    if (principal?.readOnlyPrincipal) return actions;
-    if (customer.status === 'DRAFT' && hasFunction('customer.activate')) {
+    const allowed = (nextStatus: string) =>
+      lifecycleTransitionAllowed(
+        customer.status,
+        nextStatus,
+        scopes,
+        Boolean(principal?.readOnlyPrincipal),
+      );
+    if (customer.status === 'DRAFT' && allowed('ACTIVE')) {
       actions.push({ status: 'ACTIVE', label: 'Activate' });
     }
-    if (customer.status === 'ACTIVE' && hasFunction('customer.suspend')) {
+    if (allowed('SUSPENDED')) {
       actions.push({ status: 'SUSPENDED', label: 'Suspend', tone: 'danger' });
     }
-    if (customer.status === 'SUSPENDED' && hasFunction('customer.activate')) {
+    if (customer.status === 'SUSPENDED' && allowed('ACTIVE')) {
       actions.push({ status: 'ACTIVE', label: 'Reactivate' });
     }
-    if (customer.status !== 'CLOSED' && hasFunction('customer.close')) {
+    if (allowed('CLOSED')) {
       actions.push({ status: 'CLOSED', label: 'Close customer', tone: 'danger' });
     }
     return actions;
   }, [customer.status, scopesKey, principal?.readOnlyPrincipal]);
 
   const confirmStatusChange = async () => {
-    if (
-      !pendingStatus ||
-      !principal ||
-      principal.readOnlyPrincipal ||
-      statusUnconfirmed ||
-      isUpdatingStatus ||
-      statusLock.current
-    )
+    if (!pendingStatus || !principal || statusUnconfirmed || isUpdatingStatus || statusLock.current)
       return;
+    if (
+      !lifecycleTransitionAllowed(
+        customer.status,
+        pendingStatus,
+        scopes,
+        Boolean(principal.readOnlyPrincipal),
+      )
+    ) {
+      setActionError(
+        'This lifecycle change is no longer available for the customer’s current status in this session. Nothing was changed. Close this review and check the current status before acting again.',
+      );
+      return;
+    }
     statusLock.current = true;
     setIsUpdatingStatus(true);
     setActionError(null);
     setActionMessage(null);
     try {
-      const updated = await ApiClient.patch<DirectoryCustomer>(
+      const receipt = await ApiClient.patch<unknown>(
         `/customers/${encodeURIComponent(customer.id)}`,
         {
           status: pendingStatus,
         },
       );
       if (!mounted.current) return;
-      if (!updated || updated.id !== customer.id || updated.status !== pendingStatus)
+      const updated = validDirectoryCustomer(receipt, customer.id);
+      if (!updated || updated.status !== pendingStatus)
         throw new Error('Unconfirmed lifecycle receipt');
       onCustomerUpdated({ ...customer, ...updated });
       setRecordedChange({
         previousStatus: customer.status,
         nextStatus: updated.status,
         recordedAt: new Date().toISOString(),
-        actor:
-          principal.roles && principal.roles.length > 0
-            ? `${principal.roles[0].replace(/_/g, ' ').toLowerCase()} (authenticated operator)`
-            : 'Authenticated operator',
+        actor: recordedChangeActor(principal.roles),
       });
       setVerifyState('idle');
       setActionMessage(
@@ -945,23 +1442,12 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
     setStatusReviewLoaded(false);
     setStatusReviewStatus(null);
     try {
-      const fresh = await ApiClient.get<DirectoryCustomer>(
+      const reopened = await ApiClient.get<unknown>(
         `/internal/customers/${encodeURIComponent(customer.id)}`,
       );
       if (!mounted.current) return;
-      if (
-        !fresh ||
-        fresh.id !== customer.id ||
-        typeof fresh.reference !== 'string' ||
-        !['INDIVIDUAL', 'BUSINESS'].includes(fresh.type) ||
-        !['DRAFT', 'ACTIVE', 'SUSPENDED', 'CLOSED'].includes(fresh.status) ||
-        typeof fresh.kycLevel !== 'string' ||
-        typeof fresh.kycStatus !== 'string' ||
-        (typeof fresh.createdAt !== 'string' && !(fresh.createdAt instanceof Date)) ||
-        (fresh.displayName != null && typeof fresh.displayName !== 'string') ||
-        (fresh.legalName != null && typeof fresh.legalName !== 'string')
-      )
-        throw new Error('Invalid customer record');
+      const fresh = validDirectoryCustomer(reopened, customer.id);
+      if (!fresh) throw new Error('Invalid customer record');
       onCustomerUpdated({ ...customer, ...fresh, primaryContact: null });
       setStatusReviewStatus(fresh.status);
       setStatusReviewLoaded(true);
@@ -1135,7 +1621,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
             <div>
               <dt>Customer</dt>
               <dd>
-                {customer.displayName || customer.legalName || 'Customer'} ·{' '}
+                {recorded ?? identifyWhenUnnamed(customer)} ·{' '}
                 {maskCustomerReference(customer.reference)}
               </dd>
             </div>
@@ -1164,15 +1650,20 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 verifyLock.current = true;
                 setVerifyState('checking');
                 Promise.all([
-                  ApiClient.get<DirectoryCustomer>(
-                    `/internal/customers/${encodeURIComponent(customer.id)}`,
-                  ),
+                  ApiClient.get<unknown>(`/internal/customers/${encodeURIComponent(customer.id)}`),
                   Promise.resolve(setOverviewReloadVersion((version) => version + 1)),
                 ])
-                  .then(([fresh]) => {
+                  .then(([reopened]) => {
                     if (!mounted.current) return;
-                    const ok =
-                      fresh && fresh.id === customer.id && fresh.status === recordedChange.nextStatus;
+                    const fresh = validDirectoryCustomer(reopened, customer.id);
+                    const ok = Boolean(fresh && fresh.status === recordedChange.nextStatus);
+                    if (ok && fresh) {
+                      onCustomerUpdated({
+                        ...customer,
+                        ...fresh,
+                        primaryContact: fresh.primaryContact ?? customer.primaryContact ?? null,
+                      });
+                    }
                     setVerifyState(ok ? 'confirmed' : 'unavailable');
                   })
                   .catch(() => {
@@ -1201,8 +1692,8 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           )}
           {verifyState === 'unavailable' && (
             <p className="cm-muted" role="status">
-              The reopened record could not be confirmed. Refresh the customer and review its
-              status before any later action.
+              The reopened record could not be confirmed. Refresh the customer and review its status
+              before any later action.
             </p>
           )}
         </section>
@@ -1270,7 +1761,9 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           <div className="cm-summary-strip" aria-label="Customer at a glance">
             <div className="cm-summary-card">
               <p className="cm-eyebrow">ACCOUNT</p>
-              <p className="cm-summary-value">{CUSTOMER_STATUSES[customer.status] ?? customer.status}</p>
+              <p className="cm-summary-value">
+                {CUSTOMER_STATUSES[customer.status] ?? customer.status}
+              </p>
               <p className="cm-secondary-line">
                 {customer.status === 'DRAFT' ? 'Not activated' : 'Lifecycle only'}
               </p>
@@ -1278,7 +1771,8 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
             <div className="cm-summary-card">
               <p className="cm-eyebrow">KYC ASSESSMENT</p>
               <p className="cm-summary-value">
-                {customer.status === 'DRAFT' && (customer.kycStatus === 'PENDING' || !customer.kycStatus)
+                {customer.status === 'DRAFT' &&
+                (customer.kycStatus === 'PENDING' || !customer.kycStatus)
                   ? 'Not assessed'
                   : (customer.kycStatus ?? 'Unavailable')}
               </p>
@@ -1287,9 +1781,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
             <div className="cm-summary-card">
               <p className="cm-eyebrow">NEXT ACTION</p>
               <p className="cm-summary-value">
-                {awaitingOverview
-                  ? 'Checking…'
-                  : nextActionLabel(registrationReview)}
+                {awaitingOverview ? 'Checking…' : nextActionLabel(registrationReview)}
               </p>
               <p className="cm-secondary-line">
                 {eligibility?.status === 'ELIGIBLE'
@@ -1303,9 +1795,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
             <CustomerDraftOverviewCards
               customer={customer}
               phoneVerified={phone ? Boolean(phone.activationGate?.verifiedPrimaryPhone) : null}
-              walletCount={
-                awaitingOverview ? null : walletsAvailable ? walletItems.length : null
-              }
+              walletCount={awaitingOverview ? null : walletsAvailable ? walletItems.length : null}
               eligibilityStatus={eligibility?.status ?? null}
               operatingRefusal={Boolean(operatingRefusal)}
               transactionRead={
@@ -1341,7 +1831,9 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           )}
 
           {customer.status === 'DRAFT' && (
-            <h2 className="cm-draft-detail-heading">Registration record and activation requirements</h2>
+            <h2 className="cm-draft-detail-heading">
+              Registration record and activation requirements
+            </h2>
           )}
 
           {/* M01 — the approved mobile (390px) composition, rendered only below 720px. */}
@@ -1379,7 +1871,9 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                     ? 'Eligibility is recorded; the next action is a servicing step, not a tier upgrade.'
                     : 'Institution KYC remains pending. The active customer account does not grant financial eligibility at this institution.'
               }
-              showReviewEnrolment={!awaitingOverview && nextActionLabel(registrationReview) === 'Review enrolment'}
+              showReviewEnrolment={
+                !awaitingOverview && nextActionLabel(registrationReview) === 'Review enrolment'
+              }
               onReviewEnrolment={() => requestTab('institutions')}
               walletCurrency={walletItems[0]?.currency ?? null}
               walletBalance={
@@ -1429,164 +1923,166 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
               card is the same component and read the workspace already made — no extra request. */}
           <div className="cm-overview-grid cm-overview-grid--c20">
             <div className="cm-overview-column cm-overview-column--main">
-            <article className="cm-card cm-card-wide">
-              <div className="cm-card-heading">
-                <div>
-                  <p className="cm-eyebrow">CUSTOMER SUMMARY</p>
-                  <h2>Profile overview</h2>
-                </div>
-                <span className={`cm-status cm-status-${customer.status.toLowerCase()}`}>
-                  {CUSTOMER_STATUSES[customer.status] ?? customer.status}
-                </span>
-              </div>
-              <dl className="cm-detail-grid cm-profile-rows">
-                <div>
-                  <dt>Display name</dt>
-                  <dd>{customer.displayName || 'Not recorded'}</dd>
-                </div>
-                <div>
-                  <dt>Legal name</dt>
-                  <dd>{customer.legalName || 'Not recorded'}</dd>
-                </div>
-                <div>
-                  <dt>Customer type</dt>
-                  <dd>{customer.type}</dd>
-                </div>
-                <div>
-                  <dt>Registered</dt>
-                  <dd>{formatDate(customer.createdAt)}</dd>
-                </div>
-                <div>
-                  <dt>KYC level</dt>
-                  <dd>{customer.kycLevel}</dd>
-                </div>
-                <div>
-                  <dt>KYC status</dt>
-                  <dd>{customer.kycStatus}</dd>
-                </div>
-                <div>
-                  <dt>Primary contact</dt>
-                  <dd>
-                    {primaryPhone?.maskedValue ??
-                      customer.primaryContact?.maskedValue ??
-                      (hasFunction('customer.view') ? 'Not recorded' : 'Restricted')}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Phone verification</dt>
-                  <dd>
-                    {phone?.activationGate?.verifiedPrimaryPhone
-                      ? 'Verified primary phone'
-                      : phone
-                        ? 'Not verified'
-                        : hasFunction('customer.view')
-                          ? 'Unavailable'
-                          : 'Restricted'}
-                  </dd>
-                </div>
-              </dl>
-              <details className="cm-technical-details">
-                <summary>Technical identifiers &amp; request context</summary>
-                <dl>
+              <article className="cm-card cm-card-wide">
+                <div className="cm-card-heading">
                   <div>
-                    <dt>Customer ID</dt>
+                    <p className="cm-eyebrow">CUSTOMER SUMMARY</p>
+                    <h2>Profile overview</h2>
+                  </div>
+                  <span className={`cm-status cm-status-${customer.status.toLowerCase()}`}>
+                    {CUSTOMER_STATUSES[customer.status] ?? customer.status}
+                  </span>
+                </div>
+                <dl className="cm-detail-grid cm-profile-rows">
+                  <div>
+                    <dt>Display name</dt>
+                    <dd>{customer.displayName || 'Not recorded'}</dd>
+                  </div>
+                  <div>
+                    <dt>Legal name</dt>
+                    <dd>{customer.legalName || 'Not recorded'}</dd>
+                  </div>
+                  <div>
+                    <dt>Customer type</dt>
+                    <dd>{customer.type}</dd>
+                  </div>
+                  <div>
+                    <dt>Registered</dt>
+                    <dd>{formatDate(customer.createdAt)}</dd>
+                  </div>
+                  <div>
+                    <dt>KYC level</dt>
+                    <dd>{customer.kycLevel}</dd>
+                  </div>
+                  <div>
+                    <dt>KYC status</dt>
+                    <dd>{customer.kycStatus}</dd>
+                  </div>
+                  <div>
+                    <dt>Primary contact</dt>
                     <dd>
-                      <code>{customer.id}</code>
+                      {primaryPhone?.maskedValue ??
+                        customer.primaryContact?.maskedValue ??
+                        (hasFunction('customer.view') ? 'Not recorded' : 'Restricted')}
                     </dd>
                   </div>
                   <div>
-                    <dt>Reference</dt>
+                    <dt>Phone verification</dt>
                     <dd>
-                      <code>{maskCustomerReference(customer.reference)}</code>
+                      {phone?.activationGate?.verifiedPrimaryPhone
+                        ? 'Verified primary phone'
+                        : phone
+                          ? 'Not verified'
+                          : hasFunction('customer.view')
+                            ? 'Unavailable'
+                            : 'Restricted'}
                     </dd>
                   </div>
                 </dl>
-              </details>
-              {availableStatusActions.length > 0 && (
-                <div className="cm-actions-row" aria-label="Customer lifecycle actions">
-                  {availableStatusActions.map((action) => (
-                    <button
-                      key={action.status}
-                      className={`cm-button ${action.tone === 'danger' ? 'cm-button-danger' : 'cm-button-primary'}`}
-                      type="button"
-                      disabled={statusUnconfirmed}
-                      onClick={() => {
-                        setPendingStatus(action.status);
-                        setActionError(null);
-                      }}
-                    >
-                      {action.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </article>
-
-            {customer.status !== 'DRAFT' && (
-              <article className="cm-card cm-card-wide cm-recent-activity">
-                <div className="cm-card-heading">
-                  <div>
-                    <p className="cm-eyebrow">ACTIVITY</p>
-                    <h2>Recent activity</h2>
-                  </div>
-                  {hasFunction('customer.view_transactions') && (
-                    <button
-                      className="cm-text-button"
-                      type="button"
-                      onClick={() => requestTab('activity')}
-                    >
-                      Open activity →
-                    </button>
-                  )}
-                </div>
-                {!hasFunction('customer.view_transactions') ? (
-                  <p className="cm-muted">
-                    Transaction history is restricted to authorized transaction viewers.
-                  </p>
-                ) : awaitingOverview ? (
-                  <p className="cm-muted">Loading recent transactions…</p>
-                ) : !transactionsAvailable ? (
-                  <p className="cm-muted" role="status">
-                    Recent transactions are unavailable.
-                  </p>
-                ) : transactionItems.length === 0 ? (
-                  <p className="cm-empty-state">No recent transactions are available.</p>
-                ) : (
-                  <div className="cm-activity-table-wrap">
-                    <table className="cm-activity-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">Reference</th>
-                          <th scope="col">Type / amount</th>
-                          <th scope="col">State</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {transactionItems.slice(0, 3).map((transaction) => (
-                          <tr key={transaction.id}>
-                            <td>
-                              <strong>{transactionReference(transaction)}</strong>
-                              <span className="cm-secondary-line">
-                                {formatDateTime(transaction.createdAt)}
-                              </span>
-                            </td>
-                            <td>
-                              {transaction.type.replace(/_/g, ' ')}
-                              <span className="cm-secondary-line">
-                                {formatMinorAmount(transaction.amountMinor, transaction.currency)}
-                              </span>
-                            </td>
-                            <td>
-                              <span className="cm-status cm-status-draft">{transaction.status}</span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                <details className="cm-technical-details">
+                  <summary>Technical identifiers &amp; request context</summary>
+                  <dl>
+                    <div>
+                      <dt>Customer ID</dt>
+                      <dd>
+                        <code>{customer.id}</code>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Reference</dt>
+                      <dd>
+                        <code>{maskCustomerReference(customer.reference)}</code>
+                      </dd>
+                    </div>
+                  </dl>
+                </details>
+                {availableStatusActions.length > 0 && (
+                  <div className="cm-actions-row" aria-label="Customer lifecycle actions">
+                    {availableStatusActions.map((action) => (
+                      <button
+                        key={action.status}
+                        className={`cm-button ${action.tone === 'danger' ? 'cm-button-danger' : 'cm-button-primary'}`}
+                        type="button"
+                        disabled={statusUnconfirmed}
+                        onClick={() => {
+                          setPendingStatus(action.status);
+                          setActionError(null);
+                        }}
+                      >
+                        {action.label}
+                      </button>
+                    ))}
                   </div>
                 )}
               </article>
-            )}
+
+              {customer.status !== 'DRAFT' && (
+                <article className="cm-card cm-card-wide cm-recent-activity">
+                  <div className="cm-card-heading">
+                    <div>
+                      <p className="cm-eyebrow">ACTIVITY</p>
+                      <h2>Recent activity</h2>
+                    </div>
+                    {hasFunction('customer.view_transactions') && (
+                      <button
+                        className="cm-text-button"
+                        type="button"
+                        onClick={() => requestTab('activity')}
+                      >
+                        Open activity →
+                      </button>
+                    )}
+                  </div>
+                  {!hasFunction('customer.view_transactions') ? (
+                    <p className="cm-muted">
+                      Transaction history is restricted to authorized transaction viewers.
+                    </p>
+                  ) : awaitingOverview ? (
+                    <p className="cm-muted">Loading recent transactions…</p>
+                  ) : !transactionsAvailable ? (
+                    <p className="cm-muted" role="status">
+                      Recent transactions are unavailable.
+                    </p>
+                  ) : transactionItems.length === 0 ? (
+                    <p className="cm-empty-state">No recent transactions are available.</p>
+                  ) : (
+                    <div className="cm-activity-table-wrap">
+                      <table className="cm-activity-table">
+                        <thead>
+                          <tr>
+                            <th scope="col">Reference</th>
+                            <th scope="col">Type / amount</th>
+                            <th scope="col">State</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {transactionItems.slice(0, 3).map((transaction) => (
+                            <tr key={transaction.id}>
+                              <td>
+                                <strong>{transactionReference(transaction)}</strong>
+                                <span className="cm-secondary-line">
+                                  {formatDateTime(transaction.createdAt)}
+                                </span>
+                              </td>
+                              <td>
+                                {transaction.type.replace(/_/g, ' ')}
+                                <span className="cm-secondary-line">
+                                  {formatMinorAmount(transaction.amountMinor, transaction.currency)}
+                                </span>
+                              </td>
+                              <td>
+                                <span className="cm-status cm-status-draft">
+                                  {transaction.status}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </article>
+              )}
             </div>
 
             <div className="cm-overview-column cm-overview-column--aside">
@@ -1600,18 +2096,18 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                     <h2>Readiness &amp; operating decision</h2>
                   </div>
                 </div>
-            <article className="cm-card">
-              <div className="cm-card-heading">
-                <div>
-                  <p className="cm-eyebrow">ONBOARDING</p>
-                  <h3>Readiness</h3>
-                </div>
-              </div>
-              {awaitingOverview ? (
-                <p className="cm-muted">Loading readiness…</p>
-              ) : readiness ? (
-                <>
-                  {/*
+                <article className="cm-card">
+                  <div className="cm-card-heading">
+                    <div>
+                      <p className="cm-eyebrow">ONBOARDING</p>
+                      <h3>Readiness</h3>
+                    </div>
+                  </div>
+                  {awaitingOverview ? (
+                    <p className="cm-muted">Loading readiness…</p>
+                  ) : readiness ? (
+                    <>
+                      {/*
                     This card is the onboarding WORKFLOW readiness (`/onboarding-readiness`), not the
                     activation decision. An ACTIVE customer whose onboarding workflow was never
                     completed — which is normal after a verified-KYC activation that had no address or
@@ -1619,7 +2115,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                     ACTIVE chip read as a contradiction to staff. Lifecycle state is the authority on
                     activation, so the card names it rather than implying activation failed.
                   */}
-                  {/*
+                      {/*
                     One summary, both outcomes.
 
                     `readiness` here is the onboarding WORKFLOW (`/onboarding-readiness`); the
@@ -1631,26 +2127,26 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                     result the review panel uses (deriveStaffActivationReadiness), and every count
                     below says whose steps it is counting.
                   */}
-                  <p
-                    className={`cm-large-value ${customer.status === 'ACTIVE' ? 'cm-positive' : 'cm-warning'}`}
-                    data-testid="b02-readiness-headline"
-                  >
-                    {customer.status === 'ACTIVE'
-                      ? 'Staff activation complete'
-                      : readiness.status === 'READY'
-                        ? 'Ready for staff activation'
-                        : 'Not activated yet'}
-                  </p>
-                  <p className="cm-supporting-text" data-testid="b02-readiness-detail">
-                    {customer.status === 'ACTIVE'
-                      ? customerStepSummary
-                        ? `Staff activation complete. The customer still needs to ${customerStepSummary}.`
-                        : 'Staff activation complete. The customer has no outstanding step recorded.'
-                      : readiness.status === 'READY'
-                        ? 'Every staff requirement is met. Activation itself is taken on the Overview tab.'
-                        : 'The staff requirements below must be met before the customer can be activated.'}
-                  </p>
-                  {/*
+                      <p
+                        className={`cm-large-value ${customer.status === 'ACTIVE' ? 'cm-positive' : 'cm-warning'}`}
+                        data-testid="b02-readiness-headline"
+                      >
+                        {customer.status === 'ACTIVE'
+                          ? 'Staff activation complete'
+                          : readiness.status === 'READY'
+                            ? 'Ready for staff activation'
+                            : 'Not activated yet'}
+                      </p>
+                      <p className="cm-supporting-text" data-testid="b02-readiness-detail">
+                        {customer.status === 'ACTIVE'
+                          ? customerStepSummary
+                            ? `Staff activation complete. The customer still needs to ${customerStepSummary}.`
+                            : 'Staff activation complete. The customer has no outstanding step recorded.'
+                          : readiness.status === 'READY'
+                            ? 'Every staff requirement is met. Activation itself is taken on the Overview tab.'
+                            : 'The staff requirements below must be met before the customer can be activated.'}
+                      </p>
+                      {/*
                     One card, three numbers that used to look like the same number.
 
                     "1 outstanding staff step · 1 outstanding customer step" (this note) sat beside
@@ -1663,206 +2159,210 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                     onboarding workflow, and the readiness requirements split by who owns them. The
                     two readiness numbers come from the same list, so they add up.
                   */}
-                  <p className="cm-supporting-text" data-testid="b02-readiness-counts">
-                    Onboarding workflow ({readiness.onboardingStatus ?? 'Not started'}):{' '}
-                    <strong>
-                      {readiness.missing.length} outstanding onboarding task
-                      {readiness.missing.length === 1 ? '' : 's'}
-                    </strong>
-                    {' · '}
-                    Readiness requirements:{' '}
-                    <strong>
-                      {readiness.missing.length === 0 && customerSteps.length === 0
-                        ? 'all met'
-                        : `${customerSteps.length === 0 ? (customer.status === 'ACTIVE' ? 'none outstanding' : 'none open') : `${customerSteps.length} open in the customer's own app`}, ${
-                            customer.status === 'ACTIVE'
-                              ? 'activation is complete'
-                              : `${staffBlockingCount} blocking staff activation`
-                          }`}
-                    </strong>
-                  </p>
-                  <p className="cm-muted" data-testid="b02-readiness-owned">
-                    {readinessOwnedCopy}
-                  </p>
-                </>
-              ) : (
-                <p className="cm-muted">
-                  {hasFunction('customer.view')
-                    ? 'Readiness summary is unavailable.'
-                    : 'Readiness is restricted.'}
-                </p>
-              )}
-            </article>
+                      <p className="cm-supporting-text" data-testid="b02-readiness-counts">
+                        Onboarding workflow ({readiness.onboardingStatus ?? 'Not started'}):{' '}
+                        <strong>
+                          {readiness.missing.length} outstanding onboarding task
+                          {readiness.missing.length === 1 ? '' : 's'}
+                        </strong>
+                        {' · '}
+                        Readiness requirements:{' '}
+                        <strong>
+                          {readiness.missing.length === 0 && customerSteps.length === 0
+                            ? 'all met'
+                            : `${customerSteps.length === 0 ? (customer.status === 'ACTIVE' ? 'none outstanding' : 'none open') : `${customerSteps.length} open in the customer's own app`}, ${
+                                customer.status === 'ACTIVE'
+                                  ? 'activation is complete'
+                                  : `${staffBlockingCount} blocking staff activation`
+                              }`}
+                        </strong>
+                      </p>
+                      <p className="cm-muted" data-testid="b02-readiness-owned">
+                        {readinessOwnedCopy}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="cm-muted">
+                      {hasFunction('customer.view')
+                        ? 'Readiness summary is unavailable.'
+                        : 'Readiness is restricted.'}
+                    </p>
+                  )}
+                </article>
 
-            <article className="cm-card" data-testid="c360-operating-decision">
-              <div className="cm-card-heading">
-                <div>
-                  <p className="cm-eyebrow">ELIGIBILITY</p>
-                  <h3>Operating decision</h3>
-                </div>
-              </div>
-              {awaitingOverview ? (
-                <p className="cm-muted">Loading eligibility…</p>
-              ) : eligibility?.status ? (
-                <>
-                  <p className="cm-large-value" data-testid="c360-operating-decision-status">
-                    {eligibility.status}
-                  </p>
-                  <p className="cm-muted">Updated {formatDateTime(eligibility.statusChangedAt)}</p>
-                  <p className="cm-muted" data-testid="c360-operating-decision-source">
-                    A recorded governance decision, not the per-transaction check. Each transaction
-                    is still checked again when it is attempted — see Transaction access in the
-                    registration review below.
-                  </p>
-                  <details className="cm-muted" data-testid="c360-operating-decision-details">
-                    <summary>Technical details for support</summary>
-                    <p>Recorded decision code: {eligibility.status}</p>
-                    <p>
-                      Changed at:{' '}
-                      {eligibility.statusChangedAt
-                        ? formatDateTime(eligibility.statusChangedAt)
-                        : 'not recorded'}
-                    </p>
-                  </details>
-                  {eligibility.status !== 'ELIGIBLE' ? (
-                    // The decision itself refuses the customer: that is a block, and it must not
-                    // read like the "no decision" state above.
-                    <p className="cm-muted" data-testid="c360-operating-decision-block">
-                      This recorded decision blocks the customer&apos;s transactions. Clearing it
-                      means recording a new decision, which is a governance act and is not available
-                      from this read-only card.
-                    </p>
-                  ) : null}
-                </>
-              ) : visibleOverview?.eligibility.status === 404 ? (
-                <p className="cm-muted">{'Eligibility summary is unavailable.'}</p>
-              ) : operatingRefusal ? (
-                // No `customer_eligibilities` row, yet the projection refuses the customer: the
-                // refusal comes from a restriction or lifecycle state, and it is the one thing on
-                // this card that actually blocks a transaction. Naming it here keeps "no decision
-                // recorded" from being read as the reason a transfer was refused.
-                <>
-                  <p className="cm-large-value" data-testid="c360-operating-decision-status">
-                    {operatingDecision?.status === 'INELIGIBLE'
-                      ? 'Marked ineligible'
-                      : operatingDecision?.status === 'RESTRICTED'
-                        ? 'Restricted'
-                        : (operatingDecision?.status ?? 'Blocked')}
-                  </p>
-                  <p className="cm-muted" data-testid="c360-operating-decision-source">
-                    No eligibility decision is recorded, so this comes from a restriction or the
-                    customer&apos;s lifecycle state rather than from a governance decision.
-                  </p>
-                  <details className="cm-muted" data-testid="c360-operating-decision-details">
-                    <summary>Technical details for support</summary>
-                    <p>Operating status code: {operatingDecision?.status}</p>
-                    <p>Eligibility decision recorded: no</p>
-                  </details>
-                  <p className="cm-muted" data-testid="c360-operating-decision-block">
-                    This is a restriction that blocks this customer&apos;s transactions. It is not
-                    staff activation, and it is not an eligibility decision.
-                  </p>
-                  <p className="cm-muted">
-                    {/* `customer.activate` only governs DRAFT -> ACTIVE. For a customer who is
+                <article className="cm-card" data-testid="c360-operating-decision">
+                  <div className="cm-card-heading">
+                    <div>
+                      <p className="cm-eyebrow">ELIGIBILITY</p>
+                      <h3>Operating decision</h3>
+                    </div>
+                  </div>
+                  {awaitingOverview ? (
+                    <p className="cm-muted">Loading eligibility…</p>
+                  ) : eligibility?.status ? (
+                    <>
+                      <p className="cm-large-value" data-testid="c360-operating-decision-status">
+                        {eligibility.status}
+                      </p>
+                      <p className="cm-muted">
+                        Updated {formatDateTime(eligibility.statusChangedAt)}
+                      </p>
+                      <p className="cm-muted" data-testid="c360-operating-decision-source">
+                        A recorded governance decision, not the per-transaction check. Each
+                        transaction is still checked again when it is attempted — see Transaction
+                        access in the registration review below.
+                      </p>
+                      <details className="cm-muted" data-testid="c360-operating-decision-details">
+                        <summary>Technical details for support</summary>
+                        <p>Recorded decision code: {eligibility.status}</p>
+                        <p>
+                          Changed at:{' '}
+                          {eligibility.statusChangedAt
+                            ? formatDateTime(eligibility.statusChangedAt)
+                            : 'not recorded'}
+                        </p>
+                      </details>
+                      {eligibility.status !== 'ELIGIBLE' ? (
+                        // The decision itself refuses the customer: that is a block, and it must not
+                        // read like the "no decision" state above.
+                        <p className="cm-muted" data-testid="c360-operating-decision-block">
+                          This recorded decision blocks the customer&apos;s transactions. Clearing
+                          it means recording a new decision, which is a governance act and is not
+                          available from this read-only card.
+                        </p>
+                      ) : null}
+                    </>
+                  ) : visibleOverview?.eligibility.status === 404 ? (
+                    <p className="cm-muted">{'Eligibility summary is unavailable.'}</p>
+                  ) : operatingRefusal ? (
+                    // No `customer_eligibilities` row, yet the projection refuses the customer: the
+                    // refusal comes from a restriction or lifecycle state, and it is the one thing on
+                    // this card that actually blocks a transaction. Naming it here keeps "no decision
+                    // recorded" from being read as the reason a transfer was refused.
+                    <>
+                      <p className="cm-large-value" data-testid="c360-operating-decision-status">
+                        {operatingDecision?.status === 'INELIGIBLE'
+                          ? 'Marked ineligible'
+                          : operatingDecision?.status === 'RESTRICTED'
+                            ? 'Restricted'
+                            : (operatingDecision?.status ?? 'Blocked')}
+                      </p>
+                      <p className="cm-muted" data-testid="c360-operating-decision-source">
+                        No eligibility decision is recorded, so this comes from a restriction or the
+                        customer&apos;s lifecycle state rather than from a governance decision.
+                      </p>
+                      <details className="cm-muted" data-testid="c360-operating-decision-details">
+                        <summary>Technical details for support</summary>
+                        <p>Operating status code: {operatingDecision?.status}</p>
+                        <p>Eligibility decision recorded: no</p>
+                      </details>
+                      <p className="cm-muted" data-testid="c360-operating-decision-block">
+                        This is a restriction that blocks this customer&apos;s transactions. It is
+                        not staff activation, and it is not an eligibility decision.
+                      </p>
+                      <p className="cm-muted">
+                        {/* `customer.activate` only governs DRAFT -> ACTIVE. For a customer who is
                         already ACTIVE, pointing at that permission sends the operator to a
                         colleague who cannot help either — so the card names what does resolve a
                         restriction (the recovery card) instead. */}
-                    {customer.status === 'ACTIVE'
-                      ? 'Next action: none on this card. A CONFIGURATION_REVIEW restriction is cleared by the Configuration recovery card below; any other restriction is lifted by the team that owns it, and this read-only summary stores no control that changes one.'
-                      : hasFunction('customer.activate')
-                        ? 'Next action: none on this card. This read-only summary stores no control that changes a restriction.'
-                        : 'Next action: none available to you. Lifting a restriction needs the customer.activate permission, which your role does not hold.'}
-                  </p>
-                </>
-              ) : (
-                // No decision recorded is the NORMAL state, not a fault, and it is not the same
-                // thing as the transaction gate refusing the customer. Saying so here is what
-                // stops this card from appearing to contradict the readiness projection below,
-                // which evaluates admission live.
-                <>
-                  <p className="cm-large-value" data-testid="c360-operating-decision-status">
-                    No decision recorded
-                  </p>
-                  <p className="cm-muted" data-testid="c360-operating-decision-source">
-                    No operator has recorded an eligibility decision for this customer. That is the
-                    normal state, and it is not a block: each transaction is checked on its own when
-                    it is attempted, and that check does not read a recorded decision.
-                  </p>
-                  <details className="cm-muted" data-testid="c360-operating-decision-details">
-                    <summary>Technical details for support</summary>
-                    <p>Operating status code: {operatingDecision?.status ?? 'unknown'}</p>
-                    <p>Eligibility decision recorded: no</p>
-                    <p>Active restrictions: {blockingRestrictions.join(', ') || 'none'}</p>
-                  </details>
-                  {blockingRestrictions.length > 0 ? (
-                    // The decision really is absent, but a restriction is refusing the customer's
-                    // transactions. Saying only "no decision recorded" would hide the actual block.
-                    <p className="cm-muted" data-testid="c360-operating-decision-block">
-                      Separately, an active {blockingRestrictions.join(' + ')} restriction is in
-                      force, and that is what blocks this customer&apos;s transactions — not an
-                      eligibility decision, and not staff activation
-                      {customer.status === 'ACTIVE' ? ', which is already complete' : ''}.
-                    </p>
-                  ) : null}
-                  <p className="cm-muted">
-                    {hasFunction('customer.activate')
-                      ? blockingRestrictions.length > 0
-                        ? blockingRestrictions.includes('CONFIGURATION_REVIEW')
-                          ? // ISSUE #85: a supported action exists on this page, so this card names
-                            // it instead of calling the block a platform limitation. Which control
-                            // can run it depends on the operator's own permission, and the
-                            // recovery card below reports what is still missing.
-                            `Next action: open Configuration recovery below. ${
-                              hasFunction('customer.manage_classes') &&
-                              !principal?.readOnlyPrincipal
-                                ? 'Run the recheck there once it reports the configuration is complete; it clears only this restriction.'
-                                : 'Running that recheck needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it.'
-                            } ${CONFIGURATION_REVIEW_REMEDY}`
-                          : 'Next action: none here. This card has no control to lift a restriction. Recording an eligibility decision is a separate governance act and is not offered from this read-only card.'
-                        : 'Next action: nothing is required. Recording an eligibility decision is optional, and this read-only card does not offer it.'
-                      : `Next action: none available to you. ${
-                          blockingRestrictions.includes('CONFIGURATION_REVIEW')
-                            ? // The operator cannot run the recheck, but the control exists and the
-                              // permission it needs is a specific, findable one. Saying only "none
-                              // available to you" would hide that this case has a supported route.
-                              'Configuration recovery below runs the recheck that clears this restriction; it needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it.'
-                            : blockingRestrictions.length > 0
-                              ? // Some other restriction is in force. Naming its owner is as far as
-                                // this read-only card can honestly go.
-                                `The active ${blockingRestrictions.join(' + ')} restriction is lifted by the team that owns it; this read-only summary stores no control that changes one.`
-                              : customer.status === 'ACTIVE'
-                                ? // No restriction is in force, so this card must not imply one is
-                                  // waiting to be cleared — but it must not deny the gate's block
-                                  // either, because the gate answers a different question. Point at
-                                  // the section by the name it carries on screen: "the transaction
-                                  // card above" is not a heading the operator can find.
-                                  'No restriction is blocking this customer. If transactions are still blocked, Transaction access in the registration review below holds the reason, and this read-only summary cannot change it.'
-                                : 'Lifting a restriction and recording a decision both need the customer.activate permission, which your role does not hold.'
-                        }`}
-                  </p>
-                </>
-              )}
-            </article>
+                        {customer.status === 'ACTIVE'
+                          ? 'Next action: none on this card. A CONFIGURATION_REVIEW restriction is cleared by the Configuration recovery card below; any other restriction is lifted by the team that owns it, and this read-only summary stores no control that changes one.'
+                          : hasFunction('customer.activate')
+                            ? 'Next action: none on this card. This read-only summary stores no control that changes a restriction.'
+                            : 'Next action: none available to you. Lifting a restriction needs the customer.activate permission, which your role does not hold.'}
+                      </p>
+                    </>
+                  ) : (
+                    // No decision recorded is the NORMAL state, not a fault, and it is not the same
+                    // thing as the transaction gate refusing the customer. Saying so here is what
+                    // stops this card from appearing to contradict the readiness projection below,
+                    // which evaluates admission live.
+                    <>
+                      <p className="cm-large-value" data-testid="c360-operating-decision-status">
+                        No decision recorded
+                      </p>
+                      <p className="cm-muted" data-testid="c360-operating-decision-source">
+                        No operator has recorded an eligibility decision for this customer. That is
+                        the normal state, and it is not a block: each transaction is checked on its
+                        own when it is attempted, and that check does not read a recorded decision.
+                      </p>
+                      <details className="cm-muted" data-testid="c360-operating-decision-details">
+                        <summary>Technical details for support</summary>
+                        <p>Operating status code: {operatingDecision?.status ?? 'unknown'}</p>
+                        <p>Eligibility decision recorded: no</p>
+                        <p>Active restrictions: {blockingRestrictions.join(', ') || 'none'}</p>
+                      </details>
+                      {blockingRestrictions.length > 0 ? (
+                        // The decision really is absent, but a restriction is refusing the customer's
+                        // transactions. Saying only "no decision recorded" would hide the actual block.
+                        <p className="cm-muted" data-testid="c360-operating-decision-block">
+                          Separately, an active {blockingRestrictions.join(' + ')} restriction is in
+                          force, and that is what blocks this customer&apos;s transactions — not an
+                          eligibility decision, and not staff activation
+                          {customer.status === 'ACTIVE' ? ', which is already complete' : ''}.
+                        </p>
+                      ) : null}
+                      <p className="cm-muted">
+                        {hasFunction('customer.activate')
+                          ? blockingRestrictions.length > 0
+                            ? blockingRestrictions.includes('CONFIGURATION_REVIEW')
+                              ? // ISSUE #85: a supported action exists on this page, so this card names
+                                // it instead of calling the block a platform limitation. Which control
+                                // can run it depends on the operator's own permission, and the
+                                // recovery card below reports what is still missing.
+                                `Next action: open Configuration recovery below. ${
+                                  hasFunction('customer.manage_classes') &&
+                                  !principal?.readOnlyPrincipal
+                                    ? 'Run the recheck there once it reports the configuration is complete; it clears only this restriction.'
+                                    : 'Running that recheck needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it.'
+                                } ${CONFIGURATION_REVIEW_REMEDY}`
+                              : 'Next action: none here. This card has no control to lift a restriction. Recording an eligibility decision is a separate governance act and is not offered from this read-only card.'
+                            : 'Next action: nothing is required. Recording an eligibility decision is optional, and this read-only card does not offer it.'
+                          : `Next action: none available to you. ${
+                              blockingRestrictions.includes('CONFIGURATION_REVIEW')
+                                ? // The operator cannot run the recheck, but the control exists and the
+                                  // permission it needs is a specific, findable one. Saying only "none
+                                  // available to you" would hide that this case has a supported route.
+                                  'Configuration recovery below runs the recheck that clears this restriction; it needs the customer.manage_classes permission, which your role does not hold — ask an operator who has it.'
+                                : blockingRestrictions.length > 0
+                                  ? // Some other restriction is in force. Naming its owner is as far as
+                                    // this read-only card can honestly go.
+                                    `The active ${blockingRestrictions.join(' + ')} restriction is lifted by the team that owns it; this read-only summary stores no control that changes one.`
+                                  : customer.status === 'ACTIVE'
+                                    ? // No restriction is in force, so this card must not imply one is
+                                      // waiting to be cleared — but it must not deny the gate's block
+                                      // either, because the gate answers a different question. Point at
+                                      // the section by the name it carries on screen: "the transaction
+                                      // card above" is not a heading the operator can find.
+                                      'No restriction is blocking this customer. If transactions are still blocked, Transaction access in the registration review below holds the reason, and this read-only summary cannot change it.'
+                                    : 'Lifting a restriction and recording a decision both need the customer.activate permission, which your role does not hold.'
+                            }`}
+                      </p>
+                    </>
+                  )}
+                </article>
 
                 <p className="cm-policy-note cm-policy-note--warning">
                   <strong>No automatic Tier 3 upgrade.</strong> Readiness factors are evidence
                   signals. No tier or eligibility decision is inferred.
                 </p>
-            {/* C02 cross-link from the readiness card into the Address evidence tab. */}
-            <div className="cm-inline-action">
-              <button
-                className="cm-button cm-button-secondary"
-                type="button"
-                onClick={() => requestTab('proof')}
-              >
-                Inspect address evidence
-              </button>
-            </div>
-
+                {/* C02 cross-link from the readiness card into the Address evidence tab. */}
+                <div className="cm-inline-action">
+                  <button
+                    className="cm-button cm-button-secondary"
+                    type="button"
+                    onClick={() => requestTab('proof')}
+                  >
+                    Inspect address evidence
+                  </button>
+                </div>
               </div>
 
               {customer.status !== 'DRAFT' && (
-                <article className="cm-card cm-wallet-context" aria-label="Wallet & service context">
+                <article
+                  className="cm-card cm-wallet-context"
+                  aria-label="Wallet & service context"
+                >
                   <div className="cm-card-heading">
                     <div>
                       <p className="cm-eyebrow">WALLET</p>
@@ -1903,140 +2403,140 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
             </div>
 
             <div className="cm-overview-column cm-overview-column--full">
-            <article className="cm-card">
-              <div className="cm-card-heading">
-                <div>
-                  <p className="cm-eyebrow">KYC</p>
-                  <h2>Verification summary</h2>
+              <article className="cm-card">
+                <div className="cm-card-heading">
+                  <div>
+                    <p className="cm-eyebrow">KYC</p>
+                    <h2>Verification summary</h2>
+                  </div>
                 </div>
-              </div>
-              <p className="cm-large-value">{customer.kycLevel}</p>
-              <p className="cm-supporting-text">
-                Current KYC state: <strong>{customer.kycStatus}</strong>
-              </p>
-              {!hasFunction('kyc.view') && (
-                <p className="cm-muted">
-                  Assessment details are restricted to authorized KYC roles.
+                <p className="cm-large-value">{customer.kycLevel}</p>
+                <p className="cm-supporting-text">
+                  Current KYC state: <strong>{customer.kycStatus}</strong>
                 </p>
+                {!hasFunction('kyc.view') && (
+                  <p className="cm-muted">
+                    Assessment details are restricted to authorized KYC roles.
+                  </p>
+                )}
+                {onNavigate && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                    {(hasFunction('kyc.view') ||
+                      hasFunction('kyc.review') ||
+                      hasFunction('kyc.approve') ||
+                      hasFunction('kyc.reject')) && (
+                      <button
+                        className="cm-text-button"
+                        type="button"
+                        onClick={() => onNavigate('kycQueue', customer.id)}
+                      >
+                        Open KYC review →
+                      </button>
+                    )}
+                    {hasFunction('compliance.manage_case') && (
+                      <button
+                        className="cm-text-button"
+                        type="button"
+                        onClick={() => onNavigate('complianceCases', customer.id)}
+                      >
+                        Compliance cases →
+                      </button>
+                    )}
+                    {hasFunction('risk_fraud.manage_fraud_case') && (
+                      <button
+                        className="cm-text-button"
+                        type="button"
+                        onClick={() => onNavigate('fraudCases', customer.id)}
+                      >
+                        Fraud cases →
+                      </button>
+                    )}
+                    {hasFunction('customer.manage_support_case') && (
+                      <button
+                        className="cm-text-button"
+                        type="button"
+                        onClick={() => onNavigate('support', customer.id)}
+                      >
+                        Support tickets →
+                      </button>
+                    )}
+                  </div>
+                )}
+              </article>
+
+              {hasFunction('customer.view') && (
+                <CustomerClassAssignmentPanel
+                  customerId={customer.id}
+                  canManage={
+                    hasFunction('customer.manage_classes') && !principal?.readOnlyPrincipal
+                  }
+                  // A class switch changes what the registration review must report for the same
+                  // customer, so both panels refresh together instead of drifting apart.
+                  onClassChanged={() => setOverviewReloadVersion((version) => version + 1)}
+                />
               )}
-              {onNavigate && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-                  {(hasFunction('kyc.view') ||
-                    hasFunction('kyc.review') ||
-                    hasFunction('kyc.approve') ||
-                    hasFunction('kyc.reject')) && (
-                    <button
-                      className="cm-text-button"
-                      type="button"
-                      onClick={() => onNavigate('kycQueue', customer.id)}
-                    >
-                      Open KYC review →
-                    </button>
-                  )}
-                  {hasFunction('compliance.manage_case') && (
-                    <button
-                      className="cm-text-button"
-                      type="button"
-                      onClick={() => onNavigate('complianceCases', customer.id)}
-                    >
-                      Compliance cases →
-                    </button>
-                  )}
-                  {hasFunction('risk_fraud.manage_fraud_case') && (
-                    <button
-                      className="cm-text-button"
-                      type="button"
-                      onClick={() => onNavigate('fraudCases', customer.id)}
-                    >
-                      Fraud cases →
-                    </button>
-                  )}
-                  {hasFunction('customer.manage_support_case') && (
-                    <button
-                      className="cm-text-button"
-                      type="button"
-                      onClick={() => onNavigate('support', customer.id)}
-                    >
-                      Support tickets →
-                    </button>
-                  )}
-                </div>
+
+              {hasFunction('customer.view') && (
+                <CustomerConfigurationRecoveryPanel
+                  customerId={customer.id}
+                  // Same authority the write itself requires: `customer.manage_classes`, and never a
+                  // read-only principal. The card states the requirement when it is not held rather
+                  // than hiding, so an operator can see there IS a supported action, and who can run it.
+                  canRecover={
+                    hasFunction('customer.manage_classes') && !principal?.readOnlyPrincipal
+                  }
+                  // The gate's own live answer, handed over as data. The card only displays it, so a
+                  // post-clear "still blocked" sentence quotes the server instead of guessing a cause.
+                  transactionAccess={
+                    registrationReview
+                      ? {
+                          outcome: transactionAccess(registrationReview).outcome,
+                          reason: gateReason(registrationReview),
+                        }
+                      : null
+                  }
+                  // Named, not interpreted: the same labels the readiness card below prints, so the
+                  // post-clear note and that card cannot disagree about what is still missing.
+                  outstandingRequirements={(registrationReview?.requirements ?? [])
+                    .filter((requirement) => requirement.state !== 'MET')
+                    .filter((requirement) => requirement.code !== 'commercial_configuration')
+                    .map((requirement) => requirement.label)}
+                  // Clearing the restriction changes what the readiness review and the operating card
+                  // report for this customer, so all three re-read together.
+                  onRecovered={() => setOverviewReloadVersion((version) => version + 1)}
+                />
               )}
-            </article>
 
-            {hasFunction('customer.view') && (
-              <CustomerClassAssignmentPanel
-                customerId={customer.id}
-                canManage={hasFunction('customer.manage_classes') && !principal?.readOnlyPrincipal}
-                // A class switch changes what the registration review must report for the same
-                // customer, so both panels refresh together instead of drifting apart.
-                onClassChanged={() => setOverviewReloadVersion((version) => version + 1)}
+              <CustomerTier3ReadinessPanel
+                customerType={customer.type}
+                customerStatus={customer.status}
+                phoneVerified={phone ? Boolean(phone.activationGate?.verifiedPrimaryPhone) : null}
+                kycLevel={customer.kycLevel}
+                kycStatus={customer.kycStatus}
+                financialEligibility={eligibility?.status ?? null}
+                signalsLoading={awaitingOverview}
               />
-            )}
 
+              {hasFunction('customer.view') && (
+                <CustomerRegistrationReviewPanel
+                  review={registrationReview}
+                  loading={awaitingOverview}
+                  canGovernActivation={hasFunction('customer.activate')}
+                  canRecoverConfiguration={
+                    hasFunction('customer.manage_classes') && !principal?.readOnlyPrincipal
+                  }
+                  error={
+                    !awaitingOverview && !registrationReview
+                      ? 'Registration review is unavailable for this customer.'
+                      : null
+                  }
+                />
+              )}
 
-            {hasFunction('customer.view') && (
-              <CustomerConfigurationRecoveryPanel
-                customerId={customer.id}
-                // Same authority the write itself requires: `customer.manage_classes`, and never a
-                // read-only principal. The card states the requirement when it is not held rather
-                // than hiding, so an operator can see there IS a supported action, and who can run it.
-                canRecover={hasFunction('customer.manage_classes') && !principal?.readOnlyPrincipal}
-                // The gate's own live answer, handed over as data. The card only displays it, so a
-                // post-clear "still blocked" sentence quotes the server instead of guessing a cause.
-                transactionAccess={
-                  registrationReview
-                    ? {
-                        outcome: transactionAccess(registrationReview).outcome,
-                        reason: gateReason(registrationReview),
-                      }
-                    : null
-                }
-                // Named, not interpreted: the same labels the readiness card below prints, so the
-                // post-clear note and that card cannot disagree about what is still missing.
-                outstandingRequirements={(registrationReview?.requirements ?? [])
-                  .filter((requirement) => requirement.state !== 'MET')
-                  .filter((requirement) => requirement.code !== 'commercial_configuration')
-                  .map((requirement) => requirement.label)}
-                // Clearing the restriction changes what the readiness review and the operating card
-                // report for this customer, so all three re-read together.
-                onRecovered={() => setOverviewReloadVersion((version) => version + 1)}
+              <CustomerNotificationPanel
+                customer={customer}
+                canViewHistory={hasFunction('notification.view_deliveries')}
               />
-            )}
-
-
-            <CustomerTier3ReadinessPanel
-              customerType={customer.type}
-              customerStatus={customer.status}
-              phoneVerified={phone ? Boolean(phone.activationGate?.verifiedPrimaryPhone) : null}
-              kycLevel={customer.kycLevel}
-              kycStatus={customer.kycStatus}
-              financialEligibility={eligibility?.status ?? null}
-              signalsLoading={awaitingOverview}
-            />
-
-
-            {hasFunction('customer.view') && (
-              <CustomerRegistrationReviewPanel
-                review={registrationReview}
-                loading={awaitingOverview}
-                canGovernActivation={hasFunction('customer.activate')}
-                canRecoverConfiguration={
-                  hasFunction('customer.manage_classes') && !principal?.readOnlyPrincipal
-                }
-                error={
-                  !awaitingOverview && !registrationReview
-                    ? 'Registration review is unavailable for this customer.'
-                    : null
-                }
-              />
-            )}
-
-
-            <CustomerNotificationPanel
-              customer={customer}
-              canViewHistory={hasFunction('notification.view_deliveries')}
-            />
             </div>
           </div>
         </section>
@@ -2089,7 +2589,6 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
           className="cm-workspace-content"
         >
           <div className="cm-overview-grid">
-
             <article className="cm-card cm-card-wide">
               <div className="cm-card-heading">
                 <div>
@@ -2160,8 +2659,9 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 </div>
               </div>
               <p className="cm-muted">
-                A wallet balance is the customer’s own stored value. It is <strong>not a credit
-                facility</strong> and does not represent money the platform is owed.
+                A wallet balance is the customer’s own stored value. It is{' '}
+                <strong>not a credit facility</strong> and does not represent money the platform is
+                owed.
               </p>
               <p className="cm-muted">
                 Available or reserved amounts are shown only when the service supplies them. A
@@ -2402,7 +2902,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   )}
                 </div>
               )}
-              {hasFunction('customer.suspend') && (
+              {hasFunction('customer.suspend') && !principal?.readOnlyPrincipal && (
                 <div style={{ marginTop: 10 }}>
                   <button
                     className="cm-button cm-button-secondary"
@@ -2415,9 +2915,7 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                 </div>
               )}
               {availableStatusActions.length === 0 && (
-                <p className="cm-muted">
-                  No lifecycle action is available in this session.
-                </p>
+                <p className="cm-muted">No lifecycle action is available in this session.</p>
               )}
               <p className="cm-muted" style={{ marginTop: 10 }}>
                 Lifecycle changes require their own current authority and explicit effect review.
@@ -2571,7 +3069,9 @@ const Customer360WorkspaceContent: React.FC<Customer360WorkspaceProps> = ({
                   : pendingStatus === 'CLOSED'
                     ? 'Closing the customer is a lifecycle decision. It does not reverse transactions, refund balances or delete records.'
                     : pendingStatus === 'ACTIVE'
-                      ? 'Reactivation restores the customer to ACTIVE within their existing configuration; it does not change KYC, class or limits.'
+                      ? customer.status === 'SUSPENDED'
+                        ? 'Reactivation restores the customer to ACTIVE within their existing configuration; it does not change KYC, class or limits.'
+                        : 'Activation moves the customer to ACTIVE within their existing configuration; it does not change KYC, class or limits.'
                       : 'This lifecycle change affects whether the customer may operate, not their stored profile.'}
               </p>
             </div>
@@ -2715,6 +3215,132 @@ const notificationOutcomeLabel = (outcome: string): string => {
   return labels[outcome] ?? outcome.replace(/_/g, ' ');
 };
 
+/**
+ * N14 — the customer message result is verified state only when the
+ * workspace, preview and send receipt all belong to this customer and
+ * agree with each other. A simulated send must never read as handset
+ * receipt, and a preview for another customer/message/mode must never be
+ * confirmable from this panel.
+ */
+function validNotificationOutcomeFields(record: Record<string, unknown>): boolean {
+  return Boolean(
+    isSingleToken(record.status) &&
+      isSingleToken(record.outcome) &&
+      typeof record.simulated === 'boolean' &&
+      ['DELIVERED', 'NOT_CONFIRMED'].includes(record.handsetReceipt as string) &&
+      (!record.simulated || record.handsetReceipt === 'NOT_CONFIRMED') &&
+      (record.handsetReceipt !== 'DELIVERED' ||
+        !['FAILED', 'UNKNOWN', 'SKIPPED', 'SIMULATED', 'DEAD'].includes(record.outcome as string)),
+  );
+}
+
+export function validCustomerNotificationWorkspace(
+  value: unknown,
+  customerId: string,
+): value is CustomerNotificationWorkspaceData {
+  if (!isPlainRecord(value) || value.customerId !== customerId) return false;
+  if (typeof value.canSend !== 'boolean' || !isPlainRecord(value.sms)) return false;
+  const sms = value.sms;
+  if (
+    typeof sms.available !== 'boolean' ||
+    !(sms.reason == null || isNonBlankText(sms.reason)) ||
+    !(sms.destinationMasked == null || isNonBlankText(sms.destinationMasked)) ||
+    !['SIMULATED', 'PROVIDER', 'UNAVAILABLE'].includes(sms.deliveryMode as string) ||
+    typeof sms.simulated !== 'boolean' ||
+    sms.simulated !== (sms.deliveryMode === 'SIMULATED') ||
+    (sms.available &&
+      (sms.deliveryMode === 'UNAVAILABLE' || !isNonBlankText(sms.destinationMasked)))
+  )
+    return false;
+  for (const channel of [value.push, value.inApp]) {
+    if (!isPlainRecord(channel) || channel.available !== false || !isNonBlankText(channel.reason))
+      return false;
+  }
+  if (!isPlainRecord(value.history) || !Array.isArray(value.history.data)) return false;
+  const history = value.history as Record<string, unknown> & { data: unknown[] };
+  const counts = [history.page, history.limit, history.total, history.totalPages];
+  if (
+    !counts.every(
+      (count) => typeof count === 'number' && Number.isSafeInteger(count) && count >= 0,
+    ) ||
+    (history.page as number) < 1 ||
+    (history.limit as number) < 1 ||
+    history.data.length > (history.limit as number) ||
+    history.data.length > (history.total as number) ||
+    ((history.total as number) === 0 && (history.totalPages as number) > 1) ||
+    ((history.total as number) > 0 &&
+      ((history.totalPages as number) < 1 ||
+        (history.page as number) > (history.totalPages as number))) ||
+    typeof history.hasNextPage !== 'boolean' ||
+    history.hasNextPage !== (history.page as number) < (history.totalPages as number)
+  )
+    return false;
+  const deliveryIds = new Set<string>();
+  for (const item of history.data) {
+    if (!isPlainRecord(item)) return false;
+    if (!isSingleToken(item.deliveryId) || deliveryIds.has(item.deliveryId)) return false;
+    deliveryIds.add(item.deliveryId);
+    if (
+      !isNonBlankText(item.sender) ||
+      !isVerifiedTimestamp(item.sentAt) ||
+      item.channel !== 'SMS' ||
+      !validNotificationOutcomeFields(item) ||
+      !(item.initialOutcome == null || isSingleToken(item.initialOutcome)) ||
+      !isNonBlankText(item.message)
+    )
+      return false;
+  }
+  return true;
+}
+
+export function validCustomerNotificationPreview(
+  value: unknown,
+  customerId: string,
+  message: string,
+  workspace?: CustomerNotificationWorkspaceData | null,
+): value is CustomerNotificationPreview {
+  if (!isPlainRecord(value) || value.customerId !== customerId) return false;
+  if (
+    !isSingleToken(value.previewId) ||
+    value.channel !== 'SMS' ||
+    !isNonBlankText(value.destinationMasked) ||
+    value.message !== message ||
+    !['SIMULATED', 'PROVIDER'].includes(value.deliveryMode as string) ||
+    typeof value.simulated !== 'boolean' ||
+    value.simulated !== (value.deliveryMode === 'SIMULATED') ||
+    !isVerifiedTimestamp(value.expiresAt)
+  )
+    return false;
+  if (
+    workspace &&
+    (value.deliveryMode !== workspace.sms.deliveryMode ||
+      value.simulated !== workspace.sms.simulated ||
+      value.destinationMasked !== workspace.sms.destinationMasked)
+  )
+    return false;
+  return true;
+}
+
+export function validCustomerNotificationSendResult(
+  value: unknown,
+  customerId: string,
+  preview?: CustomerNotificationPreview | null,
+): value is CustomerNotificationSendResult {
+  if (!isPlainRecord(value) || value.customerId !== customerId) return false;
+  if (
+    !isSingleToken(value.deliveryId) ||
+    value.channel !== 'SMS' ||
+    !validNotificationOutcomeFields(value) ||
+    !isVerifiedTimestamp(value.createdAt) ||
+    ('sentAt' in value && value.sentAt != null && !isVerifiedTimestamp(value.sentAt)) ||
+    ('failedAt' in value && value.failedAt != null && !isVerifiedTimestamp(value.failedAt)) ||
+    ('alreadyConfirmed' in value && typeof value.alreadyConfirmed !== 'boolean')
+  )
+    return false;
+  if (preview && value.simulated !== preview.simulated) return false;
+  return true;
+}
+
 const CustomerNotificationPanel: React.FC<{
   customer: DirectoryCustomer;
   canViewHistory: boolean;
@@ -2744,8 +3370,8 @@ const CustomerNotificationPanel: React.FC<{
     setLoading(true);
     setPageError(null);
     try {
-      const data = await ApiClient.get<CustomerNotificationWorkspaceData>(endpoint);
-      if (data.customerId !== customer.id) {
+      const data = await ApiClient.get<unknown>(endpoint);
+      if (!validCustomerNotificationWorkspace(data, customer.id)) {
         throw new Error('The notification history did not match this customer.');
       }
       setWorkspace(data);
@@ -2766,9 +3392,12 @@ const CustomerNotificationPanel: React.FC<{
     setActionError(null);
     setActionNotice(null);
     try {
-      const created = await ApiClient.post<CustomerNotificationPreview>(`${endpoint}/previews`, {
+      const created = await ApiClient.post<unknown>(`${endpoint}/previews`, {
         message: draft,
       });
+      if (!validCustomerNotificationPreview(created, customer.id, draft, workspace)) {
+        throw new Error('The message preview could not be verified for this customer.');
+      }
       setPreview(created);
     } catch (error) {
       setActionError(
@@ -2785,11 +3414,16 @@ const CustomerNotificationPanel: React.FC<{
     setActionError(null);
     setActionNotice(null);
     try {
-      const sent = await ApiClient.post<CustomerNotificationSendResult>(
+      const sent = await ApiClient.post<unknown>(
         `${endpoint}/previews/${encodeURIComponent(preview.previewId)}/confirm`,
         {},
         { idempotencyKey: preview.previewId },
       );
+      // An unverified receipt is not a saved send record; the preview is
+      // kept so the duplicate-safe retry path remains available.
+      if (!validCustomerNotificationSendResult(sent, customer.id, preview)) {
+        throw new Error('The send result could not be verified for this customer.');
+      }
       setResult(sent);
       setPreview(null);
       setComposing(false);
@@ -2916,9 +3550,7 @@ const CustomerNotificationPanel: React.FC<{
                 <dt>Mode</dt>
                 <dd>{result.simulated ? 'Simulated (console)' : 'Provider'}</dd>
                 <dt>Handset receipt</dt>
-                <dd>
-                  {result.handsetReceipt === 'DELIVERED' ? 'Confirmed' : 'Not confirmed'}
-                </dd>
+                <dd>{result.handsetReceipt === 'DELIVERED' ? 'Confirmed' : 'Not confirmed'}</dd>
                 <dt>Saved at</dt>
                 <dd>{formatDateTime(result.sentAt ?? result.createdAt)}</dd>
               </dl>

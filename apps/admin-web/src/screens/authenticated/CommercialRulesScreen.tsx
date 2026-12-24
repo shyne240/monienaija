@@ -1066,9 +1066,14 @@ const RegistrySection: React.FC<{
             size="sm"
             onClick={async () => {
               try {
-                const fresh = await ApiClient.get(
+                const fresh: unknown = await ApiClient.get(
                   `/internal/limit-profiles/${encodeURIComponent(profileResult.code)}`,
                 );
+                if (
+                  !validLimitProfileRecord(fresh, profileResult.code) ||
+                  (fresh.version as number) < profileResult.version
+                )
+                  throw new Error('The saved limit profile could not be verified on reopen.');
                 setSelected(fresh as DataRecord);
               } catch (error) {
                 setError(
@@ -1779,6 +1784,81 @@ export type LimitProfileSaveResult = {
   mode: 'create' | 'modify';
 };
 
+/**
+ * P16 verified-state boundary: configuring a limit profile is a direct
+ * audited limit.modify write, so the saved banner may only state the code,
+ * version and configuration status the server actually returned for this
+ * profile — never values fabricated from the draft. The conditional
+ * kind/status/configuration layouts are the editor's own enums; a record
+ * carrying values outside them is not a verified baseline to edit.
+ */
+const PROFILE_KINDS = ['CUSTOMER', 'AGENT', 'SYSTEM', 'UNIVERSAL'];
+const PROFILE_STATUSES = ['ACTIVE', 'DISABLED', 'DEPRECATED'];
+const PROFILE_CONFIGURATION_STATUSES = ['NOT_CONFIGURED', 'CONFIGURED', 'DISABLED'];
+
+const isProfileRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const isProfileText = (value: unknown): value is string =>
+  typeof value === 'string' && Boolean(value.trim()) && !/[\x00-\x1f\x7f]/.test(value);
+const isProfileVersion = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
+
+export function validLimitProfileRecord(
+  value: unknown,
+  expectedCode?: string,
+): value is Record<string, unknown> {
+  if (!isProfileRecord(value)) return false;
+  return Boolean(
+    typeof value.code === 'string' &&
+      PROFILE_CODE_FORMAT.test(value.code) &&
+      (!expectedCode || value.code === expectedCode) &&
+      isProfileText(value.name) &&
+      (value.description == null || isProfileText(value.description)) &&
+      PROFILE_KINDS.includes(value.kind as string) &&
+      PROFILE_STATUSES.includes(value.status as string) &&
+      PROFILE_CONFIGURATION_STATUSES.includes(value.configurationStatus as string) &&
+      typeof value.enabled === 'boolean' &&
+      isProfileVersion(value.version),
+  );
+}
+
+export function validLimitProfileSaveReceipt(
+  value: unknown,
+  expected: {
+    code: string;
+    mode: 'create' | 'modify';
+    baselineVersion: number;
+    submitted: {
+      name: string;
+      description: string | null;
+      kind: string;
+      status: string;
+      enabled: boolean;
+      configurationStatus: string;
+    };
+  },
+): value is Record<string, unknown> {
+  if (!isProfileRecord(value)) return false;
+  if (
+    value.code !== expected.code ||
+    !isProfileVersion(value.version) ||
+    (expected.mode === 'modify' && value.version <= expected.baselineVersion) ||
+    !PROFILE_CONFIGURATION_STATUSES.includes(value.configurationStatus as string) ||
+    value.configurationStatus !== expected.submitted.configurationStatus
+  )
+    return false;
+  // Carried fields must echo the submitted profile; absent fields stay
+  // absent rather than being read back from the draft.
+  const echoes: Array<[string, unknown]> = [
+    ['name', expected.submitted.name],
+    ['description', expected.submitted.description],
+    ['kind', expected.submitted.kind],
+    ['status', expected.submitted.status],
+    ['enabled', expected.submitted.enabled],
+  ];
+  return echoes.every(([field, submitted]) => !(field in value) || value[field] === submitted);
+}
+
 const LimitProfileEditorDrawer: React.FC<{
   mode: 'create' | 'modify';
   record: DataRecord | null;
@@ -1826,6 +1906,16 @@ const LimitProfileEditorDrawer: React.FC<{
     event.preventDefault();
     if (busy) return;
     if (codeError || nameError) return;
+    if (/[\x00-\x1f\x7f]/.test(draft.name) || /[\x00-\x1f\x7f]/.test(draft.description)) {
+      setErr('Profile name and description must not contain control characters.');
+      return;
+    }
+    if (mode === 'modify' && !validLimitProfileRecord(record, baseline.code)) {
+      setErr(
+        'This profile record could not be verified, so it was not saved. Close and reopen the profile before saving.',
+      );
+      return;
+    }
     setBusy(true);
     setErr('');
     setNotice('');
@@ -1839,18 +1929,30 @@ const LimitProfileEditorDrawer: React.FC<{
         enabled: draft.enabled,
         configurationStatus: draft.configurationStatus,
       };
-      const saved = (
+      const saved: unknown =
         mode === 'create'
           ? await ApiClient.post('/internal/limit-profiles', { code: targetCode, ...body })
-          : await ApiClient.patch(
-              `/internal/limit-profiles/${encodeURIComponent(targetCode)}`,
-              { ...body, version: baselineVersion },
-            )
-      ) as DataRecord;
+          : await ApiClient.patch(`/internal/limit-profiles/${encodeURIComponent(targetCode)}`, {
+              ...body,
+              version: baselineVersion,
+            });
+      if (
+        !validLimitProfileSaveReceipt(saved, {
+          code: targetCode,
+          mode,
+          baselineVersion,
+          submitted: body,
+        })
+      ) {
+        setErr(
+          'The save outcome could not be verified from the server response. Reopen the profile and check it before saving again.',
+        );
+        return;
+      }
       onSaved({
-        code: String(saved?.code ?? targetCode),
-        version: Number(saved?.version ?? baselineVersion + (mode === 'create' ? 0 : 1)),
-        configurationStatus: String(saved?.configurationStatus ?? draft.configurationStatus),
+        code: saved.code as string,
+        version: saved.version as number,
+        configurationStatus: saved.configurationStatus as string,
         mode,
       });
     } catch (error) {
@@ -1858,15 +1960,20 @@ const LimitProfileEditorDrawer: React.FC<{
       if (status === 409 && mode === 'modify') {
         // Stale version: keep the draft, reload the server version, and ask for a fresh save.
         try {
-          const fresh = (await ApiClient.get(
+          const fresh: unknown = await ApiClient.get(
             `/internal/limit-profiles/${encodeURIComponent(targetCode)}`,
-          )) as DataRecord;
-          const freshDraft = profileDraftOf(fresh);
+          );
+          if (
+            !validLimitProfileRecord(fresh, targetCode) ||
+            (fresh.version as number) <= baselineVersion
+          )
+            throw new Error('Unverified limit profile reload');
+          const freshDraft = profileDraftOf(fresh as DataRecord);
           setBaseline(freshDraft);
-          setBaselineVersion(Number(fresh?.version ?? baselineVersion));
+          setBaselineVersion(fresh.version as number);
           setErr(
             `This profile changed after you opened it (now version ${String(
-              fresh?.version ?? '?',
+              fresh.version,
             )}). Your edits are kept below. Review the changes and save again.`,
           );
         } catch {

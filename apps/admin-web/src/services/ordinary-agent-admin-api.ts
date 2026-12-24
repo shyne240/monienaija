@@ -167,16 +167,16 @@ export function extractClassRequirementKeys(raw: unknown): string[] {
   const keys: string[] = [];
   const collectFromArray = (items: unknown[]) => {
     for (const item of items) {
-      if (typeof item === 'string' && item.trim()) {
+      if (typeof item === 'string' && isVerifiedApplicationText(item.trim())) {
         keys.push(item.trim());
-      } else if (item && typeof item === 'object') {
+      } else if (item && typeof item === 'object' && !Array.isArray(item)) {
         const candidate =
           (item as Record<string, unknown>).key ??
           (item as Record<string, unknown>).code ??
           (item as Record<string, unknown>).category ??
           (item as Record<string, unknown>).field ??
           (item as Record<string, unknown>).name;
-        if (typeof candidate === 'string' && candidate.trim()) {
+        if (typeof candidate === 'string' && isVerifiedApplicationText(candidate.trim())) {
           keys.push(candidate.trim());
         }
       }
@@ -192,7 +192,7 @@ export function extractClassRequirementKeys(raw: unknown): string[] {
     else if (Array.isArray(obj.required)) collectFromArray(obj.required);
     else {
       for (const [k, v] of Object.entries(obj)) {
-        if (v !== false && v !== null && v !== undefined && k.trim()) {
+        if (v !== false && v !== null && v !== undefined && isVerifiedApplicationText(k.trim())) {
           keys.push(k.trim());
         }
       }
@@ -256,29 +256,73 @@ function stripApplicantToken(
   return rest;
 }
 
-function verifyApplicationReceipt(
+const APPLICATION_CONTROL_PATTERN = /[\u0000-\u001f\u007f]/;
+
+function isVerifiedApplicationText(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.trim() === value &&
+    !APPLICATION_CONTROL_PATTERN.test(value)
+  );
+}
+
+function isVerifiedNullableApplicationText(value: unknown): boolean {
+  return value === null || value === undefined || isVerifiedApplicationText(value);
+}
+
+/**
+ * G05: a draft/submit receipt is only recorded when every carried identity
+ * field verifies and the fields staff just sent are echoed back. A cleared
+ * optional field may echo as null or an empty string; anything else is a
+ * different recorded value, not the one that was prepared.
+ */
+export function verifyApplicationReceipt(
   value: AgentApplicationDraftResponse,
   expected: {
     id?: string;
+    reference?: string;
     status: 'DRAFT' | 'SUBMITTED';
     applicantReference?: string;
     agentClassId?: string;
+    businessName?: string | null;
+    contactEmail?: string | null;
+    afterVersion?: number;
   },
 ): void {
+  const optionalEchoMatches = (actual: unknown, wanted: string | null | undefined) =>
+    wanted === undefined ||
+    actual === wanted ||
+    (wanted === null && (actual === null || actual === undefined || actual === ''));
   if (
     !value ||
     typeof value !== 'object' ||
-    typeof value.id !== 'string' ||
-    !value.id.trim() ||
-    typeof value.reference !== 'string' ||
-    !value.reference.trim() ||
+    Array.isArray(value) ||
+    !isVerifiedApplicationText(value.id) ||
+    /\s/.test(value.id) ||
+    !isVerifiedApplicationText(value.reference) ||
+    !isVerifiedApplicationText(value.applicantReference) ||
+    !isVerifiedApplicationText(value.agentClassId) ||
+    !isVerifiedNullableApplicationText(value.businessName) ||
+    !isVerifiedNullableApplicationText(value.contactEmail) ||
+    !isVerifiedNullableApplicationText(value.agentId) ||
+    !isVerifiedNullableApplicationText(value.rejectionReason) ||
+    (value.payload !== null &&
+      value.payload !== undefined &&
+      (typeof value.payload !== 'object' || Array.isArray(value.payload))) ||
+    (value.createdAt !== undefined &&
+      (!isVerifiedApplicationText(value.createdAt) || Number.isNaN(Date.parse(value.createdAt)))) ||
     value.status !== expected.status ||
     !Number.isSafeInteger(value.version) ||
     (value.version ?? 0) < 1 ||
+    (expected.afterVersion !== undefined && (value.version ?? 0) <= expected.afterVersion) ||
     (expected.id !== undefined && value.id !== expected.id) ||
+    (expected.reference !== undefined && value.reference !== expected.reference) ||
     (expected.applicantReference !== undefined &&
       value.applicantReference !== expected.applicantReference) ||
-    (expected.agentClassId !== undefined && value.agentClassId !== expected.agentClassId)
+    (expected.agentClassId !== undefined && value.agentClassId !== expected.agentClassId) ||
+    !optionalEchoMatches(value.businessName, expected.businessName) ||
+    !optionalEchoMatches(value.contactEmail, expected.contactEmail)
   ) {
     throw new Error('Application receipt could not be verified.');
   }
@@ -308,6 +352,8 @@ export async function createAgentApplicationDraft(
     status: 'DRAFT',
     applicantReference: input.applicantReference.trim(),
     agentClassId: input.agentClassId?.trim() || undefined,
+    businessName: input.businessName?.trim() || null,
+    contactEmail: input.contactEmail?.trim() || null,
   });
   return stripApplicantToken(created);
 }
@@ -331,17 +377,30 @@ export async function updateAgentApplicationDraft(
     id: applicationId,
     status: 'DRAFT',
     agentClassId: input.agentClassId?.trim() || undefined,
+    businessName: input.businessName === undefined ? undefined : input.businessName.trim() || null,
+    contactEmail: input.contactEmail === undefined ? undefined : input.contactEmail.trim() || null,
+    afterVersion:
+      typeof input.expectedVersion === 'number' &&
+      Number.isSafeInteger(input.expectedVersion) &&
+      input.expectedVersion > 0
+        ? input.expectedVersion
+        : undefined,
   });
   return stripApplicantToken(updated);
 }
 
 export async function submitAgentApplicationDraft(
   applicationId: string,
+  expectedReference?: string,
 ): Promise<Omit<AgentApplicationDraftResponse, 'applicantAccessToken'>> {
   const submitted = await ApiClient.post<AgentApplicationDraftResponse>(
     `/agents/applications/${encodeURIComponent(applicationId)}/submit`,
   );
-  verifyApplicationReceipt(submitted, { id: applicationId, status: 'SUBMITTED' });
+  verifyApplicationReceipt(submitted, {
+    id: applicationId,
+    reference: expectedReference,
+    status: 'SUBMITTED',
+  });
   return stripApplicantToken(submitted);
 }
 

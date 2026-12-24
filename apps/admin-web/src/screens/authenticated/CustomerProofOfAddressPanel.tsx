@@ -198,65 +198,164 @@ function documentTypeLabel(document: ProofOfAddressDocument): string {
   );
 }
 
-function isDocumentPage(
-  value: Page<ProofOfAddressDocument>,
-  customerId: string,
-  page: number,
-): boolean {
+// C05 read boundary: capabilities, addresses and document/history pages are
+// verified before anything is shown as enabled, available or empty. Optional
+// capability fields may be omitted, but a present field must be coherent.
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
+function isNonBlankText(value: unknown): value is string {
+  return typeof value === 'string' && Boolean(value.trim()) && !/[\x00-\x1f\x7f]/.test(value);
+}
+function isToken(value: unknown): value is string {
+  return isNonBlankText(value) && value === value.trim() && !/\s/.test(value);
+}
+function isOptionalText(value: unknown): boolean {
+  return value == null || isNonBlankText(value);
+}
+function isVerifiedDateValue(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/.exec(
+    value,
+  );
+  if (!match) return false;
+  const [, year, month, day] = match;
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  return (
+    date.getUTCFullYear() === Number(year) &&
+    date.getUTCMonth() === Number(month) - 1 &&
+    date.getUTCDate() === Number(day) &&
+    Number.isFinite(Date.parse(value))
+  );
+}
+function isOptionalDate(value: unknown): boolean {
+  return value == null || isVerifiedDateValue(value);
+}
+
+export function validProofOfAddressCapabilities(value: unknown): boolean {
+  if (!isPlainRecord(value) || typeof value.enabled !== 'boolean') return false;
+  const flags = [
+    'previewAvailable',
+    'documentaryReviewEnabled',
+    'physicalVerificationEnabled',
+    'tier3OrWalletChangesEnabled',
+  ];
   return Boolean(
-    value &&
-      Array.isArray(value.items) &&
-      value.page === page &&
-      value.limit === PAGE_SIZE &&
-      Number.isSafeInteger(value.total) &&
-      value.total >= 0 &&
-      value.items.every(
-        (document) =>
-          document &&
-          typeof document.id === 'string' &&
-          Boolean(document.id) &&
-          document.customerId === customerId &&
-          typeof document.residentialAddressId === 'string' &&
-          typeof document.category === 'string' &&
-          typeof document.documentType === 'string' &&
-          typeof document.reviewStatus === 'string' &&
-          ['AVAILABLE', 'QUARANTINED', 'SUPERSEDED', 'WITHDRAWN', 'ARCHIVED'].includes(
-            document.documentStatus,
-          ) &&
-          Number.isSafeInteger(document.revisionNumber) &&
-          document.revisionNumber > 0 &&
-          (document.documentDate == null || typeof document.documentDate === 'string') &&
-          (document.issuerName == null || typeof document.issuerName === 'string') &&
-          (document.originalFileName == null || typeof document.originalFileName === 'string') &&
-          (document.detectedMimeType == null || typeof document.detectedMimeType === 'string') &&
-          (document.scannerResult == null || typeof document.scannerResult === 'string'),
+    (value.maxUploadBytes === undefined ||
+      (Number.isSafeInteger(value.maxUploadBytes) && (value.maxUploadBytes as number) >= 0)) &&
+      (!value.enabled ||
+        (Number.isSafeInteger(value.maxUploadBytes) && (value.maxUploadBytes as number) > 0)) &&
+      (value.allowedMimeTypes === undefined ||
+        (Array.isArray(value.allowedMimeTypes) &&
+          value.allowedMimeTypes.length > 0 &&
+          new Set(value.allowedMimeTypes).size === value.allowedMimeTypes.length &&
+          value.allowedMimeTypes.every(
+            (mime) => typeof mime === 'string' && /^[-\w.+]+\/[-\w.+]+$/.test(mime),
+          ))) &&
+      flags.every((flag) => value[flag] === undefined || typeof value[flag] === 'boolean'),
+  );
+}
+
+export function validProofOfAddressAddresses(value: unknown, customerId: string): boolean {
+  if (!Array.isArray(value) || !value.every(isPlainRecord)) return false;
+  const records = value as Array<Record<string, unknown>>;
+  return Boolean(
+    new Set(records.map((record) => record.id)).size === records.length &&
+      records.filter((record) => record.isPrimary === true && record.deletedAt == null).length <=
+        1 &&
+      records.every(
+        (record) =>
+          (!('customerId' in record) || record.customerId === customerId) &&
+          isToken(record.id) &&
+          ['RESIDENTIAL', 'BUSINESS', 'MAILING'].includes(record.type as string) &&
+          isNonBlankText(record.lineOne) &&
+          isOptionalText(record.lineTwo) &&
+          isNonBlankText(record.city) &&
+          isNonBlankText(record.state) &&
+          typeof record.country === 'string' &&
+          /^[A-Za-z]{2,3}$/.test(record.country) &&
+          isOptionalText(record.postalCode) &&
+          typeof record.isPrimary === 'boolean' &&
+          isOptionalDate(record.deletedAt),
       ),
   );
 }
 
-function isHistoryPage(
+export function isDocumentPage(
+  value: Page<ProofOfAddressDocument>,
+  customerId: string,
+  page: number,
+): boolean {
+  if (!isPlainRecord(value) || !Array.isArray(value.items)) return false;
+  const items = value.items as unknown as Array<Record<string, unknown>>;
+  return Boolean(
+    value.page === page &&
+      value.limit === PAGE_SIZE &&
+      Number.isSafeInteger(value.total) &&
+      value.total >= items.length &&
+      items.length <= PAGE_SIZE &&
+      items.every(isPlainRecord) &&
+      new Set(items.map((document) => document.id)).size === items.length &&
+      items.every(
+        (document) =>
+          isToken(document.id) &&
+          isToken(document.submissionGroupId) &&
+          Number.isSafeInteger(document.revisionNumber) &&
+          (document.revisionNumber as number) > 0 &&
+          (document.supersedesSubmissionId == null ||
+            (isToken(document.supersedesSubmissionId) &&
+              document.supersedesSubmissionId !== document.id)) &&
+          document.customerId === customerId &&
+          isToken(document.residentialAddressId) &&
+          isToken(document.category) &&
+          isToken(document.documentType) &&
+          isOptionalText(document.issuerName) &&
+          isOptionalDate(document.documentDate) &&
+          isToken(document.reviewStatus) &&
+          ['AVAILABLE', 'QUARANTINED', 'SUPERSEDED', 'WITHDRAWN', 'ARCHIVED'].includes(
+            document.documentStatus as string,
+          ) &&
+          isOptionalText(document.scannerResult) &&
+          isOptionalText(document.originalFileName) &&
+          isOptionalText(document.detectedMimeType) &&
+          (document.fileSizeBytes == null ||
+            (typeof document.fileSizeBytes === 'string' &&
+              /^\d+$/.test(document.fileSizeBytes))) &&
+          isOptionalDate(document.uploadedAt) &&
+          isOptionalDate(document.withdrawnAt) &&
+          isOptionalDate(document.archivedAt) &&
+          isVerifiedDateValue(document.createdAt) &&
+          isVerifiedDateValue(document.updatedAt) &&
+          Date.parse(document.createdAt as string) <= Date.parse(document.updatedAt as string),
+      ),
+  );
+}
+
+export function isHistoryPage(
   value: Page<ProofOfAddressHistoryEvent>,
   submissionId: string,
   page: number,
 ): boolean {
+  if (!isPlainRecord(value) || !Array.isArray(value.items)) return false;
+  const items = value.items as unknown as Array<Record<string, unknown>>;
   return Boolean(
-    value &&
-      Array.isArray(value.items) &&
-      value.page === page &&
+    value.page === page &&
       value.limit === PAGE_SIZE &&
       Number.isSafeInteger(value.total) &&
-      value.total >= 0 &&
-      value.items.every(
+      value.total >= items.length &&
+      items.length <= PAGE_SIZE &&
+      items.every(isPlainRecord) &&
+      new Set(items.map((event) => event.id)).size === items.length &&
+      items.every(
         (event) =>
-          event &&
-          typeof event.id === 'string' &&
+          isToken(event.id) &&
           event.submissionId === submissionId &&
-          typeof event.action === 'string' &&
-          typeof event.actorRoleKey === 'string' &&
-          (event.previousDocumentStatus == null ||
-            typeof event.previousDocumentStatus === 'string') &&
-          (event.newDocumentStatus == null || typeof event.newDocumentStatus === 'string') &&
-          (event.reason == null || typeof event.reason === 'string'),
+          isToken(event.action) &&
+          (event.previousDocumentStatus == null || isToken(event.previousDocumentStatus)) &&
+          (event.newDocumentStatus == null || isToken(event.newDocumentStatus)) &&
+          isToken(event.actorRoleKey) &&
+          isOptionalText(event.reason) &&
+          isVerifiedDateValue(event.createdAt),
       ),
   );
 }
@@ -520,7 +619,7 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
           { signal: controller.signal },
         );
         if (!active) return;
-        if (!nextCapabilities || typeof nextCapabilities.enabled !== 'boolean')
+        if (!validProofOfAddressCapabilities(nextCapabilities))
           throw new Error('Invalid Proof of Address capability response.');
         setCapabilities(nextCapabilities);
 
@@ -535,7 +634,10 @@ const CustomerProofOfAddressWorkspace: React.FC<CustomerProofOfAddressPanelProps
 
         const applyAddressResult = (addressResult: { value: AddressRecord[] } | { error: unknown } | null) => {
           if (!addressResult) return;
-          if ('value' in addressResult && Array.isArray(addressResult.value)) {
+          if (
+            'value' in addressResult &&
+            validProofOfAddressAddresses(addressResult.value, customerId)
+          ) {
             const residential = addressResult.value.filter(
               (address) => address.type === 'RESIDENTIAL' && !address.deletedAt,
             );

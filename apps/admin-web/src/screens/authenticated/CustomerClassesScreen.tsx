@@ -88,6 +88,210 @@ interface CustomerClassesScreenProps {
   onOpenCustomerDirectory?: () => void;
 }
 
+// C23 verified-state boundary: preparing a customer-class configuration
+// reads the catalogue, tier-default mappings and pending proposals, and
+// submits proposals for independent approval. Unchecked casts could crash
+// the catalogue (name.toLowerCase), present a coerced allApproved flag, or
+// execute an approved proposal with the operator's current draft instead
+// of the payload that was actually approved.
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const isNonBlankText = (value: unknown): value is string =>
+  typeof value === 'string' && Boolean(value.trim()) && !/[\x00-\x1f\x7f]/.test(value);
+const isToken = (value: unknown): value is string =>
+  isNonBlankText(value) && value === value.trim() && !/\s/.test(value);
+const isOptionalText = (value: unknown): boolean => value == null || isNonBlankText(value);
+const isVerifiedDate = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/.test(value) &&
+  Number.isFinite(Date.parse(value));
+
+export function validCustomerClassList(value: unknown): value is CustomerClass[] {
+  if (!Array.isArray(value)) return false;
+  const ids = new Set<string>();
+  const codes = new Set<string>();
+  let defaults = 0;
+  for (const item of value) {
+    if (!isPlainRecord(item)) return false;
+    if (!isToken(item.id) || !isToken(item.code) || !isNonBlankText(item.name)) return false;
+    if (ids.has(item.id) || codes.has(item.code.toUpperCase())) return false;
+    ids.add(item.id);
+    codes.add(item.code.toUpperCase());
+    if (
+      ('description' in item && !isOptionalText(item.description)) ||
+      ('status' in item && !isToken(item.status)) ||
+      ('configurationStatus' in item && !isToken(item.configurationStatus)) ||
+      ('enabled' in item && typeof item.enabled !== 'boolean') ||
+      ('isDefault' in item && typeof item.isDefault !== 'boolean') ||
+      ('version' in item &&
+        !(
+          typeof item.version === 'number' &&
+          Number.isSafeInteger(item.version) &&
+          item.version >= 1
+        ))
+    )
+      return false;
+    if (item.isDefault === true) defaults += 1;
+  }
+  return defaults <= 1;
+}
+
+export function validTierDefaultsView(value: unknown): value is TierDefaultsView {
+  if (!isPlainRecord(value) || !Array.isArray(value.mappings)) return false;
+  const tiers = new Set<string>();
+  let pending = 0;
+  for (const mapping of value.mappings) {
+    if (!isPlainRecord(mapping)) return false;
+    if (!['LEVEL_1', 'LEVEL_2', 'LEVEL_3'].includes(mapping.tier as string)) return false;
+    if (tiers.has(mapping.tier as string)) return false;
+    tiers.add(mapping.tier as string);
+    if (!['PENDING_APPROVAL', 'APPROVED'].includes(mapping.status as string)) return false;
+    if (mapping.status === 'PENDING_APPROVAL') pending += 1;
+    const identity = [mapping.classId, mapping.classCode, mapping.className];
+    if (!(identity.every((field) => field == null) || identity.every(isNonBlankText))) return false;
+    if (
+      ('approvedAt' in mapping &&
+        mapping.approvedAt != null &&
+        !isVerifiedDate(mapping.approvedAt)) ||
+      ('approvedBy' in mapping && !isOptionalText(mapping.approvedBy)) ||
+      ('approvalId' in mapping && mapping.approvalId != null && !isToken(mapping.approvalId)) ||
+      ('reason' in mapping && !isOptionalText(mapping.reason)) ||
+      ('globalDefaultClassCodeAtMigration' in mapping &&
+        !isOptionalText(mapping.globalDefaultClassCodeAtMigration)) ||
+      ('classUsable' in mapping && typeof mapping.classUsable !== 'boolean') ||
+      ('version' in mapping &&
+        !(
+          typeof mapping.version === 'number' &&
+          Number.isSafeInteger(mapping.version) &&
+          mapping.version >= 1
+        ))
+    )
+      return false;
+  }
+  if ('globalDefault' in value && value.globalDefault != null) {
+    const globalDefault = value.globalDefault;
+    if (
+      !isPlainRecord(globalDefault) ||
+      !isToken(globalDefault.classId) ||
+      !isToken(globalDefault.classCode) ||
+      !isNonBlankText(globalDefault.className)
+    )
+      return false;
+  }
+  // The dangerous direction is claiming approval that is not recorded.
+  if (
+    'allApproved' in value &&
+    (typeof value.allApproved !== 'boolean' ||
+      (value.allApproved && (value.mappings.length === 0 || pending > 0)))
+  )
+    return false;
+  if (
+    'pendingApprovalCount' in value &&
+    !(
+      typeof value.pendingApprovalCount === 'number' &&
+      Number.isSafeInteger(value.pendingApprovalCount) &&
+      value.pendingApprovalCount === pending
+    )
+  )
+    return false;
+  return true;
+}
+
+function validTierDefaultPayload(value: unknown): value is Record<string, string> {
+  if (!isPlainRecord(value)) return false;
+  const keys = Object.keys(value);
+  return (
+    keys.length === 3 && ['LEVEL_1', 'LEVEL_2', 'LEVEL_3'].every((tier) => isToken(value[tier]))
+  );
+}
+
+export function validTierDefaultProposals(
+  value: unknown,
+): value is { items: TierDefaultProposalRecord[] } {
+  if (!isPlainRecord(value) || !Array.isArray(value.items)) return false;
+  const ids = new Set<string>();
+  for (const item of value.items) {
+    if (!isPlainRecord(item)) return false;
+    if (!isToken(item.id) || ids.has(item.id)) return false;
+    ids.add(item.id);
+    if (
+      !isToken(item.status) ||
+      !isNonBlankText(item.requesterPrincipalId) ||
+      ('approvedBy' in item && !isOptionalText(item.approvedBy)) ||
+      ('reason' in item && !isOptionalText(item.reason))
+    )
+      return false;
+    if ('policy' in item && item.policy != null) {
+      if (!isPlainRecord(item.policy)) return false;
+      const details = item.policy.requestDetails;
+      if (details != null) {
+        if (!isPlainRecord(details)) return false;
+        if ('tierDefaults' in details && !validTierDefaultPayload(details.tierDefaults))
+          return false;
+        if ('reason' in details && !isOptionalText(details.reason)) return false;
+      }
+    }
+  }
+  if (
+    'total' in value &&
+    !(
+      typeof value.total === 'number' &&
+      Number.isSafeInteger(value.total) &&
+      value.total >= value.items.length
+    )
+  )
+    return false;
+  return true;
+}
+
+export function validTierProposalReceipt(value: unknown): boolean {
+  if (!isPlainRecord(value)) return false;
+  if ('approvalId' in value && value.approvalId != null && !isToken(value.approvalId)) return false;
+  if ('status' in value && !isToken(value.status)) return false;
+  return true;
+}
+
+export function validTierApprovalReceipt(value: unknown): boolean {
+  return (
+    isPlainRecord(value) &&
+    value.approved === true &&
+    (!('reason' in value) || isOptionalText(value.reason))
+  );
+}
+
+export function validCustomerClassReceipt(
+  value: unknown,
+  expected: { id?: string; code?: string; name?: string; versionAfter?: number },
+): boolean {
+  // Create/update receipts were ignored before reloading; a carried field
+  // that contradicts the submitted class must not clear the form as saved.
+  if (!isPlainRecord(value)) return false;
+  if ('id' in value && (!isToken(value.id) || (expected.id && value.id !== expected.id)))
+    return false;
+  if (
+    'code' in value &&
+    (!isToken(value.code) ||
+      (expected.code && (value.code as string).toUpperCase() !== expected.code.toUpperCase()))
+  )
+    return false;
+  if (
+    'name' in value &&
+    (!isNonBlankText(value.name) || (expected.name && value.name !== expected.name))
+  )
+    return false;
+  if (
+    'version' in value &&
+    !(
+      typeof value.version === 'number' &&
+      Number.isSafeInteger(value.version) &&
+      value.version >= 1 &&
+      (expected.versionAfter === undefined || value.version > expected.versionAfter)
+    )
+  )
+    return false;
+  return true;
+}
+
 /** Customer class governance catalogue surface wired into shared Admin Web navigation. */
 export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
   onOpenCustomerDirectory,
@@ -125,28 +329,22 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
   const [tierMessage, setTierMessage] = useState('');
   const [tierProposals, setTierProposals] = useState<TierDefaultProposalRecord[]>([]);
   const normalizeTierDefaults = (value: unknown): TierDefaultsView | null => {
-    if (!value || typeof value !== 'object') return null;
-    const v = value as Partial<TierDefaultsView>;
-    const mappings = Array.isArray(v.mappings) ? v.mappings : [];
+    // An unverified tier-default read is unavailable, never a coerced
+    // mapping set or approval flag.
+    if (!validTierDefaultsView(value)) return null;
     return {
-      mappings,
-      globalDefault:
-        v.globalDefault && typeof v.globalDefault === 'object'
-          ? (v.globalDefault as TierDefaultsView['globalDefault'])
-          : null,
-      allApproved: Boolean(v.allApproved),
-      pendingApprovalCount: typeof v.pendingApprovalCount === 'number' ? v.pendingApprovalCount : 0,
+      mappings: value.mappings,
+      globalDefault: value.globalDefault ?? null,
+      allApproved: value.allApproved ?? false,
+      pendingApprovalCount:
+        value.pendingApprovalCount ??
+        value.mappings.filter((mapping) => mapping.status === 'PENDING_APPROVAL').length,
     };
   };
   const normalizeTierProposals = (value: unknown): TierDefaultProposalRecord[] => {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
-    const items = (value as { items?: unknown }).items;
-    if (!Array.isArray(items)) return [];
-    return items.filter((item): item is TierDefaultProposalRecord =>
-      Boolean(
-        item && typeof item === 'object' && typeof (item as { id?: unknown }).id === 'string',
-      ),
-    );
+    if (!validTierDefaultProposals(value))
+      throw new Error('Tier default proposals returned an unverified record.');
+    return value.items;
   };
 
   const loadTierProposals = useCallback(async () => {
@@ -206,7 +404,7 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
         loadTierDefaults().catch(() => undefined),
         loadTierProposals().catch(() => undefined),
       ]);
-      if (!Array.isArray(result)) throw new Error('Customer classes are unavailable.');
+      if (!validCustomerClassList(result)) throw new Error('Customer classes are unavailable.');
       setClasses(result);
       setLoaded(true);
       setCatalogueError('');
@@ -231,11 +429,15 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
     setBusy(true);
     setError('');
     try {
-      await ApiClient.post('/internal/customer-classes', {
+      const created = await ApiClient.post('/internal/customer-classes', {
         code: code.trim().toUpperCase(),
         name: name.trim(),
         ...(description.trim() ? { description: description.trim() } : {}),
       });
+      if (
+        !validCustomerClassReceipt(created, { code: code.trim().toUpperCase(), name: name.trim() })
+      )
+        throw new Error('Unconfirmed customer class receipt');
       setCode('');
       setName('');
       setDescription('');
@@ -252,10 +454,22 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
     setBusy(true);
     setError('');
     try {
-      await ApiClient.patch(`/internal/customer-classes/${encodeURIComponent(item.id)}`, {
-        ...changes,
-        expectedVersion: item.version,
-      });
+      const updated = await ApiClient.patch(
+        `/internal/customer-classes/${encodeURIComponent(item.id)}`,
+        {
+          ...changes,
+          expectedVersion: item.version,
+        },
+      );
+      if (
+        !validCustomerClassReceipt(updated, {
+          id: item.id,
+          code: item.code,
+          name: typeof changes.name === 'string' ? changes.name : undefined,
+          versionAfter: item.version,
+        })
+      )
+        throw new Error('Unconfirmed customer class receipt');
       await load();
     } catch {
       setLoaded(false);
@@ -275,6 +489,7 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
         '/internal/customer-classes/tier-defaults/proposals',
         { tierDefaults: tierDraft, reason: tierReason.trim() },
       );
+      if (!validTierProposalReceipt(res)) throw new Error('Unconfirmed tier proposal receipt');
       const approvalId = typeof res.approvalId === 'string' ? res.approvalId : '';
       setTierApprovalId(approvalId);
       setTierMessage(
@@ -304,8 +519,12 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
         `/internal/a2/workforce/approvals/${encodeURIComponent(proposal.id)}/approve`,
         { comment: 'Approved via Tier Default Service Classes' },
       );
-      if (res && res.approved === false) {
-        setError(`Decision not confirmed: ${res.reason ?? 'UNKNOWN'}`);
+      if (!validTierApprovalReceipt(res)) {
+        setError(
+          `Decision not confirmed: ${
+            res && typeof res.reason === 'string' && res.reason.trim() ? res.reason : 'UNKNOWN'
+          }`,
+        );
       } else {
         setTierApprovalId(proposal.id);
         setTierMessage(`Proposal ${proposal.id} approved. Execute it to apply.`);
@@ -319,9 +538,23 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
   };
   const executeTierProposalRecord = async (proposal: TierDefaultProposalRecord) => {
     const details = proposal.policy?.requestDetails;
-    const proposedDefaults = details?.tierDefaults ?? tierDraft;
-    const proposedReason = (details?.reason ?? proposal.reason ?? tierReason).trim();
-    if (!canManage || busy || !proposedReason) return;
+    // Never substitute the current draft for the approved payload: a
+    // proposal without its recorded tier defaults cannot be executed here.
+    const proposedDefaults = details?.tierDefaults;
+    const proposedReason = (details?.reason ?? proposal.reason ?? '').trim();
+    if (
+      !canManage ||
+      busy ||
+      proposal.status !== 'APPROVED' ||
+      !validTierDefaultPayload(proposedDefaults) ||
+      !proposedReason
+    ) {
+      if (canManage && !busy)
+        setError(
+          'This approved proposal does not carry its recorded tier defaults, so it was not executed.',
+        );
+      return;
+    }
     setBusy(true);
     setTierMessage('');
     setError('');
@@ -342,7 +575,11 @@ export const CustomerClassesScreen: React.FC<CustomerClassesScreenProps> = ({
     }
   };
   const executeTierDefaults = async () => {
-    if (!canManage || busy || !tierApprovalId.trim()) return;
+    if (!canManage || busy || !isToken(tierApprovalId.trim())) return;
+    if (!validTierDefaultPayload(tierDraft) || !tierReason.trim()) {
+      setError('Select a class for every tier and give a reason before executing.');
+      return;
+    }
     setBusy(true);
     setTierMessage('');
     setError('');

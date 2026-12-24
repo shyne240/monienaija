@@ -170,17 +170,47 @@ function stringField(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
+const CONTROL_CHARACTER_PATTERN = /[\u0000-\u001f\u007f]/;
+
+/** Recorded text the console may present as verified: unpadded and control-free. */
+export function isVerifiedRecordedText(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.trim() === value &&
+    !CONTROL_CHARACTER_PATTERN.test(value)
+  );
+}
+
+function isVerifiedNullableText(value: unknown): boolean {
+  return value === null || value === undefined || isVerifiedRecordedText(value);
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isVerifiedTimestamp(value: unknown): boolean {
+  return (
+    typeof value === 'string' &&
+    isVerifiedRecordedText(value) &&
+    !Number.isNaN(Date.parse(value))
+  );
+}
+
 function stringMapField(value: unknown): Record<string, string> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-    if (typeof v === 'string') out[k] = v;
-    else if (v !== null && v !== undefined) out[k] = String(v);
+    // Only recorded strings are editable evidence. Coercing an object/number/boolean
+    // here would write "[object Object]" (or a guessed rendering) back over the
+    // recorded class information on the next draft save.
+    if (typeof v === 'string' && isVerifiedRecordedText(k)) out[k] = v;
   }
   return out;
 }
 
-function hydrateApplicationForm(record: AgentApplicationRecord): AgentApplicationFormState {
+export function hydrateApplicationForm(record: AgentApplicationRecord): AgentApplicationFormState {
   const rawPayload =
     record.payload && typeof record.payload === 'object' && !Array.isArray(record.payload)
       ? record.payload
@@ -191,11 +221,11 @@ function hydrateApplicationForm(record: AgentApplicationRecord): AgentApplicatio
   }
 
   return {
-    applicantReference: record.applicantReference ?? '',
-    agentClassId: record.agentClassId ?? '',
+    applicantReference: stringField(record.applicantReference),
+    agentClassId: stringField(record.agentClassId),
     agentClassReference: '',
-    businessName: record.businessName ?? '',
-    contactEmail: record.contactEmail ?? '',
+    businessName: stringField(record.businessName),
+    contactEmail: stringField(record.contactEmail),
     contactPersonName: stringField(rawPayload.contactPersonName),
     contactPhone: stringField(rawPayload.contactPhone),
     businessAddress: stringField(rawPayload.businessAddress),
@@ -380,42 +410,84 @@ interface AgentLimitAssignmentRecord {
   effectiveFrom?: string | null;
 }
 
-function validOutlet(value: any, agentId: string): value is OutletRecord {
+export function validOutlet(value: any, agentId: string): value is OutletRecord {
   return (
-    !!value &&
-    typeof value === 'object' &&
-    typeof value.id === 'string' &&
-    !!value.id.trim() &&
+    isPlainRecord(value) &&
+    isVerifiedRecordedText(value.id) &&
+    !/\s/.test(value.id) &&
     value.agentId === agentId &&
-    typeof value.reference === 'string' &&
-    !!value.reference.trim() &&
-    typeof value.name === 'string' &&
-    ['code', 'displayName', 'addressLine', 'city', 'state', 'country'].every(
-      (key) => value[key] == null || typeof value[key] === 'string',
+    isVerifiedRecordedText(value.reference) &&
+    // Creation and metadata saves both require a name of at least two characters;
+    // a blank recorded name is not a verified outlet identity.
+    isVerifiedRecordedText(value.name) &&
+    value.name.length >= 2 &&
+    ['code', 'displayName', 'addressLine', 'city', 'state', 'country'].every((key) =>
+      isVerifiedNullableText(value[key]),
     ) &&
     ['ACTIVE', 'SUSPENDED', 'TERMINATED'].includes(value.status) &&
     Number.isSafeInteger(value.version) &&
     value.version > 0
   );
 }
-function validTerminal(value: any, agentId: string): value is TerminalRecord {
+export function validTerminal(value: any, agentId: string): value is TerminalRecord {
   return (
-    !!value &&
-    typeof value === 'object' &&
-    typeof value.id === 'string' &&
-    !!value.id.trim() &&
+    isPlainRecord(value) &&
+    isVerifiedRecordedText(value.id) &&
+    !/\s/.test(value.id) &&
     value.agentId === agentId &&
-    typeof value.outletId === 'string' &&
-    !!value.outletId.trim() &&
-    typeof value.reference === 'string' &&
-    !!value.reference.trim() &&
-    ['code', 'label', 'serialNumber'].every(
-      (key) => value[key] == null || typeof value[key] === 'string',
-    ) &&
+    isVerifiedRecordedText(value.outletId) &&
+    !/\s/.test(value.outletId) &&
+    isVerifiedRecordedText(value.reference) &&
+    ['code', 'label', 'serialNumber'].every((key) => isVerifiedNullableText(value[key])) &&
     ['ACTIVE', 'SUSPENDED', 'TERMINATED'].includes(value.status) &&
     Number.isSafeInteger(value.version) &&
     value.version > 0
   );
+}
+
+function hasDuplicateEstateIdentity(
+  rows: Array<{ id: string; reference: string; code: string | null }>,
+): boolean {
+  const ids = new Set<string>();
+  const references = new Set<string>();
+  const codes = new Set<string>();
+  for (const row of rows) {
+    // Codes are recorded upper-cased on creation, so identity is case-insensitive.
+    const code = row.code?.toUpperCase();
+    if (ids.has(row.id) || references.has(row.reference) || (code && codes.has(code)))
+      return true;
+    ids.add(row.id);
+    references.add(row.reference);
+    if (code) codes.add(code);
+  }
+  return false;
+}
+
+/**
+ * G04: the whole estate read is verified together, so a terminal cannot be
+ * presented under an outlet outside this Agent's estate and two outlets or
+ * terminals cannot share the reference/code staff use to tell them apart.
+ */
+export function validEstateLists(
+  outletRows: unknown,
+  terminalRows: unknown,
+  agentId: string,
+): outletRows is OutletRecord[] {
+  if (
+    !Array.isArray(outletRows) ||
+    !outletRows.every((row) => validOutlet(row, agentId)) ||
+    !Array.isArray(terminalRows) ||
+    !terminalRows.every((row) => validTerminal(row, agentId)) ||
+    hasDuplicateEstateIdentity(outletRows) ||
+    hasDuplicateEstateIdentity(terminalRows)
+  )
+    return false;
+  const serials = terminalRows
+    .map((row) => row.serialNumber)
+    .filter((serial): serial is string => serial != null);
+  if (new Set(serials).size !== serials.length) return false;
+  const outletIds = new Set(outletRows.map((row) => row.id));
+  return terminalRows.every((row) => outletIds.has(row.outletId));
 }
 function validAgentLimit(value: any, agentId: string): value is AgentLimitAssignmentRecord {
   return (
@@ -432,6 +504,80 @@ function validAgentLimit(value: any, agentId: string): value is AgentLimitAssign
     value.version > 0
   );
 }
+/** G20: an Agent row/detail is only reopened when its recorded identity verifies. */
+export function validAgentRecord(value: any): value is Agent {
+  return (
+    isPlainRecord(value) &&
+    isVerifiedRecordedText(value.id) &&
+    !/\s/.test(value.id) &&
+    isVerifiedRecordedText(value.reference) &&
+    ['PENDING', 'ACTIVE', 'SUSPENDED', 'TERMINATED'].includes(value.status) &&
+    isVerifiedNullableText(value.agentClassId) &&
+    isVerifiedNullableText(value.originApplicationId) &&
+    isVerifiedNullableText(value.businessName) &&
+    (value.createdAt === undefined || isVerifiedTimestamp(value.createdAt)) &&
+    (value.updatedAt === undefined || isVerifiedTimestamp(value.updatedAt)) &&
+    (value.version === undefined ||
+      (Number.isSafeInteger(value.version) && value.version > 0))
+  );
+}
+
+/**
+ * G20: the reopened Agent's financial position. Optional fields stay optional
+ * (older projections omit them), but a carried balance, currency or wallet
+ * identity must verify, and "no wallet" cannot hide a recorded wallet id.
+ */
+export function validAgentFinancialPosition(
+  value: any,
+  agentId: string,
+): value is AgentFinancialPosition {
+  return (
+    isPlainRecord(value) &&
+    value.agentId === agentId &&
+    typeof value.walletExists === 'boolean' &&
+    (value.walletExists
+      ? isVerifiedRecordedText(value.walletId) && !/\s/.test(value.walletId)
+      : value.walletId === null || value.walletId === undefined) &&
+    (value.currency === undefined ||
+      (typeof value.currency === 'string' && /^[A-Z]{3}$/.test(value.currency))) &&
+    (value.balanceMinor === undefined ||
+      (typeof value.balanceMinor === 'string' && /^-?\d+$/.test(value.balanceMinor))) &&
+    (value.availableBalanceMinor === undefined ||
+      (typeof value.availableBalanceMinor === 'string' &&
+        /^-?\d+$/.test(value.availableBalanceMinor))) &&
+    isVerifiedNullableText(value.status)
+  );
+}
+
+/** G22: an audit reason staff typed must reach the record exactly as readable text. */
+export function validLifecycleReason(value: string): boolean {
+  return !CONTROL_CHARACTER_PATTERN.test(value);
+}
+
+/**
+ * G23: a lifecycle receipt is only "recorded" when it echoes this Agent, the
+ * requested status and, where carried, the same reference/class with an
+ * advanced version. Absent optional fields stay absent rather than invented.
+ */
+export function validAgentLifecycleReceipt(
+  value: any,
+  agent: Pick<Agent, 'id' | 'reference' | 'agentClassId' | 'version'>,
+  expectedStatus: string,
+): boolean {
+  return (
+    isPlainRecord(value) &&
+    value.id === agent.id &&
+    value.status === expectedStatus &&
+    (value.reference === undefined || value.reference === agent.reference) &&
+    (value.agentClassId === undefined || value.agentClassId === agent.agentClassId) &&
+    (value.version === undefined ||
+      (Number.isSafeInteger(value.version) &&
+        value.version > 0 &&
+        (agent.version === undefined || value.version > agent.version))) &&
+    (value.updatedAt === undefined || isVerifiedTimestamp(value.updatedAt))
+  );
+}
+
 function operationUncertain(error: any): boolean {
   return ![400, 401, 403, 404, 422].includes(error?.status);
 }
@@ -462,7 +608,41 @@ function formatMinor(minorRaw: string | undefined | null, currency?: string): st
   }
 }
 
-function canPerformAgentLifecycle(
+/** A reopened Agent record is shown as recorded state, so every carried field must verify:
+ * a malformed class/name/date/version must not seed the workspace or a class switch. */
+export function validAgentDetail(value: unknown, requestedId: string): value is Agent {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const agent = value as Record<string, unknown>;
+  const text = (field: unknown): field is string =>
+    typeof field === 'string' &&
+    field.trim() !== '' &&
+    field === field.trim() &&
+    !/[\u0000-\u001f\u007f]/.test(field);
+  const optionalText = (field: unknown) => field === null || field === undefined || text(field);
+  const time = (field: unknown) =>
+    field === undefined ||
+    (typeof field === 'string' &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/.test(field) &&
+      Number.isFinite(Date.parse(field)));
+  return (
+    typeof agent.id === 'string' &&
+    agent.id.toLowerCase() === requestedId.toLowerCase() &&
+    text(agent.reference) &&
+    ['PENDING', 'ACTIVE', 'SUSPENDED', 'TERMINATED'].includes(agent.status as string) &&
+    optionalText(agent.agentClassId) &&
+    optionalText(agent.originApplicationId) &&
+    optionalText(agent.businessName) &&
+    time(agent.createdAt) &&
+    time(agent.updatedAt) &&
+    (typeof agent.createdAt !== 'string' ||
+      typeof agent.updatedAt !== 'string' ||
+      Date.parse(agent.updatedAt) >= Date.parse(agent.createdAt)) &&
+    (agent.version === undefined ||
+      (Number.isSafeInteger(agent.version) && (agent.version as number) >= 1))
+  );
+}
+
+export function canPerformAgentLifecycle(
   action: 'suspend' | 'terminate' | 'reactivate' | 'activate',
   currentStatus: string,
 ): boolean {
@@ -474,7 +654,8 @@ function canPerformAgentLifecycle(
     case 'reactivate':
       return currentStatus === 'SUSPENDED';
     case 'terminate':
-      return currentStatus !== 'TERMINATED';
+      // An unknown recorded status is not a licence to terminate.
+      return ['PENDING', 'ACTIVE', 'SUSPENDED'].includes(currentStatus);
     default:
       return false;
   }
@@ -942,7 +1123,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         `/internal/agents/${encodeURIComponent(agentId)}/financial-position`,
       );
       if (request !== positionRequest.current || selectedAgentId.current !== agentId) return;
-      if (!pos || pos.agentId !== agentId)
+      if (!validAgentFinancialPosition(pos, agentId))
         throw new Error('Financial position did not match the selected Agent.');
       setPosition(pos);
     } catch (e: any) {
@@ -1172,12 +1353,9 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         const fetched = await ApiClient.get<Agent>(`/internal/agents/${encodeURIComponent(id)}`);
         if (!valid()) return;
         if (
-          !fetched ||
-          typeof fetched.id !== 'string' ||
+          !validAgentRecord(fetched) ||
           fetched.id.toLowerCase() !== id.toLowerCase() ||
-          typeof fetched.reference !== 'string' ||
-          !fetched.reference.trim() ||
-          !['PENDING', 'ACTIVE', 'SUSPENDED', 'TERMINATED'].includes(fetched.status)
+          !validAgentDetail(fetched, id)
         )
           throw new Error('Agent detail did not match the requested Agent.');
         setDetailLookup(null);
@@ -1245,7 +1423,10 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         res.total < res.data.length ||
         res.data.length > DIRECTORY_PAGE_SIZE ||
         (res.page !== undefined && res.page !== page) ||
-        (res.limit !== undefined && res.limit !== DIRECTORY_PAGE_SIZE)
+        (res.limit !== undefined && res.limit !== DIRECTORY_PAGE_SIZE) ||
+        !res.data.every((row) => validAgentRecord(row)) ||
+        new Set(res.data.map((row) => row.id)).size !== res.data.length ||
+        new Set(res.data.map((row) => row.reference)).size !== res.data.length
       )
         throw new Error('Agent list returned an invalid response.');
       const lastPage = Math.max(1, Math.ceil(res.total / DIRECTORY_PAGE_SIZE));
@@ -1469,6 +1650,25 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
   );
 
   const validateApplicationForm = (mode: 'draft' | 'submit'): string | null => {
+    const textFields = [
+      applicationForm.applicantReference,
+      applicationForm.agentClassReference,
+      applicationForm.businessName,
+      applicationForm.contactEmail,
+      applicationForm.contactPersonName,
+      applicationForm.contactPhone,
+      applicationForm.businessAddress,
+      applicationForm.city,
+      applicationForm.state,
+      applicationForm.registrationNumber,
+      applicationForm.kycDocumentReference,
+      applicationForm.notes,
+      ...Object.values(applicationForm.classInformation),
+      ...Object.values(applicationForm.documentEvidence),
+    ];
+    if (textFields.some((value) => CONTROL_CHARACTER_PATTERN.test(value))) {
+      return 'Application fields must not contain control characters.';
+    }
     if (!editingDraftId) {
       const ref = applicationForm.applicantReference.trim();
       if (ref.length < 3 || ref.length > 160) {
@@ -1617,7 +1817,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     try {
       const savedDraft = await persistDraftInternal();
       if (!mountedRef.current) return;
-      const submitted = await submitAgentApplicationDraft(savedDraft.id);
+      const submitted = await submitAgentApplicationDraft(savedDraft.id, savedDraft.reference);
       if (!mountedRef.current) return;
       setOnboardingOpen(false);
       setEditingDraftId(null);
@@ -1660,7 +1860,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
     setApplicationsError('');
     setApplicationsMsg('');
     try {
-      await submitAgentApplicationDraft(app.id);
+      await submitAgentApplicationDraft(app.id, app.reference);
       if (!mountedRef.current) return;
       setApplicationsMsg(`Draft application ${app.reference} submitted for review.`);
       await loadApplications();
@@ -1827,6 +2027,10 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       !canPerformAgentLifecycle(action, selected.status)
     )
       return;
+    if (!validLifecycleReason(lifecycleReason)) {
+      setActionErr('Lifecycle reason must not contain control characters.');
+      return;
+    }
     if (
       action === 'terminate' &&
       !window.confirm(
@@ -1849,9 +2053,17 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       if (!mountedRef.current || selectedAgentId.current !== id) return;
       const expected =
         action === 'suspend' ? 'SUSPENDED' : action === 'terminate' ? 'TERMINATED' : 'ACTIVE';
-      if (!updated || updated.id !== id || updated.status !== expected)
+      if (!validAgentLifecycleReceipt(updated, selected, expected))
         throw new Error('Lifecycle receipt did not match the Agent and requested status.');
-      setSelected((cur) => (cur && cur.id === id ? { ...cur, status: expected } : cur));
+      setSelected((cur) =>
+        cur && cur.id === id
+          ? {
+              ...cur,
+              status: expected,
+              ...(Number.isSafeInteger(updated.version) ? { version: updated.version } : {}),
+            }
+          : cur,
+      );
       resetReceivingLookup();
       setActionMsg(
         `Agent ${action} confirmed (status: ${expected}). Review the Agent record and audit history for details.`,
@@ -1891,15 +2103,22 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       const fresh = await ApiClient.get<Agent>(`/internal/agents/${encodeURIComponent(id)}`);
       if (!mountedRef.current || selectedAgentId.current !== id) return;
       if (
-        !fresh ||
+        !validAgentRecord(fresh) ||
         fresh.id !== id ||
-        !['PENDING', 'ACTIVE', 'SUSPENDED', 'TERMINATED'].includes(fresh.status)
+        fresh.reference !== selected.reference
       )
         throw new Error(
           'Agent review response did not match the selected Agent or a known status.',
         );
       setSelected((current) =>
-        current && current.id === id ? { ...current, status: fresh.status } : current,
+        current && current.id === id
+          ? {
+              ...current,
+              status: fresh.status,
+              agentClassId: fresh.agentClassId ?? current.agentClassId,
+              ...(fresh.version !== undefined ? { version: fresh.version } : {}),
+            }
+          : current,
       );
       resetReceivingLookup();
       setLifecycleReviewStatus(fresh.status);
@@ -1968,19 +2187,9 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         ),
       ]);
       if (!valid()) return;
-      if (
-        !Array.isArray(outletRows) ||
-        !outletRows.every((row) => validOutlet(row, agentId)) ||
-        !Array.isArray(terminalRows) ||
-        !terminalRows.every((row) => validTerminal(row, agentId)) ||
-        new Set(outletRows.map((row) => row.id)).size !== outletRows.length ||
-        new Set(terminalRows.map((row) => row.id)).size !== terminalRows.length
-      )
-        throw new Error('Invalid or cross-Agent outlet/terminal response.');
-      const outletIds = new Set(outletRows.map((row) => row.id));
-      if (terminalRows.some((row) => !outletIds.has(row.outletId)))
+      if (!validEstateLists(outletRows, terminalRows, agentId))
         throw new Error(
-          'Terminal response contains an outlet outside the selected Agent’s estate. Refresh both lists.',
+          'Invalid or cross-Agent outlet/terminal response. Refresh both lists.',
         );
       setOutlets(outletRows);
       setTerminals(terminalRows);
@@ -2037,7 +2246,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
           !assigned.every(
             (terminal) => validTerminal(terminal, agentId) && terminal.outletId === row.id,
           ) ||
-          new Set(assigned.map((terminal) => terminal.id)).size !== assigned.length
+          hasDuplicateEstateIdentity(assigned)
         )
           throw new Error('Outlet and terminal details did not match the selected records.');
         data = { kind, outlet, terminals: assigned };
