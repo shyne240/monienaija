@@ -1,10 +1,12 @@
 /*
- * MonieNaija Admin — M1 application shell.
+ * MonieNaija Admin — application shell base (visual redesign Phase 2).
  *
- * Scope: only the shell's own explicitly classed structural elements and its
- * navigation. The rendered screen area is intentionally left unstyled here so
- * excluded screens keep their existing presentation; the shell only provides a
- * canvas, a bounded scroll container and a focus target.
+ * Owns: skip link, brand/identity/nav base (light panel theme), compact
+ * top bar, mobile drawer (dark rail theme, drawer-scoped overrides),
+ * content container, route-denied notice. Desktop grid geometry
+ * (268px/64px/62px) is owned solely by one-shell.css — the former
+ * 264px/280px grid and dark-sidebar rules that conflicted with it are
+ * removed. Screen presentation: primitives.css + legacy-bridge.css.
  */
 
 .mn-shell {
@@ -25,7 +27,7 @@
   position: fixed;
   top: -60px;
   left: var(--mn-space-4);
-  z-index: 300;
+  z-index: var(--mn-z-skip-link);
   display: inline-block;
   padding: 12px 16px;
   border: 1px solid var(--mn-border-control);
@@ -59,8 +61,8 @@
   gap: var(--mn-space-4);
   width: 100%;
   padding: var(--mn-space-4) var(--mn-space-3) var(--mn-space-4);
-  background: var(--mn-nav-surface);
-  color: var(--mn-nav-text);
+  background: var(--mn-panel-surface);
+  color: var(--mn-text-primary);
   font-family: var(--mn-font-sans);
   overflow: hidden;
 }
@@ -92,14 +94,14 @@
   font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.01em;
-  color: #ffffff;
+  color: var(--mn-selected-text);
 }
 
 .mn-shell__brand-sub {
   font-size: var(--mn-font-size-2xs);
   font-weight: 500;
   letter-spacing: 0.04em;
-  color: var(--mn-nav-muted);
+  color: var(--mn-text-secondary);
 }
 
 .mn-identity {
@@ -109,9 +111,9 @@
   gap: 10px;
   box-sizing: border-box;
   padding: 10px;
-  border: 1px solid var(--mn-nav-border);
+  border: 1px solid var(--mn-border-subtle);
   border-radius: var(--mn-radius-md);
-  background: var(--mn-nav-surface-deep);
+  background: var(--mn-panel-surface-soft);
 }
 
 .mn-identity__avatar {
@@ -123,7 +125,7 @@
   height: 32px;
   border-radius: 50%;
   background: var(--mn-surface-mint);
-  color: var(--mn-nav-surface);
+  color: var(--mn-selected-text);
   font-size: var(--mn-font-size-sm);
   font-weight: 700;
 }
@@ -138,7 +140,7 @@
 .mn-identity__name {
   font-size: var(--mn-font-size-sm);
   font-weight: 600;
-  color: var(--mn-nav-text);
+  color: var(--mn-text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -147,9 +149,9 @@
 .mn-identity__role {
   align-self: flex-start;
   padding: 1px 7px;
-  border: 1px solid var(--mn-accent-gold);
+  border: 1px solid var(--mn-surface-mint-strong);
   border-radius: var(--mn-radius-pill);
-  color: var(--mn-accent-gold); /* 6.93:1 on nav surface */
+  color: var(--mn-selected-text);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -188,7 +190,7 @@
   border: 0;
   border-radius: var(--mn-radius-xs);
   background: transparent;
-  color: var(--mn-nav-label); /* 9.23:1 on nav surface */
+  color: var(--mn-text-primary);
   font-family: var(--mn-font-sans);
   font-size: var(--mn-font-size-2xs);
   font-weight: 700;
@@ -201,11 +203,11 @@
 }
 
 .mn-nav__group-toggle:hover {
-  color: #ffffff;
+  color: var(--mn-action-primary);
 }
 
 .mn-nav__group-toggle:focus-visible {
-  outline: 2px solid var(--mn-focus-ring-dark);
+  outline: 2px solid var(--mn-focus-ring);
   outline-offset: -2px;
 }
 
@@ -252,7 +254,7 @@
   border: 0;
   border-radius: var(--mn-radius-sm);
   background: transparent;
-  color: var(--mn-nav-label); /* 9.23:1 on nav surface */
+  color: var(--mn-text-primary);
   font-family: var(--mn-font-sans);
   font-size: var(--mn-font-size-sm);
   font-weight: 500;
@@ -266,25 +268,59 @@
 }
 
 .mn-nav__item:hover {
-  background: var(--mn-nav-hover-bg);
-  color: #ffffff;
+  background: var(--mn-selected-soft);
+  color: var(--mn-selected-text);
 }
 
 .mn-nav__item:focus-visible {
-  outline: 2px solid var(--mn-focus-ring-dark);
+  outline: 2px solid var(--mn-focus-ring);
   outline-offset: -2px;
 }
 
-/* Selected state: background + weight + gold indicator + aria-current, never
- * colour alone. The indicator keeps 4.51:1 against the selected background. */
+/* Selected state (approved renders): soft mint + dark green text + green
+ * indicator + weight + aria-current, never colour alone. */
 .mn-nav__item[aria-current='page'] {
-  background: var(--mn-nav-selected-bg);
-  color: var(--mn-nav-selected-text);
+  background: var(--mn-selected-soft);
+  color: var(--mn-selected-text);
   font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--mn-accent-gold);
+  box-shadow: inset 3px 0 0 var(--mn-selected-indicator);
 }
 
 .mn-nav__item[aria-current='page']:hover {
+  background: var(--mn-selected-soft);
+}
+
+/* Mobile drawer keeps the dark rail theme: nav rules above are the light
+ * panel theme, these drawer-scoped overrides restore rail colours. */
+.mn-drawer .mn-nav__group-toggle {
+  color: var(--mn-nav-label);
+}
+
+.mn-drawer .mn-nav__group-toggle:hover {
+  color: var(--mn-text-on-action);
+}
+
+.mn-drawer .mn-nav__group-toggle:focus-visible,
+.mn-drawer .mn-nav__item:focus-visible {
+  outline-color: var(--mn-focus-ring-dark);
+}
+
+.mn-drawer .mn-nav__item {
+  color: var(--mn-nav-label);
+}
+
+.mn-drawer .mn-nav__item:hover {
+  background: var(--mn-nav-hover-bg);
+  color: var(--mn-text-on-action);
+}
+
+.mn-drawer .mn-nav__item[aria-current='page'] {
+  background: var(--mn-nav-selected-bg);
+  color: var(--mn-nav-selected-text);
+  box-shadow: inset 3px 0 0 var(--mn-accent-gold);
+}
+
+.mn-drawer .mn-nav__item[aria-current='page']:hover {
   background: var(--mn-nav-selected-bg);
 }
 
@@ -292,25 +328,25 @@
   flex-shrink: 0;
   margin-top: auto;
   padding-top: var(--mn-space-3);
-  border-top: 1px solid var(--mn-nav-border);
-  background: var(--mn-nav-surface);
+  border-top: 1px solid var(--mn-border-subtle);
+  background: transparent;
 }
 
 .mn-shell__logout .mn-btn {
   width: 100%;
-  border-color: var(--mn-nav-control-border);
+  border-color: var(--mn-border-strong);
   background: transparent;
-  color: #ffd9d5; /* 9.38:1 on nav surface */
+  color: var(--mn-selected-text);
 }
 
 .mn-shell__logout .mn-btn:hover:not(:disabled) {
-  border-color: #ffd9d5;
-  background: rgba(179, 38, 30, 0.22);
-  color: #ffffff;
+  border-color: var(--mn-input-border);
+  background: var(--mn-selected-soft);
+  color: var(--mn-selected-text);
 }
 
 .mn-shell__logout .mn-btn:focus-visible {
-  outline: 2px solid var(--mn-focus-ring-dark);
+  outline: 2px solid var(--mn-focus-ring);
   outline-offset: 2px;
 }
 
@@ -319,12 +355,12 @@
 .mn-shell__topbar {
   position: sticky;
   top: 0;
-  z-index: 120;
+  z-index: var(--mn-z-topbar);
   display: flex;
   align-items: center;
   gap: var(--mn-space-3);
   box-sizing: border-box;
-  height: 56px;
+  height: var(--mn-mobile-topbar-height);
   padding: 0 10px;
   background: var(--mn-nav-surface);
   color: var(--mn-nav-text);
@@ -362,7 +398,7 @@
   font-size: var(--mn-font-size-base);
   font-weight: 700;
   letter-spacing: 0.01em;
-  color: #ffffff;
+  color: var(--mn-text-on-action);
 }
 
 .mn-topbar__role {
@@ -404,7 +440,7 @@
 .mn-drawer-layer {
   position: fixed;
   inset: 0;
-  z-index: 200;
+  z-index: var(--mn-z-drawer);
   display: flex;
   font-family: var(--mn-font-sans);
 }
@@ -448,7 +484,7 @@
 .mn-drawer__brand {
   font-size: var(--mn-font-size-md);
   font-weight: 700;
-  color: #ffffff;
+  color: var(--mn-text-on-action);
 }
 
 .mn-drawer__close {
@@ -501,13 +537,13 @@
   width: 100%;
   border-color: var(--mn-nav-control-border);
   background: transparent;
-  color: #ffd9d5;
+  color: var(--mn-status-danger-bg);
 }
 
 .mn-drawer__logout .mn-btn:hover:not(:disabled) {
-  border-color: #ffd9d5;
+  border-color: var(--mn-status-danger-bg);
   background: rgba(179, 38, 30, 0.22);
-  color: #ffffff;
+  color: var(--mn-text-on-action);
 }
 
 .mn-drawer__logout .mn-btn:focus-visible {
@@ -544,30 +580,11 @@
   }
 }
 
-/* 1024+: persistent navigation rail beside a bounded content workspace. */
+/* 1024+: desktop grid/sidebar geometry is owned by one-shell.css
+ * (268px sidebar, 62px command bar). Only the compact top bar hides here. */
 @media (min-width: 1024px) {
-  .mn-shell {
-    display: grid;
-    grid-template-columns: 264px minmax(0, 1fr);
-    align-items: start;
-  }
-
-  .mn-shell__sidebar {
-    display: flex;
-    position: sticky;
-    top: 0;
-    height: 100vh;
-    max-height: 100dvh;
-  }
-
   .mn-shell__topbar {
     display: none;
-  }
-}
-
-@media (min-width: 1440px) {
-  .mn-shell {
-    grid-template-columns: 280px minmax(0, 1fr);
   }
 }
 

@@ -3,6 +3,13 @@ import '@fontsource/inter/500.css';
 import '@fontsource/inter/600.css';
 import '@fontsource/inter/700.css';
 import React from 'react';
+/* Design system, imported once for the whole app (Phase 1-3): tokens on
+ * :root first, then mn-* primitives, then the legacy bridge that restyles
+ * legacy screens inside the shell. Per-screen CSS still loads with its
+ * screen; bridge specificity (see legacy-bridge.css) decides conflicts. */
+import './design-system/tokens.css';
+import './design-system/primitives.css';
+import './design-system/legacy-bridge.css';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { DEV_AUTH_MOCK } from './config';

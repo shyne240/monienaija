@@ -1586,21 +1586,6 @@ const NotificationManagementWorkspace: React.FC<{
         <p className="mn-cfg__lede">
           Templates, configuration, consent and delivery are different operational tasks.
         </p>
-        {/*
-          Frame N01's "Configuration stages" boundary, stated where the operator starts rather than
-          buried in the template editor. The pack requires Configured / verified / enabled /
-          delivery-tested to stay distinct facts, and SENT / SIMULATED / FAILED / SKIPPED / UNKNOWN /
-          DEAD never to be collapsed — an operator who believes editing a template sends a message
-          will misread every status below.
-        */}
-        <div className="mn-cfg__note" role="note">
-          <strong>Configuration stages</strong>
-          <span>
-            Proposal, independent decision, then activation. No message is sent by editing or
-            previewing a template: configured, verified, enabled and delivery-tested are separate
-            states, and a simulated delivery is not a real one.
-          </span>
-        </div>
         </div>
         <Button
           data-testid="refresh-notifications-console-btn"
@@ -1615,14 +1600,6 @@ const NotificationManagementWorkspace: React.FC<{
         >
           {loadingInitial ? 'Refreshing…' : 'Refresh Console'}
         </Button>
-      </div>
-      <div className="notification-redesign__boundary" role="note">
-        <strong>Governed operations</strong>
-        <span>
-          Changes require their existing authorization and approval steps. Reference data, provider
-          configuration and delivery outcomes are distinct; opening this workspace does not start
-          workers or send tests.
-        </span>
       </div>
 
       {/* Global partial-failure alerts */}
@@ -1725,10 +1702,6 @@ const NotificationManagementWorkspace: React.FC<{
           </button>
         </div>
       )}
-      <p className="notification-redesign__tab-hint">
-        Scroll to see all sections. Use arrow keys to move between tabs, then Enter or Space to open
-        one.
-      </p>
       {visibleTabs
         .filter(
           (tabItem) =>
@@ -1858,37 +1831,74 @@ const NotificationManagementWorkspace: React.FC<{
             {activeTab === 'overview' && (
               <div style={styles.sectionStack} data-testid="notif-panel-overview">
                 {/* Approved N01 overview composition: channel summary row, then Manage messages and Operational work. Navigation only; no new functions. */}
-                <div data-testid="notif-overview-composition" style={{ display: 'grid', gap: 12 }}>
+                <div data-testid="notif-overview-composition" className="notification-redesign__overview">
                   <div
                     data-testid="notif-overview-channel-row"
-                    style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}
+                    className="notification-redesign__channel-row"
                   >
                     <section style={styles.card} aria-label="SMS summary">
                       <p style={{ margin: 0, fontSize: 11, letterSpacing: 0.6, color: '#52655f' }}>SMS</p>
                       <h3 style={{ ...styles.cardTitle, margin: '4px 0' }}>
-                        {providerStatus?.sms?.operationalStatus ?? 'Status unavailable'}
+                        {!providerStatus
+                          ? !permissions.canViewProviderStatus
+                            ? 'Scope restricted'
+                            : loadingInitial
+                              ? 'Checking…'
+                              : 'Status unavailable'
+                          : providerStatus.sms.provider === 'CONSOLE'
+                            ? 'Console only'
+                            : providerStatus.sms.operationalStatus === 'NOT_CONFIGURED'
+                              ? 'Not configured'
+                              : providerStatus.sms.operationalStatus === 'READY'
+                                ? 'Ready'
+                                : providerStatus.sms.operationalStatus === 'DEGRADED'
+                                  ? 'Degraded'
+                                  : providerStatus.sms.operationalStatus === 'MISCONFIGURED'
+                                    ? 'Misconfigured'
+                                    : providerStatus.sms.operationalStatus}
                       </h3>
-                      <small style={{ color: '#52655f' }}>No live receipt</small>
+                      <small style={{ color: '#52655f' }}>
+                        {providerStatus?.sms.provider === 'CONSOLE'
+                          ? 'No live receipt'
+                          : 'Configured, verified, enabled and delivery-tested are separate states.'}
+                      </small>
                     </section>
                     <section style={styles.card} aria-label="Email summary">
                       <p style={{ margin: 0, fontSize: 11, letterSpacing: 0.6, color: '#52655f' }}>EMAIL</p>
                       <h3 style={{ ...styles.cardTitle, margin: '4px 0' }}>
                         {emailChannelBlocked
-                          ? 'Channel support unavailable'
-                          : ((providerStatus?.email as { operationalStatus?: string } | undefined)
-                              ?.operationalStatus ?? 'Status unavailable')}
+                          ? 'Not configured'
+                          : !providerStatus
+                            ? !permissions.canViewProviderStatus
+                              ? 'Scope restricted'
+                              : loadingInitial
+                                ? 'Checking…'
+                                : 'Status unavailable'
+                            : providerStatus.email.operationalStatus === 'NOT_CONFIGURED'
+                              ? 'Not configured'
+                              : providerStatus.email.operationalStatus === 'READY'
+                                ? 'Ready'
+                                : providerStatus.email.operationalStatus === 'DEGRADED'
+                                  ? 'Degraded'
+                                  : providerStatus.email.operationalStatus}
                       </h3>
-                      <small style={{ color: '#52655f' }}>Dark / fail closed until enabled and verified</small>
+                      <small style={{ color: '#52655f' }}>
+                        {emailChannelBlocked
+                          ? 'Dark / fail closed'
+                          : 'Dark / fail closed until enabled and verified'}
+                      </small>
                     </section>
                     <section style={styles.card} aria-label="Push summary">
                       <p style={{ margin: 0, fontSize: 11, letterSpacing: 0.6, color: '#52655f' }}>PUSH</p>
-                      <h3 style={{ ...styles.cardTitle, margin: '4px 0' }}>Not supported</h3>
-                      <small style={{ color: '#52655f' }}>Unavailable. Integration and device acceptance are not open in this release.</small>
+                      <h3 style={{ ...styles.cardTitle, margin: '4px 0' }}>Inactive</h3>
+                      <small style={{ color: '#52655f' }}>
+                        Not supported in this release. Integration and device acceptance are not open.
+                      </small>
                     </section>
                   </div>
                   <div
                     data-testid="notif-overview-work-row"
-                    style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: 12 }}
+                    className="notification-redesign__work-row"
                   >
                     <section style={styles.card} aria-labelledby="notif-manage-messages-heading">
                       <h3 id="notif-manage-messages-heading" style={styles.cardTitle}>Manage messages</h3>
@@ -1936,6 +1946,17 @@ const NotificationManagementWorkspace: React.FC<{
                     </section>
                   </div>
                 </div>
+                <details
+                  className="notification-redesign__signals"
+                  data-testid="notif-overview-signals"
+                >
+                  <summary>Channel and service signals &amp; governance details</summary>
+                  <p role="note">
+                    <strong>Governed operations.</strong> Changes require their existing
+                    authorization and approval steps. Reference data, provider configuration and
+                    delivery outcomes are distinct; opening this workspace does not start workers
+                    or send tests.
+                  </p>
                 <div className="notification-redesign__section-heading">
                   <p>WORKSPACE OVERVIEW</p>
                   <h2>Channel and service signals</h2>
@@ -2372,6 +2393,7 @@ const NotificationManagementWorkspace: React.FC<{
                     </table>
                   </div>
                 </section>
+                </details>
               </div>
             )}
 

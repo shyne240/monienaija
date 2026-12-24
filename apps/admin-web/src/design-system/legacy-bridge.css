@@ -1,0 +1,497 @@
+/*
+ * MonieNaija Admin — legacy bridge (visual redesign Phase 3).
+ *
+ * Global restyle of legacy screens inside the shell content area so every
+ * frame receives the approved design (white cards on pale canvas, green
+ * primary, Inter, measured borders) before per-screen migration (Phase 4)
+ * replaces these rules screen by screen.
+ *
+ * Specificity contract (deliberate):
+ *   - Every rule is anchored on `.mn-shell .mn-shell__content` (0,2,0)
+ *     plus `:where(...)` for the target, so bridge rules beat single-class
+ *     legacy rules (0,1,0) regardless of import order (this file is
+ *     imported in index.tsx, before per-screen CSS), but lose to
+ *     two-class / modifier legacy rules (0,2,0+ with later order, or
+ *     higher), which are treated as intentional screen decisions.
+ *   - No `!important`. No layout properties that move boxes (no width,
+ *     margin, display, position, grid/flex) except control min-height and
+ *     cell/control padding, which match the approved renders. Testids,
+ *     classes and functionality are untouched.
+ *   - Design-system primitives (`mn-*`) and shell chrome (`one-*`) are
+ *     excluded; they already consume tokens.
+ *   - Dialogs rendered by Layout outside the content area (leave dialog)
+ *     are covered by the `.mn-shell` dialog block at the end.
+ */
+
+.mn-shell .mn-shell__content {
+  background: var(--mn-surface-canvas);
+  color: var(--mn-text-primary);
+  font-family: var(--mn-font-sans);
+  font-size: var(--mn-font-size-base);
+  line-height: var(--mn-line-snug);
+}
+
+/* ------------------------------------------------------------- Typography */
+
+.mn-shell .mn-shell__content :where(h1, h2, h3, h4, h5, h6) {
+  color: var(--mn-text-primary);
+  font-family: var(--mn-font-sans);
+  font-weight: 700;
+  line-height: var(--mn-line-tight);
+  letter-spacing: -0.02em;
+}
+
+.mn-shell .mn-shell__content :where(h1) {
+  font-size: var(--mn-font-size-2xl);
+}
+
+.mn-shell .mn-shell__content :where(h2) {
+  font-size: var(--mn-font-size-lg);
+}
+
+.mn-shell .mn-shell__content :where(h3) {
+  font-size: var(--mn-font-size-md);
+}
+
+.mn-shell .mn-shell__content :where(h4, h5, h6) {
+  font-size: var(--mn-font-size-base);
+}
+
+.mn-shell .mn-shell__content :where(p, li, dd, dt) {
+  font-family: var(--mn-font-sans);
+  line-height: var(--mn-line-normal);
+}
+
+.mn-shell .mn-shell__content :where(small) {
+  color: var(--mn-text-secondary);
+  font-size: var(--mn-font-size-xs);
+}
+
+.mn-shell .mn-shell__content :where(a:not([class*='mn-'])) {
+  color: var(--mn-text-link);
+  text-underline-offset: 2px;
+}
+
+.mn-shell .mn-shell__content :where(hr) {
+  border: 0;
+  border-top: 1px solid var(--mn-border-subtle);
+}
+
+.mn-shell .mn-shell__content :where(code, kbd, samp) {
+  font-size: var(--mn-font-size-xs);
+}
+
+.mn-shell .mn-shell__content :where(kbd) {
+  padding: 1px 5px;
+  border: 1px solid var(--mn-border-subtle);
+  border-radius: var(--mn-radius-xs);
+  background: var(--mn-surface-raised);
+  color: var(--mn-text-secondary);
+}
+
+/* ------------------------------------------------- Cards / panels / sections
+ * BEM inner parts (`__header`, `__body`, ...) are excluded so only the
+ * outer surface is boxed. */
+
+.mn-shell
+  .mn-shell__content
+  :where(
+    [class*='card']:not([class*='__']):not([class*='mn-']),
+    [class*='panel']:not([class*='__']):not([class*='mn-']),
+    section[class]:not([class*='mn-']),
+    fieldset:not([class*='mn-'])
+  ) {
+  border: 1px solid var(--mn-border-subtle);
+  border-radius: var(--mn-radius-md);
+  background: var(--mn-surface-raised);
+  box-shadow: var(--mn-shadow-1);
+}
+
+.mn-shell .mn-shell__content :where(legend) {
+  padding: 0 var(--mn-space-2);
+  color: var(--mn-text-primary);
+  font-size: var(--mn-font-size-sm);
+  font-weight: 700;
+}
+
+.mn-shell .mn-shell__content :where(details:not([class*='mn-'])) {
+  border-color: var(--mn-border-subtle);
+}
+
+.mn-shell .mn-shell__content :where(summary) {
+  color: var(--mn-text-secondary);
+  font-size: var(--mn-font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------------ Tables */
+
+.mn-shell .mn-shell__content :where(table:not([class*='mn-'])) {
+  border-color: var(--mn-table-border);
+  background: var(--mn-table-row-bg);
+  color: var(--mn-text-primary);
+  font-family: var(--mn-font-sans);
+  font-size: var(--mn-font-size-sm);
+}
+
+.mn-shell .mn-shell__content :where(thead th, th) {
+  padding: 10px var(--mn-space-3);
+  border-bottom: 1px solid var(--mn-table-border);
+  background: var(--mn-table-header-bg);
+  color: var(--mn-table-header-text);
+  font-size: var(--mn-font-size-2xs);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.mn-shell .mn-shell__content :where(tbody td, td) {
+  padding: var(--mn-space-3);
+  border-bottom: 1px solid var(--mn-table-border);
+  color: var(--mn-text-primary);
+  vertical-align: middle;
+}
+
+.mn-shell .mn-shell__content :where(tbody tr:hover) {
+  background: var(--mn-table-row-hover);
+}
+
+.mn-shell .mn-shell__content :where(caption) {
+  color: var(--mn-text-secondary);
+  font-size: var(--mn-font-size-xs);
+  text-align: left;
+}
+
+/* ------------------------------------------------------------ Form controls */
+
+.mn-shell .mn-shell__content :where(label:not([class*='mn-'])) {
+  color: var(--mn-text-primary);
+  font-family: var(--mn-font-sans);
+  font-size: var(--mn-font-size-sm);
+  font-weight: 600;
+}
+
+.mn-shell
+  .mn-shell__content
+  :where(
+    input:not([type='checkbox']):not([type='radio']):not([type='file']):not(
+        [type='range']
+      ):not([type='color']):not([type='hidden']):not([class*='mn-']),
+    select:not([class*='mn-']),
+    textarea:not([class*='mn-'])
+  ) {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px var(--mn-space-3);
+  border: 1px solid var(--mn-input-border);
+  border-radius: var(--mn-radius-sm);
+  background: var(--mn-surface-raised);
+  color: var(--mn-text-primary);
+  font-family: var(--mn-font-sans);
+  font-size: var(--mn-font-size-base);
+  line-height: var(--mn-line-snug);
+}
+
+.mn-shell .mn-shell__content :where(textarea:not([class*='mn-'])) {
+  min-height: 80px;
+}
+
+.mn-shell
+  .mn-shell__content
+  :where(input, select, textarea)::placeholder {
+  color: var(--mn-text-muted);
+}
+
+.mn-shell
+  .mn-shell__content
+  :where(
+    input:not([class*='mn-']),
+    select:not([class*='mn-']),
+    textarea:not([class*='mn-'])
+  ):focus-visible {
+  border-color: var(--mn-focus-ring);
+  outline: 2px solid var(--mn-focus-ring);
+  outline-offset: 1px;
+}
+
+.mn-shell
+  .mn-shell__content
+  :where(input, select, textarea):disabled {
+  border-color: var(--mn-border-subtle);
+  background: var(--mn-surface-sunken);
+  color: var(--mn-text-muted);
+  cursor: not-allowed;
+}
+
+.mn-shell
+  .mn-shell__content
+  :where(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--mn-action-primary);
+}
+
+/* ----------------------------------------------------------------- Buttons
+ * Default = secondary (white, bordered) as in the renders; primary/submit
+ * and danger are detected by class/type. Tab and nav buttons are excluded
+ * (handled below / by the shell). */
+
+.mn-shell
+  .mn-shell__content
+  :where(
+    button:not([class*='mn-']):not([class*='one-']):not([role='tab']):not(
+        [class*='icon']
+      ):not([class*='toggle']):not([class*='close']):not([class*='link']),
+    input[type='button'],
+    input[type='submit']
+  ) {
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 1px solid var(--mn-border-strong);
+  border-radius: var(--mn-radius-sm);
+  background: var(--mn-surface-raised);
+  color: var(--mn-selected-text);
+  font-family: var(--mn-font-sans);
+  font-size: var(--mn-font-size-sm);
+  font-weight: 600;
+  line-height: var(--mn-line-tight);
+  cursor: pointer;
+  transition:
+    background-color var(--mn-motion-fast) var(--mn-ease),
+    border-color var(--mn-motion-fast) var(--mn-ease),
+    color var(--mn-motion-fast) var(--mn-ease);
+}
+
+.mn-shell
+  .mn-shell__content
+  :where(button:not([class*='mn-']):not([role='tab'])):hover:not(:disabled) {
+  border-color: var(--mn-input-border);
+  background: var(--mn-selected-soft);
+}
+
+.mn-shell
+  .mn-shell__content
+  :where(
+    button[class*='primary']:not([class*='mn-']),
+    button[class*='submit']:not([class*='mn-']),
+    input[type='submit']
+  ) {
+  border-color: var(--mn-action-primary);
+  background: var(--mn-action-primary);
+  color: var(--mn-text-on-action);
+  box-shadow: var(--mn-shadow-1);
+}
+
+.mn-shell
+  .mn-shell__content
+  :where(
+    button[class*='primary']:not([class*='mn-']),
+    button[class*='submit']:not([class*='mn-']),
+    input[type='submit']
+  ):hover:not(:disabled) {
+  border-color: var(--mn-action-primary-hover);
+  background: var(--mn-action-primary-hover);
+}
+
+.mn-shell
+  .mn-shell__content
+  :where(
+    button[class*='danger']:not([class*='mn-']),
+    button[class*='destructive']:not([class*='mn-'])
+  ) {
+  border-color: var(--mn-action-danger);
+  background: var(--mn-surface-raised);
+  color: var(--mn-action-danger);
+}
+
+.mn-shell
+  .mn-shell__content
+  :where(button:not([class*='mn-'])):focus-visible {
+  outline: 2px solid var(--mn-focus-ring);
+  outline-offset: 2px;
+}
+
+.mn-shell .mn-shell__content :where(button:disabled) {
+  border-color: var(--mn-border-subtle);
+  background: var(--mn-surface-sunken);
+  color: var(--mn-text-muted);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* ----------------------------------------------------------- Badges / chips */
+
+.mn-shell
+  .mn-shell__content
+  :where(
+    [class*='badge']:not([class*='__']):not([class*='mn-']),
+    [class*='chip']:not([class*='__']):not([class*='mn-']),
+    [class*='pill']:not([class*='__']):not([class*='mn-'])
+  ) {
+  border: 1px solid var(--mn-border-subtle);
+  border-radius: var(--mn-radius-pill);
+  background: var(--mn-status-neutral-bg);
+  color: var(--mn-status-neutral);
+  font-size: var(--mn-font-size-2xs);
+  font-weight: 600;
+  line-height: var(--mn-line-tight);
+}
+
+.mn-shell
+  .mn-shell__content
+  :where(
+    [class*='badge'][class*='success'],
+    [class*='badge'][class*='active'],
+    [class*='badge'][class*='approved'],
+    [class*='chip'][class*='success'],
+    [class*='chip'][class*='active']
+  ) {
+  border-color: var(--mn-surface-mint-strong);
+  background: var(--mn-status-success-bg);
+  color: var(--mn-status-success);
+}
+
+.mn-shell
+  .mn-shell__content
+  :where(
+    [class*='badge'][class*='warning'],
+    [class*='badge'][class*='pending'],
+    [class*='chip'][class*='warning'],
+    [class*='chip'][class*='pending']
+  ) {
+  background: var(--mn-status-warning-bg);
+  color: var(--mn-status-warning);
+}
+
+.mn-shell
+  .mn-shell__content
+  :where(
+    [class*='badge'][class*='danger'],
+    [class*='badge'][class*='error'],
+    [class*='badge'][class*='failed'],
+    [class*='chip'][class*='danger'],
+    [class*='chip'][class*='error']
+  ) {
+  background: var(--mn-status-danger-bg);
+  color: var(--mn-status-danger);
+}
+
+.mn-shell
+  .mn-shell__content
+  :where(
+    [class*='badge'][class*='info'],
+    [class*='chip'][class*='info']
+  ) {
+  background: var(--mn-status-info-bg);
+  color: var(--mn-status-info);
+}
+
+/* ------------------------------------------------------ Alerts / info boxes */
+
+.mn-shell
+  .mn-shell__content
+  :where(
+    [class*='alert']:not([class*='__']):not([class*='mn-']),
+    [class*='notice']:not([class*='__']):not([class*='mn-']),
+    [class*='banner']:not([class*='__']):not([class*='mn-'])
+  ) {
+  border: 1px solid var(--mn-border-subtle);
+  border-left: 3px solid var(--mn-status-info);
+  border-radius: var(--mn-radius-sm);
+  background: var(--mn-status-info-bg);
+  color: var(--mn-text-primary);
+  font-size: var(--mn-font-size-sm);
+  line-height: var(--mn-line-normal);
+}
+
+/* -------------------------------------------------------------------- Tabs */
+
+.mn-shell .mn-shell__content :where([role='tablist']) {
+  border-bottom: 1px solid var(--mn-border-subtle);
+}
+
+.mn-shell .mn-shell__content :where([role='tab']) {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--mn-text-secondary);
+  font-family: var(--mn-font-sans);
+  font-size: var(--mn-font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mn-shell .mn-shell__content :where([role='tab']:hover) {
+  color: var(--mn-selected-text);
+}
+
+.mn-shell
+  .mn-shell__content
+  :where([role='tab'][aria-selected='true']) {
+  border-bottom-color: var(--mn-selected-indicator);
+  color: var(--mn-selected-text);
+}
+
+.mn-shell .mn-shell__content :where([role='tab']:focus-visible) {
+  outline: 2px solid var(--mn-focus-ring);
+  outline-offset: -2px;
+}
+
+/* --------------------------------------------------------- Dialogs / drawers
+ * Covers in-content dialogs and Layout's leave dialog (cm-*, rendered
+ * inside .mn-shell but outside .mn-shell__content). Backdrop/surface
+ * paint only; positioning and sizing stay with the owning screen. */
+
+.mn-shell :where([class*='backdrop']:not([class*='mn-'])) {
+  background: var(--mn-dialog-backdrop);
+}
+
+.mn-shell
+  :where(
+    [role='dialog']:not([class*='mn-']),
+    [class*='modal']:not([class*='backdrop']):not([class*='__']):not(
+        [class*='mn-']
+      ),
+    [class*='dialog']:not([class*='backdrop']):not([class*='__']):not(
+        [class*='mn-']
+      ),
+    [class*='drawer']:not([class*='backdrop']):not([class*='__']):not(
+        [class*='mn-']
+      ):not([class*='one-'])
+  ) {
+  border: 1px solid var(--mn-border-subtle);
+  border-radius: var(--mn-dialog-radius);
+  background: var(--mn-dialog-surface);
+  color: var(--mn-text-primary);
+  font-family: var(--mn-font-sans);
+  box-shadow: var(--mn-shadow-dialog);
+}
+
+/* Layout leave dialog (customer-management classes reused in the shell):
+ * explicit two-class rules so they win over the cm-* screen stylesheet. */
+.mn-shell .cm-modal-backdrop {
+  background: var(--mn-dialog-backdrop);
+}
+
+.mn-shell .cm-confirm-dialog {
+  border: 1px solid var(--mn-border-subtle);
+  border-radius: var(--mn-dialog-radius);
+  background: var(--mn-dialog-surface);
+  color: var(--mn-text-primary);
+  font-family: var(--mn-font-sans);
+  box-shadow: var(--mn-shadow-dialog);
+}
+
+.mn-shell .cm-confirm-dialog .cm-button {
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 1px solid var(--mn-border-strong);
+  border-radius: var(--mn-radius-sm);
+  background: var(--mn-surface-raised);
+  color: var(--mn-selected-text);
+  font-family: var(--mn-font-sans);
+  font-size: var(--mn-font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+}

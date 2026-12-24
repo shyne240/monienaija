@@ -1,9 +1,9 @@
 /*
- * MonieNaija Admin — M1 primitives (light only).
+ * MonieNaija Admin — primitives (light only).
  *
- * Every rule is class-scoped to a pilot-owned `mn-` class. No element selectors,
- * no universal selectors and no descendant-wide overrides, so embedded
- * workflows (registration wizard, Customer 360°) cannot be restyled here.
+ * Every rule is class-scoped to an `mn-` class and consumes tokens from
+ * tokens.css (imported before this file in index.tsx). Legacy screens are
+ * restyled by legacy-bridge.css, never by widening these selectors.
  */
 
 /* ------------------------------------------------------------------ Button */
@@ -107,7 +107,7 @@
 .mn-btn--danger {
   border-color: var(--mn-action-danger);
   background: var(--mn-action-danger);
-  color: #ffffff; /* 6.54:1 on #B3261E */
+  color: var(--mn-text-on-action); /* on danger */
 }
 
 .mn-btn--danger:hover:not(:disabled) {

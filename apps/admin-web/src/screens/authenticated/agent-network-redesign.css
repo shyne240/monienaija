@@ -296,3 +296,18 @@
 .agent-network-workspace .agent-network-drawer__header:focus-visible,
 .agent-network-workspace strong:focus-visible { outline: 3px solid #1f7a4d; outline-offset: 3px; }
 .agent-network-workspace .agent-network-drawer__body { padding: 16px 0 0 !important; }
+
+/* G01 approved composition: search + All Agent statuses + Current scope, Agents card table,
+   New onboarding application bottom-right. Scope display is truthful/read-only (no selector contract). */
+.agent-network-jump{margin:0 0 12px;font-size:13px}
+.agent-network-jump a{color:#0b624a;font-weight:600}
+.agent-network-directory-heading{margin-top:16px;border:1px solid #dee7e0;border-bottom:0;border-radius:12px 12px 0 0;background:#fff;padding:18px 20px 0;scroll-margin-top:16px}
+.agent-directory-card-title{margin:0;font-size:17px;color:#132b25}
+.agent-directory-search{border:1px solid #dee7e0;border-top:0;background:#fff;padding:14px 20px;margin:0}
+.agent-directory-scope-note{font-size:11px;font-weight:400;line-height:1.4;color:#52655f}
+.agent-network-directory-table{background:#fff}
+.agent-directory-footer{justify-content:flex-end}
+.agent-directory-footer>button:first-child{margin-right:auto}
+@media(max-width:700px){.agent-directory-search{padding:14px}.agent-network-directory-heading{padding:16px 14px 0}}
+
+.agent-network-directory-table{border:1px solid #dee7e0;border-top:0}

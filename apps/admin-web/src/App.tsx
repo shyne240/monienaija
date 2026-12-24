@@ -51,14 +51,14 @@ const styles = {
     justifyContent: 'center',
     alignItems: 'center',
     minHeight: '100vh',
-    backgroundColor: '#F8FAFC',
-    fontFamily: 'system-ui, -apple-system, sans-serif',
+    backgroundColor: 'var(--mn-surface-canvas)',
+    fontFamily: 'var(--mn-font-sans)',
   },
   spinner: {
     width: '40px',
     height: '40px',
-    border: '4px solid #E2E8F0',
-    borderTop: '4px solid #0A3D25',
+    border: '4px solid var(--mn-surface-sunken)',
+    borderTop: '4px solid var(--mn-action-primary)',
     borderRadius: '50%',
     animation: 'spin 1s linear infinite',
   },
@@ -66,7 +66,7 @@ const styles = {
     marginTop: '16px',
     fontSize: '14px',
     fontWeight: '500',
-    color: '#0A3D25',
+    color: 'var(--mn-selected-text)',
   },
 };
 export default App;

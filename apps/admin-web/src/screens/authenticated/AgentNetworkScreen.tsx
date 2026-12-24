@@ -3166,7 +3166,6 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       */}
       <PageHeader
         breadcrumb={['Agents', 'Agent network']}
-        eyebrow="AGENT OPERATIONS"
         title="Agent network"
         description="Find an Agent by business name or reference, then open their operational record."
       />
@@ -3175,12 +3174,11 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         They are in-page anchors to #agent-directory / #agent-applications, not navigation chrome,
         so removing them would strand the anchors.
       */}
-      <header className="agent-network-header">
-        <nav aria-label="Agent network sections">
-          <a href="#agent-directory">Agent directory</a>
-          {canReviewApplications && <a href="#agent-applications">Onboarding applications</a>}
-        </nav>
-      </header>
+      {canReviewApplications && (
+        <p className="agent-network-jump">
+          <a href="#agent-applications">Onboarding applications</a>
+        </p>
+      )}
 
       {selected && (
         <section
@@ -5417,11 +5415,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       {!selected && (
       <>
       <div id="agent-directory" tabIndex={-1} className="agent-network-directory-heading">
-        <div>
-          <p className="agent-network-eyebrow">NETWORK</p>
-          <h3>Agent directory</h3>
-          <p>Find an agent to inspect their profile, financial position and available controls.</p>
-        </div>
+        <h2 className="agent-directory-card-title">Agents</h2>
       </div>
       <form
         aria-label="Search agent directory"
@@ -5439,7 +5433,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         }}
       >
         <label>
-          Agent business name, reference or ID{' '}
+          Search Agents{' '}
           <input
             maxLength={160}
             placeholder="Business name, reference or exact Agent ID"
@@ -5466,16 +5460,22 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
             <option value="TERMINATED">Terminated</option>
           </select>
         </div>
-        <label>
-          Sort agents{' '}
+        <div className="agent-directory-field">
+          <label htmlFor="agent-directory-scope">Current scope</label>
           <select
-            value={directoryDraft.sort}
-            onChange={(event) => setDirectoryDraft({ ...directoryDraft, sort: event.target.value })}
+            id="agent-directory-scope"
+            data-testid="agent-current-scope"
+            value="current"
+            disabled
+            aria-describedby="agent-current-scope-note"
           >
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
+            <option value="current">Current scope</option>
           </select>
-        </label>
+          <span id="agent-current-scope-note" className="agent-directory-scope-note">
+            Showing Agents in your authorised scope. Scope cannot be changed here; the server
+            applies your institution scope to this list.
+          </span>
+        </div>
         <div className="agent-directory-search__actions">
           <button type="submit" style={btn}>
             Search agents
@@ -5497,6 +5497,18 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
         <details className="agent-directory-more">
           <summary>More filters</summary>
           <div className="agent-directory-more__fields">
+            <label>
+              Sort agents{' '}
+              <select
+                value={directoryDraft.sort}
+                onChange={(event) =>
+                  setDirectoryDraft({ ...directoryDraft, sort: event.target.value })
+                }
+              >
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+              </select>
+            </label>
             <label>
               Agent class ID{' '}
               <input

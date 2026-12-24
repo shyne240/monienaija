@@ -1,7 +1,7 @@
 import './operational-surfaces.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../../design-system/primitives';
-import { WorkspaceDrawer, WorkspaceFilterTabs } from '../../design-system/WorkspaceDrawer';
+import { WorkspaceDrawer } from '../../design-system/WorkspaceDrawer';
 import './transaction-workspace.css';
 import { ApiClient } from '../../services/api-client';
 import { useAuthStore } from '../../store/auth-store';
@@ -712,35 +712,33 @@ const TransactionWorkspace: React.FC<
         <div style={styles.splitLayout}>
           {canViewGlobalTransactions && (
             <section
-              className="mn-transactions__panel"
+              className="mn-transactions__panel mn-transactions__panel--origin"
               style={styles.leftSection}
               aria-label="Find the originating record"
             >
-              <p className="mn-transactions__eyebrow">FIND THE ORIGINATING RECORD</p>
               <h2 style={styles.sectionTitle}>Find the originating record</h2>
+              <p className="mn-transactions__field-label" id="originating-record-label">
+                Customer or Agent
+              </p>
+              <p className="mn-transactions__description">
+                Choose from an authorized directory. Directory entries appear only for principals
+                with the matching read scope.
+              </p>
               {/*
                 The callout moved here from the page header. The operative sentence still leads.
                 Directory entries appear only for principals with the matching read scope, and only
                 where a navigation handler is supplied. Nothing here widens lookup scope.
               */}
-              <div style={styles.gapWarning}>
-                <span style={styles.gapTitle}>This trace does not browse</span>
-                <p style={styles.gapText}>
-                  This trace opens one exact transaction ID; it does not search. Transaction History
-                  lists transactions in your authorised scope, filtered by type, status, date or
-                  exact reference. Customer and Agent records list their own transactions.
-                </p>
-              </div>
               <div style={styles.originButtons}>
                 {onOpenHistory && (
-                  <button type="button" style={styles.searchBtn} onClick={onOpenHistory}>
+                  <button type="button" className="mn-transactions__origin-btn" onClick={onOpenHistory}>
                     Open Transaction History
                   </button>
                 )}
                 {onNavigate && canViewCustomerDirectory && (
                   <button
                     type="button"
-                    style={styles.searchBtn}
+                    className="mn-transactions__origin-btn"
                     onClick={() => onNavigate('customers')}
                   >
                     Customer directory
@@ -749,12 +747,21 @@ const TransactionWorkspace: React.FC<
                 {onNavigate && canViewAgentDirectory && (
                   <button
                     type="button"
-                    style={styles.searchBtn}
+                    className="mn-transactions__origin-btn"
                     onClick={() => onNavigate('agents')}
                   >
                     Agent directory
                   </button>
                 )}
+              </div>
+              <div className="mn-transactions__callout" role="note">
+                <strong>No global listing promised</strong>
+                <p>
+                  The historical transfer API exposes exact lookup, not a general transaction
+                  directory. Transaction History lists transactions in your authorised scope,
+                  filtered by type, status, date or exact reference. Customer and Agent records
+                  list their own transactions.
+                </p>
               </div>
             </section>
           )}
@@ -762,47 +769,50 @@ const TransactionWorkspace: React.FC<
           {/* Exact transaction lookup */}
           {canViewGlobalTransactions && (
             <section
-              className="mn-transactions__panel"
+              className="mn-transactions__panel mn-transactions__panel--exact"
               style={styles.leftSection}
               aria-label="Exact transaction lookup"
             >
-              <p className="mn-transactions__eyebrow">EXACT TRANSACTION LOOKUP</p>
               <h2 style={styles.sectionTitle}>Exact transaction lookup</h2>
 
-              <WorkspaceFilterTabs
-                label="Transaction category"
-                value={txType}
-                disabled={txLoading}
-                options={[
-                  { value: 'TRANSFER', label: 'Transfers' },
-                  { value: 'DEPOSIT', label: 'Deposits' },
-                  { value: 'WITHDRAWAL', label: 'Withdrawals' },
-                ]}
-                onChange={(value) => {
-                  setTxType(value as typeof txType);
-                  setTxDetail(null);
-                  setTxError('');
-                  setTxDenied(false);
-                  setTxValidation('');
-                }}
-              />
+              <div style={styles.inputGroup}>
+                <label htmlFor="transaction-type" style={styles.label}>
+                  Transaction type
+                </label>
+                <select
+                  id="transaction-type"
+                  className="mn-transactions__type-select"
+                  value={txType}
+                  disabled={txLoading}
+                  onChange={(event) => {
+                    setTxType(event.target.value as typeof txType);
+                    setTxDetail(null);
+                    setTxError('');
+                    setTxDenied(false);
+                    setTxValidation('');
+                  }}
+                >
+                  <option value="TRANSFER">Wallet transfer</option>
+                  <option value="DEPOSIT">Deposit</option>
+                  <option value="WITHDRAWAL">Withdrawal</option>
+                </select>
+              </div>
               <p className="mn-transactions__description">
-                Optional. Use this only when you already hold the exact transaction UUID, for
-                example from a receipt, ticket or journal link. Category changes select the matching
-                trace endpoint.
+                Use this only when you already hold the exact transaction UUID, for example from a
+                receipt, ticket or journal link. The type selects the matching trace endpoint.
               </p>
               <form onSubmit={handleSearchTx} style={styles.searchForm}>
                 <div style={styles.grid}>
                   <div style={styles.inputGroup}>
                     <label htmlFor="transaction-id" style={styles.label}>
-                      Transaction ID (UUID)
+                      Exact transaction identifier (UUID)
                     </label>
-                    <div style={styles.searchRow}>
+                    <div className="mn-transactions__lookup-stack">
                       <input
                         id="transaction-id"
                         type="text"
                         style={styles.input}
-                        placeholder="e.g. 5e6f7g8h-..."
+                        placeholder="Selected record identifier · carried from activity"
                         value={searchTxId}
                         onChange={(e) => {
                           setSearchTxId(e.target.value);
@@ -820,6 +830,15 @@ const TransactionWorkspace: React.FC<
                   </div>
                 </div>
               </form>
+              {!txDetail && (
+                <details className="mn-transactions__technical">
+                  <summary>Technical identifiers &amp; request context</summary>
+                  <p>
+                    No transaction has been inspected yet, so there is no request context to show.
+                    The exact identifier is sent only to the trace endpoint for the selected type.
+                  </p>
+                </details>
+              )}
 
               {txValidation && (
                 <ValidationState
@@ -1210,7 +1229,7 @@ const TransactionWorkspace: React.FC<
           {/* Fee Simulator: a separate hypothetical tool, not part of transaction lookup. */}
           {canViewGlobalTransactions && (
             <section
-              className="mn-transactions__panel"
+              className="mn-transactions__panel mn-transactions__panel--simulator"
               style={styles.feeToolSection}
               aria-label="Fee simulation"
             >

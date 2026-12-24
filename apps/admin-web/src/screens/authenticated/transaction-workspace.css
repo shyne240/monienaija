@@ -24,3 +24,18 @@
 .mn-transactions__drawer-body dl { display:grid; grid-template-columns:minmax(110px,1fr) minmax(0,2fr); gap:12px; padding:16px; border:1px solid #dfe9e1; border-radius:8px; line-height:1.5; }
 .mn-transactions__drawer-body dt { font-weight:600; } .mn-transactions__drawer-body dd { margin:0; color:#132b25; }
 @media(max-width:600px) { .mn-transactions__drawer-header,.mn-transactions__drawer-body { padding:20px; } }
+
+/* F01 approved composition: originating record (wide) + exact lookup (right);
+   pricing simulator is full-width below, collapsed, never the right card. */
+.mn-transactions__panel--origin{flex:1.6 1 420px!important}
+.mn-transactions__panel--exact{flex:1 1 340px!important}
+.mn-transactions__panel--simulator{flex:1 1 100%;order:3}
+.mn-transactions__field-label{margin:16px 0 6px;font-size:13px;font-weight:700;color:#132b25}
+.mn-transactions__callout{margin-top:16px;border-left:3px solid #6c9881;background:#eef4fb;padding:12px 14px;font-size:13px;line-height:1.5;color:#334155}
+.mn-transactions__callout p{margin:4px 0 0}
+.mn-transactions__type-select{box-sizing:border-box;width:100%;min-height:40px;padding:8px 10px;border:1px solid #6d817a;border-radius:8px;background:#fff;font:inherit;margin-bottom:12px}
+.mn-transactions__lookup-stack{display:grid;gap:10px}
+.mn-transactions__lookup-stack button{justify-self:start;min-height:40px}
+.mn-transactions__technical{margin-top:16px;font-size:13px;color:#52655f}
+.mn-transactions__technical summary{cursor:pointer;font-weight:600;color:#334155}
+.mn-transactions__origin-btn{border:1px solid #b9cac3;border-radius:8px;background:#fff;color:#132b25;padding:0 16px;font-size:13px;font-weight:600;cursor:pointer}

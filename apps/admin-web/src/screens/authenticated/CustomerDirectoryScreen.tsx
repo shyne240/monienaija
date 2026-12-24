@@ -208,29 +208,6 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
   const createOpenRef = useRef(createOpen);
   createOpenRef.current = createOpen;
 
-  // Readability contract for the quick-filter strip (Arena24 fc4e7c1: "Suspended" and
-  // "Closed" clipped at 390px). Compact widths now wrap so every label is visible at
-  // rest; when the strip does overflow (e.g. zoomed text), the browser's minimal
-  // focus scroll can still leave a partially visible label clipped, so a focused or
-  // selected label is revealed explicitly.
-  const quickFilterTabsRef = useRef<HTMLDivElement | null>(null);
-  const revealQuickFilterTab = React.useCallback((el: HTMLButtonElement | null) => {
-    const container = quickFilterTabsRef.current;
-    if (!el || !container || typeof el.scrollIntoView !== 'function') return;
-    const er = el.getBoundingClientRect();
-    const cr = container.getBoundingClientRect();
-    const fullyVisible = er.left >= cr.left - 1 && er.right <= cr.right + 1;
-    if (!fullyVisible) el.scrollIntoView({ block: 'nearest', inline: 'center' });
-  }, []);
-  const handleQuickFilterFocus = (event: React.FocusEvent<HTMLDivElement>) => {
-    if (event.target instanceof HTMLButtonElement) revealQuickFilterTab(event.target);
-  };
-  useEffect(() => {
-    const pressed = quickFilterTabsRef.current?.querySelector<HTMLButtonElement>(
-      'button[aria-pressed="true"]',
-    );
-    revealQuickFilterTab(pressed ?? null);
-  }, [status, kycStatus, revealQuickFilterTab]);
   useEffect(
     () => () => {
       requestVersion.current++;
@@ -470,23 +447,6 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
         breadcrumb={['Customers', 'Customer directory']}
         title="Customer directory"
         description="Find the customer, then continue with their full servicing context."
-        actions={
-          canCreateCustomer ? (
-            <Button
-              variant="primary"
-              ref={createButtonRef}
-              onClick={() => {
-                if (createOpen) registrationRef.current?.requestClose();
-                else setCreateOpen(true);
-              }}
-              disabled={registrationBusy}
-              aria-expanded={createOpen}
-              aria-controls={createOpen ? 'mn-dir-registration' : undefined}
-            >
-              {createOpen ? 'Close registration' : 'New Customer'}
-            </Button>
-          ) : undefined
-        }
       />
 
       {createOpen && (
@@ -520,68 +480,6 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
         }
       >
         <section className="mn-dir-panel" aria-label="Customer search and results">
-          <div
-            className="one-directory-tabs"
-            aria-label="Quick customer filters"
-            ref={quickFilterTabsRef}
-            onFocus={handleQuickFilterFocus}
-          >
-            <button
-              type="button"
-              aria-pressed={!status && !kycStatus}
-              onClick={() => {
-                setStatus('');
-                setKycStatus('');
-                setPage(1);
-              }}
-            >
-              All Customers
-            </button>
-            <button
-              type="button"
-              aria-pressed={status === 'ACTIVE' && !kycStatus}
-              onClick={() => {
-                setStatus('ACTIVE');
-                setKycStatus('');
-                setPage(1);
-              }}
-            >
-              Active
-            </button>
-            <button
-              type="button"
-              aria-pressed={kycStatus === 'PENDING' && !status}
-              onClick={() => {
-                setStatus('');
-                setKycStatus('PENDING');
-                setPage(1);
-              }}
-            >
-              Pending KYC
-            </button>
-            <button
-              type="button"
-              aria-pressed={status === 'SUSPENDED' && !kycStatus}
-              onClick={() => {
-                setStatus('SUSPENDED');
-                setKycStatus('');
-                setPage(1);
-              }}
-            >
-              Suspended
-            </button>
-            <button
-              type="button"
-              aria-pressed={status === 'CLOSED' && !kycStatus}
-              onClick={() => {
-                setStatus('CLOSED');
-                setKycStatus('');
-                setPage(1);
-              }}
-            >
-              Closed
-            </button>
-          </div>
           <div className="mn-dir-toolbar">
             <div className="mn-dir-toolbar__filters">
               <Field
@@ -600,7 +498,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                   aria-label="Search customers"
                 />
               </Field>
-              <Field label="Status" htmlFor="mn-dir-status" className="mn-dir-filter">
+              <Field label="Lifecycle status" htmlFor="mn-dir-status" className="mn-dir-filter">
                 <select
                   id="mn-dir-status"
                   className="mn-select"
@@ -610,7 +508,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                     setPage(1);
                   }}
                 >
-                  <option value="">All statuses</option>
+                  <option value="">All lifecycle states</option>
                   {CUSTOMER_STATUSES.map((option) => (
                     <option key={option} value={option}>
                       {option}
@@ -618,6 +516,28 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                   ))}
                 </select>
               </Field>
+              <Field label="KYC status" htmlFor="mn-dir-kyc-status" className="mn-dir-filter">
+                <select
+                  id="mn-dir-kyc-status"
+                  className="mn-select"
+                  value={kycStatus}
+                  onChange={(event) => {
+                    setKycStatus(event.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">All KYC states</option>
+                  {KYC_STATUSES.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <details className="mn-dir-more-filters">
+              <summary>More filters</summary>
+              <div className="mn-dir-more-filters__fields">
               <Field label="Type" htmlFor="mn-dir-type" className="mn-dir-filter">
                 <select
                   id="mn-dir-type"
@@ -654,25 +574,8 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                   ))}
                 </select>
               </Field>
-              <Field label="KYC status" htmlFor="mn-dir-kyc-status" className="mn-dir-filter">
-                <select
-                  id="mn-dir-kyc-status"
-                  className="mn-select"
-                  value={kycStatus}
-                  onChange={(event) => {
-                    setKycStatus(event.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">All KYC statuses</option>
-                  {KYC_STATUSES.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
+              </div>
+            </details>
 
             <div className="mn-dir-toolbar__actions">
               {activeFilterCount > 0 ? (
@@ -705,6 +608,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
             </Alert>
           )}
 
+          <h2 className="mn-dir-card-title">Customers in your scope</h2>
           <div className="mn-dir-meta">
             <span className="mn-dir-meta__count" role="status" aria-live="polite">
               {countLabel}
@@ -732,19 +636,13 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                     Customer
                   </th>
                   <th scope="col" className="mn-dir-table__head-cell">
-                    Reference
+                    Status
                   </th>
                   <th scope="col" className="mn-dir-table__head-cell">
-                    Type
+                    KYC
                   </th>
                   <th scope="col" className="mn-dir-table__head-cell">
-                    Account / KYC
-                  </th>
-                  <th scope="col" className="mn-dir-table__head-cell">
-                    Primary contact
-                  </th>
-                  <th scope="col" className="mn-dir-table__head-cell">
-                    Registered
+                    Contact
                   </th>
                   <th scope="col" className="mn-dir-table__head-cell mn-dir-table__actions">
                     <span className="mn-visually-hidden">Customer actions</span>
@@ -754,7 +652,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
               <tbody>
                 {error && !hasRows && (
                   <tr>
-                    <td colSpan={7} className="mn-dir-table__empty">
+                    <td colSpan={5} className="mn-dir-table__empty">
                       <ErrorState
                         title="Customer records unavailable"
                         description={
@@ -773,7 +671,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                   appliedQuery === queryString &&
                   directory?.data?.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="mn-dir-table__empty">
+                      <td colSpan={5} className="mn-dir-table__empty">
                         <EmptyState
                           title="No customer records match these search criteria."
                           description="The search completed successfully and returned no customers."
@@ -816,17 +714,19 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                             Legal name: {customer.legalName}
                           </span>
                         )}
-                      </td>
-                      <td className="mn-dir-table__cell">
-                        <span className="mn-dir-table__reference">
-                          {maskCustomerReference(customer.reference) || 'Reference unavailable'}
+                        <span className="mn-dir-table__secondary">
+                          <span className="mn-dir-table__reference">
+                            {maskCustomerReference(customer.reference) || 'Reference unavailable'}
+                          </span>{' '}
+                          · {customer.type}
                         </span>
                       </td>
-                      <td className="mn-dir-table__cell">{customer.type}</td>
                       <td className="mn-dir-table__cell">
                         <StatusBadge tone={customerStatus.tone} shape={customerStatus.shape}>
                           {customer.status}
-                        </StatusBadge>{' '}
+                        </StatusBadge>
+                      </td>
+                      <td className="mn-dir-table__cell">
                         <span className="mn-dir-table__kyc">
                           <span className="mn-dir-chip">{customer.kycLevel}</span>
                           <StatusBadge tone={customerKyc.tone} shape={customerKyc.shape}>
@@ -847,8 +747,10 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                         ) : (
                           'Restricted'
                         )}
+                        <span className="mn-dir-table__secondary">
+                          Registered {formatDate(customer.createdAt)}
+                        </span>
                       </td>
-                      <td className="mn-dir-table__cell">{formatDate(customer.createdAt)}</td>
                       <td className="mn-dir-table__cell mn-dir-table__actions">
                         <Button
                           variant="secondary"
@@ -867,7 +769,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                           }
                           aria-label={`Open Customer 360° for ${displayName(customer)}`}
                         >
-                          Open Customer 360°
+                          Open Customer 360
                         </Button>
                       </td>
                     </tr>
@@ -875,7 +777,7 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
                 })}
                 {isLoading && !directory && (
                   <tr>
-                    <td colSpan={7} className="mn-dir-table__empty">
+                    <td colSpan={5} className="mn-dir-table__empty">
                       <LoadingState label="Loading customer records…" rows={3} />
                     </td>
                   </tr>
@@ -912,6 +814,23 @@ const CustomerDirectoryWorkspace: React.FC<CustomerDirectoryScreenProps> = ({
               </Button>
             </div>
           </nav>
+          {canCreateCustomer && (
+            <div className="mn-dir-card-footer">
+              <Button
+                variant="primary"
+                ref={createButtonRef}
+                onClick={() => {
+                  if (createOpen) registrationRef.current?.requestClose();
+                  else setCreateOpen(true);
+                }}
+                disabled={registrationBusy}
+                aria-expanded={createOpen}
+                aria-controls={createOpen ? 'mn-dir-registration' : undefined}
+              >
+                {createOpen ? 'Close registration' : 'Register a customer'}
+              </Button>
+            </div>
+          )}
         </section>
         {previewCustomer && (
           <WorkspaceDrawer

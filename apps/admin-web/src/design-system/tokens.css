@@ -1,86 +1,126 @@
 /*
- * MonieNaija Admin — M1 semantic design tokens (light only).
+ * MonieNaija Admin — design tokens (light only), visual redesign Phase 1.
  *
- * Scope contract (M1 allowlist):
- *   - Tokens are declared only on explicitly classed pilot/shell and login nodes.
- *   - No `html`, `body`, `:root`, universal (`*`) or global element selectors.
- *   - Declaring custom properties is inert: nothing changes visually unless a
- *     pilot-owned class consumes a token, so excluded screens are untouched.
- *   - Dark mode is deliberately not implemented in M1.
+ * Single token source for the whole admin app. Tokens are promoted to
+ * `:root` so every screen (shell, login, legacy screens via
+ * legacy-bridge.css, dialogs) resolves the same values; the former
+ * pilot scopes (.mn-shell/.mn-login/.mn-dir-*) are kept as aliases so
+ * existing class-scoped consumers keep working unchanged.
  *
- * Contrast values below are computed from relative luminance for the exact
- * opaque pairs listed, using the discovery method:
- *   linearize c/12.92 (c<=0.04045) or ((c+0.055)/1.055)^2.4,
- *   L = .2126R + .7152G + .0722B, ratio = (L1+.05)/(L2+.05).
- * Ratios are rounded down for display; 4.5:1 minimum for normal text and
- * 3:1 for meaningful non-text boundaries / focus indicators.
+ * Values measured programmatically (PIL) from the approved renders
+ * C01/N01/G01/F01/U01 (1440x1000), 2026-12-24:
+ *   canvas #f4f7f4 · rail #08301f · rail selected #20583b · panel #ffffff
+ *   nav selected #e7f3eb · border #dee7e0 (x=267, row 61) · primary #0f6b3c
+ *   table header #f1f5f1 · success soft #e5f3e9 · info soft #f1f6fb
+ *   gold indicator #d6b661 · login panel #0a3b29
+ * Geometry: rail 64px + nav panel 204px incl. 1px border = 268px sidebar;
+ * top/command bar 62px (61px + 1px border).
+ *
+ * Contrast (relative-luminance, rounded down): primary text 13.90:1 on
+ * canvas, secondary 5.75:1 on canvas, white 6.59:1 on action primary,
+ * selected text 8.27:1 on selected soft, nav text 12.54:1 on rail,
+ * gold 7.38:1 on rail. 4.5:1 min normal text, 3:1 meaningful boundaries.
+ * Dark mode is deliberately not implemented.
  */
 
+:root,
 .mn-shell,
 .mn-login,
 .mn-dir-header,
 .mn-dir-panel {
   /* Surfaces --------------------------------------------------------------- */
-  --mn-surface-canvas: #f5f8f6;
-  --mn-surface-raised: #ffffff;
+  --mn-surface-canvas: #f4f7f4; /* measured canvas */
+  --mn-surface-raised: #ffffff; /* cards, panels, dialogs */
   --mn-surface-sunken: #eef3f0;
-  --mn-surface-mint: #e4f4ec;
+  --mn-surface-mint: #e5f3e9;
   --mn-surface-mint-strong: #d3ebe0;
   --mn-surface-row-hover: #f6faf8;
 
+  /* Shell composition ------------------------------------------------------ */
+  --mn-rail-surface: #08301f; /* measured dark icon rail */
+  --mn-rail-surface-deep: #062619;
+  --mn-rail-selected-bg: #20583b; /* measured rail selected */
+  --mn-rail-hover-bg: #14432e;
+  --mn-rail-text: #e8f1ec;
+  --mn-rail-muted: #a9c3b7;
+  --mn-panel-surface: #ffffff; /* measured light nav panel */
+  --mn-panel-surface-soft: #f1f5f1;
+  --mn-topbar-surface: #ffffff;
+  --mn-login-surface: #0a3b29; /* measured U01 brand panel */
+  --mn-selected-soft: #e7f3eb; /* measured nav selected */
+  --mn-selected-soft-hover: #dcefe2;
+  --mn-selected-text: #0c512b;
+  --mn-selected-indicator: #0f6b3c;
+
   /* Text ------------------------------------------------------------------- */
-  --mn-text-primary: #132b25; /* 15.00:1 on raised, 14.03:1 on canvas */
-  --mn-text-secondary: #52655f; /* 6.20:1 on raised, 5.80:1 on canvas */
-  --mn-text-muted: #5b6b66; /* 5.25:1 on canvas */
-  --mn-text-on-action: #ffffff; /* 7.34:1 on action.primary */
+  --mn-text-primary: #132b25;
+  --mn-text-secondary: #52655f;
+  --mn-text-muted: #5b6b66;
+  --mn-text-on-action: #ffffff;
+  --mn-text-link: #0c512b;
 
   /* Borders ---------------------------------------------------------------- */
-  --mn-border-subtle: #dde7e2; /* decorative hairlines only */
+  --mn-border-subtle: #dee7e0; /* measured shell hairline */
   --mn-border-strong: #b9cac3;
-  --mn-border-control: #6d817a; /* 4.14:1 on raised, 3.87:1 on canvas */
+  --mn-border-control: #6d817a; /* >=3:1 meaningful control boundary */
+  --mn-input-border: #7d9687; /* render-sampled family, darkened to 3.19:1 */
 
   /* Actions ---------------------------------------------------------------- */
-  --mn-action-primary: #0b624a;
-  --mn-action-primary-hover: #0a5540;
-  --mn-action-primary-active: #08422f;
-  --mn-action-primary-soft: #e7f2ec;
+  --mn-action-primary: #0f6b3c; /* measured primary button */
+  --mn-action-primary-hover: #0c5c33;
+  --mn-action-primary-active: #0c512b;
+  --mn-action-primary-soft: #e7f3eb;
   --mn-action-danger: #b3261e;
   --mn-action-danger-hover: #97211a;
   --mn-action-danger-soft: #fdebe9;
 
   /* Focus ------------------------------------------------------------------ */
-  --mn-focus-ring: #0b624a; /* 7.34:1 on raised, 6.87:1 on canvas */
-  --mn-focus-ring-dark: #e9bd63; /* 6.93:1 on nav surface, 4.51:1 on nav selected */
+  --mn-focus-ring: #0f6b3c;
+  --mn-focus-ring-dark: #d6b661; /* measured gold, 7.38:1 on rail */
   --mn-focus-offset: #ffffff;
 
-  /* Navigation (treasury green) -------------------------------------------- */
-  --mn-nav-surface: #0b3d2e;
-  --mn-nav-surface-deep: #082f23;
-  --mn-nav-text: #e8f1ec; /* 10.59:1 */
-  --mn-nav-label: #d3e4da; /* 9.23:1 */
-  --mn-nav-muted: #a9c3b7; /* 6.49:1 */
-  --mn-nav-selected-bg: #125c46;
-  --mn-nav-selected-text: #ffffff; /* 7.94:1 on selected */
-  --mn-nav-hover-bg: #14493a;
-  --mn-nav-border: #2f6355; /* decorative divider */
-  --mn-nav-control-border: #7fa89b; /* >=3:1 meaningful control boundary */
+  /* Navigation (legacy names kept; values now follow the measured shell) --- */
+  --mn-nav-surface: var(--mn-rail-surface);
+  --mn-nav-surface-deep: var(--mn-rail-surface-deep);
+  --mn-nav-text: var(--mn-rail-text);
+  --mn-nav-label: #d3e4da;
+  --mn-nav-muted: var(--mn-rail-muted);
+  --mn-nav-selected-bg: var(--mn-rail-selected-bg);
+  --mn-nav-selected-text: #ffffff;
+  --mn-nav-hover-bg: var(--mn-rail-hover-bg);
+  --mn-nav-border: #2f6355;
+  --mn-nav-control-border: #7fa89b;
   --mn-nav-backdrop: rgba(6, 26, 20, 0.55);
 
+  /* Tables / dialogs ------------------------------------------------------- */
+  --mn-table-header-bg: #f1f5f1; /* measured */
+  --mn-table-header-text: #52655f;
+  --mn-table-row-bg: #ffffff;
+  --mn-table-row-hover: var(--mn-surface-row-hover);
+  --mn-table-border: var(--mn-border-subtle);
+  --mn-dialog-surface: #ffffff;
+  --mn-dialog-backdrop: rgba(8, 32, 22, 0.48);
+  --mn-dialog-backdrop-soft: rgba(8, 32, 22, 0.1);
+  --mn-drawer-width: 520px;
+  --mn-dialog-radius: 16px;
+
   /* Status (text / soft background pairings) ------------------------------- */
-  --mn-status-success: #146348; /* 6.35:1 on success-bg */
-  --mn-status-success-bg: #e4f4ec;
-  --mn-status-warning: #8c5600; /* 5.54:1 on warning-bg */
+  --mn-status-success: #146348; /* 6.30:1 on success-bg */
+  --mn-status-success-bg: #e5f3e9; /* measured badge */
+  --mn-status-warning: #8c5600;
   --mn-status-warning-bg: #fff3d9;
-  --mn-status-danger: #b3261e; /* 5.68:1 on danger-bg */
+  --mn-status-danger: #b3261e;
   --mn-status-danger-bg: #fdebe9;
-  --mn-status-info: #2057a4; /* 6.24:1 on info-bg */
-  --mn-status-info-bg: #eaf1fc;
-  --mn-status-neutral: #52655f; /* 5.49:1 on neutral-bg */
+  --mn-status-info: #2057a4; /* 6.52:1 on info-bg */
+  --mn-status-info-bg: #f1f6fb; /* measured info box */
+  --mn-status-neutral: #52655f;
   --mn-status-neutral-bg: #eef2f0;
 
   /* Brand accent — decorative unless paired with tested ink ----------------- */
-  --mn-accent-gold: #e9bd63;
+  --mn-accent-gold: #d6b661; /* measured rail indicator */
   --mn-accent-gold-ink: #8c5600;
+  --mn-avatar-bg: #f4e8cd;
+  --mn-avatar-text: #173c27;
 
   /* Spacing (4px scale) ---------------------------------------------------- */
   --mn-space-1: 4px;
@@ -93,6 +133,25 @@
   --mn-space-12: 48px;
   --mn-space-16: 64px;
 
+  /* Layout ----------------------------------------------------------------- */
+  --mn-sidebar-width: 268px;
+  --mn-sidebar-collapsed-width: 72px;
+  --mn-rail-width: 64px;
+  --mn-nav-panel-width: 204px;
+  --mn-topbar-height: 62px;
+  --mn-mobile-topbar-height: 56px;
+  --mn-content-max-width: 1440px;
+  --mn-content-padding: 28px;
+  --mn-content-padding-mobile: 16px;
+
+  /* Stacking --------------------------------------------------------------- */
+  --mn-z-command-bar: 20;
+  --mn-z-topbar: 22;
+  --mn-z-account-menu: 50;
+  --mn-z-drawer: 200;
+  --mn-z-dialog: 350;
+  --mn-z-skip-link: 400;
+
   /* Radii ------------------------------------------------------------------ */
   --mn-radius-xs: 4px;
   --mn-radius-sm: 8px;
@@ -101,7 +160,9 @@
   --mn-radius-pill: 999px;
 
   /* Typography ------------------------------------------------------------- */
-  --mn-font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mn-font-sans:
+    'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',
+    Arial, sans-serif;
   --mn-font-size-2xs: 11px;
   --mn-font-size-xs: 12px;
   --mn-font-size-sm: 13px;
@@ -116,8 +177,10 @@
   --mn-line-normal: 1.55;
 
   /* Elevation (restrained) ------------------------------------------------- */
-  --mn-shadow-1: 0 1px 3px rgba(19, 43, 37, 0.1);
+  --mn-shadow-1: 0 1px 3px rgba(19, 43, 37, 0.08);
   --mn-shadow-2: 0 8px 24px rgba(19, 43, 37, 0.16);
+  --mn-shadow-dialog: 0 16px 40px rgba(8, 32, 22, 0.22);
+  --mn-shadow-drawer: -8px 0 30px rgba(8, 32, 22, 0.14);
 
   /* Motion ----------------------------------------------------------------- */
   --mn-motion-fast: 120ms;
@@ -125,19 +188,33 @@
   --mn-ease: cubic-bezier(0.2, 0, 0.2, 1);
 }
 
-/* Reduced motion is a preference, not a token switch: every pilot transition
- * is suppressed for users who ask for it. Scope is limited to pilot-owned
- * subtrees so excluded screens keep their own motion behaviour untouched. */
+/* Global base (Phase 1): first paint, login and boot screen share the
+ * canvas/Inter instead of the former slate/system-ui defaults. Element
+ * rules are deliberately minimal; screen presentation lives in
+ * primitives.css, legacy-bridge.css and per-screen CSS. */
+html {
+  scroll-padding-top: calc(var(--mn-topbar-height) + 8px);
+}
+
+body {
+  margin: 0;
+  background: var(--mn-surface-canvas);
+  color: var(--mn-text-primary);
+  font-family: var(--mn-font-sans);
+  font-size: var(--mn-font-size-base);
+  line-height: var(--mn-line-snug);
+  -webkit-text-size-adjust: 100%;
+}
+
+::selection {
+  background: var(--mn-surface-mint-strong);
+}
+
+/* Reduced motion is a preference, not a token switch. */
 @media (prefers-reduced-motion: reduce) {
-  .mn-shell__sidebar,
-  .mn-shell__sidebar *,
-  .mn-shell__topbar,
-  .mn-shell__topbar *,
-  .mn-drawer,
-  .mn-drawer *,
-  .mn-dir-header,
+  .mn-shell *,
+  .mn-login *,
   .mn-dir-header *,
-  .mn-dir-panel,
   .mn-dir-panel * {
     transition-duration: 1ms !important;
     animation-duration: 1ms !important;

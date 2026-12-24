@@ -3,9 +3,12 @@
 .notification-redesign__header .mn-page-header{margin:0;min-width:0}
 .notification-redesign__boundary{display:flex;gap:8px 16px;flex-wrap:wrap;align-items:baseline;padding:14px 16px;margin-bottom:18px;border:1px solid #c8dfd1;border-left:4px solid #39795a;border-radius:8px;background:#f0f7f3;color:#244e3a;font-size:13px;line-height:1.5}
 .notification-redesign__tab-scroll{max-width:100%;overflow-x:auto;border-bottom:1px solid #c6d9ce;scrollbar-color:#6c9881 #f0f6f2}
-.notification-redesign__tabs{display:flex;gap:6px;width:max-content;min-width:100%;padding:0 0 8px}
-.notification-redesign__tabs button{min-height:42px;border:1px solid #c6d9ce;border-radius:7px;background:#fff;color:#36574a;padding:9px 13px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
-.notification-redesign__tabs button[aria-selected="true"]{border-color:#0b624a;background:#0b624a;color:#fff}
+.notification-redesign__tabs{display:flex;gap:4px;width:max-content;min-width:100%;padding:0;border-bottom:1px solid #dee7e0}
+.notification-redesign__tabs button{min-height:42px;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:#52655f;padding:9px 14px;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
+.notification-redesign__tabs button[aria-selected="true"]{border-bottom-color:#0b624a;color:#132b25;font-weight:700}
+.notification-redesign__subtabs{border-bottom:0;padding-top:8px}
+.notification-redesign__subtabs button{border:1px solid #c6d9ce;border-radius:999px;background:#fff;padding:6px 12px;min-height:34px}
+.notification-redesign__subtabs button[aria-selected="true"]{border-color:#0b624a;background:#e7f2ec;color:#0b624a}
 .notification-redesign__tabs button:focus-visible,.notification-redesign__panel:focus-visible{outline:2px solid var(--mn-focus-ring);outline-offset:2px}
 .notification-redesign__tab-hint{font-size:12px;color:#52655f;line-height:1.4;margin:8px 0 20px}
 .notification-redesign__panel{min-width:0}
@@ -97,3 +100,12 @@
 @media(max-width:600px){.notification-redesign__overview-links{grid-template-columns:minmax(0,1fr)}}
 .notification-redesign__intro{flex:1 1 520px;min-width:0}
 .notification-redesign__intro .mn-cfg__title{margin-top:2px}
+
+/* N01 approved overview composition (responsive; replaces inline 3-col grids) */
+.notification-redesign__overview{display:grid;gap:12px}
+.notification-redesign__channel-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.notification-redesign__work-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;align-items:start}
+.notification-redesign__signals{border:1px solid #dde7e2;border-radius:8px;background:#fff;padding:14px 16px}
+.notification-redesign__signals>summary{cursor:pointer;font-size:13px;font-weight:700;color:#174d39}
+.notification-redesign__signals[open]>summary{margin-bottom:14px}
+@media(max-width:900px){.notification-redesign__channel-row{grid-template-columns:minmax(0,1fr)}.notification-redesign__work-row{grid-template-columns:minmax(0,1fr)}}
