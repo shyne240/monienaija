@@ -424,9 +424,9 @@ export function validOutlet(value: any, agentId: string): value is OutletRecord 
     ['code', 'displayName', 'addressLine', 'city', 'state', 'country'].every((key) =>
       isVerifiedNullableText(value[key]),
     ) &&
-    ['ACTIVE', 'SUSPENDED', 'TERMINATED'].includes(value.status) &&
+    ['ACTIVE', 'SUSPENDED', 'TERMINATED'].includes(value.status as string) &&
     Number.isSafeInteger(value.version) &&
-    value.version > 0
+    (value.version as number) > 0
   );
 }
 export function validTerminal(value: any, agentId: string): value is TerminalRecord {
@@ -439,9 +439,9 @@ export function validTerminal(value: any, agentId: string): value is TerminalRec
     !/\s/.test(value.outletId) &&
     isVerifiedRecordedText(value.reference) &&
     ['code', 'label', 'serialNumber'].every((key) => isVerifiedNullableText(value[key])) &&
-    ['ACTIVE', 'SUSPENDED', 'TERMINATED'].includes(value.status) &&
+    ['ACTIVE', 'SUSPENDED', 'TERMINATED'].includes(value.status as string) &&
     Number.isSafeInteger(value.version) &&
-    value.version > 0
+    (value.version as number) > 0
   );
 }
 
@@ -511,14 +511,14 @@ export function validAgentRecord(value: any): value is Agent {
     isVerifiedRecordedText(value.id) &&
     !/\s/.test(value.id) &&
     isVerifiedRecordedText(value.reference) &&
-    ['PENDING', 'ACTIVE', 'SUSPENDED', 'TERMINATED'].includes(value.status) &&
+    ['PENDING', 'ACTIVE', 'SUSPENDED', 'TERMINATED'].includes(value.status as string) &&
     isVerifiedNullableText(value.agentClassId) &&
     isVerifiedNullableText(value.originApplicationId) &&
     isVerifiedNullableText(value.businessName) &&
-    (value.createdAt === undefined || isVerifiedTimestamp(value.createdAt)) &&
-    (value.updatedAt === undefined || isVerifiedTimestamp(value.updatedAt)) &&
+    (value.createdAt === undefined || isVerifiedTimestamp(value.createdAt as string)) &&
+    (value.updatedAt === undefined || isVerifiedTimestamp(value.updatedAt as string)) &&
     (value.version === undefined ||
-      (Number.isSafeInteger(value.version) && value.version > 0))
+      (Number.isSafeInteger(value.version) && (value.version as number) > 0))
   );
 }
 
@@ -572,9 +572,9 @@ export function validAgentLifecycleReceipt(
     (value.agentClassId === undefined || value.agentClassId === agent.agentClassId) &&
     (value.version === undefined ||
       (Number.isSafeInteger(value.version) &&
-        value.version > 0 &&
-        (agent.version === undefined || value.version > agent.version))) &&
-    (value.updatedAt === undefined || isVerifiedTimestamp(value.updatedAt))
+        (value.version as number) > 0 &&
+        (agent.version === undefined || (value.version as number) > agent.version))) &&
+    (value.updatedAt === undefined || isVerifiedTimestamp(value.updatedAt as string))
   );
 }
 
