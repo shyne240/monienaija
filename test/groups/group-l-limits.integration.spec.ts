@@ -184,7 +184,7 @@ describe('Admin Web browser acceptance - group L limits (P12 P14 P16)', () => {
         await pollExpect(
           async () =>
             (
-              await harness.dataSource.query(
+              await harness.dataSource.query<Array<{ code: string }>>(
                 `SELECT code FROM limit_profiles WHERE code = $1 AND enabled = true`,
                 [profileCode],
               )

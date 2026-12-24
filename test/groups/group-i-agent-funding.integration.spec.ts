@@ -110,8 +110,17 @@ describe('Admin Web browser acceptance - group I agent funding (G12 G13 G16 G18 
     return BigInt(rows[0]!.balance);
   }
 
-  async function requestRow(reason: string): Promise<any> {
-    const rows = await harness.dataSource.query(
+  interface FundingRequestRow {
+    id: string;
+    direction: string;
+    status: string;
+    amount_minor: string;
+    journal_id: string | null;
+    reference: string;
+  }
+
+  async function requestRow(reason: string): Promise<FundingRequestRow | null> {
+    const rows: FundingRequestRow[] = await harness.dataSource.query(
       `SELECT id, direction, status, amount_minor::text AS amount_minor, journal_id, reference
          FROM agent_funding_requests WHERE agent_id = $1 AND reason = $2 ORDER BY created_at DESC LIMIT 1`,
       [agentId, reason],
@@ -276,12 +285,12 @@ describe('Admin Web browser acceptance - group I agent funding (G12 G13 G16 G18 
   }
 
   /** Checker loads the Agent's instructions and selects the row for `reason`. */
-  async function checkerSelect(page: Page, reason: string): Promise<any> {
+  async function checkerSelect(page: Page, reason: string): Promise<FundingRequestRow | null> {
     const row = await requestRow(reason);
     expect(row?.id).toBeTruthy();
     await page.getByLabel('Checker handoff token').fill(agentId);
     await page.getByRole('button', { name: 'Apply handoff & load' }).click();
-    const item = page.getByRole('button', { name: new RegExp(row.id) });
+    const item = page.getByRole('button', { name: new RegExp(row!.id) });
     await item.waitFor({ timeout: 30000 });
     await item.click();
     await pollExpect(async () => (await page.locator('body').innerText()).includes(reason), {
@@ -327,7 +336,7 @@ describe('Admin Web browser acceptance - group I agent funding (G12 G13 G16 G18 
       const fundRow = await requestRow(fundReason);
       const approvalRows = await harness.dataSource.query(
         `SELECT approval_id FROM agent_funding_requests WHERE id = $1`,
-        [fundRow.id],
+        [fundRow!.id],
       );
       const selfApprove = await api(maker).post(
         `/api/v1/internal/a2/workforce/approvals/${approvalRows[0].approval_id}/approve`,
@@ -366,7 +375,7 @@ describe('Admin Web browser acceptance - group I agent funding (G12 G13 G16 G18 
           timeout: 30000,
         }).toBe('EXECUTED');
         const executed = await requestRow(fundReason);
-        expect(executed.journal_id).toBeTruthy();
+        expect(executed!.journal_id).toBeTruthy();
         expect(await walletBalance()).toBe(balanceBefore + 2500n);
         await assertSurface(page, width);
         await harness.shot(page, `G13-${width}`);
@@ -375,7 +384,7 @@ describe('Admin Web browser acceptance - group I agent funding (G12 G13 G16 G18 
         // Recovery: replaying the posted result must not post a second journal.
         const journalsBefore = await harness.dataSource.query(
           `SELECT count(*)::text AS count FROM ledger_journals WHERE id = $1`,
-          [executed.journal_id],
+          [executed!.journal_id],
         );
         const recover = page.getByRole('button', { name: 'Recover posted result' });
         if (await recover.count()) {
@@ -384,7 +393,7 @@ describe('Admin Web browser acceptance - group I agent funding (G12 G13 G16 G18 
           await page.waitForTimeout(1000);
           const journalsAfter = await harness.dataSource.query(
             `SELECT count(*)::text AS count FROM ledger_journals WHERE id = $1`,
-            [executed.journal_id],
+            [executed!.journal_id],
           );
           expect(journalsAfter[0].count).toBe(journalsBefore[0].count);
           expect(await walletBalance()).toBe(balanceBefore + 2500n);

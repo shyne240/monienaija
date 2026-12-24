@@ -91,7 +91,7 @@ describe('Admin Web browser acceptance - group C customers read/360', () => {
     );
     const suffix = alphaSuffix();
     institutionName = `BA Read Synthetic Bank ${suffix}`;
-    const institution = await api(
+    const institution = await api<{ id: string }>(
       harness,
       institutionManager,
       'post',
@@ -270,7 +270,7 @@ describe('Admin Web browser acceptance - group C customers read/360', () => {
     }, 600000);
   }
 
-  it('M01 at 1440px is the desktop overview already captured as C02 (390px frame)', async () => {
+  it('M01 at 1440px is the desktop overview already captured as C02 (390px frame)', () => {
     // M01 is explicitly the 390px adaptation; the 1440 counterpart is C02.
     harness.checks['M01-1440'] = 'NOT-DRIVEN';
     harness.checks['M01-notDrivenReason'] =

@@ -27,7 +27,6 @@ import {
   frame,
   openAgentRecord,
   pick,
-  pickWithout,
   seedActiveAgent,
   type SeededAgent,
 } from './browser-acceptance-groups-support';

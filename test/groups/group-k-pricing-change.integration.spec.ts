@@ -113,12 +113,15 @@ describe('Admin Web browser acceptance - group K pricing change (P04 P05 P06 P07
     else await field.fill(value);
   }
 
-  async function approvalByReason(reason: string): Promise<any> {
-    const rows = await harness.dataSource.query(
-      `SELECT id, status, action_type FROM privileged_action_approvals
+  async function approvalByReason(
+    reason: string,
+  ): Promise<{ id: string; status: string; action_type: string } | null> {
+    const rows: Array<{ id: string; status: string; action_type: string }> =
+      await harness.dataSource.query(
+        `SELECT id, status, action_type FROM privileged_action_approvals
         WHERE request_details::text LIKE $1 ORDER BY created_at DESC LIMIT 1`,
-      [`%${reason}%`],
-    );
+        [`%${reason}%`],
+      );
     return rows[0] ?? null;
   }
 
@@ -171,7 +174,7 @@ describe('Admin Web browser acceptance - group K pricing change (P04 P05 P06 P07
 
       // Maker self-approval refused.
       const selfApprove = await request(harness.app.getHttpServer())
-        .post(`/api/v1/internal/a2/workforce/approvals/${approval.id}/approve`)
+        .post(`/api/v1/internal/a2/workforce/approvals/${approval!.id}/approve`)
         .set('Authorization', `Bearer ${maker.accessToken}`)
         .send({ comment: 'self approval attempt' });
       expect(selfApprove.status >= 400 || selfApprove.body?.approved === false).toBe(true);
@@ -191,7 +194,7 @@ describe('Admin Web browser acceptance - group K pricing change (P04 P05 P06 P07
         if (!(await filter.isVisible())) await inbox.getByText('Technical filters').click();
         await filter.fill('FEE_RULE_CREATE');
         await inbox.getByRole('button', { name: /^Refresh/ }).click();
-        const card = inbox.locator(`[data-approval-id="${approval.id}"]`);
+        const card = inbox.locator(`[data-approval-id="${approval!.id}"]`);
         await card.waitFor({ timeout: 30000 });
         await assertSurface(page, width);
         await harness.shot(page, `P05-${width}`);
@@ -231,7 +234,7 @@ describe('Admin Web browser acceptance - group K pricing change (P04 P05 P06 P07
           if (!(await filter2.isVisible())) await inbox.getByText('Technical filters').click();
           await filter2.fill('FEE_RULE_CREATE');
           await inbox.getByRole('button', { name: /^Refresh/ }).click();
-          const approvedCard = inbox.locator(`[data-approval-id="${approval.id}"]`);
+          const approvedCard = inbox.locator(`[data-approval-id="${approval!.id}"]`);
           await approvedCard.waitFor({ timeout: 30000 });
           await approvedCard
             .getByRole('button', { name: /^(Apply approved fee|Execute approved change)$/ })
@@ -261,7 +264,7 @@ describe('Admin Web browser acceptance - group K pricing change (P04 P05 P06 P07
 
         // Replay: executing the consumed approval again must be refused.
         const replay = await request(harness.app.getHttpServer())
-          .post(`/api/v1/internal/fee-rules/changes/${approval.id}/execute-create`)
+          .post(`/api/v1/internal/fee-rules/changes/${approval!.id}/execute-create`)
           .set('Authorization', `Bearer ${checker.accessToken}`)
           .send({ reason, productCode: PRODUCT, currency: 'NGN', flatFeeMinor: flatMinor });
         expect(replay.status).toBeGreaterThanOrEqual(400);

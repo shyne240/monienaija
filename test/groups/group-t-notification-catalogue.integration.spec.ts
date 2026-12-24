@@ -37,8 +37,8 @@ const MAKER_FRAMES = ['N04', 'N05', 'N15', 'N17', 'N18', 'N19', 'N21', 'N23'];
 describe('Admin Web browser acceptance - group T notification catalogue (N01-N24 subset)', () => {
   let harness: AcceptanceHarness;
   let viewer: PrincipalFixture;
-  let maker: PrincipalFixture | null;
-  let checker: PrincipalFixture | null;
+  let maker: PrincipalFixture | null = null;
+  let checker: PrincipalFixture | null = null;
   let restricted: PrincipalFixture;
 
   beforeAll(async () => {
@@ -193,8 +193,14 @@ describe('Admin Web browser acceptance - group T notification catalogue (N01-N24
           await frame(harness, page, 'N04', width);
           await page.getByTestId('submit-template-version-btn').click();
           await page.getByTestId('template-submit-success').waitFor({ timeout: 30000 });
-          const changes = await api(harness, maker, 'get', '/internal/notifications/changes');
-          const changeId = (changes.items ?? changes.data ?? changes)?.[0]?.approvalId as string;
+          const changes = await api<
+            | Array<{ approvalId?: string }>
+            | { items?: Array<{ approvalId?: string }>; data?: Array<{ approvalId?: string }> }
+          >(harness, maker, 'get', '/internal/notifications/changes');
+          const changeList = Array.isArray(changes)
+            ? changes
+            : (changes.items ?? changes.data ?? []);
+          const changeId = changeList[0]?.approvalId as string;
           expect(changeId).toBeTruthy();
 
           // N17 event/channel propose via API payload (registry pattern),
@@ -202,10 +208,16 @@ describe('Admin Web browser acceptance - group T notification catalogue (N01-N24
           await page.getByTestId('notif-tab-events').click();
           await page.getByTestId('notif-panel-events').waitFor({ timeout: 30000 });
           await frame(harness, page, 'N17', width);
-          const events = await api(harness, maker, 'get', '/internal/notifications/events');
-          const deposit = (events.items ?? []).find(
-            (i: any) => i.eventType === 'deposit.completed',
-          );
+          const events = await api<{
+            items?: Array<{
+              eventType?: string;
+              channels?: Record<
+                string,
+                { enabled?: boolean; configurationVersion?: number } | undefined
+              >;
+            }>;
+          }>(harness, maker, 'get', '/internal/notifications/events');
+          const deposit = (events.items ?? []).find((i) => i.eventType === 'deposit.completed');
           const eventChange = await api(
             harness,
             maker,

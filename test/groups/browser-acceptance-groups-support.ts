@@ -90,14 +90,14 @@ export function pickWithout(
   return found;
 }
 
-export async function api(
+export async function api<T = Record<string, unknown>>(
   harness: AcceptanceHarness,
   principal: PrincipalFixture,
   method: 'get' | 'post' | 'patch' | 'delete',
   path: string,
   body?: Record<string, unknown>,
   expected = 200,
-): Promise<any> {
+): Promise<T> {
   const req = request(harness.app.getHttpServer())
     [method](`/api/v1${path}`)
     .set('Authorization', `Bearer ${principal.accessToken}`);
@@ -108,7 +108,7 @@ export async function api(
         `expected ${expected}: ${JSON.stringify(response.body).slice(0, 400)}`,
     );
   }
-  return response.body;
+  return response.body as T;
 }
 
 /** Screenshot + PASS check for one frame at one width (surface asserted first). */
@@ -322,7 +322,7 @@ export async function seedCustomerWalletActivity(
       },
     ],
   });
-  return { walletId: wallet.id as string };
+  return { walletId: wallet.id };
 }
 
 /**

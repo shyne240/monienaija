@@ -125,7 +125,7 @@ describe('Admin Web browser acceptance - group P risk/KYC (K01-K10)', () => {
         harness.checks[`group-p-seed-assessment-${width}`] =
           `seed API: ${error.message.slice(0, 160)}`;
       });
-      const complianceCase = await api(
+      const complianceCase = await api<{ id: string }>(
         harness,
         compliance,
         'post',

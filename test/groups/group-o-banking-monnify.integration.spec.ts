@@ -114,7 +114,7 @@ describe('Admin Web browser acceptance - group O banking/Monnify (F15 F16)', () 
         contractCode: `BAO${suffix}`,
         disbursementSourceAccountNumber: '7000000999',
       };
-      const proposal = await api(
+      const proposal = await api<{ id: string }>(
         harness,
         maker,
         'post',

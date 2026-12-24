@@ -200,7 +200,7 @@ describe('Admin Web browser acceptance - group N ledger/reversal/reconciliation 
         await pollExpect(
           async () =>
             (
-              await harness.dataSource.query(
+              await harness.dataSource.query<Array<{ id: string }>>(
                 `SELECT id FROM privileged_action_approvals
                     WHERE action_type = 'LEDGER_JOURNAL_REVERSAL' AND resource_id = $1
                       AND status = 'REQUESTED'`,

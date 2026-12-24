@@ -90,7 +90,7 @@ describe('Admin Web browser acceptance - group F institutions', () => {
       'NOT-DRIVEN: same checker gap as I04; affiliation request + pending state driven.';
 
     const suffix = alphaSuffix();
-    const created = await api(
+    const created = await api<{ id: string; reference: string; legalName: string }>(
       harness,
       operator,
       'post',

@@ -317,9 +317,12 @@ describe('Arena 9 Monnify credential profiles — real browser acceptance', () =
   }
 
   async function openBankingCredentials(page: Page) {
-    const financeToggle = page.getByRole('button', { name: /^Finance/ });
+    const financeToggle = page.getByTestId('section-finance');
+    await financeToggle.waitFor({ timeout: 60_000 });
     if ((await financeToggle.getAttribute('aria-expanded')) !== 'true') await financeToggle.click();
-    await page.getByTestId('nav-bankingCredentials').click();
+    const item = page.getByTestId('nav-bankingCredentials');
+    await item.waitFor({ timeout: 60_000 });
+    await item.click();
     await page.getByTestId('banking-credential-settings').waitFor({ timeout: 60_000 });
   }
 
