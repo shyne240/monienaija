@@ -144,6 +144,14 @@ jobs:
           NODE_OPTIONS: --require ./test/support/mission-25c-network-guard.cjs
         run: npm run test:pg
 
+      - name: Attach G01 G02 browser acceptance evidence
+        if: always() && steps.pg-suites.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: g01-g02-agent-record-${{ github.sha }}
+          path: data/validation/g01-g02-agent-record/
+          if-no-files-found: warn
+
       - name: Five-product real workforce browser acceptance
         env:
           PG_TEST_RUN_ID: historybrowser
