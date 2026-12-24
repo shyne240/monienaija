@@ -2189,7 +2189,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
       if (!valid()) return;
       if (!validEstateLists(outletRows, terminalRows, agentId))
         throw new Error(
-          'Invalid or cross-Agent outlet/terminal response. Refresh both lists.',
+          'Invalid outlet/terminal response, or a terminal outside the selected Agent’s estate. Refresh both lists.',
         );
       setOutlets(outletRows);
       setTerminals(terminalRows);
