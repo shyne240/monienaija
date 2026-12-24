@@ -116,11 +116,16 @@ describe('Admin Web browser acceptance - group K pricing change (P04 P05 P06 P07
   async function approvalByReason(
     reason: string,
   ): Promise<{ id: string; status: string; action_type: string } | null> {
+    // privileged_action_approvals has no request_details column: the
+    // authoring reason is the reason column, and the governed request
+    // details are stored inside the policy jsonb as policy.requestDetails
+    // (CommercialRuleGovernanceService). Match either, exactly.
     const rows: Array<{ id: string; status: string; action_type: string }> =
       await harness.dataSource.query(
         `SELECT id, status, action_type FROM privileged_action_approvals
-        WHERE request_details::text LIKE $1 ORDER BY created_at DESC LIMIT 1`,
-        [`%${reason}%`],
+        WHERE reason = $1 OR policy -> 'requestDetails' ->> 'reason' = $1
+        ORDER BY created_at DESC LIMIT 1`,
+        [reason],
       );
     return rows[0] ?? null;
   }

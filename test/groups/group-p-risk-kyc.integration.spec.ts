@@ -54,8 +54,15 @@ describe('Admin Web browser acceptance - group P risk/KYC (K01-K10)', () => {
 
   beforeAll(async () => {
     harness = await bootAcceptance('browseracceptancegroupp');
-    compliance = pick(harness, ['kyc.view'], ['COMPLIANCE']);
-    fraud = pick(harness, ['kyc.view'], ['RISK_FRAUD']);
+    compliance = pick(
+      harness,
+      ['kyc.view', 'kyc.provider.view', 'kyc.policy.view', 'compliance.manage_case'],
+      ['COMPLIANCE'],
+    );
+    // RISK_FRAUD's only grant is risk_fraud.manage_fraud_case; picking by
+    // kyc.view silently fell back to FINANCE_AUDITOR, who cannot open
+    // fraudCases (nav gate) or create a FRAUD case (guard categories).
+    fraud = pick(harness, ['risk_fraud.manage_fraud_case'], ['RISK_FRAUD']);
     const found = harness.principals.find((p) => !p.scopes.includes('kyc.view'));
     if (!found) throw new Error('No seeded principal lacks kyc.view for refusal');
     restricted = found;
@@ -110,6 +117,8 @@ describe('Admin Web browser acceptance - group P risk/KYC (K01-K10)', () => {
       const caseNumber = `bap-aml-${width}-${randomUUID().slice(0, 8)}`;
       const fraudNumber = `bap-frd-${width}-${randomUUID().slice(0, 8)}`;
       // Seeded assessment + cases through the product API.
+      // CreateKycAssessmentDto requires assessedBy (the server overwrites
+      // it with the actor); omitting it is a 400 that the old catch hid.
       await api(
         harness,
         compliance,
@@ -119,12 +128,10 @@ describe('Admin Web browser acceptance - group P risk/KYC (K01-K10)', () => {
           level: 'NONE',
           status: 'PENDING',
           reason: 'MANUAL_REVIEW',
+          assessedBy: 'browser-acceptance-fixture',
         },
         201,
-      ).catch((error: Error) => {
-        harness.checks[`group-p-seed-assessment-${width}`] =
-          `seed API: ${error.message.slice(0, 160)}`;
-      });
+      );
       const complianceCase = await api<{ id: string }>(
         harness,
         compliance,
@@ -134,18 +141,15 @@ describe('Admin Web browser acceptance - group P risk/KYC (K01-K10)', () => {
         201,
       );
       expect(complianceCase.id).toBeTruthy();
-      const fraudCase = await api(
+      const fraudCase = await api<{ id: string }>(
         harness,
         fraud,
         'post',
         `/customers/${customer.id}/compliance-cases`,
         { caseNumber: fraudNumber, category: 'FRAUD', severity: 'CRITICAL' },
         201,
-      ).catch(() => null);
-      if (!fraudCase) {
-        harness.checks[`K06-seed-${width}`] =
-          'FRAUD case create refused for discovered RISK_FRAUD principal (institution scope); queue surface still driven';
-      }
+      );
+      expect(fraudCase.id).toBeTruthy();
 
       const { context, page } = await harness.signIn(compliance, width);
       try {
@@ -248,13 +252,15 @@ describe('Admin Web browser acceptance - group P risk/KYC (K01-K10)', () => {
           { comment: 'Browser acceptance synthetic investigation note.' },
           201,
         );
-        const caseRead = await api(
+        // The case read returns the case entity only, without comments;
+        // the comment list is its own endpoint.
+        const caseComments = await api(
           harness,
           compliance,
           'get',
-          `/customers/${customer.id}/compliance-cases/${complianceCase.id}`,
+          `/customers/${customer.id}/compliance-cases/${complianceCase.id}/comments`,
         );
-        expect(JSON.stringify(caseRead)).toContain('synthetic investigation note');
+        expect(JSON.stringify(caseComments)).toContain('synthetic investigation note');
         harness.checks[`K05-persisted-${width}`] = 'PASS';
 
         // K07/K08 catalogue surfaces + propose boundary (K09/K10 NOT-DRIVEN).
@@ -292,12 +298,8 @@ describe('Admin Web browser acceptance - group P risk/KYC (K01-K10)', () => {
           .getByTestId('fraud-case-queue-panel')
           .waitFor({ timeout: 30000 })
           .catch(() => undefined);
-        if (fraudCase) await expectVisible(fraudSession.page, fraudNumber);
+        await expectVisible(fraudSession.page, fraudNumber);
         await frame(harness, fraudSession.page, 'K06', width);
-        if (!fraudCase) {
-          harness.checks[`K06-${width}`] =
-            'NOT-DRIVEN: seeded FRAUD case could not be created by the discovered principal (see K06-seed); queue surface captured only';
-        }
       } finally {
         await fraudSession.context.close();
       }

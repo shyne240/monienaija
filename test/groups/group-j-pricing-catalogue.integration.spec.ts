@@ -162,10 +162,13 @@ describe('Admin Web browser acceptance - group J pricing catalogue (P01 P02 P03 
 
   /** Checker approves + executes one proposal from the Approvals inbox (pr27). */
   async function approveAndExecute(page: Page, actionType: string): Promise<void> {
-    await harness.openView(page, 1440, 'platform', 'approvalsInbox');
+    // approvalsInbox lives in the 'decide' nav section (Layout.tsx), not
+    // 'platform'; a wrong section leaves the nav item hidden and the click
+    // times out.
+    await harness.openView(page, 1440, 'decide', 'approvalsInbox');
     const inbox = page.locator('section[aria-label="Commercial and Governance Approval Inbox"]');
     await inbox.waitFor({ timeout: 30000 });
-    const decide = async (status: string, button: RegExp) => {
+    const decide = async (status: string, button: RegExp, notice: RegExp) => {
       await page.locator('select[aria-label="Filter by status"]').selectOption(status);
       const filter = page.getByLabel('Filter by action');
       if (!(await filter.isVisible())) await inbox.getByText('Technical filters').click();
@@ -174,10 +177,17 @@ describe('Admin Web browser acceptance - group J pricing catalogue (P01 P02 P03 
       const card = inbox.locator('[data-approval-id]').first();
       await card.waitFor({ timeout: 30000 });
       await card.getByRole('button', { name: button }).click();
-      await page.waitForTimeout(1000);
+      // Wait for the inbox success notice (CommercialApprovalInbox) instead
+      // of a fixed sleep: filtering to APPROVED before the approve POST has
+      // landed yields an empty list that a single Refresh never repopulates.
+      await inbox.getByText(notice).first().waitFor({ timeout: 30000 });
     };
-    await decide('REQUESTED', /^Approve$/);
-    await decide('APPROVED', /^(Apply approved fee|Execute approved change)$/);
+    await decide('REQUESTED', /^Approve$/, /recorded as APPROVED\./);
+    await decide(
+      'APPROVED',
+      /^(Apply approved fee|Execute approved change)$/,
+      /executed and consumed\./,
+    );
   }
 
   it('seeds one applied fee, commission and reward rule through the governed path', async () => {

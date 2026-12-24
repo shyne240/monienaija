@@ -21,6 +21,7 @@ import {
   WIDTHS,
   type AcceptanceHarness,
   type FrameEntry,
+  type PrincipalFixture,
 } from './support/admin-browser-acceptance';
 
 const CONTEXTUAL = new Set([
@@ -37,18 +38,66 @@ interface Surface {
   scope: string;
   frames: FrameEntry[];
 }
+
+/**
+ * Registry corrections proven against navigation-access.ts (canAccessAdminView)
+ * and Layout.tsx (nav sections). The support harness registry is outside this
+ * subset and cannot be edited here, so the real access rule is applied locally
+ * when choosing the entitled principal / nav section. This widens no grant: a
+ * view still fails if no seeded non-SUPER_ADMIN principal holds the real scope.
+ * `a+b` means both scopes are required (auditInspection); `a|b` is any-of.
+ */
+const VIEW_ACCESS_OVERRIDES: Record<string, { section?: string; scope: string }> = {
+  bankingCredentials: { section: 'platform', scope: 'banking.provider.view' },
+  commissionRules: { scope: 'commission_rule.view' },
+  rewardRules: { scope: 'reward_rule.view' },
+  productCatalogue: { scope: 'product.view' },
+  reconciliation: { scope: 'reconciliation.view' },
+  kycProviders: { scope: 'kyc.provider.view' },
+  kycTierPolicies: { scope: 'kyc.policy.view' },
+  complianceCases: { scope: 'compliance.manage_case' },
+  fraudCases: { scope: 'risk_fraud.manage_fraud_case' },
+  superAdminRecovery: { scope: 'workforce.super_admin.recover' },
+  systemHealth: {
+    scope: 'metrics.view|diagnostics.view|outbox.view|notification.view_deliveries',
+  },
+  auditInspection: { scope: 'audit.view+audit.search' },
+  roleGovernance: {
+    scope: 'workforce.role.assign_operational|workforce.role.revoke_operational',
+  },
+  notifications: {
+    scope:
+      'notification.view_deliveries|notification.view_events|notification.view_templates|' +
+      'notification.manage_templates|notification.approve_templates|' +
+      'notification.manage_configuration|notification.approve_configuration|' +
+      'notification.view_provider_status|notification.provider.view|' +
+      'notification.provider.configure|notification.test_send',
+  },
+};
+
+function pickSurfacePrincipal(
+  harness: AcceptanceHarness,
+  surface: Surface,
+): PrincipalFixture | null {
+  if (!surface.scope.includes('+')) return harness.pickByScope(surface.scope);
+  const wanted = surface.scope.split('+');
+  return harness.principals.find((p) => wanted.every((s) => p.scopes.includes(s))) ?? null;
+}
+
 const SURFACES: Surface[] = [];
 for (const frame of FRAME_REGISTRY) {
   if (CONTEXTUAL.has(frame.view)) continue;
   const found = SURFACES.find((s) => s.view === frame.view);
   if (found) found.frames.push(frame);
-  else
+  else {
+    const override = VIEW_ACCESS_OVERRIDES[frame.view];
     SURFACES.push({
-      section: frame.section,
+      section: override?.section ?? frame.section,
       view: frame.view,
-      scope: frame.scope,
+      scope: override?.scope ?? frame.scope,
       frames: [frame],
     });
+  }
 }
 
 describe('Admin Web browser acceptance - surfaces (real browser, real PostgreSQL)', () => {
@@ -82,7 +131,7 @@ describe('Admin Web browser acceptance - surfaces (real browser, real PostgreSQL
       // One signed-in context per principal role, reused across its views.
       const byRole = new Map<string, Surface[]>();
       for (const surface of SURFACES) {
-        const principal = harness.pickByScope(surface.scope);
+        const principal = pickSurfacePrincipal(harness, surface);
         if (!principal) {
           failures.push(
             `${surface.view}: no seeded non-SUPER_ADMIN principal holds ${surface.scope} ` +

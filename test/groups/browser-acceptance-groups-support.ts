@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-call */
 /**
- * Shared seed/journey helpers for the Tier 3 browser-acceptance group suites
- * (groups C-H). Seeds are synthetic records in the disposable PostgreSQL
+ * Shared seed/journey helpers for the Tier 3 browser-acceptance group suites.
+ * Seeds are synthetic records in the disposable PostgreSQL
  * database, created through the product's own HTTP API (with a seeded
  * non-SUPER_ADMIN principal holding the real scopes) or, where the governed
  * multi-actor flow cannot be completed by the single seeded principal for a

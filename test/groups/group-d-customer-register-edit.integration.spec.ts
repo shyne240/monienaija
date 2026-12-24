@@ -141,7 +141,7 @@ describe('Admin Web browser acceptance - group D customer register/edit', () => 
         await expectVisible(page, 'Contact & verification');
 
         // C11 contact & verification: save, OTP request, pinned-code verify.
-        await page.locator('#registration-phone-number').fill(phone);
+        await page.locator('#registration-phone').fill(phone);
         await page.locator('#registration-email').fill(email);
         await frame(harness, page, 'C11', width);
         await clickButton(page, 'Save draft & continue');
@@ -184,13 +184,13 @@ describe('Admin Web browser acceptance - group D customer register/edit', () => 
         await page.locator('#c360-last-name').fill(editedLastName);
         await frame(harness, page, 'C29', width);
         await clickButton(page, '← Back to directory');
-        await expectVisible(page, 'Leave personal information?');
+        await expectVisible(page, 'Leave personal information');
         await frame(harness, page, 'X08', width);
         await clickButton(page, 'Keep working');
         await clickButton(page, 'Review changes');
         await expectVisible(page, 'Review customer profile changes');
         await clickButton(page, 'Save profile');
-        await page.getByLabel('Customer information saved').waitFor({ timeout: 30000 });
+        await page.locator('[aria-label="Customer information saved"]').waitFor({ timeout: 30000 });
         await frame(harness, page, 'C28', width);
 
         // C24 add/edit contact: replace the primary phone (clears proof).
@@ -200,10 +200,10 @@ describe('Admin Web browser acceptance - group D customer register/edit', () => 
           .first()
           .click();
         await page.locator('#c360-contact-editor').waitFor({ timeout: 30000 });
-        await page.locator('#c360-contact-phone-number').fill(editedPhone);
+        await page.locator('#c360-contact-phone').fill(editedPhone);
         await frame(harness, page, 'C24', width);
         await clickButton(page, 'Save contact');
-        await page.getByLabel('Customer information saved').waitFor({ timeout: 30000 });
+        await page.locator('[aria-label="Customer information saved"]').waitFor({ timeout: 30000 });
 
         // C27 verify phone ownership: wrong code first (recovery: contact
         // stays unverified), then the pinned correct code.
@@ -242,7 +242,7 @@ describe('Admin Web browser acceptance - group D customer register/edit', () => 
         await page.locator('#c360-address-city').fill('Ikeja');
         await frame(harness, page, 'C25', width);
         await clickButton(page, 'Save address');
-        await page.getByLabel('Customer information saved').waitFor({ timeout: 30000 });
+        await page.locator('[aria-label="Customer information saved"]').waitFor({ timeout: 30000 });
         await expectVisible(page, 'Ikeja');
 
         // X06 outcome-not-confirmed: abort the profile save response, the
@@ -263,10 +263,15 @@ describe('Admin Web browser acceptance - group D customer register/edit', () => 
         // C20 reopened 360 after profile edit: edited name persisted.
         await clickButton(page, '← Back to directory');
         const discard = page.getByRole('button', { name: 'Discard and leave', exact: true });
-        if ((await discard.count()) > 0) await discard.click();
-        await page
-          .getByPlaceholder('Name, reference or authorized contact')
-          .waitFor({ timeout: 30000 });
+        const directorySearch = page.getByPlaceholder('Name, reference or authorized contact');
+        // The dirty-form dialog may render asynchronously after Back; wait for
+        // whichever surface actually arrives instead of counting immediately.
+        await Promise.race([
+          discard.waitFor({ timeout: 30000 }).catch(() => undefined),
+          directorySearch.waitFor({ timeout: 30000 }).catch(() => undefined),
+        ]);
+        if ((await discard.count()) > 0 && (await discard.isVisible())) await discard.click();
+        await directorySearch.waitFor({ timeout: 30000 });
         await openCustomer360(harness, page, width, `${firstName} ${editedLastName}`);
         await expectVisible(page, editedLastName);
         await frame(harness, page, 'C20', width);
@@ -289,7 +294,9 @@ describe('Admin Web browser acceptance - group D customer register/edit', () => 
         await identity.page.locator('#c360-document-number').fill(`9${digits(suffix2, 10)}`);
         await frame(harness, identity.page, 'C26', width);
         await clickButton(identity.page, 'Save identity details');
-        await identity.page.getByLabel('Customer information saved').waitFor({ timeout: 30000 });
+        await identity.page
+          .locator('[aria-label="Customer information saved"]')
+          .waitFor({ timeout: 30000 });
         // Persisted after reopen: masked document row is listed.
         await clickButton(identity.page, '← Back to directory');
         await openCustomer360(harness, identity.page, width, `${firstName} ${lastName}Edited`);

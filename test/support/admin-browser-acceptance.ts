@@ -532,27 +532,68 @@ export async function bootAcceptance(
     },
     async openView(page, width, section, view) {
       // Layout.tsx: desktop testids section-<id>/nav-<view>, mobile prefixed.
+      // The mobile drawer is only mounted while open (mobileOpen) and a
+      // successful navigation closes it (performNav -> setMobileOpen(false)),
+      // so mobile-nav-<view> is unmounted by the click itself and can never
+      // be observed with aria-current="page" afterwards. The desktop rail
+      // copy (nav-<view>) is always mounted, at every width, and carries the
+      // same aria-current; the post-click wait therefore accepts either
+      // variant, which keeps the assertion exact (this view is current)
+      // without waiting on an element navigation removes.
       const prefix = width < 1024 ? 'mobile-' : '';
       if (width < 1024) {
-        await page.getByTestId('mobile-menu-toggle').click();
+        const menuToggle = page.getByTestId('mobile-menu-toggle');
+        await menuToggle.waitFor({ timeout: 30000 });
+        if ((await menuToggle.getAttribute('aria-expanded')) !== 'true') {
+          await menuToggle.click();
+        }
         await page.getByTestId('mobile-nav').waitFor({ timeout: 30000 });
       }
       const sectionToggle = page.getByTestId(`${prefix}section-${section}`);
-      await sectionToggle.waitFor({ timeout: 30000 });
-      if ((await sectionToggle.getAttribute('aria-expanded')) !== 'true') {
-        await sectionToggle.click();
+      if ((await sectionToggle.count()) > 0) {
+        await sectionToggle.waitFor({ timeout: 30000 });
+        if ((await sectionToggle.getAttribute('aria-expanded')) !== 'true') {
+          await sectionToggle.click();
+        }
       }
       const item = page.getByTestId(`${prefix}nav-${view}`);
+      await item.waitFor({ state: 'attached', timeout: 30000 }).catch(() => {
+        throw new Error(
+          `openView: no ${prefix}nav-${view} item for section "${section}" at ${width}px; ` +
+            'the view is not visible to this principal (scope/visibility finding, not a skip)',
+        );
+      });
+      if (!(await item.isVisible())) {
+        // The caller's section label can differ from the section that owns
+        // the item in Layout.tsx (e.g. approvalsInbox lives in "decide",
+        // bankingCredentials in "platform"). Expand the owning group found
+        // in the DOM instead of timing out on a hidden item.
+        const owningToggleTestId = await item.evaluate((el) => {
+          const group = el.closest('.mn-nav__group');
+          return (
+            group?.querySelector('[data-testid*="section-"]')?.getAttribute('data-testid') ?? null
+          );
+        });
+        if (owningToggleTestId) {
+          const owningToggle = page.getByTestId(owningToggleTestId);
+          if ((await owningToggle.getAttribute('aria-expanded')) !== 'true') {
+            await owningToggle.click();
+          }
+        }
+      }
       await item.waitFor({ timeout: 30000 });
       await item.click();
+      await page.getByTestId('main-content').waitFor({ timeout: 30000 });
       await page.waitForFunction(
-        (testId) =>
-          document.querySelector(`[data-testid="${testId}"]`)?.getAttribute('aria-current') ===
-          'page',
-        `${prefix}nav-${view}`,
+        (viewKey) =>
+          [`nav-${viewKey}`, `mobile-nav-${viewKey}`].some(
+            (testId) =>
+              document.querySelector(`[data-testid="${testId}"]`)?.getAttribute('aria-current') ===
+              'page',
+          ),
+        view,
         { timeout: 30000 },
       );
-      await page.getByTestId('main-content').waitFor({ timeout: 30000 });
     },
     async shot(page, name) {
       await page.screenshot({ path: resolve(OUT, `${name}.png`), fullPage: true });

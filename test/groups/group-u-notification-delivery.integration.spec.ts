@@ -216,13 +216,11 @@ describe('Admin Web browser acceptance - group U notification delivery (N07-N25 
         await frame(harness, page, 'N07', width);
 
         // N08/N20 provider configuration workspace (prepare + review).
-        const subTabs = page.getByTestId('notif-subtabs');
-        if ((await subTabs.count()) > 0) {
-          const configTab = subTabs
-            .getByRole('button', { name: /Provider configuration/i })
-            .first();
-          if ((await configTab.count()) > 0) await configTab.click();
-        }
+        // Subtabs render with role="tab", not role="button", so a
+        // getByRole('button', ...) lookup never matches them; address the
+        // template-built testid directly.
+        const configTab = page.getByTestId('notif-tab-providerConfig');
+        if ((await configTab.count()) > 0) await configTab.click();
         await page.waitForTimeout(1500);
         const workspace = page.getByTestId('provider-config-workspace');
         if ((await workspace.count()) > 0) {
@@ -249,10 +247,7 @@ describe('Admin Web browser acceptance - group U notification delivery (N07-N25 
           .getByTestId('notif-tab-sendMessage')
           .click()
           .catch(() => undefined);
-        const testSendTab = page
-          .getByTestId('notif-subtabs')
-          .getByRole('button', { name: /Controlled test-send/i })
-          .first();
+        const testSendTab = page.getByTestId('notif-tab-testSend');
         if ((await testSendTab.count()) > 0) await testSendTab.click();
         await page
           .getByTestId('notif-panel-test-send')
@@ -269,10 +264,7 @@ describe('Admin Web browser acceptance - group U notification delivery (N07-N25 
         }
 
         // Audiences panel evidence for N13/N14 boundary.
-        const audiencesTab = page
-          .getByTestId('notif-subtabs')
-          .getByRole('button', { name: /Customer, Agent/i })
-          .first();
+        const audiencesTab = page.getByTestId('notif-tab-audiences');
         if ((await audiencesTab.count()) > 0) {
           await audiencesTab.click();
           await page

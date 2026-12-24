@@ -126,15 +126,33 @@ describe('Admin Web browser acceptance - group H agent onboarding/lifecycle/clas
         await clickButton(page, 'Save draft');
         await expectVisible(page, applicantReference);
         harness.checks[`G05-draftPersisted-${width}`] = 'PASS';
-        // Submit, then SoD: own application cannot be self-approved.
+        // The editor stays open after Save draft and every queue action is
+        // disabled while it is open (onboardingOpen), so close it first.
+        // The saved form matches its baseline, so Cancel closes without the
+        // discard confirmation.
+        await clickButton(page, 'Cancel');
         const ownRow = page.getByRole('row').filter({ hasText: applicantReference });
-        if ((await ownRow.getByRole('button', { name: 'Submit draft', exact: true }).count()) > 0) {
-          await ownRow.getByRole('button', { name: 'Submit draft', exact: true }).click();
-          await page.waitForTimeout(1500);
-        }
-        await clickButton(page, 'Refresh applications').catch(async () => {
-          await clickButton(page, 'Load applications');
-        });
+        await ownRow
+          .getByRole('button', { name: 'Submit draft', exact: true })
+          .click({ timeout: 30000 });
+        // Submit reloads the queue; wait for the SoD state instead of a fixed
+        // sleep, and do not click Refresh/Load blindly (the label depends on
+        // whether the queue has loaded, and a wrong-label click waits out
+        // the full actionability timeout before any catch runs).
+        await page
+          .getByTestId('application-sod-blocked')
+          .first()
+          .waitFor({ timeout: 30000 })
+          .catch(async () => {
+            const refresh = page.getByRole('button', {
+              name: 'Refresh applications',
+              exact: true,
+            });
+            const load = page.getByRole('button', { name: 'Load applications', exact: true });
+            if ((await refresh.count()) > 0) await refresh.first().click();
+            else if ((await load.count()) > 0) await load.first().click();
+            await page.getByTestId('application-sod-blocked').first().waitFor({ timeout: 30000 });
+          });
         await expectVisible(page, applicantReference);
         const sodBlocked = await page.getByTestId('application-sod-blocked').count();
         harness.checks[`G05-sodBlockedVisible-${width}`] = sodBlocked > 0 ? 'PASS' : 'FAIL';
@@ -160,8 +178,12 @@ describe('Admin Web browser acceptance - group H agent onboarding/lifecycle/clas
         await expectVisible(page, 'ACTIVE');
         harness.checks[`G07-reopen-${width}`] = 'PASS';
 
-        // G22 lifecycle review -> G23 suspension recorded.
+        // G22 lifecycle review -> G23 suspension recorded. The activated
+        // Agent record is still selected, and the directory (which
+        // openAgentRecord searches) only renders when no record is selected,
+        // so go Back first; re-clicking the Agents nav does not clear it.
         const lifecycleAgent = lifecycleAgents.get(width)!;
+        await clickButton(page, 'Back to directory');
         await openAgentRecord(harness, page, width, lifecycleAgent);
         await expectVisible(page, 'Lifecycle Governance');
         await page.getByLabel('Lifecycle reason').fill('Browser acceptance suspension');
@@ -194,7 +216,7 @@ describe('Admin Web browser acceptance - group H agent onboarding/lifecycle/clas
         await harness.openView(page, width, 'agents', 'agentClasses');
         await expectVisible(page, 'Class catalogue');
         await clickButton(page, 'Create class');
-        await page.getByLabel('Create Agent class').waitFor({ timeout: 30000 });
+        await page.locator('section[aria-label="Create Agent class"]').waitFor({ timeout: 30000 });
         const classSuffix = alphaSuffix();
         const className = `BA Configured Class ${classSuffix}`;
         await page.getByLabel('Class name').fill(className);

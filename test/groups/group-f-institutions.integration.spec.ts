@@ -9,11 +9,12 @@
  * the fixture principal (assignment, not a grant change). AGENT_NETWORK_MANAGER
  * (institution.affiliation.prepare) requests an agent affiliation on a
  * seeded APPROVED institution (I03).
- * Honest gap: checker approval/execution is NOT-DRIVEN — approving requires
- * privileged:approve + the approving function + checker role + MFA, and no
- * seeded non-SUPER_ADMIN principal holds privileged:approve (catalogue
- * assigns it to nobody); the pending states and the approve refusal are
- * driven instead. SUPER_ADMIN never used.
+ * The seeded APPROVED institution is approved through the governed
+ * maker-checker API (OPERATIONS prepares, FINANCE_CONTROLLER — the seeded
+ * privileged:approve holder — checks and executes); a direct status UPDATE
+ * is refused by the lifecycle guard. The I03/I04 frames themselves capture
+ * the request + pending-checker states, so UI approval/execution of those
+ * two requests is recorded NOT-DRIVEN, not claimed. SUPER_ADMIN never used.
  * Evidence: data/validation/browser-acceptance/ (I02-390.png, ...,
  * results-group-f.json).
  */
@@ -37,7 +38,9 @@ import {
 
 async function principalId(harness: AcceptanceHarness, role: string): Promise<string> {
   const rows: Array<{ principal_id: string }> = await harness.dataSource.query(
-    `SELECT principal_id FROM a2_finance_role_assignments WHERE role_key = $1 LIMIT 1`,
+    `SELECT principal_id FROM a2_finance_role_assignments
+      WHERE role_key = $1 AND status = 'ACTIVE'
+      ORDER BY assigned_at ASC LIMIT 1`,
     [role],
   );
   if (!rows[0]) throw new Error(`no seeded principal for role ${role}`);
@@ -54,6 +57,21 @@ async function assignWorkforce(
      VALUES ($1, $2, 'ACTIVE', 'browser-acceptance-fixture')
      ON CONFLICT DO NOTHING`,
     [await principalId(harness, role), institutionId],
+  );
+}
+
+async function approveGoverned(
+  harness: AcceptanceHarness,
+  checker: PrincipalFixture,
+  approvalId: string,
+): Promise<void> {
+  await api(
+    harness,
+    checker,
+    'post',
+    `/internal/a2/workforce/approvals/${approvalId}/approve`,
+    { comment: 'Independent browser acceptance checker' },
+    201,
   );
 }
 
@@ -81,13 +99,17 @@ describe('Admin Web browser acceptance - group F institutions', () => {
     harness.checks.operatorRole = operator.role;
     harness.checks.affiliationOperatorRole = affiliationOperator.role;
     harness.checks.restrictedRole = restricted.role;
-    const checker = harness.principals.find((p) => p.scopes.includes('privileged:approve'));
-    harness.checks.privilegedApproveHolder = checker?.role ?? 'none';
+    const checker = pick(
+      harness,
+      ['privileged:approve', 'institution.lifecycle.approve', 'institution.view'],
+      ['FINANCE_CONTROLLER'],
+    );
+    harness.checks.privilegedApproveHolder = checker.role;
     harness.checks['I04-approvalExecution'] =
-      'NOT-DRIVEN: approving requires privileged:approve + approving function + checker ' +
-      'role + MFA; no seeded non-SUPER_ADMIN principal holds privileged:approve.';
+      'NOT-DRIVEN in UI: I04 captures the lifecycle request + pending-checker state; ' +
+      'checker approval/execution is exercised only to seed the APPROVED fixture.';
     harness.checks['I03-affiliationExecution'] =
-      'NOT-DRIVEN: same checker gap as I04; affiliation request + pending state driven.';
+      'NOT-DRIVEN in UI: I03 captures the affiliation request + pending state.';
 
     const suffix = alphaSuffix();
     const created = await api<{ id: string; reference: string; legalName: string }>(
@@ -109,12 +131,43 @@ describe('Admin Web browser acceptance - group F institutions', () => {
       reference: created.reference,
       legalName: created.legalName,
     };
-    await harness.dataSource.query(
-      `UPDATE financial_institutions SET status = 'APPROVED' WHERE id = $1`,
-      [approvedInstitution.id],
-    );
     await assignWorkforce(harness, operator.role, approvedInstitution.id);
+    await assignWorkforce(harness, checker.role, approvedInstitution.id);
     await assignWorkforce(harness, affiliationOperator.role, approvedInstitution.id);
+    await api(
+      harness,
+      operator,
+      'post',
+      `/internal/institutions/${approvedInstitution.id}/evidence`,
+      {
+        evidenceReference: `BAF-EVIDENCE-${suffix}`,
+        regulatorName: 'Synthetic regulator',
+        licenceReference: `BAF-LIC-${suffix}`,
+      },
+      201,
+    );
+    const lifecycleReason = 'Browser acceptance synthetic institution approval';
+    const lifecycleRequest = await api<{ approvalId: string }>(
+      harness,
+      operator,
+      'post',
+      `/internal/institutions/${approvedInstitution.id}/lifecycle/request`,
+      { targetStatus: 'APPROVED', reason: lifecycleReason },
+      201,
+    );
+    await approveGoverned(harness, checker, lifecycleRequest.approvalId);
+    await api(
+      harness,
+      checker,
+      'post',
+      `/internal/institutions/${approvedInstitution.id}/lifecycle`,
+      {
+        approvalId: lifecycleRequest.approvalId,
+        targetStatus: 'APPROVED',
+        reason: lifecycleReason,
+      },
+      201,
+    );
     for (const width of WIDTHS) {
       agents.set(
         width,
@@ -162,6 +215,11 @@ describe('Admin Web browser acceptance - group F institutions', () => {
           [reference],
         );
         await assignWorkforce(harness, operator.role, rows[0]!.id);
+        // The directory list was loaded before the assignment existed and is
+        // filtered client-side, so the new row cannot appear until the view
+        // remounts and refetches. Navigate away and back (session preserved).
+        await harness.openView(page, width, 'servicing', 'customers');
+        await harness.openView(page, width, 'institutions', 'institutions');
         await page.locator('#inst-search').fill(reference);
         await page
           .getByRole('row')
@@ -175,13 +233,12 @@ describe('Admin Web browser acceptance - group F institutions', () => {
         await frame(harness, page, 'I02', width);
 
         // I04 lifecycle & approvals: evidence, then lifecycle request.
-        await page.getByTestId('mn-inst-tab-lifecycle').click();
+        await page.locator('#mn-inst-tab-lifecycle').click();
         await page.locator('#inst-evidence-ref').fill(`BA-EVIDENCE-${suffix}`);
         await clickButton(page, 'Record evidence');
-        await page.waitForTimeout(1500);
+        await expectVisible(page, 'Evidence recorded');
         await page
-          .locator('#inst-request-reason, textarea')
-          .first()
+          .locator('#inst-request-reason')
           .fill('Browser acceptance lifecycle approval request');
         await clickButton(page, 'Request change');
         await expectVisible(page, 'Request recorded');
@@ -202,7 +259,7 @@ describe('Admin Web browser acceptance - group F institutions', () => {
           .filter({ hasText: reference })
           .getByRole('button', { name: 'Open', exact: true })
           .click();
-        await page.getByTestId('mn-inst-tab-lifecycle').click();
+        await page.locator('#mn-inst-tab-lifecycle').click();
         await expectVisible(page, 'Pending');
         harness.checks[`I04-reopen-${width}`] = 'PASS';
       } finally {
@@ -220,7 +277,7 @@ describe('Admin Web browser acceptance - group F institutions', () => {
           .filter({ hasText: approvedInstitution.reference })
           .getByRole('button', { name: 'Open', exact: true })
           .click();
-        await affiliation.page.getByTestId('mn-inst-tab-agents').click();
+        await affiliation.page.locator('#mn-inst-tab-agents').click();
         await expectVisible(affiliation.page, 'Request an affiliation change');
         await affiliation.page.locator('#inst-affiliate-agent').fill(agent.id);
         await affiliation.page
@@ -241,8 +298,12 @@ describe('Admin Web browser acceptance - group F institutions', () => {
     it(`group F at ${width}px: role refusal - no institution.view, no institution data`, async () => {
       const { context, page, responseBodies } = await harness.signIn(restricted, width);
       try {
-        await harness.openView(page, width, 'institutions', 'institutions');
-        await expectVisible(page, 'Not available');
+        // No institution.view: Layout does not render the nav item at all, so
+        // the directory's Not-available state is unreachable via navigation.
+        // Assert nav absence + no data + API refusal instead.
+        if (width < 1024) await page.getByTestId('mobile-menu-toggle').click();
+        const prefix = width < 1024 ? 'mobile-' : '';
+        expect(await page.getByTestId(`${prefix}nav-institutions`).count()).toBe(0);
         expect(await page.getByText(approvedInstitution.legalName).count()).toBe(0);
         expect(responseBodies.some((body) => body.includes(approvedInstitution.legalName))).toBe(
           false,

@@ -125,10 +125,10 @@ describe('Admin Web browser acceptance - group R workforce/roles/recovery (W01-W
       const { context, page } = await harness.signIn(checker, width);
       try {
         await harness.openView(page, width, 'platform', 'roleGovernance');
-        await page
-          .getByTestId('role-definitions-panel')
-          .waitFor({ timeout: 30000 })
-          .catch(() => undefined);
+        await page.getByTestId('role-definitions-panel').waitFor({ timeout: 30000 });
+        // RoleDefinitionsPanel starts closed (open=false): proposals and
+        // role keys are not rendered until rd-open is clicked.
+        await page.getByTestId('rd-open').click();
         await expectVisible(page, requestedKey);
         await frame(harness, page, 'W01', width);
 
@@ -158,9 +158,12 @@ describe('Admin Web browser acceptance - group R workforce/roles/recovery (W01-W
             'NOT-DRIVEN: checker approve control not rendered for discovered FINANCE_CONTROLLER principal (canDecide boundary); proposal row captured at W01';
           await harness.shot(page, `W03-${width}-boundary`);
         }
-        // Persisted: still REQUESTED after reopen + API.
+        // Persisted: still REQUESTED after reopen + API. Returning to
+        // roleGovernance remounts the panel closed, so reopen it.
         await harness.openView(page, width, 'platform', 'workforceDirectory');
         await harness.openView(page, width, 'platform', 'roleGovernance');
+        await page.getByTestId('role-definitions-panel').waitFor({ timeout: 30000 });
+        await page.getByTestId('rd-open').click();
         await expectVisible(page, requestedKey);
         const proposals = await api(
           harness,
@@ -178,22 +181,9 @@ describe('Admin Web browser acceptance - group R workforce/roles/recovery (W01-W
         // W04 recorded (seeded APPLIED) surface after reopen.
         await expectVisible(page, appliedKey);
         await frame(harness, page, 'W04', width);
-
-        // W05 surface + invalid statement refusal (execution NOT-DRIVEN).
-        await harness
-          .openView(page, width, 'platform', 'superAdminRecovery')
-          .catch(() => undefined);
-        const recoveryVisible = await page
-          .getByText('Recovery procedure', { exact: false })
-          .count()
-          .catch(() => 0);
-        if (recoveryVisible > 0) {
-          await harness.shot(page, `W05-${width}-surface`);
-          harness.checks[`W05-surface-${width}`] = 'CAPTURED';
-        } else {
-          harness.checks[`W05-surface-${width}`] =
-            'NOT-CAPTURED: superAdminRecovery nav not offered to checker principal';
-        }
+        // W05 surface is driven below as the provisioner: the checker
+        // (FINANCE_CONTROLLER) does not hold workforce.super_admin.recover,
+        // so superAdminRecovery is never offered in this session.
       } finally {
         await context.close();
       }
@@ -217,6 +207,13 @@ describe('Admin Web browser acceptance - group R workforce/roles/recovery (W01-W
         expect(dom.toLowerCase()).toContain(username.toLowerCase());
         harness.checks[`W09-provisioned-${width}`] = 'PASS';
         harness.checks[`W09-secret-${width}`] = 'one-time credential not screenshotted or recorded';
+
+        // W05 recovery surface (execution stays NOT-DRIVEN, see header):
+        // ADMINISTRATOR is the seeded workforce.super_admin.recover holder.
+        await harness.openView(provSession.page, width, 'platform', 'superAdminRecovery');
+        await expectVisible(provSession.page, 'Recovery procedure');
+        await harness.shot(provSession.page, `W05-${width}-surface`);
+        harness.checks[`W05-surface-${width}`] = 'CAPTURED';
       } finally {
         await provSession.context.close();
       }

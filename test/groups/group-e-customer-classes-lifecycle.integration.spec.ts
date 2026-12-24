@@ -115,7 +115,9 @@ describe('Admin Web browser acceptance - group E customer classes/lifecycle', ()
         // the UI and see it in the catalogue after reload.
         const suffix = alphaSuffix();
         const newCode = `BAEPREP${suffix}`;
-        const form = manager.page.getByLabel('Prepare customer-class configuration');
+        const form = manager.page.locator(
+          'form[aria-label="Prepare customer-class configuration"]',
+        );
         await form.waitFor({ timeout: 30000 });
         await form.getByLabel(/Code/).fill(newCode);
         await form.getByLabel(/Name/).fill(`BA Prepared Class ${suffix}`);
@@ -126,7 +128,7 @@ describe('Admin Web browser acceptance - group E customer classes/lifecycle', ()
 
         // C16 review a customer class assignment in 360, then assign.
         await openCustomer360(harness, manager.page, width, assignCustomer.displayName);
-        const panel = manager.page.getByLabel('Customer class');
+        const panel = manager.page.locator('article[aria-label="Customer class"]');
         await panel.waitFor({ timeout: 30000 });
         await expectVisible(manager.page, 'Class of service');
         await panel.getByLabel(/Target class/).selectOption(targetClass);
@@ -166,7 +168,9 @@ describe('Admin Web browser acceptance - group E customer classes/lifecycle', ()
         await frame(harness, operator.page, 'C17', width);
         await clickButton(operator.page, 'Confirm change');
         // C18 change recorded + C19 suspension saved (recorded-change card).
-        await operator.page.getByLabel('Customer change recorded').waitFor({ timeout: 30000 });
+        await operator.page
+          .locator('[aria-label="Customer change recorded"]')
+          .waitFor({ timeout: 30000 });
         await expectVisible(operator.page, 'ACTIVE → SUSPENDED');
         await frame(harness, operator.page, 'C18', width);
         await clickButton(operator.page, 'Refresh and verify');

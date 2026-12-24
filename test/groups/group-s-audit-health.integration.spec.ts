@@ -76,10 +76,15 @@ describe('Admin Web browser acceptance - group S audit/health (W06 W07 W08)', ()
 
       const { context, page } = await harness.signIn(auditor, width);
       try {
-        // W06 audit events search.
+        // W06 audit events search. Placeholder 'e.g. AGENT_STANDARD' is the
+        // Limit profile code field, not action/entity: filling the action
+        // there queries limitProfileCode and returns no rows. The entity
+        // type field (placeholder 'e.g. CUSTOMER', id audit-type) plus the
+        // correlation identifier select the seeded rows; the results table
+        // then shows the action text.
         await harness.openView(page, width, 'platform', 'auditEvents');
-        const actionInput = page.getByPlaceholder('e.g. AGENT_STANDARD');
-        if ((await actionInput.count()) > 0) await actionInput.fill(action);
+        const entityTypeInput = page.getByPlaceholder('e.g. CUSTOMER');
+        if ((await entityTypeInput.count()) > 0) await entityTypeInput.fill('BA_SYNTHETIC_RECORD');
         const correlationInput = page.getByPlaceholder('Correlation identifier');
         if ((await correlationInput.count()) > 0) await correlationInput.fill(correlation);
         await clickButton(page, 'Search').catch(() => undefined);
@@ -102,9 +107,12 @@ describe('Admin Web browser acceptance - group S audit/health (W06 W07 W08)', ()
         await expectVisible(page, action);
         harness.checks[`W06-recovery-${width}`] = 'PASS';
 
-        // W07 inspection workspace: search + open detail.
+        // W07 inspection workspace: search + open detail. Placeholder
+        // 'e.g. AUTHORIZATION_DECISION' is the Resource type field; the
+        // Action field (id a4-audit-action) has no placeholder. Filling
+        // the action into resource type (uppercased) matches nothing.
         await harness.openView(page, width, 'platform', 'auditInspection');
-        const inspAction = page.getByPlaceholder('e.g. AUTHORIZATION_DECISION');
+        const inspAction = page.locator('#a4-audit-action');
         if ((await inspAction.count()) > 0) await inspAction.fill(action);
         const inspCorrelation = page.getByPlaceholder(
           'from an action receipt or a delivery record',

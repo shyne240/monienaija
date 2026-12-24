@@ -2,8 +2,11 @@
  * Group C — Customers read / 360 (C01 C02 C03 C05 C06 C07 C08 C09 C22 M01 U03).
  * Real Chromium -> Admin Web -> real API -> disposable PostgreSQL (harness).
  * Seed: synthetic ACTIVE customer (profile/contact/address via the workforce
- * API as OPERATIONS), wallet + CASH_IN journal, institution + enrolment row,
- * plus a DRAFT customer for C22. Principals discovered by real scopes:
+ * API as OPERATIONS), wallet + CASH_IN journal, an institution approved and
+ * the customer enrolled through the governed maker-checker API (OPERATIONS
+ * prepares, FINANCE_CONTROLLER checks/executes, AGENT_NETWORK_MANAGER
+ * prepares the enrolment), plus a DRAFT customer for C22. Principals
+ * discovered by real scopes:
  * OPERATIONS (customer.view/create/view_wallets/view_transactions/address/
  * contact/support), FINANCE_AUDITOR or COMPLIANCE for C08
  * (institution.attribution.view gates the enrolment read), and a
@@ -13,7 +16,6 @@
  * frame. Evidence: data/validation/browser-acceptance/ (C01-390.png, ...,
  * results-group-c.json). No passwords/tokens/principal ids in evidence.
  */
-import { randomUUID } from 'node:crypto';
 import {
   bootAcceptance,
   WIDTHS,
@@ -36,6 +38,46 @@ import {
   setCustomerStatus,
   type SeededCustomer,
 } from './browser-acceptance-groups-support';
+
+async function principalId(harness: AcceptanceHarness, role: string): Promise<string> {
+  const rows: Array<{ principal_id: string }> = await harness.dataSource.query(
+    `SELECT principal_id FROM a2_finance_role_assignments
+      WHERE role_key = $1 AND status = 'ACTIVE'
+      ORDER BY assigned_at ASC LIMIT 1`,
+    [role],
+  );
+  if (!rows[0]) throw new Error(`no seeded principal for role ${role}`);
+  return rows[0].principal_id;
+}
+
+/** Institution access is assignment-scoped; assignment is not a grant change. */
+async function assignWorkforce(
+  harness: AcceptanceHarness,
+  principal: PrincipalFixture,
+  institutionId: string,
+): Promise<void> {
+  await harness.dataSource.query(
+    `INSERT INTO workforce_institution_assignments (principal_id, institution_id, status, granted_by)
+     VALUES ($1, $2, 'ACTIVE', 'browser-acceptance-fixture')
+     ON CONFLICT DO NOTHING`,
+    [await principalId(harness, principal.role), institutionId],
+  );
+}
+
+async function approveGoverned(
+  harness: AcceptanceHarness,
+  checker: PrincipalFixture,
+  approvalId: string,
+): Promise<void> {
+  await api(
+    harness,
+    checker,
+    'post',
+    `/internal/a2/workforce/approvals/${approvalId}/approve`,
+    { comment: 'Independent browser acceptance checker' },
+    201,
+  );
+}
 
 describe('Admin Web browser acceptance - group C customers read/360', () => {
   let harness: AcceptanceHarness;
@@ -81,13 +123,30 @@ describe('Admin Web browser acceptance - group C customers read/360', () => {
     await seedCustomerWalletActivity(harness, customer.id, activityReference);
     draft = await seedCustomer(harness, operator, 'Draft');
 
-    // Institution + enrolment fixture (C08): registered through the real API
-    // by an institution.manage holder, enrolment row seeded in the disposable
-    // DB (the governed maker-checker enrolment write is group F territory).
+    // Institution + enrolment fixture (C08), governed end to end. A direct
+    // enrolment INSERT cannot work: approval_id is an FK to
+    // privileged_action_approvals, an insert guard requires a consumed
+    // CUSTOMER_INSTITUTION_ENROLMENT_CHANGE approval, and an ACTIVE enrolment
+    // requires an APPROVED institution (registration starts REGISTERED).
     const institutionManager = pick(
       harness,
-      ['institution.manage', 'institution.view'],
+      ['institution.manage', 'institution.view', 'institution.lifecycle.prepare'],
       ['OPERATIONS'],
+    );
+    const checker = pick(
+      harness,
+      [
+        'privileged:approve',
+        'institution.lifecycle.approve',
+        'institution.enrolment.approve',
+        'institution.view',
+      ],
+      ['FINANCE_CONTROLLER'],
+    );
+    const enrolmentPreparer = pick(
+      harness,
+      ['institution.enrolment.prepare', 'institution.view'],
+      ['AGENT_NETWORK_MANAGER'],
     );
     const suffix = alphaSuffix();
     institutionName = `BA Read Synthetic Bank ${suffix}`;
@@ -105,15 +164,66 @@ describe('Admin Web browser acceptance - group C customers read/360', () => {
       },
       201,
     );
-    await harness.dataSource.query(
-      `INSERT INTO customer_institution_enrolments
-         (reference, customer_id, institution_id, status, status_reason,
-          financial_eligibility, kyc_reuse_authorized, approval_id,
-          effective_from, created_by, updated_by)
-       VALUES ($1,$2,$3,'ACTIVE','Browser acceptance synthetic enrolment',
-               'PENDING_KYC',false,$4,clock_timestamp(),
-               'browser-acceptance-fixture','browser-acceptance-fixture')`,
-      [`BA-C-ENR-${suffix}`, customer.id, institution.id, randomUUID()],
+    for (const principal of [institutionManager, checker, enrolmentPreparer, enrolmentViewer]) {
+      await assignWorkforce(harness, principal, institution.id);
+    }
+    await api(
+      harness,
+      institutionManager,
+      'post',
+      `/internal/institutions/${institution.id}/evidence`,
+      {
+        evidenceReference: `BA-C-EVIDENCE-${suffix}`,
+        regulatorName: 'Synthetic regulator',
+        licenceReference: `BA-C-LIC-${suffix}`,
+      },
+      201,
+    );
+    const lifecycleReason = 'Browser acceptance synthetic institution approval';
+    const lifecycleRequest = await api<{ approvalId: string }>(
+      harness,
+      institutionManager,
+      'post',
+      `/internal/institutions/${institution.id}/lifecycle/request`,
+      { targetStatus: 'APPROVED', reason: lifecycleReason },
+      201,
+    );
+    await approveGoverned(harness, checker, lifecycleRequest.approvalId);
+    await api(
+      harness,
+      checker,
+      'post',
+      `/internal/institutions/${institution.id}/lifecycle`,
+      {
+        approvalId: lifecycleRequest.approvalId,
+        targetStatus: 'APPROVED',
+        reason: lifecycleReason,
+      },
+      201,
+    );
+    const enrolmentBody = {
+      customerId: customer.id,
+      reference: `BA-C-ENR-${suffix}`,
+      targetStatus: 'ACTIVE',
+      financialEligibility: 'PENDING_KYC',
+      statusReason: 'Browser acceptance synthetic enrolment',
+    };
+    const enrolmentRequest = await api<{ approvalId: string }>(
+      harness,
+      enrolmentPreparer,
+      'post',
+      `/internal/institutions/${institution.id}/enrolments`,
+      enrolmentBody,
+      201,
+    );
+    await approveGoverned(harness, checker, enrolmentRequest.approvalId);
+    await api(
+      harness,
+      checker,
+      'post',
+      `/internal/institutions/${institution.id}/enrolments/execute`,
+      { ...enrolmentBody, approvalId: enrolmentRequest.approvalId },
+      201,
     );
   }, 300000);
 
@@ -168,7 +278,7 @@ describe('Admin Web browser acceptance - group C customers read/360', () => {
         await frame(harness, page, 'C03', width);
 
         // C05 address evidence & physical verification surface.
-        await customerTab(page, 'proof');
+        await customerTab(page, 'proof-address');
         await expectVisible(page, 'Proof of Address');
         await expectVisible(page, 'Physical address verification');
         await frame(harness, page, 'C05', width);
@@ -213,7 +323,7 @@ describe('Admin Web browser acceptance - group C customers read/360', () => {
         await frame(harness, page, 'C22', width);
         await clickButton(page, '← Back to directory');
 
-        // U03 record search: find the synthetic customer and open the result.
+        // U03 record search: find the synthetic customer in scoped search.
         await harness.openView(page, width, 'servicing', 'customerSearch');
         await page
           .getByLabel('Name, business reference or permitted exact identifier')

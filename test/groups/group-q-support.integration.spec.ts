@@ -166,9 +166,12 @@ describe('Admin Web browser acceptance - group Q support (S01-S09)', () => {
         expect(JSON.stringify(customerMessages)).toContain(customerReply);
         harness.checks[`S04-persisted-${width}`] = 'PASS';
 
-        // Close drawer (Escape / dismiss) and reopen Agent ticket S05-S07.
-        await page.keyboard.press('Escape');
-        await page.waitForTimeout(500);
+        // Close the drawer and reopen the Agent ticket S05-S07. The
+        // drawer has no Escape handler and re-opening the same view does
+        // not reset it, so the overlay would intercept the next row's
+        // View click; a full reload also proves the reply persisted.
+        await page.reload();
+        await page.getByTestId('main-content').waitFor({ timeout: 60000 });
         await harness.openView(page, width, 'support', 'support');
         await expectVisible(page, agentTicket.subject);
         await openTicket(agentTicket.subject);
@@ -197,7 +200,10 @@ describe('Admin Web browser acceptance - group Q support (S01-S09)', () => {
           `/internal/support/tickets/${agentTicket.id}`,
         );
         expect(resolved.status).toBe('RESOLVED');
-        await page.keyboard.press('Escape');
+        // Reload rather than Escape (no drawer Escape handler; see above):
+        // the resolved ticket must still be listed after a fresh load.
+        await page.reload();
+        await page.getByTestId('main-content').waitFor({ timeout: 60000 });
         await harness.openView(page, width, 'support', 'support');
         await expectVisible(page, agentTicket.subject);
         harness.checks[`S09-persisted-${width}`] = 'PASS';

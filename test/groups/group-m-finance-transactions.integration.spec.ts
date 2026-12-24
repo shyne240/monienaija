@@ -110,9 +110,42 @@ describe('Admin Web browser acceptance - group M finance transactions (F01-F06 F
     const app = harness.app;
     const ledger = app.get(LedgerService);
     const wallets = app.get(WalletService);
+    // WalletService refuses an owner it cannot classify ("Wallet owner
+    // requires review"): wallet_owner_class must resolve to CUSTOMER (then
+    // financial-eligibility is required) or AGENT with an ACTIVE agents row.
+    // A bare randomUUID() is neither. Seed ACTIVE Agent owners through the
+    // product class/application/lifecycle services, exactly as g01-g02 and
+    // group-i do for their Agent wallets (one owner per wallet: the
+    // (customer_id, currency) wallet index is unique).
+    const mkAgentOwner = async (label: string): Promise<string> => {
+      const cls = await app.get(AgentClassService).create({
+        reference: `cls-groupm-${label}-${suffix}`,
+        code: `GM-${label.toUpperCase()}-${suffix.toUpperCase()}`,
+        name: `Group M Synthetic ${label} Class`,
+        isActive: true,
+        applicableServices: ['CASH_TO_CASH'] as any,
+        actor: 'group-m-fixture',
+      });
+      const application = await app.get(AgentApplicationService).create({
+        agentClassId: cls.id,
+        applicantReference: `GM-${label.toUpperCase()}-${suffix}`,
+        businessName: `Group M Synthetic ${label} Agent ${suffix}`,
+        contactEmail: `group-m-${label}-${suffix}@example.invalid`,
+        actor: 'group-m-fixture',
+      });
+      await app.get(AgentApplicationService).submit(application.id, 'group-m-fixture');
+      await harness.dataSource.query(
+        `UPDATE agent_applications SET status='APPROVED', reviewed_at=NOW(), approved_at=NOW() WHERE id=$1`,
+        [application.id],
+      );
+      const agent = await app
+        .get(AgentLifecycleService)
+        .activateFromApplication(application.id, 'group-m-fixture');
+      return agent.id;
+    };
     const mkWallet = async (label: string) => {
       const wallet = await wallets.createWallet({
-        customerId: randomUUID(),
+        customerId: await mkAgentOwner(label),
         currency: 'NGN',
         idempotencyKey: `group-m-${label}-${randomUUID()}`,
       });

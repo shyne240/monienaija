@@ -20,8 +20,15 @@
  * after reload returns the same single assignment (no duplicate register row).
  * Role refusal: without limit.view the assignments/diagnostics APIs refuse and
  * the synthetic profile code never appears in DOM or response bodies.
- * Principals discovered by real scopes (limit.view / limit.modify /
- * agent.assign_limit); missing holder FAILS naming the gap. SUPER_ADMIN unused.
+ * Principals discovered by real scopes; missing holder FAILS naming the gap.
+ * No seeded role holds limit.view + limit.modify + agent.assign_limit
+ * together (authorization catalogue: limit.modify = FINANCE_PREPARER /
+ * FINANCE_CONTROLLER, agent.assign_limit = AGENT_NETWORK_MANAGER only), so
+ * the journey is split across the real holders instead of demanding one
+ * impossible principal: operator/maker = FINANCE_PREPARER (limit.view +
+ * limit.modify), assigner = AGENT_NETWORK_MANAGER (agent.assign_limit +
+ * limit.view, which also gates the diagnostics read), checker =
+ * FINANCE_CONTROLLER. SUPER_ADMIN unused; grants never widened.
  * Screenshots <frame>-<width>.png + results-group-l.json via the harness.
  */
 import { randomUUID } from 'node:crypto';
@@ -65,6 +72,7 @@ function pollExpect<T>(probe: () => Promise<T>, options?: { timeout?: number }) 
 describe('Admin Web browser acceptance - group L limits (P12 P14 P16)', () => {
   let harness: AcceptanceHarness;
   let operator: PrincipalFixture;
+  let assigner: PrincipalFixture;
   let checker: PrincipalFixture;
   let restricted: PrincipalFixture;
   const suffix = randomUUID().slice(0, 8).toUpperCase();
@@ -84,12 +92,18 @@ describe('Admin Web browser acceptance - group L limits (P12 P14 P16)', () => {
 
   beforeAll(async () => {
     harness = await bootAcceptance('browseracceptancegroupl');
+    // Maker must not be the checker: FINANCE_PREPARER is the only
+    // limit.modify holder besides FINANCE_CONTROLLER.
     operator = mustPick(
-      'operator limit.view+limit.modify+agent.assign_limit',
+      'operator FINANCE_PREPARER+limit.view+limit.modify',
       (p) =>
+        p.role === 'FINANCE_PREPARER' &&
         p.scopes.includes('limit.view') &&
-        p.scopes.includes('limit.modify') &&
-        p.scopes.includes('agent.assign_limit'),
+        p.scopes.includes('limit.modify'),
+    );
+    assigner = mustPick(
+      'assigner agent.assign_limit+limit.view',
+      (p) => p.scopes.includes('agent.assign_limit') && p.scopes.includes('limit.view'),
     );
     checker = mustPick(
       'checker FINANCE_CONTROLLER+privileged:approve',
@@ -97,6 +111,7 @@ describe('Admin Web browser acceptance - group L limits (P12 P14 P16)', () => {
     );
     restricted = mustPick('restricted without limit.view', (p) => !p.scopes.includes('limit.view'));
     harness.checks['group-l-operator-role'] = operator.role;
+    harness.checks['group-l-assigner-role'] = assigner.role;
     harness.checks['group-l-checker-role'] = checker.role;
 
     const app = harness.app;
@@ -136,12 +151,14 @@ describe('Admin Web browser acceptance - group L limits (P12 P14 P16)', () => {
   }, 120000);
 
   async function approveAndExecuteLimitRule(page: Page): Promise<void> {
-    await harness.openView(page, 1440, 'platform', 'approvalsInbox');
+    // approvalsInbox lives in the 'decide' nav section (Layout.tsx), not
+    // 'platform'; a wrong section leaves the nav item hidden.
+    await harness.openView(page, 1440, 'decide', 'approvalsInbox');
     const inbox = page.locator('section[aria-label="Commercial and Governance Approval Inbox"]');
     await inbox.waitFor({ timeout: 30000 });
-    for (const [status, button] of [
-      ['REQUESTED', /^Approve$/],
-      ['APPROVED', /^(Apply approved fee|Execute approved change)$/],
+    for (const [status, button, notice] of [
+      ['REQUESTED', /^Approve$/, /recorded as APPROVED\./],
+      ['APPROVED', /^(Apply approved fee|Execute approved change)$/, /executed and consumed\./],
     ] as const) {
       await page.locator('select[aria-label="Filter by status"]').selectOption(status);
       const filter = page.getByLabel('Filter by action');
@@ -151,7 +168,9 @@ describe('Admin Web browser acceptance - group L limits (P12 P14 P16)', () => {
       const card = inbox.locator('[data-approval-id]').first();
       await card.waitFor({ timeout: 30000 });
       await card.getByRole('button', { name: button }).click();
-      await page.waitForTimeout(1000);
+      // Wait for the inbox success notice instead of a fixed sleep, so the
+      // APPROVED filter cannot race ahead of the approve POST landing.
+      await inbox.getByText(notice).first().waitFor({ timeout: 30000 });
     }
   }
 
@@ -193,6 +212,9 @@ describe('Admin Web browser acceptance - group L limits (P12 P14 P16)', () => {
         ).toBe(1);
 
         // Governed limit rule for the profile (maker proposal; checker applies).
+        // The profile editor is a subpage that hides the tab bar until the
+        // save response returns to the registry; wait for the tab explicitly.
+        await page.getByRole('tab', { name: /Limits/i }).waitFor({ timeout: 30000 });
         await page.getByRole('tab', { name: /Limits/i }).click();
         await page.getByRole('button', { name: 'Propose a new limit rule' }).first().click();
         const form = page.locator('form[aria-label="Limit rule create form"]');
@@ -223,8 +245,10 @@ describe('Admin Web browser acceptance - group L limits (P12 P14 P16)', () => {
       expect(rules.length).toBe(1);
       const ruleId = rules[0].id as string;
 
-      // P14 — assignment recorded through the assignments form.
-      const assignSession = await harness.signIn(operator, width);
+      // P14 — assignment recorded through the assignments form, as the
+      // agent.assign_limit holder (the form is gated on that scope; the
+      // diagnostics below are gated on limit.view, which it also holds).
+      const assignSession = await harness.signIn(assigner, width);
       try {
         const page = assignSession.page;
         await harness.openView(page, width, 'commercial', 'limitAssignments');

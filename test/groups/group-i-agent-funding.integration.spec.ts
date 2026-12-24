@@ -120,9 +120,17 @@ describe('Admin Web browser acceptance - group I agent funding (G12 G13 G16 G18 
   }
 
   async function requestRow(reason: string): Promise<FundingRequestRow | null> {
+    // agent_funding_requests has no reason column (entity: description +
+    // metadata only); the maker's business reason is stored on the linked
+    // privileged_action_approvals row (reason), joined via approval_id -
+    // the same join AgentFundingService uses for approval_reason.
     const rows: FundingRequestRow[] = await harness.dataSource.query(
-      `SELECT id, direction, status, amount_minor::text AS amount_minor, journal_id, reference
-         FROM agent_funding_requests WHERE agent_id = $1 AND reason = $2 ORDER BY created_at DESC LIMIT 1`,
+      `SELECT r.id, r.direction, r.status, r.amount_minor::text AS amount_minor,
+              r.journal_id, r.reference
+         FROM agent_funding_requests r
+         JOIN privileged_action_approvals a ON a.id = r.approval_id
+        WHERE r.agent_id = $1 AND a.reason = $2
+        ORDER BY r.created_at DESC LIMIT 1`,
       [agentId, reason],
     );
     return rows[0] ?? null;
