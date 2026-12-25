@@ -6,9 +6,9 @@ import {
   SafeAreaView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
+import { shortCaseNumber } from '../../utils/case-number';
 import { RouteProp, useFocusEffect, useRoute } from '@react-navigation/native';
 
 import { Feather } from '@expo/vector-icons';
@@ -75,13 +75,12 @@ export const SupportTicketDetailScreen: React.FC = () => {
   const [followUpOpen, setFollowUpOpen] = useState(false);
   const listRef = useRef<FlatList>(null);
   useEffect(() => {
-    // The reply box is the last thing in the list; keep it above the keyboard.
+    // Keep the newest message in view when the keyboard makes the list shorter.
     const shown = Keyboard.addListener('keyboardDidShow', () =>
       setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 120),
     );
     return () => shown?.remove?.();
   }, []);
-  const replyRef = useRef<TextInput>(null);
 
   const generateReplyKey = () => {
     const key = `support-reply-${ticketId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -202,7 +201,7 @@ export const SupportTicketDetailScreen: React.FC = () => {
                     <Feather name="message-circle" size={20} color={theme.colors.board.green} />
                   </View>
                   <View style={styles.summaryCopy}>
-                    <Text style={styles.reference}>{ticket.reference}</Text>
+                    <Text style={styles.reference}>{shortCaseNumber(ticket.reference)}</Text>
                     <Text
                       style={styles.subject}
                       testID="support-detail-subject"
@@ -310,76 +309,73 @@ export const SupportTicketDetailScreen: React.FC = () => {
               </Text>
             </Card>
           }
-          ListFooterComponent={
-            <View style={styles.footerBlock}>
-              {canReply && !followUpOpen ? (
-                <Button
-                  label="Add follow-up"
-                  variant="outline"
-                  icon="plus-circle"
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: false }}
-                  onPress={() => {
-                    setFollowUpOpen(true);
-                    // Focus after the editor mounts.
-                    setTimeout(() => replyRef.current?.focus(), 0);
-                  }}
-                  testID="support-add-followup-button"
-                />
-              ) : canReply ? (
-                <Card variant="flat" style={styles.card}>
-                  <Text style={styles.sectionTitle}>Reply</Text>
-                  <Input
-                    ref={replyRef}
-                    accessibilityLabel="Reply"
-                    placeholder="Type your message..."
-                    value={replyText}
-                    multiline
-                    numberOfLines={3}
-                    maxLength={4000}
-                    style={styles.replyInput}
-                    testID="support-reply-input"
-                    onChangeText={(text) => {
-                      setReplyText(text);
-                      setReplyError('');
-                    }}
-                  />
-                  <Text
-                    style={styles.counter}
-                    testID="support-reply-counter"
-                    accessibilityLabel={`${replyText.length} of 4000 characters used`}
-                  >
-                    {replyText.length}/4000
-                  </Text>
-                  {!!replyError && (
-                    <Text
-                      style={styles.errorText}
-                      accessibilityRole="alert"
-                      testID="support-reply-error"
-                    >
-                      {replyError}
-                    </Text>
-                  )}
-                  <Button
-                    loading={isSending}
-                    label="Send follow-up"
-                    variant="outline"
-                    onPress={handleSendReply}
-                    style={styles.sendButton}
-                    testID="support-reply-button"
-                  />
-                </Card>
-              ) : (
-                <Card variant="flat" style={styles.card} testID="support-detail-reply-closed">
-                  <Text style={styles.muted}>
-                    This ticket is {ticket.status.toLowerCase()}. If you need further help, please
-                    create a new support ticket.
-                  </Text>
-                </Card>
-              )}
-            </View>
-          }
         />
+        {/* Outside the list on purpose: Android drops list items that scroll out of view when the
+            keyboard opens, and a dropped text box closes the keyboard again. */}
+        <View style={styles.footerBlock} testID="support-reply-bar">
+          {canReply && !followUpOpen ? (
+            <Button
+              label="Add follow-up"
+              variant="outline"
+              icon="plus-circle"
+              accessibilityRole="button"
+              accessibilityState={{ expanded: false }}
+              onPress={() => setFollowUpOpen(true)}
+              testID="support-add-followup-button"
+            />
+          ) : canReply ? (
+            <View>
+              <Input
+                autoFocus
+                accessibilityLabel="Reply"
+                placeholder="Type your message..."
+                value={replyText}
+                multiline
+                numberOfLines={2}
+                maxLength={4000}
+                style={styles.replyInput}
+                testID="support-reply-input"
+                onChangeText={(text) => {
+                  setReplyText(text);
+                  setReplyError('');
+                }}
+              />
+              {replyText.length > 3500 ? (
+                <Text
+                  style={styles.counter}
+                  testID="support-reply-counter"
+                  accessibilityLabel={`${replyText.length} of 4000 characters used`}
+                >
+                  {replyText.length}/4000
+                </Text>
+              ) : null}
+              {!!replyError && (
+                <Text
+                  style={styles.errorText}
+                  accessibilityRole="alert"
+                  testID="support-reply-error"
+                >
+                  {replyError}
+                </Text>
+              )}
+              <Button
+                loading={isSending}
+                label="Send follow-up"
+                variant="outline"
+                onPress={handleSendReply}
+                style={styles.sendButton}
+                testID="support-reply-button"
+              />
+            </View>
+          ) : (
+            <Card variant="flat" style={styles.card} testID="support-detail-reply-closed">
+              <Text style={styles.muted}>
+                This ticket is {ticket.status.toLowerCase()}. If you need further help, please
+                create a new support ticket.
+              </Text>
+            </Card>
+          )}
+        </View>
       </SafeAreaView>
     </View>
   );
@@ -474,7 +470,12 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.sm,
   },
   footerBlock: {
-    marginTop: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.lg,
+    paddingTop: theme.spacing.sm,
+    paddingBottom: theme.spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.neutral.lightGray,
+    backgroundColor: theme.colors.neutral.white,
   },
   card: {
     marginBottom: theme.spacing.sm,
@@ -617,7 +618,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   replyInput: {
-    minHeight: 80,
+    minHeight: 48,
+    maxHeight: 120,
     textAlignVertical: 'top',
     marginBottom: theme.spacing.sm,
   },

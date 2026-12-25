@@ -78,6 +78,8 @@ export const BankWithdrawalApi = {
       walletAccountId: string;
       beneficiaryId: string;
       amountMinor: string;
+      /** The total shown on the review page. The server refuses if the fee has changed since. */
+      totalDebitMinor?: string;
       pin: string;
       note?: string;
     },
@@ -89,6 +91,7 @@ export const BankWithdrawalApi = {
         walletAccountId: input.walletAccountId,
         beneficiaryId: input.beneficiaryId,
         amountMinor: input.amountMinor,
+        ...(input.totalDebitMinor ? { totalDebitMinor: input.totalDebitMinor } : {}),
         currency: 'NGN',
         pin: input.pin,
         ...(input.note ? { note: input.note } : {}),

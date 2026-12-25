@@ -412,6 +412,7 @@ test('Confirm submits the withdrawal commitment and hands off to track/status re
     walletAccountId: 'wallet-1',
     beneficiaryId: 'new-1',
     amountMinor: '10000',
+    totalDebitMinor: '10875',
     pin: '1234',
   });
   expect(typeof key).toBe('string');

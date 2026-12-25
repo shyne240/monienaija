@@ -1,3 +1,4 @@
+import { shortCaseNumber } from '../../utils/case-number';
 import React, { useCallback, useState } from 'react';
 import {
   FlatList,
@@ -109,7 +110,7 @@ export const SupportScreen: React.FC = () => {
           <TouchableOpacity
             activeOpacity={0.7}
             accessibilityRole="button"
-            accessibilityLabel={`Open case ${item.reference}, ${item.subject}, ${statusLabel(item.status)}`}
+            accessibilityLabel={`Open case ${shortCaseNumber(item.reference)}, ${item.subject}, ${statusLabel(item.status)}`}
             onPress={() => navigation.navigate('SupportTicketDetail', { ticketId: item.id })}
             testID={`support-ticket-row-${item.id}`}
           >
@@ -119,7 +120,7 @@ export const SupportScreen: React.FC = () => {
                   <Feather name="message-circle" size={16} color={theme.colors.board.green} />
                 </View>
                 <View style={styles.ticketCopy}>
-                  <Text style={styles.ticketSubject}>{item.reference}</Text>
+                  <Text style={styles.ticketSubject}>{shortCaseNumber(item.reference)}</Text>
                   <Text style={styles.ticketMeta}>{item.subject}</Text>
                 </View>
                 <View style={styles.statusChip}>

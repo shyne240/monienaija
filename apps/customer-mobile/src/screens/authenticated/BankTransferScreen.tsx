@@ -655,6 +655,7 @@ export function BankTransferScreen({ navigation }: Props) {
           walletAccountId: primaryWallet.id,
           beneficiaryId: destinationBeneficiaryId,
           amountMinor: parsed,
+          totalDebitMinor: pricing?.totalDebitMinor,
           pin,
           ...(note.trim() ? { note: note.trim() } : {}),
         },
