@@ -1,3 +1,4 @@
+import { NairaInput } from '../../components/NairaInput';
 import { plainWords } from '../../utils/plain-words';
 import { RecordNumber } from '../../components/RecordNumber';
 import './operational-surfaces.css';
@@ -813,7 +814,7 @@ export const PlatformFundsScreen: React.FC<{
       {createError ? <div className="mn-platform-funds__error">{createError}</div> : null}
 
       <div className="mn-platform-funds__form-row">
-        <label htmlFor="pf-account">Bank / settlement account</label>
+        <label htmlFor="pf-account">Bank account</label>
         <select
           id="pf-account"
           className="mn-platform-funds__select"
@@ -871,7 +872,7 @@ export const PlatformFundsScreen: React.FC<{
       </div>
 
       <div className="mn-platform-funds__form-row">
-        <label htmlFor="pf-bank-cutoff">Bank statement cutoff</label>
+        <label htmlFor="pf-bank-cutoff">Statement goes up to</label>
         <input
           id="pf-bank-cutoff"
           type="datetime-local"
@@ -881,7 +882,7 @@ export const PlatformFundsScreen: React.FC<{
             setCreateForm((form) => ({ ...form, bankCutoff: event.target.value }))
           }
         />
-        <small>The cutoff the independently verified bank statement is made up to.</small>
+        <small>The last date and time on the bank statement.</small>
       </div>
 
       <div className="mn-platform-funds__form-row">
@@ -898,27 +899,16 @@ export const PlatformFundsScreen: React.FC<{
       </div>
 
       <div className="mn-platform-funds__form-row">
-        <label htmlFor="pf-bank-balance">Bank balance (kobo)</label>
-        <input
+        <label htmlFor="pf-bank-balance">Bank balance (₦)</label>
+        <NairaInput
           id="pf-bank-balance"
           className="mn-platform-funds__input"
-          inputMode="numeric"
-          placeholder="e.g. 245000000 (kobo)"
-          value={createForm.bankBalanceMinor}
-          onChange={(event) =>
-            setCreateForm((form) => ({ ...form, bankBalanceMinor: event.target.value }))
-          }
+          placeholder="For example 2,450,000"
+          allowNegative
+          minor={createForm.bankBalanceMinor}
+          onMinor={(bankBalanceMinor) => setCreateForm((form) => ({ ...form, bankBalanceMinor }))}
         />
-        <small>
-          {bankBalancePreview
-            ? `${bankBalancePreview} · `
-            : MINOR_UNITS.test(createForm.bankBalanceMinor.trim())
-              ? ''
-              : 'Type a whole number in kobo.'}
-          {bankBalanceValid
-            ? 'Integer accepted.'
-            : 'Signed integer string, e.g. 245000000 or -5000.'}
-        </small>
+        <small>{bankBalanceValid ? bankBalancePreview : 'Type the amount in naira.'}</small>
       </div>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -1140,25 +1130,25 @@ export const PlatformFundsScreen: React.FC<{
           >
             <input
               className="mn-platform-funds__input"
-              placeholder="Title (e.g. Deposit in transit)"
+              placeholder="What it is (for example, money on its way)"
               value={timingTitle}
-              aria-label="Timing item title"
+              aria-label="What it is"
               onChange={(event) => setTimingTitle(event.target.value)}
             />
             <input
               className="mn-platform-funds__input"
-              placeholder="Reference (statement line / entry)"
+              placeholder="Reference on the statement"
               value={timingReference}
-              aria-label="Timing item reference"
+              aria-label="Reference on the statement"
               onChange={(event) => setTimingReference(event.target.value)}
             />
-            <input
+            <NairaInput
               className="mn-platform-funds__input"
-              placeholder="Amount (kobo, plus or minus)"
-              value={timingAmount}
-              aria-label="Amount in kobo"
-              inputMode="numeric"
-              onChange={(event) => setTimingAmount(event.target.value)}
+              placeholder="Amount (₦, plus or minus)"
+              aria-label="Amount in naira"
+              allowNegative
+              minor={timingAmount}
+              onMinor={setTimingAmount}
             />
           </div>
           <textarea
@@ -1166,7 +1156,7 @@ export const PlatformFundsScreen: React.FC<{
             style={{ width: '100%', marginTop: 8, minHeight: 44 }}
             placeholder="Why this explains part of the difference (required)"
             value={timingExplanation}
-            aria-label="Timing item explanation"
+            aria-label="Why it explains the difference"
             onChange={(event) => setTimingExplanation(event.target.value)}
           />
           <button
@@ -1208,7 +1198,7 @@ export const PlatformFundsScreen: React.FC<{
               />
             </div>
             <div className="mn-platform-funds__form-row" style={{ marginBottom: 0 }}>
-              <label htmlFor="pf-edit-bank">Bank statement cutoff</label>
+              <label htmlFor="pf-edit-bank">Statement goes up to</label>
               <input
                 id="pf-edit-bank"
                 type="datetime-local"
@@ -1227,13 +1217,13 @@ export const PlatformFundsScreen: React.FC<{
               />
             </div>
             <div className="mn-platform-funds__form-row" style={{ marginBottom: 0 }}>
-              <label htmlFor="pf-edit-balance">Bank balance (kobo)</label>
-              <input
+              <label htmlFor="pf-edit-balance">Bank balance (₦)</label>
+              <NairaInput
                 id="pf-edit-balance"
                 className="mn-platform-funds__input"
-                inputMode="numeric"
-                value={editBankBalance}
-                onChange={(event) => setEditBankBalance(event.target.value)}
+                allowNegative
+                minor={editBankBalance}
+                onMinor={setEditBankBalance}
               />
             </div>
           </div>
@@ -1248,7 +1238,7 @@ export const PlatformFundsScreen: React.FC<{
             }
             onClick={() => void saveEdits()}
           >
-            {busyAction === 'save' ? 'Recomputing evidence…' : 'Save changes (recomputes evidence)'}
+            {busyAction === 'save' ? 'Saving…' : 'Save changes'}
           </button>
         </div>
       ) : (

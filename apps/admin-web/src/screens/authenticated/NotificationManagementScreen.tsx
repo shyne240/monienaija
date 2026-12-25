@@ -1191,7 +1191,7 @@ const NotificationManagementWorkspace: React.FC<{
             status === 409
               ? `${plainWords(change.channel)} was changed by someone else while you had it open. Close it, press Refresh and look again.`
               : status === 403
-                ? `Access denied (403) for ${plainWords(change.channel)}: ${detail || 'Your role cannot ask for this change.'}`
+                ? `Your role cannot do this for ${plainWords(change.channel)}: ${detail || 'Your role cannot ask for this change.'}`
                 : status === 400 || status === 422
                   ? `${plainWords(change.channel)} request was refused: ${detail || 'That is not correct.'}`
                   : `${plainWords(change.channel)} submission could not be confirmed${detail ? `: ${detail}` : '.'} Check the approval queue before retrying.`;

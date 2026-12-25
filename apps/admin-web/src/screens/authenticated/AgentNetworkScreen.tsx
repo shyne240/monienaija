@@ -4034,7 +4034,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                   )}
                   {outletBoundaryMsg && (
                     <div style={boundaryBox} role="note" data-testid="outlet-edit-arena1-boundary">
-                      <strong>Cross-Arena Integration Boundary:</strong> {outletBoundaryMsg}
+                      <strong>Not done:</strong> {outletBoundaryMsg}
                     </div>
                   )}
                   {terminalBoundaryMsg && (
@@ -4043,7 +4043,7 @@ const AgentNetworkWorkspace: React.FC<AgentNetworkScreenProps> = ({
                       role="note"
                       data-testid="terminal-edit-arena1-boundary"
                     >
-                      <strong>Cross-Arena Integration Boundary:</strong> {terminalBoundaryMsg}
+                      <strong>Not done:</strong> {terminalBoundaryMsg}
                     </div>
                   )}
                   {!outletsLoaded && !outletsLoading && !outletsError && (

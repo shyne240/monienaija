@@ -557,9 +557,7 @@ export const NotificationTemplateWorkspace: React.FC<NotificationTemplateWorkspa
     } catch (err: any) {
       if (!mounted.current) return;
       if (err?.status === 403) {
-        setSubmitError(
-          `Access denied (403): ${err.message || 'Your role cannot change messages.'}`,
-        );
+        setSubmitError(`Not sent: ${err.message || 'Your role cannot change messages.'}`);
       } else {
         setProposalReviewRequired(true);
         setSubmitError(

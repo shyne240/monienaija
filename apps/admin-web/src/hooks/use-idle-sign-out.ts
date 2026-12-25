@@ -35,12 +35,16 @@ export function useIdleSignOut(): void {
       if (now - last > 5_000) remember(now);
       last = now;
     };
-    const read = () =>
-      ApiClient.get<{ staffIdleMinutes?: number | null }>('/internal/security-settings')
-        .then((value) => {
-          if (live && typeof value?.staffIdleMinutes === 'number') minutes = value.staffIdleMinutes;
-        })
-        .catch(() => undefined);
+    const read = async () => {
+      try {
+        const value = await ApiClient.get<{ staffIdleMinutes?: number | null }>(
+          '/internal/security-settings',
+        );
+        if (live && typeof value?.staffIdleMinutes === 'number') minutes = value.staffIdleMinutes;
+      } catch {
+        // Without the setting the server still ends idle sessions by itself.
+      }
+    };
     void read();
     const check = setInterval(() => {
       if (minutes === null || Date.now() - Math.max(last, remembered()) < minutes * 60_000) return;

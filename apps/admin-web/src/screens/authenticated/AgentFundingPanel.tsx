@@ -1,3 +1,4 @@
+import { formatFinancialAmount } from '../../utils/financial-display';
 import { plainWords } from '../../utils/plain-words';
 import { shortReference } from '../../utils/short-reference';
 import { RecordNumber } from '../../components/RecordNumber';
@@ -550,7 +551,7 @@ function AgentFundingWorkspace({
     }
     if (
       !window.confirm(
-        `Ask to ${plainWords(instruction.direction)} for agent ${shortReference(instruction.agentId)}: ${instruction.amountMinor} kobo ${instruction.currency}? Reason: ${instruction.reason}. Someone else has to approve it.`,
+        `${plainWords(instruction.direction)} for agent ${shortReference(instruction.agentId)}: ${formatFinancialAmount(instruction.amountMinor, instruction.currency)}? Reason: ${instruction.reason}. Someone else has to approve it.`,
       )
     )
       return;
@@ -609,7 +610,7 @@ function AgentFundingWorkspace({
 
     if (
       !window.confirm(
-        `${action.toUpperCase()} request ${shortReference(selected.id)}: ${plainWords(selected.direction)} ${selected.amountMinor} kobo ${selected.currency} for agent ${shortReference(selected.agentId)}? Asked by ${shortReference(selected.requesterPrincipalId)}. Reason: ${selected.reason}${action === 'reject' ? `. Rejection reason: ${rejectionReason.trim()}` : ''}`,
+        `${action === 'reject' ? 'Refuse' : 'Approve'} request ${shortReference(selected.id)}: ${plainWords(selected.direction)} ${formatFinancialAmount(selected.amountMinor, selected.currency)} for agent ${shortReference(selected.agentId)}? Asked by ${shortReference(selected.requesterPrincipalId)}. Reason: ${selected.reason}${action === 'reject' ? `. Why you refuse: ${rejectionReason.trim()}` : ''}`,
       )
     )
       return;
@@ -719,7 +720,7 @@ function AgentFundingWorkspace({
 
     if (
       !window.confirm(
-        `Complete request ${shortReference(selected.id)}: ${plainWords(selected.direction)} ${selected.amountMinor} kobo ${selected.currency} for agent ${shortReference(selected.agentId)}? Check that it was approved first.`,
+        `Complete request ${shortReference(selected.id)}: ${plainWords(selected.direction)} ${formatFinancialAmount(selected.amountMinor, selected.currency)} for agent ${shortReference(selected.agentId)}? Check that it was approved first.`,
       )
     )
       return;
@@ -1165,8 +1166,9 @@ function AgentFundingWorkspace({
             {lagosDateTime(selected.approvalExpiresAt)}
           </p>
           <p>
-            {plainWords(selected.direction)} {selected.amountMinor} kobo {selected.currency} for
-            Agent {<RecordNumber value={selected.agentId} />}. Asked by:{' '}
+            {plainWords(selected.direction)}{' '}
+            {formatFinancialAmount(selected.amountMinor, selected.currency)} for agent{' '}
+            {<RecordNumber value={selected.agentId} />}. Asked by:{' '}
             {<RecordNumber value={selected.requesterPrincipalId} />}
           </p>
           <p>Business reason: {selected.reason}</p>

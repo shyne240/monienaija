@@ -829,13 +829,13 @@ const ReconciliationWorkspace: React.FC<{
                   </span>
                 </div>
                 <div style={styles.metaRow}>
-                  <span style={styles.metaLabel}>Orphan Lines:</span>
+                  <span style={styles.metaLabel}>Lines with no record:</span>
                   <span style={styles.metaValue}>{financeReport.journalIntegrity.orphanLines}</span>
                 </div>
               </div>
 
               <div style={styles.summaryCard}>
-                <h4 style={styles.cardTitle}>Assets vs Liabilities</h4>
+                <h4 style={styles.cardTitle}>What we hold and what we owe</h4>
                 {financeReport.totalAssets.map((item) => (
                   <div
                     className="mn-reconciliation__total"

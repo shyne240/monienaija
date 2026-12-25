@@ -517,7 +517,7 @@ export function validateTemplateDraft(input: TemplateDraftValidationInput): stri
       C2C_CREATED_FORBIDDEN_VARIABLE_NAMES.has(normalized)
     ) {
       errors.push(
-        `Variable "{{${token}}}" violates the Cash-to-Cash beneficiary SMS non-disclosure rule: transfer number, sender phone, and secret transfer code must never appear in beneficiary notifications.`,
+        `“{{${token}}}” cannot go to the receiver: the transfer number, the sender’s phone and the secret code must never be in their message.`,
       );
       continue;
     }
