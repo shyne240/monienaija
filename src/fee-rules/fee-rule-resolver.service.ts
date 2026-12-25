@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 
 import { CUSTOMER_CLASS_CODE_PATTERN } from '../customer-class/customer-class.enums';
+import type { FeeBand } from './fee-bands';
 
 /**
  * V1-COMMERCIAL-04 — Fee Rule RESOLUTION foundation (read-only).
@@ -52,6 +53,8 @@ export interface ResolvedFeeRule {
   percentageBps: number | null;
   minimumFeeMinor: string | null;
   maximumFeeMinor: string | null;
+  /** Set when the fee depends on the amount; flat, percentage, minimum and maximum are then null. */
+  amountBands?: FeeBand[] | null;
   vatBps: number | null;
   effectiveFrom: Date;
   effectiveTo: Date | null;
@@ -94,6 +97,7 @@ interface CandidateRow {
   percentage_bps: number | string | null;
   minimum_fee_minor: string | null;
   maximum_fee_minor: string | null;
+  amount_bands: FeeBand[] | null;
   vat_bps: number | string | null;
   effective_from: string;
   effective_to: string | null;
@@ -109,6 +113,7 @@ const CANDIDATES_SQL = `
              percentage_bps,
              minimum_fee_minor::text AS minimum_fee_minor,
              maximum_fee_minor::text AS maximum_fee_minor,
+             amount_bands,
              vat_bps,
              effective_from, effective_to, priority,
              customer_class_code, agent_class_id, institution_id
@@ -273,6 +278,7 @@ export class FeeRuleResolverService {
           percentageBps: w.percentage_bps === null ? null : Number(w.percentage_bps),
           minimumFeeMinor: w.minimum_fee_minor,
           maximumFeeMinor: w.maximum_fee_minor,
+          amountBands: w.amount_bands ?? null,
           vatBps: w.vat_bps === null ? null : Number(w.vat_bps),
           effectiveFrom: new Date(w.effective_from),
           effectiveTo: w.effective_to === null ? null : new Date(w.effective_to),

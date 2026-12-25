@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto';
 import type { DataSource } from 'typeorm';
 
 import { BankingFeeBindingService } from '../src/banking/banking-fee-binding.service';
-import { FeeEngine } from '../src/fee/fee.engine';
+import { WalletToBankPricingService } from '../src/banking/wallet-to-bank-pricing.service';
+import { CommercialAccountingConfigService } from '../src/commercial-accounting/commercial-accounting-config.service';
+import { CommercialAccountingRegistryService } from '../src/commercial-accounting/commercial-accounting-registry.service';
+import { CommercialAccountingService } from '../src/commercial-accounting/commercial-accounting.service';
+import { FeeRuleCalculatorService } from '../src/fee-rules/fee-rule-calculator.service';
+import { FeeRuleResolverService } from '../src/fee-rules/fee-rule-resolver.service';
 import { createIntegrationDataSource } from './support/pg-harness';
 
 /**
@@ -25,7 +30,20 @@ describe('banking fee binding (real PostgreSQL)', () => {
 
   beforeAll(async () => {
     db = await createIntegrationDataSource('bkfee');
-    service = new BankingFeeBindingService(new FeeEngine());
+    process.env.COMMERCIAL_ACCOUNTING_ENABLED = 'true';
+    process.env.COMMERCIAL_ACCOUNTING_VAT_TREATMENT = 'EXCLUSIVE_ADD_ON';
+    service = new BankingFeeBindingService(
+      new WalletToBankPricingService(
+        new FeeRuleResolverService(db),
+        new FeeRuleCalculatorService(),
+        new CommercialAccountingService(
+          {} as never,
+          new CommercialAccountingConfigService(),
+          new CommercialAccountingRegistryService(),
+        ),
+        { resolveClassCodeInManager: () => Promise.resolve(null) } as never,
+      ),
+    );
     institutionId = randomUUID();
     const suffix = institutionId.replace(/-/g, '').slice(0, 8).toUpperCase();
     await db.query(
@@ -48,6 +66,8 @@ describe('banking fee binding (real PostgreSQL)', () => {
   }, 120_000);
 
   afterAll(async () => {
+    delete process.env.COMMERCIAL_ACCOUNTING_ENABLED;
+    delete process.env.COMMERCIAL_ACCOUNTING_VAT_TREATMENT;
     if (db?.isInitialized) await db.destroy();
   });
 
@@ -80,8 +100,9 @@ describe('banking fee binding (real PostgreSQL)', () => {
     const rows: Array<{ id: string }> = await db.query(
       `INSERT INTO fee_rules
          (product_code,currency,flat_fee_minor,percentage_bps,minimum_fee_minor,maximum_fee_minor,
-          vat_bps,effective_from,effective_to,is_active,created_by)
-       VALUES ($1,'NGN',$2,$3,$4,$5,$6,COALESCE($7::timestamptz, now() - interval '1 hour'),$8,$9,'fixture')
+          vat_bps,effective_from,effective_to,is_active,priority,created_by)
+       VALUES ($1::varchar,'NGN',$2,$3,$4,$5,$6,COALESCE($7::timestamptz, now() - interval '1 hour'),$8,$9,
+               (SELECT COALESCE(max(priority),0)+1 FROM fee_rules WHERE product_code=$1::varchar),'fixture')
        RETURNING id`,
       [
         productCode,

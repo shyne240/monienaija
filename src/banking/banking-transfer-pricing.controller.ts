@@ -9,12 +9,8 @@ import {
 import { DataSource } from 'typeorm';
 
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
-import { FeeEngine } from '../fee/fee.engine';
 import { WALLET_TO_BANK } from '../product-catalog/banking-product-identities';
-import {
-  selectCurrentWalletToBankFeeRule,
-  WALLET_TO_BANK_PAYMENT_TYPE,
-} from './banking-fee-rule-selection';
+import { WalletToBankPricingService } from './wallet-to-bank-pricing.service';
 
 interface AuthenticatedRequest {
   authorizationPrincipal?: AuthorizationPrincipal;
@@ -24,9 +20,8 @@ interface AuthenticatedRequest {
  * Server-authoritative pricing preview for wallet→bank transfers.
  *
  * The preview is not an authorization; it is the exact fee the commitment would bind,
- * computed from the same approved fee rule the commitment uses. The commitment re-prices
- * inside its own SERIALIZABLE transaction and refuses if the total differs, so a client
- * cannot lock in a stale quote. Showing the preview prevents the customer from authorizing
+ * computed by the same service the commitment uses. The commitment re-prices inside its own
+ * SERIALIZABLE transaction and refuses if the client sent a total that has since changed. Showing the preview prevents the customer from authorizing
  * a total they have not seen, but it never replaces the commitment's own binding.
  *
  * When no approved fee rule exists the preview reports zero fee — the same behaviour the
@@ -37,7 +32,7 @@ interface AuthenticatedRequest {
 export class BankingTransferPricingController {
   constructor(
     private readonly dataSource: DataSource,
-    private readonly feeEngine: FeeEngine,
+    private readonly pricing: WalletToBankPricingService,
   ) {}
 
   @Get('customers/me/banking/bank-transfer-preview')
@@ -110,17 +105,22 @@ export class BankingTransferPricingController {
       if (wRows.length === 0) throw new BadRequestException('Wallet not found');
     }
 
-    // PR #27: price against the canonical product for this direction only.
-    //
-    // This used to resolve "whichever single product in NGN happens to have an active rule", which
-    // made the number the customer saw depend on unrelated products and made the preview report
-    // AMBIGUOUS_PRICING as soon as a second product was priced. The catalogue now names the product,
-    // and `BankingFeeBindingService` — the thing the commitment actually calls — selects by the same
-    // product code, so the preview and the bound fee cannot diverge.
     const productCode = WALLET_TO_BANK.productCode;
-    // Same selector the commitment's binding uses — see banking-fee-rule-selection.ts.
-    const rule = await selectCurrentWalletToBankFeeRule(this.dataSource.manager, currency);
-    if (!rule) {
+    const owner = { kind: ownerType, id: ownerId } as const;
+    const wallets = await this.dataSource.query<Array<{ institution_id: string | null }>>(
+      `SELECT institution_id FROM wallet_accounts WHERE customer_id=$1::text AND owner_class=$2
+       AND status='ACTIVE' AND currency=$3 AND ($4::uuid IS NULL OR id=$4::uuid) LIMIT 1`,
+      [ownerId, ownerType, currency, walletId ? walletId.toLowerCase() : null],
+    );
+    // The same service prices the transfer itself, so what is shown here is what is charged.
+    const price = await this.pricing.price(this.dataSource.manager, {
+      amountMinor,
+      currency,
+      productCode,
+      payer: owner,
+      institutionId: wallets[0]?.institution_id ?? null,
+    });
+    if (!price) {
       return {
         principalMinor: amountMinor,
         currency,
@@ -132,26 +132,14 @@ export class BankingTransferPricingController {
         bankCode: ben.destination_institution,
       };
     }
-
-    const calc = this.feeEngine.calculate(amountMinor, currency, {
-      paymentType: WALLET_TO_BANK_PAYMENT_TYPE,
-      // A rule with NULL flat and NULL percentage is an approved "no charge" rule, distinct from a
-      // missing rule. Absent is zero here, exactly as in BankingFeeBindingService.
-      flatFeeMinor: rule.flat_fee_minor ?? '0',
-      percentageBps: rule.percentage_bps ?? 0,
-      minimumFeeMinor: rule.minimum_fee_minor ?? '0',
-      maximumFeeMinor: rule.maximum_fee_minor ?? undefined,
-      vatBps: rule.vat_bps ?? 0,
-    });
-
     return {
-      principalMinor: calc.amountMinor,
-      currency: calc.currency,
-      feeMinor: calc.feeMinor,
-      vatMinor: calc.vatMinor,
-      totalDebitMinor: calc.totalMinor,
+      principalMinor: amountMinor,
+      currency,
+      feeMinor: price.feeMinor,
+      vatMinor: price.vatMinor,
+      totalDebitMinor: price.totalDebitMinor,
       pricingSource: 'APPROVED_RULE' as const,
-      feeRuleId: rule.id,
+      feeRuleId: price.ruleId,
       productCode,
       beneficiaryId,
       bankCode: ben.destination_institution,

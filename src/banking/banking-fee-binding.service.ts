@@ -1,14 +1,18 @@
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 
-import { FeeEngine } from '../fee/fee.engine';
 import { WALLET_TO_BANK } from '../product-catalog/banking-product-identities';
-import { selectCurrentWalletToBankFeeRule } from './banking-fee-rule-selection';
-import { QuotePaymentType } from '../quote/quote.enums';
+import {
+  WalletToBankPricingService,
+  type BankTransferPayer,
+} from './wallet-to-bank-pricing.service';
 
 export interface FeeBindingInput {
   readonly externalOperationId: string;
-  readonly institutionId: string;
+  /** Null for a wallet that belongs to no institution. */
+  readonly institutionId: string | null;
+  /** Whose class decides which fee applies. */
+  readonly payer?: BankTransferPayer;
   readonly walletId: string;
   readonly currency: string;
   /** What the destination institution is to be credited. */
@@ -47,11 +51,6 @@ export interface FeeBindingView {
  * refusing to proceed. A missing fee rule is an operator problem, not something to paper over at the
  * moment a customer's money is in flight.
  *
- * PR #27 replaced the product-agnostic scope with the canonical product. The old rule was "apply
- * only when exactly one active product rule exists for the currency", which meant the very act of
- * configuring a second product made bank transfers unpriced. `WALLET_TO_BANK` is now that product
- * and only its rules price this route.
- *
  * `pricingSource` records whether the rule is an approved catalogue rule or a controlled test policy.
  * It is stored rather than inferred, because a test-priced operation must never be mistaken for a
  * production-priced one when someone later asks why a customer was charged what they were.
@@ -60,61 +59,40 @@ export interface FeeBindingView {
 export class BankingFeeBindingService {
   private readonly logger = new Logger(BankingFeeBindingService.name);
 
-  constructor(private readonly feeEngine: FeeEngine) {}
+  constructor(private readonly pricing: WalletToBankPricingService) {}
 
   /**
-   * Binds pricing for an operation that A6 has already priced as a single committed amount.
+   * Fixes the fee of a transfer to another bank, inside the transaction that authorizes it.
    *
-   * This is the adapter between A6's model ("the customer authorized this exact debit") and banking's
-   * model ("beneficiary + service fee + tax"). It is deliberately narrow:
-   *
-   * - it returns `null` when no approved rule exists, because "no fee rule" is the current production
-   *   state and must not block the existing behaviour;
-   * - it treats the committed amount as the total the customer approved, so the beneficiary amount it
-   *   prices against is the committed amount minus whatever the approved rule says the fee is. If the
-   *   rule's total then disagrees with the commitment, the caller refuses.
-   *
-   * It never adjusts the committed amount. A commitment is an authorization, not a quote.
+   * The amount is what the other bank receives; the fee and VAT come on top, exactly as the preview
+   * showed them. Returns null when no approved rule exists: nothing is recorded and nothing charged.
    */
   async bindForCommittedOperationInTransaction(
     manager: EntityManager,
     input: {
       externalOperationId: string;
       institutionId: string | null;
+      payer?: BankTransferPayer;
       walletId: string;
       currency: string;
-      committedAmountMinor: string;
+      amountMinor: string;
     },
   ): Promise<FeeBindingView | null> {
-    // Without an institution there is no product/rule scope to price against, and no banking
-    // operation either: the bridge declines the same case.
-    if (!input.institutionId) return null;
-
-    // PR #27: the product is now a decision that HAS an approved answer.
-    //
-    // This method used to price against "whichever single product in this currency happens to have
-    // an active rule", because no commercial decision named the product for a bank transfer. That
-    // was honest but wrong in two ways: it made the tariff depend on unrelated products' rules, and
-    // it could never charge anything, because adding a second product's rule made the scope
-    // ambiguous and the binding returned null.
-    //
-    // The catalogue now carries `WALLET_TO_BANK` for this route (one identity for customer and
-    // agent — see `banking-product-identities.ts`), so the rule is selected for that product only.
-    // A missing rule still means no charge is bound (never a default fee); there is no
-    // "one product in the currency" fallback any more, and none is needed.
-    const inForce = await selectCurrentWalletToBankFeeRule(manager, input.currency);
-    if (!inForce) {
-      // No approved pricing for this route: record nothing rather than invent a fee.
-      return null;
-    }
-
+    const price = await this.pricing.price(manager, {
+      amountMinor: input.amountMinor,
+      currency: input.currency,
+      productCode: WALLET_TO_BANK.productCode,
+      payer: input.payer,
+      institutionId: input.institutionId,
+    });
+    if (!price) return null;
     return this.bindInTransaction(manager, {
       externalOperationId: input.externalOperationId,
       institutionId: input.institutionId,
+      ...(input.payer ? { payer: input.payer } : {}),
       walletId: input.walletId,
       currency: input.currency,
-      // The customer authorized `committedAmountMinor` as the total debit.
-      beneficiaryAmountMinor: input.committedAmountMinor,
+      beneficiaryAmountMinor: input.amountMinor,
       productCode: WALLET_TO_BANK.productCode,
     });
   }
@@ -146,71 +124,21 @@ export class BankingFeeBindingService {
       return this.toView(row);
     }
 
-    // Select the rule that is in force *now*, for this product and currency. `effective_from` order
-    // with a single row per (product, currency, effective_from) means the most recent applicable rule
-    // wins, which is what "currently approved" means.
-    const rules = await manager.query<
-      Array<{
-        id: string;
-        version: number;
-        flat_fee_minor: string | null;
-        percentage_bps: number | null;
-        minimum_fee_minor: string | null;
-        maximum_fee_minor: string | null;
-        vat_bps: number | null;
-        products_enabled: boolean;
-        product_status: string;
-      }>
-    >(
-      `SELECT r.id, r.version,
-              r.flat_fee_minor::text AS flat_fee_minor, r.percentage_bps,
-              r.minimum_fee_minor::text AS minimum_fee_minor,
-              r.maximum_fee_minor::text AS maximum_fee_minor, r.vat_bps,
-              p.enabled AS products_enabled, p.status AS product_status
-         FROM fee_rules r
-         JOIN products p ON p.code = r.product_code
-        WHERE r.product_code=$1 AND r.currency=$2 AND r.is_active
-          AND r.effective_from <= clock_timestamp()
-          AND (r.effective_to IS NULL OR r.effective_to > clock_timestamp())
-        ORDER BY r.effective_from DESC, r.version DESC
-        LIMIT 1`,
-      [input.productCode, input.currency],
-    );
-
-    const rule = rules[0];
-    if (!rule) {
+    const price = await this.pricing.price(manager, {
+      amountMinor: input.beneficiaryAmountMinor,
+      currency: input.currency,
+      productCode: input.productCode,
+      payer: input.payer,
+      institutionId: input.institutionId,
+    });
+    if (!price)
       // No approved pricing. Refuse: a default would be an invented charge.
       throw new ConflictException(
         `No approved fee rule is in force for product ${input.productCode} in ${input.currency}`,
       );
-    }
-    if (!rule.products_enabled || rule.product_status !== 'ACTIVE') {
-      // A rule for a disabled product is not an approved charge either.
-      throw new ConflictException(`Product ${input.productCode} is not active for pricing`);
-    }
-
-    // A rule with NULL flat and NULL percentage is an approved "no charge" rule: legitimate, and
-    // distinct from a missing rule. FeeEngine treats absent as zero.
-    const calculation = this.feeEngine.calculate(input.beneficiaryAmountMinor, input.currency, {
-      paymentType: QuotePaymentType.WITHDRAWAL,
-      flatFeeMinor: rule.flat_fee_minor ?? '0',
-      percentageBps: rule.percentage_bps ?? 0,
-      minimumFeeMinor: rule.minimum_fee_minor ?? '0',
-      maximumFeeMinor: rule.maximum_fee_minor ?? undefined,
-      vatBps: rule.vat_bps ?? 0,
-    });
-
-    const serviceFee = calculation.feeMinor;
-    const tax = calculation.vatMinor;
-    // The engine's total is beneficiary + service fee + tax; assert that rather than assume it.
-    const expectedDebit = (
-      BigInt(input.beneficiaryAmountMinor) +
-      BigInt(serviceFee) +
-      BigInt(tax)
-    ).toString();
-    if (expectedDebit !== calculation.totalMinor) {
-      throw new ConflictException('Fee calculation is internally inconsistent');
-    }
+    const serviceFee = price.feeMinor;
+    const tax = price.vatMinor;
+    const expectedDebit = price.totalDebitMinor;
 
     const providerFee = input.providerFeeMinor ?? '0';
     const agentCommission = input.agentCommissionMinor ?? '0';
@@ -239,26 +167,16 @@ export class BankingFeeBindingService {
         providerFee,
         agentCommission,
         settlement,
-        rule.id,
-        rule.version,
-        JSON.stringify({
-          // The parameters as applied, so the arithmetic is reproducible even after the rule is
-          // superseded. Not the whole row: a snapshot should be the pricing inputs, not a copy of a
-          // mutable table.
-          flatFeeMinor: rule.flat_fee_minor ?? '0',
-          percentageBps: String(rule.percentage_bps ?? 0),
-          minimumFeeMinor: rule.minimum_fee_minor ?? '0',
-          maximumFeeMinor: rule.maximum_fee_minor,
-          vatBps: String(rule.vat_bps ?? 0),
-          productCode: input.productCode,
-          currency: input.currency,
-        }),
+        price.ruleId,
+        price.ruleVersion,
+        // The terms as applied, so the arithmetic can be repeated after the rule is replaced.
+        JSON.stringify(price.snapshot),
         'APPROVED_RULE',
       ],
     );
     const id = rows[0]!.id;
     this.logger.log(
-      `Priced operation ${input.externalOperationId}: debit ${expectedDebit} = ${input.beneficiaryAmountMinor} + ${serviceFee} fee + ${tax} tax (rule ${rule.id} v${rule.version})`,
+      `Priced operation ${input.externalOperationId}: debit ${expectedDebit} = ${input.beneficiaryAmountMinor} + ${serviceFee} fee + ${tax} tax (rule ${price.ruleId} v${price.ruleVersion})`,
     );
     return {
       id,
@@ -268,8 +186,8 @@ export class BankingFeeBindingService {
       taxMinor: tax,
       settlementAmountMinor: settlement,
       pricingSource: 'APPROVED_RULE',
-      feeRuleId: rule.id,
-      feeRuleVersion: rule.version,
+      feeRuleId: price.ruleId,
+      feeRuleVersion: price.ruleVersion,
     };
   }
 

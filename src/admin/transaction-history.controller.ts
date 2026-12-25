@@ -260,9 +260,12 @@ export class TransactionHistoryController {
     if (q.reference) {
       if (q.reference.length > 255) throw new BadRequestException('Reference too long');
       // Staff may paste the customer's reference or the bank operation reference.
-      values.push(q.reference.trim());
+      // Numbers are matched with or without the MN that earlier receipts carry.
+      const typed = q.reference.trim();
+      const digits = /^(?:MN)?(\d{1,18})$/i.exec(typed)?.[1];
+      values.push(digits ? [typed, digits, `MN${digits}`] : [typed]);
       conditions.push(
-        `(reference = $${values.length} OR (type='WALLET_TO_BANK' AND id IN (SELECT c.id FROM financial_commitments c JOIN banking_outbound_operations b ON b.external_operation_id=c.external_operation_id WHERE b.operation_reference = $${values.length})))`,
+        `(reference = ANY($${values.length}::text[]) OR (type='WALLET_TO_BANK' AND id IN (SELECT c.id FROM financial_commitments c JOIN banking_outbound_operations b ON b.external_operation_id=c.external_operation_id WHERE b.operation_reference = ANY($${values.length}::text[]))))`,
       );
     }
     if (q.customer?.trim()) {

@@ -13,6 +13,7 @@ import { isUsableCustomerClass } from '../customer-class/customer-class-assignme
 import { CUSTOMER_CLASS_CODE_PATTERN } from '../customer-class/customer-class.enums';
 
 import { FeeRuleDefinition } from './fee-rule.entity';
+import { parseFeeBands, type FeeBand } from './fee-bands';
 
 /**
  * V1-COMMERCIAL-03 — Fee Rule registry service (schema + administration foundation).
@@ -43,6 +44,8 @@ export interface FeeRuleCreateInput {
   percentageBps?: number | null;
   minimumFeeMinor?: string | number | null;
   maximumFeeMinor?: string | number | null;
+  /** Fee by amount range; replaces flat, percentage, minimum and maximum. */
+  amountBands?: unknown;
   vatBps?: number | null;
   effectiveFrom?: string | Date;
   effectiveTo?: string | Date | null;
@@ -55,6 +58,8 @@ export interface FeeRuleUpdateInput {
   percentageBps?: number | null;
   minimumFeeMinor?: string | number | null;
   maximumFeeMinor?: string | number | null;
+  /** Fee by amount range; replaces flat, percentage, minimum and maximum. */
+  amountBands?: unknown;
   vatBps?: number | null;
   effectiveTo?: string | Date | null;
   priority?: number;
@@ -73,6 +78,7 @@ export interface FeeRuleSafeProjection {
   percentageBps: number | null;
   minimumFeeMinor: string | null;
   maximumFeeMinor: string | null;
+  amountBands: FeeBand[] | null;
   vatBps: number | null;
   effectiveFrom: Date;
   effectiveTo: Date | null;
@@ -114,7 +120,14 @@ export class FeeRuleRegistryService {
     const minimumFeeMinor = this.parseOptionalMinor(input.minimumFeeMinor, 'minimumFeeMinor');
     const maximumFeeMinor = this.parseOptionalMinor(input.maximumFeeMinor, 'maximumFeeMinor');
     const vatBps = this.parseOptionalBps(input.vatBps, 'vatBps');
-    if (flatFeeMinor === null && percentageBps === null) {
+    const amountBands = parseFeeBands(input.amountBands);
+    this.assertBandsAlone(amountBands, [
+      flatFeeMinor,
+      percentageBps,
+      minimumFeeMinor,
+      maximumFeeMinor,
+    ]);
+    if (flatFeeMinor === null && percentageBps === null && amountBands === null) {
       throw new BadRequestException(
         'at least one pricing parameter is required (flatFeeMinor or percentageBps); use flatFeeMinor=0 for explicit ZERO/FREE rules',
       );
@@ -141,6 +154,35 @@ export class FeeRuleRegistryService {
     const run = async (m: EntityManager): Promise<FeeRuleDefinition> => {
       await this.assertTargetsExist(m, customerClassCode, agentClassId, institutionId);
       const repository = m.getRepository(FeeRuleDefinition);
+      // Two fees of the same rank for the same people cannot be told apart, so every payment they
+      // cover would be refused. Stop the second one here instead.
+      if (isActive) {
+        const clash = await m.query<Array<{ id: string }>>(
+          `SELECT id FROM fee_rules
+            WHERE product_code=$1::varchar AND currency=$2::varchar AND priority=$3::int
+              AND is_active AND deleted_at IS NULL
+              AND customer_class_code IS NOT DISTINCT FROM $4::varchar
+              AND agent_class_id IS NOT DISTINCT FROM $5::uuid
+              AND institution_id IS NOT DISTINCT FROM $6::uuid
+              AND (effective_to IS NULL OR effective_to > $7::timestamptz)
+              AND ($8::timestamptz IS NULL OR effective_from < $8::timestamptz)
+            LIMIT 1`,
+          [
+            productCode,
+            currency,
+            priority,
+            customerClassCode,
+            agentClassId,
+            institutionId,
+            effectiveFrom,
+            effectiveTo,
+          ],
+        );
+        if (clash.length > 0)
+          throw new ConflictException(
+            'Another fee for the same people was put into use after this one was asked for. Set the fee again.',
+          );
+      }
       const entity = repository.create({
         productCode,
         currency,
@@ -151,6 +193,7 @@ export class FeeRuleRegistryService {
         percentageBps,
         minimumFeeMinor,
         maximumFeeMinor,
+        amountBands,
         vatBps,
         effectiveFrom,
         effectiveTo,
@@ -207,7 +250,14 @@ export class FeeRuleRegistryService {
       if (input.maximumFeeMinor !== undefined)
         rule.maximumFeeMinor = this.parseOptionalMinor(input.maximumFeeMinor, 'maximumFeeMinor');
       if (input.vatBps !== undefined) rule.vatBps = this.parseOptionalBps(input.vatBps, 'vatBps');
-      if (rule.flatFeeMinor === null && rule.percentageBps === null) {
+      if (input.amountBands !== undefined) rule.amountBands = parseFeeBands(input.amountBands);
+      this.assertBandsAlone(rule.amountBands ?? null, [
+        rule.flatFeeMinor,
+        rule.percentageBps,
+        rule.minimumFeeMinor,
+        rule.maximumFeeMinor,
+      ]);
+      if (rule.flatFeeMinor === null && rule.percentageBps === null && !rule.amountBands) {
         throw new BadRequestException(
           'at least one pricing parameter must remain (flatFeeMinor or percentageBps)',
         );
@@ -462,6 +512,13 @@ export class FeeRuleRegistryService {
     return value;
   }
 
+  private assertBandsAlone(bands: FeeBand[] | null, others: unknown[]): void {
+    if (bands !== null && others.some((value) => value !== null && value !== undefined))
+      throw new BadRequestException(
+        'a fee by amount range cannot also have a flat fee, percentage, minimum or maximum',
+      );
+  }
+
   private parsePriority(value: unknown): number {
     if (value === undefined) return 0;
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value > 1000000) {
@@ -549,6 +606,7 @@ export class FeeRuleRegistryService {
       percentageBps: r.percentageBps,
       minimumFeeMinor: r.minimumFeeMinor,
       maximumFeeMinor: r.maximumFeeMinor,
+      amountBands: r.amountBands ?? null,
       vatBps: r.vatBps,
       effectiveFrom: r.effectiveFrom,
       effectiveTo: r.effectiveTo,
@@ -571,6 +629,7 @@ export class FeeRuleRegistryService {
       percentageBps: row.percentageBps,
       minimumFeeMinor: row.minimumFeeMinor,
       maximumFeeMinor: row.maximumFeeMinor,
+      amountBands: row.amountBands ?? null,
       vatBps: row.vatBps,
       effectiveFrom: row.effectiveFrom,
       effectiveTo: row.effectiveTo,

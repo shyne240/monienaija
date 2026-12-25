@@ -44,6 +44,7 @@ const STAFF_WORK = new RegExp(
     [
       'internal/(?:agents|aggregators|admin/agents|admin/support|agent-affiliations|institutions|institution-enrolments)',
       'internal/(?:customers|customer-classes|limits|limit-profiles|limit-assignments|limit-rules|product-governance)',
+      'internal/(?:products|fee-rules|commission-rules|reward-rules)',
       'internal/(?:compliance-cases|support|finance-operations|reconciliation|kyc/tier-policies)',
       'internal/a2/workforce/(?:roles|role-definitions|approvals|dashboard|institution-assignments)',
       'fees/calculate',

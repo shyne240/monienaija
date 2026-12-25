@@ -33,6 +33,9 @@ import { BankingWebhookService } from './banking-webhook.service';
 import { BankingDispatchWorker } from './banking-dispatch-worker.service';
 import { BankingCommitmentBridgeService } from './banking-commitment-bridge.service';
 import { BankingFeeBindingService } from './banking-fee-binding.service';
+import { WalletToBankPricingService } from './wallet-to-bank-pricing.service';
+import { CommercialAccountingModule } from '../commercial-accounting/commercial-accounting.module';
+import { CustomerClassModule } from '../customer-class/customer-class.module';
 import { BankingAgentFundingService } from './banking-agent-funding.service';
 import { AgentFloatFundingService } from './agent-float-funding.service';
 import { OperationalFundsVisibilityService } from './operational-funds-visibility.service';
@@ -123,6 +126,8 @@ export interface BankingRuntime {
     // Circular guard: banking does not depend on customer-beneficiary controllers.
     CustomerBeneficiaryModule,
     FeeRulesModule,
+    CommercialAccountingModule,
+    CustomerClassModule,
     LimitCatalogModule,
     PaymentModule,
     KycTierModule,
@@ -325,6 +330,7 @@ export interface BankingRuntime {
     BankingVirtualAccountService,
     BankingReconciliationService,
     BankingCommitmentBridgeService,
+    WalletToBankPricingService,
     BankingFeeBindingService,
     {
       provide: BankingAgentFundingService,

@@ -1,3 +1,4 @@
+import { namePeople } from '../operations/audit-people';
 import { createHash, randomUUID } from 'node:crypto';
 
 import { BadRequestException, ConflictException, Injectable, Optional } from '@nestjs/common';
@@ -89,6 +90,11 @@ export class PrivilegedActionApprovalService {
   async getApproval(approvalId: string): Promise<PrivilegedActionApprovalView | null> {
     const approval = await this.findApproval(approvalId);
     return approval ? this.toView(approval) : null;
+  }
+
+  /** Names of the staff who asked, so the approver sees a person instead of a login key. */
+  requesterNames(ids: string[]): Promise<Map<string, string>> {
+    return namePeople((sql, parameters) => this.approvalRepository.query(sql, parameters), ids);
   }
 
   async listApprovals(query: ListPrivilegedApprovalsQuery): Promise<ListPrivilegedApprovalsResult> {

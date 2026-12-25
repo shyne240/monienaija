@@ -39,6 +39,12 @@ if (newTestIdentityKey) {
   secrets.testIdentityKey = randomBytes(32).toString('base64');
   fs.writeFileSync(secretFile, JSON.stringify(secrets), { mode: 0o600 });
 }
+// Created by the owner's own request; without it the test copy keeps its two staff logins.
+const feePreparer = fs.existsSync(path.join(ROOT, 'scripts', 'test-fees-login.on'));
+if (feePreparer && !secrets.preparerPassword) {
+  secrets.preparerPassword = randomBytes(18).toString('base64url');
+  fs.writeFileSync(secretFile, JSON.stringify(secrets), { mode: 0o600 });
+}
 const REQUIRED = {
   BANKING_ENABLED: 'false',
   BANK_TO_WALLET_ENABLED: 'false',
@@ -95,6 +101,11 @@ Object.assign(process.env, REQUIRED, {
   A2_WORKFORCE_ENABLED: 'false',
   A5_PILOT_EMERGENCY_STOP: 'true',
   POA_UPLOADS_ENABLED: 'false',
+  // Fees are really charged on the test copy: VAT on top, commission paid to the agent at once.
+  COMMERCIAL_ACCOUNTING_ENABLED: 'true',
+  COMMERCIAL_ACCOUNTING_VAT_TREATMENT: 'EXCLUSIVE_ADD_ON',
+  COMMERCIAL_COMMISSION_ACCOUNTING_TREATMENT: 'AGENT_WALLET_NETTING',
+  COMMERCIAL_COMMISSION_RECOGNITION_TIMING: 'AT_COMPLETION',
 });
 require('ts-node').register({ transpileOnly: true });
 require('reflect-metadata');
@@ -331,67 +342,67 @@ async function main() {
   const { AuditService } = require('../src/operations/audit.service');
   const audit = app.get(AuditService);
   assertSafe(ds, config);
-  const checkerEmail = 'approval@monienaija.local';
-  const principal = principalFor(checkerEmail, config);
-  await ds.transaction(async (manager) => {
-    const credentials = await manager.query(
-      'SELECT id FROM local_admin_credentials WHERE email=$1',
-      [checkerEmail],
-    );
-    if (!credentials.length) {
-      const salt = randomBytes(16);
-      const hash = pbkdf2Sync(secrets.checkerPassword, salt, 10000, 32, 'sha256');
-      const encoded = [
-        'PBKDF2',
-        'sha256',
-        '10000',
-        salt.toString('base64url'),
-        hash.toString('base64url'),
-      ].join('$');
-      const id = randomUUID();
-      await manager.query(
-        'INSERT INTO local_admin_credentials (id,email,password_hash,hash_algorithm) VALUES ($1,$2,$3,$4)',
-        [id, checkerEmail, encoded, 'PBKDF2'],
+  const seedStaff = (checkerEmail, password, roleKey) =>
+    ds.transaction(async (manager) => {
+      const principal = principalFor(checkerEmail, config);
+      const credentials = await manager.query(
+        'SELECT id FROM local_admin_credentials WHERE email=$1',
+        [checkerEmail],
       );
-      await audit.record(manager, {
-        entityType: 'LOCAL_ADMIN_CREDENTIAL',
-        entityId: id,
-        action: 'LOCAL_ADMIN_CREDENTIAL_SEEDED',
-        actor: 'local-sms-test-fixture',
-        newValues: { email: checkerEmail },
-      });
-    }
-    const assignments = await manager.query(
-      "SELECT role_key FROM a2_finance_role_assignments WHERE principal_id=$1 AND status='ACTIVE'",
-      [principal],
-    );
-    if (assignments.some((row) => row.role_key !== 'FINANCE_CONTROLLER'))
-      throw new Error('Unexpected checker role; fixture refused.');
-    if (!assignments.length) {
-      const id = randomUUID();
-      const ref = financeRoleAssignmentReference(
-        principal,
-        'FINANCE_CONTROLLER',
-        config.environment,
+      if (!credentials.length) {
+        const salt = randomBytes(16);
+        const hash = pbkdf2Sync(password, salt, 10000, 32, 'sha256');
+        const encoded = [
+          'PBKDF2',
+          'sha256',
+          '10000',
+          salt.toString('base64url'),
+          hash.toString('base64url'),
+        ].join('$');
+        const id = randomUUID();
+        await manager.query(
+          'INSERT INTO local_admin_credentials (id,email,password_hash,hash_algorithm) VALUES ($1,$2,$3,$4)',
+          [id, checkerEmail, encoded, 'PBKDF2'],
+        );
+        await audit.record(manager, {
+          entityType: 'LOCAL_ADMIN_CREDENTIAL',
+          entityId: id,
+          action: 'LOCAL_ADMIN_CREDENTIAL_SEEDED',
+          actor: 'local-sms-test-fixture',
+          newValues: { email: checkerEmail },
+        });
+      }
+      const assignments = await manager.query(
+        "SELECT role_key FROM a2_finance_role_assignments WHERE principal_id=$1 AND status='ACTIVE'",
+        [principal],
       );
-      const scopes = config.roles.find((role) => role.roleKey === 'FINANCE_CONTROLLER').scopes;
-      await manager.query(
-        "INSERT INTO a2_finance_role_assignments (id,assignment_reference,assignment_version,principal_id,role_key,scopes,status,interim,initiated_scope,effective_from,effective_to,assigned_by,assigned_at,approval_ids,audit_references,record_version) VALUES ($1,$2,1,$3,'FINANCE_CONTROLLER',$4::jsonb,'ACTIVE',true,'SUPER_ADMIN_SCOPE',now(),now()+interval '100 years','local-sms-test-fixture',now(),'[]'::jsonb,'[]'::jsonb,1)",
-        [id, ref, principal, JSON.stringify(scopes)],
-      );
-      const event = await audit.record(manager, {
-        entityType: 'A2_FINANCE_ROLE_ASSIGNMENT',
-        entityId: id,
-        action: 'LOCAL_DEV_ROLE_ASSIGNED',
-        actor: 'local-sms-test-fixture',
-        newValues: { principalId: principal, roleKey: 'FINANCE_CONTROLLER' },
-      });
-      await manager.query(
-        'UPDATE a2_finance_role_assignments SET audit_references=$1::jsonb WHERE id=$2',
-        [JSON.stringify([event.id]), id],
-      );
-    }
-  });
+      if (assignments.some((row) => row.role_key !== roleKey))
+        throw new Error('Unexpected test staff role; fixture refused.');
+      if (!assignments.length) {
+        const id = randomUUID();
+        const ref = financeRoleAssignmentReference(principal, roleKey, config.environment);
+        const scopes = config.roles.find((role) => role.roleKey === roleKey).scopes;
+        await manager.query(
+          "INSERT INTO a2_finance_role_assignments (id,assignment_reference,assignment_version,principal_id,role_key,scopes,status,interim,initiated_scope,effective_from,effective_to,assigned_by,assigned_at,approval_ids,audit_references,record_version) VALUES ($1,$2,1,$3,$5,$4::jsonb,'ACTIVE',true,'SUPER_ADMIN_SCOPE',now(),now()+interval '100 years','local-sms-test-fixture',now(),'[]'::jsonb,'[]'::jsonb,1)",
+          [id, ref, principal, JSON.stringify(scopes), roleKey],
+        );
+        const event = await audit.record(manager, {
+          entityType: 'A2_FINANCE_ROLE_ASSIGNMENT',
+          entityId: id,
+          action: 'LOCAL_DEV_ROLE_ASSIGNED',
+          actor: 'local-sms-test-fixture',
+          newValues: { principalId: principal, roleKey },
+        });
+        await manager.query(
+          'UPDATE a2_finance_role_assignments SET audit_references=$1::jsonb WHERE id=$2',
+          [JSON.stringify([event.id]), id],
+        );
+      }
+    });
+  await seedStaff('approval@monienaija.local', secrets.checkerPassword, 'FINANCE_CONTROLLER');
+  // A preparer login exists only when the owner has asked for it by adding this file.
+  if (feePreparer)
+    await seedStaff('fees@monienaija.local', secrets.preparerPassword, 'FINANCE_PREPARER');
   await app.listen({ host: '127.0.0.1', port: 3100 });
   const { ProductionReadinessService } = require('../src/production/production-readiness.service');
   const readiness = await app.get(ProductionReadinessService).getReadiness();
@@ -467,6 +478,13 @@ async function main() {
       'Separate FINANCE_CONTROLLER test checker: approval@monienaija.local',
       'Password: ' + secrets.checkerPassword,
       '',
+      ...(feePreparer
+        ? [
+            'Fees and pricing login (starts changes, cannot approve): fees@monienaija.local',
+            'Password: ' + secrets.preparerPassword,
+            '',
+          ]
+        : []),
       'Use these only for this local test database. Enter the Robase key directly in Admin Web.',
       'Simulated wallet-to-wallet transfers between enrolled test accounts are enabled.',
       'Bank transfers go to a simulated bank. Real payments and live identity checks remain blocked.',

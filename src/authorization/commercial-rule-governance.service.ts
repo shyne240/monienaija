@@ -171,6 +171,7 @@ const ALLOWED_COMMERCIAL_REQUEST_DETAIL_KEYS = new Set([
   'percentageBps',
   'minimumFeeMinor',
   'maximumFeeMinor',
+  'amountBands',
   'vatBps',
   // Commissions
   'recipientType',

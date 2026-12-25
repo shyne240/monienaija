@@ -88,8 +88,8 @@ describe('Migration 0804 owner authority (real PostgreSQL)', () => {
       `SELECT timestamp::text AS timestamp, name FROM typeorm_migrations ORDER BY timestamp DESC LIMIT 22`,
     );
     expect(rows[0]).toEqual({
-      timestamp: '1785753601600',
-      name: 'SupportCaseNumbers1785753601600',
+      timestamp: '1785753601700',
+      name: 'FeeAmountRanges1785753601700',
     });
     expect(rows[4]).toEqual({
       timestamp: '1785753601300',

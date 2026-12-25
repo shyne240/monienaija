@@ -221,7 +221,8 @@ export class FinanceOperationsService {
 
     if (reference) {
       const exactId = push(reference.toLowerCase());
-      const like = push(this.likePattern(reference));
+      // A number is matched with or without the MN that earlier receipts carry.
+      const like = push(this.likePattern(reference.replace(/^MN(?=\d+$)/i, '')));
       conditions.push(`(
         j.id::text = ${exactId}
         OR j.reference ILIKE ${like} ESCAPE '\\'

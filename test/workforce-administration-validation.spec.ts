@@ -91,6 +91,7 @@ describe('Workforce administration request validation', () => {
     getApproval: jest.fn(),
     getVisibleApproval: jest.fn(),
     listApprovals: jest.fn(),
+    requesterNames: jest.fn(() => Promise.resolve(new Map())),
   };
   const authorization = { authorize: jest.fn() };
   const limits = { consume: jest.fn() };

@@ -44,6 +44,7 @@ interface FeeRuleCreateBody {
   percentageBps?: number | null;
   minimumFeeMinor?: string | number | null;
   maximumFeeMinor?: string | number | null;
+  amountBands?: unknown;
   vatBps?: number | null;
   effectiveFrom?: string;
   effectiveTo?: string | null;
@@ -57,6 +58,7 @@ interface FeeRuleUpdateBody {
   percentageBps?: number | null;
   minimumFeeMinor?: string | number | null;
   maximumFeeMinor?: string | number | null;
+  amountBands?: unknown;
   vatBps?: number | null;
   effectiveTo?: string | null;
   priority?: number;
@@ -316,6 +318,7 @@ export class FeeRuleRegistryController {
       percentageBps: body.percentageBps,
       minimumFeeMinor: body.minimumFeeMinor,
       maximumFeeMinor: body.maximumFeeMinor,
+      amountBands: body.amountBands,
       vatBps: body.vatBps,
       effectiveFrom: body.effectiveFrom,
       effectiveTo: body.effectiveTo,
@@ -341,6 +344,7 @@ export class FeeRuleRegistryController {
       percentageBps: body.percentageBps,
       minimumFeeMinor: body.minimumFeeMinor,
       maximumFeeMinor: body.maximumFeeMinor,
+      amountBands: body.amountBands,
       vatBps: body.vatBps,
       effectiveTo: body.effectiveTo,
       priority: body.priority,

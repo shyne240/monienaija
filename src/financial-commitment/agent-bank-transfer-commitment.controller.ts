@@ -27,6 +27,12 @@ class InitiateAgentBankTransferDto {
   @Matches(/^[1-9]\d{0,18}$/)
   amountMinor!: string;
 
+  /** The total shown to the person, fee included; a different total is refused. */
+  @IsOptional()
+  @IsString()
+  @Matches(/^[1-9]\d{0,18}$/)
+  totalDebitMinor?: string;
+
   @IsString()
   @Matches(/^NGN$/)
   currency!: string;
@@ -70,6 +76,7 @@ export class AgentBankTransferCommitmentController {
       pin: dto.pin,
       walletAccountId: dto.walletAccountId,
       amountMinor: dto.amountMinor,
+      totalDebitMinor: dto.totalDebitMinor,
       currency: dto.currency,
       beneficiaryId: dto.beneficiaryId,
       idempotencyKey: idempotencyKey ?? '',

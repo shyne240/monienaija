@@ -33,6 +33,7 @@ export interface EffectiveFeeValue {
   percentageBps: number | null;
   minimumFeeMinor: string | null;
   maximumFeeMinor: string | null;
+  amountBands?: Array<{ upToMinor: string | null; flatFeeMinor: string; percentageBps: number }>;
   vatBps: number | null;
   effectiveFrom: string | null;
   effectiveTo: string | null;
@@ -289,6 +290,7 @@ export class CustomerEffectiveConfigurationService {
           percentageBps: rule.percentageBps,
           minimumFeeMinor: rule.minimumFeeMinor,
           maximumFeeMinor: rule.maximumFeeMinor,
+          ...(rule.amountBands ? { amountBands: rule.amountBands } : {}),
           vatBps: rule.vatBps,
           effectiveFrom: rule.effectiveFrom.toISOString(),
           effectiveTo: rule.effectiveTo ? rule.effectiveTo.toISOString() : null,

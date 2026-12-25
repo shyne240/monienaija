@@ -913,8 +913,8 @@ describe('A19 Agent Funding (real PostgreSQL)', () => {
       `SELECT timestamp::text as timestamp, name FROM typeorm_migrations ORDER BY timestamp DESC LIMIT 1`,
     );
     expect(latest[0]).toEqual({
-      timestamp: '1785753601600',
-      name: 'SupportCaseNumbers1785753601600',
+      timestamp: '1785753601700',
+      name: 'FeeAmountRanges1785753601700',
     });
     const pool: Array<{ code: string }> = await dataSource.query(
       `SELECT code FROM ledger_accounts WHERE code='AGENT_FUNDING_POOL-NGN'`,
@@ -928,8 +928,8 @@ describe('A19 Agent Funding (real PostgreSQL)', () => {
       `SELECT timestamp::text as timestamp, name FROM typeorm_migrations ORDER BY timestamp DESC LIMIT 1`,
     );
     expect(latest[0]).toEqual({
-      timestamp: '1785753601600',
-      name: 'SupportCaseNumbers1785753601600',
+      timestamp: '1785753601700',
+      name: 'FeeAmountRanges1785753601700',
     });
   });
 });

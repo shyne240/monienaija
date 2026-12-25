@@ -407,7 +407,7 @@ describe('B11 Wallet to Bank investigation (real PostgreSQL)', () => {
          JOIN withdrawals w ON w.id=eo.resource_id WHERE fc.id=$1`,
       [commitmentId],
     );
-    expect(row!.payment_reference).toMatch(/^MN\d{6,}$/);
+    expect(row!.payment_reference).toMatch(/^\d{6,}$/);
     return row!.payment_reference;
   }
 

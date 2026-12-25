@@ -30,6 +30,7 @@ import { ExternalOperationService } from '../partner/external-operation.service'
 import { WithdrawalService } from '../withdrawal/withdrawal.service';
 import { WalletFinancialBoundaryService } from '../wallet/wallet-financial-boundary.service';
 import { BankingCommitmentBridgeService } from '../banking/banking-commitment-bridge.service';
+import { CommercialAccountingService } from '../commercial-accounting/commercial-accounting.service';
 import { BankingFeeBindingService } from '../banking/banking-fee-binding.service';
 import { AgentTransactionAuthorizationService } from '../agent/agent-transaction-authorization.service';
 import { AgentService } from '../agent/agent-service.enum';
@@ -54,6 +55,8 @@ export interface InitiateFinancialCommitment {
   note?: string;
   walletAccountId: string;
   amountMinor: string;
+  /** The total the person was shown, fee included. When sent, a different total is refused. */
+  totalDebitMinor?: string;
   currency: string;
   /** Customer-owned bank beneficiary selected by the authenticated principal. */
   beneficiaryId: string;
@@ -75,6 +78,8 @@ export interface InitiateAgentBankTransferCommitment {
    */
   walletAccountId?: string;
   amountMinor: string;
+  /** The total the person was shown, fee included. When sent, a different total is refused. */
+  totalDebitMinor?: string;
   currency: string;
   /** Agent-owned bank beneficiary selected by the authenticated principal. */
   beneficiaryId: string;
@@ -94,6 +99,8 @@ interface ParticipantPlan {
   agentClassId: string | null;
   walletId: string;
   amountMinor: string;
+  /** The total the person was shown, fee included. When sent, a different total is refused. */
+  totalDebitMinor?: string;
   currency: string;
   target: string;
   beneficiaryId: string;
@@ -120,6 +127,7 @@ export class FinancialCommitmentService {
     private readonly authority: WithdrawalExecutionAuthority,
     private readonly bankingBridge: BankingCommitmentBridgeService,
     private readonly fees: BankingFeeBindingService,
+    private readonly accounting: CommercialAccountingService,
     private readonly agentAuthorization: AgentTransactionAuthorizationService,
     @Inject(OutboxService) @Optional() private readonly outboxService?: OutboxService,
     // Arena 12 rollout gate for CUSTOMER-INITIATED outbound transfers. Optional so the manual
@@ -235,6 +243,7 @@ export class FinancialCommitmentService {
       agentClassId: null,
       walletId,
       amountMinor,
+      totalDebitMinor: input.totalDebitMinor,
       currency,
       target,
       beneficiaryId,
@@ -325,6 +334,7 @@ export class FinancialCommitmentService {
       agentClassId: authorization.context.agentClassId ?? null,
       walletId,
       amountMinor,
+      totalDebitMinor: input.totalDebitMinor,
       currency,
       target,
       beneficiaryId,
@@ -683,23 +693,30 @@ export class FinancialCommitmentService {
         input.target,
       ],
     );
-    // Pricing is bound alongside the commitment, before dispatch is ever possible. The committed
-    // amount is what the customer approved, so the bound pricing must agree with it exactly: if an
-    // approved fee rule would charge a different total, this refuses rather than debiting an amount
-    // the customer never authorized, and rather than silently absorbing the fee. No fee rule means no
-    // fee binding, which is the current production state.
+    // The fee is fixed with the transfer, before anything can be sent: the bank account receives the
+    // amount, and the fee and VAT are held from the wallet on top of it. They are earned when the bank
+    // confirms and returned in full if the transfer fails. No approved fee means nothing is held.
     const pricing = await this.fees.bindForCommittedOperationInTransaction(manager, {
       externalOperationId: operation.externalOperationId,
       institutionId: wallet.institution_id,
+      payer: { kind: input.kind, id: input.id },
       walletId: input.walletId,
       currency: input.currency,
-      committedAmountMinor: input.amountMinor,
+      amountMinor: input.amountMinor,
     });
-    if (pricing && pricing.customerDebitMinor !== input.amountMinor) {
-      throw new ConflictException(
-        'Committed amount does not match the authorized customer debit for this operation',
-      );
-    }
+    if (
+      input.totalDebitMinor !== undefined &&
+      input.totalDebitMinor !== (pricing?.customerDebitMinor ?? input.amountMinor)
+    )
+      throw new ConflictException('The fee has changed. Please check the new total and try again.');
+    if (pricing)
+      await this.accounting.holdBankTransferFee(manager, {
+        commitmentId,
+        currency: input.currency,
+        feeMinor: pricing.serviceFeeMinor,
+        vatMinor: pricing.taxMinor,
+        payerLedgerAccountId: wallet.ledger_account_id,
+      });
 
     // The durable dispatch intent is created HERE, inside the authorization transaction, so there is
     // no interval in which a commitment is authorized but has no dispatch record, and none in which a

@@ -149,7 +149,7 @@ export async function recordWalletToBankCommissionInTransaction(
     commissionEngine: CommissionEngine;
     snapshots: CommercialDecisionSnapshotService;
     /**
-     * `service_fee_minor + tax_minor` from the settled binding, or **null** when no approved rule
+     * `service_fee_minor` from the settled binding, without VAT (VAT is never ours to share), or **null** when no approved rule
      * priced the route. Null is `NOT_CONFIGURED`, and must never be coerced to "0".
      */
     settledFeeMinor: string | null;
@@ -268,7 +268,9 @@ export async function recordWalletToBankCommissionInTransaction(
       // ambiguous for an agent, whose wallet is not selected by customer_id alone.
       feePayerLedgerAccountId: payerLedgerAccountId,
       feePayerCustomerId: principalId,
-      feeDecision: feeDecisionEvidence as unknown as Record<string, unknown>,
+      // The fee was held with the transfer and is earned by its own journal at this same settlement;
+      // only the commission is posted here, so the fee can never be charged twice.
+      feeDecision: { status: 'HELD_SEPARATELY' },
       commissionDecision: commissionDecision as unknown as Record<string, unknown>,
     });
     commissionDecision = annotateCommissionDecisionWithPosting(

@@ -11,6 +11,8 @@ import {
 } from 'typeorm';
 import type { ValueTransformer } from 'typeorm';
 
+import type { FeeBand } from './fee-bands';
+
 /**
  * V1-COMMERCIAL-03 — fee rule DEFINITION (registry row), not a charge.
  *
@@ -46,7 +48,10 @@ const nullableBigintTransformer: ValueTransformer = {
 @Check('chk_fee_rules_vat', 'vat_bps IS NULL OR (vat_bps >= 0 AND vat_bps <= 10000)')
 @Check('chk_fee_rules_effective', 'effective_to IS NULL OR effective_to > effective_from')
 @Check('chk_fee_rules_version', 'version > 0')
-@Check('chk_fee_rules_params', 'flat_fee_minor IS NOT NULL OR percentage_bps IS NOT NULL')
+@Check(
+  'chk_fee_rules_params',
+  'flat_fee_minor IS NOT NULL OR percentage_bps IS NOT NULL OR amount_bands IS NOT NULL',
+)
 @Check(
   'chk_fee_rules_min_max',
   'minimum_fee_minor IS NULL OR maximum_fee_minor IS NULL OR minimum_fee_minor <= maximum_fee_minor',
@@ -97,6 +102,10 @@ export class FeeRuleDefinition {
     nullable: true,
   })
   maximumFeeMinor!: string | null;
+
+  /** Fee by amount range. When present, flat, percentage, minimum and maximum are all null. */
+  @Column({ name: 'amount_bands', type: 'jsonb', nullable: true })
+  amountBands!: FeeBand[] | null;
 
   @Column({ name: 'vat_bps', type: 'integer', nullable: true })
   vatBps!: number | null;

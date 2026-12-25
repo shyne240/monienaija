@@ -4,8 +4,9 @@ import { EntityManager } from 'typeorm';
 import { PaymentType } from './payment.enums';
 
 /**
- * Customer-facing reference: MN and at least six digits, counting upwards (MN000091, MN000092 …).
- * It grows to seven digits on its own after MN999999. Records made earlier keep their longer form.
+ * Customer-facing reference: a plain number of at least six digits, counting upwards (000109,
+ * 000110 …). It grows to seven digits on its own after 999999. Earlier records keep the MN form
+ * already printed on their receipts.
  */
 export async function nextPaymentReference(manager: EntityManager): Promise<string> {
   const result: unknown = await manager.query(
@@ -17,7 +18,7 @@ export async function nextPaymentReference(manager: EntityManager): Promise<stri
   if (typeof sequence !== 'string' || sequence.length === 0) {
     throw new ConflictException('Payment reference sequence is unavailable');
   }
-  return `MN${sequence.padStart(6, '0')}`;
+  return sequence.padStart(6, '0');
 }
 
 @Injectable()

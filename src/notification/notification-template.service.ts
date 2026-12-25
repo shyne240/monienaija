@@ -38,6 +38,14 @@ function stripControlCharacters(value: string): string {
 /** Plain-text, allowlist-only templates. There is deliberately no expression or property evaluator. */
 /** MonieNaija's own transaction reference; never a code, so its digits are safe to show. */
 const TRANSACTION_REFERENCE = /^MN\d{6,12}$/;
+/**
+ * The plain-number form (000109). On its own it looks like a one-time code, so it is trusted only
+ * as the `reference` of an event about money, which the server fills from the transaction itself.
+ */
+const PLAIN_REFERENCE = /^\d{6,12}$/;
+const MONEY_EVENT = /^(?:transfer|deposit|withdrawal|customer\.funding)\./;
+const isTransactionReference = (value: string, eventType: string): boolean =>
+  TRANSACTION_REFERENCE.test(value) || (MONEY_EVENT.test(eventType) && PLAIN_REFERENCE.test(value));
 
 @Injectable()
 export class NotificationTemplateService {
@@ -113,7 +121,8 @@ export class NotificationTemplateService {
         if (typeof raw !== 'string') continue;
         const candidate =
           key === 'reference' ? (raw.length > 20 ? raw.slice(0, 8) : raw) : raw.slice(0, 8);
-        if (this.isSafePublicReference(candidate)) safe[key] = candidate;
+        if (this.isSafePublicReference(candidate, key === 'reference' ? canonical : ''))
+          safe[key] = candidate;
       }
     }
     if (variables.includes('status')) {
@@ -346,15 +355,16 @@ export class NotificationTemplateService {
     return this.render(canonical, 'SMS', { subject: null, body: def.body }, payload).body;
   }
 
-  private isSafePublicReference(candidate: string): boolean {
+  private isSafePublicReference(candidate: string, eventType: string): boolean {
+    const ownReference = isTransactionReference(candidate, eventType);
     const publicShape =
-      TRANSACTION_REFERENCE.test(candidate) ||
+      ownReference ||
       /^(?:CF|FUND|SUP|TRF|REF|AG|SAMPLE|CASH_TO_CASH)-[A-Za-z0-9_-]+$/i.test(candidate) ||
       /^[a-f0-9]{8}$/i.test(candidate);
     if (
       !publicShape ||
       candidate.length > 20 ||
-      (!TRANSACTION_REFERENCE.test(candidate) && candidate.replace(/\D/g, '').length >= 6) ||
+      (!ownReference && candidate.replace(/\D/g, '').length >= 6) ||
       /otp|pin|password|passcode|credential|secret|token|api.?key|ledger|journal|robe_/i.test(
         candidate,
       )
@@ -373,7 +383,7 @@ export class NotificationTemplateService {
     payload: Record<string, unknown>,
   ): Record<string, string> {
     const referenceSource =
-      typeof payload.reference === 'string' && TRANSACTION_REFERENCE.test(payload.reference)
+      typeof payload.reference === 'string' && isTransactionReference(payload.reference, eventType)
         ? payload.reference
         : eventType === 'transfer.completed' && typeof payload.transferId === 'string'
           ? payload.transferId.slice(0, 8)
@@ -388,13 +398,13 @@ export class NotificationTemplateService {
     let reference = 'your request';
     // Restrict public references to known display-reference shapes or a short UUID prefix.
     // Never copy arbitrary user text, a long digit sequence, or a credential-looking value.
+    const ownReference =
+      candidate === payload.reference && isTransactionReference(candidate, eventType);
     const publicShape =
-      TRANSACTION_REFERENCE.test(candidate) ||
+      ownReference ||
       /^(?:CF|FUND|SUP|TRF|REF|AG|SAMPLE|CASH_TO_CASH)-[A-Za-z0-9_-]+$/i.test(candidate) ||
       /^[a-f0-9]{8}$/i.test(candidate);
-    const digitCount = TRANSACTION_REFERENCE.test(candidate)
-      ? 0
-      : candidate.replace(/\D/g, '').length;
+    const digitCount = ownReference ? 0 : candidate.replace(/\D/g, '').length;
     const sensitiveWord =
       /otp|pin|password|passcode|credential|secret|token|api.?key|ledger|journal|robe_/i.test(
         candidate,

@@ -58,10 +58,10 @@ describe('payment lifecycle', () => {
       '00000000-0000-4000-8000-000000000001',
     );
 
-    expect(reference).toBe('MN000012');
+    expect(reference).toBe('000012');
     expect(queries).toHaveLength(2);
     expect(queries[1]?.parameters).toEqual([
-      'MN000012',
+      '000012',
       PaymentType.DEPOSIT,
       '00000000-0000-4000-8000-000000000001',
     ]);

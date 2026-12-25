@@ -232,6 +232,11 @@ interface PreviewFeeSectionBody {
     percentageBps: number | null;
     minimumFeeMinor: string | null;
     maximumFeeMinor: string | null;
+    amountBands?: Array<{
+      upToMinor: string | null;
+      flatFeeMinor: string;
+      percentageBps: number;
+    }>;
     vatBps: number | null;
     priority: number;
     effectiveFrom: string;

@@ -105,6 +105,7 @@ const SHARED_DAILY_OUTBOUND = ['SharedCustomerDailyOutboundAllowance178575360130
 const CUSTOMER_NOTIFICATIONS = [
   'ScheduledTransfers1785753601500',
   'SupportCaseNumbers1785753601600',
+  'FeeAmountRanges1785753601700',
 ] as const;
 
 // Arena 9 appended the Monnify Bank→Wallet journey (0900) and its governed return refunds (0901).
@@ -116,8 +117,8 @@ const MONNIFY_ONLY = [
 
 // Arena 10 appended the settlement-report reconciliation (0910) after both Banking
 // identities. The combined head is the newest published identity.
-const COMBINED_HEAD_TIMESTAMP = 1785753601600;
-const COMBINED_HEAD_NAME = 'SupportCaseNumbers1785753601600';
+const COMBINED_HEAD_TIMESTAMP = 1785753601700;
+const COMBINED_HEAD_NAME = 'FeeAmountRanges1785753601700';
 
 interface MigrationFile {
   timestamp: number;

@@ -333,6 +333,9 @@ export class ExternalSettlementService {
         },
         operation.id,
       );
+      const feeReturnJournalId = (await this.holdsBankFee(manager, commitment.id))
+        ? await this.feeAccounting().returnBankTransferFee(manager, commitment.id)
+        : null;
       await this.resolveCommitmentLimits(manager, commitment.idempotency_key, 'RELEASE');
       const updatedCommitment = await manager.query<Array<{ id: string }>>(
         `WITH changed AS (UPDATE financial_commitments SET state='RELEASED', resolution_journal_id=$2, resolved_at=clock_timestamp()
@@ -361,6 +364,7 @@ export class ExternalSettlementService {
           externalOperationId: operation.id,
           reservationJournalId: commitment.reservation_journal_id,
           releaseJournalId: journalId,
+          ...(feeReturnJournalId ? { feeReturnJournalId } : {}),
           providerReferenceHash: verification.providerReferenceHash,
           providerObservedAt: verification.observedAt,
         },
@@ -1272,22 +1276,26 @@ export class ExternalSettlementService {
     },
   ): Promise<{ commissionStatus: string; commissionMinor: string; replayed: boolean } | null> {
     if (input.operation.operationType !== OUTBOUND_BANK_SETTLEMENT_OPERATION) return null;
-    if (!this.commissionEngine || !this.decisionSnapshots) {
-      // Commercial composition is absent: record nothing rather than pretend the decision was NONE.
-      return null;
-    }
     const bindings = await manager.query<Array<{ service_fee_minor: string; tax_minor: string }>>(
       `SELECT service_fee_minor::text AS service_fee_minor, tax_minor::text AS tax_minor
          FROM banking_operation_fee_bindings WHERE external_operation_id = $1`,
       [input.operation.id],
     );
+    if (bindings[0] && (await this.holdsBankFee(manager, input.commitmentId)))
+      await this.feeAccounting().earnBankTransferFee(manager, {
+        commitmentId: input.commitmentId,
+        currency: input.operation.currency,
+        feeMinor: bindings[0].service_fee_minor,
+        vatMinor: bindings[0].tax_minor,
+      });
+    if (!this.commissionEngine || !this.decisionSnapshots) {
+      // Commercial composition is absent: record nothing rather than pretend the decision was NONE.
+      return null;
+    }
     // Zero bindings is legitimate and is NOT "a free transfer": `bindForCommittedOperationInTransaction`
     // records nothing at all when no approved rule prices the route, so the absence itself means the
     // route is unpriced. That is a fee decision of NOT_CONFIGURED, kept distinct from a bound zero fee.
-    const feeMinor =
-      bindings.length === 0
-        ? null
-        : (BigInt(bindings[0]!.service_fee_minor) + BigInt(bindings[0]!.tax_minor)).toString();
+    const feeMinor = bindings.length === 0 ? null : bindings[0]!.service_fee_minor;
 
     const outcome = await recordWalletToBankCommissionInTransaction(
       {
@@ -1316,6 +1324,21 @@ export class ExternalSettlementService {
       commissionMinor,
       replayed: outcome.replayed,
     };
+  }
+
+  private async holdsBankFee(manager: EntityManager, commitmentId: string): Promise<boolean> {
+    const rows = await manager.query<Array<{ id: string }>>(
+      'SELECT id FROM ledger_journals WHERE idempotency_key=$1',
+      [`wallet-to-bank-fee-hold:${commitmentId}`],
+    );
+    return rows.length > 0;
+  }
+
+  /** A held fee must be earned or returned with its transfer; finishing without it would strand it. */
+  private feeAccounting(): CommercialAccountingService {
+    if (!this.commercialAccounting)
+      throw new ServiceUnavailableException('Held bank transfer fee cannot be released');
+    return this.commercialAccounting;
   }
 
   private async resolveCommitmentLimits(

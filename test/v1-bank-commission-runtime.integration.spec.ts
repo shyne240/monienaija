@@ -262,7 +262,8 @@ describe('PR27 wallet-to-bank commission at settlement (real PostgreSQL)', () =>
     // no in-test seeder can fully rebuild. Instead only the two authored-rule tables are cleared, so
     // each test starts with exactly the rules it declares and nothing inherited from the previous one.
     await dataSource.query(`DELETE FROM commission_rules`);
-    await dataSource.query(`DELETE FROM fee_rules`);
+    // Transfers keep a link to the fee they paid, so old fees are switched off, not deleted.
+    await dataSource.query(`UPDATE fee_rules SET is_active=false`);
     await provisionCommercialAccounts();
     // Banks are truncated with everything else, and the agent beneficiary resolution joins an ACTIVE,
     // NIP-supported bank — so they must be re-seeded for each test, not once per suite.

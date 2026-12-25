@@ -237,9 +237,17 @@ export class A2WorkforceAdministrationController {
       limit: q.limit,
       offset: q.offset,
     });
+    const names = await this.approvals.requesterNames(
+      result.items.map((item) => item.requesterPrincipalId),
+    );
     return {
       ...result,
-      items: await Promise.all(result.items.map((item) => this.withAuthority(item))),
+      items: await Promise.all(
+        result.items.map(async (item) => ({
+          ...(await this.withAuthority(item)),
+          requesterName: names.get(item.requesterPrincipalId) ?? null,
+        })),
+      ),
     };
   }
   /**

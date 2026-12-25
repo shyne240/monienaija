@@ -6,6 +6,8 @@ import { LedgerEntryDirection } from '../ledger/ledger.enums';
 import type { PostJournalLineCommand } from '../ledger/ledger.types';
 import { WalletAccount } from '../wallet/wallet-account.entity';
 import { LedgerAccount } from '../ledger/ledger-account.entity';
+import { LedgerJournal } from '../ledger/ledger-journal.entity';
+import { LedgerLine } from '../ledger/ledger-line.entity';
 
 import { CommercialAccountingConfigService } from './commercial-accounting-config.service';
 import {
@@ -96,6 +98,14 @@ export interface AccountingOutcome {
   legs: AccountingLegEvidence[];
 }
 
+export interface BankTransferFeeInput {
+  commitmentId: string;
+  currency: string;
+  feeMinor: string;
+  vatMinor: string;
+}
+
+export const BANK_FEE_HOLD_ACCOUNT_CODE = 'PAYMENT-BANK_FEE_HOLD-NGN';
 const ACCOUNTING_UNIT = 'CUSTOMER_FUNDS';
 const ACCOUNTING_CURRENCY = 'NGN';
 
@@ -464,6 +474,140 @@ export class CommercialAccountingService {
       feeCollected,
       legs: legsEvidence,
     };
+  }
+
+  /**
+   * Bank transfers are finished by the bank, not by us, so their fee is taken in two steps: held
+   * with the transfer, then earned when the bank confirms, or given back when it does not. The
+   * amounts are the ones fixed on the operation's fee binding; nothing is priced again here.
+   */
+  async holdBankTransferFee(
+    manager: EntityManager,
+    input: BankTransferFeeInput & { payerLedgerAccountId: string },
+  ): Promise<string | null> {
+    const total = BigInt(input.feeMinor) + BigInt(input.vatMinor);
+    if (total === 0n) return null;
+    return this.ledgerService.postJournalInTransaction(manager, {
+      idempotencyKey: `wallet-to-bank-fee-hold:${input.commitmentId}`,
+      currency: input.currency,
+      accountingUnit: ACCOUNTING_UNIT,
+      reference: input.commitmentId,
+      correlationId: input.commitmentId,
+      description: 'Bank transfer fee held',
+      metadata: this.bankFeeMetadata(input, 'BANK_TRANSFER_FEE_HELD'),
+      lines: [
+        {
+          accountId: input.payerLedgerAccountId,
+          direction: LedgerEntryDirection.DEBIT,
+          amountMinor: total.toString(),
+        },
+        {
+          accountId: await this.bankFeeHoldAccount(manager),
+          direction: LedgerEntryDirection.CREDIT,
+          amountMinor: total.toString(),
+        },
+      ],
+    });
+  }
+
+  /** The bank confirmed the transfer: the held fee becomes income, the held VAT is owed to FIRS. */
+  async earnBankTransferFee(
+    manager: EntityManager,
+    input: BankTransferFeeInput,
+  ): Promise<string | null> {
+    const total = BigInt(input.feeMinor) + BigInt(input.vatMinor);
+    if (total === 0n || !(await this.findBankFeeHold(manager, input.commitmentId))) return null;
+    const lines: PostJournalLineCommand[] = [
+      {
+        accountId: await this.bankFeeHoldAccount(manager),
+        direction: LedgerEntryDirection.DEBIT,
+        amountMinor: total.toString(),
+      },
+    ];
+    for (const [role, amount] of [
+      [CommercialAccountingFamilyRole.FEE_REVENUE, input.feeMinor],
+      [CommercialAccountingFamilyRole.VAT_PAYABLE, input.vatMinor],
+    ] as const) {
+      if (BigInt(amount) === 0n) continue;
+      const account = await this.registryService.resolveRequiredAccountInTransaction(manager, role);
+      lines.push({
+        accountId: account.id,
+        direction: LedgerEntryDirection.CREDIT,
+        amountMinor: amount,
+      });
+    }
+    return this.ledgerService.postJournalInTransaction(manager, {
+      idempotencyKey: `wallet-to-bank-fee:${input.commitmentId}`,
+      currency: input.currency,
+      accountingUnit: ACCOUNTING_UNIT,
+      reference: input.commitmentId,
+      correlationId: input.commitmentId,
+      description: 'Bank transfer fee earned',
+      metadata: this.bankFeeMetadata(input, 'BANK_TRANSFER_FEE_EARNED'),
+      lines,
+    });
+  }
+
+  /** The transfer failed: the payer gets the whole held fee back, by exact reversal of the hold. */
+  async returnBankTransferFee(
+    manager: EntityManager,
+    commitmentId: string,
+  ): Promise<string | null> {
+    const hold = await this.findBankFeeHold(manager, commitmentId);
+    if (!hold) return null;
+    const lines = await manager.getRepository(LedgerLine).find({
+      where: { journalId: hold.id },
+      order: { lineNumber: 'ASC' },
+    });
+    return this.ledgerService.postReversalInTransaction(manager, {
+      idempotencyKey: `wallet-to-bank-fee-return:${commitmentId}`,
+      currency: hold.currency,
+      accountingUnit: hold.accountingUnit,
+      reference: commitmentId,
+      correlationId: commitmentId,
+      description: 'Bank transfer fee returned',
+      reversalOfJournalId: hold.id,
+      metadata: { commitmentId, accountingPurpose: 'BANK_TRANSFER_FEE_RETURNED' },
+      lines: lines.map((line) => ({
+        accountId: line.ledgerAccountId,
+        amountMinor: line.amountMinor,
+        direction:
+          line.direction === LedgerEntryDirection.DEBIT
+            ? LedgerEntryDirection.CREDIT
+            : LedgerEntryDirection.DEBIT,
+      })),
+    });
+  }
+
+  private bankFeeMetadata(input: BankTransferFeeInput, purpose: string): Record<string, unknown> {
+    return {
+      commitmentId: input.commitmentId,
+      productCode: 'WALLET_TO_BANK',
+      accountingPurpose: purpose,
+      feeMinor: input.feeMinor,
+      vatMinor: input.vatMinor,
+    };
+  }
+
+  private async findBankFeeHold(
+    manager: EntityManager,
+    commitmentId: string,
+  ): Promise<LedgerJournal | null> {
+    return manager
+      .getRepository(LedgerJournal)
+      .findOne({ where: { idempotencyKey: `wallet-to-bank-fee-hold:${commitmentId}` } });
+  }
+
+  private async bankFeeHoldAccount(manager: EntityManager): Promise<string> {
+    const account = await manager
+      .getRepository(LedgerAccount)
+      .findOne({ where: { code: BANK_FEE_HOLD_ACCOUNT_CODE, isActive: true } });
+    if (!account)
+      throw new CommercialAccountingBlockedError(
+        'COMMERCIAL_FEE_HOLD_ACCOUNT_UNAVAILABLE',
+        'the account that holds bank transfer fees is not available',
+      );
+    return account.id;
   }
 
   /**

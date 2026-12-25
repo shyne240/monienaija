@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 
+import type { FeeBand } from '../fee-rules/fee-bands';
 import type { AuthorizationPrincipal } from '../authorization/authorization.types';
 import type { Environment } from '../config/environment';
 import { CommissionRuleResolverService } from '../commission/commission-rule-resolver.service';
@@ -1071,6 +1072,7 @@ export class EffectiveConfigurationPreviewService {
         percentageBps: number | null;
         minimumFeeMinor: string | null;
         maximumFeeMinor: string | null;
+        amountBands?: FeeBand[];
         vatBps: number | null;
         priority: number;
         effectiveFrom: string;
@@ -1149,6 +1151,7 @@ export class EffectiveConfigurationPreviewService {
       percentageBps: rule.percentageBps,
       minimumFeeMinor: rule.minimumFeeMinor,
       maximumFeeMinor: rule.maximumFeeMinor,
+      ...(rule.amountBands ? { amountBands: rule.amountBands } : {}),
       vatBps: rule.vatBps,
       priority: rule.priority,
       effectiveFrom: rule.effectiveFrom.toISOString(),

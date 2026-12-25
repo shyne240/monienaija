@@ -8,8 +8,8 @@
  * PostgreSQL with real workforce sessions, using the SAME resolvers the money movement uses:
  *
  *   WALLET_TO_BANK (outbound)
- *     - fee:   the effective-configuration preview vs `selectCurrentWalletToBankFeeRule` — the exact
- *              selector `BankingFeeBindingService` (called inside the commitment's SERIALIZABLE
+ *     - fee:   the effective-configuration preview vs `FeeRuleResolverService` — the exact
+ *              resolver `BankingFeeBindingService` (called inside the commitment's SERIALIZABLE
  *              transaction) and the customer/agent pricing preview both use.
  *     - limit: the preview vs `LimitEnforcementService.enforceWithManager`, the engine that admits or
  *              refuses the commitment.
@@ -48,7 +48,10 @@ import { A2FinanceRoleAssignment } from '../src/authorization/workforce-authenti
 import { A2WorkforceSessionService } from '../src/authorization/workforce-session.service';
 import { A2_WORKFORCE_CONFIG } from '../src/authorization/workforce-oidc.service';
 import { workforceConfiguration } from '../src/authorization/workforce-configuration';
-import { selectCurrentWalletToBankFeeRule } from '../src/banking/banking-fee-rule-selection';
+import {
+  FeeRuleResolverService,
+  type ResolvedFeeRule,
+} from '../src/fee-rules/fee-rule-resolver.service';
 import { LimitEnforcementService } from '../src/limit-catalog/limit-enforcement.service';
 import { BANK_TO_WALLET, WALLET_TO_BANK } from '../src/product-catalog/banking-product-identities';
 import { ProductCatalogSeedService } from '../src/product-catalog/product-catalog-seed.service';
@@ -70,6 +73,7 @@ describe('PR27 bank direction parity — preview vs runtime (real PostgreSQL)', 
   let app: NestFastifyApplication;
   let sessions: A2WorkforceSessionService;
   let limits: LimitEnforcementService;
+  let runtimeFeeRule: () => Promise<ResolvedFeeRule | null>;
   const ORIGINAL_NODE_ENV = process.env.NODE_ENV;
 
   beforeAll(async () => {
@@ -238,6 +242,13 @@ describe('PR27 bank direction parity — preview vs runtime (real PostgreSQL)', 
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
 
+    runtimeFeeRule = async () =>
+      (
+        await moduleRef.get(FeeRuleResolverService).resolveWithManager(dataSource.manager, {
+          productCode: WALLET_TO_BANK.productCode,
+          currency: CURRENCY,
+        })
+      ).rule ?? null;
     sessions = moduleRef.get(A2WorkforceSessionService);
     limits = moduleRef.get(LimitEnforcementService);
   }, 180_000);
@@ -402,14 +413,13 @@ describe('PR27 bank direction parity — preview vs runtime (real PostgreSQL)', 
         postsJournalLegs: false,
       });
 
-      // RUNTIME half: the exact function BankingFeeBindingService calls inside the commitment's
+      // RUNTIME half: the resolver that prices the transfer inside the commitment's
       // SERIALIZABLE transaction.
-      const runtimeRule = await selectCurrentWalletToBankFeeRule(dataSource.manager, CURRENCY);
+      const runtimeRule = await runtimeFeeRule();
       expect(runtimeRule).not.toBeNull();
-      expect(runtimeRule!.product_code).toBe(WALLET_TO_BANK.productCode);
-      expect(runtimeRule!.flat_fee_minor).toBe('100');
+      expect(runtimeRule!.flatFeeMinor).toBe('100');
       // ... and it is the same ROW the preview resolved, not merely an equal-looking one.
-      expect(runtimeRule!.id).toBe(body.fee.rule.ruleId);
+      expect(runtimeRule!.ruleId).toBe(body.fee.rule.ruleId);
 
       // No money moved: the preview and the selector are reads.
       const journals = await dataSource.query<Array<{ count: string }>>(
@@ -1114,7 +1124,7 @@ describe('PR27 bank direction parity — preview vs runtime (real PostgreSQL)', 
         direction: 'INCOMING',
         amountMinor: '750000',
       });
-      const outboundFeeRule = await selectCurrentWalletToBankFeeRule(dataSource.manager, CURRENCY);
+      const outboundFeeRule = await runtimeFeeRule();
       const outboundRuntime = await dataSource.transaction((manager) =>
         limits.enforceWithManager(manager, {
           principalType: 'CUSTOMER',
@@ -1163,8 +1173,8 @@ describe('PR27 bank direction parity — preview vs runtime (real PostgreSQL)', 
                 fee: {
                   previewStatus: outbound.fee.status,
                   previewComputed: outbound.fee.computed,
-                  runtimeRuleId: outboundFeeRule?.id ?? null,
-                  sameRuleRow: outboundFeeRule?.id === outbound.fee.rule?.ruleId,
+                  runtimeRuleId: outboundFeeRule?.ruleId ?? null,
+                  sameRuleRow: outboundFeeRule?.ruleId === outbound.fee.rule?.ruleId,
                 },
                 statutoryCharges: {
                   status: outbound.statutoryCharges.status,

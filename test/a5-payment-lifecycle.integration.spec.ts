@@ -281,7 +281,7 @@ describe('A5 payment lifecycle (real PostgreSQL)', () => {
 
       expect(created.status).toBe(DepositStatus.PENDING);
       expect(created.journalId).toBeNull();
-      expect(created.paymentReference).toMatch(/^MN\d{12}$/);
+      expect(created.paymentReference).toMatch(/^\d{6,}$/);
       expect(created.amountMinor).toBe('25000');
 
       const completed = await deposits.completeDeposit(created.id);
@@ -678,7 +678,7 @@ describe('A5 payment lifecycle (real PostgreSQL)', () => {
         reference: 'withdrawal-ref',
       });
       expect(created.status).toBe(WithdrawalStatus.PENDING);
-      expect(created.paymentReference).toMatch(/^MN\d{12}$/);
+      expect(created.paymentReference).toMatch(/^\d{6,}$/);
 
       const processing = await withdrawals.processWithdrawal(created.id);
       expect(processing.status).toBe(WithdrawalStatus.PROCESSING);

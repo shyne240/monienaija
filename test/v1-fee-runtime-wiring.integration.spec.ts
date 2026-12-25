@@ -574,11 +574,17 @@ describe('V1-COMMERCIAL-IMPLEMENTATION-01 Fee runtime wiring (real PG)', () => {
       flatFeeMinor: '70',
       priority: 5,
     });
-    const r2 = await seedFeeRule({
-      productCode: 'WALLET_TRANSFER',
-      flatFeeMinor: '90',
-      priority: 5,
-    });
+    // The registry refuses a second fee of the same rank, so the tie is written directly: it can
+    // only come from older data, and the resolver must still never pick a winner silently.
+    await expect(
+      seedFeeRule({ productCode: 'WALLET_TRANSFER', flatFeeMinor: '90', priority: 5 }),
+    ).rejects.toThrow('Set the fee again');
+    const [{ id: r2 }] = await dataSource.query<[{ id: string }]>(
+      `INSERT INTO fee_rules (product_code,currency,flat_fee_minor,effective_from,priority,created_by)
+       SELECT product_code,currency,90,effective_from + interval '1 millisecond',priority,created_by
+         FROM fee_rules WHERE id=$1 RETURNING id`,
+      [r1],
+    );
     const wA = await createWallet(await eligibleCustomerId());
     const wB = await createWallet(await eligibleCustomerId());
     await fundWallet(wA.ledgerAccountId, '100000');

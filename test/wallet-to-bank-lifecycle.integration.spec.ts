@@ -25,6 +25,7 @@ import { AgentLifecycleService } from '../src/agent/agent-lifecycle.service';
 import { AgentService } from '../src/agent/agent-service.enum';
 import { AgentTransactionAuthorizationService } from '../src/agent/agent-transaction-authorization.service';
 import { BankingCommitmentBridgeService } from '../src/banking/banking-commitment-bridge.service';
+import { CommercialAccountingService } from '../src/commercial-accounting/commercial-accounting.service';
 import { BankingFeeBindingService } from '../src/banking/banking-fee-binding.service';
 import { BankingOutboundService } from '../src/banking/banking-outbound.service';
 import { BankingProviderRegistry, capabilitiesOf } from '../src/banking/banking-provider.registry';
@@ -287,6 +288,7 @@ describe('Wallet → Bank lifecycle (real PostgreSQL, deterministic Monnify tran
           app.get(BankingCommitmentBridgeService).recordObservation(manager, input),
       } as never,
       app.get(BankingFeeBindingService),
+      app.get(CommercialAccountingService),
       app.get(AgentTransactionAuthorizationService),
     );
 
@@ -316,6 +318,9 @@ describe('Wallet → Bank lifecycle (real PostgreSQL, deterministic Monnify tran
         },
       },
       app.get(LimitUsageService),
+      undefined,
+      undefined,
+      app.get(CommercialAccountingService),
     );
     // Institution registration, evidence and activation run through the governed service and the
     // same maker/checker approval stack as production. Nothing here bypasses a protected trigger.
@@ -408,7 +413,7 @@ describe('Wallet → Bank lifecycle (real PostgreSQL, deterministic Monnify tran
     nameEnquiries = 0;
   });
 
-  async function createCustomerCommitment(amountMinor = '1000') {
+  async function createCustomerCommitment(amountMinor = '1000', totalDebitMinor?: string) {
     const suffix = randomUUID().slice(0, 8);
     const ledgerAccount = await ledger.createAccount({
       code: `W2B-CUST-${suffix}`,
@@ -504,6 +509,7 @@ describe('Wallet → Bank lifecycle (real PostgreSQL, deterministic Monnify tran
       walletAccountId: participant.walletAccountId,
       beneficiaryId: beneficiary.id,
       amountMinor,
+      ...(totalDebitMinor ? { totalDebitMinor } : {}),
       currency: 'NGN',
       idempotencyKey: `w2b-${suffix}-${randomUUID()}`,
     });
@@ -810,8 +816,8 @@ describe('Wallet → Bank lifecycle (real PostgreSQL, deterministic Monnify tran
       id: commitment.id,
       navigable: true,
     });
-    // The reference is the banking operation reference, which is what History publishes.
-    expect(settlementJournal.source!.reference).toBe(record.operation_reference);
+    // The reference is the short number the customer sees, which is what History publishes.
+    expect(settlementJournal.source!.reference).toMatch(/^\d{6,}$/);
   });
 
   it('provider-reported FAILED releases the reservation without posting a settlement', async () => {
@@ -847,6 +853,90 @@ describe('Wallet → Bank lifecycle (real PostgreSQL, deterministic Monnify tran
       [commitment.external_operation_id],
     );
     expect(state[0]?.state).toBe('RELEASED');
+  });
+
+  describe('with a fee by amount range in force', () => {
+    let ruleId: string;
+    const feeJournals = (commitmentId: string) =>
+      dataSource.query<Array<{ code: string; direction: string; amount: string }>>(
+        `SELECT regexp_replace(a.code,'^W2B-CUST.*','WALLET') AS code, l.direction, l.amount_minor::text AS amount
+           FROM ledger_journals j JOIN ledger_lines l ON l.journal_id=j.id
+           JOIN ledger_accounts a ON a.id=l.ledger_account_id
+          WHERE j.idempotency_key LIKE 'wallet-to-bank-fee%' || $1
+          ORDER BY j.posted_at, j.idempotency_key, l.line_number`,
+        [commitmentId],
+      );
+    beforeAll(async () => {
+      process.env.COMMERCIAL_ACCOUNTING_ENABLED = 'true';
+      process.env.COMMERCIAL_ACCOUNTING_VAT_TREATMENT = 'EXCLUSIVE_ADD_ON';
+      const [rule] = await dataSource.query<Array<{ id: string }>>(
+        `INSERT INTO fee_rules (product_code,currency,amount_bands,vat_bps,effective_from,created_by)
+         VALUES ('WALLET_TO_BANK','NGN',$1::jsonb,750,now() - interval '1 hour','fixture') RETURNING id`,
+        [
+          JSON.stringify([
+            { upToMinor: '1', flatFeeMinor: '0', percentageBps: 0 },
+            { upToMinor: null, flatFeeMinor: '100', percentageBps: 0 },
+          ]),
+        ],
+      );
+      ruleId = rule!.id;
+    });
+    afterAll(async () => {
+      delete process.env.COMMERCIAL_ACCOUNTING_ENABLED;
+      delete process.env.COMMERCIAL_ACCOUNTING_VAT_TREATMENT;
+      await dataSource.query('UPDATE fee_rules SET is_active=false WHERE id=$1', [ruleId]);
+    });
+
+    it('holds the fee, then earns it when the bank confirms', async () => {
+      const commitment = await createCustomerCommitment();
+      const held = [
+        { code: 'WALLET', direction: 'DEBIT', amount: '107' },
+        { code: 'PAYMENT-BANK_FEE_HOLD-NGN', direction: 'CREDIT', amount: '107' },
+      ];
+      expect(await feeJournals(commitment.id)).toEqual(held);
+      const intent = await dispatchIntent(commitment.external_operation_id);
+      submissionMode = 'accepted';
+      statusOutcome = 'SUCCESSFUL';
+      await outbound.dispatch(intent.id, commandFor(intent));
+      await outbound.enquire(intent.id, context.correlationId);
+      const reference = `MNFY|LIFECYCLE|${intent.operation_reference}`;
+      const pending = await prepareForVerification(commitment.external_operation_id, reference);
+      await settle(commitment.external_operation_id, reference, pending);
+      await settle(commitment.external_operation_id, reference, pending);
+      expect(await feeJournals(commitment.id)).toEqual([
+        ...held,
+        { code: 'PAYMENT-BANK_FEE_HOLD-NGN', direction: 'DEBIT', amount: '107' },
+        { code: 'FINANCE-FEE_REVENUE-NGN', direction: 'CREDIT', amount: '100' },
+        { code: 'FINANCE-VAT_PAYABLE-NGN', direction: 'CREDIT', amount: '7' },
+      ]);
+    });
+
+    it('gives the whole fee back when the transfer fails', async () => {
+      const commitment = await createCustomerCommitment();
+      const intent = await dispatchIntent(commitment.external_operation_id);
+      submissionMode = 'accepted';
+      statusOutcome = 'FAILED';
+      await outbound.dispatch(intent.id, commandFor(intent));
+      await outbound.enquire(intent.id, context.correlationId);
+      const pending = await prepareForVerification(
+        commitment.external_operation_id,
+        `MNFY|LIFECYCLE|${intent.operation_reference}`,
+      );
+      verificationState = 'VERIFIED_REJECTED';
+      await settlement.releaseReservedWithdrawal({
+        externalOperationId: commitment.external_operation_id,
+        expectedVersion: pending.version,
+        requestContext: context,
+      });
+      expect((await feeJournals(commitment.id)).slice(2)).toEqual([
+        { code: 'WALLET', direction: 'CREDIT', amount: '107' },
+        { code: 'PAYMENT-BANK_FEE_HOLD-NGN', direction: 'DEBIT', amount: '107' },
+      ]);
+    });
+
+    it('refuses when the total shown to the customer is no longer the total', async () => {
+      await expect(createCustomerCommitment('1000', '1')).rejects.toThrow('The fee has changed');
+    });
   });
 
   it('provider REVERSED stays distinct from FAILED and cannot release or settle the reservation', async () => {

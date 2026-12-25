@@ -114,8 +114,8 @@ describe('PR27 V1 commercial coverage — Wallet to Bank / Bank to Wallet', () =
     it('binds pricing through ONE selector shared with the preview', () => {
       const binding = read('src/banking/banking-fee-binding.service.ts');
       const preview = read('src/banking/banking-transfer-pricing.controller.ts');
-      expect(binding).toContain('selectCurrentWalletToBankFeeRule(manager');
-      expect(preview).toContain('selectCurrentWalletToBankFeeRule(this.dataSource.manager');
+      expect(binding).toContain('this.pricing.price(manager');
+      expect(preview).toContain('this.pricing.price(this.dataSource.manager');
       // The old product-agnostic scope (and its ambiguity refusal) is retired in both.
       expect(binding).not.toContain('SELECT DISTINCT r.product_code');
       expect(preview).not.toContain('SELECT DISTINCT r.product_code');

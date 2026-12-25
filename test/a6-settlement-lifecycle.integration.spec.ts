@@ -16,6 +16,7 @@ import {
 import { FinancialCommitmentService } from '../src/financial-commitment/financial-commitment.service';
 import { AgentTransactionAuthorizationService } from '../src/agent/agent-transaction-authorization.service';
 import { BankingCommitmentBridgeService } from '../src/banking/banking-commitment-bridge.service';
+import { CommercialAccountingService } from '../src/commercial-accounting/commercial-accounting.service';
 import { BankingFeeBindingService } from '../src/banking/banking-fee-binding.service';
 import { FinancialCommitmentRepository } from '../src/financial-commitment/financial-commitment.repository';
 import {
@@ -181,6 +182,7 @@ describe('A6T08 settlement lifecycle (real PostgreSQL)', () => {
       },
       app.get(BankingCommitmentBridgeService),
       app.get(BankingFeeBindingService),
+      app.get(CommercialAccountingService),
       app.get(AgentTransactionAuthorizationService),
     );
     const connection = new PartnerConnectionService(

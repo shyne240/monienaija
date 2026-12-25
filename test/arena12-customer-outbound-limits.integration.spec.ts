@@ -40,6 +40,7 @@ import { CustomerTransactionPinService } from '../src/customer/customer-transact
 import { FinancialCommitmentService } from '../src/financial-commitment/financial-commitment.service';
 import { FinancialCommitmentRepository } from '../src/financial-commitment/financial-commitment.repository';
 import { BankingCommitmentBridgeService } from '../src/banking/banking-commitment-bridge.service';
+import { CommercialAccountingService } from '../src/commercial-accounting/commercial-accounting.service';
 import { BankingFeeBindingService } from '../src/banking/banking-fee-binding.service';
 import { AgentTransactionAuthorizationService } from '../src/agent/agent-transaction-authorization.service';
 import { OutboxService } from '../src/operations/outbox.service';
@@ -565,6 +566,7 @@ describe('Arena 12 — mandatory applicable limits for customer-initiated outbou
       },
       moduleRef.get(BankingCommitmentBridgeService),
       moduleRef.get(BankingFeeBindingService),
+      moduleRef.get(CommercialAccountingService),
       moduleRef.get(AgentTransactionAuthorizationService),
       moduleRef.get(OutboxService),
       offConfig,

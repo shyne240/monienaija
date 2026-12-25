@@ -84,6 +84,7 @@ export class FeeRuleResolverController {
               percentageBps: resolution.rule.percentageBps,
               minimumFeeMinor: resolution.rule.minimumFeeMinor,
               maximumFeeMinor: resolution.rule.maximumFeeMinor,
+              amountBands: resolution.rule.amountBands ?? null,
               vatBps: resolution.rule.vatBps,
               effectiveFrom: resolution.rule.effectiveFrom.toISOString(),
               effectiveTo:

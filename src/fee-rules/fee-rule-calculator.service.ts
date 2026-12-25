@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import type { FeeDecisionSnapshot } from '../commercial-decision/commercial-decision-snapshot.entity';
 import { feeNotConfigured } from '../commercial-decision/commercial-decision.defaults';
+import { feeBandFor } from './fee-bands';
 import type { FeeRuleResolution, ResolvedFeeRule } from './fee-rule-resolver.service';
 
 export interface FeeCalculationInput {
@@ -62,11 +63,13 @@ export class FeeRuleCalculatorService {
     }
 
     const rule = resolution.rule as ResolvedFeeRule;
-    const flat =
-      rule.flatFeeMinor === null ? 0n : this.parseMinor(rule.flatFeeMinor, 'flatFeeMinor');
-    const percentage =
-      rule.percentageBps === null ? 0n : (principal * BigInt(rule.percentageBps)) / 10_000n;
-    const usesPercentage = rule.percentageBps !== null;
+    // Fee by amount range: the range the amount falls in supplies the flat and percentage parts.
+    const band = rule.amountBands?.length ? feeBandFor(rule.amountBands, principal) : null;
+    const flatFeeMinor = band ? band.flatFeeMinor : rule.flatFeeMinor;
+    const percentageBps = band ? band.percentageBps || null : rule.percentageBps;
+    const flat = flatFeeMinor === null ? 0n : this.parseMinor(flatFeeMinor, 'flatFeeMinor');
+    const percentage = percentageBps === null ? 0n : (principal * BigInt(percentageBps)) / 10_000n;
+    const usesPercentage = percentageBps !== null;
 
     const rawFee = flat + percentage;
     let fee = rawFee;
@@ -132,8 +135,9 @@ export class FeeRuleCalculatorService {
         {
           ruleId: rule.ruleId,
           ruleVersion: rule.ruleVersion,
-          flatFeeMinor: rule.flatFeeMinor,
-          percentageBps: rule.percentageBps,
+          flatFeeMinor,
+          percentageBps,
+          ...(band ? { amountBand: band } : {}),
           minimumFeeMinor: rule.minimumFeeMinor,
           maximumFeeMinor: rule.maximumFeeMinor,
           vatBps: rule.vatBps,

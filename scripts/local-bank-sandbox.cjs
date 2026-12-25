@@ -407,6 +407,12 @@ function startSandboxBankWorker(app, db) {
     service('operations/outbox.service', 'OutboxService'),
     { verify: verifyWithBank },
     service('limit-catalog/limit-usage.service', 'LimitUsageService'),
+    service('commission/commission.engine', 'CommissionEngine'),
+    service(
+      'commercial-decision/commercial-decision-snapshot.service',
+      'CommercialDecisionSnapshotService',
+    ),
+    service('commercial-accounting/commercial-accounting.service', 'CommercialAccountingService'),
   );
 
   async function resolveOutcome(row) {
