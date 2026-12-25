@@ -175,6 +175,17 @@ describe('classifyAccounts (platform funds vs bank)', () => {
     expect(after.breakdownTotal).toBe(before.breakdownTotal);
   });
 
+  it('counts fees held for a bank transfer as other money held, so sign-off is not blocked', () => {
+    const result = classifyAccounts({
+      universe: [row({ code: 'PAYMENT-BANK_FEE_HOLD-NGN', credits: 2_150n, lineCount: 1 })],
+      controlContribution: 0n,
+      controlAccountCount: 0,
+      scope: 'PLATFORM',
+    });
+    expect(result.mappingComplete).toBe(true);
+    expect(result.assignments[0]).toMatchObject({ bucket: 'OTHER_HELD', subLine: 'BANK_FEE_HOLD' });
+  });
+
   it('refuses to fold an unrecognised account into a total and blocks sign-off', () => {
     const universe = [
       row({ code: 'WALLET-CUSTOMER-3-NGN', credits: 100_000n, walletOwnerClass: 'CUSTOMER' }),

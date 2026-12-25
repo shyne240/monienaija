@@ -155,6 +155,15 @@ const CODE_PATTERNS: Array<{
     note: 'Customer withdrawals reserved, awaiting settlement rail completion.',
   },
   {
+    pattern: /^PAYMENT-BANK_FEE_HOLD-/,
+    subLine: 'BANK_FEE_HOLD',
+    bucket: 'OTHER_HELD',
+    kind: 'PAYMENT_OBLIGATION',
+    group: 'BANK_FEE_HOLD',
+    label: 'Bank transfer fees held',
+    note: 'Fee and VAT held until the bank transfer completes; returned to the customer if it fails.',
+  },
+  {
     pattern: /^CASH_TO_CASH-UNCLAIMED-/,
     subLine: 'UNCLAIMED_TRANSFERS',
     bucket: 'OTHER_HELD',

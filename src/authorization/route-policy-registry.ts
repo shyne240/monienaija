@@ -2099,6 +2099,23 @@ export class RoutePolicyRegistry {
       };
     }
 
+    // Names behind staff login keys. Staff only; it never names a customer.
+    if (method === 'POST' && path === '/api/v1/internal/staff-names') {
+      return {
+        public: false,
+        authenticationMode: 'WORKFORCE_SESSION',
+        resourceType: 'staff-names',
+        policy: {
+          resourceType: 'staff-names',
+          action: `${method}:${path}`,
+          allowedPrincipalTypes: ['SUPPORT', 'OPERATOR', 'PRIVILEGED'],
+          customerAccess: 'NONE',
+          agentAccess: 'NONE',
+          aggregatorAccess: 'NONE',
+        },
+      };
+    }
+
     // Sign-out times and the first-day cap. Changes are maker/checker governed in the controller.
     if (path.startsWith('/api/v1/internal/security-settings')) {
       return {

@@ -36,6 +36,22 @@ export async function namePeople(query: Query, ids: string[]): Promise<Map<strin
   return names;
 }
 
+/** Names of staff only. Customer ids are never looked up here, so the caller learns nothing about them. */
+export async function nameStaff(query: Query, ids: string[]): Promise<Map<string, string>> {
+  const names = await namePeople(
+    query,
+    ids.filter((id) => id.includes(LOCAL_ADMIN)),
+  );
+  const uuids = [...new Set(ids.filter((id) => UUID.test(id)))];
+  if (uuids.length > 0)
+    for (const row of await query<Array<{ id: string; name: string | null }>>(
+      `SELECT id::text, username AS name FROM support_workforce_users WHERE id = ANY($1::uuid[])`,
+      [uuids],
+    ))
+      if (row.name) names.set(row.id, row.name);
+  return names;
+}
+
 /** Turns a phone number, customer name or staff name into the ids activity is recorded under. */
 export async function findPeople(query: Query, term: string): Promise<string[]> {
   const phone = completePhone(term);
